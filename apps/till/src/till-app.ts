@@ -8582,6 +8582,7 @@ export class TillApp extends LitElement {
       reloadOrder: (...args) => app.#reloadOrder(...args),
       reloadTables: (...args) => app.#reloadTables(...args),
       rememberOrderParty: (...args) => app.#rememberOrderParty(...args),
+      writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
       showTicket: (...args) => app.#showTicket(...args),
       get api() {
@@ -9302,22 +9303,19 @@ export class TillApp extends LitElement {
   #returnToFloor(fromButton = false): void {
     const addressed = this.#navigation.hasTableAddress();
     const floorRoute = this.#navigation.read("till-tab") === "floor" ? "" : undefined;
-    if (fromButton && addressed && this.#navigation.back(true, floorRoute)) return;
-    if (addressed) {
+    const leaveTable = () => {
       const tab = this.#resolveScreen(fromButton ? this.#navigation.read("till-tab") : "floor");
       this.#navigation.clearTable(tab);
       if (tab !== undefined) this.#onTabSelect(tab, true);
-      return;
-    }
+    };
+    if (fromButton && addressed) return void this.#navigation.back(true, floorRoute, leaveTable);
+    if (addressed) return leaveTable();
     const floorTab =
       this.formFactor !== undefined && builtInScreensFor(this.formFactor).includes("floor")
         ? "floor"
         : undefined;
-    if (this.drill?.kind === "table-order" || floorTab === undefined) {
-      this.#onBackToFloor();
-    } else {
-      this.#onTabSelect(floorTab);
-    }
+    if (this.drill?.kind === "table-order" || floorTab === undefined) this.#onBackToFloor();
+    else this.#onTabSelect(floorTab);
   }
 
   #paymentBillLabel(billId: string): string | undefined {

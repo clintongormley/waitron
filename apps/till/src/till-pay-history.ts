@@ -4,6 +4,7 @@ import {
   isPayChild,
   isRefundPhase,
   opensOverPay,
+  payChildOpensFrom,
   type PayChildStep,
   type PayPhase,
   type PayStep,
@@ -93,4 +94,32 @@ export function payChildBack(
       request: (proceed, signal) => dialog.requestPayChildBack(phase, proceed, signal),
     }
   );
+}
+
+/** Whether Pay's `phase` may open from the `from` screen; `refundTrackable` says whether a refund
+ * from Pay itself can be followed by its acknowledgment. */
+export function payChildAllowed(
+  phase: PayChildStep,
+  from: PayPhase,
+  refundTrackable: () => boolean,
+): boolean {
+  if (phase === "refund-approval") return from === "refund";
+  if (phase === "refund" && from !== "payments" && !refundTrackable()) return false;
+  const refundView = phase === "refund" || phase === "refund-acknowledgment";
+  const refundFromOtherPhase =
+    refundView &&
+    (from === "payments" ||
+      from === "confirm" ||
+      from === "items-review" ||
+      from === "amount-review" ||
+      from === "second-card" ||
+      from === "paid");
+  if (
+    (refundView || phase === "paid") &&
+    from !== "pay" &&
+    from !== "share" &&
+    !refundFromOtherPhase
+  )
+    return false;
+  return payChildOpensFrom(phase, from, refundFromOtherPhase);
 }

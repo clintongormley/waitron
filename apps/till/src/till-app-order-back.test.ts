@@ -162,6 +162,27 @@ async function expectWindowSteps(count: number, base: number): Promise<void> {
     .toEqual([false, base + count, count]);
 }
 
+/** Holds the history move that `close` starts while `act` runs, then lets it go: `act` happens
+ * while a closed window's step is still being removed, and the till moves nothing else meanwhile. */
+async function whileStepRemoval(
+  close: () => Promise<void>,
+  act: () => Promise<void>,
+): Promise<void> {
+  const go = history.go.bind(history);
+  const held = vi.spyOn(history, "go").mockImplementation(() => {});
+  try {
+    await close();
+    await expect.poll(() => held.mock.calls).toEqual([[-1]]);
+    await act();
+    expect(held.mock.calls).toEqual([[-1]]);
+  } finally {
+    held.mockRestore();
+  }
+  go(-1);
+}
+
+const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
+
 async function pressEscape(el: TillApp): Promise<void> {
   await userEvent.keyboard("{Escape}");
   await flush(el, 6);
@@ -1102,10 +1123,115 @@ describe("till-app: every window over a phone's order takes one history step", (
     await flush(el, 6);
     expect(shownTable()).toBe("t7");
     expect(tableOrder(el)).not.toBeNull();
+    expect(location.pathname).toMatch(/\/table\/t7\/bill\/wo-4$/);
     await pressBack(el);
     await expect.poll(() => guard().hasPendingNavigation).toBe(false);
     await flush(el, 6);
     expect(windowSteps()).toBe(0);
+    expect(location.pathname).not.toContain("/table/t4/");
+  });
+
+  it("joining a table from the Join window stays at the order's address, and Back lands on no window step", async () => {
+    let joined = false;
+    const shown = await orderOnPhone({
+      getTablesState: vi.fn(async () =>
+        joined
+          ? [table("t4", "4", party({ tableIds: ["t4", "t7"] })), table("t7", "7", null)]
+          : [table("t4", "4", party()), table("t7", "7", null)],
+      ),
+      joinTables: vi.fn(async () => {
+        joined = true;
+        return { partyId: "v1", billIds: ["wo-4"] };
+      }),
+    });
+    const { el, order } = shown;
+    const base = guard().position.index;
+    await openFromSheet(shown, "join");
+    await expectWindowSteps(1, base);
+
+    await userEvent.click(drawn(document, '[data-target="t7"]')[0]!);
+
+    await expect.poll(() => joined).toBe(true);
+    await expect.poll(() => openDialogs(document)).toEqual([]);
+    await expectWindowSteps(0, base);
+    await flush(el, 6);
+    await expectOnOrder(order);
+    await backReachesTheMenu(el, order);
+  });
+
+  it("Pay opened while a closed window's step is still being removed takes its own step, and Split equally the next", async () => {
+    const { el, order } = await orderOnPhone();
+    const base = guard().position.index;
+    await openSheet(el, order);
+    await expectWindowSteps(1, base);
+
+    await whileStepRemoval(
+      () => pressEscape(el),
+      async () => {
+        emit(order, "bill-pay", { way: "whole", lines: [] });
+        await expect.poll(() => payDialog(el)).not.toBeNull();
+      },
+    );
+
+    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/payment\/pay$/);
+    expect(guard().position.index).toBe(base + 1);
+    const pay = payDialog(el)!;
+    const split = () => pay.shadowRoot!.querySelector<HTMLElement>('[data-quiet-pay-way="share"]');
+    await expect.poll(split).not.toBeNull();
+    await userEvent.click(split()!);
+    await expect.poll(() => pay.shadowRoot!.querySelector("till-split-equally")).not.toBeNull();
+    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/payment\/split$/);
+  });
+
+  it("Pay opened while a closed window's step is still being removed returns to the order's address when it closes", async () => {
+    const { el, order } = await orderOnPhone();
+    const base = guard().position.index;
+    await openSheet(el, order);
+    await expectWindowSteps(1, base);
+
+    await whileStepRemoval(
+      () => pressEscape(el),
+      async () => {
+        emit(order, "bill-pay", { way: "whole", lines: [] });
+        await expect.poll(() => payDialog(el)).not.toBeNull();
+      },
+    );
+    await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4\/payment\/pay$/);
+
+    emit(payDialog(el)!, "bill-pay-close");
+
+    await expect.poll(() => payDialog(el)).toBeNull();
+    await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+    await expectOnOrder(order);
+    expect(guard().position.index).toBe(base);
+  });
+
+  it("Tables tapped while a closed window's step is still being removed, on an order that is the tab's first page, leaves the table", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4");
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const { el } = await mountApp({}, undefined, "light", true);
+    await signIn(el);
+    await expect.poll(() => tableOrder(el)).not.toBeNull();
+    const order = tableOrder(el)!;
+    await flush(el, 6);
+    expect(guard().position.index).toBe(0);
+    await openSheet(el, order);
+    await expectWindowSteps(1, 0);
+
+    await whileStepRemoval(
+      () => pressEscape(el),
+      () =>
+        userEvent.click(
+          order
+            .shadowRoot!.querySelector("[data-order-top-bar]")!
+            .shadowRoot!.querySelector<HTMLElement>(".back wt-button")!,
+        ),
+    );
+
+    await expect.poll(() => location.pathname).not.toContain("/table/");
+    expect(order.isConnected).toBe(false);
+    expect(guard().position.index).toBe(0);
   });
 });
 

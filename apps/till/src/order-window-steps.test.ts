@@ -1,6 +1,7 @@
 import { NavigationGuard, type WtDialog } from "@waitron/ui";
+import type { ReactiveControllerHost } from "lit";
 import { expect, it, onTestFinished } from "vitest";
-import { OrderWindowBack } from "./order-window-back.js";
+import { OrderWindowSteps } from "./order-window-steps.js";
 
 it("a till move undone while a leave question is open does not let the next Back past a window", async () => {
   const start = location.href;
@@ -8,20 +9,22 @@ it("a till move undone while a leave question is open does not let the next Back
   const dialog: WtDialog = document.createElement("wt-dialog");
   order.append(dialog);
   document.body.append(order);
-  const back = new OrderWindowBack();
+  const host = { addController() {}, removeController() {}, requestUpdate() {} };
+  const back = new OrderWindowSteps(host as unknown as ReactiveControllerHost, {
+    overOrder: () => true,
+    shown: () => 0,
+    push() {},
+    replace() {},
+    writing: () => false,
+  });
   let dirty = false;
   let answer: (() => void) | undefined;
   const guard = new NavigationGuard(
     window,
-    back.before(
-      {
-        isDirty: () => dirty,
-        request: () => new Promise((resolve) => (answer = () => resolve("kept"))),
-      },
-      () => false,
-      () => true,
-      () => {},
-    ),
+    back.before({
+      isDirty: () => dirty,
+      request: () => new Promise((resolve) => (answer = () => resolve("kept"))),
+    }),
   );
   onTestFinished(() => {
     guard.dispose();

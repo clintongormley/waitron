@@ -1,6 +1,16 @@
-import { navigationGuardFor, onWindowToggle } from "@waitron/ui";
+import {
+  navigationGuardFor,
+  onWindowToggle,
+  WtRowActions,
+  type NavigationLeave,
+} from "@waitron/ui";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import { orderWindows } from "./order-window-back.js";
+import {
+  forwardOntoOwnWindowStep,
+  latestWindow,
+  orderWindows,
+  type OrderWindow,
+} from "./order-window-back.js";
 
 export interface WindowStepsHost {
   /** Whether a table's order is the page shown, with no payment step over it. */
@@ -11,24 +21,20 @@ export interface WindowStepsHost {
   push(count: number): void;
   /** Rewrites the current entry to `count` window steps, and Back from it skips its copy. */
   replace(count: number): void;
-  /** Goes `delta` entries back without a leave check. */
-  remove(delta: number): void;
-  /** Whether one of the till's own history moves has not yet arrived. */
-  moving(): boolean;
-}
-
-const removals = new Set<OrderWindowSteps>();
-
-/** Whether a step removal made by any till has not yet arrived in history. */
-export function windowStepRemovalUnderWay(): boolean {
-  return removals.size > 0;
+  /** Whether the till is writing an address itself, which no window stops. */
+  writing(): boolean;
 }
 
 /** Keeps one history step above a table's order for each window open over it: a window that
- * opens adds its step, and one that closes, by Back or any other way, removes it. */
+ * opens adds its step, and one that closes, by Back or any other way, removes it. Back pressed
+ * while a window, sheet or action menu is open over the order, drawn by the order screen or by the
+ * app, asks the latest one to close and goes nowhere else; Forward asks none. */
 export class OrderWindowSteps implements ReactiveController {
   #stop?: () => void;
   #timer?: ReturnType<typeof setTimeout>;
+  #ownMove = false;
+  #removing = false;
+  #asked?: OrderWindow;
   readonly #waiting: (() => void)[] = [];
 
   constructor(
@@ -45,18 +51,29 @@ export class OrderWindowSteps implements ReactiveController {
   hostDisconnected(): void {
     this.#stop?.();
     clearTimeout(this.#timer);
-    removals.delete(this);
+    this.#timer = undefined;
+    this.#removing = false;
     this.#waiting.length = 0;
   }
 
-  /** Whether a step removal has not yet arrived: a move made meanwhile would be undone by it. */
-  get removing(): boolean {
-    return removals.has(this);
+  /** Runs `action` now, or once the step removal under way has arrived: until then history shows
+   * an entry the removal is about to leave, and a move made meanwhile would be undone by it. */
+  afterRemoval(action: () => void): void {
+    if (this.#removing) this.#waiting.push(action);
+    else action();
   }
 
-  /** Makes `move` once the step removal under way has arrived. */
-  afterRemoval(move: () => void): void {
-    this.#waiting.push(move);
+  /** Runs a scheduled check now, so a table's address rewritten in the task a window closed in,
+   * as Move guests does, replaces the order's own entry rather than the closed window's step. */
+  settle(): void {
+    if (this.#timer !== undefined) this.#sync();
+  }
+
+  /** The till's own move, which no window stops. */
+  go(delta: number): void {
+    // A move made while another is being decided is undone without a leave check to clear this.
+    this.#ownMove = !navigationGuardFor(window)?.hasPendingNavigation;
+    history.go(delta);
   }
 
   /** Brings the steps in line with the open windows once the current moves are done. Closing one
@@ -69,7 +86,9 @@ export class OrderWindowSteps implements ReactiveController {
   #sync(): void {
     const guard = navigationGuardFor(window);
     // The end of a pending move or own move schedules this again.
-    if (!guard || guard.hasPendingNavigation || this.removing || this.steps.moving()) return;
+    if (!guard || guard.hasPendingNavigation || this.#removing || this.#ownMove) return;
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
     if (!this.steps.overOrder()) return;
     const open = orderWindows().length;
     const shown = this.steps.shown();
@@ -77,14 +96,15 @@ export class OrderWindowSteps implements ReactiveController {
     if (open >= shown) return;
     // Only steps this history holds can be gone back over: a reloaded address has none below it.
     if (guard.position.index < shown - open) return this.steps.replace(open);
-    removals.add(this);
-    this.steps.remove(open - shown);
+    this.#removing = true;
+    history.go(open - shown);
   }
 
   /** On each arrival in history: whether it was the step removal, which needs nothing else. */
   arrived(): boolean {
-    if (!removals.delete(this)) return false;
-    for (const move of this.#waiting.splice(0)) move();
+    if (!this.#removing) return false;
+    this.#removing = false;
+    for (const action of this.#waiting.splice(0)) action();
     this.schedule();
     return true;
   }
@@ -97,5 +117,39 @@ export class OrderWindowSteps implements ReactiveController {
       if (open < this.steps.shown()) this.steps.replace(open);
     }
     this.schedule();
+  }
+
+  /** The leave check for history moves: the step removal skips it whole. */
+  before(leave: NavigationLeave): NavigationLeave {
+    return {
+      isDirty: () => {
+        if (this.#removing || forwardOntoOwnWindowStep()) {
+          this.#asked = undefined;
+          return false;
+        }
+        this.#asked = this.steps.writing() ? undefined : this.#latest();
+        return this.#asked !== undefined || leave.isDirty();
+      },
+      request: async (...move) => {
+        try {
+          const asked = this.#asked;
+          if (!asked) return await leave.request(...move);
+          if (asked instanceof WtRowActions) asked.hide({ restoreFocus: true });
+          // Not awaited: the window may ask about unsaved changes, and Back then closes that question.
+          else void asked.requestClose("navigation");
+          return "kept";
+        } finally {
+          this.schedule();
+        }
+      },
+    };
+  }
+
+  #latest(): OrderWindow | undefined {
+    const own = this.#ownMove;
+    this.#ownMove = false;
+    return own || !this.steps.overOrder() || navigationGuardFor(window)?.forward
+      ? undefined
+      : latestWindow();
   }
 }

@@ -6,7 +6,6 @@ import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { SESSION_PERSON_REFUSAL } from "../api/client.js";
-import { windowStepRemovalUnderWay } from "../order-window-steps.js";
 import type { SessionPerson } from "../api/client.js";
 import type { PartyBill, TableState } from "../api/floor-api.js";
 import type {
@@ -116,13 +115,54 @@ export type Theme = "light" | "dark";
 const mounted: HTMLElement[] = [];
 const originalUrl = location.href;
 const originalHistoryState: unknown = history.state;
-let removalArrival: Promise<void> | undefined;
 
-/** A window-step removal a test's till started lands after its cleanup, at that test's order
- * address, so the next test waits for it and starts from the page's first address again. */
+/** History moves started and not yet arrived. A move a test's till starts as the test ends lands
+ * after its cleanup, at that test's address: the page goes back to its first address when the
+ * last arrives, and the next test waits for that. */
+let movesUnderWay = 0;
+let cleanedUp = false;
+let movesArrived: (() => void) | undefined;
+for (const name of ["go", "back", "forward"] as const) {
+  const move = History.prototype[name] as (this: History, delta?: number) => void;
+  History.prototype[name] = function (this: History, delta?: number) {
+    const by = name === "back" ? -1 : name === "forward" ? 1 : (delta ?? 0);
+    const from = navigation.currentEntry?.index ?? -1;
+    // A move past either end of the session history, or a reload, fires no popstate.
+    if (by !== 0 && from + by >= 0 && from + by < navigation.entries().length) movesUnderWay++;
+    move.call(this, delta);
+  };
+}
+addEventListener("popstate", () => {
+  if (movesUnderWay === 0 || --movesUnderWay > 0) return;
+  if (cleanedUp) history.replaceState(originalHistoryState, "", originalUrl);
+  cleanedUp = false;
+  movesArrived?.();
+});
+
 beforeEach(async () => {
-  await removalArrival;
-  removalArrival = undefined;
+  if (movesUnderWay === 0) return;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () =>
+          reject(
+            new Error(
+              `${movesUnderWay} history move(s) started by the previous test never arrived`,
+            ),
+          ),
+        2_000,
+      );
+      movesArrived = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  } finally {
+    movesUnderWay = 0;
+    cleanedUp = false;
+    movesArrived = undefined;
+    history.replaceState(originalHistoryState, "", originalUrl);
+  }
 });
 
 /** The element under test plus the themed host it was mounted into (pass the host to axe). */
@@ -260,17 +300,7 @@ export async function staffNoticeIn(shell: Element): Promise<TillNoticeStrip> {
 
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
 export function cleanupWidgets(): void {
-  if (windowStepRemovalUnderWay())
-    removalArrival = new Promise((resolve) =>
-      window.addEventListener(
-        "popstate",
-        () => {
-          history.replaceState(originalHistoryState, "", originalUrl);
-          resolve();
-        },
-        { once: true },
-      ),
-    );
+  cleanedUp = movesUnderWay > 0;
   for (const host of mounted.splice(0)) host.remove();
   history.replaceState(originalHistoryState, "", originalUrl);
   document.body.style.background = "";
