@@ -7028,6 +7028,26 @@ test("starts every body cell's content at its top with `topAligned`, the pinned 
   for (const offset of offsets(top)) expect(offset).toBeLessThanOrEqual(padding + 2);
 });
 
+test("centres body cells on request and gives top alignment precedence", async () => {
+  const el = await table();
+  const bodyCells = () => [...el.shadowRoot!.querySelectorAll("tbody td")];
+  expect(bodyCells().length).toBeGreaterThan(0);
+  expect(bodyCells().map((cell) => getComputedStyle(cell).verticalAlign)).toEqual(
+    bodyCells().map(() => "baseline"),
+  );
+
+  el.centerAligned = true;
+  await el.updateComplete;
+  expect(bodyCells().map((cell) => getComputedStyle(cell).verticalAlign)).toEqual(
+    bodyCells().map(() => "middle"),
+  );
+  el.topAligned = true;
+  await el.updateComplete;
+  expect(bodyCells().map((cell) => getComputedStyle(cell).verticalAlign)).toEqual(
+    bodyCells().map(() => "top"),
+  );
+});
+
 async function emptyTable(props: Partial<WtDataTable<Row>> = {}): Promise<WtDataTable<Row>> {
   const el = (await mount(
     `<wt-data-table aria-label="Users"

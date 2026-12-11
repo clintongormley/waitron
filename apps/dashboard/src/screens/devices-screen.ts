@@ -1924,6 +1924,7 @@ export class DevicesScreen extends LitElement {
     return html` <h3 class="waiting-title">${t("devices.waiting_title")}</h3>
       <wt-data-table
         data-test="waiting-table"
+        center-aligned
         wrap-to-fit
         aria-label=${t("devices.waiting_title")}
         .rows=${this.pendingJoins}

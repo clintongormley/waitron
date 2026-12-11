@@ -351,7 +351,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
         text-wrap: nowrap;
         text-align: center;
       }
-      table[data-center-controls] td {
+      table[data-center-controls] td,
+      :host([center-aligned]:not([top-aligned])) tbody td {
         vertical-align: middle;
       }
       table[data-center-controls] .tree-cell {
@@ -905,9 +906,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   @state() private searchExpanded = new Set<string>();
   #searchExpansionQuery = "";
-  /** Starts every body cell's content at the cell's top rather than lining cells up by their
-   * first line's baseline. */
   @property({ type: Boolean, reflect: true, attribute: "top-aligned" }) topAligned = false;
+  @property({ type: Boolean, reflect: true, attribute: "center-aligned" }) centerAligned = false;
   /** Lets headings and cell text wrap at spaces so the columns fit the box, which then scrolls
    * sideways only when they cannot. Off, nothing wraps to make room: the box scrolls instead. */
   @property({ type: Boolean, reflect: true, attribute: "wrap-to-fit" }) wrapToFit = false;

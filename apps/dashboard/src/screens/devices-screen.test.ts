@@ -4483,6 +4483,31 @@ describe("add a device", () => {
     expect(pair.variant).toBe("primary");
   });
 
+  it.each([1440, 390])(
+    "centres the waiting name and time beside the actions at %i px",
+    async (width) => {
+      const previousWidth = window.innerWidth;
+      const previousHeight = window.innerHeight;
+      try {
+        await page.viewport(width, 844);
+        const el = await openAdd(
+          stubApi({
+            joinRequests: vi.fn().mockResolvedValue([{ ...pending[0]!, label: "Pass" }]),
+          }),
+        );
+        const name = d(el, "[data-test=waiting-row-r1]")!.getBoundingClientRect();
+        const time = d(el, "[data-test=waiting-asked-r1]")!.getBoundingClientRect();
+        const actions = d(el, '[part="pair-actions"]')!.getBoundingClientRect();
+        const nameAndTimeMiddle = (name.top + time.bottom) / 2;
+        const actionsMiddle = (actions.top + actions.bottom) / 2;
+
+        expect(Math.abs(nameAndTimeMiddle - actionsMiddle)).toBeLessThanOrEqual(2);
+      } finally {
+        await page.viewport(previousWidth, previousHeight);
+      }
+    },
+  );
+
   it("keeps a long waiting name and both actions inside the Add dialog at 400 px", async () => {
     const width = window.innerWidth,
       height = window.innerHeight;
