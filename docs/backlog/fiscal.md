@@ -933,10 +933,6 @@ stands at._
     "Task 2, as written" for the dropped mark; its Task 1 voided-bill case still lists
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
-  - **A receipt's credit note is not printed** for the customer (asesor Q32 (b)).
-    _2026-12-11 (A2011 part 2): a cancel's, a Reopen bill's and an advance back-out's credit of a
-    receipt now prints its original on the receipt printer of the device that asked, when that
-    device may print receipts; one that may not prints nothing and nothing says so._
 
 ## Uncertain receipt delivery
 
