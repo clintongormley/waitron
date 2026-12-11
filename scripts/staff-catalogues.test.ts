@@ -352,6 +352,21 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
   });
 });
 
+it("covers the Galician till shell help with translated labels and valid text", () => {
+  const keys = [
+    "help.label",
+    "help.badge_label",
+    "help.guide_link",
+    "help.guide_title",
+    "help.guide_close",
+  ] as const;
+  const galician = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, "gl-ES")]));
+  for (const key of keys) {
+    expect(galician[key], key).not.toBe(tillHelpEnglish[key]);
+  }
+  checkWords(tillHelpEnglish, galician);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in %s", (locale) => {
   for (const key of Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[]) {
     if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;

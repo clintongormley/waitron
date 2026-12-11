@@ -73,9 +73,13 @@ it("reads the staged Galician pairing and shell wording", () => {
   const action = t("device.join_submit", locale);
   expect(action).toBe("Solicita o emparellamento");
   expect(t("device.join_name_hint", locale)).toContain(`«${action}»`);
+  expect(t("device.join_dashboard_hint", locale).match(/\{\w+\}/g)).toEqual(["{devices}", "{add}"]);
+  expect(t("device.join_waiting_hint", locale).match(/\{\w+\}/g)).toEqual(["{pair}", "{name}"]);
   expect(fill(t("device.paired_title", locale), { name: "Bar 1" })).toBe("Emparellouse Bar 1");
   expect(t("shell.logout", locale)).toBe("Pecha a sesión");
-  expect(codeMessage("device.unauthorized", locale)).toContain("este dispositivo");
+  expect(codeMessage("device.unauthorized", locale)).toBe(
+    "Non se puido verificar este dispositivo para esta acción.",
+  );
   setLocale(locale);
   expect(helpBadgeLabel("Perfil")).toBe("Axuda: Perfil");
 });
