@@ -1840,8 +1840,8 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       const el = await mount({ refusal: { code: "sale.charged_not_recorded", reason } });
       expect(actions(el).error).toBe(t(key));
       if (locale === "en-GB") {
-        expect(actions(el).error).toContain("Card charged, but the payment is not recorded:");
-        expect(actions(el).error).toContain("recorded automatically");
+        expect(actions(el).error).toContain("Card charged");
+        expect(actions(el).error).toContain("not recorded until the box's clock is fixed");
         expect(actions(el).error).not.toContain("try this payment again");
       }
     },
