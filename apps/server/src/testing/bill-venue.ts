@@ -512,9 +512,12 @@ export function inTx<T>(venue: BillVenue, fn: (tx: Transaction) => Promise<T>): 
   return withTransaction(venue.db, fn);
 }
 
-export async function seedHandOverBeforePayment(venue: BillVenue, id: string): Promise<string> {
+export async function seedHandOverBeforePayment(
+  venue: Pick<BillVenue, "db">,
+  id: string,
+): Promise<string> {
   const collectedAt = new Date().toISOString();
-  await inTx(venue, (tx) =>
+  await withTransaction(venue.db, (tx) =>
     tx.update(workingOrders).set({ collectedAt }).where(eq(workingOrders.id, id)),
   );
   return collectedAt;

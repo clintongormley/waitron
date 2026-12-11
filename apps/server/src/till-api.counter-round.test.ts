@@ -16,10 +16,14 @@ import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { readBillEditState } from "./bill-editing.js";
-import { provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  provisionBillVenue,
+  seedHandOverBeforePayment,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { mountTillApi } from "./till-api.js";
-import { handOverOrder } from "./working-order-counter.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
@@ -170,7 +174,9 @@ it.each([
   [
     "dishes handed over",
     "working_order.already_collected",
-    (venue, id) => withTransaction(venue.db, (tx) => handOverOrder(tx, venue.cfg, id)),
+    async (venue, id) => {
+      await seedHandOverBeforePayment(venue, id);
+    },
   ],
   [
     "an unanswered copy",
