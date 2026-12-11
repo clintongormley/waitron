@@ -632,7 +632,7 @@ it("a reader send with no answer from the box marks the bill: Pay and the window
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
 });
 
-it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and offers only Charge, and Charge resends the same submission", async () => {
+it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and takes only Charge, Cash and Other card machine greyed, and Charge resends the same submission", async () => {
   const { el, posts } = await findBill([
     refusal("server.internal", 500),
     () => receivedCard("reader"),
@@ -642,7 +642,7 @@ it("a reader send the box answers with a server error marks the bill: Pay says t
   await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
   await flush(el);
   expect(shown.refusal?.text).toBe(t("sale.unconfirmed"));
-  expect(offered(shown)).toEqual([true, false, false]);
+  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   expect(windowOf(el)!.error).toBe("sale.unconfirmed");
 
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
@@ -1015,26 +1015,30 @@ it("Charge on a bill that owes less at the box than Pay shows sends no payment, 
 });
 
 /** Whether Pay offers Charge, Cash and Other card machine. */
+/** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */
 const offered = (shown: Element) =>
-  ["card", "cash", "manual"].map(
-    (way) => shown.shadowRoot!.querySelector(`[data-quiet-pay-${way}]`) !== null,
-  );
+  ["card", "cash", "manual"].map((way) => {
+    const button = shown.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      `[data-quiet-pay-${way}]`,
+    );
+    return button === null ? "none" : button.unavailable ? "greyed" : "on";
+  });
 
 /** The red line over Pay's buttons. */
 const redLine = (shown: Element) =>
   shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
 
-it("after a reader timeout, Pay over the window offers only Charge, also once S/101 is opened again, and Charge resends the same submission", async () => {
+it("after a reader timeout, Pay over the window takes only Charge, Cash and Other card machine greyed, also once S/101 is opened again, and Charge resends the same submission", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
     () => receivedCard("reader"),
   ]);
   let shown = await openPay(el);
-  expect(offered(shown)).toEqual([true, true, true]);
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
   await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
   await flush(el);
-  expect(offered(shown)).toEqual([true, false, false]);
+  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   emit(windowOf(el)!, "find-bill-close");
@@ -1043,13 +1047,35 @@ it("after a reader timeout, Pay over the window offers only Charge, also once S/
   await reopen(el);
   shown = await openPay(el);
 
-  expect(offered(shown)).toEqual([true, false, false]);
+  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(2);
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
 });
+
+it.each(["cash", "manual"])(
+  "after a reader timeout, Pay over the window shows Check card payments / sign in at once, and greyed %s sends the box nothing and says why",
+  async (way) => {
+    const { el, posts } = await findBill([() => readerAnswer("timeout")]);
+    const shown = await openPay(el);
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+    await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+    await flush(el);
+    const link = shown.shadowRoot!.querySelector("[data-recovery]");
+    expect(link?.getAttribute("href")).toBe("/check-card-payments");
+    expect(link?.textContent?.trim()).toBe(t("bill_pay.card_recovery_open"));
+
+    shown.shadowRoot!.querySelector<HTMLElement>(`[data-quiet-pay-${way}]`)!.click();
+    await flush(el);
+
+    expect(posts).toHaveLength(1);
+    expect(shown.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+    expect(shown.shadowRoot!.querySelector('[name="externalRef"]')).toBeNull();
+    expect(redLine(shown)).toContain(t("deferred_close.payment_unconfirmed"));
+  },
+);
 
 it("a reader timeout whose resend the reader then declines leaves S/101 reading as unconfirmed no longer, and Pay offers every way again", async () => {
   const { el, posts } = await findBill([
@@ -1065,7 +1091,7 @@ it("a reader timeout whose resend the reader then declines leaves S/101 reading 
   await vi.waitFor(() => expect(shown.refusal?.code).toBe("declined"));
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
   await flush(el);
-  expect(offered(shown)).toEqual([true, true, true]);
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   emit(windowOf(el)!, "find-bill-close");
@@ -1088,7 +1114,7 @@ it("after a reader timeout whose resend the box refuses as already in progress, 
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
   await vi.waitFor(() => expect(posts).toHaveLength(2));
   await flush(el);
-  expect(offered(shown)).toEqual([true, false, false]);
+  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
 
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
 
@@ -1096,7 +1122,7 @@ it("after a reader timeout whose resend the box refuses as already in progress, 
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
   expect(posts[2]!.body!.submissionId).not.toBe(posts[0]!.body!.submissionId);
   await flush(el);
-  expect(offered(shown)).toEqual([true, true, true]);
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   emit(windowOf(el)!, "find-bill-close");
@@ -1119,7 +1145,7 @@ it.each(["reader.payment_in_progress", "reader.not_held"])(
     emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
     await vi.waitFor(() => expect(posts).toHaveLength(2));
     await vi.waitFor(() => expect(shown.busy).toBe(false));
-    expect(offered(shown)).toEqual([true, false, false]);
+    expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
 
     emit(shown, "presented-pay-close");
     await vi.waitFor(() => expect(pay(el)).toBeNull());
@@ -1137,7 +1163,7 @@ it.each([
   ["got no reply from the box", lostReply, "sale.unconfirmed"],
   ["the reader did not answer", () => readerAnswer("timeout"), "card_timeout"],
 ] as const)(
-  "after a Charge that %s, a resend the box answers as still pending makes Pay and the window say only that the payment could not be confirmed, and Pay offers only Charge",
+  "after a Charge that %s, a resend the box answers as still pending makes Pay and the window say only that the payment could not be confirmed, and Pay takes only Charge, Cash and Other card machine greyed",
   async (_, first, refused) => {
     const { el, posts } = await findBill([first, () => readerAnswer("pending")]);
     const shown = await openPay(el);
@@ -1150,7 +1176,7 @@ it.each([
     expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
     expect(shown.refusal).toBeNull();
     expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
-    expect(offered(shown)).toEqual([true, false, false]);
+    expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
 
     emit(shown, "presented-pay-close");
     await vi.waitFor(() => expect(pay(el)).toBeNull());
@@ -1424,7 +1450,7 @@ it("a Charge that failed to reach the box before any payment was sent leaves Pay
   await flush(el);
   failing.mockRestore();
   expect(posts).toHaveLength(0);
-  expect(offered(shown)).toEqual([true, true, true]);
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
   expect(windowOf(el)!.error).toBeUndefined();
 });
 
@@ -1497,7 +1523,7 @@ async function payTimedOut(
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
   await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
   await flush(el);
-  expect(offered(shown)).toEqual([true, false, false]);
+  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   await closeWindow(el);
@@ -1540,7 +1566,7 @@ it.each([
   ["the reader", () => vi.fn().mockResolvedValue(windowReaderTimeout)],
   ["the box", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
 ])(
-  "after Pay's reader timeout on S/101, a reader card from the table's Pay window that %s did not answer leaves Pay over Find a bill offering only Charge",
+  "after Pay's reader timeout on S/101, a reader card from the table's Pay window that %s did not answer leaves Pay over Find a bill taking only Charge",
   async (_, sending) => {
     const takeBillPayment = sending();
     const { el, api } = await payTimedOut({
@@ -1562,7 +1588,7 @@ it.each([
     await flush(el, 6);
     await closeBillPay(el);
 
-    expect(offered(await payFound(el, waiting))).toEqual([true, false, false]);
+    expect(offered(await payFound(el, waiting))).toEqual(["on", "greyed", "greyed"]);
   },
 );
 
@@ -1590,7 +1616,9 @@ it.each([
       state: outcome === "pending" ? "pending" : "failed",
     };
     const answers: unknown[] = [...earlier, { ...windowReaderTimeout, outcome, payment }];
-    const takeBillPayment = vi.fn(async (_billId: string, _request: { submissionId: string }) => {
+    const takeBillPayment = vi.fn<
+      (billId: string, request: { submissionId: string }) => Promise<unknown>
+    >(async () => {
       const next = answers.shift();
       if (next === undefined) throw new Error("unexpected payment");
       if (next === earlier[0]) throw next;
@@ -1652,7 +1680,7 @@ it("after Pay's reader timeout on S/101 and a card from the table's Pay window t
   await flush(el, 6);
   await closeBillPay(el);
   const shown = await payFound(el, waiting);
-  expect(offered(shown)).toEqual([true, false, false]);
+  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   expect(windowOf(el)!.cardUnanswered).toBe(true);
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
 
@@ -1662,7 +1690,7 @@ it("after Pay's reader timeout on S/101 and a card from the table's Pay window t
   expect(posts).toHaveLength(2);
   expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
   await flush(el);
-  expect(offered(shown)).toEqual([true, true, true]);
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
   emit(shown, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   emit(windowOf(el)!, "find-bill-close");
@@ -1705,7 +1733,7 @@ it("a card from the table's Pay window that the reader leaves unanswered after t
   await vi.waitFor(() => expect(redLine(windowOf(el)!)).toBe(t("find_bill.reader_unanswered")));
 });
 
-it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill offering only Charge on that bill", async () => {
+it("after Pay's reader timeout on S/101, Pay for items from the table's Pay window that reopens S/101 as another bill leaves Pay over Find a bill taking only Charge on that bill", async () => {
   const reopened = {
     ...waiting,
     workingOrderId: "wo-53",
@@ -1737,7 +1765,7 @@ it("after Pay's reader timeout on S/101, Pay for items from the table's Pay wind
   await flush(el, 6);
   vi.mocked(api.getFindBill).mockResolvedValue(reopened);
 
-  expect(offered(await payFound(el, reopened))).toEqual([true, false, false]);
+  expect(offered(await payFound(el, reopened))).toEqual(["on", "greyed", "greyed"]);
 });
 
 it("a reader payment the box takes for less than the bill owes offers its payment slip in the window when a slip printer is free", async () => {
