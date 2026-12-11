@@ -695,22 +695,22 @@ describe("vf-fiscal-filing-screen", () => {
     expect(location.pathname).toBe("/fiscal-filing");
   });
 
-  it("opens a case from the eye at the row end with one keyboard link", async () => {
+  it("opens a case from the chevron at the row end with one keyboard link", async () => {
     history.replaceState(null, "", "/fiscal-filing");
     const { screen } = await mount(vi.fn(async () => overview()));
     applyTokens(screen);
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     const row = table.shadowRoot!.querySelector('tr[data-row-key="rec-1"]')!;
-    const eye = row.querySelector("td:last-child wt-icon[name=eye-open]");
-    expect(eye).not.toBeNull();
+    const chevron = row.querySelector("td:last-child wt-icon[name=chevron-right]");
+    expect(chevron).not.toBeNull();
     const links = Array.from(row.querySelectorAll<HTMLAnchorElement>("a[href]"));
     expect(links.filter((link) => link.tabIndex >= 0).map((link) => link.ariaLabel)).toEqual([
       "View case: T1/41",
     ]);
 
-    eye!.scrollIntoView({ block: "center", inline: "nearest" });
-    const { x, y, width, height } = eye!.getBoundingClientRect();
+    chevron!.scrollIntoView({ block: "center", inline: "nearest" });
+    const { x, y, width, height } = chevron!.getBoundingClientRect();
     const hit = table.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
     expect(hit?.getAttribute("href")).toBe("/fiscal-filing/case/rec-1");
     const target = hit!.getBoundingClientRect();

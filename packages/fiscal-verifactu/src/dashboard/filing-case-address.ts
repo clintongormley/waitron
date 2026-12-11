@@ -21,6 +21,6 @@ export function caseView(): DataTableColumn<FilingCaseView> {
     hideHeadingLabel: true,
     pinned: "end",
     // The pinned row link underneath takes the click and shares keyboard focus with the row.
-    cell: () => html`<wt-icon part="case-view-icon" name="eye-open" size="lg"></wt-icon>`,
+    cell: () => html`<wt-icon part="case-view-icon" name="chevron-right" size="lg"></wt-icon>`,
   };
 }
