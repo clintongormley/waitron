@@ -133,15 +133,20 @@ it.each([
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
-  "uses the Prep stations page name in the closed-station alerts and destination in %s",
+  "uses the Prep stations page name in alerts and their destination in %s",
   (locale) => {
     setLocale(locale);
     const pageName = tKit("nav.prep_stations");
     expect(tKit("prep.title")).toBe(pageName);
     expect(goToLabel("prep-stations")).toBe("Ves a Estacions de preparació");
-    const params = { dishes: "Steak", orderNumber: 42, station: "Grill" };
-    for (const code of ["route.released_at_closed_station", "route.waiting_at_closed_station"]) {
-      expect(alertMessage(code, params, locale)).toContain(pageName);
+    const params = { dishes: "Steak", orderNumber: 42, station: "Grill", printer: "Kitchen" };
+    for (const code of [
+      "route.released_at_closed_station",
+      "route.waiting_at_closed_station",
+      "station.printer_down",
+      "station.screens_dark",
+    ]) {
+      expect(alertMessage(code, params, locale), code).toContain(pageName);
     }
   },
 );

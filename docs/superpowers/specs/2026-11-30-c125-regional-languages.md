@@ -70,6 +70,9 @@ watcher's clearance and any owner choice against the exact slice before building
    kitchen notice display contract with its consumers. Print and reprint in each language with real
    kitchen names, shared Catalan and a Valencian override. Check narrow rolls and unchanged
    English/Spanish tickets.
+
+   **11 December 2026:** the [stage 4 rollout plan](../plans/2026-12-01-c125-4a-regional-staff.md#pull-requests)
+   records how the existing kitchen notice and #5755 cover the display work in group 6.
 4. **Staff screens and surrounding flows.** Fill the existing typed catalogues and module-owned
    wording in batches. Complete setup, dashboard and till with their sign-in/recovery flows,
    alerts, linked guide anchors and related mail and export copy before adding that language to the

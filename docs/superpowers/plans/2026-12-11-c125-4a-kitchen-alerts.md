@@ -1,6 +1,6 @@
 # C125-4a · Dashboard station, Pass and dish-routing alerts
 
-In the Catalan and Valencian Dashboard previews, staff can read why a dish stayed at a closed station or was held for an unanswered allergy question, and whether a printer, station screen or Pass display has fallen silent. This is [C125 stage 4](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan), [rollout group 3](2026-12-01-c125-4a-regional-staff.md#pull-requests). The owner chose “Catalan+Valencian first (Recommended)” on 30 November (picker `desk/done/20261130-1922-K-c125-rollout.md:21`). Public language choices stay in the release cut. Before writing the kitchen wording, confirm Lane H’s #5755 is on main and check its final `expo.title`, `pass.fire` and `station.title`.
+In the Catalan and Valencian Dashboard previews, staff can read why a dish stayed at a closed station or was held for an unanswered allergy question, and whether a printer, station screen or Pass display has fallen silent. This is [C125 stage 4](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan), [rollout group 3](2026-12-01-c125-4a-regional-staff.md#pull-requests). The owner chose “Catalan+Valencian first (Recommended)” on 30 November (picker `desk/done/20261130-1922-K-c125-rollout.md:20`). Public language choices stay in the release cut. Before writing the kitchen wording, confirm Lane H’s #5755 is on main and check its final `expo.title`, `pass.fire` and `station.title`.
 
 ## Current design and pieces used
 

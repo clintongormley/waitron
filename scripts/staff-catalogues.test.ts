@@ -263,6 +263,23 @@ it("names the Valencian keep action in the sold-out dish explanation", () => {
   expect(catalogue["table.flag_choices"]).toContain(catalogue["table.flag_keep"]!);
 });
 
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "names the till's kitchen actions in Dashboard alerts in %s",
+  (locale) => {
+    const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+    const released = ALERT_MESSAGES["route.released_at_closed_station"]!;
+    const waiting = ALERT_MESSAGES["route.waiting_at_closed_station"]!;
+    const pass = ALERT_MESSAGES["kitchen_screen.pass_dark"]!;
+    const move = `«${till["table.move_station"]}»`;
+    expect(released[locale] ?? released["ca-ES"]).toContain(move);
+    expect(waiting[locale] ?? waiting["ca-ES"]).toContain(move);
+    expect(waiting[locale] ?? waiting["ca-ES"]).toContain(`«${till["pass.fire"]}»`);
+    expect(pass[locale] ?? pass["ca-ES"]).toContain(
+      `vista del ${till["expo.title"]!.toLowerCase()}`,
+    );
+  },
+);
+
 it.each([
   ["ca-ES", "aquest"],
   ["ca-ES-valencia", "este"],
