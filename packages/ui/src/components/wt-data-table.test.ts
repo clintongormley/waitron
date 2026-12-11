@@ -5500,7 +5500,7 @@ const phoneList = {
 
 test("draws compact rows on the first frame and keeps their actions and sort heading in reach", async () => {
   await inWindow(390, 844, async () => {
-    const el = await table(phoneList);
+    const el = await table({ ...phoneList, centerAligned: true });
     const root = el.shadowRoot!;
     const head = root.querySelector("thead")!;
     const row = root.querySelector('tbody tr[data-row-key="b"]')!;
@@ -5517,6 +5517,7 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
     const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
     expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(390);
     expect(menu.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(row.querySelector("td[data-actions]")!).verticalAlign).toBe("top");
     expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(64);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
     const title = row.querySelector<HTMLElement>('[part="phone-row-title"]')!;

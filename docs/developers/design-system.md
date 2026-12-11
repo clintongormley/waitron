@@ -1015,8 +1015,12 @@ and the "at the row's top, on one line" cases in `apps/dashboard/src/screens/men
 which measure three rows at 1280 px only. `denseRows` sets no row height: give the row a control with
 a `--wt-tap-min` target where you need a 44 px minimum.
 
-Use `centerAligned` (`center-aligned` in markup) to centre body cells vertically, including a group
-of actions that wraps to two lines. `topAligned` takes precedence when both options are set.
+Use `centerAligned` (`center-aligned` in markup) to centre data cells vertically in the standard
+layout, including a group of actions that wraps to two lines. The `phoneRow` summary uses its own
+alignment, and `topAligned` takes precedence when both options are set. The shared table alignment
+and compact-row cases in `packages/ui/src/components/wt-data-table.test.ts` check the two options and
+the phone summary. The waiting-row cases in `apps/dashboard/src/screens/devices-screen.test.ts`
+measure one request at 1440 and 390 px in English, in the light theme.
 
 A reorderable table (`ReorderController.tableStyles`, `packages/ui/src/reorder-table.ts`) lines its
 body cells up by the baseline. Guards, weaker than their name: the first-line cases in

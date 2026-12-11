@@ -352,7 +352,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         text-align: center;
       }
       table[data-center-controls] td,
-      :host([center-aligned]:not([top-aligned])) tbody td {
+      :host([center-aligned]:not([top-aligned], [phone-rows])) tbody td {
         vertical-align: middle;
       }
       table[data-center-controls] .tree-cell {
