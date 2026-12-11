@@ -114,7 +114,7 @@ it("selecting an authorizer without typing is exempt, and deleting all digits re
   await expect.poll(() => app.cancelled).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
-it("Authorize sends exact leading-zero proof once and clears the warning without asking", async () => {
+it("Authorise sends exact leading-zero proof once and clears the warning without asking", async () => {
   const { app, form } = await mount();
   await pick(form);
   await key(form, "0");
@@ -150,7 +150,7 @@ it("a refusal or roster refresh cannot clear unsubmitted digits or a pending que
   expect(unload()).toBe(true);
   expect(app.submitted).toEqual([]);
 });
-it("Authorize invalidates an outstanding Back answer before clearing the proof", async () => {
+it("Authorise invalidates an outstanding Back answer before clearing the proof", async () => {
   const { app, form } = await mount();
   await pick(form);
   await key(form, "4");

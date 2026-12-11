@@ -316,7 +316,7 @@ options panel (`apps/till/src/widgets/dish-options-panel.ts`), and a sent dish's
 same groups: none draws a line under an unmet group, Add or Change dish stays greyed until every group's
 rule is met, Save stays disabled until then but is drawn `primary` once something has changed, and each group's rule (“Choose one”, “Choose at least 2”) is in its heading and in its
 accessible name. The supervisor override dialog
-(`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorize disabled while the PIN is
+(`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
 empty, before any press. In the Refund sheet, the approver picker is marked as required.
 
 ## The profile editor reads people and the venue's departments and zones
@@ -749,8 +749,8 @@ and windows inside a destination such as Find a bill or Hours.
 
 ## Decisions and deliberate limits
 
-- **Only PIN keys, Log in, Authorize and dishes buzz on the click (watcher, 2026-12-09; Log in and
-  Authorize added by A1983, #5777).** They carry `data-buzz-on-click`; every other button, the amount
+- **Only PIN keys, Log in, Authorise and dishes buzz on the click (watcher, 2026-12-09; Log in and
+  Authorise added by A1983, #5777).** They carry `data-buzz-on-click`; every other button, the amount
   and guest-count keypads included, buzzes as the finger lands. On those marked buttons a short press
   Chrome cancels as the start of a scroll still counts (`apps/till/src/cancelled-tap.ts`).
 - **Pay under the Undo bar (watcher, 2026-12-01 10:21, inside the owner's 09:36 choice).** On a venue

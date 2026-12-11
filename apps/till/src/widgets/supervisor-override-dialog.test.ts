@@ -203,7 +203,7 @@ describe("till-supervisor-override-dialog", () => {
     expect(pad(el)!.value).toBe("");
   });
 
-  it("does not confirm on an empty PIN (the Authorize control is guarded)", async () => {
+  it("does not confirm on an empty PIN (the Authorise control is guarded)", async () => {
     const { el } = await mount();
     const confirmed = vi.fn();
     el.addEventListener("override-confirm", confirmed);
@@ -344,7 +344,7 @@ describe("till-supervisor-override-dialog: approval prompts", () => {
   });
 });
 
-it("hands a refusal to the footer row while Authorize remains usable for retry", async () => {
+it("hands a refusal to the footer row while Authorise remains usable for retry", async () => {
   const { el } = await mount();
   await pick(el, "sup-1");
   await typePin(el, "1234");
