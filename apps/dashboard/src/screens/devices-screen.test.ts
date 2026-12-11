@@ -4244,7 +4244,6 @@ describe("add a device", () => {
   type Field = HTMLElement & { value: string; error: string; invalid: boolean };
   type Button = HTMLElement & { disabled: boolean; variant: string };
 
-  /** Waiting rows are table cells, which live in the table's own shadow root. */
   function deep(root: ShadowRoot | Element, sel: string): HTMLElement | null {
     const found = root.querySelector<HTMLElement>(sel);
     if (found) return found;
@@ -4475,6 +4474,68 @@ describe("add a device", () => {
     expect(q(el, "[data-test=waiting-empty]")).toBeNull();
   });
 
+  it("shows one card per waiting request under Asking to pair", async () => {
+    const el = await openAdd(stubApi());
+    const first = d(el, "[data-test=waiting-row-r1]")!;
+    const second = d(el, "[data-test=waiting-row-r2]")!;
+
+    expect(first.closest("li wt-card")).not.toBeNull();
+    expect(second.closest("li wt-card")).not.toBeNull();
+    expect(second.closest("wt-card")).not.toBe(first.closest("wt-card"));
+    expect(d(el, "[data-test=add-device-modal] wt-data-table")).toBeNull();
+  });
+
+  it("shows how long ago each device asked", async () => {
+    vi.setSystemTime(new Date("2026-09-08T10:05:10Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const before = currentLocale();
+    setLocale("en-GB");
+    try {
+      const el = await openAdd(
+        stubApi({
+          joinRequests: vi
+            .fn()
+            .mockResolvedValue([pending[0], { ...pending[1]!, createdAt: "2026-09-08T10:05:00Z" }]),
+        }),
+      );
+      for (const [id, label] of [
+        ["r1", "Asked 3 min ago"],
+        ["r2", "Asked a few seconds ago"],
+      ]) {
+        const asked = d(el, `[data-test=waiting-asked-${id}]`)!;
+        const elapsed = deep(asked, "time")?.textContent ?? "";
+        expect([asked.textContent?.trim(), elapsed].filter(Boolean).join(" ")).toBe(label);
+      }
+    } finally {
+      setLocale(before);
+    }
+  });
+
+  it("keeps Rechazar and Emparejar on the same line at 390 px", async () => {
+    const previousWidth = window.innerWidth;
+    const previousHeight = window.innerHeight;
+    const before = currentLocale();
+    setLocale("es-ES");
+    try {
+      await page.viewport(390, 844);
+      const el = await openAdd(stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) }));
+      const denyButton = q(el, "[data-test=join-deny-r1]")!;
+      const pairButton = q(el, "[data-test=pair-r1]")!;
+      expect(denyButton.textContent?.trim()).toBe("Rechazar");
+      expect(pairButton.textContent?.trim()).toBe("Emparejar");
+      const deny = denyButton.getBoundingClientRect();
+      const pair = pairButton.getBoundingClientRect();
+
+      expect(deny.top).toBe(pair.top);
+      expect(deny.right).toBeLessThan(pair.left);
+    } finally {
+      setLocale(before);
+      await page.viewport(previousWidth, previousHeight);
+    }
+  });
+
   it("makes Pair primary when the single waiting request can be paired", async () => {
     const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) });
     const el = await openAdd(api);
@@ -4482,6 +4543,31 @@ describe("add a device", () => {
     expect(pair.disabled).toBe(false);
     expect(pair.variant).toBe("primary");
   });
+
+  it.each([1440, 390])(
+    "centres the waiting name and time beside the actions at %i px",
+    async (width) => {
+      const previousWidth = window.innerWidth;
+      const previousHeight = window.innerHeight;
+      try {
+        await page.viewport(width, 844);
+        const el = await openAdd(
+          stubApi({
+            joinRequests: vi.fn().mockResolvedValue([{ ...pending[0]!, label: "Pass" }]),
+          }),
+        );
+        const name = d(el, "[data-test=waiting-row-r1]")!.getBoundingClientRect();
+        const time = d(el, "[data-test=waiting-asked-r1]")!.getBoundingClientRect();
+        const actions = q(el, ".pairing-request-actions")!.getBoundingClientRect();
+        const nameAndTimeMiddle = (name.top + time.bottom) / 2;
+        const actionsMiddle = (actions.top + actions.bottom) / 2;
+
+        expect(Math.abs(nameAndTimeMiddle - actionsMiddle)).toBeLessThanOrEqual(2);
+      } finally {
+        await page.viewport(previousWidth, previousHeight);
+      }
+    },
+  );
 
   it("keeps a long waiting name and both actions inside the Add dialog at 400 px", async () => {
     const width = window.innerWidth,
@@ -4505,16 +4591,9 @@ describe("add a device", () => {
         .shadowRoot!.querySelector("dialog")!
         .getBoundingClientRect();
       expect(dialog.right).toBeLessThanOrEqual(400);
-      const table = q(el, "[data-test=waiting-table]") as HTMLElementTagNameMap["wt-data-table"];
-      await table.updateComplete;
-      const heading = table.shadowRoot!.querySelector('thead th[data-pinned="end"]')!;
-      expect(heading.querySelector("wt-icon")).toBeNull();
-      expect(heading.textContent?.trim()).toBe(t("devices.actions"));
+      const requests = q(el, "[data-test=waiting-requests]")!;
       expect(d(el, "[data-test=returning-hint-r1]")).not.toBeNull();
-      for (const node of [table, ...table.shadowRoot!.querySelectorAll<HTMLElement>("*")])
-        expect(node.scrollWidth, node.className || node.tagName).toBeLessThanOrEqual(
-          node.clientWidth || node.scrollWidth,
-        );
+      expect(requests.scrollWidth).toBeLessThanOrEqual(requests.clientWidth);
       for (const id of ["r1", "r2"])
         for (const sel of [
           `waiting-row-${id}`,
@@ -4536,9 +4615,9 @@ describe("add a device", () => {
     const api = stubApi();
     const el = await openAdd(api);
 
-    const table = q(el, "[data-test=waiting-table]")!;
-    expect(table.shadowRoot!.textContent).toContain("Bar 1");
-    expect(table.shadowRoot!.textContent).not.toContain(REAL_NUMBER);
+    const requests = q(el, "[data-test=waiting-requests]")!;
+    expect(requests.textContent).toContain("Bar 1");
+    expect(requests.textContent).not.toContain(REAL_NUMBER);
     expect(d(el, "[data-choice]")).toBeNull();
     expect(api.joinChallenge).not.toHaveBeenCalled();
   });
@@ -4549,7 +4628,7 @@ describe("add a device", () => {
 
     expect(text(el, "[data-test=waiting-empty]")).toBe(t("devices.waiting"));
     expect(q(el, "[data-test=waiting-empty] wt-spinner")).not.toBeNull();
-    expect(q(el, "[data-test=waiting-table]")).toBeNull();
+    expect(q(el, "[data-test=waiting-requests]")).toBeNull();
   });
 
   it("does not say it is waiting once the dialog no longer accepts devices", async () => {
@@ -5049,7 +5128,7 @@ describe("add a device", () => {
     });
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
-    expect(q(el, "[data-test=waiting-table]")).toBeNull();
+    expect(q(el, "[data-test=waiting-requests]")).toBeNull();
     expect(api.acceptDeviceJoinRequest).toHaveBeenCalledTimes(1);
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
     q(el, "[data-test=add-another-device]")!.click();
@@ -5067,7 +5146,7 @@ describe("add a device", () => {
     vi.mocked(api.joinRequests).mockResolvedValue([pending[1]!]);
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
-    expect(q(el, "[data-test=waiting-table]")).toBeNull();
+    expect(q(el, "[data-test=waiting-requests]")).toBeNull();
     expect(api.acceptDeviceJoinRequest).toHaveBeenCalledTimes(1);
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
     q(el, "[data-test=add-another-device]")!.click();
@@ -6003,9 +6082,9 @@ describe("add a device", () => {
 
     it("shows the requested name for pairing and preserves the returning device's saved name", async () => {
       const el = await openAdd(waiting());
-      const cell = d(el, "[data-test=waiting-row-d2]")!.closest("td")!;
-      expect(cell.textContent).toContain(t("devices.requested_as").replace("{name}", "Tablet"));
-      expect(cell.textContent).toContain("Revoked pass");
+      const card = d(el, "[data-test=waiting-row-d2]")!.closest("wt-card")!;
+      expect(card.textContent).toContain(t("devices.requested_as").replace("{name}", "Tablet"));
+      expect(card.textContent).toContain("Revoked pass");
       await openPair(el, "d2");
       expect(text(el, "#pair-prompt")).toBe(
         t("devices.join_match_prompt").replace("{name}", "Tablet"),

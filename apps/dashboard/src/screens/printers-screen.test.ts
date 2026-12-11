@@ -2537,7 +2537,9 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=join-label-j1]")).toBe("kitchen-pi");
-    expect(timeWords(q(el, "[data-test=join-asked-j1]"))).toBe("hace 88 días");
+    const asked = q(el, "[data-test=join-asked-j1]");
+    expect(asked?.textContent?.trim()).toBe("Solicitó");
+    expect(timeWords(asked)).toBe("hace 88 días");
     expect(text(el, "[data-test=join-origin]")).toBe(window.location.origin);
   });
 
@@ -2599,6 +2601,21 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=no-join-requests]")).toBe(t("printers.join_none", "es-ES"));
+  });
+
+  it("offers full-size Deny then Pair on the waiting print agent", async () => {
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    const buttons = [...q(el, "[data-test=join-row-j1]")!.querySelectorAll("wt-button")];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Rechazar", "Emparejar"]);
+    expect(buttons.map((button) => button.variant)).toEqual(["secondary", "primary"]);
+    for (const button of buttons)
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   });
 
   it("denies only on the confirming second click, then reloads the queue", async () => {

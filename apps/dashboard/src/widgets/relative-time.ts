@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-relative-time.js";
 import { currentLocale } from "../i18n/t.js";
 
@@ -14,6 +14,7 @@ export function relativeTime(
     calendar = false,
     dayOnly = false,
     midSentence = false,
+    recentLabel,
     locale = currentLocale(),
     now = browserNow,
     timeZone = "",
@@ -22,6 +23,7 @@ export function relativeTime(
     calendar?: boolean;
     dayOnly?: boolean;
     midSentence?: boolean;
+    recentLabel?: string;
     locale?: string;
     now?: () => Date;
     timeZone?: string;
@@ -36,6 +38,7 @@ export function relativeTime(
       ?calendar=${calendar}
       ?day-only=${dayOnly}
       ?mid-sentence=${midSentence}
+      recent-label=${recentLabel ?? nothing}
       .now=${now}
     ></wt-relative-time
     >${after}`;

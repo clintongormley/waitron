@@ -32,7 +32,6 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-banner.js";
-import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -96,6 +95,11 @@ import {
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { PageTestPages } from "../widgets/page-test-pages.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
+import {
+  pairingRequestButtons,
+  pairingRequestCard,
+  pairingRequestStyles,
+} from "../widgets/pairing-request-card.js";
 import {
   equipmentLabelItems,
   equipmentLabelWindow,
@@ -283,6 +287,7 @@ export class PrintersScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     holdNoticeStyles,
+    pairingRequestStyles,
     settingsCardStyles,
     printerDetailsStyles,
     printerEditStyles,
@@ -417,29 +422,9 @@ export class PrintersScreen extends LitElement {
       .empty {
         color: var(--wt-color-text-muted);
       }
-      .row {
-        display: flex;
-        gap: var(--wt-space-3);
-        align-items: flex-end;
-        flex-wrap: wrap;
-      }
-      .details {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        min-width: 0;
-        margin-right: auto;
-      }
       .label {
         font-weight: var(--wt-font-weight-bold);
         color: var(--wt-color-text);
-      }
-      .meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       .hint {
         margin: 0 0 var(--wt-space-3);
@@ -2506,40 +2491,24 @@ export class PrintersScreen extends LitElement {
   /** No join number is shown or fetched for the row. */
   #renderJoinRequest(request: JoinRequestRow): TemplateResult {
     const armed = this.armedDenyId === request.id;
-    return html`<li data-test="join-row-${request.id}">
-      <wt-card>
-        <div class="row">
-          <div class="details">
-            <span class="label" data-test="join-label-${request.id}">${request.label}</span>
-            <span class="meta">
-              <span data-test="join-asked-${request.id}">${printerTime(request.createdAt)}</span>
-              ${
-                request.previouslyDenied
-                  ? html`<span> · ${t("printers.join_previously_denied")}</span>`
-                  : nothing
-              }
-            </span>
-          </div>
-          <wt-button
-            variant="primary"
-            size="sm"
-            data-test="join-review-${request.id}"
-            aria-label=${`${t("printers.join_review")} ${request.label}`}
-            @click=${() => void this.#openRequest(request.id)}
-            >${t("printers.join_review")}</wt-button
-          >
-          <wt-button
-            variant="danger"
-            size="sm"
-            data-test="join-deny-${request.id}"
-            data-armed=${armed ? "true" : nothing}
-            aria-label=${`${armed ? t("printers.join_deny_confirm") : t("printers.join_deny")} ${request.label}`}
-            @click=${() => this.#onDeny(request.id)}
-            >${armed ? t("printers.join_deny_confirm") : t("printers.join_deny")}</wt-button
-          >
-        </div>
-      </wt-card>
-    </li>`;
+    return pairingRequestCard({
+      rowTestId: `join-row-${request.id}`,
+      name: request.label,
+      nameTestId: `join-label-${request.id}`,
+      at: request.createdAt,
+      timeTestId: `join-asked-${request.id}`,
+      details: request.previouslyDenied
+        ? html`<div>${t("printers.join_previously_denied")}</div>`
+        : nothing,
+      actions: pairingRequestButtons({
+        requestId: request.id,
+        name: request.label,
+        pairTestId: `join-review-${request.id}`,
+        confirmDeny: armed,
+        onDeny: () => this.#onDeny(request.id),
+        onPair: () => void this.#openRequest(request.id),
+      }),
+    });
   }
 
   /** Tapping a number is the accept, so there is no separate Accept control; a wrong tap denies the
@@ -2673,11 +2642,11 @@ export class PrintersScreen extends LitElement {
       </ol>
       ${this.#renderPairing()}
       <section data-test="join-panel">
-        <h3 class="panel-title">${t("printers.join_waiting_title")}</h3>
+        <h3 id="join-waiting-title" class="panel-title">${t("printers.join_waiting_title")}</h3>
         ${
           this.pendingJoins.length === 0
             ? html`<p class="empty" data-test="no-join-requests">${t("printers.join_none")}</p>`
-            : html`<ol>
+            : html`<ol class="pairing-requests" role="list" aria-labelledby="join-waiting-title">
                 ${this.pendingJoins.map((r) => this.#renderJoinRequest(r))}
               </ol>`
         }
