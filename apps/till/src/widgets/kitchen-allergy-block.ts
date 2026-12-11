@@ -51,8 +51,8 @@ export function kitchenAllergyBlock(
       Object.entries(allergens).map(([code, entry]) => allergenLabel(code, entry, language)),
       language,
     );
-  // English and Spanish are captured when the dish is sent. The regional boards name the same
-  // recorded avoids and clashes using the staff catalogue.
+  // Keep the captured English and Spanish labels. The regional boards name the same recorded
+  // avoids and clashes using the staff catalogue.
   const lists =
     language === "en" || language === "es"
       ? {

@@ -99,8 +99,7 @@ it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("sorts Counter orders in %s", asyn
   const retrieved: unknown[] = [];
   el.addEventListener("retrieve-order", (event) => retrieved.push((event as CustomEvent).detail));
   const pay = movedList.shadowRoot!.querySelector<HTMLElement>("[data-waiting-pay]")!;
-  expect(pay.textContent!.trim().startsWith(regional ? "Paga " : "Pay ")).toBe(true);
-  expect(pay.textContent).toContain(regional ? "3,90" : "3.90");
+  expect(pay.textContent).toContain(regional ? "Paga 3,90" : "Pay €3.90");
   await userEvent.click(pay);
   expect(retrieved).toEqual([{ id: moved.id, ready: true, pay: true }]);
   expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);

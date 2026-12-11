@@ -64,7 +64,6 @@ describe("A669 boards pass", () => {
       fill(catalanKitchen["kitchen_allergy.line"], { who: allergyBlock.who, allergens: "Llet" }),
     );
   });
-
   for (const kind of ["bill", "group"] as const)
     for (const mode of ["all", "pass", "monitor"] as const)
       it(`marks a ${kind} card's head once for its allergy, leaves a card without one unmarked and draws every dish on ${mode}`, async () => {

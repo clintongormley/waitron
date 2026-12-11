@@ -4,7 +4,7 @@ export const catalanKitchen = {
   "bill_pay.amount_pay": "Paga {amount}",
   "counter.held_move_draft_conflict":
     "Algú altre té plats sense enviar en aquesta comanda aparcada.",
-  "counter.moved_to_table": "Traslladat a {table}",
+  "counter.moved_to_table": "Passada a {table}",
   "counter.round_reread_failed":
     "S’ha enviat el torn de plats, però no s’ha pogut tornar a llegir la comanda.",
   "counter.round_sent_ago": "Enviat\u00a0{ago}",
@@ -18,7 +18,7 @@ export const catalanKitchen = {
   "expo.ready": "A punt",
   "expo.reprint": "Torna a imprimir",
   "expo.title": "Passe",
-  "expo.watcher_empty": "Res en espera",
+  "expo.watcher_empty": "Res pendent aquí",
   "expo.zone_not_allowed": "El perfil d’aquest dispositiu no permet treballar en aquesta zona.",
   "kitchen_allergy.clash": "Conté {allergens} — s’ha enviat igualment",
   "kitchen_allergy.line": "AL·LÈRGIA · {who}: {allergens}",
@@ -45,7 +45,8 @@ export const catalanKitchen = {
   "pass.kind.new_order": "Comanda nova",
   "pass.kind.next_course": "Torn de plats següent",
   "pass.other_pass": "{station}: pendent del seu passe",
-  "pass.station_closed_dish": "{station} està tancada: el plat no es pot preparar a {station}",
+  "pass.station_closed_dish":
+    "{station} està tancada. El plat es podrà enviar quan es mogui a una altra estació des del punt de venda o quan es torni a obrir {station} per avui.",
   "pass.station_closed_extra":
     "{station} està tancada: «Envia ara» l’envia igualment a aquesta estació",
   "pass.waiting_for_pass": "Pendent del passe",
@@ -142,6 +143,7 @@ export const catalanKitchen = {
 
 export const valencianKitchen = {
   "counter.held_move_draft_conflict": "Algú altre té plats sense enviar en esta comanda aparcada.",
+  "expo.watcher_empty": "Res pendent ací",
   "expo.zone_not_allowed": "El perfil d’este dispositiu no permet treballar en esta zona.",
   "kitchen_allergy.marker": "Al·lèrgia en esta comanda",
   "kitchen_screen.choose_again": "Este dispositiu no té cap estació ni zona per a mostrar ací.",
@@ -152,7 +154,8 @@ export const valencianKitchen = {
   "pass.already_at": "Ja està en {station}",
   "pass.column.to_fire": "Per a enviar",
   "pass.columns_held_to_fire": "En espera + Per a enviar",
-  "pass.station_closed_dish": "{station} està tancada: el plat no es pot preparar en {station}",
+  "pass.station_closed_dish":
+    "{station} està tancada. El plat es podrà enviar quan es moga a una altra estació des del punt de venda o quan es torne a obrir {station} per hui.",
   "pass.station_closed_extra":
     "{station} està tancada: «Envia ara» l’envia igualment a esta estació",
   "station.acknowledge_error": "No s’ha pogut traure l’avís.",

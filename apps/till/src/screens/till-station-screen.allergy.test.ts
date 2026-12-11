@@ -107,9 +107,12 @@ describe("A669 boards acknowledgement", () => {
         allergens: `${nuts} i Cereals que continguin gluten (Blat)`,
       }),
     );
-    expect(warning.querySelector(".kitchen-allergy-clash")!.textContent).toBe(
+    const clash = ".kitchen-allergy-clash";
+    expect(warning.querySelector(clash)!.textContent).toBe(
       fill(catalanKitchen["kitchen_allergy.clash"], { allergens: nuts }),
     );
+    const corrected = root.querySelector("[data-notice] [data-kitchen-allergy]")!;
+    expect(corrected.querySelector(clash)).toBeNull();
   });
 
   for (const deviceMode of [false, true]) {
