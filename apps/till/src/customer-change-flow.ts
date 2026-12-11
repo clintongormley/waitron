@@ -85,11 +85,15 @@ const SETTINGS_FAULTS = new Set([
   "email.test_tls_refused",
 ]);
 
-const beingEmailed = (sent: InvoiceDeliveryAttempt | null | undefined) =>
-  sent?.medium === "email" && (sent.status === "queued" || sent.status === "sending");
+/** Whether `sent` is still being sent and can be followed by its id; `#resend`'s reprint has none. */
+const underWay = (sent: InvoiceDeliveryAttempt | null | undefined) =>
+  sent?.id != null && (sent.status === "queued" || sent.status === "sending");
 
-const underWayOrFailed = (sent: InvoiceDeliveryAttempt | null) =>
-  sent?.status === "queued" || sent?.status === "sending" || sent?.status === "failed";
+const underWayFailedOrUnknown = (sent: InvoiceDeliveryAttempt | null) =>
+  sent?.status === "queued" ||
+  sent?.status === "sending" ||
+  sent?.status === "failed" ||
+  sent?.status === "unknown";
 
 /** Whether `sent` failed for a cause an unchanged resend cannot get past. */
 const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
@@ -174,8 +178,8 @@ export class CustomerChangeFlow {
     this.#following = setTimeout(() => void this.#reread(receipt, document), DELIVERY_REREAD_MS);
   }
 
-  /** Rereads the document's deliveries while the line still says it is being emailed, and redraws
-   * the line from the attempt once that is no longer being sent. */
+  /** Rereads the document's deliveries while the line still says it is being sent, and redraws the
+   * line from the attempt once that is no longer being sent. */
   async #reread(receipt: object, document: CustomerChangeDocument): Promise<void> {
     const onLine = () =>
       this.#done?.receipt === receipt &&
@@ -192,8 +196,8 @@ export class CustomerChangeFlow {
     if (!this.#settle(document, current)) this.#follow(receipt, document);
   }
 
-  /** Has the line take the ticket's latest delivery read: the end of the email it says is being
-   * sent or, once a newer attempt follows one under way or failed, only that the document was
+  /** Has the line take the ticket's latest delivery read: the end of the send it says is under way
+   * or, once a newer attempt follows one under way, failed or unknown, only that the document was
    * issued. The ticket reports that attempt itself, but not why an email failed, so the line still
    * gives the cause while no original has been delivered. */
   ticketDeliveriesRead(): void {
@@ -204,8 +208,8 @@ export class CustomerChangeFlow {
     const status = this.#deps.ticketDeliveries(document.saleId)?.status;
     const current = status?.current;
     if (status == null || current == null) return;
-    if (!done.superseded && (current.id === sent?.id || !underWayOrFailed(sent))) {
-      if (beingEmailed(sent)) this.#settle(document, current);
+    if (!done.superseded && (current.id === sent?.id || !underWayFailedOrUnknown(sent))) {
+      if (underWay(sent)) this.#settle(document, current);
       return;
     }
     const failed =
@@ -221,7 +225,7 @@ export class CustomerChangeFlow {
     document: CustomerChangeDocument,
     current: InvoiceDeliveryAttempt | null | undefined,
   ): boolean {
-    if (current == null || beingEmailed(current)) return false;
+    if (current == null || underWay(current)) return false;
     // The read names the address only to a till that may deliver invoices; the answer named it, for
     // its own attempt.
     const known = current.id === document.sent?.id ? document.sent : undefined;
@@ -281,7 +285,7 @@ export class CustomerChangeFlow {
     };
     const document = sentDocument(outcome);
     // A ticket that reads the document's deliveries itself feeds the line (`ticketDeliveriesRead`).
-    if (beingEmailed(document.sent) && this.#deps.ticketDeliveries(document.saleId) === null)
+    if (underWay(document.sent) && this.#deps.ticketDeliveries(document.saleId) === null)
       this.#follow(done.receipt, document);
     this.#deps.host.requestUpdate();
   }
