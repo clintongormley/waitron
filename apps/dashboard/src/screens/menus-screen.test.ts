@@ -1648,7 +1648,7 @@ describe("the menus list's Status column and its changes link", () => {
   }
 
   function link(el: MenusScreen, id: string): HTMLAnchorElement | null {
-    return row(el, id).querySelector<HTMLAnchorElement>('a[part="changes-link"]');
+    return row(el, id).querySelector<HTMLAnchorElement>('a[part~="changes-link"]');
   }
 
   function mark(el: MenusScreen, id: string): HTMLElement | null {

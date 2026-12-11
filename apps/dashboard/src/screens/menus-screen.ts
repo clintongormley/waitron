@@ -1,3 +1,4 @@
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -245,6 +246,7 @@ function ownedSectionAt(structure: MenuStructure | null, key: string): string | 
 export class MenusScreen extends LitElement {
   @property({ attribute: false }) reportLateSave?: (name: string) => void;
   static override styles = [
+    tableTextLinkStyles,
     MenuStructureRefusal.styles,
     dashboardReadNoticeStyles,
     baseStyles,
@@ -373,7 +375,6 @@ export class MenusScreen extends LitElement {
       wt-data-table::part(period-link) {
         display: inline-block;
         min-block-size: var(--wt-space-5);
-        color: var(--wt-color-primary-text);
       }
       wt-data-table::part(period-label) {
         display: block;
@@ -401,7 +402,6 @@ export class MenusScreen extends LitElement {
         display: inline-flex;
         align-items: center;
         min-height: var(--wt-tap-min);
-        color: var(--wt-color-primary-text);
       }
       /* Clashes stop the menu being published, so the danger colour says so. */
       wt-data-table::part(clashes-link) {
@@ -410,9 +410,7 @@ export class MenusScreen extends LitElement {
         min-height: var(--wt-tap-min);
         color: var(--wt-color-danger);
       }
-      wt-data-table::part(changes-link):focus-visible,
-      wt-data-table::part(clashes-link):focus-visible,
-      wt-data-table::part(period-link):focus-visible {
+      wt-data-table::part(clashes-link):focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
@@ -1841,7 +1839,7 @@ export class MenusScreen extends LitElement {
     return html`<span part="changes"
       ><dashboard-status-dot tone="warning"></dashboard-status-dot
       ><a
-        part="changes-link"
+        part="changes-link table-text-link"
         data-test=${`changes-${menu.id}`}
         href=${tabAddress(menu.id, "preview")}
         aria-label=${`${label}: ${menu.name}`}
@@ -1898,7 +1896,7 @@ export class MenusScreen extends LitElement {
           ${periods.map(
             ({ label, href }) =>
               html`<li>
-                ${href ? html`<a part="period-link" href=${href}>${label}</a>` : label}
+                ${href ? html`<a part="period-link table-text-link" href=${href}>${label}</a>` : label}
               </li>`,
           )}
         </ul>

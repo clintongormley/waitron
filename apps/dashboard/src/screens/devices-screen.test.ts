@@ -1400,6 +1400,7 @@ describe("the device table", () => {
     await flush(el);
     expect(devicesTable(el).columns.map((c) => c.key)).not.toContain("reader");
     expect(dq(el.shadowRoot!, "[data-test=device-reader-d1]")).toBeNull();
+    expect(dq(el.shadowRoot!, "[data-test=device-receipt-d1]")).not.toBeNull();
     expect(q(el, "[data-test=inherited-note]")).toBeNull();
     el.canManageReaders = true;
     await flush(el);

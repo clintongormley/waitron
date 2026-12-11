@@ -1,3 +1,4 @@
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -49,6 +50,7 @@ import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-lay
 @customElement("dashboard-set-menus-screen")
 export class SetMenusScreen extends LitElement {
   static override styles = [
+    tableTextLinkStyles,
     dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
@@ -82,11 +84,6 @@ export class SetMenusScreen extends LitElement {
       wt-data-table::part(holder-link) {
         display: inline-block;
         min-block-size: var(--wt-space-5);
-        color: var(--wt-color-primary-text);
-      }
-      wt-data-table::part(holder-link):focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
       }
     `,
   ];
@@ -224,7 +221,7 @@ export class SetMenusScreen extends LitElement {
           ({ id, name }) =>
             html`<li>
               <a
-                part="holder-link"
+                part="holder-link table-text-link"
                 href=${`/menus/menu/${encodePathSegment(id)}/view/structure`}
                 @click=${(event: MouseEvent) => {
                   if (leftToBrowser(event)) return;

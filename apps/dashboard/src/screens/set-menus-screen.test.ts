@@ -274,7 +274,7 @@ it.each([
     const root = table.shadowRoot!;
     const row = root.querySelector<HTMLTableRowElement>('tr[data-row-key="daily"]')!;
     const anchor = await vi.waitFor(() => {
-      const found = row.querySelector<HTMLAnchorElement>('a[part="holder-link"]');
+      const found = row.querySelector<HTMLAnchorElement>('a[part~="holder-link"]');
       expect(found?.closest("td")).toBe(row.querySelectorAll("td")[column]);
       return found!;
     });
