@@ -349,9 +349,7 @@ describe("till-basket", () => {
     expect(el.shadowRoot!.querySelectorAll(".option .step-inc")).toHaveLength(0);
   });
 
-  // A pick taken more than once per dish shows a `×{quantity}` badge on its name; a single pick
-  // shows none. The count is the per-dish one carried on the pick — no derivation.
-  it("appends a ×N badge to a pick taken more than once per dish, and none to a single pick", async () => {
+  it("names a repeated pick by its count per dish and shows a single pick by name", async () => {
     const shot = offeredItem("p-shot", "Extra chupito", "0.50");
     const plain = offeredItem("p-plain", "Sin cebolla", "0.00");
     const burger: TillProduct = {
@@ -363,17 +361,14 @@ describe("till-basket", () => {
       offeredModifiers: [offeredExtras("list-extras", "Extras", [shot, plain])],
     };
     const store = new WorkingOrderStore();
-    store.addProduct(burger, "1", {
+    store.addProduct(burger, "2", {
       extras: [pick("list-extras", shot, 2), pick("list-extras", plain)],
     });
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const optionRows = el.shadowRoot!.querySelectorAll(".option");
-    expect(optionRows[0]!.textContent).toContain("Extra chupito");
-    expect(optionRows[0]!.textContent).toContain("×2"); // taken twice → badge
-    // …and it is priced twice: 0.50 × (1 dish × 2).
-    expect(optionRows[0]!.textContent).toContain(formatMoney("1.00", currentLocale()));
-    expect(optionRows[1]!.textContent).toContain("Sin cebolla");
-    expect(optionRows[1]!.textContent).not.toContain("×"); // single pick → no badge
+    expect(optionRows[0]!.querySelector(".name")?.textContent?.trim()).toBe("2 × Extra chupito");
+    expect(optionRows[0]!.textContent).toContain(formatMoney("2.00", currentLocale()));
+    expect(optionRows[1]!.querySelector(".name")?.textContent?.trim()).toBe("Sin cebolla");
   });
 
   it("removing the parent dish removes its picks with it", async () => {
@@ -685,7 +680,7 @@ describe("till-basket", () => {
 
     const tag = t("basket.not_offered");
     const pickRow = el.shadowRoot!.querySelector(".option")!;
-    expect(pickRow.textContent).toContain("Leche de avena");
+    expect(pickRow.textContent).toContain("2 × Leche de avena");
     // 0.40 × 2 cafés × 2 per café.
     expect(pickRow.textContent).toContain(formatMoney("1.60", currentLocale()));
     expect(pickRow.textContent).toContain(tag);
@@ -693,6 +688,12 @@ describe("till-basket", () => {
     expect(names[0]!.textContent).not.toContain(tag);
     expect(names[1]!.textContent).toContain("Cortado");
     expect(names[1]!.textContent).toContain(tag);
+
+    el.lineDetails = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".option .name")?.textContent).toContain(
+      "2 × Leche de avena",
+    );
   });
 
   it("marks each line a menu change blocks, in words for why, and leaves the others unmarked", async () => {

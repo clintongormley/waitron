@@ -8070,7 +8070,7 @@ describe("till-app", () => {
     emit(counter, "retrieve-order", { id: "wo-customised" });
     await flush(el);
 
-    expect(basketText(el)).toContain("Leche extra ×2");
+    expect(basketText(el)).toContain("2 × Leche extra");
     expect(basketText(el)).toContain(t("basket.not_offered"));
     // Two cafés at 1.50, and two milks per café at 0.75.
     expect(totalText(el)).toContain(formatMoney("6.00", currentLocale()));
@@ -8132,7 +8132,7 @@ describe("till-app", () => {
     counter.store.setLineQuantity(0, "1");
     await flush(el);
 
-    expect(basketText(el)).toContain("Leche extra ×2");
+    expect(basketText(el)).toContain("2 × Leche extra");
     // One café at 1.50, with two milks at 0.75.
     expect(totalText(el)).toContain(formatMoney("3.00", currentLocale()));
   });
@@ -8237,7 +8237,7 @@ describe("till-app", () => {
     counter.store.setLineQuantity(1, "2");
     await flush(el);
 
-    expect(basketText(el)).toContain("Leche extra ×2");
+    expect(basketText(el)).toContain("2 × Leche extra");
     // Two cafés with two milks each (2 × 1.50 + 4 × 0.75), and two plain cafés.
     expect(totalText(el)).toContain(formatMoney("9.00", currentLocale()));
     emit(counter, "park-order", { label: undefined });

@@ -1861,7 +1861,8 @@ quantities to align the rows within the card.
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
 Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Cheese`, or
 `perDish` for a counted extra, as in `2 × Lime`. The label leaves the count off when there is one.
-Pass it to `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` with
+Draft order rows, the basket, selection, Last added and draft summaries use the counted label
+with `perDish`. On a kitchen screen, pass the label to `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
 Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities

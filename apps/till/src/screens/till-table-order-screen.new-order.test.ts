@@ -605,14 +605,26 @@ describe("New order: compact rows", () => {
     draft.loadFrom("draft", [
       { product: beer, quantity: "1", place: { kind: "fire" } },
       { product: beer, quantity: "2", place: { kind: "new", slot: 1 } },
-      { product: beer, quantity: "2", place: { kind: "new", slot: 2 }, note: "No ice" },
+      {
+        product: beer,
+        quantity: "2",
+        place: { kind: "new", slot: 2 },
+        extras: [
+          { listId: "side", productId: "cheese", name: "Cheese", price: "1.00", quantity: 2 },
+        ],
+        note: "No ice",
+      },
     ]);
     const { el } = await wide({ draftStore: draft });
     await rowOf(el, 2);
     const names = [...root(el).querySelectorAll("[data-draft-select]")].map((box) =>
       box.getAttribute("aria-label"),
     );
-    expect(names).toEqual(["Select · Beer ×1", "Select · Beer ×2", "Select · Beer ×2 · No ice"]);
+    expect(names).toEqual([
+      "Select · Beer ×1",
+      "Select · Beer ×2",
+      "Select · Beer ×2 · 2 × Cheese · No ice",
+    ]);
   });
 
   it("a held row is ticked and light blue, not its selection box outlined; the grip still moves it", async () => {

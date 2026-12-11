@@ -172,7 +172,8 @@ The operator reads the staff name throughout. The till is a staff screen: the di
 what the receipt prints, and the station's is what the ticket prints.
 
 Each extra picked becomes its own indented line under the dish in the basket, with its own price
-and its own allergens and dietary labels — never folded into the dish's. An options answer costs
+and its own allergens and dietary labels — never folded into the dish's. On a new dish, you see
+**2 × Olives** when each serving has two picks, and **Olives** when it has one. An options answer costs
 nothing and rides along as wording on the dish's line.
 
 An order stores the answers it was given. An extra keeps the product and the list it was picked

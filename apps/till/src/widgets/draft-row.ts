@@ -17,7 +17,7 @@ import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
-import { quantityText } from "./dish-format.js";
+import { kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
@@ -48,6 +48,12 @@ registerIcons(DROPDOWN_ICONS);
 
 export function pickQuantityBadge(quantity: number): string {
   return quantity > 1 ? ` ×${quantity}` : "";
+}
+
+export function orderExtraLabel(extra: Pick<SelectedExtra, "name" | "quantity">, sent = false) {
+  return sent
+    ? `${extra.name}${pickQuantityBadge(extra.quantity)}`
+    : kitchenExtraLabel({ name: extra.name, perDish: extra.quantity });
 }
 
 export function offeredExtraNutrition(line: OrderLine, extra: SelectedExtra) {
@@ -178,8 +184,8 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
     t("table.select_line"),
     `${lineProductName(line.product)} ${quantity}`,
     ...(guest === undefined ? [] : [guest]),
-    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(
-      (extra) => `${extra.name}${pickQuantityBadge(extra.quantity)}`,
+    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>
+      orderExtraLabel(extra),
     ),
     ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
     ...(line.note === undefined ? [] : [line.note]),
@@ -204,7 +210,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
     ...(line.extras ?? []).map((extra, i) => {
       const own = view.extraNutrition(extra);
       return html`<span data-draft-extra
-        >${extra.name}${pickQuantityBadge(extra.quantity)}${
+        >${orderExtraLabel(extra, view.sent)}${
           own
             ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`)
             : nothing
@@ -214,7 +220,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
     ...(line.notOfferedExtras ?? []).map(
       (extra) =>
         html`<span data-draft-extra
-          >${extra.name}${pickQuantityBadge(extra.quantity)}${notOfferedMarker()}</span
+          >${orderExtraLabel(extra, view.sent)}${notOfferedMarker()}</span
         >`,
     ),
     ...(line.optionSnapshots ?? []).map(

@@ -95,6 +95,17 @@ it.each(["weight", "fractional"])(
     expect(store.lines[0]!.quantity).toBe("0.375");
   },
 );
+it("shows the number of repeated extras per dish on Last added", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(dish, "2", {
+    extras: [
+      { listId: "toppings", productId: "cheese", name: "Cheese", price: "1.00", quantity: 2 },
+    ],
+  });
+  const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
+  expect(detail(el).querySelector(".modifier-answer")?.textContent?.trim()).toBe("2 × Cheese");
+});
+
 it("A738 last-added hold emits one matching detail and never changes quantity", async () => {
   const { el, store } = await mount();
   const seen: OrderLine[] = [];
