@@ -73,6 +73,7 @@ test("defines the structural contract", () => {
     "--wt-help-badge-size",
     "--wt-price-field-width",
     "--wt-duration-fade",
+    "--wt-duration-page",
     "--wt-duration-move",
     "--wt-duration-disclosure",
     "--wt-duration-pulse-slow",

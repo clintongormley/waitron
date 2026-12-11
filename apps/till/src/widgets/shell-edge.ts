@@ -14,6 +14,10 @@ export const shellEdgeStyles = css`
     overflow: auto;
     background: var(--wt-color-bg);
   }
+  /* The body's own stack (a sticky bar's z-index, say) stays under a drill, which comes after it. */
+  .region:has(> .drill:not([hidden])) > .body {
+    isolation: isolate;
+  }
   .shell:has(> [data-drill-controls]) .drill {
     inset-block-end: 0;
     padding-block-end: 0;

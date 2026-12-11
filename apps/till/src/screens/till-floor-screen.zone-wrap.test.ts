@@ -103,10 +103,12 @@ describe("till-floor-screen: the zones wrap round", () => {
     expect(shownZone(el)).toBe("Terrace");
   });
 
-  it("an arrow on the map changes the zone, wrapping round", async () => {
+  it("an arrow beside the paging dots changes the zone, wrapping round", async () => {
     const el = await mount();
     const arrow = (side: "previous" | "next") =>
-      floorMap(el).shadowRoot!.querySelector<HTMLButtonElement>(`button[data-page-${side}]`)!;
+      el.shadowRoot!.querySelector<HTMLButtonElement>(
+        `.floor-paging-line > button[data-page-${side}]`,
+      )!;
     expect(arrow("previous").getAttribute("aria-label")).toBe("Previous: Patio");
     expect(arrow("next").getAttribute("aria-label")).toBe("Next: Bar");
     arrow("previous").click();
@@ -120,8 +122,7 @@ describe("till-floor-screen: the zones wrap round", () => {
 
   it("draws no arrows for a single zone", async () => {
     const el = await mount(three.slice(0, 1));
-    expect(floorMap(el).shadowRoot!.querySelector("[data-page-previous], [data-page-next]")).toBe(
-      null,
-    );
+    expect(el.shadowRoot!.querySelector(".floor-paging-line")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-page-previous], [data-page-next]")).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import {
   HorizontalSwipe,
   LONG_PRESS_MS,
   SLOP_PX,
+  pageDirection,
   preventTouchContextMenu,
   reachedDragThreshold,
   startHoldTimer,
@@ -14,7 +15,9 @@ import {
 } from "./gestures.js";
 
 type Handlers = {
-  [K in keyof Required<Omit<GestureHandlers, "canDrag">>]: Mock<NonNullable<GestureHandlers[K]>>;
+  [K in keyof Required<Omit<GestureHandlers, "canDrag" | "press" | "end">>]: Mock<
+    NonNullable<GestureHandlers[K]>
+  >;
 };
 
 let hostEl: HTMLElement;
@@ -123,6 +126,21 @@ it.each([
 it("starts a drag at the inclusive diagonal distance", () => {
   expect(reachedDragThreshold(3, 3, 5)).toBe(false);
   expect(reachedDragThreshold(3, 4, 5)).toBe(true);
+});
+
+it.each([
+  ["left by the minimum", -44, 0, 0],
+  ["right by the minimum", 44, 0, 0],
+  ["left by just over the minimum", -45, 0, 1],
+  ["right by just over the minimum", 45, 0, -1],
+  ["left as far as down", -100, 100, 0],
+  ["right as far as up", 100, -100, 0],
+  ["left further than up", -101, -100, 1],
+  ["right further than down", 101, 100, -1],
+  ["nowhere", 0, 0, 0],
+] as const)("a pan %s (%d, %d) pages by %d", (_name, across, down, direction) => {
+  hostEl.style.setProperty("--wt-tap-min", "44px");
+  expect(pageDirection(hostEl, across, down)).toBe(direction);
 });
 
 it("cancels a pending hold and drops the timer ID when cancelled or fired", () => {
@@ -539,6 +557,74 @@ describe("Gestures", () => {
     up(1, 42, 16);
     expect(handlers.panEnd).toHaveBeenCalledExactlyOnceWith({ travelX: 32, travelY: 6, target: b });
     expect(called(["pan", "panEnd"])).toEqual([]);
+  });
+
+  describe("a gesture's press and end", () => {
+    let order: string[];
+    beforeEach(() => {
+      gestures.disconnect();
+      order = [];
+      const log = (name: string) => () => order.push(name);
+      gestures = new Gestures(hostEl, {
+        press: (at) => order.push(`press ${at.x},${at.y} ${at.target === b}`),
+        end: log("end"),
+        canDrag: () => (order.push("canDrag"), false),
+        tap: log("tap"),
+        panEnd: log("panEnd"),
+        pinch: log("pinch"),
+        cancel: log("cancel"),
+      });
+    });
+
+    it("comes first and last around a tap and a pan", () => {
+      tapAt(10, 10);
+      down(1, 10, 10);
+      move(1, 40, 10);
+      up(1, 40, 10);
+      expect(order).toEqual([
+        "press 10,10 true",
+        "canDrag",
+        "tap",
+        "end",
+        "press 10,10 true",
+        "canDrag",
+        "panEnd",
+        "end",
+      ]);
+    });
+
+    it("ends a pinch once its last pointer lifts, and a cancelled press as it cancels", () => {
+      down(1, 10, 10);
+      down(2, 60, 10);
+      move(2, 110, 10);
+      up(1, 10, 10);
+      expect(order).not.toContain("end");
+      up(2, 110, 10);
+      expect(order).toEqual(["press 10,10 true", "canDrag", "pinch", "end"]);
+      order.length = 0;
+      down(1, 10, 10);
+      dispatch(window, "pointercancel", 1, 10, 10);
+      expect(order).toEqual(["press 10,10 true", "canDrag", "cancel", "end"]);
+    });
+
+    it("ends a gesture whose pointer id a new press reuses before starting the new one", () => {
+      down(1, 10, 10);
+      down(1, 20, 20);
+      expect(order).toEqual([
+        "press 10,10 true",
+        "canDrag",
+        "cancel",
+        "end",
+        "press 20,20 true",
+        "canDrag",
+      ]);
+    });
+
+    it("never presses for a button other than the main one", () => {
+      down(1, 10, 10, { button: 2, pointerType: "mouse" });
+      up(1, 10, 10, { button: 2, pointerType: "mouse" });
+      expect(order).toEqual([]);
+    });
   });
 
   it("the slop is a distance", () => {

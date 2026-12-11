@@ -150,6 +150,7 @@ export {
   HorizontalSwipe,
   LONG_PRESS_MS,
   SLOP_PX,
+  pageDirection,
   preventTouchContextMenu,
   reachedDragThreshold,
   startHoldTimer,

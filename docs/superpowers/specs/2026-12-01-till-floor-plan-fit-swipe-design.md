@@ -79,6 +79,7 @@ The till's other screens (an order, the counter) are out of scope.
   a swipe changes zone.
 - A swipe starting on a table never changes zone.
 - Swipe passes over All zones and counters; those are chosen from the zone sheet.
+  (9 December 2026, A1987: the owner asked that swiping reach All zones; it joins the cycle, before the first room; counters stay out. Its place is the owner's decision: the Counter spec, `2026-12-09-counter-on-the-new-order-column-design.md` (A1988), starts the loop at All zones (§7) and records the owner's "yes" to All zones in the loop, then "go" (§0); its board `c4` is captioned "All zones also takes its place in the swipe and arrow loop, before the first room.")
 - **The Left and Right arrow keys do the same** (owner: "when we page left and right on the floor
   plans on the till, allow to use the left and right arrow keys as well") while no table and no text
   field has focus. With a table focused, the arrows keep moving between tables as today
@@ -286,6 +287,7 @@ handheld's header), and their Spanish twins.
 - Swipe and keys: Left/Right change zone with no table or field focused, and move between tables
   with one focused; a swipe changes zone at the fit, pans when zoomed, never from a table, skips All zones and
   counters, wraps at each end (A1977); dots match.
+  (9 December 2026, A1987: the owner asked that swiping reach All zones; it joins the cycle, before the first room; counters stay out. Its place is the owner's decision: the Counter spec, `2026-12-09-counter-on-the-new-order-column-design.md` (A1988), starts the loop at All zones (§7) and records the owner's "yes" to All zones in the loop, then "go" (§0); its board `c4` is captioned "All zones also takes its place in the swipe and arrow loop, before the first room.")
 - Overview: one card per chosen zone, a tap opens it, the action list beside it.
 - Drag: a mouse drag moves at once; a touch hold lifts at once and moves after the shortened hold;
   the measured delay is gone.

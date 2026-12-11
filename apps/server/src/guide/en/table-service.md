@@ -1289,10 +1289,12 @@ To change when **Tables** flags a table with no order or no activity, open the d
 
 ## Show a zone as a map or a list {#floor-view}
 
-Swipe across empty space on the fitted map to change rooms. On a phone, you can also tap the arrow
-on either side of the map. After the last room comes the first again. The dots show where you are.
-You can also use Left and Right when the focus is outside a table, text field or menu. If a room opens in
-**List**, use the zone chooser to continue by touch. Pinch out or use Ctrl and the wheel to zoom
+Swipe across empty space on the fitted map to change rooms. On a phone held upright, you can also tap
+the arrow at either end of the dots above the bottom bar, on every room and on **All zones**. After the
+last room comes **All zones**, and then the first room again. On **All zones**, swipe across empty space
+to go to a room. The dots show where you are. You can also use Left and Right when the focus is outside a
+table, text field or menu. On a wider screen, if a room opens in **List**, use the zone chooser to
+continue by touch. Pinch out or use Ctrl and the wheel to zoom
 in. Double-tap empty space to see the whole room again.
 
 Tap **Key** at the top of the map, or above the room maps in **All zones**, to see what each table

@@ -119,7 +119,9 @@ describe("till-floor-screen: List or Map for each zone", () => {
     });
     el.shadowRoot!.querySelector<HTMLElement>(".screen")!.focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Bar");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim())
+      .toBe("Bar");
     expect(viewOf(el)).toBe("list");
     await userEvent.keyboard("{ArrowRight}");
     expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Empty");

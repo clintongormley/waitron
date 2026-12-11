@@ -292,6 +292,7 @@
     "--wt-opacity-disabled": "0.5",
     "--wt-opacity-hover": "0.85",
     "--wt-duration-fade": "400ms",
+    "--wt-duration-page": "400ms",
     "--wt-duration-move": "150ms",
     "--wt-duration-disclosure": "900ms",
     "--wt-duration-pulse-slow": "2000ms",

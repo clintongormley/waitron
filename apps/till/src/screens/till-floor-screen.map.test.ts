@@ -185,7 +185,10 @@ it("slides a fitted background with travel, pages in chooser order and goes roun
   expect((entrance.effect as KeyframeEffect).getKeyframes()[0]?.transform).toBe(
     `translateX(${map.clientWidth - 80}px)`,
   );
-  expect(preview()).toBeNull();
+  expect(preview()?.tables.map(({ id }) => id)).toEqual(["t1"]);
+  expect(preview()!.closest("[data-preview-previous]")).toBeTruthy();
+  await entrance.finished;
+  await vi.waitFor(() => expect(preview()).toBeNull());
   expect(el.shadowRoot!.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
   expect(
     el.shadowRoot!.querySelector("[data-zone-dot][data-current]")?.nextElementSibling,
@@ -233,7 +236,7 @@ it("gives the phone map top space and fills both paging dots", async () => {
     active!.style.color = "var(--wt-color-text)";
     expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);
     expect(getComputedStyle(inactive!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-    const hints = [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')];
+    const hints = [...controls.querySelectorAll('.floor-paging-line > [part="page-hint"]')];
     expect(hints.map((hint) => hint.querySelector("wt-icon")?.getAttribute("name"))).toEqual([
       "chevron-left",
       "chevron-right",
@@ -248,7 +251,7 @@ it("gives the phone map top space and fills both paging dots", async () => {
   }
 });
 
-it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
+it("fits the phone's room map to the same width whether or not it has a room to page to", async () => {
   const previous = { width: innerWidth, height: innerHeight };
   try {
     await page.viewport(390, 844);
@@ -264,22 +267,14 @@ it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
     });
     const map = mapOf(el);
     await vi.waitFor(() => expect(map.tableOpener("t2")).toBeTruthy());
-    const arrow = map.shadowRoot!.querySelector("[data-page-next]")!;
-    const hint = arrow.querySelector("wt-icon")!;
-    expect(hint.checkVisibility()).toBe(true);
+    expect(map.swipeZones?.next?.name).toBe("Patio");
     const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
-    const bar = hint.getBoundingClientRect();
-    const table = shape.getBoundingClientRect();
-    expect(arrow.getBoundingClientRect().left).toBeGreaterThanOrEqual(table.right);
-    expect(bar.left - table.right).toBeGreaterThanOrEqual(30);
-    expect(bar.left - table.right).toBeLessThanOrEqual(34);
-    expect(bar.bottom).toBeGreaterThan(table.top);
-    expect(bar.top).toBeLessThan(table.bottom);
+    const paging = shape.getBoundingClientRect().toJSON();
     el.zones = [zone()];
     await el.updateComplete;
     await map.updateComplete;
-    expect(map.shadowRoot!.querySelector("[data-page-next]")).toBeNull();
-    expect(shape.getBoundingClientRect().right).toBeGreaterThan(table.right);
+    expect(map.swipeZones?.next).toBeUndefined();
+    expect(shape.getBoundingClientRect().toJSON()).toEqual(paging);
   } finally {
     await page.viewport(previous.width, previous.height);
   }

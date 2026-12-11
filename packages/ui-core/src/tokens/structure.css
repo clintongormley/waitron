@@ -70,6 +70,8 @@
 
   /* How long a notice that goes by itself takes to fade out (wt-notice). */
   --wt-duration-fade: 400ms;
+  /* How long a floor map takes to slide one whole width between rooms (wt-floor-map); a shorter slide takes its share. */
+  --wt-duration-page: 400ms;
   /* How long a row takes to slide into its new place while a list is reordered by dragging (ReorderController). */
   --wt-duration-move: 150ms;
   --wt-duration-disclosure: 900ms;

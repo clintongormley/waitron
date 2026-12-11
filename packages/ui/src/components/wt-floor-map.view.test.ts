@@ -190,7 +190,7 @@ it("pages from the background only at fit, with enough travel towards an offered
   const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
   applyTokens(outside);
   el.style.setProperty("--wt-tap-min", "44px");
-  el.style.setProperty("--wt-duration-move", "900ms");
+  el.style.setProperty("--wt-duration-page", "900ms");
   el.reducedMotion = false;
   el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
   const pages = vi.fn();
@@ -238,7 +238,7 @@ it("pages from the background only at fit, with enough travel towards an offered
     "translateX(505px)",
     "none",
   ]);
-  expect(effect.getTiming()).toMatchObject({ duration: 900, easing: "ease-out" });
+  expect(effect.getTiming()).toMatchObject({ duration: (900 * 505) / 600, easing: "ease-out" });
 });
 
 it.each([
@@ -320,44 +320,6 @@ it("offers a swipe in reduced motion without moving the map or drawing a preview
   el.fitKey = "previous-room";
   await el.updateComplete;
   expect(content.getAnimations()).toEqual([]);
-});
-
-it("fits around the room arrows at phone width, keeping them while zoomed", async () => {
-  const el = await map([t1], true, "width: 160px; height: 200px");
-  const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
-  applyTokens(outside);
-  const layout = document.createElement("style");
-  layout.textContent = `
-    wt-floor-map[data-room-paging] { --wt-floor-map-page-gap: 24px; }
-    wt-floor-map::part(page-hint) { display: inline-flex; }
-  `;
-  el.getRootNode().appendChild(layout);
-  el.style.setProperty("--wt-space-2", "8px");
-  el.style.setProperty("--wt-space-4", "16px");
-  const arrows = () =>
-    Array.from(el.shadowRoot!.querySelectorAll('[part="page-hint"] wt-icon'), (arrow) =>
-      arrow.getAttribute("name"),
-    );
-  const room = { name: "Bar", tables: [] };
-  expect(arrows()).toEqual([]);
-  expect((await boxOf(el, "t1")).width).toBeCloseTo(106.67, 1);
-  el.swipeZones = { next: room, previous: undefined };
-  await el.updateComplete;
-  expect(arrows()).toEqual(["chevron-right"]);
-  expect((await boxOf(el, "t1")).width).toBeCloseTo(42.67, 1);
-  el.swipeZones = { next: undefined, previous: room };
-  await el.updateComplete;
-  expect(arrows()).toEqual(["chevron-left"]);
-  wheel(el, 80, 100, { deltaY: -100, ctrlKey: true });
-  await el.updateComplete;
-  expect(arrows()).toEqual(["chevron-left"]);
-  wheel(el, 80, 100, { deltaY: 100, ctrlKey: true });
-  await el.updateComplete;
-  expect(arrows()).toEqual(["chevron-left"]);
-  el.swipeZones = null;
-  await el.updateComplete;
-  expect(arrows()).toEqual([]);
-  expect((await boxOf(el, "t1")).width).toBeCloseTo(106.67, 1);
 });
 
 it("dragging empty space pans the map", async () => {

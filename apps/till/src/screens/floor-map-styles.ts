@@ -51,12 +51,6 @@ export const floorMapStyles = css`
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    wt-floor-map[data-room-paging] {
-      --wt-floor-map-page-gap: var(--wt-space-6);
-    }
-    wt-floor-map::part(page-hint) {
-      display: inline-flex;
-    }
     .screen[data-floor-footer]:has(> .map) {
       padding-block-start: var(--wt-space-3);
     }
