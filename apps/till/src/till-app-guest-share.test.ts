@@ -2109,6 +2109,50 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(share(el)?.share?.opens).toEqual({ tip: "1.62" });
   });
 
+  it("asks the guest again when the box prices their dishes otherwise at Charge", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    await tap(el, '[data-guest-tip="10"]');
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("19.47"));
+    await readyBillCharge(el);
+    const preview = box.api.previewItemPayment.getMockImplementation()!;
+    box.api.previewItemPayment.mockImplementation(async (id, ask) => ({
+      ...(await preview(id, ask)),
+      total: "15.00",
+      applied: "15.00",
+    }));
+    await charge(el);
+
+    await itemsAsked(el, "15.00");
+    expect(chosen(el)).toBeNull();
+    expect(box.sent()).toEqual([]);
+  });
+
+  it("asks the guest paying the rest again when the box prices it otherwise at Charge", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("60.58"));
+    await readyBillCharge(el);
+    const preview = box.api.previewBillPayment.getMockImplementation()!;
+    box.api.previewBillPayment.mockImplementation(async (id, ask) => ({
+      ...(await preview(id, ask)),
+      applied: "50.00",
+    }));
+    await charge(el);
+
+    await itemsAsked(el, "50.00");
+    expect(chosen(el)).toBe("custom");
+    expect(box.sent()).toHaveLength(1);
+  });
+
 });
 
 /** Presses Continue under the dishes chosen, as `reviewItems` does, but leaves the guest's screen

@@ -492,8 +492,8 @@ export class TillBillPayDialog extends LitElement {
       );
   }
 
-  #dropTip(): void {
-    this.#guests.waiterTip(this.chosenWay === "whole");
+  #dropTip(onWhole = this.chosenWay === "whole"): void {
+    this.#guests.waiterTip(onWhole);
     this.cardTip = "";
     this.quietTip = false;
     this.#changedDraft();
@@ -1223,10 +1223,12 @@ export class TillBillPayDialog extends LitElement {
   /** A tip a guest chose on their share goes once the box prices that share otherwise, and the guest
    * is asked again. Cash takes no tip, so the waiter is left there until they go back. */
   #askAgain(): void {
-    if (!this.#onSharePay || this.#cashScreen) return;
+    const on = this.#guests.tippedOn;
+    if (on === null || !this.#paysOn(on) || this.#cashScreen) return;
+    if (!this.#opening || this.splitShown !== null || this.busy) return;
     if (!this.#guests.repriced(this.#quoteForChoice()?.applied)) return;
     this.#retireTender();
-    this.#dropTip();
+    this.#dropTip(false);
     this.#askGuest();
   }
 
