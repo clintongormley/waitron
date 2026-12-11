@@ -3318,6 +3318,50 @@ it("readAgain failing on the second page of bills shows the first, with Try agai
   expect(bills()).toHaveLength(50);
   expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
 });
+/** Bills in pages of 50; `hold` keeps a page's answer back until released, `fail` refuses it. */
+const heldBills = (total: number) => {
+  const control = {
+    hold: new Set<number>(),
+    fail: new Set<number>(),
+    held: [] as (() => void)[],
+  };
+  const api = findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname !== "/api/bills")
+      return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+    const page = Number(url.searchParams.get("page"));
+    if (control.hold.has(page)) await new Promise<void>((release) => control.held.push(release));
+    if (control.fail.has(page)) throw new TypeError("Failed to fetch");
+    const from = page * 50 + 1;
+    const rows = Array.from({ length: Math.min(50, total - from + 1) }, (_, index) =>
+      counterOrder(from + index),
+    );
+    return json(listPage(rows, total, page));
+  });
+  return { api, control };
+};
+it("Show more pressed while readAgain is reading the bills adds its page once the refresh answers", async () => {
+  const { api, control } = heldBills(51);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  control.hold.add(0);
+
+  el.readAgain();
+  await vi.waitFor(() => expect(control.held).toHaveLength(1));
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+  control.hold.clear();
+  control.held.forEach((release) => release());
+
+  await vi.waitFor(() => expect(bills()).toHaveLength(51));
+  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
+    "0",
+    "0",
+    "1",
+  ]);
+});
 
 it("offers no Show more when every unpaid bill and counter order is shown", async () => {
   const { el } = await mount(owedSource([departed, counterRow("held")]));
