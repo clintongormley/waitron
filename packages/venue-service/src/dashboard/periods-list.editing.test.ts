@@ -546,7 +546,15 @@ it("on a phone a row tap opens its page and its row menu stays on screen", async
     expect(dialogOf(el)).toBeNull();
     expect(menu.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(row.querySelector("[part=phone-menus]")!, { force: true });
+    const link = editRow(el);
+    const linkBox = link.getBoundingClientRect();
+    const menus = row.querySelector("[part=phone-menus]")!.getBoundingClientRect();
+    await userEvent.click(link, {
+      position: {
+        x: menus.left + menus.width / 2 - linkBox.left,
+        y: menus.top + menus.height / 2 - linkBox.top,
+      },
+    });
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
     await page.viewport(initial.width, initial.height);

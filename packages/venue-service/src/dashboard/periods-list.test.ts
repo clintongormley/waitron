@@ -645,8 +645,8 @@ it("at 390px period rows keep their swatches and menus inside the available widt
       answering(
         () => {
           const read = withWinterHours();
-          read.departments[0]!.periods[1]!.name =
-            "Christmas set menu for the restaurant and its terrace";
+          read.departments[0]!.periods[1]!.name = "ChristmasSetMenuForTheRestaurantAndItsTerrace";
+          read.departments[0]!.runningPeriodId = "p2";
           return read;
         },
         () => {
@@ -670,6 +670,9 @@ it("at 390px period rows keep their swatches and menus inside the available widt
     ).toBeGreaterThan(
       rows[0]!.querySelector('[part="phone-row-title"]')!.getBoundingClientRect().height,
     );
+    const name = document.createRange();
+    name.selectNodeContents(long.querySelector('[part="name"]')!);
+    expect(swatches[1]!.right).toBeLessThan(name.getClientRects()[0]!.left);
     expect(swatches.map(({ width, height }) => [width, height])).toEqual([
       [14, 14],
       [14, 14],
@@ -728,7 +731,15 @@ it("at 390px period rows keep their swatches and menus inside the available widt
     } finally {
       window.removeEventListener("click", follow);
     }
-    await userEvent.click(rows[0]!.querySelector("[part=phone-menus]")!, { force: true });
+    const editLink = rows[0]!.querySelector("a.row-activate")!;
+    const linkBox = editLink.getBoundingClientRect();
+    const menus = rows[0]!.querySelector('[part="phone-menus"]')!.getBoundingClientRect();
+    await userEvent.click(editLink, {
+      position: {
+        x: menus.left + menus.width / 2 - linkBox.left,
+        y: menus.top + menus.height / 2 - linkBox.top,
+      },
+    });
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
     await page.viewport(...previous);

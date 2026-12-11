@@ -407,7 +407,9 @@ export class PeriodsList extends LitElement {
     }
     const hours = this.hoursCell(row, true);
     return {
-      title: html`${this.swatch(row)}<span part="name">${row.name}</span>`,
+      title: html`<span part="phone-name"
+        >${this.swatch(row)}<span part="name">${row.name}</span></span
+      >`,
       end: row.running ? this.nowMark(row) : undefined,
       detail: html`${hours === nothing ? nothing : html`<span part="phone-hours">${hours}</span>`}
         <span part="phone-menus"

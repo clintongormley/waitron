@@ -175,6 +175,10 @@ export const periodsListStyles = css`
     font-size: var(--wt-font-size-md);
     padding-block: var(--wt-space-2);
   }
+  wt-data-table::part(phone-name) {
+    display: inline-flex;
+    align-items: baseline;
+  }
   wt-data-table[phone-rows]::part(phone-hours),
   wt-data-table[phone-rows]::part(phone-menus) {
     display: block;
