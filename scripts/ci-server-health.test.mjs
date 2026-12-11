@@ -18,6 +18,12 @@ const emptyAnswer = Object.assign(
   new Error("Command failed: gh api /repos/o/r --method GET\nunexpected end of JSON input\n"),
   { status: 1, signal: null, stdout: "", stderr: "unexpected end of JSON input\n" },
 );
+const forbiddenEmptyAnswer = Object.assign(
+  new Error(
+    "Command failed: gh api /repos/o/r --method GET\ngh: unexpected end of JSON input (HTTP 403)\n",
+  ),
+  { status: 1, stdout: "", stderr: "gh: unexpected end of JSON input (HTTP 403)\n" },
+);
 
 function fixture() {
   const run = {
@@ -1259,6 +1265,8 @@ describe("server health recovery", () => {
     ["GET", "HTTP 503", 2],
     ["GET", "HTTP 403", 1],
     ["GET", "ETIMEDOUT", 2, timedOut],
+    ["GET", "unexpected end of JSON input", 2, emptyAnswer],
+    ["GET", "unexpected end of JSON input (HTTP 403)", 1, forbiddenEmptyAnswer],
     ["POST", "HTTP 502", 1],
     ["POST", "ETIMEDOUT", 1, timedOut],
   ])("keeps the final %s %s failure after %i attempts", (method, message, attempts, error) => {
@@ -1271,6 +1279,17 @@ describe("server health recovery", () => {
       }),
     ).toThrow(failure);
     expect(calls).toBe(attempts);
+  });
+
+  it("fails a health-inventory read on its first 4xx with the original error", () => {
+    let calls = 0;
+    expect(() =>
+      health.githubRequest("/repos/o/r", { healthInventory: true }, () => {
+        calls++;
+        throw forbiddenEmptyAnswer;
+      }),
+    ).toThrow(forbiddenEmptyAnswer);
+    expect(calls).toBe(1);
   });
 
   it("does not replay a successful request with invalid JSON", () => {

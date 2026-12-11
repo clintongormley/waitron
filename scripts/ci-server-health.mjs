@@ -971,7 +971,7 @@ export function githubRequest(
         error.code === "ETIMEDOUT"
           ? "timed out"
           : (/\bHTTP 5\d\d\b/.exec(text)?.[0] ?? /unexpected end of JSON input/.exec(text)?.[0]);
-      if (method !== "GET" || !status) throw error;
+      if (method !== "GET" || !status || /\bHTTP 4\d\d\b/.test(text)) throw error;
       if (attempt === retries) {
         if (healthInventory) throw new GitHubUnreadable(`GitHub unreadable: ${path} (${status})`);
         throw error;
