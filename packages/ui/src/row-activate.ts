@@ -48,7 +48,6 @@ export const rowActivateButtonStyles = css`
 
   [part~="row-link-chevron"] {
     margin: var(--wt-space-1);
-    pointer-events: none;
     vertical-align: middle;
   }
 

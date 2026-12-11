@@ -1199,6 +1199,9 @@ describe("dashboard Orders", () => {
     expect(
       [...actions.querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
     ).toEqual(labels);
+    expect(
+      table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+    ).not.toBeNull();
     await actions.updateComplete;
     const trigger = actions
       .shadowRoot!.querySelector('button[part="trigger"]')!
