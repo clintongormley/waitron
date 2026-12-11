@@ -718,8 +718,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   to pay of the bill and optionally adds a tip, then hands it back or pays on the reader. Builds on
   A739's payment window (An amount) and the bill payments design's tips. Not designed. The
   guest's 5, 10 or 15% card tip, or a total they type with the tip above the bill, is built under
-  TILL-REDESIGN-1 on the whole bill and on each share of Split equally, where a tip agreed on the
-  whole bill is shared out.
+  TILL-REDESIGN-1 on the whole bill, on each share of Split equally and on the dishes a guest pays
+  for on Items, where a tip agreed on the whole bill is shared out.
 
 
 - **Stripe adapter upkeep** (bundle of 6, size S). [Detail](backlog/payments.md#bundle-stripe-adapter-upkeep)
