@@ -646,7 +646,7 @@ export async function fileCorrectionIn(
     throw new AppError("invoice_correction.chain_unsound", { saleId });
 
   if (selection.backOut)
-    await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy);
+    await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy, personAsked);
   const { saleId: correctiveSaleId, clock } = await filePartialCorrective(
     tx,
     deps,

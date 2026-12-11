@@ -77,7 +77,8 @@ export async function refuseServedDishes(tx: Transaction, workingOrderId: string
 }
 
 /**
- * {@link creditToZero}, then settle the invoice owing nothing. Answers the corrective's id.
+ * {@link creditToZero} for a person asking at a till, then settle the invoice owing nothing.
+ * Answers the corrective's id.
  */
 export async function creditWholeInvoice(
   tx: Transaction,
@@ -88,7 +89,10 @@ export async function creditWholeInvoice(
   credit: { reason: "article_80" | "other"; personId: string },
 ): Promise<SaleId> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const corrective = await creditToZero(tx, deps, cfg, invoice, authz, credit);
+  const corrective = await creditToZero(tx, deps, cfg, invoice, authz, {
+    ...credit,
+    personAsked: true,
+  });
   await settleSale(tx, { saleId: invoice.id, tenders: [] });
   return corrective;
 }
@@ -106,8 +110,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and is sent under `credit.personId` the way the give-back form would default to
  * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
- * prints its original on the request device's receipt printer when that device may print receipts
- * and its receipt printer resolves.
+ * goes out as `credit.personAsked` says.
  * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
  * been checked under a wrong-PIN limit, and the caller checks the economic write
  * (`requireEconomicWrite`). Answers the corrective's id.
@@ -118,7 +121,12 @@ export async function creditToZero(
   cfg: DeviceRequestConfig,
   invoice: IssuedInvoice,
   authz: RecordCorrectionInput["authz"],
-  credit: { reason: "article_80" | "other"; personId: string },
+  credit: {
+    reason: "article_80" | "other";
+    personId: string;
+    /** A person at a till is waiting on this filing, rather than a background pass. */
+    personAsked: boolean;
+  },
 ): Promise<SaleId> {
   const target = await correctionTargetFor(tx, invoice.id);
   let fullInvoice = false;
@@ -171,7 +179,12 @@ export async function creditToZero(
     deps,
     cfg,
     { saleId: corrective.saleId, fullInvoice },
-    { id: corrective.saleId, requestedBy: credit.personId, delivery: way },
+    {
+      id: corrective.saleId,
+      requestedBy: credit.personId,
+      delivery: way,
+      personAsked: credit.personAsked,
+    },
   );
   return corrective.saleId;
 }

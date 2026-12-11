@@ -11,6 +11,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Hono } from "hono";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import {
   adminTillCookie,
@@ -19,6 +20,7 @@ import {
   markDelivered,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 
 // The A1885 Route A plan's other filing cases (§2.2, §3 and §2.1's second row): a deposit or the
 // table's ticket made a full invoice, a deposit's card refund failing before File now, and a second
@@ -240,6 +242,95 @@ describe("the deposit's card refund failing, then File now", () => {
     expect(await press(saleId, body)).toEqual(given);
     expect(creditJobs()).toHaveLength(1);
     expect(drawerJobs()).toBe(drawersBefore);
+  });
+
+  describe("the ticket and the deposit's receipt both emailed to a guest, on a box that can send email", () => {
+    const printJobsOf = (saleId: string) =>
+      venue().db.all(
+        sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${saleId}`,
+      );
+    const printJobCount = () => venue().db.all(sql`select id from print_jobs`).length;
+    const deliveriesOf = (saleId: string) =>
+      venue().db.all(
+        sql`select medium, recipient from invoice_deliveries where sale_id = ${saleId}`,
+      );
+    /** The box's background payment check, run to its end, able to send email. */
+    const paymentCheck = () =>
+      recoverTenderRefunds({
+        db: venue().db,
+        backend: venue().backend,
+        clock: venue().clock,
+        admission: testTradingAdmission(),
+        cfg: venue().cfg,
+        refundProviderFor: (name) => venue().pool.get(name),
+        invoiceEmailAvailable: () => Promise.resolve(true),
+      });
+
+    /** {@link filedForOwnMoney}, both receipts emailed and the till printing receipts, then €5.50
+     * more pressed on the deposit's card. */
+    async function emailedThenPressed(beforePress: () => void = () => {}) {
+      const { saleId, advanceId, card } = await filedForOwnMoney();
+      venue().db.run(sql`update print_jobs set status = 'done' where status = 'queued'`);
+      const printer = await letTheTillPrintReceipts(venue());
+      await markDelivered(venue(), saleId, { medium: "email", recipient: "table@example.test" });
+      await markDelivered(venue(), advanceId, {
+        medium: "email",
+        recipient: "deposit@example.test",
+      });
+      const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+      const printedBefore = printJobCount();
+      beforePress();
+      const given = await send(
+        mailApp,
+        venue().cookie,
+        "POST",
+        `/api/transactions/${saleId}/give-back`,
+        body,
+      );
+      expect(given.status, JSON.stringify(given.json)).toBe(200);
+      return { saleId, advanceId, printer, printedBefore };
+    }
+
+    it("prints the deposit's credit once, emailing nothing, when a person's press files it", async () => {
+      const { saleId, advanceId, printer, printedBefore } = await emailedThenPressed();
+      expect((await correctionsOf(saleId)).map(({ state }) => state)).toEqual(["filed", "filed"]);
+      await paymentCheck();
+
+      const credits = await correctivesAgainst(advanceId);
+      expect(credits).toHaveLength(1);
+      const [, change] = await correctivesAgainst(saleId);
+      for (const { id } of [credits[0]!, change!]) {
+        expect(printJobsOf(id)).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+        expect(deliveriesOf(id)).toEqual([]);
+      }
+      expect(printJobCount()).toBe(printedBefore + 2);
+    });
+
+    it("emails the deposit's credit once to where its receipt went, printing nothing, when the background check files it", async () => {
+      const { saleId, advanceId, printedBefore } = await emailedThenPressed(() =>
+        venue().card.scriptNextRefund({
+          made: "completed",
+          answer: { kind: "uncertain", reason: "timeout" },
+        }),
+      );
+      expect((await correctionsOf(saleId)).map(({ state }) => state)).toEqual(["filed", "open"]);
+      expect(await correctivesAgainst(advanceId)).toEqual([]);
+
+      await paymentCheck();
+      expect((await correctionsOf(saleId)).map(({ state }) => state)).toEqual(["filed", "filed"]);
+      await paymentCheck();
+
+      const credits = await correctivesAgainst(advanceId);
+      expect(credits).toHaveLength(1);
+      expect(deliveriesOf(credits[0]!.id)).toEqual([
+        { medium: "email", recipient: "deposit@example.test" },
+      ]);
+      const [, change] = await correctivesAgainst(saleId);
+      expect(deliveriesOf(change!.id)).toEqual([
+        { medium: "email", recipient: "table@example.test" },
+      ]);
+      expect(printJobCount()).toBe(printedBefore);
+    });
   });
 
   it("then all €22.00 of the deposit's card credits the deposit to zero and files the ticket's change of 0.00 (DA5)", async () => {

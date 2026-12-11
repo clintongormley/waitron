@@ -238,7 +238,8 @@ export function completedRefundSales(
  * Credits to zero ({@link creditToZero}) each advance in `paying` not yet backed out, in order,
  * under `authz`: a back-out reverses every such deduction line at once (DA2), so each advance is
  * credited before the invoice's corrective is filed. A full invoice made from one is credited with
- * reason "other", sent the way it was set to go, under `personId`.
+ * reason "other", sent the way it was set to go, under `personId`; a receipt's credit goes out as
+ * `deliverPartialCorrective` sends it for `personAsked`.
  */
 export async function creditStandingAdvances(
   tx: Transaction,
@@ -247,6 +248,8 @@ export async function creditStandingAdvances(
   paying: readonly PaymentSale[],
   authz: RecordCorrectionInput["authz"],
   personId: string,
+  /** A person at a till is waiting on this filing, rather than a background pass. */
+  personAsked: boolean,
 ): Promise<void> {
   for (const sale of paying) {
     if (sale.advance?.standing !== true) continue;
@@ -260,7 +263,7 @@ export async function creditStandingAdvances(
       cfg,
       { id: brandSaleId(sale.saleId), total: advance!.total },
       authz,
-      { reason: "other", personId },
+      { reason: "other", personId, personAsked },
     );
   }
 }

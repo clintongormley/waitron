@@ -278,7 +278,7 @@ describe("a restatement of a full invoice that took a payment on account off", (
         venue().cfg,
         { id: invoice, total: sale!.total },
         { sessionId: session.id },
-        { reason: "other", personId: venue().adminId },
+        { reason: "other", personId: venue().adminId, personAsked: true },
       );
     });
 
