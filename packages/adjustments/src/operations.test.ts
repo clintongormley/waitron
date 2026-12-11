@@ -5,6 +5,7 @@ import { CORE_MIGRATIONS, withTransaction, type Database, type Transaction } fro
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { decimal } from "@waitron/shared";
+import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 import {
   createAdjustmentReason,
   deleteAdjustmentReason,
@@ -209,6 +210,25 @@ describe("adjustment reason operations", () => {
     await expect(inTx((tx) => deleteAdjustmentReason(tx, MISSING))).rejects.toMatchObject({
       code: "adjustment_reason.not_found",
     });
+  });
+
+  it("never finds, changes, deletes or lists the fixed reason Left without paying", async () => {
+    const { id } = LEFT_WITHOUT_PAYING_REASON;
+    const own = await inTx((tx) => createAdjustmentReason(tx, voidReason({ name: "Own" })));
+    const refused = { code: "adjustment_reason.not_found", params: { reasonId: id } };
+
+    await expect(inTx((tx) => findAdjustmentReason(tx, id))).rejects.toMatchObject(refused);
+    await expect(
+      inTx((tx) => updateAdjustmentReason(tx, id, voidReason({ name: "Renamed" }))),
+    ).rejects.toMatchObject(refused);
+    await expect(inTx((tx) => readAdjustmentReasonDeleteImpact(tx, id))).rejects.toMatchObject(
+      refused,
+    );
+    await expect(inTx((tx) => deleteAdjustmentReason(tx, id))).rejects.toMatchObject(refused);
+
+    const listed = (await inTx((tx) => listAdjustmentReasons(tx))).map((reason) => reason.id);
+    expect(listed).toContain(own.id);
+    expect(listed).not.toContain(id);
   });
 
   it("reorders only the full list of reasons, each named once", async () => {

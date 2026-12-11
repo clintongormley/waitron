@@ -22,13 +22,16 @@ const listed = (ids: readonly string[]) =>
  * its record holds it, naming the record it gives again (plan A1621 D17). A share of another
  * bill's whole-bill discount is held again as a share, with no stage, on the line its record
  * names. An amount that took nothing off is not given again. A dish's discount over several of its rows is held on each, as giving holds it on
- * each portion of a till row.
+ * each portion of a till row. What an amount took off the dishes Close without paying took off the
+ * bill (`closedOff`, the quantity of each by line id) is not given again, nor is a discount on a set
+ * menu that came off with them.
  */
 export async function giveDiscountsAgain(
   tx: Transaction,
   fromBillId: string,
   toBillId: string,
   copyOf: ReadonlyMap<string, string>,
+  closedOff: ReadonlyMap<string, number>,
 ): Promise<void> {
   const records = await tx
     .select()
@@ -50,7 +53,9 @@ export async function giveDiscountsAgain(
       id: workingOrderLines.id,
       lineNo: workingOrderLines.lineNo,
       name: workingOrderLines.name,
+      quantity: workingOrderLines.quantity,
       parentLineId: workingOrderLines.parentLineId,
+      setMenuLineId: workingOrderLines.setMenuLineId,
       setMenuRole: workingOrderLines.setMenuRole,
       setMenuId: workingOrderLines.setMenuId,
     })
@@ -58,12 +63,35 @@ export async function giveDiscountsAgain(
     .where(eq(workingOrderLines.workingOrderId, fromBillId));
   const lineOf = new Map(lines.map((line) => [line.id, line]));
   const covered = await tx
-    .select({ adjustmentId: adjustmentLines.adjustmentId, lineId: adjustmentLines.lineId })
+    .select({
+      adjustmentId: adjustmentLines.adjustmentId,
+      lineId: adjustmentLines.lineId,
+      reduction: adjustmentLines.reduction,
+      quantity: adjustmentLines.quantity,
+    })
     .from(adjustmentLines)
     .where(inArray(adjustmentLines.adjustmentId, listed(ids)));
+  // A set menu loses a dish's charge only by coming off whole.
+  const menusOff = new Set([...closedOff.keys()].map((id) => lineOf.get(id)!.setMenuLineId));
+  /** What the amount `adjustmentId` took off row `rowId` and its extras, or off every row, less what
+   * came off with the dishes. */
+  const amountLeft = (adjustmentId: string, rowId?: string) => {
+    let sum = 0;
+    for (const taken of covered.filter((one) => one.adjustmentId === adjustmentId)) {
+      const row = lineOf.get(taken.lineId)!;
+      if (menusOff.has(row.id)) continue;
+      const dish = lineOf.get(row.parentLineId ?? row.id)!;
+      if (rowId !== undefined && rowId !== row.id && rowId !== dish.id) continue;
+      const left = (row.quantity * (dish.quantity - (closedOff.get(dish.id) ?? 0))) / dish.quantity;
+      // A row split since repeats what was taken off the quantity it was split from.
+      sum += Math.round((taken.reduction * left) / taken.quantity);
+    }
+    return sum;
+  };
   let position = 0;
   for (const record of standing) {
     const shared = record.sharedFromBillName !== null;
+    const reduced = closedOff.size > 0 && record.action === "discount_amount";
     const given: NewPendingDiscount = {
       action: record.action as (typeof GIVEN_AGAIN)[number],
       percentBp: record.action === "discount_percent" ? record.percentBp : null,
@@ -84,12 +112,15 @@ export async function giveDiscountsAgain(
       reappliesAdjustmentId: record.id,
     };
     if (record.lineId === null) {
-      await insertPendingDiscount(tx, { ...given, workingOrderId: toBillId });
+      const amount = reduced ? amountLeft(record.id) : given.amount;
+      if (amount !== 0)
+        await insertPendingDiscount(tx, { ...given, amount, workingOrderId: toBillId });
       continue;
     }
     const line = lineOf.get(record.lineId);
     if (line === undefined) continue;
     if (line.setMenuRole === "set_menu" && !shared) {
+      if (menusOff.has(line.id)) continue;
       await insertPendingDiscount(tx, {
         ...given,
         workingOrderId: toBillId,
@@ -121,12 +152,21 @@ export async function giveDiscountsAgain(
       ({ from, to }) => to === line.id && !rows.some(({ id }) => id === from),
     );
     const first = copyOf.get(line.id)!;
-    const id = await insertPendingDiscount(tx, {
+    const onLine: NewPendingDiscount = {
       ...given,
       lineId: first,
       carvedFrom: carved === undefined ? null : (copyOf.get(carved.from) ?? null),
       givenStage: shared ? null : record.stage,
-    });
+    };
+    if (reduced) {
+      for (const { id } of rows) {
+        const amount = amountLeft(record.id, id);
+        if (amount > 0)
+          await insertPendingDiscount(tx, { ...onLine, lineId: copyOf.get(id)!, amount });
+      }
+      continue;
+    }
+    const id = await insertPendingDiscount(tx, onLine);
     await copyPendingDiscountsToParts(
       tx,
       rows.slice(1).map((row) => ({ from: first, to: copyOf.get(row.id)! })),

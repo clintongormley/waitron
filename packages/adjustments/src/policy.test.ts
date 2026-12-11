@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
+import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 import {
   approves,
   belowFloor,
@@ -407,7 +408,27 @@ describe("approves", () => {
   });
 });
 
+describe("LEFT_WITHOUT_PAYING_REASON", () => {
+  it("is named in English and Spanish only", () => {
+    expect(LEFT_WITHOUT_PAYING_REASON.names).toEqual({
+      en: "Left without paying",
+      es: "Se fueron sin pagar",
+    });
+  });
+});
+
 describe("policySnapshotOf", () => {
+  it("snapshots Left without paying as a cancel reason with no limit and no note", () => {
+    expect(policySnapshotOf(LEFT_WITHOUT_PAYING_REASON, { maxBillComp: null })).toEqual({
+      kind: "void",
+      actions: ["cancel"],
+      maxPercentBp: null,
+      maxAmount: null,
+      maxBillComp: null,
+      noteRequired: false,
+    });
+  });
+
   it("the snapshot records limits, not roles", () => {
     expect(
       policySnapshotOf(

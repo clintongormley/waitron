@@ -358,7 +358,7 @@ async function printKitchenNoteChanges(
 export type HoldCorrection =
   { kind: "HOLD CHANGED"; direction: "added" | "removed" } | { kind: "HOLD CANCELLED" };
 /** A made-here item has neither kitchen paper nor a station-screen line to correct. */
-async function withoutMadeHere<T extends { workingOrderLineId: string }>(
+export async function withoutMadeHere<T extends { workingOrderLineId: string }>(
   tx: Transaction,
   items: readonly T[],
 ): Promise<T[]> {

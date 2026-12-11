@@ -73,7 +73,11 @@ const LINES = [
   },
 ];
 
-async function seriesOf(tx: Transaction, venue: BillVenue, purpose: "corrective" | "full") {
+async function seriesOf(
+  tx: Transaction,
+  venue: Pick<BillVenue, "cfg">,
+  purpose: "corrective" | "full",
+) {
   const [row] = await tx
     .select({ id: invoiceSeries.id })
     .from(invoiceSeries)
@@ -154,8 +158,12 @@ export async function seedReissuedReceipt(
 
 /** Core's `recordReissue` of the receipt `receiptId`, naming {@link REISSUE_CUSTOMER} and
  * filed with `operationDescription`, after giving the taxpayer a domicile if it has none. */
-export function reissue(venue: BillVenue, receiptId: SaleId, operationDescription = "Restaurante") {
-  return inTx(venue, async (tx) => {
+export function reissue(
+  venue: Pick<BillVenue, "db" | "backend" | "cfg" | "clock" | "seriesId" | "operatorId">,
+  receiptId: SaleId,
+  operationDescription = "Restaurante",
+) {
+  return withTransaction(venue.db, async (tx) => {
     await tx
       .update(taxpayer)
       .set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" })

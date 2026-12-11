@@ -906,7 +906,7 @@ describe("recordCustomerReissue of a full invoice that took an advance off (P16-
     ]);
   });
 
-  it("a whole credit of a corrected invoice that keeps the deduction line is refused unless keepDeductions is passed", async () => {
+  it("a whole credit of a corrected invoice whose dishes cover the advance is refused when it keeps the deduction line, unless keepDeductions is passed", async () => {
     const fs12 = await sellAdvanceReceipt("27.27", "30.00");
     const ff20 = await sellTakingOff("90.00", [{ advanceId: fs12, base: "27.27", gross: "30.00" }]);
     await takeOff(ff20, "20.00");

@@ -26,16 +26,19 @@ export async function fullInvoice(
     identifierType?: RecipientIdentifierType;
     identifierCountryCode?: string;
   },
-  delivery?: { medium: "receipt" },
+  delivery?: { medium: "receipt" } | { medium: "email"; recipient: string },
 ): Promise<void> {
-  await setOrderInvoiceChoice(v.db, v.backend, v.cfg, billId, {
+  const choice = {
     revision: (await billRow(v, billId)).revision,
-    invoiceType: "F1",
+    invoiceType: "F1" as const,
     recipient,
     ...(delivery === undefined ? {} : { delivery }),
     operatorId: OPERATOR,
     expectedEdit: await inTx(v, (tx) => readBillEditState(tx, billId)),
-  });
+  };
+  const context =
+    delivery?.medium === "email" ? { personId: OPERATOR, emailAvailable: true } : undefined;
+  await setOrderInvoiceChoice(v.db, v.backend, v.cfg, billId, choice, context);
 }
 
 export async function setReceiptLanguage(

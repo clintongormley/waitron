@@ -183,7 +183,8 @@ export function freeItemsLeft(free: readonly ShareHolder[]): ShareHolder[] {
   return free.filter(({ line, cancelled }) => line.quantity - cancelled > 0);
 }
 
-function readStored(tx: Transaction, billId: string): Promise<Stored[]> {
+/** The bill's stored lines in line order. */
+export function readStored(tx: Transaction, billId: string): Promise<Stored[]> {
   return tx
     .select()
     .from(workingOrderLines)
@@ -310,24 +311,24 @@ function pairByPosition(stored: readonly Stored[], filed: readonly Filed[]): Map
   return pairs;
 }
 
-/** The filed rows the dish line `lineId` and its extras are valued from, the dish's first; none
- * where {@link refundValueIn} values none. */
+/** The filed rows the dish line `lineId` and its extras are valued from, the dish's first, each with
+ * the line's share in cents of what it sold for; none where {@link refundValueIn} values none. */
 export function filedFamilyOf(
   filing: BillFiling,
   pairs: FilingPairs,
   lineId: string,
-): { rowId: string; dish: boolean }[] | undefined {
+): { rowId: string; dish: boolean; sold: number }[] | undefined {
   const family = pairs.familyOf.get(lineId);
   if (family === undefined) return undefined;
   if (filing.bindings.has(lineId)) {
     if (byPortion(pairs, lineId, family) === undefined) return undefined;
     return portionShares(pairs, lineId)
-      .map(({ row }) => ({ rowId: row.id, dish: row.parentLineId === null }))
+      .map(({ row, share }) => ({ rowId: row.id, dish: row.parentLineId === null, sold: share }))
       .sort((a, b) => Number(b.dish) - Number(a.dish));
   }
   const rows = family.map((row) => pairs.atPosition.get(row.id));
   if (rows.some((row) => row?.lineGross == null)) return undefined;
-  return rows.map((row, i) => ({ rowId: row!.id, dish: i === 0 }));
+  return rows.map((row, i) => ({ rowId: row!.id, dish: i === 0, sold: soldAmount(row!)! }));
 }
 
 /** An unbound line's family, each paired by position with a filed row no portion is linked to. */

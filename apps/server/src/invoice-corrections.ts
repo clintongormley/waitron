@@ -4,7 +4,6 @@ import {
   formatInvoiceNumber,
   previewCorrectionAmounts,
   readCorrectableLines,
-  recordCorrection,
   type CorrectableLine,
   type CorrectionPreview,
   type CorrectionSelection,
@@ -16,19 +15,13 @@ import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
-  readLiveSeriesIdTx,
   refunds,
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
-import {
-  prepareIssueClock,
-  type CorrectionAdmission,
-  type FiscalBackend,
-  type TrustedReading,
-} from "@waitron/fiscal";
+import type { CorrectionAdmission, FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import type { Authorization, AuthzInput } from "@waitron/identity";
 import {
   AppError,
@@ -38,8 +31,6 @@ import {
   decimalToCents,
   hasCode,
   isUuid,
-  negateDecimal,
-  seriesId as brandSeriesId,
   sumDecimals,
   type Decimal,
   type SaleId,
@@ -61,25 +52,22 @@ import { linkCorrectionToCancels } from "./cancelled-lines.js";
 import {
   readSentCorrective,
   readShownCorrectiveDelivery,
-  sendFiledCorrective,
   storedCorrectiveDelivery,
   type CorrectiveDelivery,
   type SentCorrective,
 } from "./corrective-delivery.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
-import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
-import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { pendingRefundRefusal } from "./tender-refund-balance.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 import { canonicaliseUuid } from "./till-session.js";
-import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
+import { deliverPartialCorrective, filePartialCorrective, splitOf } from "./partial-corrective.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
 import {
   AdvanceNotStanding,
@@ -605,7 +593,7 @@ export async function listWaitingCardRefunds(
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * {@link sendFiledCorrective}, whoever files it, the way the correction holds. For an R5, when a
+ * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when a
  * person asked (`asked`) and `cfg`'s device may print receipts, queues its original on that
  * device's receipt printer when one resolves; an automatic filing queues none.
  */
@@ -647,27 +635,14 @@ export async function fileCorrectionIn(
 
   if (selection.backOut)
     await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy);
-  const clock = await prepareIssueClock(tx, cfg, deps.clock);
-  const seriesId = brandSeriesId(
-    await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
-  );
-  const { saleId: correctiveSaleId } = await recordCorrection(tx, deps.backend, {
-    operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, saleId),
-    origin: cfg.origin,
-    nodeId: cfg.nodeId,
-    seriesId,
-    correctsSaleId: saleId,
-    total: preview.total,
-    lines: preview.lines,
-    partialVatBreakdown: splitOf(preview).map(({ rate, base, tax }) => ({
-      rate,
-      base: negateDecimal(base),
-      tax: negateDecimal(tax),
-    })),
+  const { saleId: correctiveSaleId, clock } = await filePartialCorrective(
+    tx,
+    deps,
+    cfg,
+    saleId,
+    preview,
     authz,
-    clock,
-    ...(fullInvoice && { fullInvoice: true as const }),
-  });
+  );
 
   const filed = await tx
     .update(invoiceCorrections)
@@ -685,25 +660,13 @@ export async function fileCorrectionIn(
     await linkCorrectionToCancels(tx, saleId, legs, {
       filed: { allocations: preview.allocations, openedAt: correction.createdAt },
     });
-  if (fullInvoice)
-    await sendFiledCorrective(
-      tx,
-      deps,
-      cfg,
-      correction,
-      correctiveSaleId,
-      correction.delivery ?? undefined,
-    );
-  else if (asked?.print)
-    await optionalDocument(tx, "enqueueCorrectiveReceipt", correctiveSaleId, async () => {
-      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
-      await enqueueOriginalReceipt(
-        tx,
-        cfg,
-        await readTransactionReceipt(deps.backend, tx, cfg, correctiveSaleId),
-        correctiveSaleId,
-      );
-    });
+  await deliverPartialCorrective(
+    tx,
+    deps,
+    cfg,
+    { saleId: correctiveSaleId, fullInvoice },
+    { ...correction, printReceipt: asked?.print === true },
+  );
   return correctiveSaleId;
 }
 
@@ -872,34 +835,6 @@ async function fileNowFor(
 /** The money a sale's payments still hold, tips aside. */
 export function appliedRemainingOf(rows: readonly { appliedRemaining: string }[]): Decimal {
   return sumDecimals([ZERO, ...rows.map((row) => decimal(row.appliedRemaining))]);
-}
-
-/**
- * The change filing `preview` files, rate by rate, as money off: the dishes' split less each
- * deduction line it reverses whole (`CorrectionSelection.backOut`): the dishes' rates in their order,
- * then any rate only a reversed deduction holds.
- */
-export function splitOf(
-  preview: Pick<CorrectionPreview, "vatBreakdown" | "lines">,
-): { rate: Decimal; base: Decimal; tax: Decimal }[] {
-  const byRate = new Map<number, { rate: Decimal; base: number; tax: number }>();
-  const add = (rate: Decimal, base: number, tax: number) => {
-    const key = decimalToCents(rate);
-    const was = byRate.get(key) ?? { rate, base: 0, tax: 0 };
-    byRate.set(key, { rate: was.rate, base: was.base + base, tax: was.tax + tax });
-  };
-  for (const { rate, base, tax } of preview.vatBreakdown)
-    add(rate, decimalToCents(base), decimalToCents(tax));
-  for (const line of preview.lines) {
-    if (line.advanceRole !== "deduction") continue;
-    const base = decimalToCents(decimal(line.lineTotal));
-    add(decimal(line.vatRate), -base, base - decimalToCents(decimal(line.lineGross!)));
-  }
-  return [...byRate.values()].map(({ rate, base, tax }) => ({
-    rate,
-    base: centsToDecimal(base),
-    tax: centsToDecimal(tax),
-  }));
 }
 
 /**

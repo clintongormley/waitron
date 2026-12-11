@@ -198,6 +198,72 @@ describe("a document that takes its invoice to zero", () => {
     ]);
   });
 
+  it("prints no takeaway line for a rate whose only line is an advance taken off", () => {
+    const lines = [
+      { ...drink, gross: "-30.00" },
+      { ...advanceBack, gross: "5.00" },
+    ];
+    for (const line of lines) delete line.net;
+    const { sections } = receiptFigures(
+      backOut(
+        {
+          total: "-25.00",
+          vatBreakdown: [
+            { rate: "21.00", base: "-24.79", tax: "-5.21" },
+            { rate: "10.00", base: "4.55", tax: "0.45" },
+          ],
+          lines,
+        },
+        "takeaway",
+      ),
+    );
+    expect(sections).toEqual([
+      ticketRow("Comida y bebida para llevar", "-30.00", "A"),
+      expect.objectContaining({ group: expect.objectContaining({ amount: "5.00" }) }),
+    ]);
+  });
+
+  it("keeps a takeaway line at 0.00 whose base is not, at a rate with no advance taken off", () => {
+    const { sections } = receiptFigures(
+      backOut(
+        {
+          vatBreakdown: [
+            { rate: "10.00", base: "-65.00", tax: "-6.50" },
+            { rate: "21.00", base: "-0.01", tax: "0.01" },
+          ],
+          lines: [burger],
+        },
+        "takeaway",
+      ),
+    );
+    expect(sections).toEqual([
+      ticketRow("Comida y bebida para llevar", "-71.50", "A"),
+      ticketRow("Comida y bebida para llevar", "0.00", "B"),
+    ]);
+  });
+
+  it("keeps a full invoice's line whose base is not 0.00, so its bases come to the VAT table's", () => {
+    const { sections } = receiptFigures(
+      backOut({
+        invoiceType: "R4",
+        total: "-71.50",
+        vatBreakdown: [
+          { rate: "10.00", base: "-65.00", tax: "-6.50" },
+          { rate: "21.00", base: "-0.01", tax: "0.01" },
+        ],
+        lines: [burger],
+      }),
+    );
+    expect(sections).toMatchObject([
+      {
+        rows: [
+          { rate: "10.00", amountExVat: "-65.00" },
+          { rate: "21.00", amountExVat: "-0.01", chargedWithVat: "0.00" },
+        ],
+      },
+    ]);
+  });
+
   it("lists the dishes of a corrective that leaves money on the invoice (control)", () => {
     const input = backOut({ lines: [burger], total: "-16.50" });
     delete input.result.corrects!.oneLine;

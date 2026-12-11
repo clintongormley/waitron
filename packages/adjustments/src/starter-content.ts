@@ -61,3 +61,8 @@ export const STARTER_REASON_NAMES = {
     eu: "Deskontu orokorra",
   },
 } as const satisfies StarterTranslations<StarterContentLanguage>;
+
+/** The Spanish name of the fixed reason `fixed-reasons.ts` declares. */
+export const LEFT_WITHOUT_PAYING_NAMES = {
+  es: "Se fueron sin pagar",
+} as const satisfies Partial<Record<StarterContentLanguage, string>>;

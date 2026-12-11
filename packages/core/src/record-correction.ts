@@ -16,7 +16,7 @@ import {
   stringToCents,
   sumDecimals,
 } from "@waitron/shared";
-import type { Decimal, NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
+import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type {
   FiscalBackend,
   FiscalRecordRef,
@@ -28,7 +28,7 @@ import { insertSale } from "./insert-sale.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
 import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
-import { assertSumsTo, atCents, deriveVatBreakdown } from "./record-sale.js";
+import { assertSumsTo, deriveVatBreakdown } from "./record-sale.js";
 import {
   refuseCorrectiveTarget,
   refuseCreditCorrection,
@@ -62,7 +62,7 @@ import {
   checkPartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
 import type { RecordSaleLine } from "./record-sale.js";
-import { standingCredit, type StandingCredit } from "./standing-credit.js";
+import { linesMismatch, standingCredit, type StandingCredit } from "./standing-credit.js";
 
 const ZERO = decimal("0");
 
@@ -114,7 +114,7 @@ export interface RecordCorrectionInput {
    * With `wholeInvoice`, an invoice corrections already correct is credited at `standingCredit`'s
    * reading that keeps each line taking an advance off that no corrective reversed as filed. Only
    * `recordCustomerReissue` passes it; every other whole credit of an invoice that corrections already
-   * correct reads it without those lines.
+   * correct leaves those lines out unless `standingCredit` finds they are needed.
    */
   keepDeductions?: true;
   /**
@@ -715,10 +715,8 @@ async function standingFor(
  * The breakdown of a credit of the whole invoice: the original's stored one negated, or for an
  * invoice holding corrections `standing`, `standingCredit`'s. For an uncorrected invoice, refused
  * unless the credit is minus the invoice's total; then refused unless the breakdown sums to the
- * credit and the lines carry its bases and, where they state one, its gross, so the record agrees
- * with its own total and with the lines stored beside it. A line stating no gross counts as none
- * at its rate; a rate where no line states one is not compared, so an invoice whose lines were
- * written without one can still be credited.
+ * credit and the lines carry it (`linesMismatch`), so the record agrees with its own total and with
+ * the lines stored beside it.
  */
 function wholeInvoiceBreakdown(
   saleId: SaleId,
@@ -744,32 +742,7 @@ function wholeInvoiceBreakdown(
       tax: negateDecimal(decimal(group.tax)),
     }));
   assertSumsTo(breakdown, correction);
-  for (const rate of [...breakdown.map((g) => g.rate), ...lines.map((l) => decimal(l.vatRate))]) {
-    const atRate = (other: Decimal) => compareDecimal(other, rate) === 0;
-    const linesAtRate = lines.filter((l) => atRate(decimal(l.vatRate)));
-    const groupsAtRate = breakdown.filter((g) => atRate(g.rate));
-    const linesBase = sumDecimals(linesAtRate.map((l) => atCents(l.lineTotal)));
-    const breakdownBase = sumDecimals(groupsAtRate.map((g) => g.base));
-    // `rateLines` (`@waitron/menu`) files tax as gross − base per rate, so a priced invoice's
-    // line grosses sum to base + tax there.
-    const statedGross = linesAtRate.flatMap((l) =>
-      l.lineGross == null ? [] : [atCents(l.lineGross)],
-    );
-    const linesGross = statedGross.length === 0 ? null : sumDecimals(statedGross);
-    const breakdownGross = sumDecimals(groupsAtRate.flatMap((g) => [g.base, g.tax]));
-    if (
-      compareDecimal(linesBase, breakdownBase) !== 0 ||
-      (linesGross !== null && compareDecimal(linesGross, breakdownGross) !== 0)
-    ) {
-      throw new AppError("sale.correction_lines_mismatch", {
-        saleId,
-        rate,
-        linesBase,
-        breakdownBase,
-        linesGross,
-        breakdownGross,
-      });
-    }
-  }
+  const mismatch = linesMismatch(lines, breakdown);
+  if (mismatch) throw new AppError("sale.correction_lines_mismatch", { saleId, ...mismatch });
   return breakdown;
 }

@@ -17,7 +17,7 @@ export interface ServedBillDish {
 }
 
 /**
- * Whether the bill was handed over. Record unpaid departure also stamps
+ * Whether the bill was handed over. Leaving a bill unpaid (`leaveUnpaid`) also stamps
  * `collected_at`, at or after its `recorded_at`, to stop kitchen work: that stamp is no handover.
  */
 export async function handedOver(tx: Transaction, billId: string): Promise<boolean> {
@@ -32,7 +32,7 @@ export async function handedOver(tx: Transaction, billId: string): Promise<boole
 
 /**
  * Every row of the bill served, and every dish (not its extras) taken off service with its charge
- * kept; every row of a bill {@link handedOver}. Record unpaid departure writes kept-charge rows for
+ * kept; every row of a bill {@link handedOver}. `leaveUnpaid` writes service cancellations for
  * the dishes it stops, at or after its `recorded_at`; those were never served nor charged here, so
  * they do not count. A set menu's price row is written served, so it never counts: its dishes do.
  */

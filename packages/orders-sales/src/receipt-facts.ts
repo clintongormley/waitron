@@ -265,9 +265,10 @@ function chargedFor({ line, figures }: FiguredLine): Decimal {
 }
 
 /**
- * A document taking its invoice to zero ({@link OneLine}): a line per VAT rate with something at
- * it, or one at 0.00 when none has, then any advance taken off the bill, printed as its own row. A
- * rate's line is the rate's figures less that advance's, so the advance stays shown as released.
+ * A document taking its invoice to zero ({@link OneLine}): a line per VAT rate for the rate's
+ * figures less any advance taken off there, left out when its base and amount are 0.00, or on a
+ * ticket when its amount is 0.00 at a rate an advance was taken off; one line at 0.00 when every
+ * rate's is left out. Then each such advance as its own row, so it stays shown as released.
  */
 function oneLineFigures(
   input: ReceiptDocumentInput,
@@ -299,7 +300,9 @@ function oneLineFigures(
         addDecimal(decimal(base), decimal(tax)),
         sumDecimals(at.map((line) => decimal(line.gross))),
       );
-      return isZeroDecimal(lineBase) && isZeroDecimal(gross)
+      // Only a full invoice's lines carry the base to take off here (`net`).
+      return isZeroDecimal(gross) &&
+        (isZeroDecimal(lineBase) || (figures.simplified && at.length > 0))
         ? []
         : [{ rate, base: lineBase, gross }];
     },
