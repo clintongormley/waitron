@@ -1,12 +1,14 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import type { WtStepSheet, WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
+import { approvalStep, leaveApproval, panelTooShort, type ApprovalAsked } from "./approval-step.js";
 import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { voidReasons } from "./reason-picker.js";
@@ -47,6 +49,8 @@ export class TillExtraCancelSheet extends LitElement {
   @property() refusal: string | null = null;
   /** While a preview, the apply or a PIN is out. */
   @property({ type: Boolean }) busy = false;
+  /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
+  @property({ attribute: false }) approval: ApprovalAsked | null = null;
   /** As `wt-step-sheet`'s. */
   @property({ attribute: false }) anchor: Element | null = null;
   /** As `wt-step-sheet`'s. */
@@ -59,6 +63,8 @@ export class TillExtraCancelSheet extends LitElement {
   @state() private note = "";
   @state() private shownRefusal = "";
   @state() private shownRefusalStep: RefusalStep = null;
+  @state() private approvalRises = false;
+  @query("wt-step-sheet") private stepSheet!: WtStepSheet | null;
   #asked: AdjustmentChoice | null = null;
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -90,6 +96,19 @@ export class TillExtraCancelSheet extends LitElement {
     }
     if (changed.has("preview") && this.stop && this.preview !== null && this.#asked !== null)
       this.step = "stop";
+    if (changed.has("approval") && this.approval === null) this.approvalRises = false;
+  }
+
+  override updated(): void {
+    if (this.approval === null || this.approvalRises) return;
+    // The side panel is placed over the frames after the step is drawn.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (this.approval === null || !panelTooShort(this.stepSheet)) return;
+        this.approvalRises = true;
+        void this.updateComplete.then(() => this.stepSheet?.reposition());
+      }),
+    );
   }
 
   #emit(name: string, detail: unknown = {}): void {
@@ -119,12 +138,24 @@ export class TillExtraCancelSheet extends LitElement {
     this.#emit("adjust-confirm", this.#asked);
   }
   #back(): void {
-    if (this.busy) return;
+    if (this.busy || this.approval !== null) return;
     this.shownRefusal = "";
     this.step = this.step === "stop" && this.reason!.noteRequired ? "few-words" : "reasons";
   }
 
+  #dismiss(reason: WtStepSheetDismissReason): void {
+    if (this.busy) return;
+    if (this.approval === null) this.#emit("adjust-close");
+    else
+      leaveApproval(
+        this.renderRoot,
+        reason === "escape" || reason === "backdrop" ? reason : "cancel",
+        () => this.#emit("adjust-close"),
+      );
+  }
+
   #heading(): string {
+    if (this.approval !== null) return t("override.title");
     if (this.step === "stop") return "";
     return this.step === "few-words" ? t("cancel.few_words") : this.#cancelWords();
   }
@@ -155,58 +186,66 @@ export class TillExtraCancelSheet extends LitElement {
   override render() {
     if (this.target === null) return nothing;
     const step = this.step;
+    const approval = this.approval;
     const noteRefused = step === "few-words" && this.shownRefusalStep === "few_words";
+    const what =
+      approval === null || this.reason === null
+        ? ""
+        : `${this.#cancelWords()} · ${this.reason.name}`;
     return html`<wt-step-sheet
       open
-      .anchor=${this.anchor}
+      .anchor=${this.approvalRises ? null : this.anchor}
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${this.#heading()}
-      aria-label=${step === "stop" ? this.#cancelWords() : nothing}
+      name-detail=${what}
+      aria-label=${approval === null && step === "stop" ? this.#cancelWords() : nothing}
       back-label=${
-        step === "reasons"
+        approval !== null || step === "reasons"
           ? ""
           : fill(t("discount.reason_back"), { reason: this.reason!.name, dish: this.target.name })
       }
       ?busy=${this.busy}
-      message=${noteRefused ? "" : this.shownRefusal}
+      message=${approval !== null || noteRefused ? "" : this.shownRefusal}
       message-tone="danger"
       @wt-step-sheet-back=${(event: Event) => {
         event.stopPropagation();
         this.#back();
       }}
-      @wt-step-sheet-dismiss=${(event: Event) => {
+      @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
         event.stopPropagation();
-        if (!this.busy) this.#emit("adjust-close");
+        this.#dismiss(event.detail.reason);
       }}
       >${
-        step === "reasons"
-          ? html`<p data-sheet-message class="fact" data-cancel-lead>${this.#lead()}</p>
-              ${reasonStep({
-                reasons: voidReasons(this.reasons),
-                loading: false,
-                need: "required",
-                sending:
-                  this.busy && this.reason !== null && this.#asked?.reasonId === this.reason.id
-                    ? { reasonId: this.reason.id }
-                    : null,
-                pick: (reason) => this.#pick(reason),
-                retry: () => {},
-              })}`
-          : step === "few-words"
-            ? fewWordsStep({
-                note: this.note,
-                confirm: this.#cancelWords(),
-                busy: this.busy,
-                error: noteRefused ? this.shownRefusal : "",
-                input: (note) => {
-                  if (this.busy) return;
-                  this.note = note;
-                  this.shownRefusal = "";
-                },
-                send: (note) => this.#ask(this.reason!, note),
-              })
-            : this.#stopStep()
+        approval !== null
+          ? approvalStep(approval, what, this.busy)
+          : step === "reasons"
+            ? html`<p data-sheet-message class="fact" data-cancel-lead>${this.#lead()}</p>
+                ${reasonStep({
+                  reasons: voidReasons(this.reasons),
+                  loading: false,
+                  need: "required",
+                  sending:
+                    this.busy && this.reason !== null && this.#asked?.reasonId === this.reason.id
+                      ? { reasonId: this.reason.id }
+                      : null,
+                  pick: (reason) => this.#pick(reason),
+                  retry: () => {},
+                })}`
+            : step === "few-words"
+              ? fewWordsStep({
+                  note: this.note,
+                  confirm: this.#cancelWords(),
+                  busy: this.busy,
+                  error: noteRefused ? this.shownRefusal : "",
+                  input: (note) => {
+                    if (this.busy) return;
+                    this.note = note;
+                    this.shownRefusal = "";
+                  },
+                  send: (note) => this.#ask(this.reason!, note),
+                })
+              : this.#stopStep()
       }</wt-step-sheet
     >`;
   }

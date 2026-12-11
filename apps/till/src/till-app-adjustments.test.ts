@@ -1,5 +1,5 @@
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
-import { accessibleDialogs, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -465,6 +465,10 @@ const ask = {
 const applied = () =>
   vi.mocked(api.applyAdjustment).mock.calls.map(([orderId, command]) => ({ orderId, command }));
 
+/** The step's refusal line, as it says it. */
+const refusalIn = (step: TillSupervisorOverrideDialog) =>
+  step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim();
+
 async function pinPad(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
   await chooseApprover(override, "m-1");
@@ -744,6 +748,70 @@ describe("till-app: an adjustment someone must approve", () => {
     expect(api.openDrawer).not.toHaveBeenCalled();
   });
 
+  it("asks the approver's PIN inside the Discount sheet, with no window under the app", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    await press(el, confirmSheet(el));
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+    expect(sheet(el)!.shadowRoot!.querySelectorAll("till-supervisor-override-dialog")).toHaveLength(
+      1,
+    );
+    await pinPad(el, "7777");
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-4",
+        command: {
+          ...ask,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
+    ]);
+  });
+
+  it("takes no other preview or confirm from the Discount sheet while it asks for the PIN", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    await press(el, confirmSheet(el));
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
+    emit(sheet(el)!, "adjust-confirm", {});
+    emit(sheet(el)!, "adjust-preview", { action: "comp", reasonId: "r-complaint", note: null });
+    await flush(el);
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
+    expect(approval(el)).not.toBeNull();
+  });
+
+  it("closes the whole-bill Discount sheet on Escape from the PIN step, applying nothing, and gives focus back to the bill ⋮", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
+    });
+    const order = await openTable4(el);
+    await openTableMenu(order);
+    const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-discount-bill]")!);
+    await flush(el);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await chooseReason(el, "Complaint");
+    await press(el, confirmSheet(el));
+    await expect.poll(() => approval(el)).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => sheet(el)).toBeNull();
+    await el.updateComplete;
+    await expect
+      .poll(() => menu.shadowRoot!.activeElement)
+      .toBe(menu.shadowRoot!.querySelector("button"));
+    expect(approval(el)).toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+  });
+
   it("takes the approver's PIN and Enter from a keyboard, over the Discount sheet", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
@@ -752,8 +820,7 @@ describe("till-app: an adjustment someone must approve", () => {
     await previewComp(el, order);
     await press(el, confirmSheet(el));
     const override = approval(el)!;
-    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await override.updateComplete;
+    await chooseApprover(override, "m-1");
 
     await userEvent.keyboard("7777{Enter}");
     await flush(el);
@@ -783,10 +850,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(approval(el)!.error?.code).toBe("pin.invalid");
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe(t("pin.invalid"));
+    expect(refusalIn(approval(el)!)).toBe("Wrong PIN.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -803,10 +867,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(approval(el)!.error?.code).toBe("pin.throttled");
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe(t("pin.throttled"));
+    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -823,10 +884,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     await pinPad(el, "7777");
 
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
+    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -1460,11 +1518,10 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     const order = await openTable4(el);
     await previewComp(el, order);
     await press(el, confirmSheet(el));
+    expect(sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.heading).toBe("Approval needed");
     expect(
-      approval(el)!.shadowRoot!.querySelector<HTMLElement & { heading: string }>("wt-dialog")!
-        .heading,
-    ).toBe("Approval needed");
-    expect(approval(el)!.shadowRoot!.textContent).toContain("Choose who approves");
+      approval(el)!.shadowRoot!.querySelector("wt-combobox")!.getAttribute("placeholder"),
+    ).toBe("Choose who approves");
   });
 });
 
@@ -5979,6 +6036,40 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     expect(t("adjust.approval_reason")).toBe("{reason} needs an approver's PIN.");
   });
 
+  it("lets an approver be chosen and a PIN typed and sent in the dish's Discount sheet on a sideways phone", async () => {
+    const oldWidth = innerWidth;
+    const oldHeight = innerHeight;
+    await page.viewport(844, 390);
+    try {
+      const el = await openSentDiscount({
+        previewAdjustment: vi.fn().mockResolvedValue(
+          preview({
+            billTotal: { before: "40.00", after: "10.00" },
+            needsApproval: byReason,
+          }),
+        ),
+      });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => approval(el)).not.toBeNull();
+      const step = approval(el)!;
+      const stepSheet = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!;
+      await expect.poll(() => stepSheet.hasAttribute("data-sheet-panel")).toBe(false);
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+      for (const digit of "7777")
+        await userEvent.click(
+          step
+            .shadowRoot!.querySelector("till-numeric-pad")!
+            .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
+        );
+      await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+      await expect.poll(() => applied().length).toBe(1);
+      expect(applied()[0]!.command).toMatchObject({ approver: { personId: "m-1", pin: "7777" } });
+    } finally {
+      await page.viewport(oldWidth, oldHeight);
+    }
+  });
+
   it("takes the approver's PIN and Enter from a keyboard, over the dish's Discount sheet", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
@@ -5991,8 +6082,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await tap(el, '[data-reason="r-house"]');
     await expect.poll(() => approval(el)).not.toBeNull();
     const override = approval(el)!;
-    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await override.updateComplete;
+    await chooseApprover(override, "m-1");
 
     await userEvent.keyboard("7777{Enter}");
     await flush(el);

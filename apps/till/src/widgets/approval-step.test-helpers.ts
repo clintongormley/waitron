@@ -3,13 +3,9 @@ import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.
 const SHEETS = "till-cancel-sheet, till-discount-sheet, till-extra-cancel-sheet";
 const ELEMENT = "till-supervisor-override-dialog";
 
-/** The approver's PIN as `host` draws it: a window directly under it, or a step inside one of its
- * Cancel, Discount or extra sheets. A check that it is gone looks in both places. */
+/** The approver's PIN step inside one of `host`'s Cancel, Discount or extra sheets. */
 export function approvalIn(host: Element): TillSupervisorOverrideDialog | null {
-  const root = host.shadowRoot!;
-  const direct = root.querySelector<TillSupervisorOverrideDialog>(ELEMENT);
-  if (direct !== null) return direct;
-  for (const sheet of root.querySelectorAll(SHEETS)) {
+  for (const sheet of host.shadowRoot!.querySelectorAll(SHEETS)) {
     const step = sheet.shadowRoot?.querySelector<TillSupervisorOverrideDialog>(ELEMENT);
     if (step) return step;
   }

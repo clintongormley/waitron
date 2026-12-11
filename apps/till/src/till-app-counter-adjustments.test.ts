@@ -4160,6 +4160,38 @@ describe("till-app: comping a stored counter order", () => {
     },
   );
 
+  it("asks the approver's PIN inside the Counter's Discount sheet, with no window under the app", async () => {
+    const el = await retrieved({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          needsApproval: {
+            by: "limit",
+            permission: "adjustment.approve",
+            limit: { kind: "reason", amount: "30.00", percentBp: null },
+          },
+        }),
+      ),
+    });
+    await previewComp(el);
+    await press(el, await confirmSheet(el));
+    await expect.poll(() => approval(el)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+    expect(sheet(el)!.shadowRoot!.querySelectorAll("till-supervisor-override-dialog")).toHaveLength(
+      1,
+    );
+    await pinPad(el, "7777");
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-9",
+        command: {
+          ...ask,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
+    ]);
+  });
+
   it("asks an approver for their PIN when the reason needs one", async () => {
     const el = await retrieved({
       previewAdjustment: vi.fn().mockResolvedValue(
@@ -5122,22 +5154,15 @@ describe("till-app: unsaved adjustment inputs", () => {
     await previewComp(el);
     await press(el, await confirmSheet(el));
     const proof = approval(el)!;
-    proof.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await proof.updateComplete;
-    proof
-      .shadowRoot!.querySelector("till-numeric-pad")!
-      .shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!
-      .click();
-    await proof.updateComplete;
-    proof.shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+    await chooseApprover(proof, "m-1");
+    await typeApproverPin(proof, "0");
+    proof.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
     await flush(el);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
     await question.updateComplete;
     expect(question.open).toBe(true);
     question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => question.open).toBe(false);
-    await proof.updateComplete;
-    proof.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
     await expect.poll(() => approval(el)).toBeNull();
     expect(sheet(el)).not.toBeNull();
     expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
@@ -6488,6 +6513,30 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       },
     ]);
     expect(extraSheet(el)).toBeNull();
+  });
+
+  it("asks the approver's PIN inside the extra's Cancel sheet, with no window under the app", async () => {
+    const { el } = await opened({
+      previewAdjustment: vi.fn().mockResolvedValue({ ...leaves("8.50"), needsApproval: byServed }),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+    expect(
+      extraSheet(el)!.shadowRoot!.querySelectorAll("till-supervisor-override-dialog"),
+    ).toHaveLength(1);
+    await pinPad(el, "7777");
+    await flush(el, 4);
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-9",
+        command: {
+          ...cancelAsk,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
+    ]);
   });
 
   it("applies nothing when the PIN window is cancelled, and leaves the reasons ready for another tap", async () => {

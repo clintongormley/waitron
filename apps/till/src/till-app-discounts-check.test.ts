@@ -8,6 +8,7 @@ import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
+import { approvalIn } from "./widgets/approval-step.test-helpers.js";
 import {
   balanceOf,
   bill120,
@@ -583,9 +584,7 @@ describe("answering the sheet", () => {
       await flush(el);
       emit(comp!, "adjust-confirm");
       await flush(el, 6);
-      const step = el.shadowRoot!.querySelector<HTMLElement & { reason?: string }>(
-        "[data-adjust-approval]",
-      );
+      const step = approvalIn(el);
 
       expect(step?.reason).toBe(words);
     });
