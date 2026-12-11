@@ -638,6 +638,28 @@ describe("the release reminder in Sent", () => {
     expect(sq(el, "[data-reminder-fire]")).not.toBeNull();
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("offers to send a held group now in %s", async (locale) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountSent();
+      expect(text(reminder(el)!.querySelector("span")!)).toContain(`${t("table.reminder_due")} ·`);
+      const fireButton = sq(el, "[data-reminder-fire]")!;
+      expect(text(fireButton)).toBe(t("table.destination_fire_now"));
+      await userEvent.click(fireButton);
+      const dialog = el.shadowRoot!.querySelector("wt-dialog[data-fire-dialog]")!;
+      await dialog.updateComplete;
+      expect(dialog.open).toBe(true);
+      expect(dialog.heading).toBe(t("table.fire_group_title"));
+      expect(text(dialog.querySelector("[data-fire-summary]")!)).toContain(
+        t("table.fire_group_body").split(":")[0],
+      );
+      expect(text(q(el, "[data-fire-confirm]")!)).toBe(t("table.destination_fire_now"));
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("says when a reminder not yet due will be, with nothing to press", async () => {
     const { el } = await mountSent({ now: now - 5 * 60_000 });
     const time = new Intl.DateTimeFormat(currentLocale(), {

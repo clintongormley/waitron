@@ -48,10 +48,10 @@ export const catalanOrderEntry = {
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
   "custom_item.approval_off_screen":
-    "No s’ha pogut obrir l’autorització del article fora de carta.",
+    "No s’ha pogut obrir l’autorització de l’article fora de carta.",
   "custom_item.approval_prompt":
     "El teu perfil no pot afegir articles fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
-  "custom_item.approval_refused": "S’ha rebutjat l’autorització del article fora de carta.",
+  "custom_item.approval_refused": "S’ha rebutjat l’autorització de l’article fora de carta.",
   "custom_item.approvers_failed": "No s’ha pogut llegir qui pot autoritzar l’acció.",
   "custom_item.name": "Nom",
   "custom_item.name_invalid": "El nom no pot contenir tabulacions ni salts de línia",
@@ -281,7 +281,7 @@ export const catalanOrderEntry = {
   "table.action_name_bill": "Posa un nom al compte",
   "table.action_split_table": "Separa la taula",
   "table.actions_title": "Accions de la taula",
-  "table.at_the_pass": "Al passi",
+  "table.at_the_pass": "Al passe",
   "table.awaiting_payment": "Pendent de cobrar",
   "table.being_paid_on": "S’està pagant a {bill}",
   "table.bill_actions": "Accions del compte",
@@ -366,8 +366,8 @@ export const catalanOrderEntry = {
   "table.confirm_different_people_action": "Confirma que són persones diferents",
   "table.confirm_different_people_title": "Els comptes són de persones diferents?",
   "table.conflict_review_bill": "No et pots fer càrrec d’aquest compte.",
-  "table.course_label": "Ordre del plat",
-  "table.course_none": "Sense ordre assignat",
+  "table.course_label": "Ordre de plat",
+  "table.course_none": "Sense ordre de plat",
   "table.current_orders_unread":
     "No s’han pogut llegir les comandes actuals i no es pot marcar cap plat com a servit.",
   "table.destination_fire_now": "Envia ara",
@@ -406,7 +406,7 @@ export const catalanOrderEntry = {
   "table.finish_overpaid": "S’han pagat {amount} de més a {bill}.",
   "table.finish_title": "Tanca {table}",
   "table.fire_group_body": "S’envia ara a l’estació: {summary}",
-  "table.fire_group_title": "Vols enviar aquest grup a la cuina?",
+  "table.fire_group_title": "Vols enviar aquest grup ara?",
   "table.flag_choices":
     "Treu elimina el plat de la comanda. Mantén el deixa a la comanda fins que es pugui enviar.",
   "table.flag_keep": "Mantén",
@@ -416,7 +416,7 @@ export const catalanOrderEntry = {
   "table.give_back": "Torna {amount}",
   "table.group_change_timing": "Canvia quan s’envien aquests plats",
   "table.group_earlier": "Avança",
-  "table.group_fired": "Enviat a la cuina",
+  "table.group_fired": "Enviat",
   "table.group_fired_ago": "Enviat {ago}",
   "table.group_held": "En espera",
   "table.group_held_badge": "En espera · s’envia més tard",
@@ -433,10 +433,10 @@ export const catalanOrderEntry = {
   "table.join_heading": "Uneix una taula a {party}:",
   "table.keep_as_tip": "Conserva {amount} com a propina",
   "table.last_added": "Últim afegit",
-  "table.menu_foot_count": "{n} de nous",
-  "table.menu_foot_count_one": "1 de nou",
-  "table.menu_foot_new": "{n} de nous · +{amount}",
-  "table.menu_foot_new_one": "1 de nou · +{amount}",
+  "table.menu_foot_count": "{n} nous",
+  "table.menu_foot_count_one": "1 nou",
+  "table.menu_foot_new": "{n} nous · +{amount}",
+  "table.menu_foot_new_one": "1 nou · +{amount}",
   "table.merge_into": "Uneix un compte amb {bill}",
   "table.merge_invoice_action": "Uneix i factura a nom de {name}",
   "table.merge_invoice_both_text":
@@ -486,7 +486,7 @@ export const catalanOrderEntry = {
   "table.name_save": "Desa",
   "table.name_title": "Posa un nom al grup de {tables}",
   "table.new_bill_menu": "Compte nou",
-  "table.new_course": "Nou ordre dels plats",
+  "table.new_course": "Ordre de plat nou",
   "table.no_other_bills": "No hi ha cap altre compte d’aquest grup per triar",
   "table.others_draft": "{name} té una comanda sense enviar",
   "table.others_draft_unnamed": "Una comanda sense enviar",
@@ -507,9 +507,9 @@ export const catalanOrderEntry = {
   "table.print_taken_over_unnamed":
     "Una altra persona s’ha fet càrrec de la comanda i el compte no s’ha imprès.",
   "table.refused_on_bill": "{bill}: {message}",
-  "table.reminder_at": "Avís per enviar a la cuina a les {time}",
+  "table.reminder_at": "Avís per enviar el grup a les {time}",
   "table.reminder_clear_snooze": "Desfés l’ajornament",
-  "table.reminder_due": "És hora d’enviar aquest grup a la cuina",
+  "table.reminder_due": "És hora d’enviar aquest grup",
   "table.reminder_snooze": "Ajorna {n} min",
   "table.remove_selected": "Treu-ne {n}",
   "table.reread_failed":
@@ -573,8 +573,8 @@ export const catalanOrderEntry = {
   "table.station_making": "En preparació",
   "table.still_to_pay": "Pendent de pagar en aquesta taula",
   "table.submitted_close": "Tanca",
-  "table.submitted_fired": "Enviats a la cuina: {n} grups.",
-  "table.submitted_fired_one": "Enviat a la cuina: 1 grup.",
+  "table.submitted_fired": "Enviats: {n} grups.",
+  "table.submitted_fired_one": "Enviat: 1 grup.",
   "table.submitted_held": "En espera: {n} grups.",
   "table.submitted_held_one": "En espera: 1 grup.",
   "table.submitted_joined": "S’ha afegit a un grup en espera.",
@@ -642,6 +642,7 @@ export const valencianOrderEntry = {
     "La comanda no es pot descartar mentre el compte tinga plats sense enviar.",
   "held.extra_not_offered":
     "Un extra d’esta comanda ja no està disponible. Continua en la comanda fins que es dese un canvi en la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continue en la comanda.",
+  "held.no_tables": "No hi ha cap taula per a moure-hi la comanda",
   "held.stale": "Esta comanda ja no està disponible",
   "kitchen_note.counter_hint":
     "La cuina veu esta nota en els tiquets d’estació i en les pantalles de cuina.",
@@ -667,22 +668,32 @@ export const valencianOrderEntry = {
   "modifier.remove_extras_dont_add": "No afiges {dish}",
   "modifier.remove_extras_question":
     "Estos extres no complixen el filtre d’al·lèrgens. Els vols traure?",
+  "modifier.save": "Guarda",
+  "modifier.save_amount": "Guarda · {amount}",
   "modifier.unavailable_choices":
     "Este producte no es pot afegir perquè no hi ha cap opció disponible.",
   "move_station.order_refused.tab.line_not_found":
     "Un plat ja no està en la comanda. No se n’ha mogut cap.",
   "move_station.refused.tab.line_not_found": "El plat ja no està en este compte",
+  "move_station.refused.ticket.made_here":
+    "El plat es prepara en el punt de venda i no té cap tiquet d’estació per a moure",
   "move_station.refused.working_order.already_collected": "Esta comanda ja s’ha lliurat",
   "move_station.refused.working_order.not_open": "Esta comanda s’ha descartat",
   "move_station.rules": "On indiquen les regles",
+  "move_station.save": "Guarda",
   "set_menu.bill_not_cheapest":
     "Amb tants plats no s’han pogut comprovar totes les combinacions. Pot ser que n’hi haja una de més econòmica.",
   "set_menu.none_maybe_cheaper": "Els menús tancats podrien abaratir este compte.",
   "set_menu.not_cheapest":
     "Pot ser que estos menús no siguen l’opció més econòmica per a este compte.",
   "table.action_close_bill": "Tanca este compte",
+  "table.action_merge_bills": "Unix comptes",
   "table.action_move_bill": "Mou este compte",
-  "table.at_the_pass": "Al passe",
+  "table.being_paid_on": "S’està pagant en {bill}",
+  "table.bill_credited":
+    "S’ha cancel·lat el tiquet i s’ha reobert el compte. Els plats estan en {shown}.",
+  "table.bill_credited_full":
+    "S’ha anul·lat la factura de {customer} amb una factura rectificativa i s’ha reobert el compte. Els plats estan en {shown}.",
   "table.bill_gone": "{gone} ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_name_taken_over":
@@ -691,6 +702,7 @@ export const valencianOrderEntry = {
     "Una altra persona té plats sense enviar en este compte i el nom no s’ha desat.",
   "table.bills_served_differently":
     "Estos comptes tenen modalitats de servici diferents i no s’hi poden traspassar plats",
+  "table.bills_on_table": "Comptes en {party}",
   "table.cancel_extra_told": "Es trau del compte i s’avisa l’estació.",
   "table.cancel_sent": "Es trau del compte.",
   "table.cancel_started": "L’estació ja l’ha començat a preparar. Vols cancel·lar-lo i tirar-lo?",
@@ -711,7 +723,7 @@ export const valencianOrderEntry = {
   "table.draft_replaced_groups":
     "Han canviat estos grups: {groups}. Els plats afectats s’han reordenat.",
   "table.edit_conflicts": "Hi ha comandes sense enviar que impedixen este canvi.",
-  "table.fire_group_title": "Vols enviar este grup a la cuina?",
+  "table.fire_group_title": "Vols enviar este grup ara?",
   "table.flag_choices":
     "Trau elimina el plat de la comanda. Mantín el deixa en la comanda fins que es puga enviar.",
   "table.flag_keep": "Mantín",
@@ -719,25 +731,34 @@ export const valencianOrderEntry = {
   "table.flag_sold_out": "{dish} s’ha esgotat després d’afegir-lo.",
   "table.group_change_timing": "Canvia quan s’envien estos plats",
   "table.group_later": "Retarda",
+  "table.join_heading": "Unix una taula a {party}:",
+  "table.merge_into": "Unix un compte amb {bill}",
+  "table.merge_invoice_action": "Unix i factura a nom de {name}",
   "table.merge_invoice_cancel": "No els unisques",
   "table.move_dish_gone": "Un dels plats triats ja no està en este compte. No s’ha mogut cap plat.",
   "table.move_dishes_floor":
     "Els pagaments retenen {amount} en este compte i no es poden moure tants plats",
   "table.move_invoice_cancel": "No els mogues",
+  "table.name_save": "Guarda",
   "table.no_other_bills": "No hi ha cap altre compte d’este grup per a triar",
-  "table.reminder_due": "És hora d’enviar este grup a la cuina",
+  "table.reminder_at": "Avís per a enviar el grup a les {time}",
+  "table.reminder_due": "És hora d’enviar este grup",
   "table.remove_selected": "Trau-ne {n}",
   "table.round_unconfirmed": "El servidor no ha respost. Pot ser que els plats s’hagen afegit.",
   "table.row_serve": "Servix",
   "table.row_serve_n": "Servix-ne {n}",
   "table.serve_group": "Servix-ho tot",
   "table.split_bill_gone": "{bill} ja no està en esta taula o s’ha pagat.",
+  "table.split_group_line": "Dividix la quantitat",
+  "table.split_guests_at": "Comensals en {table}",
+  "table.split_keeps": "En {table} hi queda {what} · {amount}",
   "table.split_read_failed": "No s’han pogut llegir els comptes d’esta taula.",
   "table.split_take_over_first":
     "El compte no es pot seleccionar mentre una altra persona en tinga l’esborrany.",
   "table.split_taken": "La taula no es pot separar mentre {who} tinga plats sense enviar.",
   "table.split_taken_unnamed":
     "La taula no es pot separar mentre una altra persona tinga plats sense enviar.",
+  "table.split_takes": "En {table} hi va {what} · {amount}",
   "table.still_to_pay": "Pendent de pagar en esta taula",
   "table.take_over_changed": "La comanda ha canviat abans que te’n pogueres fer càrrec.",
   "table.take_over_gone":

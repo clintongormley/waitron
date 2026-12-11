@@ -25,7 +25,7 @@ export const catalanFloor = {
   "table.flash_forgotten": "Comanda oblidada",
   "table.flash_ready": "{n} a punt",
   "table.flash_ready_one": "1 a punt",
-  "table.group_fire": "Envia a la cuina",
+  "table.group_fire": "Envia ara",
   "table.guests_save": "Desa",
   "table.guests_title": "Comensals a {tables}",
   "table.held_by": "Ocupada: {party}",

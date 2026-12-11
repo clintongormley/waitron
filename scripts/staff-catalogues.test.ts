@@ -207,6 +207,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     };
     const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
     expect(dashboard["courses.timing_help"]).toContain(`«${till["table.group_fire"]}»`);
+    expect(tillHelpText("help.order.send", locale)).toContain(`«${till["table.group_fire"]}»`);
     expect(dashboard["courses.hold_group"]).toContain(till["table.group_held"]);
   },
 );
@@ -214,6 +215,62 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
 it("names the Valencian keep action in the sold-out dish explanation", () => {
   const catalogue = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
   expect(catalogue["table.flag_choices"]).toContain(catalogue["table.flag_keep"]!);
+});
+
+it.each([
+  ["ca-ES", "aquest"],
+  ["ca-ES-valencia", "este"],
+] as const)("names immediate sending without a kitchen destination in %s", (locale, group) => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  expect(till).toMatchObject({
+    "table.group_fire": "Envia ara",
+    "table.fire_group_title": `Vols enviar ${group} grup ara?`,
+    "table.fire_group_body": "S’envia ara a l’estació: {summary}",
+    "table.reminder_due": `És hora d’enviar ${group} grup`,
+    "table.group_fired": "Enviat",
+    "table.submitted_fired": "Enviats: {n} grups.",
+    "table.submitted_fired_one": "Enviat: 1 grup.",
+  });
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "uses the elided article in off-menu approval refusals in %s",
+  (locale) => {
+    const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+    expect(till["custom_item.approval_off_screen"]).toContain("de l’article fora de carta");
+    expect(till["custom_item.approval_refused"]).toContain("de l’article fora de carta");
+  },
+);
+
+it("uses the established Valencian actions for saving, joining and dividing", () => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
+  expect(till).toMatchObject({
+    "modifier.save": "Guarda",
+    "modifier.save_amount": "Guarda · {amount}",
+    "move_station.save": "Guarda",
+    "table.name_save": "Guarda",
+    "table.action_merge_bills": "Unix comptes",
+    "table.merge_into": "Unix un compte amb {bill}",
+    "table.merge_invoice_action": "Unix i factura a nom de {name}",
+    "table.join_heading": "Unix una taula a {party}:",
+    "table.split_group_line": "Dividix la quantitat",
+  });
+});
+
+it("uses Valencian prepositions for order destinations and purposes", () => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
+  expect(till).toMatchObject({
+    "held.no_tables": expect.stringContaining("per a moure-hi"),
+    "move_station.refused.ticket.made_here": expect.stringContaining("per a moure"),
+    "table.reminder_at": "Avís per a enviar el grup a les {time}",
+    "table.being_paid_on": "S’està pagant en {bill}",
+    "table.bills_on_table": "Comptes en {party}",
+    "table.split_guests_at": "Comensals en {table}",
+    "table.split_keeps": expect.stringMatching(/^En \{table\}/),
+    "table.split_takes": expect.stringMatching(/^En \{table\}/),
+    "table.bill_credited": expect.stringContaining("Els plats estan en {shown}."),
+    "table.bill_credited_full": expect.stringContaining("Els plats estan en {shown}."),
+  });
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry help in %s", (locale) => {
