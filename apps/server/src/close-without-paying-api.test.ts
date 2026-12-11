@@ -1348,6 +1348,33 @@ describe("closing it", () => {
       ]);
     });
 
+    it("a discount whose set menu is gone and 10.00 paid: the soup at its full price, 4.00 overpaid, no receipt yet", async () => {
+      const bill = await seated();
+      await sendDaily(bill, "Soup");
+      const menu = await rowNamed(bill, "Daily menu");
+      await hold({
+        workingOrderId: bill.tabId,
+        setMenuLineId: menu.id,
+        setMenuId: menu.setMenuId,
+        setMenuName: menu.name,
+        percentBp: 1000,
+      });
+      await payCash(bill, "10.00");
+      expect(filedInvoiceOf(venue.db, await print(bill))).toMatchObject({ total: "17.10" });
+
+      const again = await reopened(bill, true);
+      expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);
+      expect(again.credit).toMatchObject([{ kind: "R5", total: "-17.10" }]);
+      expect(again.credit).toHaveLength(1);
+      expect(again.answer).not.toHaveProperty("invoice");
+      expect(await balanceOf(again.bill)).toMatchObject({
+        status: "open",
+        total: "6.00",
+        received: "10.00",
+        overpaid: "4.00",
+      });
+    });
+
     it.each([
       ["the day before: files the day it was paid as the sale date", true],
       ["the same day: files no sale date", false],

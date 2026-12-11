@@ -13,7 +13,7 @@ import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@
 import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -147,10 +147,10 @@ export async function reopenToSplitIn(
   await abandonPlacedOrder(tx, cfg, id);
   await carryReceivedPayments(tx, id, opened.billId);
   await takeOffCopies(tx, cfg, opened, unserved, started, closedOff, operator.personId);
-  // As Close without paying refuses it: otherwise what an amount off the bill could no longer take
-  // would be given back from the payments.
+  // An amount off cut down to what is left would give back money for dishes served; a discount
+  // whose set menu is gone only puts its dishes back at full price.
   if (unserved.length > 0 && (await readBillExcess(tx, opened.billId)).excess !== undefined)
-    await refuseDiscountsNotHolding(tx, opened.billId);
+    await refuseDiscountsCutDown(tx, opened.billId);
   const revision = (await bumpPartyRevision(tx, partyId))!;
   await recordPlacedOrderCancelled(
     tx,
@@ -223,8 +223,6 @@ async function reopenedAnswer(
   { billId, correctiveNumber }: ReopenedBill,
   personId: string,
 ): Promise<SplitAfterPrint> {
-  // The money was taken on the printed bill, which gives no way to remove a discount that no longer
-  // holds, so such a discount must not refuse the reopening.
   const invoice = await issueIfFullyPaid(tx, deps, cfg, billId, personId, {
     moneyMoved: true,
     datedByLatestAcceptance: true,

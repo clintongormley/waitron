@@ -1327,9 +1327,10 @@ the reopened bill, except a dish the kitchen had started or finished, which keep
 (watcher, 22:42). On the till, that dish's ⋮ sheet among the sent dishes offers **Discount…**, as for any dish cancelled with its charge kept, which takes the charge off with a reason (A1599). An extra of that dish the kitchen had not started comes off. The stop is not offered on a bill holding a payment, one given back in full included.
 (2026-12-10: it is; the payments move to the reopened bill. Watcher, lane C `questions.md`, 01:56.
 It is refused, `bill.below_advances`, when a payment with its own receipt is more than what is left,
-and, as Close without paying refuses it, `adjustment.no_longer_applies` when the payments would be
-more than the reopened bill and a discount on it no longer fits: an amount off the bill cut down to
-what is left would otherwise give back money for dishes served (lane L's review, 11 December).
+and `adjustment.no_longer_applies` when the payments would be more than the reopened bill and an
+amount off on it is cut down to what is left, which would otherwise give back money for dishes
+served (lane L's review, 11 December). A discount whose set menu is gone does not refuse it: its
+dishes go back to full price, so the bill can only go up (review of PR #5763, 11 December).
 After any Reopen, stop or not, when the payments come to exactly the reopened bill's total, its
 receipt is issued and it is settled at once: the watcher ruled for a Reopen that stops dishes (05:54);
 lane C extended it to every Reopen on 11 December, after task C's review found reopened bills a cent
