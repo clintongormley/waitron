@@ -218,12 +218,13 @@ describe.each(["light", "dark"] as const)("Periods (%s)", (theme) => {
   });
 });
 
-describe.each(["light", "dark"] as const)("Periods phone cards (%s)", (theme) => {
-  test("keeps the cards accessible when hours need setting", async () => {
+describe.each(["light", "dark"] as const)("Periods phone rows (%s)", (theme) => {
+  test("keeps the rows accessible when hours need setting", async () => {
     await page.viewport(390, 900);
     try {
       const screen = await mount("not-painted", theme);
-      expect(screen.shadowRoot!.querySelector(".phone-list")?.checkVisibility()).toBe(true);
+      const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+      await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
       await expectNoA11yViolations(host);
     } finally {
       await page.viewport(1280, 900);
@@ -240,7 +241,7 @@ describe.each(["en", "es"] as const)("Periods row menus in the window (%s)", (lo
       const screen = await mount("list", "light", true);
       const table = screen.shadowRoot!.querySelector("wt-data-table")!;
       await table.updateComplete;
-      const root = width === 390 ? screen.shadowRoot! : table.shadowRoot!;
+      const root = table.shadowRoot!;
       const bins = [...root.querySelectorAll("wt-row-actions")];
       expect(bins).toHaveLength(4);
       if (width === 390) expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth + 1);

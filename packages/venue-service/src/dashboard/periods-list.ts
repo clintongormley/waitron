@@ -385,16 +385,6 @@ export class PeriodsList extends LitElement {
   private staffMenus(row: ListedPeriod): string {
     return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
   }
-  private phoneEdit(event: MouseEvent, row: ListedPeriod) {
-    if (leftToBrowser(event) || event.defaultPrevented) return;
-    const control = event
-      .composedPath()
-      .find((node) => node instanceof Element && node.matches("a, wt-row-actions"));
-    if (control instanceof Element && !control.hasAttribute("data-own-click")) return;
-    event.preventDefault();
-    const card = event.currentTarget as HTMLElement;
-    void this.edit(row, card.querySelector<HTMLElement>("a[data-own-click]") ?? undefined);
-  }
   private closedMark(department: Department) {
     return this.model?.clockReadable && department.runningPeriodId === null
       ? html`<span part="closed-now">${t("period.closed_now")}</span>`
@@ -410,48 +400,25 @@ export class PeriodsList extends LitElement {
       slot,
     );
   }
-  private phoneList(groups: { department: Department; periods: ListedPeriod[] }[]) {
-    return html`<div class="phone-list">
-      ${groups.map(
-        ({ department, periods }, index) =>
-          html`<section>
-            <h2>${department.name}${this.closedMark(department)}</h2>
-            ${index === 0 ? this.#renderLinkRefusal() : nothing}
-            ${
-              periods.length
-                ? html`<ul role="list">
-                    ${periods.map(
-                      (row) =>
-                        html`<li
-                          class="phone-period"
-                          ?data-running=${row.running}
-                          @click=${this.readOnly ? nothing : (event: MouseEvent) => this.phoneEdit(event, row)}
-                        >
-                          <div class="phone-title">
-                            ${this.swatch(row)}
-                            ${
-                              this.readOnly
-                                ? html`<span part="name">${row.name}</span>`
-                                : html`<a part="name" data-own-click href=${periodPath(row.id)}
-                                    >${row.name}</a
-                                  >`
-                            }
-                            ${this.nowMark(row)}
-                          </div>
-                          ${this.readOnly ? nothing : this.actions(row)}
-                          <div part="phone-hours">${this.hoursCell(row, true)}</div>
-                          <div part="phone-menus">
-                            ${[this.menuName(row.menuId), this.staffMenus(row)].filter(Boolean).join(", ")}
-                          </div>
-                          ${this.paintedInCell(row, true)}
-                        </li>`,
-                    )}
-                  </ul>`
-                : html`<p part="phone-empty">${t("period.no_periods")}</p>`
-            }
-          </section>`,
-      )}
-    </div>`;
+  private phoneRow(row: PeriodRow) {
+    if (row.kind === "department") {
+      return {
+        title: html`${row.name}${this.closedMark(row)}`,
+        detail: row.periods.length ? nothing : t("period.no_periods"),
+      };
+    }
+    const hours = this.hoursCell(row, true);
+    return {
+      title: html`<span part="phone-name"
+        >${this.swatch(row)}<span part="name">${row.name}</span></span
+      >`,
+      end: row.running ? this.nowMark(row) : undefined,
+      detail: html`${hours === nothing ? nothing : html`<span part="phone-hours">${hours}</span>`}
+        <span part="phone-menus"
+          >${[this.menuName(row.menuId), this.staffMenus(row)].filter(Boolean).join(", ")}</span
+        >
+        ${this.paintedInCell(row, true)}`,
+    };
   }
 
   override render() {
@@ -604,46 +571,47 @@ export class PeriodsList extends LitElement {
               ? html`${this.#renderLinkRefusal()}
                   <p data-test="no-departments">${t("menu.no_departments")}</p>`
               : html`<wt-data-table
-                    wrap-to-fit
-                    lang=${formatLocale()}
-                    aria-label=${t("period.title")}
-                    viewKey="waitron.periods.table"
-                    customiseColumnsLabel=${tableText("table.customise_columns")}
-                    customiseLabel=${tableText("table.customise")}
-                    restoreColumnsLabel=${tableText("table.restore_columns")}
-                    doneLabel=${tableText("table.done")}
-                    moveColumnLabel=${tableText("table.move_column")}
-                    showColumnLabel=${tableText("table.show_column")}
-                    hideColumnLabel=${tableText("table.hide_column")}
-                    alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-                    lastShownColumnLabel=${tableText("table.column_last_shown")}
-                    columnPositionLabel=${tableText("table.column_position")}
-                    .columns=${columns}
-                    .rows=${rows}
-                    .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
-                    .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
-                    hide-tree-spacer
-                    .rowCollapsible=${() => false}
-                    .rowRepeatsHeadings=${(row: PeriodRow) =>
-                      row.kind === "department" &&
-                      (row.periods.length > 0 ||
-                        (this.address === null &&
-                          this.periodNotice !== undefined &&
-                          row.id === groups[0]?.department.id))}
-                    .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
-                    .rowCellParts=${(row: PeriodRow) =>
-                      row.kind !== "department"
-                        ? ""
-                        : row.id === groups[0]?.department.id
-                          ? "department-cell first-department-cell"
-                          : "department-cell"}
-                    .rowHref=${(row: PeriodRow) =>
-                      !this.readOnly && row.kind === "period" ? periodPath(row.id) : null}
-                    .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
-                    .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
-                    .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
-                    >${this.#renderLinkRefusal("row-refusal")}</wt-data-table
-                  >${this.phoneList(groups)}`
+                  wrap-to-fit
+                  lang=${formatLocale()}
+                  aria-label=${t("period.title")}
+                  viewKey="waitron.periods.table"
+                  customiseColumnsLabel=${tableText("table.customise_columns")}
+                  customiseLabel=${tableText("table.customise")}
+                  restoreColumnsLabel=${tableText("table.restore_columns")}
+                  doneLabel=${tableText("table.done")}
+                  moveColumnLabel=${tableText("table.move_column")}
+                  showColumnLabel=${tableText("table.show_column")}
+                  hideColumnLabel=${tableText("table.hide_column")}
+                  alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+                  lastShownColumnLabel=${tableText("table.column_last_shown")}
+                  columnPositionLabel=${tableText("table.column_position")}
+                  .columns=${columns}
+                  .phoneRow=${(row: PeriodRow) => this.phoneRow(row)}
+                  .rows=${rows}
+                  .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
+                  .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
+                  hide-tree-spacer
+                  .rowCollapsible=${() => false}
+                  .rowRepeatsHeadings=${(row: PeriodRow) =>
+                    row.kind === "department" &&
+                    (row.periods.length > 0 ||
+                      (this.address === null &&
+                        this.periodNotice !== undefined &&
+                        row.id === groups[0]?.department.id))}
+                  .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
+                  .rowCellParts=${(row: PeriodRow) =>
+                    row.kind !== "department"
+                      ? ""
+                      : row.id === groups[0]?.department.id
+                        ? "department-cell first-department-cell"
+                        : "department-cell"}
+                  .rowHref=${(row: PeriodRow) =>
+                    !this.readOnly && row.kind === "period" ? periodPath(row.id) : null}
+                  .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
+                  .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
+                  .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
+                  >${this.#renderLinkRefusal("row-refusal")}</wt-data-table
+                >`
         }
       </div>
       ${model && !this.readOnly ? this.periods.render() : nothing}

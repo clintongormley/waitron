@@ -98,7 +98,7 @@ export const phoneRowStyles = css`
     min-width: 0;
   }
 
-  :host([phone-rows]) thead:not(:focus-within) {
+  :host([phone-rows]) :is(thead, tr[data-repeated-headings]):not(:focus-within) {
     ${visuallyHiddenStyles}
   }
 

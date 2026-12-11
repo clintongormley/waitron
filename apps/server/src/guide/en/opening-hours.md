@@ -99,7 +99,7 @@ Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edi
 
 Open **Colour** to see which other periods in the department use each colour. The season editor shows which other seasons use each colour.
 
-The hours column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable. **Now** marks the period each department is serving.
+Check the hours beside or below the period name for the current season’s standard week. Choose a season or special day link to check its timetable. **Now** marks the period each department is serving.
 
 The **Delete** confirmation shows the seasons and special days that use the period. To keep those hours, choose another period. Its menus and last orders take over. To close those hours, choose the option that names your department, such as **Close Restaurant at those times**. This also closes the hours on special days. If the confirmation says deleting it closes the department every day of the year, add another period first to keep it open.
 
