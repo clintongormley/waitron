@@ -2133,7 +2133,9 @@ describe("sending", () => {
     expect(Object.values(sent(api).submissionIds)).toHaveLength(4);
     expect(sent(api).override).toBeUndefined();
     expect(api.listApprovers).not.toHaveBeenCalled();
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+    expect(outcomeText(el)).not.toContain(
+      "Its corrective receipt can be printed from Find a bill.",
+    );
   });
 
   it("draws the done tick as the shared success mark, at the refund's own size", async () => {
@@ -2149,7 +2151,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
-  it("says a card correction's receipt correction is in Find a bill, unprinted, and a cash one's says nothing", async () => {
+  it("says nothing of printing a card or a cash correction's receipt: each prints itself", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2157,10 +2159,7 @@ describe("sending", () => {
     answering(card, { parts: parts("card-1") });
     const onCard = await press(card, "card-1");
     await vi.waitFor(() => expect(outcomeText(onCard)).toContain("€5.00 refunded on card ··4242"));
-    expect(outcomeText(onCard)).toContain(t("give_back.print_later"));
-    expect(outcomeText(onCard)).toContain(
-      "Receipt correction: available in Find a bill. It was not printed.",
-    );
+    expect(outcomeText(onCard)).not.toContain("Find a bill");
     cleanupWidgets();
     localStorage.clear();
     const cash = fakeGiveBackApi();
@@ -2169,18 +2168,21 @@ describe("sending", () => {
     await vi.waitFor(() =>
       expect(outcomeText(inCash)).toContain("€5.00 refunded in cash. Give it to the customer."),
     );
-    expect(outcomeText(inCash)).not.toContain(t("give_back.print_later"));
+    expect(outcomeText(inCash)).not.toContain("Find a bill");
   });
 
   it("says a full invoice's card correction is in Find a bill as its invoice correction", async () => {
     const api = fakeGiveBackApi();
     answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
     const el = await press(api, "card-1");
-    await vi.waitFor(() => expect(outcomeText(el)).toContain(t("give_back.print_later")));
+    await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded on card ··4242"));
+    expect(outcomeText(el)).not.toContain("Find a bill");
     el.fullInvoice = true;
     await el.updateComplete;
     expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+    expect(outcomeText(el)).not.toContain(
+      "Receipt correction: available in Find a bill. It was not printed.",
+    );
   });
 
   /** A card correction of €5.00 whose answer marks it a cancellation, with `corrective` filed. */
@@ -2297,7 +2299,9 @@ describe("sending", () => {
 
       expect(el.fullInvoice).toBe(false);
       expect(outcomeText(el)).toContain(t("give_back.print_later_invoice"));
-      expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+      expect(outcomeText(el)).not.toContain(
+        "Its corrective receipt can be printed from Find a bill.",
+      );
     },
   );
 

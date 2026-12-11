@@ -588,7 +588,7 @@ describe("automatic filing of a correction whose money is all back", () => {
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
   });
 
-  it("prints no receipt on a till that prints the one a person files", async () => {
+  it("prints the receipt of an automatic filing once, as a person's filing prints it, opening no drawer", async () => {
     await letTheTillPrintReceipts();
     const asked = await fifteenBack();
     const expectedSplit = await splitOf(asked.saleId, "15.00");
@@ -609,7 +609,18 @@ describe("automatic filing of a correction whose money is all back", () => {
     const correctionId = await open(t.saleId, "10.00");
     await cardLeg(t, correctionId, "10.00");
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
-    expect(await receiptJobsOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toHaveLength(1);
+
+    // A later pass over the filed correction prints nothing more.
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    await recoverTenderRefunds(v.deps);
+    const jobs = await receiptJobsOf(correctionId);
+    expect(jobs).toHaveLength(1);
+    expect(
+      v.db.all(
+        sql`select kind from print_jobs where sale_id in (${t.saleId}, ${(await correctionOf(correctionId)).correctiveSaleId}) and kind = 'drawer'`,
+      ),
+    ).toEqual([]);
   });
 
   it("files nothing while refunds are paused, and files on the first pass after", async () => {

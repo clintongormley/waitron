@@ -256,7 +256,6 @@ export const en = {
   "give_back.done_card": "{amount} is refunded to card {card}.",
   "give_back.refunded_card": "{amount} refunded on card {card}",
   "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
-  "give_back.print_later": "Receipt correction: available in Find a bill. It was not printed.",
   "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
   "give_back.print_later_cancellation":
     "Cancellation receipt: available in Find a bill. It was not printed.",
@@ -3329,7 +3328,6 @@ export const es: Record<StringKey, string> = {
   "give_back.done_card": "Se han devuelto {amount} a la tarjeta {card}.",
   "give_back.refunded_card": "{amount} devueltos a la tarjeta {card}",
   "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
-  "give_back.print_later": "Corrección de ticket: está en Buscar cuenta. No se ha impreso.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
   "give_back.print_later_cancellation":
     "Ticket de anulación: está en Buscar cuenta. No se ha impreso.",

@@ -171,7 +171,8 @@ export function raiseCorrectionUnfinished(
  * (`{ invoiceCorrectionId }`), under the device that opened it, once its refunds have given all
  * its money back with none pending; does nothing otherwise. Before trying, it checks that the
  * approver is still active and holds `sale.rectify`, and that the filing is not refused for a reason
- * Close could end the correction over; while either fails it attempts no filing. A refusal, there
+ * Close could end the correction over; while either fails it attempts no filing. A receipt's
+ * corrective prints as a person's filing prints it (owner, 2026-12-11). A refusal, there
  * or from the filing, files nothing, raises `invoice_correction.filing_refused` once per ticket
  * while it is open, and is not thrown.
  */
@@ -205,6 +206,7 @@ export async function fileCorrectionAutomatically(
           correctionId,
           { invoiceCorrectionId: correctionId },
           null,
+          { print: true },
         );
       });
   } catch (error) {

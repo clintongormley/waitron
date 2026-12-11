@@ -36,6 +36,7 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createPrinter } from "@waitron/printing";
 import { authorityForRoles, loginWithPin, type PersonAuthority } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
 import { recordReplacement } from "@waitron/core";
@@ -2397,6 +2398,39 @@ async function pinsCheckedDuring<T>(run: () => Promise<T>): Promise<{ answer: T;
   return { answer, pins };
 }
 
+/** Gives the till a receipt printer and a profile allowing `print-receipt` until the case ends. */
+async function letTheTillPrintReceipts() {
+  const printer = await inTx(venue, (tx) =>
+    createPrinter(tx, { name: "Receipts", transport: "cloud_poll", pollId: randomUUID() }),
+  );
+  const [own] = await venue.db
+    .select({
+      profileId: deviceProfiles.id,
+      capabilities: deviceProfiles.capabilities,
+      receiptPrinterId: devices.receiptPrinterId,
+    })
+    .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+    .where(eq(devices.id, venue.deviceId));
+  const set = async (capabilities: string[], receiptPrinterId: string | null) => {
+    await venue.db
+      .update(deviceProfiles)
+      .set({ capabilities })
+      .where(eq(deviceProfiles.id, own!.profileId));
+    await venue.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, venue.deviceId));
+  };
+  onTestFinished(() => set(own!.capabilities as string[], own!.receiptPrinterId));
+  await set([...(own!.capabilities as string[]), "print-receipt"], printer.id);
+  return printer;
+}
+
+/** The print jobs of the corrective that filed `correctionId`, and whether each is a copy. */
+function correctiveJobsOf(correctiveSaleId: string | null) {
+  return venue.db.all(
+    sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${correctiveSaleId}`,
+  );
+}
+
 async function refundRowsOf(saleId: string) {
   return venue.db
     .select()
@@ -2448,6 +2482,25 @@ describe("POST …/give-back on a separate terminal", () => {
       corrections: before.corrections + 1,
       sales: before.sales + 1,
     });
+  });
+
+  it("prints the corrective receipt of a terminal give-back once, as an original, opening no drawer", async () => {
+    const printer = await letTheTillPrintReceipts();
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
+    const before = effects();
+    const sent = { ...body, manualConfirmed: true, override: supervisor() };
+    const answer = await give(saleId, sent);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correctiveJobsOf(correction!.correctiveSaleId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+    expect(await give(saleId, sent)).toEqual(answer);
+    expect(correctiveJobsOf(correction!.correctiveSaleId)).toHaveLength(1);
+    expect(effects().drawerJobs).toBe(before.drawerJobs);
   });
 
   it("keeps the terminal's refund completed and the correction under way when filing it after commit is refused (case 11)", async () => {
@@ -3564,6 +3617,24 @@ describe("POST …/give-back on a card reader", () => {
       corrections: before.corrections + 1,
       sales: before.sales + 1,
     });
+  });
+
+  it("prints the corrective receipt of a reader give-back once on the till's receipt printer, opening no drawer", async () => {
+    const printer = await letTheTillPrintReceipts();
+    const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "0.00");
+    const reader = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: reader }));
+    const before = effects();
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    const jobsOfCorrective = () => correctiveJobsOf(correction!.correctiveSaleId);
+    expect(jobsOfCorrective()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(await give(saleId, body)).toEqual(answer);
+    expect(jobsOfCorrective()).toHaveLength(1);
+    expect(effects().drawerJobs).toBe(before.drawerJobs);
+    expect(effects().drawerOpens).toBe(before.drawerOpens);
   });
 
   it("stops at an extra the card company leaves pending, opens no correction, and the rest sent with fresh ids once it completes finishes", async () => {
