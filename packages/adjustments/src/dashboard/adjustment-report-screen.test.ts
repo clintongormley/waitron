@@ -271,7 +271,9 @@ describe("the adjustment report", () => {
     expect(table.viewKey).toBe("waitron.adjustments.report.people");
     const choosable = Object.fromEntries(table.columns.map((c) => [c.key, c.choosable]));
     expect(choosable.name).toBeUndefined();
-    expect(table.columns.find(({ key }) => key === "view")?.label).toBe("View");
+    expect(table.shadowRoot!.querySelector('[part="column-heading-view"]')?.textContent).toBe(
+      "View",
+    );
     expect(Object.entries(choosable).filter(([, value]) => value === undefined)).toEqual([
       ["name", undefined],
       ["view", undefined],
