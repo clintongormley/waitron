@@ -26,6 +26,7 @@ import { row } from "./screens/till-table-order-screen.current-orders.test-helpe
 import type { TillApp } from "./till-app.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 const fired = "2026-09-28T19:50:00.000Z";
 const sentWine = {
@@ -127,10 +128,12 @@ async function tapInSheet(el: TillApp, selector: string) {
   await cancelSheet(el)!.updateComplete;
   const control = cancelSheet(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
   expect(control, selector).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(control!);
   await flush(el);
 }
 
+usePressClock();
 afterEach(async () => {
   await page.viewport(1280, 900);
 });
@@ -1468,6 +1471,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
     expect(stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
 
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
     expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });

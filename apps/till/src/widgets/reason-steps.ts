@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { directive, Directive, PartType, type ElementPart, type PartInfo } from "lit/directive.js";
 import { live } from "lit/directives/live.js";
 import { html as staticHtml, type StaticValue } from "lit/static-html.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -138,8 +139,56 @@ export interface GoStepView {
 export function goStep({ facts, mark, button }: GoStepView): TemplateResult {
   return staticHtml`${facts.map(
     (line) => staticHtml`<p data-sheet-message class="fact" ${mark}>${line}</p>`,
-  )}<div class="go" data-sheet-keep @keydown=${ignoreHeldKey}>${button}</div>`;
+  )}<div class="go" data-sheet-keep @keydown=${ignoreHeldKey} ${ignoreEarlyPress()}>
+    ${button}
+  </div>`;
 }
+
+export const EARLY_PRESS_MS = 500;
+
+/** The button can be drawn where the previous step's button was, so a second tap or key meant for
+ * that one would press it. A press that began early is ignored even when its click lands later, as
+ * a held Space's does on release. A click with no pointer or key press before it, as a screen
+ * reader sends, is never a second tap and always counts. */
+class IgnoreEarlyPress extends Directive {
+  readonly #drawnAt = performance.now();
+  #installed = false;
+  #earlyPress = false;
+
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.ELEMENT) throw new Error("ignoreEarlyPress goes on an element");
+  }
+
+  render(): typeof nothing {
+    return nothing;
+  }
+
+  override update(part: ElementPart): typeof nothing {
+    if (this.#installed) return nothing;
+    this.#installed = true;
+    const early = () => performance.now() - this.#drawnAt < EARLY_PRESS_MS;
+    const begin = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.repeat) return;
+      this.#earlyPress = early();
+    };
+    part.element.addEventListener("pointerdown", begin, true);
+    part.element.addEventListener("keydown", begin, true);
+    part.element.addEventListener(
+      "click",
+      (event) => {
+        if (!this.#earlyPress) return;
+        this.#earlyPress = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      true,
+    );
+    return nothing;
+  }
+}
+
+const ignoreEarlyPress = directive(IgnoreEarlyPress);
 
 /** A new step can put focus straight onto its button, so a held Enter from the press before would
  * otherwise press it again by auto-repeat. */

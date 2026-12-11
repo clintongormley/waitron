@@ -66,6 +66,7 @@ import type { TabLine } from "./api/kitchen-api.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { openSentDetails } from "../test/open-sent-row.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 const zone: FloorZone = {
   id: "z1",
@@ -350,6 +351,7 @@ const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(inSheet(el, selector)!);
   await flush(el);
   await sheet(el)?.updateComplete;
@@ -473,6 +475,7 @@ async function pinPad(el: TillApp, digits: string): Promise<void> {
   await press(el, override.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
 }
 
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   drafts = draftServer();
@@ -5377,6 +5380,7 @@ it.each([
     );
     expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)![1]).not.toHaveProperty("quantity");
     await expect.poll(() => sheet(el)!.busy).toBe(false);
+    pastEarlyPress();
     await userEvent.click(inSheet(el, "[data-discount-confirm]")!);
     await flush(el);
     expect(api.applyAdjustment).toHaveBeenCalledWith(
@@ -5557,6 +5561,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await sheet(el)!.updateComplete;
     const control = inSheet(el, selector);
     expect(control, selector).not.toBeNull();
+    pastEarlyPress();
     await userEvent.click(control!);
     await flush(el);
   }

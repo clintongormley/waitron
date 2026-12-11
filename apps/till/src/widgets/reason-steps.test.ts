@@ -12,6 +12,7 @@ import {
   goStep,
   reasonStep,
 } from "./reason-steps.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -252,7 +253,9 @@ it("draws the few-words step's button at the large till size, as a sheet's last-
 });
 
 describe("the go step's button", () => {
-  async function goButton() {
+  usePressClock();
+
+  async function goButton({ fresh = false } = {}) {
     let presses = 0;
     const host = await draw(
       goStep({
@@ -263,8 +266,10 @@ describe("the go step's button", () => {
         >`,
       }),
     );
-    host.querySelector<HTMLElement>("[data-go]")!.focus();
-    return { presses: () => presses };
+    const button = host.querySelector<HTMLElement>("[data-go]")!;
+    button.focus();
+    if (!fresh) pastEarlyPress();
+    return { presses: () => presses, button };
   }
 
   it("is pressed once by a held Enter, and again by a fresh one", async () => {
@@ -273,6 +278,27 @@ describe("the go step's button", () => {
     expect(presses()).toBe(1);
     await userEvent.keyboard("{Enter}");
     expect(presses()).toBe(2);
+  });
+
+  it("ignores a press that begins within half a second of it being drawn", async () => {
+    const { presses, button } = await goButton({ fresh: true });
+    await userEvent.click(button);
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard("{ >1}");
+    pastEarlyPress();
+    await userEvent.keyboard("{/ }");
+    expect(presses()).toBe(0);
+
+    await userEvent.click(button);
+    expect(presses()).toBe(1);
+    await userEvent.keyboard("{Enter}");
+    expect(presses()).toBe(2);
+  });
+
+  it("is pressed at once by a click with no press before it, as a screen reader sends", async () => {
+    const { presses, button } = await goButton({ fresh: true });
+    button.click();
+    expect(presses()).toBe(1);
   });
 
   it("is pressed once by a held Space on its release, and again by a fresh one", async () => {

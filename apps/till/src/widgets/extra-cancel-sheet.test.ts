@@ -10,7 +10,9 @@ import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillExtraCancelSheet } from "./extra-cancel-sheet.js";
 import "./extra-cancel-sheet.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -92,6 +94,7 @@ async function settle(el: TillExtraCancelSheet) {
 }
 async function tap(el: TillExtraCancelSheet, selector: string) {
   await settle(el);
+  pastEarlyPress();
   const control = find(el, selector);
   expect(control, selector).not.toBeNull();
   await userEvent.click(page.elementLocator(control!));

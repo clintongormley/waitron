@@ -17,7 +17,9 @@ import {
 } from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -125,6 +127,7 @@ async function settle(el: TillDiscountSheet) {
 }
 async function tap(el: TillDiscountSheet, choice: string | HTMLElement) {
   await settle(el);
+  pastEarlyPress();
   const control = typeof choice === "string" ? find(el, choice) : choice;
   expect(control).not.toBeNull();
   await userEvent.click(page.elementLocator(control!));

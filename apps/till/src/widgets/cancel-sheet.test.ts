@@ -9,7 +9,9 @@ import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillCancelSheet } from "./cancel-sheet.js";
 import "./cancel-sheet.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -101,6 +103,7 @@ async function settle(el: TillCancelSheet) {
 }
 async function tap(el: TillCancelSheet, selector: string) {
   await settle(el);
+  pastEarlyPress();
   const control = root(el).querySelector<HTMLElement>(selector);
   expect(control, selector).not.toBeNull();
   await userEvent.click(page.elementLocator(control!));

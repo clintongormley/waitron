@@ -48,6 +48,7 @@ import type { HeldOrder, HeldOrderSummary } from "./api/orders-api.js";
 import type { AdjustmentPreview, AdjustmentReason, TillSaleResult } from "./api/payments-api.js";
 import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 // Discount…, Discount the bill and Cancel on a stored counter order, through the app: the dialog is the
 // table's, and after an answer the basket is loaded again from the server (B11c).
@@ -538,6 +539,7 @@ const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(inSheet(el, selector)!);
   await flush(el);
   await sheet(el)?.updateComplete;
@@ -558,6 +560,7 @@ async function sheetCount(el: TillApp, count: number): Promise<void> {
 async function confirmSheet(el: TillApp): Promise<HTMLElement> {
   await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
   await expect.poll(() => sheet(el)!.busy).toBe(false);
+  pastEarlyPress();
   return inSheet(el, "[data-discount-confirm]")!;
 }
 
@@ -658,6 +661,7 @@ const stations = [
   },
 ];
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
@@ -5909,6 +5913,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     extraSheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
   async function tapExtra(el: TillApp, selector: string): Promise<void> {
     await expect.poll(() => inExtra(el, selector), { message: selector }).not.toBeNull();
+    pastEarlyPress();
     await userEvent.click(page.elementLocator(inExtra(el, selector)!));
     await flush(el);
     await extraSheet(el)?.updateComplete;
