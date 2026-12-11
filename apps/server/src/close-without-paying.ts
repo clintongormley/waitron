@@ -525,7 +525,7 @@ const comingOffGroups = (
   held: { ...comingOffGroup(dishes.filter(({ released }) => !released)), cancelSlip: slips.held },
 });
 
-/** The dishes saved on the bill and not sent, at what sending them would charge. */
+/** The dishes saved on the bill and not sent. */
 async function savedDishes(
   tx: Transaction,
   cfg: DeviceRequestConfig,
@@ -546,7 +546,7 @@ async function savedDishes(
   const all = await quote(lines);
   if (all !== null) return all;
   const dishes: CloseDish[] = [];
-  // A dish that cannot be sold now could not be sent, so it would add nothing to the bill.
+  // A line refused on its own adds nothing to the bill.
   for (const line of lines) dishes.push(...((await quote([line])) ?? [await unsellable(tx, line)]));
   return dishes;
 }
