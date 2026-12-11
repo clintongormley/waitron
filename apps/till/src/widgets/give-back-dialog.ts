@@ -211,9 +211,7 @@ export class TillGiveBackDialog extends LitElement {
     this.#leave = undefined;
     super.disconnectedCallback();
   }
-  /** Whether the window holds something staff must read or finish, so a full-disk screen waits:
-   * a press out or waiting for its approver, its refusal, lost answer or outcome, or the same of
-   * a step of the under-way view or of Check again. */
+  /** Whether the window holds something staff must read or finish, so a full-disk screen waits. */
   #held(): boolean {
     return (
       this.sending ||
@@ -889,6 +887,7 @@ export class TillGiveBackDialog extends LitElement {
       .api=${this.api}
       .saleId=${this.saleId}
       .fullInvoice=${this.fullInvoice}
+      .receiptPrinter=${this.receiptPrinter}
       .correction=${correction}
       .corrections=${this.corrections}
       .refunds=${this.refunds}

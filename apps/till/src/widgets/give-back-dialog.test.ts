@@ -2151,7 +2151,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
-  it("says nothing of printing a card or a cash correction's receipt: each prints itself", async () => {
+  it("no longer sends a card or a cash correction's receipt to Find a bill", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2174,15 +2174,67 @@ describe("sending", () => {
   describe("when this device cannot print the correction's receipt", () => {
     const BAR = equipmentItem("p1", "Bar printer");
     const ASSIGNED = roleOf("receipt", BAR, [BAR]);
-    async function refunded(wayId: string, receiptPrinter: RoleEquipment) {
+    /** Refunded on `wayId` by a device whose receipt printer read `receiptPrinter` as it pressed. */
+    async function refunded(wayId: string, receiptPrinter: RoleEquipment | undefined) {
       const api = fakeGiveBackApi();
       answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
-      const el = await press(api, wayId);
-      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      const el = await ready(api, wayId);
       el.receiptPrinter = receiptPrinter;
+      await el.updateComplete;
+      submit(el).click();
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
       await el.updateComplete;
       return el;
     }
+    async function reread(el: TillGiveBackDialog, receiptPrinter: RoleEquipment) {
+      el.receiptPrinter = receiptPrinter;
+      await el.updateComplete;
+    }
+
+    it("keeps saying nothing of a printer when the printer the refund had goes afterwards", async () => {
+      const el = await refunded("card-1", ASSIGNED);
+      await reread(el, roleOf("receipt", null, [BAR]));
+      expect(outcomeText(el)).not.toMatch(/printer/i);
+    });
+
+    it("keeps saying no receipt printer is assigned when one is assigned afterwards", async () => {
+      const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
+      await reread(el, ASSIGNED);
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it("takes the first printer read after the refund when none was read yet, then keeps it", async () => {
+      const el = await refunded("card-1", undefined);
+      expect(outcomeText(el)).not.toMatch(/printer/i);
+      await reread(el, roleOf("receipt", null, [BAR]));
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+      await reread(el, ASSIGNED);
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it("keeps the line it said when Check again reads the card refund through", async () => {
+      const api = fakeGiveBackApi();
+      answering(api, {
+        parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }],
+      });
+      api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+        ...completedFor(body),
+        parts: [
+          { kind: "correction", amount: "3.00", state: "completed" },
+          { kind: "refund", amount: "2.00", state: "pending", refundId: "refund-1" },
+        ],
+      }));
+      const el = await ready(api, "card-1");
+      await reread(el, roleOf("receipt", null, [BAR]));
+      submit(el).click();
+      await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).not.toBeNull());
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+      await reread(el, ASSIGNED);
+      root(el).querySelector<HTMLElement>("[data-check-again]")!.click();
+      await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).toBeNull());
+      expect(api.getTenderRefund).toHaveBeenCalledOnce();
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
 
     it.each(["card-1", "cash"])(
       "says nothing of a printer on %s when one is ready",

@@ -18,6 +18,9 @@ import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { TenderRefundSession } from "../state/tender-refund.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { sentCorrective } from "./give-back-dialog.test-helpers.js";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import type { RoleEquipment } from "../api/device-session-api.js";
+import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 import "./give-back-under-way.js";
 import type { TillGiveBackUnderWay } from "./give-back-under-way.js";
 
@@ -124,7 +127,13 @@ async function mount(
     saleId = "sale-1",
     fullInvoice = false,
     permissions = [] as string[],
-  }: { saleId?: string; fullInvoice?: boolean; permissions?: string[] } = {},
+    receiptPrinter,
+  }: {
+    saleId?: string;
+    fullInvoice?: boolean;
+    permissions?: string[];
+    receiptPrinter?: RoleEquipment;
+  } = {},
 ) {
   const close = vi.fn();
   const { el } = await mountWidget<TillGiveBackUnderWay>("till-give-back-under-way", {
@@ -136,6 +145,7 @@ async function mount(
     refunds,
     capabilities,
     permissions,
+    receiptPrinter,
     close,
   });
   await vi.waitFor(() => expect(api.getRefundableTenders).toHaveBeenCalled());
@@ -2601,6 +2611,152 @@ describe("the end screen says how the corrective full invoice went", () => {
         said("give_back.printed_on_receipt_not_a4"),
       ]),
     );
+  });
+});
+
+describe("the end screen says when this device cannot print a receipt's corrective", () => {
+  const BAR = equipmentItem("p1", "Bar printer");
+  const READY = roleOf("receipt", BAR, [BAR]);
+  const UNASSIGNED = roleOf("receipt", null, [BAR]);
+  const ALL_BACK = { ...OPEN, moneyBack: "6.05", left: "0.00" };
+  const FILED = { ...ALL_BACK, state: "filed" as const, correctiveSaleId: "corrective-1" };
+  /** Finish on a correction whose money is all back, the box answering `answer`, on a device whose
+   * receipt printer read `receiptPrinter`. */
+  async function finished(
+    receiptPrinter: RoleEquipment | undefined,
+    answer: Partial<InvoiceCorrectionView> = {},
+    fullInvoice = false,
+  ) {
+    const api = fakeApi();
+    api.fileInvoiceCorrection.mockResolvedValue({ ...FILED, ...answer });
+    const { el } = await mount(
+      { ...ALL_BACK, fileNow: { gross: "6.05", vatBreakdown: SPLIT } },
+      api,
+      EVERY_METHOD,
+      undefined,
+      { receiptPrinter, fullInvoice },
+    );
+    press(el, "finish");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    await el.updateComplete;
+    return el;
+  }
+  const finishedWords = () => t("give_back.uw_finished").replace("{amount}", "€6.05");
+
+  it("says no receipt printer is assigned to this device", async () => {
+    const el = await finished(UNASSIGNED);
+    expect(outcome(el)).toBe(`${finishedWords()} No receipt printer is assigned to this device.`);
+  });
+
+  it("says so when the last cash this window gives files the correction", async () => {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
+      correction: FILED,
+      refunds: [],
+      replayed: false,
+    });
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      receiptPrinter: UNASSIGNED,
+    });
+    press(el, "cash");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    const cash = t("give_back.uw_cash_given").replace("{amount}", "€6.05");
+    expect(outcome(el)).toBe(
+      `${finishedWords()} ${cash} No receipt printer is assigned to this device.`,
+    );
+  });
+
+  it("says nothing of a printer when the box files the correction after a card refund", async () => {
+    const api = fakeApi();
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      receiptPrinter: UNASSIGNED,
+    });
+    api.getInvoiceCorrection.mockResolvedValue(FILED);
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    expect(api.refundTransaction).toHaveBeenCalledOnce();
+    expect(outcome(el)).toBe(finishedWords());
+  });
+
+  it("says nothing of a printer when Check again reads the correction filed", async () => {
+    const api = fakeApi();
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      receiptPrinter: UNASSIGNED,
+    });
+    api.getInvoiceCorrection.mockResolvedValue(FILED);
+    press(el, "check");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    expect(outcome(el)).toBe(finishedWords());
+  });
+
+  it("says no receipt printer is available to a device that may not print receipts", async () => {
+    const el = await finished(NO_RECEIPT_PRINTER);
+    expect(outcome(el)).toBe(`${finishedWords()} No receipt printer is available to this device.`);
+  });
+
+  it("says nothing of a printer when one is ready", async () => {
+    const el = await finished(READY);
+    expect(outcome(el)).toBe(finishedWords());
+  });
+
+  it("says nothing of a receipt printer for a full invoice's corrective", async () => {
+    const window = await finished(UNASSIGNED, {}, true);
+    expect(outcome(window)).toBe(finishedWords());
+    cleanupWidgets();
+    localStorage.clear();
+    const answered = await finished(UNASSIGNED, { corrective: sentCorrective(null) });
+    expect(outcome(answered)).toContain(en["give_back.print_later_invoice"]);
+    expect(outcome(answered)).not.toContain("No receipt printer");
+  });
+
+  it("says nothing of a printer when the correction is cancelled or closes unrecorded", async () => {
+    const cancelled = await mount(OPEN, fakeApi(), EVERY_METHOD, undefined, {
+      receiptPrinter: UNASSIGNED,
+    });
+    press(cancelled.el, "cancel");
+    await vi.waitFor(() => expect(outcome(cancelled.el)).toBe(t("give_back.uw_cancelled")));
+    cleanupWidgets();
+    localStorage.clear();
+    const api = fakeApi();
+    const closable = {
+      ...OPEN,
+      moneyBack: "2.00",
+      fileNow: { refusal: "sale.correction_not_admitted", reason: "voided", closable: true },
+    };
+    api.getInvoiceCorrection.mockResolvedValue(closable);
+    api.closeInvoiceCorrection.mockResolvedValue({ ...OPEN, state: "closed", moneyBack: "2.00" });
+    const closes = await mount(closable, api, EVERY_METHOD, undefined, {
+      receiptPrinter: UNASSIGNED,
+    });
+    press(closes.el, "finish");
+    await vi.waitFor(() =>
+      expect(outcome(closes.el)).toBe(t("give_back.uw_closed").replace("{amount}", "€2.00")),
+    );
+  });
+
+  it("keeps saying nothing of a printer when the printer it had goes afterwards", async () => {
+    const el = await finished(READY);
+    el.receiptPrinter = UNASSIGNED;
+    await el.updateComplete;
+    expect(outcome(el)).toBe(finishedWords());
+  });
+
+  it("keeps saying no receipt printer is assigned when one is assigned afterwards", async () => {
+    const el = await finished(UNASSIGNED);
+    el.receiptPrinter = READY;
+    await el.updateComplete;
+    expect(outcome(el)).toBe(`${finishedWords()} No receipt printer is assigned to this device.`);
+  });
+
+  it("takes the first printer read after filing when none was read yet, then keeps it", async () => {
+    const el = await finished(undefined);
+    expect(outcome(el)).toBe(finishedWords());
+    el.receiptPrinter = UNASSIGNED;
+    await el.updateComplete;
+    expect(outcome(el)).toBe(`${finishedWords()} No receipt printer is assigned to this device.`);
+    el.receiptPrinter = READY;
+    await el.updateComplete;
+    expect(outcome(el)).toBe(`${finishedWords()} No receipt printer is assigned to this device.`);
   });
 });
 

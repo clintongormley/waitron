@@ -135,7 +135,14 @@ export type Step =
       /** Why Send again sent nothing or was refused, in place of `refusal`'s words. */
       said?: string;
     }
-  | { kind: "done"; outcome: GiveBackOutcome; way: string; notice: string | null };
+  | {
+      kind: "done";
+      outcome: GiveBackOutcome;
+      way: string;
+      notice: string | null;
+      /** The first receipt printer read once drawn; a later read leaves what was said. */
+      printer?: RoleEquipment;
+    };
 
 export const money = (value: string) => formatMoney(value, currentLocale());
 const sumOf = (amounts: readonly string[]) => sumDecimals(amounts.map((amount) => decimal(amount)));
@@ -321,7 +328,7 @@ export const NO_RECEIPT_PRINTER: RoleEquipment = {
   choices: [],
 };
 
-const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined) =>
+export const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined) =>
   receiptPrinterNote(
     {
       result: { invoiceType: "R5" },
@@ -336,15 +343,14 @@ const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined) =>
   );
 
 /** What went back, what waits, and why anything did not, from the write's answer. Of a receipt's own
- * corrective (an R5), says only why this device cannot print it. A full invoice's, including a receipt's correction filed against
- * the full invoice it was made into, says it is in Find a bill unless the box is sending or has sent its
- * corrective invoice. */
+ * corrective (an R5), says why this device cannot print it, once its receipt printer is known. A full
+ * invoice's, including a receipt's correction filed against the full invoice it was made into, says it
+ * is in Find a bill unless the box is sending or has sent its corrective invoice. */
 function outcomeLines(
-  { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,
+  { outcome, notice, way: wayId, printer }: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
   underWay: boolean,
   fullInvoice: boolean,
-  receiptPrinter: RoleEquipment | undefined,
 ) {
   const amounts = (state: string, kinds: readonly string[]) =>
     sumOf(
@@ -438,7 +444,7 @@ function outcomeLines(
           : html`<p>${lead}</p>`
     }
     ${details.map((line) => html`<p>${line}</p>`)}
-    ${corrected.length > 0 && !filedInvoice ? correctiveReceiptNote(receiptPrinter) : nothing}
+    ${corrected.length > 0 && !filedInvoice ? correctiveReceiptNote(printer) : nothing}
   </div>`;
 }
 
@@ -495,7 +501,8 @@ export function doneStep(
   fullInvoice = false,
   receiptPrinter?: RoleEquipment,
 ) {
-  const body = outcomeLines(step, way, underWay !== undefined, fullInvoice, receiptPrinter);
+  step.printer ??= receiptPrinter;
+  const body = outcomeLines(step, way, underWay !== undefined, fullInvoice);
   if (underWay !== undefined) return { body: html`${body}${underWay}` };
   if (fullyRefunded(step.outcome))
     return {
