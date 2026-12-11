@@ -705,7 +705,7 @@ export const ALERT_MESSAGES: Readonly<
   },
   "route.released_at_closed_station": {
     en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert.",
-    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o desactivada. Puede haber más platos afectados que no aparezcan en esta alerta.",
+    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta.",
     "ca-ES":
       "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguin en aquest avís.",
     "ca-ES-valencia":
@@ -713,7 +713,7 @@ export const ALERT_MESSAGES: Readonly<
   },
   "route.waiting_at_closed_station": {
     en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert. The pass’s Fire sends side dishes to {station}.",
-    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o desactivada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a {station}.",
+    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a {station}.",
     "ca-ES":
       "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguin en aquest avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
     "ca-ES-valencia":

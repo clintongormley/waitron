@@ -43,7 +43,7 @@ it.each(
       "image.confirm_help": everyLocale,
       "adjustments.delete_irreversible": enEs,
       "venue.delete_irreversible": enEs,
-      "prep.delete_irreversible": enEs,
+      "prep.delete_irreversible": everyLocale,
       "staffing.role.delete_irreversible": enEs,
       "staffing.shift.delete_irreversible": enEs,
     },

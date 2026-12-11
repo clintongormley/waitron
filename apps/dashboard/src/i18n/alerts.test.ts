@@ -188,8 +188,8 @@ it.each([
   ],
   [
     "es",
-    "Pedido 42: Waitron envió Soup a Fryer, que está cerrada o desactivada. Puede haber más platos afectados que no aparezcan en esta alerta.",
-    "Pedido 42: el pase aún tiene pendiente enviar Soup a Fryer, que está cerrada o desactivada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a Fryer.",
+    "Pedido 42: Waitron envió Soup a Fryer, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta.",
+    "Pedido 42: el pase aún tiene pendiente enviar Soup a Fryer, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a Fryer.",
   ],
   [
     "ca-ES",
