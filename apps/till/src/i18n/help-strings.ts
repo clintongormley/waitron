@@ -108,6 +108,8 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   es: helpEs,
   "es-ES": helpEs,
   "ca-ES": {
+    "help.payment":
+      "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Divideix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.counter.park":
       "Desa la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per recuperar-la.",
     "help.menu.dishes":

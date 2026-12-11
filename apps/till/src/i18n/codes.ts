@@ -595,6 +595,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "invoice.choice_changed": {
     en: "This bill's invoice has changed, so nothing was taken or printed.",
     es: "La factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada.",
+    "ca-ES": "La factura del compte ha canviat. No s’ha cobrat ni imprès res.",
+    "ca-ES-valencia": "La factura del compte ha canviat. No s’ha cobrat ni imprés res.",
   },
   "invoice_correction.not_settled": {
     en: "This bill is not fully paid yet, so dishes or goodwill cannot be refunded from its receipt.",
@@ -844,14 +846,17 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.nothing_outstanding": {
     en: "Nothing is left to pay on this bill",
     es: "No queda nada por pagar en esta cuenta",
+    "ca-ES": "No queda res per pagar en el compte",
   },
   "bill.tip_not_allowed": {
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",
+    "ca-ES": "L’establiment no accepta propines.",
   },
   "bill.allocation_changed": {
     en: "The bill changed while you were paying.",
     es: "La cuenta ha cambiado mientras cobrabas.",
+    "ca-ES": "El compte ha canviat durant el cobrament.",
   },
   "bill.payment_not_found": {
     en: "That payment is no longer on this bill.",
@@ -920,6 +925,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
     es: "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
+    "ca-ES":
+      "No es pot emetre el tiquet mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
+    "ca-ES-valencia":
+      "No es pot emetre el tiquet mentre hi haja una devolució en curs del pagament a compte{invoiceNumber}.",
   },
   "tender.refund_unavailable": {
     en: "This payment cannot be refunded here.",
@@ -954,14 +963,18 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.refund_in_progress": {
     en: "A card refund on this bill is still waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed",
     es: "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe",
+    "ca-ES":
+      "La devolució amb targeta del compte encara espera resposta del proveïdor de pagaments. Mentrestant, el compte no admet cobraments, devolucions ni canvis d’import.",
   },
   "reader.not_found": {
     en: "This device has no card reader it can use.",
     es: "Este dispositivo no tiene un lector de tarjetas que pueda usar.",
+    "ca-ES": "El dispositiu no té cap lector de targetes disponible.",
   },
   "reader.provider_disconnected": {
     en: "The card reader's payment provider is not connected.",
     es: "El proveedor de pagos del lector no está conectado.",
+    "ca-ES": "El proveïdor de pagaments del lector no està connectat.",
   },
   "order.payment_in_flight": {
     en: "This order already has a card payment in progress.",
@@ -1247,14 +1260,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.equipment_held": {
     en: "Another device has that hardware now.",
     es: "Otro dispositivo tiene ahora ese hardware.",
+    "ca-ES": "Un altre dispositiu té ara aquest equipament.",
+    "ca-ES-valencia": "Un altre dispositiu té ara este equipament.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",
     es: "Este dispositivo ya no tiene ese lector de tarjetas. No se ha cobrado ninguna tarjeta.",
+    "ca-ES": "El dispositiu ja no té aquest lector. No s’ha fet cap cobrament amb targeta.",
+    "ca-ES-valencia": "El dispositiu ja no té eixe lector. No s’ha fet cap cobrament amb targeta.",
   },
   "reader.payment_in_progress": {
     en: "Another device is taking a card payment on that reader.",
     es: "Otro dispositivo está cobrando con tarjeta en ese lector.",
+    "ca-ES": "Un altre dispositiu està cobrant amb aquest lector.",
+    "ca-ES-valencia": "Un altre dispositiu està cobrant amb este lector.",
   },
   "device_profile.not_approved": {
     en: "This device can no longer switch to that profile.",
@@ -1271,10 +1290,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.payment_in_progress": {
     en: "A card payment on this device is still in progress.",
     es: "Hay un pago con tarjeta en curso en este dispositivo.",
+    "ca-ES": "Hi ha un pagament amb targeta en curs en el dispositiu.",
   },
   "device.profile_changed": {
     en: "This device switched to another profile while the payment was starting. No card was charged.",
     es: "Este dispositivo cambió de perfil mientras se iniciaba el cobro. No se ha cobrado nada en la tarjeta.",
+    "ca-ES":
+      "El dispositiu ha canviat de perfil a l’inici del cobrament. No s’ha fet cap cobrament amb targeta.",
   },
   // A fault in Waitron: thrown only when an order has no service record, or a sale has no receipt
   // header naming a department; a zone without a live department is refused as
@@ -1290,6 +1312,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.cash_not_allowed": {
     en: "This device does not take cash.",
     es: "Este dispositivo no cobra en efectivo.",
+    "ca-ES": "El dispositiu no cobra en efectiu.",
   },
   "device.name_taken": {
     en: "An active device here already has that name.",
@@ -1379,10 +1402,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
 };
 
 /** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
-const CASH_TAKES: Record<string, { en: string; es: string }> = {
+const CASH_TAKES: Record<string, { en: string; es: string } & RegionalStaffText> = {
   "advance.correction_open": {
     en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way.",
     es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
+    "ca-ES":
+      "No es pot cobrar amb el lector mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
+    "ca-ES-valencia":
+      "No es pot cobrar amb el lector mentre hi haja una devolució en curs del pagament a compte{invoiceNumber}.",
   },
 };
 

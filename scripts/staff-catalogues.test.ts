@@ -190,6 +190,24 @@ const tillOrderCodes = Object.fromEntries(
   ),
 );
 
+function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(bill_pay|card|card_reader|other_card|paid|payment_slip|pay_equipment|presented_pay|split_equally|tender)\.|^(action\.(confirm_payment|pay_and_send|place|use_different_reader)|bill\.pay_with_bill_payments|comp\.free|equipment\.(card_terminal|receipt|scan_qr|nfc_allow|show_list|take(?:_title|_question(?:_person)?)?)|guest_bill\.skip|label\.total|take_payment\.not_permitted|sale\.(?!refund$|over_simplified_limit$|order_over_simplified_limit$)[a-z_]+)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillPayCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^reader\.|^(advance\.correction_open|bill\.(allocation_changed|nothing_outstanding|tip_not_allowed|refund_in_progress)|device\.(cash_not_allowed|equipment_held|payment_in_progress|profile_changed)|invoice\.choice_changed|take_payment\.not_permitted)$/.test(
+      code,
+    ),
+  ),
+);
+
 function tillKitchen(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
@@ -305,6 +323,12 @@ it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in
     if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;
     expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
   }
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("uses the named ways to pay in %s help", (locale) => {
+  const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  const help = tillHelpText("help.payment", locale);
+  expect(help).toContain(`«${till["bill_pay.way_share"]}»`);
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
@@ -446,6 +470,24 @@ const topics: {
     base: localizedCodeText(tillCodeTables[table], "ca-ES"),
     overrides: localizedCodeText(tillCodeTables[table], "ca-ES-valencia"),
   })),
+  {
+    name: "Catalan and Valencian till Pay",
+    english: tillPay(tillEnglish),
+    base: tillPay(tillCatalogues["ca-ES"]),
+    overrides: tillPay(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till Pay refusals",
+    english: localizedCodeText(tillPayCodes, "en"),
+    base: localizedCodeText(tillPayCodes, "ca-ES"),
+    overrides: localizedCodeText(tillPayCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till Charge-only refusals",
+    english: localizedCodeText(tillCodeTables.CASH_TAKES, "en"),
+    base: localizedCodeText(tillCodeTables.CASH_TAKES, "ca-ES"),
+    overrides: localizedCodeText(tillCodeTables.CASH_TAKES, "ca-ES-valencia"),
+  },
   {
     name: "Catalan and Valencian till Counter and kitchen",
     english: tillKitchen(tillEnglish),
