@@ -283,18 +283,18 @@ it("files the last two cents of ten €1.20 coffees as VAT alone", async () => {
 
   const receipt = await numberOf(original.saleId);
   expect(most).toEqual({
-    kind: "S",
+    kind: "I",
     rectifies: [receipt],
-    replaced: { BaseRectificada: "9.90", CuotaRectificada: "2.10" },
+    replaced: null,
     total: -1198,
     stored: [{ rate: "21.00", base: "-9.90", tax: "-2.08" }],
-    filedTotal: "0.02",
-    filedVat: "0.02",
-    filed: [["21.00", "0.00", "0.02"]],
+    filedTotal: "-11.98",
+    filedVat: "-2.08",
+    filed: [["21.00", "-9.90", "-2.08"]],
   });
   expect(last).toEqual({
     kind: "I",
-    rectifies: [filedNumbers[0]],
+    rectifies: [receipt],
     replaced: null,
     total: -2,
     stored: [{ rate: "21.00", base: "0.00", tax: "-0.02" }],
