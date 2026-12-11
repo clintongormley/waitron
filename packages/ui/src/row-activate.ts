@@ -51,6 +51,10 @@ export const rowActivateButtonStyles = css`
     vertical-align: middle;
   }
 
+  td[data-pinned="end"]:not([data-actions]):has(> [part~="row-link-chevron"]) {
+    --wt-table-cell-padding-inline: var(--wt-space-3);
+  }
+
   td[data-actions]:has(> [part~="row-link-chevron"]) {
     text-align: center;
   }

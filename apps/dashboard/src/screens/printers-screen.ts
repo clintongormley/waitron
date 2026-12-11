@@ -7,6 +7,7 @@ import {
   DialogEntryHistory,
   rowActionTail,
   rowLinkChevron,
+  rowLinkColumn,
   focusFirstInvalid,
   FormFeedback,
   ListRefusalActions,
@@ -3705,18 +3706,19 @@ export class PrintersScreen extends LitElement {
           >`;
         },
       },
-      {
-        key: "actions",
-        label: t(hasMenu ? "printers.actions" : "printers.open"),
-        hideHeadingLabel: !hasMenu,
-        pinned: "end",
-        cell: (r) =>
-          r.kind === "receipt"
-            ? this.#printerActions(r.printer)
-            : this.canManage
-              ? this.#pagePrinterRowActions(r.row)
-              : rowLinkChevron(),
-      },
+      hasMenu
+        ? {
+            key: "actions",
+            label: t("printers.actions"),
+            pinned: "end",
+            cell: (r) =>
+              r.kind === "receipt"
+                ? this.#printerActions(r.printer)
+                : this.canManage
+                  ? this.#pagePrinterRowActions(r.row)
+                  : rowLinkChevron(),
+          }
+        : rowLinkColumn(t("printers.view")),
     ];
   }
 

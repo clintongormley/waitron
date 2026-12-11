@@ -94,7 +94,11 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(row.querySelector('[part~="required-language"]')?.textContent).toContain(
           fill("venue_languages.required_in", { area }),
         );
-        expect(!!row.querySelector('td:last-child [part="row-link-chevron"]')).toBe(width !== 390);
+        const chevron = row.querySelector('td:last-child [part="row-link-chevron"]');
+        expect(chevron?.closest("td")?.querySelector("a[href]")?.getAttribute("href")).toBe(
+          "/translations/language/ca",
+        );
+        expect(action.closest("td")).not.toBe(chevron?.closest("td"));
         expect(getComputedStyle(row.querySelector('[part~="required-language"]')!).display).toBe(
           width === 390 ? "block" : "inline-flex",
         );

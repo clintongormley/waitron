@@ -3113,7 +3113,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
       >
         <div class="columns-list">
           ${repeat(
-            this.#orderedColumns(),
+            this.#orderedColumns().filter(
+              (column) => column.pinned !== "end" || !column.hideHeadingLabel,
+            ),
             (column) => column.key,
             (column, index) => {
               const isShown = shown.includes(column);

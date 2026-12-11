@@ -540,6 +540,7 @@ export class ContentLanguagesScreen extends LitElement {
                 : nothing
             }
             ${this.narrow && !main && !needsChip && !this.#count(code) ? html`<span part="language-meta">${status}</span>` : nothing}
+            ${this.narrow && this.#count(code) ? this.#missing(code, rules) : nothing}
           `;
         },
       },
@@ -561,8 +562,7 @@ export class ContentLanguagesScreen extends LitElement {
         hideHeadingLabel: true,
         pinned: "end",
         align: "end",
-        cell: (code) =>
-          this.narrow && this.#count(code) ? this.#missing(code, rules) : rowLinkChevron(),
+        cell: rowLinkChevron,
       },
     ];
   }

@@ -15673,8 +15673,30 @@ describe("one table for every printer", () => {
       expect(table(el).closest("[slot=printers]")).not.toBeNull();
       expect(menuIn(el, "pp1") !== null).toBe(canManage);
       expect(menuIn(el, "p1")).not.toBeNull();
+      expect(
+        table(el).shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+      ).not.toBeNull();
     },
   );
+
+  it.each([
+    ["en-GB", "View"],
+    ["es-ES", "Ver"],
+  ] as const)("names the office-only desktop column in %s", async (locale, label) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1440, 900);
+    setLocale(locale);
+    const { el } = await mountTable({ listPrinters: vi.fn().mockResolvedValue([]) }, false);
+    const subject = table(el);
+    await vi.waitFor(() => expect(subject.hasAttribute("phone-rows")).toBe(false));
+    const heading = subject.shadowRoot!.querySelector('thead [data-pinned="end"]')!;
+    expect(heading.querySelector('[part="column-heading-view"]')?.textContent).toBe(label);
+    const cell = printerRowLink(el, "pp1").closest("tr")!.querySelector("td:last-child")!;
+    expect(cell.querySelector('[part="row-link-chevron"]')).not.toBeNull();
+    expect(cell.hasAttribute("data-actions")).toBe(false);
+    expect(getComputedStyle(cell).paddingInlineEnd).toBe("12px");
+  });
 
   it("lets a view-only role open an office printer from a 44 px target on the phone list", async () => {
     const { innerWidth, innerHeight } = window;

@@ -262,7 +262,7 @@ describe("the adjustment report", () => {
     expect(row(part(el, "people")!, ALEX).Name).toBe("Unknown person");
   });
 
-  it("keeps the name and row link fixed in the per-person column chooser", async () => {
+  it("keeps the name fixed and leaves the row link out of the per-person column chooser", async () => {
     const el = await mount(fakeApi());
     const table = part(el, "people") as HTMLElement & {
       viewKey: string;
@@ -279,6 +279,11 @@ describe("the adjustment report", () => {
       ["view", undefined],
     ]);
     expect(choosable.approvalsGiven).toBe("hidden");
+    const trigger = table.shadowRoot!.querySelector<HTMLElement>(".columns-trigger")!;
+    await userEvent.click(trigger);
+    const chooser = table.shadowRoot!.querySelector(".columns-panel")!;
+    expect(chooser.querySelector('[data-column-row="name"][data-fixed]')).not.toBeNull();
+    expect(chooser.querySelector('[data-column-row="view"]')).toBeNull();
   });
 
   it("breaks the totals down by action, by stage and by reason, reasons as they were recorded", async () => {
