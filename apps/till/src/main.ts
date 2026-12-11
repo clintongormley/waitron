@@ -23,6 +23,7 @@ import { registerOfflineWorker } from "./register-offline-worker.js";
 import { isTrustBroken } from "./trust-check.js";
 import { trustInstructions } from "./trust-instructions.js";
 import "./till-app.js";
+import "./widgets/foot-refusal.js";
 
 const watchedFetch = watchBuild(fetch, {
   origin: location.origin,

@@ -1,0 +1,480 @@
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { html, render } from "lit";
+import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
+import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import { setLocale, t } from "../i18n/t.js";
+import "./foot-refusal.js";
+import "./bill-pay-dialog.js";
+import "./supervisor-override-dialog.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
+import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import type { AllocationPreview } from "../api/payments-api.js";
+import { refusalText } from "./pay-refusal.js";
+import { pressCashKeys } from "../../test/cash-pay.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(cleanupWidgets);
+
+const sizes = [
+  [390, 844],
+  [1024, 768],
+] as const;
+
+async function viewport(width: number, height: number) {
+  await page.viewport(width, height);
+  onTestFinished(() => page.viewport(414, 896));
+}
+
+/** Every element matching `selector` under `root`, through every shadow root. */
+function deepAll<T extends Element = HTMLElement>(root: ParentNode, selector: string): T[] {
+  const found: T[] = [...root.querySelectorAll<T>(selector)];
+  if (root instanceof Element && root.shadowRoot)
+    found.push(...deepAll<T>(root.shadowRoot, selector));
+  for (const each of root.querySelectorAll("*"))
+    if (each.shadowRoot) found.push(...deepAll<T>(each.shadowRoot, selector));
+  return found;
+}
+
+const frames = async (count = 3) => {
+  for (let at = 0; at < count; at += 1) await new Promise(requestAnimationFrame);
+};
+
+/** The refusal box shown in `host`, once its words are in. */
+async function shownBox(host: Element) {
+  await expect
+    .poll(() => deepAll(host, "till-foot-refusal").filter((box) => !box.hidden).length)
+    .toBe(1);
+  await frames();
+  return deepAll(host, "till-foot-refusal").find((box) => !box.hidden)!;
+}
+
+const noBox = (host: Element) =>
+  deepAll(host, "till-foot-refusal").every(
+    (box) => box.hidden || box.getBoundingClientRect().height === 0,
+  );
+
+const closeButton = (box: Element) =>
+  deepAll<HTMLElement>(box.shadowRoot!, "wt-icon-button")[0] ?? null;
+
+async function close(box: Element) {
+  const button = deepAll<HTMLElement>(closeButton(box)!.shadowRoot!, "button")[0]!;
+  button.click();
+  await frames();
+}
+
+const rect = (node: Element) => {
+  const { top, left, width, height } = node.getBoundingClientRect();
+  return { top, left, width, height };
+};
+
+const pressable = (node: Element) => {
+  const { left, top, width, height } = node.getBoundingClientRect();
+  let hit = document.elementFromPoint(left + width / 2, top + height / 2);
+  while (hit?.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(left + width / 2, top + height / 2);
+    if (inner === null || inner === hit) break;
+    hit = inner;
+  }
+  for (let at: Node | null = hit; at; at = at.parentNode ?? (at as ShadowRoot).host ?? null)
+    if (at === node) return true;
+  return false;
+};
+
+// Pay, as the cash suite mounts it.
+
+const cardFigure = (applied: string): AllocationPreview => ({
+  kind: "allocated",
+  applied,
+  tip: "0.00",
+  charged: applied,
+  change: null,
+});
+
+async function mountPay(theme?: "light" | "dark") {
+  const { el } = await mountWidget<TillBillPayDialog>(
+    "till-bill-pay-dialog",
+    {
+      quiet: true,
+      quoteContext: "table bill",
+      billName: "Bill 1",
+      tableName: "Table 4",
+      way: "whole",
+      cardReader: "simulator",
+      balance: {
+        workingOrderId: "wo-4",
+        revision: 0,
+        status: "open",
+        total: "80.52",
+        received: "0.00",
+        reserved: "0.00",
+        outstanding: "80.52",
+        tips: "0.00",
+        payments: [],
+      },
+    },
+    theme,
+  );
+  const seen: TablePayQuoteRequest[] = [];
+  el.addEventListener("bill-pay-quote", (event) =>
+    seen.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+  );
+  await expect.poll(() => seen.length).toBeGreaterThan(0);
+  const preview = cardFigure("80.52");
+  el.checkedQuote = { request: seen.at(-1)!, preview, cash: preview, refusal: null, revisions: {} };
+  await el.updateComplete;
+  return el;
+}
+
+const find = <T extends Element = HTMLElement>(el: Element, selector: string) =>
+  el.shadowRoot!.querySelector<T>(selector)!;
+const charge = (el: TillBillPayDialog) => find(el, "[data-quiet-pay-card]");
+const payFoot = (el: TillBillPayDialog) => find(el, "[data-quiet-pay] wt-foot-button-bar");
+const cashFoot = (el: TillBillPayDialog) => find(el, "[data-cash-pay] wt-foot-button-bar");
+const keys = (root: Element) =>
+  deepAll(root, "till-numeric-pad").flatMap((pad) => [
+    ...pad.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]"),
+  ]);
+const nothingOutstanding = { code: "bill.nothing_outstanding" };
+
+describe("in Pay", () => {
+  it.each(sizes)(
+    "at %i×%i floats 8 px above the foot's line and 12 px in, moving nothing",
+    async (width, height) => {
+      await viewport(width, height);
+      const el = await mountPay();
+      const foot = payFoot(el);
+      const shot = () => [rect(foot), ...[...foot.querySelectorAll("wt-button")].map(rect)];
+      const before = shot();
+      expect(before.length).toBeGreaterThan(2);
+      el.refusal = nothingOutstanding;
+      await el.updateComplete;
+      const box = await shownBox(el);
+      const banner = box.shadowRoot!.querySelector("wt-banner")!;
+      expect(foot.getBoundingClientRect().top - banner.getBoundingClientRect().bottom).toBeCloseTo(
+        8,
+        0,
+      );
+      const column = find(el, "[data-quiet-pay] .quiet-pay-footer").getBoundingClientRect();
+      expect(banner.getBoundingClientRect().left - column.left).toBeCloseTo(12, 0);
+      expect(column.right - banner.getBoundingClientRect().right).toBeCloseTo(12, 0);
+      expect(shot()).toEqual(before);
+      await close(box);
+      expect(noBox(el)).toBe(true);
+      expect(shot()).toEqual(before);
+    },
+  );
+
+  it("closes only the box: the window stays open and Charge still offers the retry", async () => {
+    const el = await mountPay();
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    const box = await shownBox(el);
+    expect(box.textContent!.trim()).toBe(refusalText({ code: "declined" }, { billPayment: true }));
+    expect(box.getAttribute("role")).toBe("alert");
+    await close(box);
+    expect(find<WtDialog>(el, "wt-dialog").open).toBe(true);
+    expect(noBox(el)).toBe(true);
+    expect(charge(el).textContent!.trim()).toBe(t("bill_pay.retry"));
+  });
+
+  it("names ✕ “Close message”", async () => {
+    const el = await mountPay();
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+
+    const box = await shownBox(el);
+    expect((closeButton(box) as HTMLElement & { label: string }).label).toBe("Close message");
+    setLocale("es-ES");
+    expect(t("refusal.close_message")).toBe("Cerrar mensaje");
+  });
+
+  it("stays closed from Pay to Cash, and is back once the same refusal is raised again", async () => {
+    const el = await mountPay();
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await close(await shownBox(el));
+    find(el, "[data-quiet-pay-cash]").click();
+    await el.updateComplete;
+    await frames(6);
+    expect(find(el, "[data-cash-pay]")).not.toBeNull();
+    expect(deepAll(el, "till-foot-refusal").length).toBeGreaterThan(0);
+    expect(noBox(el)).toBe(true);
+    el.refusal = null;
+    await el.updateComplete;
+    await frames();
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await shownBox(el);
+  });
+
+  it("is back after the main button is pressed while the refusal stays", async () => {
+    const el = await mountPay();
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await close(await shownBox(el));
+    el.addEventListener("bill-pay-confirm", (event) => event.stopImmediatePropagation(), true);
+    charge(el).click();
+    await el.updateComplete;
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await shownBox(el);
+  });
+
+  it("shows new words after ✕", async () => {
+    const el = await mountPay();
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await close(await shownBox(el));
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    const box = await shownBox(el);
+    expect(box.textContent!.trim()).toBe(refusalText({ code: "declined" }, { billPayment: true }));
+  });
+
+  it("lets a mouse resting on ✕ still press Charge: the label opens upward", async () => {
+    await viewport(390, 844);
+    const el = await mountPay();
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    const box = await shownBox(el);
+    const button = closeButton(box)!;
+    await userEvent.hover(button);
+    const tooltip = button.shadowRoot!.querySelector(".icon-tooltip")!;
+    await expect.poll(() => getComputedStyle(tooltip).display).not.toBe("none");
+    expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      button.getBoundingClientRect().top,
+    );
+    expect(pressable(charge(el))).toBe(true);
+  });
+
+  it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
+    const el = await mountPay(theme);
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await shownBox(el);
+    await expectNoA11yViolations(el);
+  });
+});
+
+describe("in Cash", () => {
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)(
+    "at %i×%i keeps the foot, its button and the keys in place and the row empty",
+    async (width, height) => {
+      await viewport(width, height);
+      const el = await mountPay();
+      find(el, "[data-quiet-pay-cash]").click();
+      await el.updateComplete;
+      await pressCashKeys(el, ["1", "0", "0"]);
+      await frames();
+      const shot = () => [
+        rect(cashFoot(el)),
+        rect(find(el, "[data-cash-pay] [data-pay-continue]")),
+        ...keys(find(el, "[data-cash-pay]")).map(rect),
+      ];
+      const before = shot();
+      el.refusal = nothingOutstanding;
+      await el.updateComplete;
+      const box = await shownBox(el);
+      expect(find(el, "[data-cash-pay] wt-form-actions").hasAttribute("data-actions-empty")).toBe(
+        true,
+      );
+      const banner = box.shadowRoot!.querySelector("wt-banner")!;
+      expect(
+        cashFoot(el).getBoundingClientRect().top - banner.getBoundingClientRect().bottom,
+      ).toBeCloseTo(8, 0);
+      expect(shot()).toEqual(before);
+      await close(box);
+      expect(shot()).toEqual(before);
+    },
+  );
+
+  it("does not bring a closed box back while a digit is typed", async () => {
+    const el = await mountPay();
+    find(el, "[data-quiet-pay-cash]").click();
+    await el.updateComplete;
+    el.refusal = nothingOutstanding;
+    await el.updateComplete;
+    await close(await shownBox(el));
+    keys(find(el, "[data-cash-pay]"))
+      .find((key) => key.dataset.key === "5")!
+      .click();
+    await el.updateComplete;
+    await frames();
+    expect(noBox(el)).toBe(true);
+  });
+});
+
+// The approval window.
+
+const authorizers = [{ personId: "sup-1", displayName: "Responsable" }];
+
+async function mountApproval(sheet: boolean, theme?: "light" | "dark") {
+  setLocale("en-GB");
+  const { el } = await mountWidget<TillSupervisorOverrideDialog>(
+    "till-supervisor-override-dialog",
+    {
+      authorizers,
+      ...(sheet ? { sheet: { heading: "Refund approval", prompt: "Approval is required." } } : {}),
+    },
+    theme,
+  );
+  if (!sheet) {
+    el.shadowRoot!.querySelector<HTMLElement>('[data-person="sup-1"]')!.click();
+  } else {
+    el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "sup-1" } }),
+    );
+  }
+  await el.updateComplete;
+  await settled(() =>
+    JSON.stringify([...keys(el), ...deepAll(el, "wt-foot-button-bar")].map(rect)),
+  );
+  return el;
+}
+
+/** Until `layout` reads the same two frames running: the sheet rises into place. */
+async function settled(layout: () => string) {
+  let last = "";
+  let same = 0;
+  for (let round = 0; round < 90 && same < 3; round += 1) {
+    await frames(1);
+    const now = layout();
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+}
+
+const approvalFoot = (el: TillSupervisorOverrideDialog) =>
+  find(el, ".sheet-actions wt-foot-button-bar");
+
+describe("in the approval window", () => {
+  it.each(sizes)(
+    "at %i×%i floats 8 px above the foot's line and keeps every key and button in place",
+    async (width, height) => {
+      await viewport(width, height);
+      const el = await mountApproval(true);
+      const shot = () => [
+        rect(approvalFoot(el)),
+        ...[...approvalFoot(el).querySelectorAll("wt-button")].map(rect),
+        ...keys(el).map(rect),
+      ];
+      const before = shot();
+      el.error = { code: "pin.invalid", personId: "sup-1" };
+      await el.updateComplete;
+      const box = await shownBox(el);
+      const banner = box.shadowRoot!.querySelector("wt-banner")!;
+      expect(
+        approvalFoot(el).getBoundingClientRect().top - banner.getBoundingClientRect().bottom,
+      ).toBeCloseTo(8, 0);
+      expect(shot()).toEqual(before);
+      const covered = keys(el).filter((key) => !pressable(key));
+      expect(covered.length).toBeGreaterThan(0);
+      await close(box);
+      expect(shot()).toEqual(before);
+      expect(covered.filter((key) => !pressable(key))).toEqual([]);
+    },
+  );
+
+  it("goes when a key it leaves clear is typed", async () => {
+    const el = await mountApproval(true);
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    await shownBox(el);
+    const clear = keys(el).find((key) => pressable(key) && key.dataset.key === "1")!;
+    clear.click();
+    await el.updateComplete;
+    await frames();
+    expect(noBox(el)).toBe(true);
+  });
+
+  it.each([true, false])("draws the countdown with no ✕ (sheet: %s)", async (sheet) => {
+    const el = await mountApproval(sheet);
+    el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 };
+    await el.updateComplete;
+    const box = await shownBox(el);
+    expect(box.textContent).toContain(t("override.throttled").replace("{n}", "30"));
+    expect(closeButton(box)).toBeNull();
+  });
+
+  it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
+    const el = await mountApproval(true, theme);
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    await shownBox(el);
+    await expectNoA11yViolations(el);
+  });
+});
+
+// Any window: ✕ is the box's, never the window's.
+
+async function mountWindow(checksSource: boolean) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  let closed = 0;
+  render(
+    html`<wt-dialog
+      open
+      heading="Window"
+      @wt-close=${(event: Event) => {
+        if (!checksSource || event.target === event.currentTarget) closed += 1;
+      }}
+    >
+      <p>Body</p>
+      <wt-button data-greyed unavailable>Cash</wt-button>
+      <wt-form-actions slot="footer" error="Refused.">
+        <wt-button slot="cancel">Back</wt-button>
+        <wt-button variant="primary" data-main>Save</wt-button>
+      </wt-form-actions>
+    </wt-dialog>`,
+    host,
+  );
+  const dialog = host.querySelector<WtDialog>("wt-dialog")!;
+  await dialog.updateComplete;
+  await host.querySelector<WtFormActions>("wt-form-actions")!.updateComplete;
+  await dialog.updateComplete;
+  return { host, dialog, closed: () => closed };
+}
+
+describe("in any window", () => {
+  it.each([true, false])(
+    "✕ leaves the window open (it checks wt-close's source: %s)",
+    async (checks) => {
+      const { host, dialog, closed } = await mountWindow(checks);
+      await close(await shownBox(host));
+      expect(closed()).toBe(0);
+      expect(dialog.open).toBe(true);
+      expect(noBox(host)).toBe(true);
+    },
+  );
+
+  it("brings a closed box back on a press of a greyed button that still answers taps", async () => {
+    const { host } = await mountWindow(true);
+    await close(await shownBox(host));
+    host.querySelector<HTMLElement>("[data-greyed]")!.click();
+    await shownBox(host);
+  });
+
+  it("brings a closed box back on a press of the main button", async () => {
+    const { host } = await mountWindow(true);
+    await close(await shownBox(host));
+    host.querySelector<HTMLElement>("[data-main]")!.click();
+    await shownBox(host);
+  });
+
+  it("does not bring it back on another button", async () => {
+    const { host } = await mountWindow(true);
+    await close(await shownBox(host));
+    host.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+    await frames();
+    expect(noBox(host)).toBe(true);
+  });
+});

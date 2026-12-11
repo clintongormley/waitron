@@ -30,18 +30,17 @@ interface Refusal {
   close?: (() => void) | undefined;
 }
 
-export const refusalBoxStyles = css`
+/** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
+ * label opens upward, off the buttons below. */
+export const refusalStackStyles = css`
   [data-refusal-stack] {
-    position: fixed;
-    left: calc(var(--till-foot-left) + var(--wt-space-3));
-    width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
-    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
     pointer-events: none;
     --wt-floating-refusal-position: static;
     --wt-floating-refusal-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --wt-icon-tooltip-above: 1;
   }
 
   [data-refusal-stack] > wt-banner {
@@ -51,14 +50,26 @@ export const refusalBoxStyles = css`
   [data-refusal-stack] .error-part + .error-part {
     border-top-color: var(--wt-color-danger-pulse-dim);
   }
-
-  [data-refusal-bands] {
-    position: fixed;
-    inset-inline: var(--wt-space-3);
-    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-    z-index: 10;
-  }
 `;
+
+export const refusalBoxStyles = [
+  refusalStackStyles,
+  css`
+    [data-refusal-stack] {
+      position: fixed;
+      left: calc(var(--till-foot-left) + var(--wt-space-3));
+      width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+      z-index: 4;
+    }
+
+    [data-refusal-bands] {
+      position: fixed;
+      inset-inline: var(--wt-space-3);
+      top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+      z-index: 10;
+    }
+  `,
+];
 
 /** Room under a screen's next step for the box to float in, so the step can be scrolled clear of it. */
 export const refusalRoomStyles = css`
@@ -267,16 +278,20 @@ export class RefusalBox implements ReactiveController {
   }
 }
 
+type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
+
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
-const holds = ({ value, said }: Refusal): WtBannerHolds =>
+export const holds = ({ value, said }: Drawn): WtBannerHolds =>
   typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
 
-const refusalBox = (refusal: Refusal) =>
+/** `role` replaces the box's own `alert` where an element around it is the alert. */
+export const refusalBox = (refusal: Drawn, held = holds(refusal), role?: string) =>
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
-    holds=${holds(refusal)}
-    close-label=${refusal.close ? t("equipment.close") : ""}
+    role=${role ?? nothing}
+    holds=${held}
+    close-label=${refusal.close ? t("refusal.close_message") : ""}
     @wt-close=${(event: Event) => {
       event.stopPropagation();
       refusal.close?.();
