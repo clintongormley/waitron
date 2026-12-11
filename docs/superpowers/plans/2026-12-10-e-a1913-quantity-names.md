@@ -26,3 +26,7 @@ unit for a measured extra. The updated pictures compare both with the Station.
 **11 December, 16:44 CET, watcher decision after A1980 landed.** Measured dishes keep the unit in the
 screen language and read `0.5 kg Pulpo`. Counted dishes use `2 × Croqueta`. The watcher also cleared
 moving three matches in the guard's file counts after #5746 moved the corresponding code.
+
+**11 December, 17:39 CET, watcher decision.** Extras follow the dish format when a unit appears.
+A weighed extra reads `+ 0,25 kg Queso`. A counted extra keeps the multiplication sign, as in
+`+ 2 × Lima`.
