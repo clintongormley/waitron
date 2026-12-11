@@ -24,8 +24,9 @@ import {
 
 /** The sheet's refusal: the shared row's own error line, above Print. */
 const refusalLine = (root: ShadowRoot) =>
-  root.querySelector("wt-form-actions")?.shadowRoot?.querySelector<HTMLElement>("[data-error]") ??
-  null;
+  root
+    .querySelector("wt-form-actions")
+    ?.shadowRoot?.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]') ?? null;
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
 const terrace = equipmentItem("terrace", "Terrace", { kind: "receipt" });
@@ -240,7 +241,7 @@ it("shows a refusal inside the sheet and keeps it open", async () => {
   expect(open()).toBe(true);
 });
 
-it("draws a refusal as the shared row's small error line in the danger colour, with no stripe, in both themes", async () => {
+it("draws a refusal as the app's red box above Print, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {
     const { root, button } = await opened(
       {
@@ -251,15 +252,14 @@ it("draws a refusal as the shared row's small error line in the danger colour, w
     );
     await userEvent.click(button());
     const refusal = await vi.waitFor(() => refusalLine(root)!);
-    const danger = document.createElement("span");
-    danger.style.color = "var(--wt-color-danger)";
-    danger.style.fontSize = "var(--wt-font-size-sm)";
-    refusal.after(danger);
-    const drawn = getComputedStyle(refusal);
-    expect(drawn.color, theme).toBe(getComputedStyle(danger).color);
-    expect(drawn.fontSize, theme).toBe(getComputedStyle(danger).fontSize);
-    expect(drawn.borderInlineStartWidth, theme).toBe("0px");
-    expect(drawn.paddingInlineStart, theme).toBe("0px");
+    expect(refusal.localName, theme).toBe("till-foot-refusal");
+    await vi.waitFor(() =>
+      expect(
+        refusal.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]'),
+        theme,
+      ).not.toBeNull(),
+    );
+    expect(refusal.checkVisibility(), theme).toBe(true);
     const print = root.querySelector("[data-print-again]")!.getBoundingClientRect();
     expect(refusal.getBoundingClientRect().bottom, theme).toBeLessThanOrEqual(print.top);
     cleanupWidgets();

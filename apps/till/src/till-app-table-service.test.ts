@@ -1930,7 +1930,9 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
   /** The window's sentence above its buttons. */
   const windowSentence = (dialog: WtDialog) =>
-    dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message")?.textContent?.trim();
+    dialog
+      .shadowRoot!.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]')
+      ?.textContent?.trim();
 
   it.each(["es", "en"] as const)(
     "shows a started item's refusal inside its window, as it was left, with Cancel… and Discount… (%s)",

@@ -1001,7 +1001,7 @@ async function expectEveryKeyReachable(el: TillBillPayDialog) {
   }
 }
 
-/** Cash with a box refusal above the foot that names no field: one line, or three. */
+/** Cash with a box refusal above the foot that names no field: one line, or five. */
 async function refuseCash(
   el: TillBillPayDialog,
   short: boolean,
@@ -1012,12 +1012,15 @@ async function refuseCash(
   el.refusal = refusal;
   await el.updateComplete;
   const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-    "[data-error]",
+    '[data-foot-message] > [role="alert"]',
   )!;
   expect(text(message)).toBe(refusalText(refusal, { billPayment: true }));
+  expect(message.checkVisibility()).toBe(true);
   const range = document.createRange();
   range.selectNodeContents(message);
-  expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(lines);
+  await expect
+    .poll(() => new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size)
+    .toBe(lines);
   if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
 }
 
@@ -1027,7 +1030,7 @@ const chargedClockRefusal = {
 };
 const refusals = [
   ["one line", { code: "bill.nothing_outstanding" }, 1],
-  ["three lines", chargedClockRefusal, 3],
+  ["five lines", chargedClockRefusal, 5],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
   sizes.flatMap(([width, height]) =>
@@ -1695,7 +1698,7 @@ describe("in a phone's font", () => {
       [false, true].map((short) => [width, locale, short] as const),
     ),
   )(
-    "shows the clock's long refusal whole at %i×360, and scrolls every key into view above a foot that stays put (%s, short cash: %s)",
+    "shows the clock's long refusal whole above the foot at %i×360, and every key above a foot that stays put (%s, short cash: %s)",
     async (width, locale, short) => {
       setLocale(locale);
       await page.viewport(width, 360);
@@ -1707,17 +1710,15 @@ describe("in a phone's font", () => {
       await settled(el);
 
       const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-        "[data-error]",
+        '[data-foot-message] > [role="alert"]',
       )!;
       expect(text(message)).toBe(refusalText(chargedClockRefusal, { billPayment: true }));
-      const range = document.createRange();
-      range.selectNodeContents(message);
-      expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(2);
-      expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(footTop(el));
-      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
-      // Over one line it leaves less room than four rows of 44 px keys need, so the lowest row
-      // scrolls into view.
-      expect(lowestKey(el)).toBeGreaterThan(footTop(el));
+      expect(message.checkVisibility()).toBe(true);
+      const cap = message.parentElement!;
+      expect(cap.scrollHeight).toBeLessThanOrEqual(cap.clientHeight);
+      expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(topBarBottom(el));
+      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
       await expectEveryKeyReachable(el);
       if (short) {
         const shortMessage = cashField(el).shadowRoot!.querySelector("[data-error]")!;

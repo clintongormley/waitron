@@ -825,14 +825,15 @@ describe("till-equipment-dialog", () => {
         row(el, "receipt")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
 
         const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-        const footerAlert = () => dialog.shadowRoot!.querySelector('.footer [role="alert"]');
+        const footerAlert = () =>
+          dialog.shadowRoot!.querySelector('[data-foot-message] > [role="alert"]');
         await expect
           .poll(() => footerAlert()?.textContent?.trim(), { timeout: 3_000 })
           .toBe(t("equipment.scan_not_ours"));
         const refusal = page.getByRole("alert");
         expect(refusal.all()).toHaveLength(1);
         const back = page.getByRole("button", { name: t("equipment.scan_back") });
-        const close = page.getByRole("button", { name: t("equipment.close") });
+        const close = page.getByRole("button", { name: t("equipment.close"), exact: true });
         for (const button of [back, close]) {
           await expect.element(button).toBeVisible();
           expect(button.element().getBoundingClientRect().top).toBeGreaterThan(

@@ -370,7 +370,7 @@ it("disables Change dish in the same update the screen turns busy", async () => 
 /** The dialog's footer sentence, which wt-dialog draws above the footer's row of buttons. */
 function footerSentence(el: TillTableOrderScreen): HTMLElement | null {
   const dialog = q<WtDialog>(el, "[data-sent-line-dialog]")!;
-  return dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message");
+  return dialog.shadowRoot!.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]');
 }
 
 it("marks a refused quantity at its field alone after Change dish, with no sentence above the buttons", async () => {
