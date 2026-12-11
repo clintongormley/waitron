@@ -11,6 +11,7 @@ import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { modalOpen, onModalChange } from "@waitron/ui/src/modal-layer.js";
 import { t } from "../i18n/t.js";
 import type { PrintBill } from "../screens/print-bill.js";
+import type { WorkingOrderStore } from "../state/working-order.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
@@ -359,4 +360,12 @@ function* primaryButtons(root: Element | ShadowRoot): Generator<HTMLElement> {
     if (node.matches('wt-button[variant="primary"]')) yield node;
     if (node.shadowRoot !== null) yield* primaryButtons(node.shadowRoot);
   }
+}
+
+export function endingRefusals(
+  order: WorkingOrderStore,
+  dishEdited: () => void,
+): WorkingOrderStore {
+  order.on("edited", dishEdited);
+  return order;
 }

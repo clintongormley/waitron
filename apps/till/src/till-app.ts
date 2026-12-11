@@ -270,7 +270,7 @@ import { TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import { RefusalBox } from "./widgets/refusal-box.js";
+import { endingRefusals, RefusalBox } from "./widgets/refusal-box.js";
 import { menuChangedNotice, pendingZonesNotice, updateBanner } from "./widgets/page-notices.js";
 import { pageToasts } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
@@ -1689,7 +1689,7 @@ export class TillApp extends LitElement {
         app.errorKey = value;
       },
       resetPartylessDraft: () => app.#resetPartylessDraft(),
-      endingRefusals: (tableOrder) => void app.#endingRefusals(tableOrder),
+      endingRefusals: (tableOrder) => void endingRefusals(tableOrder, app.#dishEdited),
       clearUnlistedDraftStations: () => app.#clearUnlistedDraftStations(),
       draftPlacementContext: (lines) => app.#draftPlacementContext(lines),
       live: () => app.#live?.up === true,
@@ -1747,8 +1747,9 @@ export class TillApp extends LitElement {
   #clockingAvailable = false;
   @state() private attendancePage = false;
   @state() private clockPage: SignInClockAction | false = false;
+  readonly #dishEdited = () => this.#refusals.dishChanged(this.#printBill, this.errorKey);
   /** The draft of an order with no party, which is never saved. */
-  #partylessDraft = this.#endingRefusals(new WorkingOrderStore());
+  #partylessDraft = endingRefusals(new WorkingOrderStore(), this.#dishEdited);
   #partylessDining: Dining | null = null;
   readonly #partylessOwner = {};
   #partylessScope?: DraftScope<string>;
@@ -1785,18 +1786,13 @@ export class TillApp extends LitElement {
     }
   }
 
-  #endingRefusals(tableOrder: WorkingOrderStore): WorkingOrderStore {
-    tableOrder.on("edited", () => this.#refusals.dishChanged(this.#printBill, this.errorKey));
-    return tableOrder;
-  }
-
   #resetPartylessDraft(): void {
     this.#partylessScope?.dispose();
     this.#partylessScope = undefined;
     this.#partylessUnsubscribe?.();
     this.#partylessUnsubscribe = undefined;
     this.#partylessDraft.clear();
-    this.#partylessDraft = this.#endingRefusals(new WorkingOrderStore());
+    this.#partylessDraft = endingRefusals(new WorkingOrderStore(), this.#dishEdited);
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
