@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtShareList, WtStepper, WtTopBar } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import "./bill-pay-dialog.js";
@@ -76,6 +76,8 @@ const mount = (phone: boolean, over: Partial<TillBillPayDialog> = {}) =>
   }).then(({ el }) => el);
 
 const root = (el: TillBillPayDialog) => el.shadowRoot!;
+const separateReceipt = (el: TillBillPayDialog) =>
+  segmentedButton(root(el), "[data-pay-own-receipt] wt-segmented-control", "separate")!.click();
 const money = (amount: string) => formatMoney(amount, currentLocale());
 const words = (said: string) => said.replace(/\s+/g, " ").trim();
 const text = (node: Element | null | undefined) => words(node?.textContent ?? "");
@@ -127,7 +129,7 @@ async function pay(
   applied: string,
   balance: Partial<BillBalance>,
   taken: TillBillPayDialog["taken"],
-  beforeCharge?: string,
+  beforeCharge?: (el: TillBillPayDialog) => void,
 ): Promise<WtTopBar | null> {
   await expect.poll(() => quotes.length).toBeGreaterThan(0);
   el.checkedQuote = {
@@ -139,7 +141,7 @@ async function pay(
   };
   await settle(el);
   if (beforeCharge !== undefined) {
-    root(el).querySelector<HTMLElement>(beforeCharge)!.click();
+    beforeCharge(el);
     await settle(el);
   }
   const confirms = capture(el, "bill-pay-confirm");
@@ -574,7 +576,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       "24.44",
       { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
       { change: null, paymentId: "p1" },
-      'input[name="ownReceipt"][value="yes"]',
+      separateReceipt,
     );
     expect(paid(asked.el)!.receiptLine).toBe("Own receipt sent to Bar");
     cleanupWidgets();
@@ -604,7 +606,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       "24.44",
       { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
       { change: null, paymentId: "p1" },
-      'input[name="ownReceipt"][value="yes"]',
+      separateReceipt,
     );
     expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
 
@@ -640,7 +642,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         "24.44",
         { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
         { change: null, paymentId: "p1" },
-        'input[name="ownReceipt"][value="yes"]',
+        separateReceipt,
       );
       el.ownInvoice = { line: billInvoice };
       await settle(el);
@@ -729,7 +731,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       "24.44",
       { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
       { change: null, paymentId: "p1" },
-      'input[name="ownReceipt"][value="yes"]',
+      separateReceipt,
     );
     el.equipment = { roles: [roleOf("receipt", equipmentItem("p2", "Kitchen"), [])] };
     await settle(el);
@@ -755,7 +757,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         payments: [payment("p1", "24.44", { state: "pending" })],
       },
       { change: null, paymentId: "p1", pending: "24.44" },
-      'input[name="ownReceipt"][value="yes"]',
+      separateReceipt,
     );
     return el;
   }
@@ -833,7 +835,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         revisions: {},
       };
       await settle(el);
-      root(el).querySelector<HTMLElement>('input[name="ownReceipt"][value="yes"]')!.click();
+      separateReceipt(el);
       const confirms = capture(el, "bill-pay-confirm");
       await chargeCard(el);
       el.busy = true;
@@ -952,7 +954,9 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
           ],
         },
         { change: null, paymentId: "p1" },
-        way === "items" ? "[data-items-continue]" : undefined,
+        way === "items"
+          ? (dialog) => root(dialog).querySelector<HTMLElement>("[data-items-continue]")!.click()
+          : undefined,
       );
 
       expect(paid(el)).toBeNull();
