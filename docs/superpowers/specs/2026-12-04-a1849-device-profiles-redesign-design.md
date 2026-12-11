@@ -204,8 +204,9 @@ The owner's scope answer covers these, knowing they change every screen.
 - `packages/ui/src/components/wt-tabs.ts`: a tab with an error is marked in the danger colour with a
   count or an error icon, not teal with "*" (F6).
 - Text fields and dropdowns: a visible focus ring like other controls', beside the underline (F32).
-- `wt-switch`, dark theme: a quieter "on" colour (F29). Not drawn: the lane sends the watcher a
-  before-and-after picture for the owner before building it.
+- `wt-switch`, dark theme (F29). After seeing the comparison on 11 December 2026, the owner said
+  “keep today's teal. i assume this is global, not just the device profiles page?” This decision
+  applies to the shared switch everywhere.
 
 ## Checks the build must show
 
