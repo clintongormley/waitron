@@ -749,12 +749,12 @@ describe("closing it", () => {
   });
 
   /** Reopen bill, at its own table with its unserved dishes stopped or else onto a free table,
-   * unless told; answers the new bill, its rows and the records filed. */
+   * unless `to` names where; answers the new bill, its rows and the records filed. */
   async function reopened(bill: CloseBill, stopUnserved = false, to?: object) {
     const before = (await filedSaleIds()).length;
     const { status, body } = await reopen(bill, await signedInHolding("payment.take"), {
-      ...(stopUnserved ? { stopUnserved } : await elsewhere()),
-      ...to,
+      ...(stopUnserved ? { stopUnserved } : {}),
+      ...(to ?? (stopUnserved ? {} : await elsewhere())),
     });
     expect(status, JSON.stringify(body)).toBe(200);
     const tabId = body.billId as string;
@@ -1340,6 +1340,34 @@ describe("closing it", () => {
         { kind: "R5", total: "-17.10" },
         { kind: "F2", total: "6.00" },
       ]);
+    });
+
+    it("stopping nothing, a reopened bill 1 cent lower and paid exactly that: files its receipt and settles", async () => {
+      const bill = await seated();
+      await sendDishes(bill, [{ name: "Water" }]);
+      await venue.db
+        .update(workingOrderLines)
+        .set({ quantity: 3000, unitPriceGross: 367, lineTotal: 1101, countAsPortions: false })
+        .where(eq(workingOrderLines.workingOrderId, bill.tabId));
+      await setWork(bill, "Water", { quantity: 3000 });
+      await serve(bill, "Water");
+      await hold({ lineId: (await rowNamed(bill, "Water")).id, percentBp: 130 });
+      const printedSale = await print(bill);
+      expect(filedInvoiceOf(venue.db, printedSale)).toMatchObject({ total: "10.87" });
+      await payCash(bill, "10.86");
+
+      const atItsTable = {};
+      const again = await reopened(bill, false, atItsTable);
+      expect(await balanceOf(again.bill)).toMatchObject({
+        status: "settled",
+        total: "10.86",
+        received: "10.86",
+      });
+      expect(again.credit).toMatchObject([
+        { kind: "R5", total: "-10.87" },
+        { kind: "F2", total: "10.86" },
+      ]);
+      expect(await finish(again.bill)).toEqual({ status: 200, body: { state: "closed" } });
     });
 
     it("10.00 paid on account, more than the soup: refused, writing nothing", async () => {

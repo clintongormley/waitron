@@ -68,8 +68,6 @@ export interface ReopenedBill extends SplitAfterPrint {
   party: { id: string; revision: number };
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
   lineCopies: Map<string, string>;
-  /** Unserved dishes were stopped. */
-  stopped: boolean;
 }
 
 /**
@@ -94,18 +92,18 @@ export async function splitAfterPrint(
 }
 
 /**
- * Issues and settles the reopened bill when dishes were stopped and its payments cover the rest
- * exactly. `moneyMoved`: that money was taken before the dishes came off, so a discount that no
- * longer holds, which a printed bill gives no way to remove, must not refuse the reopening.
+ * Issues and settles the reopened bill when its payments cover it exactly. `moneyMoved`: that
+ * money was taken on the printed bill, so a discount that no longer holds, which a printed bill
+ * gives no way to remove, must not refuse the reopening.
  */
 async function issueIfCovered(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
-  { billId, stopped }: ReopenedBill,
+  { billId }: ReopenedBill,
   personId: string,
 ): Promise<void> {
-  if (stopped) await issueIfFullyPaid(tx, deps, cfg, billId, personId, { moneyMoved: true });
+  await issueIfFullyPaid(tx, deps, cfg, billId, personId, { moneyMoved: true });
 }
 
 /** How a bill is reopened: `read` is the bill as the caller has read it in this transaction, when
@@ -173,7 +171,6 @@ export async function reopenToSplitIn(
     correctiveNumber: await readInvoiceNumber(tx, correctiveId),
     party: { id: partyId, revision },
     lineCopies: opened.lineCopies,
-    stopped: unserved.length > 0,
   };
 }
 
