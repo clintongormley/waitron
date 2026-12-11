@@ -77,8 +77,6 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
-/** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
- * of an advance that ticket took off; otherwise null. */
 /** True when the corrective `s` leaves the sale it corrects owing nothing, as the till's cancel
  * credits it: that sale's stored total, with the advances it took off added back, plus each
  * corrective of it written no later than `s`. */
@@ -88,6 +86,8 @@ const leavesNothingOwing = sql`(select t.total + ${takenOffBy(sql`t.id`)} + (
       and k.rowid <= s.rowid)
   from sales t where t.id = s.corrects_sale_id) = 0`;
 
+/** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
+ * of an advance that ticket took off; otherwise null. */
 function givenThroughTicket(refund: SQL): SQL {
   return sql`(select ic.original_sale_id from invoice_correction_refunds icr
     join invoice_corrections ic on ic.id = icr.invoice_correction_id
