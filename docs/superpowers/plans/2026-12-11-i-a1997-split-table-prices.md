@@ -6,8 +6,10 @@ for the price preview, and chose “T8 takes from T7 (Recommended)” for guest 
 
 - Keep the bill and dish picker and its note when loose dishes go to a new bill. Use the existing
   “in menu” treatment for dishes included in a set menu.
-- Plus on the leaving table takes one guest from the staying table while it has guests to give.
-  Minus gives one back. The staying table's own count is still editable on its own.
+- For a party with a count when Split opened, plus on the leaving table takes a guest while the
+  staying table has any, and minus gives one back, even after the last guest left. With a party
+  that started without a count, the leaving table counts its own guests (watcher, 11 December
+  16:57 and 17:06). The staying table's count is still editable on its own.
 - Keep the existing Split request and validation. Remove the Split table preview backlog entry.
 
 The Split panel uses the [current drawings](../../../DESIGN.md#current-drawings) for the table menu

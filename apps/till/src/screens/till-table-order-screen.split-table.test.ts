@@ -919,6 +919,23 @@ describe("Split a table's panel", () => {
       },
     );
 
+    it("can add another guest after taking the staying table's last guest", async () => {
+      const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
+      await toPanel(el);
+
+      await pressCount(stepper(el, "leaving"), 1, 2);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([null, 2]);
+    });
+
+    it("subtracts only from the leaving table when the split started without a count", async () => {
+      const el = await mountScreen({ party: { ...garcia, guestCount: null } });
+      await toPanel(el);
+
+      await pressCount(stepper(el, "leaving"), 1);
+      await pressCount(stepper(el, "leaving"), -1);
+      expect([stepper(el, "staying").value, stepper(el, "leaving").value]).toEqual([null, null]);
+    });
+
     it("can give the last transferred guest back", async () => {
       const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
       await toPanel(el);

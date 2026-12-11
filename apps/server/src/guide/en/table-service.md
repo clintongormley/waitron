@@ -1206,10 +1206,10 @@ Choose **Review** to check your dishes and destination, then choose **Move** aga
 
 When some of a party move to a table of their own, tap the table name, choose **Split the table** and
 tap the table that leaves. Tick what goes with it: whole bills, or single dishes from any bill.
-Use **+** on the leaving table to move a guest from the staying table. If the staying table has no
-guest count, **+** adds a guest to the leaving table. Use **−** on the leaving table to give a
-guest back. You can change the staying table's count on its own. Confirm at the bottom with the
-button that names the leaving table.
+If the party had a guest count when you opened Split, use **+** on the leaving table to take a guest
+from the staying table while it has guests, and **−** to give one back. If the party had no count,
+the leaving table counts its own guests. You can change the staying table's count on its own.
+Confirm at the bottom with the button that names the leaving table.
 
 ## Move a bill or split a table with dishes on hold {#held-dishes-move}
 

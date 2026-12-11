@@ -282,6 +282,8 @@ export class TableOrderSplitPanel {
   }
 
   #splitPrompt?: object;
+  // Reopening a refused split retains whether the original party had a count.
+  #splitStartedWithCount = new WeakMap<object, boolean>();
   #splitDrawn?: SplitSource[];
   /** The selected bills the app was last told of; null when it must be told whatever they are. */
   #splitObserved: string | null = "";
@@ -324,6 +326,7 @@ export class TableOrderSplitPanel {
     this.reset();
     options.splitStaying = options.savedGuestCount();
     this.#splitPrompt = {};
+    this.#splitStartedWithCount.set(this.#splitPrompt, options.splitStaying !== "");
     options.actionStep = "split-table-pick";
     options.moveActionBaseline();
     options.dispatch("split-table-open", { tableId, prompt: this.#splitPrompt });
@@ -620,6 +623,9 @@ export class TableOrderSplitPanel {
     const leaving = parseGuestCount(options.splitLeaving);
     const stayingCount = staying?.guestCount ?? 0;
     const leavingCount = leaving?.guestCount ?? 0;
+    const startedWithCount =
+      this.#splitPrompt && this.#splitStartedWithCount.get(this.#splitPrompt);
+    const transfersGuests = startedWithCount ?? options.savedGuestCount() !== "";
     const refused =
       options.splitCountRefusal?.field === side ? options.splitCountRefusal.message : "";
     return splitGuestsField(
@@ -634,7 +640,7 @@ export class TableOrderSplitPanel {
         if (side === "staying") options.splitStaying = value;
         else {
           const next = parseGuestCount(value);
-          if (next !== undefined && staying !== undefined) {
+          if (transfersGuests && next !== undefined && staying !== undefined) {
             const remaining = Math.max(0, stayingCount + leavingCount - (next.guestCount ?? 0));
             if (remaining > MAX_GUEST_COUNT) return;
             options.splitStaying = remaining === 0 ? "" : String(remaining);
