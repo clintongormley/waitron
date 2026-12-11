@@ -50,7 +50,7 @@ import { BILL_LEFT_REFUSALS } from "../state/table-refusals.js";
 import type { SettlementDocument } from "../state/till-app-types.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { dishesKey, submittedText } from "../till-app-helpers.js";
+import { dishesKey } from "../till-app-helpers.js";
 import type { PayLine } from "../widgets/bill-pay-dialog.js";
 import type { LateSendPurpose } from "../widgets/late-send-dialog.js";
 import {
@@ -64,7 +64,7 @@ import { restOfDraft } from "./table-draft-rest.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { TableAllergy } from "./table-allergy.js";
 import type { PartyKitchenNote } from "./till-party-kitchen-note.js";
-import type { Draft, SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 export interface TableDraftSendHost {
   readonly api: TillApi;
@@ -119,7 +119,6 @@ export interface TableDraftSendHost {
   loadPartyBills(): Promise<unknown>;
   openBillPaying(way: "whole", lines: PayLine[]): Promise<BillPaying | null>;
   payLinesOnScreen(): PayLine[];
-  sayDone(words: string): void;
   returnToFloor(): void;
   draftRefusal(refusal: DraftRefused): CounterError | undefined;
   tableBillDining(billId: string): Dining;
@@ -381,8 +380,6 @@ export class TableDraftSend {
     }
     const onSentTable = () =>
       this.host.activeTabId === tabId && this.host.activeTableId === tableId;
-    if (intent === undefined && followUp !== "find-tab" && draft !== undefined)
-      this.#tally(draft, groups, joinGroupId);
     if (followUp === "find-tab" && onSentTable()) {
       await this.host.retakePartyFromFloor();
       if (!live()) return;
@@ -403,7 +400,6 @@ export class TableDraftSend {
         await this.host.openBillPaying("whole", this.host.payLinesOnScreen());
       return;
     }
-    this.host.sayDone(submittedText(draft.tally));
     // Leaving re-read the floor, where the table's still-to-pay figure comes from; staying reads
     // it here.
     if (!this.host.handheldMode) {
@@ -500,14 +496,6 @@ export class TableDraftSend {
     } finally {
       request.done();
       if (session === this.host.operatorSession) screen.answerDeadEnds(sent, undefined, checkId);
-    }
-  }
-
-  #tally({ tally }: Draft, groups: SubmitDraftDetail["groups"], joinGroupId?: string): void {
-    for (const group of groups) {
-      if (group.release === "fire") tally.fired += 1;
-      else if (group.joinGroupId !== undefined || joinGroupId !== undefined) tally.joined += 1;
-      else tally.held += 1;
     }
   }
 

@@ -2123,7 +2123,6 @@ describe("till-app: sending the draft", () => {
       store.setLinePlaces([0], { kind: "join", groupId: "g-mains" });
       store.setLinePlaces([1], { kind: "new", slot: 2, afterGroupId: "g-mains" });
       store.setLinePlaces([2], { kind: "join", groupId: "g-desserts" });
-      const tally = { fired: 0, held: 0, joined: 0 };
       const detail = {
         groups: [
           { release: "hold", lineIndexes: [2], joinGroupId: "g-desserts" },
@@ -2132,13 +2131,13 @@ describe("till-app: sending the draft", () => {
         ],
         store,
         sent: [...store.lines],
-        draft: { laterAddition: true, tally },
+        draft: { laterAddition: true },
       };
-      return { el, store, detail, tally };
+      return { el, store, detail };
     }
 
     it("sends each join and anchor with the saved ids of its own lines", async () => {
-      const { el, detail, tally } = await arranged();
+      const { el, detail } = await arranged();
       emit(tableOrder(el)!, "submit-draft", detail);
       await vi.waitFor(() => expect(api.submitDraft).toHaveBeenCalledOnce());
       await flush(el, 6);
@@ -2156,13 +2155,6 @@ describe("till-app: sending the draft", () => {
         ],
       });
       expect(server.drafts).toEqual([]);
-      expect(tally).toEqual({ fired: 0, held: 1, joined: 2 });
-    });
-
-    it("counts joined groups separately from new held groups", async () => {
-      const { el, detail, tally } = await arranged();
-      emit(tableOrder(el)!, "submit-draft", detail);
-      await vi.waitFor(() => expect(tally).toEqual({ fired: 0, held: 1, joined: 2 }));
     });
 
     it("starts only one per-group send when the event is delivered twice before either save", async () => {
@@ -2218,7 +2210,7 @@ describe("till-app: sending the draft", () => {
     });
 
     it("keeps the entire arrangement on a non-target refusal", async () => {
-      const { el, store, detail, tally } = await arranged({
+      const { el, store, detail } = await arranged({
         submitDraft: vi.fn().mockRejectedValue({ code: "station.not_found", status: 404 }),
       });
       const before = [...store.lines];
@@ -2232,7 +2224,6 @@ describe("till-app: sending the draft", () => {
       expect(store.lines.map((line) => line.place)).toEqual(places);
       expect(savedLines()).toEqual(["offer-beer ×1", "offer-steak ×1", "offer-flan ×1"]);
       expect(api.submitDraft).toHaveBeenCalledOnce();
-      expect(tally).toEqual({ fired: 0, held: 0, joined: 0 });
     });
 
     it.each(["joinGroupId", "afterGroupId"] as const)(
@@ -2956,10 +2947,9 @@ describe("till-app: sending the draft", () => {
     expect(server.drafts).toEqual([]);
     expect(tableOrder(el)).toBeNull();
     expect(
-      el.shadowRoot!.querySelector<HTMLElement & { message: string }>(
-        "wt-toast[data-submitted-toast]",
-      )!.message,
-    ).toBe("Fired: 1 group. Held: 1 group.");
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")
+        ?.open ?? false,
+    ).toBe(false);
   });
 
   it("keeps the unsent lines in the draft, on the server too, after Fire selected now", async () => {

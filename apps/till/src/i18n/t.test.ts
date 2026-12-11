@@ -162,11 +162,11 @@ it("fills every named slot in one pass, printing a value's own slot spelling as 
 });
 
 it("says a count of one with its singular key and any other count with the plural, in the active locale", () => {
-  const many = "table.submitted_fired" as const;
-  const one = "table.submitted_fired_one" as const;
-  expect(countText(1, many, one)).toBe("Fired: 1 group.");
-  expect(countText(2, many, one)).toBe("Fired: 2 groups.");
-  expect(countText(0, many, one)).toBe("Fired: 0 groups.");
+  const many = "order_counts.items";
+  const one = "order_counts.items_one";
+  expect(countText(1, many, one)).toBe("1 item");
+  expect(countText(2, many, one)).toBe("2 items");
+  expect(countText(0, many, one)).toBe("0 items");
   setLocale("es-ES");
   expect(countText(3, many, one)).toBe(t(many, "es-ES").replace("{n}", "3"));
   expect(countText(1, many, one)).toBe(t(one, "es-ES"));

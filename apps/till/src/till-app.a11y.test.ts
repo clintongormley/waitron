@@ -1,7 +1,7 @@
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { page } from "vitest/browser";
-import { setLocale } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   floorPartyBills,
@@ -18,7 +18,6 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
-import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 
 const defaultMenu = { id: "cat-default", name: "Carta", isDefault: true };
 
@@ -244,7 +243,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations on the floor while it says what a completed draft sent", async () => {
+  it("has no violations with a move notice open on the floor", async () => {
     const party = {
       kitchenNote: { scope: { partyId: "v1" }, note: null, revision: 0, ownerRevision: 3 },
       id: "v1",
@@ -332,10 +331,14 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
     await flush(el);
     await flush(el);
 
-    const toast = el.shadowRoot!.querySelector<WtToast>("wt-toast[data-submitted-toast]")!;
-    expect(toast.open).toBe(true);
     expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
-    await toast.updateComplete;
+    const toast =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
+    expect(toast.open).toBe(false);
+    const notice = el as unknown as { submittedNotice: string | null };
+    notice.submittedNotice = t("station.notice.moved_to_counter", "es-ES");
+    await flush(el);
+    expect(toast.open).toBe(true);
     await expectNoA11yViolations(host);
   });
 });

@@ -229,8 +229,6 @@ it.each([
     "table.fire_group_body": "S’envia ara a l’estació: {summary}",
     "table.reminder_due": `És hora d’enviar ${group} grup`,
     "table.group_fired": "Enviat",
-    "table.submitted_fired": "Enviats: {n} grups.",
-    "table.submitted_fired_one": "Enviat: 1 grup.",
   });
 });
 

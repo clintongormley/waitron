@@ -8843,7 +8843,6 @@ export class TillApp extends LitElement {
       loadPartyBills: () => app.#loadPartyBills(),
       openBillPaying: (way, lines) => app.#openBillPaying(way, lines),
       payLinesOnScreen: () => app.#payLinesOnScreen(),
-      sayDone: (words) => app.#sayDone(words),
       returnToFloor: () => app.#returnToFloor(),
       draftRefusal: (refusal) => app.#tableDraftFlow.refusal(refusal),
       tableBillDining: (billId) => app.#tableBillDining(billId),

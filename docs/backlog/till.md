@@ -670,9 +670,8 @@ marked as the critique's.
   (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
   1 item" to a few words; show a time over an hour as "since yesterday 17:16" instead of
   "21 h 7 min ago".
-- **Order screen:** remove "Basket is empty" under sent dishes (`apps/till/src/widgets/basket.ts`)
-  and the "Fired: 1 group. Held: 1 group." pop-up after Send ("looks like old design, it just gets
-  in the way"). Critique: make "sends now ⇄" a plain grey
+- **Order screen:** remove "Basket is empty" under sent dishes (`apps/till/src/widgets/basket.ts`).
+  Critique: make "sends now ⇄" a plain grey
   word, not teal beside the teal Send; drop "+ No course"; "+€14.30" becomes "€14.30". The drag grips
   stay (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside

@@ -20,7 +20,6 @@ import {
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import { billOptions, listPage } from "../test/find-bill-fixtures.js";
-import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -3118,10 +3117,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(sendAll().disabled).toBe(false));
       sendAll().click();
       await vi.waitFor(() => expect(drafts.submitDraft.mock.calls.length).toBe(sent + 1));
-      const toast =
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
-      await vi.waitFor(() => expect(toast.open).toBe(true));
-      await userEvent.click(toast.shadowRoot!.querySelector("button.close")!);
+      await vi.waitFor(() => expect(store.lineCount).toBe(0));
       await tapFloor(el);
     }
 
@@ -4796,82 +4792,22 @@ describe("a handheld's zones", () => {
       },
     );
 
-    /** The real page chain, as the case above mounts it, with a send's API behind it. */
-    async function mountSending(width: number, height: number, formFactor: string) {
+    async function floorWithNotice(width: number, height: number, formFactor: string) {
       await pageAt(width, height);
       applyTokens(document.documentElement);
-      const drafts = draftServer(() => ({ tabId: "bill-t-room", revision: 1, groups: [] }));
-      drafts.bills.add("bill-t-room");
-      // The person `mount` signs in, so the saved draft is theirs to send.
-      drafts.personId = "person";
-      const over = {
-        getTablesState: vi.fn().mockResolvedValue(readyTables()),
-        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
-        listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
-        getPartyBills: floorPartyBills(),
-        listDrafts: drafts.listDrafts,
-        saveDraft: drafts.saveDraft,
-        submitDraft: drafts.submitDraft,
-      };
-      const { el, api } =
+      const over = { getTablesState: vi.fn().mockResolvedValue(readyTables()) };
+      const { el } =
         formFactor === "till"
           ? await mount(selection(["room"], "room"), over)
           : await mountHandheld(selection(["room", "garden"], "room"), formFactor, over);
-      Object.assign(api, answeredPartyAllergy(el));
       el.parentElement!.id = "app";
       await onReadyFloor(el);
-      return el;
-    }
-
-    /** Opens table t-room from the Floor, adds a coffee, sends it, and waits for the Sent toast; a
-     * handheld, which stays on the table, then taps Floor while the toast is up. */
-    async function sendCoffee(el: TillApp, handheld: boolean): Promise<HTMLElement> {
-      floor(el).dispatchEvent(
-        new CustomEvent("open-table", {
-          detail: { tableId: "t-room", seated: true },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      const order = () =>
-        el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen");
-      await vi.waitFor(() =>
-        expect(
-          order()
-            ?.shadowRoot!.querySelector("till-menu-browser")
-            ?.shadowRoot!.querySelector(".name"),
-        ).toBeTruthy(),
-      );
-      [
-        ...order()!
-          .shadowRoot!.querySelector("till-menu-browser")!
-          .shadowRoot!.querySelectorAll<HTMLElement>("wt-button"),
-      ]
-        .find((button) => button.querySelector(".name")?.textContent === "Coffee")!
-        .click();
-      // The coffee's draft is saved before anything is sent.
-      await vi.waitFor(() => expect(order()!.billEdit?.draftRevision).toBe(1));
-      await el.updateComplete;
-      await order()!.updateComplete;
-      await showView(order()!, "order", { ifShown: true });
-      const sendAll = () =>
-        order()!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-          '[data-draft-action="send-all"]',
-        );
-      // The foot's Send waits for the draft's save.
-      await vi.waitFor(() => expect(sendAll()?.disabled).toBe(false));
-      await userEvent.click(sendAll()!);
-      const toast = () =>
-        el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-          "wt-toast[data-submitted-toast]",
-        )!;
-      await vi.waitFor(() => expect(toast().open).toBe(true));
-      if (handheld) {
-        await tapFloor(el);
-      }
-      await onReadyFloor(el);
-      await el.updateComplete;
-      return toast();
+      const notice = el as unknown as { submittedNotice: string | null };
+      notice.submittedNotice = t("station.notice.moved_to_counter");
+      const toast =
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
+      await vi.waitFor(() => expect(toast.open).toBe(true));
+      return { el, toast };
     }
 
     it.each([
@@ -4879,10 +4815,9 @@ describe("a handheld's zones", () => {
       ["phone-portrait", 700, 500],
       ["phone-portrait", 1024, 768],
     ] as const)(
-      "after a send the Sent toast clears the bottom controls (%s, %i px)",
+      "a success notice clears the bottom controls (%s, %i px)",
       async (formFactor, width, height) => {
-        const el = await mountSending(width, height, formFactor);
-        const toast = await sendCoffee(el, true);
+        const { el, toast } = await floorWithNotice(width, height, formFactor);
         await vi.waitFor(() => {
           const bar = floorBar(el)!.getBoundingClientRect();
           const box = toast.getBoundingClientRect();
@@ -4901,10 +4836,9 @@ describe("a handheld's zones", () => {
       [390, 844],
       [1024, 768],
     ] as const)(
-      "on a till the Sent toast clears the floor controls (%i px)",
+      "on a till a success notice clears the floor controls (%i px)",
       async (width, height) => {
-        const el = await mountSending(width, height, "till");
-        const toast = await sendCoffee(el, false);
+        const { el, toast } = await floorWithNotice(width, height, "till");
         expect(readyBar(el)).toBeNull();
         await vi.waitFor(() => {
           expect(toast.getBoundingClientRect().bottom).toBeLessThanOrEqual(
