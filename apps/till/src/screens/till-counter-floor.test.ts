@@ -89,7 +89,7 @@ it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("sorts Counter orders in %s", asyn
     [...section.querySelectorAll("slot")].map((slot) => slot.assignedElements()[0]?.slot);
   expect(sections.map(ids)).toEqual([[moved.id, ready.id], [open.id], [parked.id]]);
 
-  const paidList = el.shadowRoot!.querySelector("till-counter-waiting[ready]")!;
+  const paidList = el.shadowRoot!.querySelector<TillCounterWaiting>("till-counter-waiting[ready]")!;
   await paidList.updateComplete;
   expect(paidList.shadowRoot!.querySelector("[data-waiting-hand-over]")!.textContent!.trim()).toBe(
     regional ? "Lliurada" : "Handed over",
