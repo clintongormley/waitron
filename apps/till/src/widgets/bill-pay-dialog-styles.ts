@@ -15,6 +15,10 @@ import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
 export const billPayDialogStyles = css`
+  wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {
+    inline-size: var(--wt-modal-compact-width);
+  }
+
   .body {
     display: flex;
     flex-direction: column;

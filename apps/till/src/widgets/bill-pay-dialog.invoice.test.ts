@@ -555,6 +555,19 @@ describe("A part payer's own receipt", () => {
     expect(line.shadowRoot!.querySelector("[data-receipt-instead]")).not.toBeNull();
   });
 
+  it("keeps the confirmation width when Separate receipt shows the payer's invoice", async () => {
+    const el = await confirming({ savedInvoice: office, ownInvoice: { line: office } }, "20.00");
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    await answer(el, "no");
+    const partWidth = dialog.getBoundingClientRect().width;
+
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    expect(line.invoice).toEqual(office);
+    expect(dialog.getBoundingClientRect().width).toBe(partWidth);
+  });
+
   it("shows the payer's own choice once set, not the bill's", async () => {
     const el = await confirming({
       savedInvoice: office,
