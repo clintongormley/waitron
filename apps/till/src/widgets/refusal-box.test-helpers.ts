@@ -1,3 +1,5 @@
+import { expect } from "vitest";
+import { page } from "vitest/browser";
 import { LitElement } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { t } from "../i18n/t.js";
@@ -43,3 +45,10 @@ export async function payUnsent(app?: LitElement): Promise<HTMLElement | null> {
 export const aboveDock = (box: HTMLElement, screen: HTMLElement): number =>
   screen.shadowRoot!.querySelector("[data-order-dock]")!.getBoundingClientRect().top -
   box.getBoundingClientRect().bottom;
+
+/** Closes the refusal box with its ✕, as staff do, and waits until it is gone. */
+export async function closeRefusalBox(): Promise<void> {
+  const close = page.getByRole("button", { name: t("refusal.close_message"), exact: true });
+  await close.click();
+  await expect.poll(() => close.query()).toBeNull();
+}

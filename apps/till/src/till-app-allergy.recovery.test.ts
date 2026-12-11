@@ -20,6 +20,7 @@ import {
   tableOrder,
 } from "../test/allergy-app-fixture.js";
 import { menuGone, refused, sentences, sheet } from "./till-app-discounts.test-helpers.js";
+import { closeRefusalBox } from "./widgets/refusal-box.test-helpers.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -130,6 +131,7 @@ it("reconsiders a changed group after a stale fire without carrying a removed di
     expectedPartyRevision: 3,
     allergy: { ticks: [{ line: { kind: "working", id: "old-dish" }, guestIndex: 0 }] },
   });
+  await closeRefusalBox();
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>('[data-tick="0:0"]')!);
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
   await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(2));

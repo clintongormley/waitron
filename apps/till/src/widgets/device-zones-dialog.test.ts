@@ -5,6 +5,7 @@ import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/ven
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { closeRefusalBox } from "./refusal-box.test-helpers.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -196,6 +197,7 @@ it("a refusal naming a field the dialog does not show stays at the bottom throug
   expect(bottom(el)).toBe(invalid);
   expect(zonesError(el).hidden).toBe(true);
   expect(startError(el).hidden).toBe(true);
+  await closeRefusalBox();
   await userEvent.click(input(el, "starting-zone", "room")!);
   await userEvent.click(input(el, "shown-zone", "bar")!);
   expect(bottom(el)).toBe(invalid);

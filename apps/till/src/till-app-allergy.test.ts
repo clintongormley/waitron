@@ -34,6 +34,7 @@ import {
   till,
   resetAllergyFixture,
 } from "../test/allergy-app-fixture.js";
+import { closeRefusalBox } from "./widgets/refusal-box.test-helpers.js";
 const originalLocale = currentLocale();
 beforeEach(() => {
   setLocale("en");
@@ -62,6 +63,7 @@ describe("A669 live table editor", () => {
     expect(submit).toHaveBeenCalledTimes(3);
     expect(submit.mock.calls[2]![2]).toEqual(submit.mock.calls[0]![2]);
     submit.mockImplementation(server.submitDraft);
+    await closeRefusalBox();
     await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(4));
     expect(submit.mock.calls[3]![2]).toEqual(submit.mock.calls[0]![2]);
@@ -107,6 +109,7 @@ describe("A669 live table editor", () => {
     await flush(el, 6);
     expect(draft(el).sending).toBe(true);
     expect(tableOrder(el)!.shadowRoot!.querySelector("[data-round-sending]")).toBeNull();
+    await closeRefusalBox();
     await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
     expect(submit.mock.calls[1]![2]).toMatchObject({
@@ -1798,6 +1801,7 @@ it.each([
       expect(form.refusal).not.toBe("");
       expect(first.at(-1).signal.aborted).toBe(true);
       release.mockResolvedValue({ revision: 4 });
+      await closeRefusalBox();
       await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
       await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(2));
       expect(release.mock.calls[1]!.slice(0, -1)).toEqual(first.slice(0, -1));
@@ -2053,6 +2057,7 @@ it("keeps the answer and permits retry after the server refuses an allergy write
   expect(form.refusal).not.toBe("");
   expect(dialog(el)).toBe(form);
   expect(draft(el).sending).toBe(true);
+  await closeRefusalBox();
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
   await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(2));
   expect(submitDraft.mock.calls[1]![2].allergy).toEqual({

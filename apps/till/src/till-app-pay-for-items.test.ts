@@ -87,6 +87,7 @@ import type {
 } from "./api/item-payment-types.js";
 import type { CapabilityFlag } from "./layout.js";
 import { setMenuCopyOf, type BillSetMenuState } from "@waitron/shared";
+import { closeRefusalBox } from "./widgets/refusal-box.test-helpers.js";
 
 let api: TillApi;
 
@@ -4220,6 +4221,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     const link = '[data-payment-refund-ack="refund-1"]';
     await expect.poll(() => inDialog(el, link)).not.toBeNull();
     expect(location.pathname).toBe(`${orderPath}/payment/payments`);
+    await closeRefusalBox();
     await userEvent.click(inDialog(el, link)!);
     const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
     await expect.poll(acknowledgment).not.toBeNull();
