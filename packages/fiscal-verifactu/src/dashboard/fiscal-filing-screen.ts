@@ -88,7 +88,6 @@ const NEEDS_ADMIN: ReadonlySet<string> = new Set([
   "person.suspended",
 ]);
 
-/** The sending states in the order the screen lists them. */
 const STATES: readonly EnvioState[] = [
   "pendiente",
   "enviando",
@@ -541,8 +540,6 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
   </section>`;
 }
 
-/** Reads how this box's invoice records are being sent to AEAT, and sends the fix `putRightFor`
- * offers for a case. */
 @customElement("vf-fiscal-filing-screen")
 export class FiscalFilingScreen extends LitElement {
   static override styles = [
@@ -555,6 +552,11 @@ export class FiscalFilingScreen extends LitElement {
       :host {
         display: block;
         min-width: 0;
+      }
+      wt-data-table::part(case-view-icon) {
+        margin: var(--wt-space-1);
+        pointer-events: none;
+        vertical-align: middle;
       }
       h1 {
         margin-top: 0;
@@ -870,7 +872,6 @@ export class FiscalFilingScreen extends LitElement {
     return today !== null && today !== this.#deviceDay();
   }
 
-  /** What is wrong with the chosen day by the server's upper bounds; empty while none is chosen. */
   #dayProblem(found: FilingCaseView): string {
     const day = this.operationDate;
     if (day === "") return "";
@@ -893,7 +894,6 @@ export class FiscalFilingScreen extends LitElement {
     return this.#serverDay() === null || this.#daysDiffer();
   }
 
-  /** What holds Send: the day's own check once Send was chosen, or a state that rules it out. */
   #replacementBlocked(problem: string): boolean {
     return (this.attempted && problem !== "") || this.#replacementRuledOut();
   }
