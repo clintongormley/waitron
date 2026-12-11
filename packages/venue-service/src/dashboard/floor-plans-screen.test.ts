@@ -907,6 +907,7 @@ it("lets a viewer expand a set to read its zone counts with no edit links or men
   await page.viewport(390, 844);
   const { root } = await mountScreen({ readOnly: true });
   const phone = await phoneTable(root, "Restaurant");
+  await expect.element(page.getByText("No sets yet", { exact: true })).toBeVisible();
   phone.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!.click();
   await expect.poll(() => phone.querySelectorAll('tr[aria-level="2"]').length).toBe(2);
   const terrace = phone.querySelector('tr[aria-level="2"] + tr')!;
