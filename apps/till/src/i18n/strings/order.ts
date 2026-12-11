@@ -288,7 +288,7 @@ export const catalanOrderEntry = {
   "table.bill_credited":
     "S’ha cancel·lat el tiquet i s’ha reobert el compte. Els plats són a {shown}.",
   "table.bill_credited_full":
-    "S’ha anul·lat la factura de {customer} amb una factura rectificativa i s’ha reobert el compte. Els plats són a {shown}.",
+    "S’ha anul·lat la factura de {customer} i s’ha reobert el compte. Els plats són a {shown}.",
   "table.bill_deferred": "Pagament ajornat",
   "table.bill_gone": "{gone} ja no és en aquesta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no és en aquesta taula. Ara es mostra {shown}.",
@@ -688,7 +688,7 @@ export const valencianOrderEntry = {
   "table.bill_credited":
     "S’ha cancel·lat el tiquet i s’ha reobert el compte. Els plats estan en {shown}.",
   "table.bill_credited_full":
-    "S’ha anul·lat la factura de {customer} amb una factura rectificativa i s’ha reobert el compte. Els plats estan en {shown}.",
+    "S’ha anul·lat la factura de {customer} i s’ha reobert el compte. Els plats estan en {shown}.",
   "table.bill_gone": "{gone} ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_name_not_open": "El compte ja no està obert i el nom no s’ha guardat.",
