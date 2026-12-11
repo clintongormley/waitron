@@ -119,7 +119,12 @@ export const tableRefusalStyles = css`
 `;
 
 export function tableHeading(root: ParentNode): Element | null {
-  return root.querySelector("thead, tr[data-repeated-headings]");
+  const heading = root.querySelector("thead, tr[data-repeated-headings]");
+  if (!(root instanceof ShadowRoot && root.host.hasAttribute("phone-rows"))) return heading;
+  // Phone rows hide the headings, so a tree's one top row, which holds every other row, heads the list.
+  const tops = root.querySelectorAll('tbody > tr[aria-level="1"]');
+  const countLine = tops.length === 1 && tops[0]!.querySelector('[part="phone-row-disclosure"]');
+  return countLine || heading;
 }
 
 export function padTableScrollForHeading(root: ParentNode): void {

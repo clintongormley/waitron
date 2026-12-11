@@ -1634,6 +1634,42 @@ test.each([390, 1440])(
   },
 );
 
+test("on a phone, a refusal stands 4 px under the count line of a tree's one top row, and at the top of a list with several", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const panel = await tableWithRefusal(1, 390);
+    const table = panel.closest("wt-data-table") as WtDataTable<Row>;
+    const root = table.shadowRoot!;
+    table.rowKey = (row) => row.id;
+    table.rowParent = (row) => row.parent;
+    table.phoneRow = (row) => ({
+      title: row.name,
+      disclosure: row.parent === null ? { label: "1 category, 2 products" } : undefined,
+    });
+    table.rows = [
+      { id: "all", parent: null, name: "All products", status: "active" },
+      ...rows.map((row) => ({ ...row, parent: row.parent ?? "all" })),
+    ];
+    await table.updateComplete;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(table.hasAttribute("phone-rows")).toBe(true);
+    const top = () => panel.shadowRoot!.querySelector("[part=bar]")!.getBoundingClientRect().top;
+    const countLine = (key: string) =>
+      root
+        .querySelector(`tr[data-row-key="${key}"] [part="phone-row-disclosure"]`)!
+        .getBoundingClientRect().bottom;
+    await expect.poll(() => top() - countLine("all")).toBeCloseTo(4, 1);
+
+    table.rows = rows;
+    await table.updateComplete;
+    await expect.poll(() => top() - countLine("food")).toBeLessThan(0);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
   const panel = await tableWithRefusal(35, 390);
   host.style.height = "340px";
