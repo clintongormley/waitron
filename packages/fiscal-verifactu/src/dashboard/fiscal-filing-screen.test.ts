@@ -728,12 +728,43 @@ describe("vf-fiscal-filing-screen", () => {
     await vi.waitFor(() => expect(details.open).toBe(true));
   });
 
-  it("clears an unavailable case address and shows the floating refusal", async () => {
+  it("keeps an address after a failed refresh until it can find the case", async () => {
+    const address = "/fiscal-filing/case/rec-1";
+    history.replaceState(null, "", address);
+    history.pushState(null, "", "/fiscal-filing");
+    const request = vi.fn(async () => overview());
+    request.mockResolvedValueOnce(overview({ cases: [], totalCases: 0 }));
+    request.mockRejectedValueOnce({ code: "connection.failed" });
+    const { screen } = await mount(request);
+    button(screen, "refresh").click();
+    await vi.waitFor(() => expect(text(screen, "[data-test=read-error]")).not.toBe(""));
+    const restored = new Promise((resolve) =>
+      window.addEventListener("popstate", resolve, { once: true }),
+    );
+    history.back();
+    await restored;
+    expect(location.pathname).toBe(address);
+
+    button(screen, "refresh").click();
+    const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+    await vi.waitFor(() => expect(details.open).toBe(true));
+  });
+
+  it.each([
+    { count: 1, list: "single-page list" },
+    { count: 51, list: "paged list" },
+  ])("shows the unavailable case refusal on a $list", async ({ count }) => {
     history.replaceState(null, "", "/fiscal-filing/case/missing");
-    const { screen } = await mount(vi.fn(async () => overview()));
+    const cases = Array.from({ length: count }, (_, index) =>
+      conflictCase(`case-${index}`, "2026-11-03T11:02:00.000Z"),
+    );
+    const { screen } = await mount(vi.fn(async () => overview({ cases, totalCases: count })));
+    await screen.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
     expect(location.pathname).toBe("/fiscal-filing");
-    const refusal = screen.shadowRoot!.querySelector('[slot="row-refusal"] wt-banner');
-    expect(refusal).toHaveProperty("message", "This filing case is no longer available.");
+    const refusal = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    );
+    expect(refusal?.message).toBe("This filing case is no longer available.");
     expect(
       screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
         "wt-modal[data-test=case-details]",

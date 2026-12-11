@@ -732,9 +732,12 @@ export class FiscalFilingScreen extends LitElement {
   #returnToCaseList = false;
   // Refresh can finish before Back removes the case address after a send.
   #closingCase?: string;
-  readonly #caseRefusal = new ListRefusalActions(this, "[data-test=case-table]", () => {
-    this.caseUnavailable = false;
-  });
+  readonly #caseRefusal = new ListRefusalActions(
+    this,
+    "[data-test=case-table]",
+    () => (this.caseUnavailable = false),
+    (event) => event.type === "wt-query-change",
+  );
 
   constructor() {
     super();
