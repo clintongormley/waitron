@@ -663,14 +663,17 @@ describe("till-app session activity", () => {
     expect(panels[0]!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
       offline ? "Can't reach the box." : "The kitchen screen could not be loaded.",
     );
-    if (offline) {
-      vi.mocked(api.getTill).mockRejectedValueOnce(new TypeError("Failed to fetch"));
-      failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-      await vi.waitFor(() => expect(api.getTill).toHaveBeenCalledTimes(2));
-      await flush(el);
-      expect(el.shadowRoot!.textContent).not.toContain(t("boot.error"));
-      expect(lock(el)!.shadowRoot!.querySelectorAll('[data-stage="unreachable"]')).toHaveLength(1);
-    }
+    vi.mocked(api.getTill).mockRejectedValueOnce(
+      offline ? new TypeError("Failed to fetch") : { code: "server.internal", status: 500 },
+    );
+    failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(api.getTill).toHaveBeenCalledTimes(2));
+    await flush(el);
+    expect(el.shadowRoot!.textContent).not.toContain(t("boot.error"));
+    const afterRetry = lock(el)!.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+    expect(afterRetry).toHaveLength(1);
+    expect(afterRetry[0]!.getAttribute("data-stage")).toBe(offline ? "unreachable" : "failed");
+
     getDeviceStationScreen.mockClear();
     failed.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await loading();
