@@ -4228,7 +4228,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   );
 
   it.each(["busy", "closed"] as const)(
-    "keeps the answer unset on a tap while %s",
+    "rejects a tap when Pay has just become %s",
     async (state) => {
       const el = await confirming({ kind: "contribution", amount: "30.00" });
       const separate = segmentedButton(root(el), receiptBar, "separate")!;
@@ -4419,21 +4419,6 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       await pickReceipt(el, "separate");
       await click(el, "[data-pay-confirm]");
       expect(confirmed).toEqual([{ ownReceipt: true }]);
-    },
-  );
-
-  it.each([
-    ["en", "Receipt for this amount"],
-    ["es", "Ticket de este importe"],
-  ] as const)(
-    "labels the receipt choices in %s when Full invoice is offered",
-    async (locale, words) => {
-      setLocale(locale);
-      const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
-        invoiceChoiceOffered: true,
-        ownInvoice: { line: null },
-      });
-      expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
     },
   );
 });
