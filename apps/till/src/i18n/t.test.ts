@@ -331,14 +331,14 @@ it.each([
     "Payments wait: the box is waiting for devices to connect and agree with its time (1 of 2 so far)",
     "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
     "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Recording this payment does not charge the card again.",
-    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Once it is confirmed, the payment is recorded automatically.",
+    "Card charged, but the payment is not recorded until the box's time is confirmed.",
   ],
   [
     "es-ES",
     "Los cobros esperan: el servidor espera a que se conecten dispositivos y coincidan con su hora (1 de 2 por ahora)",
     "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto.",
     "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. Registrar este pago no vuelve a cobrar la tarjeta.",
-    "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. Cuando esté confirmada, el pago se registra automáticamente.",
+    "Cobrado con tarjeta, pero el pago no se registra hasta que se confirme la hora del servidor.",
   ],
 ])(
   "words the waiting start's notice, with its count, and its payment refusals, a bill payment's own (%s)",

@@ -2029,3 +2029,19 @@ it("words Reopen bill's refusals in both languages", () => {
     expect(codeMessage(code, "es")).toBe(es);
   }
 });
+
+it.each([
+  [
+    "tab.line_not_found",
+    "This item is no longer on this bill.",
+    "Este artículo ya no está en esta cuenta.",
+  ],
+  [
+    "bill.nothing_outstanding",
+    "Nothing is left to pay on this bill.",
+    "No queda nada por pagar en esta cuenta.",
+  ],
+])("ends %s's refusal in Pay with a full stop, in both languages", (code, english, spanish) => {
+  expect(codeMessage(code, "en")).toBe(english);
+  expect(codeMessage(code, "es")).toBe(spanish);
+});

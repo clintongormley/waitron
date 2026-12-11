@@ -456,10 +456,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Eses comensais xa teñen esa mesa.",
   },
   "tab.line_not_found": {
-    en: "This item is no longer on this bill",
-    es: "Este artículo ya no está en esta cuenta",
-    "ca-ES": "El plat ja no és en aquest compte",
-    "ca-ES-valencia": "El plat ja no està en este compte",
+    en: "This item is no longer on this bill.",
+    es: "Este artículo ya no está en esta cuenta.",
+    "ca-ES": "El plat ja no és en aquest compte.",
+    "ca-ES-valencia": "El plat ja no està en este compte.",
   },
   "service_zone.join_mismatch": {
     en: "Those tables are in different zones, so they cannot be joined",
@@ -1092,9 +1092,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "No es pot enviar la factura completa pel mitjà seleccionat.",
   },
   "bill.nothing_outstanding": {
-    en: "Nothing is left to pay on this bill",
-    es: "No queda nada por pagar en esta cuenta",
-    "ca-ES": "No queda res per pagar en el compte",
+    en: "Nothing is left to pay on this bill.",
+    es: "No queda nada por pagar en esta cuenta.",
+    "ca-ES": "No queda res per pagar en el compte.",
   },
   "bill.tip_not_allowed": {
     en: "This venue does not take tips.",

@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { setFootMessageDrawing } from "@waitron/ui/src/components/wt-form-actions.js";
 import { holds, refusalBox, refusalStackStyles } from "./refusal-box.js";
+import { t } from "../i18n/t.js";
 
 /** What a window remembers of ✕: each step of Pay draws a new row, so the box alone cannot. */
 interface Shown {
@@ -35,6 +36,34 @@ function retries(event: Event): boolean {
   return button.hasAttribute("unavailable") || variant === "primary" || variant === "danger";
 }
 
+/** Every element under `root`, through every shadow root. */
+function* everyElement(root: ParentNode): Generator<Element> {
+  for (const each of root.querySelectorAll("*")) {
+    yield each;
+    if (each.shadowRoot) yield* everyElement(each.shadowRoot);
+  }
+}
+
+/** The error lines that `window`'s invalid fields name as their own. */
+function* fieldErrors(window: Element): Generator<Element> {
+  for (const field of everyElement(window)) {
+    if (field.getAttribute("aria-invalid") !== "true") continue;
+    const root = field.getRootNode() as Document | ShadowRoot;
+    for (const id of (field.getAttribute("aria-describedby") ?? "").split(/\s+/)) {
+      const error = id === "" ? null : root.getElementById(id);
+      if (error) yield error;
+    }
+  }
+}
+
+const overlaps = (one: DOMRect, other: DOMRect) =>
+  other.width > 0 &&
+  other.height > 0 &&
+  one.left < other.right &&
+  other.left < one.right &&
+  one.top < other.bottom &&
+  other.top < one.bottom;
+
 function shownIn(window: Element): Shown {
   let shown = windows.get(window);
   if (shown === undefined) {
@@ -50,6 +79,8 @@ function shownIn(window: Element): Shown {
       },
       { capture: true },
     );
+    const recheck = () => requestAnimationFrame(() => created.boxes.forEach((box) => box.place()));
+    for (const type of ["input", "change", "click"]) window.addEventListener(type, recheck);
   }
   return shown;
 }
@@ -67,6 +98,11 @@ export class TillFootRefusal extends LitElement {
 
       :host([hidden]) {
         display: none;
+      }
+
+      /* Kept in its place, unseen, so it can tell when no field's error lies under it. */
+      :host([data-over-field]) {
+        visibility: hidden;
       }
     `,
   ];
@@ -103,6 +139,22 @@ export class TillFootRefusal extends LitElement {
       shown.closed = undefined;
       for (const box of shown.boxes) box.requestUpdate();
     });
+  }
+
+  /** A form's summary is not drawn over a field's own error, which says the refusal there. */
+  place(): void {
+    const banner = this.shadowRoot?.querySelector("wt-banner");
+    const over =
+      banner != null &&
+      this.#said === t("form.fix_fields") &&
+      [...fieldErrors(windowOf(this))].some((error) =>
+        overlaps(banner.getBoundingClientRect(), error.getBoundingClientRect()),
+      );
+    this.toggleAttribute("data-over-field", over);
+  }
+
+  override updated(): void {
+    requestAnimationFrame(() => this.place());
   }
 
   override willUpdate(): void {
