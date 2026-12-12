@@ -902,9 +902,8 @@ export class TillLockScreen extends LitElement {
     return html`<h1 class="heading">${this.deviceName ?? t(fallback)}</h1>`;
   }
 
-  /** `notice` floats under the heading, over the top of the list. */
   #renderList(notice: TemplateResult | typeof nothing) {
-    const pinFeedback = this.pinFeedback || (this.changedOwnPinFor ? "visit.pin_changed" : undefined);
+    const pinFeedback = this.pinFeedback || (this.changedOwnPinFor && "visit.pin_changed");
     return html`
       ${this.#renderHeading("login.pick_operator")} ${notice}
       ${pinFeedback ? html`<p class="status pin-changed" role="status">${t(pinFeedback)}</p>` : nothing}
