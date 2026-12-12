@@ -730,10 +730,10 @@ en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Gua
 ## Pasar por la mesa {#quiet-table}
 
 Busca **Pasar por la mesa** en **Mesas** cuando lleve un rato sin actividad. Abre la mesa para
-atender a los clientes. Toca **Posponer 5 min** debajo de **Pasar por la mesa**, en la tarjeta de la
-mesa, en su menú o en la parte superior del pedido para volver más tarde. Toca **Revisada** en los
-mismos sitios cuando ya hayas visto a los clientes; el aviso no vuelve hasta que pase de nuevo todo
-el tiempo sin actividad.
+atender a los clientes. Toca **Posponer 5 min** debajo de **Pasar por la mesa**, en su fila de la
+lista de Mesas, en el menú de la mesa o en la parte superior del pedido para volver más tarde. Toca
+**Revisada** en los mismos sitios cuando ya hayas visto a los clientes; el aviso no vuelve hasta que
+pase de nuevo todo el tiempo sin actividad.
 
 Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin actividad** en la pestaña
 **Mesas** del departamento en el panel. Elige **Desactivado** para quitar el aviso y pulsa
