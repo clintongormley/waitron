@@ -37,7 +37,9 @@ import {
   enqueueBillCardSlipDrawer,
   enqueueBillPaymentDrawer,
   printerLookup,
+  type PrinterLookup,
 } from "./receipt-print.js";
+import { requireReceiptWay } from "./receipt-way.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import {
   captureWholePayment,
@@ -49,7 +51,7 @@ import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
-import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
+import { readInvoiceChoiceColumns, refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -542,6 +544,8 @@ export async function beginBillPayment(
   attendance?: AttendanceRecorder,
   basket?: CounterPayment,
   printOverride?: string,
+  /** The requesting device's printers, when the caller reads them too. */
+  printers: PrinterLookup = printerLookup(tx, cfg.origin),
 ): Promise<
   | { replay: PaymentRow }
   | { payment: PaymentRow; figures: BillFigures; reading: TrustedReading }
@@ -607,6 +611,11 @@ export async function beginBillPayment(
     operator,
     req,
   );
+  // Before the Counter's own closes below, which issue too. A payment of part of the bill is refused
+  // as well: a card pending here issues the bill's receipt from this device if it is last to finish.
+  const requireBillReceiptWay = async () =>
+    requireReceiptWay(tx, cfg, await readInvoiceChoiceColumns(tx, workingOrderId), printers);
+  if (!payable.invoiced && req.ownReceipt !== true) await requireBillReceiptWay();
   const total = figures.meal;
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
     if (
@@ -678,6 +687,11 @@ export async function beginBillPayment(
           allocation.applied,
         )
       : {};
+  if (!payable.invoiced && req.ownReceipt === true) {
+    await requireReceiptWay(tx, cfg, ownInvoice, printers);
+    // Paying the bill off issues the bill's invoice instead, sent as the bill chose.
+    if (covers) await requireBillReceiptWay();
+  }
   // A reserved card may finish on recovery, so save the language once the bill is covered.
   if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
@@ -825,6 +839,7 @@ async function takeBillPaymentWithin(
     read = () => deps.clock.now(),
   }: TakeBillPaymentOptions & { basket?: CounterPayment },
 ): Promise<BillPaymentResult | SettledBill> {
+  const printers = printerLookup(tx, cfg.origin);
   const begun = await beginBillPayment(
     tx,
     deps,
@@ -838,12 +853,12 @@ async function takeBillPaymentWithin(
     deps.attendance,
     basket,
     print,
+    printers,
   );
   if ("settled" in begun) return begun.settled;
   if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null, null);
   const { payment, reading } = begun;
   const receivedAt = new Date(payment.receivedAt!);
-  const printers = printerLookup(tx, cfg.origin);
   const outside =
     req.otherCardMachineId === undefined
       ? outsideCardDetails(req)

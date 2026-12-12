@@ -31,6 +31,7 @@ import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { Logger } from "./logger.js";
 import { optionalDocument } from "./optional-document.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
+import { requireReceiptWay } from "./receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -123,6 +124,11 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           },
           printers: async () =>
             (await readInvoicePrinterChoices(tx, cfg.origin)).filter(({ kind }) => kind === "a4"),
+        });
+        // Its credit prints beside an A4 full invoice, so only an email does without a printer here.
+        await requireReceiptWay(tx, cfg, {
+          invoiceType: "F1",
+          invoiceDelivery: delivery?.medium === "email" ? delivery : null,
         });
         const [receipt] = await tx
           .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })

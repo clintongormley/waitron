@@ -58,12 +58,9 @@ import {
   runServiceCommand,
   type FamilyBill,
 } from "./parties.js";
-import {
-  correctiveReceiptPrints,
-  deliverPartialCorrective,
-  filePartialCorrective,
-} from "./partial-corrective.js";
+import { deliverPartialCorrective, filePartialCorrective } from "./partial-corrective.js";
 import { billOwes } from "./party-close.js";
+import { correctiveReceiptPrints } from "./receipt-way.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";

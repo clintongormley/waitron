@@ -16,7 +16,7 @@ import "./errors.js";
 
 /** The invoice the person paid out by Pay for items gets, when it is not the source bill's. */
 export type ItemsInvoiceChoice =
-  | { invoiceType: "F2" }
+  | { invoiceType: "F2"; delivery?: unknown }
   | {
       invoiceType: "F1";
       recipient: NonNullable<InvoiceChoiceRequest["recipient"]>;
@@ -89,8 +89,9 @@ async function readItemsBillFacts(tx: Transaction, billId: string): Promise<Item
 }
 
 /**
- * `choice` checked before anything moves; refused as `management.request_invalid` unless the items
- * of `fromBillId` start as a full invoice ({@link itemsStartAsFullInvoice}).
+ * `choice` checked before anything moves; refused as `management.request_invalid` unless it is a
+ * receipt with a delivery or the items of `fromBillId` start as a full invoice
+ * ({@link itemsStartAsFullInvoice}).
  */
 export async function checkItemsInvoice(
   tx: Transaction,
@@ -100,8 +101,11 @@ export async function checkItemsInvoice(
   choice: ItemsInvoiceChoice,
   context: InvoiceChoiceDeliveryContext,
 ): Promise<InvoiceChoiceColumns> {
-  const facts = await readItemsBillFacts(tx, fromBillId);
-  if (!(await itemsStartAsFullInvoice(tx, facts)).has(fromBillId)) throw invalid("invoice");
+  // A receipt sent somewhere is a choice on any bill; which kind of invoice only on one of these.
+  if (choice.invoiceType === "F1" || choice.delivery === undefined) {
+    const facts = await readItemsBillFacts(tx, fromBillId);
+    if (!(await itemsStartAsFullInvoice(tx, facts)).has(fromBillId)) throw invalid("invoice");
+  }
   return itemsInvoiceColumns(tx, backend, cfg, fromBillId, choice, context);
 }
 
@@ -124,7 +128,7 @@ export function itemsInvoiceColumns(
           recipient: checkedInvoiceRecipient(backend, choice.recipient),
           delivery: choice.delivery,
         }
-      : { invoiceType: "F2", recipient: null, delivery: undefined },
+      : { invoiceType: "F2", recipient: null, delivery: choice.delivery },
     context,
   );
 }
@@ -144,8 +148,10 @@ export function parseItemsInvoice(value: unknown): ItemsInvoiceChoice | undefine
   const choice = value as Record<string, unknown>;
   if (choice.invoiceType === "F2") {
     if (choice.recipient != null) throw invalid("recipient");
-    if (choice.delivery !== undefined) throw invalid("delivery");
-    return { invoiceType: "F2" };
+    return {
+      invoiceType: "F2",
+      ...(choice.delivery === undefined ? {} : { delivery: choice.delivery }),
+    };
   }
   if (choice.invoiceType !== "F1") throw invalid("invoiceType");
   return {
@@ -157,5 +163,5 @@ export function parseItemsInvoice(value: unknown): ItemsInvoiceChoice | undefine
 
 /** The delivery `choice` asks for, if any. */
 export function itemsInvoiceDelivery(choice: ItemsInvoiceChoice | undefined): unknown {
-  return choice?.invoiceType === "F1" ? choice.delivery : undefined;
+  return choice?.delivery;
 }

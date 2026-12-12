@@ -895,25 +895,17 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     );
   });
 
-  it("files both documents but prints nothing on a till whose profile may not print receipts", async () => {
+  it("refuses receipt paper and A4 on a till whose profile may not print receipts, filing nothing", async () => {
+    const { saleId } = await receipt();
     await mayPrintReceipts(false);
     onTestFinished(() => mayPrintReceipts(true));
-    const { saleId } = await receipt();
-    const paper = await write(saleId, request({ medium: "receipt" }));
-    expect(paper.status, JSON.stringify(paper.json)).toBe(200);
-    expect(paper.json).toMatchObject({ delivery: null });
-    const onPaper = paper.json as Record<string, string>;
-    expect(jobsFor(onPaper.invoiceSaleId!, onPaper.creditSaleId!)).toEqual([]);
-
-    const office = await write(
-      (await receipt()).saleId,
-      request({ medium: "a4", pagePrinterId: officeId }),
-    );
-    expect(office.json).toMatchObject({ delivery: { medium: "a4" } });
-    const onA4 = office.json as Record<string, string>;
-    expect(jobsFor(onA4.invoiceSaleId!, onA4.creditSaleId!)).toEqual([
-      { saleId: onA4.invoiceSaleId, printerId: officeId },
-    ]);
+    const before = written();
+    for (const delivery of [{ medium: "receipt" }, { medium: "a4", pagePrinterId: officeId }])
+      expect(await write(saleId, request(delivery))).toEqual({
+        status: 409,
+        json: { code: "receipt.printer_required", params: {} },
+      });
+    expect(written()).toEqual(before);
   });
 
   it("still answers the documents it filed, with no delivery, when sending the full invoice fails, and still prints the credit", async () => {

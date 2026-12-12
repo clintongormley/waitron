@@ -539,6 +539,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This device has no receipt printer assigned and switched on to print a copy.",
     es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
   },
+  "receipt.printer_required": {
+    en: "This device cannot print receipts.",
+    es: "Este dispositivo no puede imprimir tickets.",
+    "ca-ES": "Aquest dispositiu no pot imprimir tiquets.",
+    "ca-ES-valencia": "Este dispositiu no pot imprimir tiquets.",
+    "gl-ES": "Este dispositivo non pode imprimir tíckets.",
+  },
   "receipt.printer_unavailable": {
     en: "That receipt printer is unavailable.",
     es: "Esa impresora de tickets no está disponible.",

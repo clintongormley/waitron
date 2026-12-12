@@ -28,11 +28,7 @@ import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { invoiceDeliveryMailJoin } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
-import {
-  deviceMayPrintReceipts,
-  enqueueOriginalReceipt,
-  resolveReceiptPrinter,
-} from "./receipt-print.js";
+import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -73,18 +69,6 @@ export async function filePartialCorrective(
     ...(fullInvoice && { fullInvoice: true as const }),
   });
   return { saleId: corrective.saleId, clock };
-}
-
-/** Whether a receipt's corrective prints at `cfg`'s device: its profile may print receipts and its
- * receipt printer resolves. */
-export async function correctiveReceiptPrints(
-  tx: Transaction,
-  { origin }: DeviceRequestConfig,
-): Promise<boolean> {
-  return (
-    (await deviceMayPrintReceipts(tx, origin.deviceId)) &&
-    (await resolveReceiptPrinter(tx, origin)) !== undefined
-  );
 }
 
 /**

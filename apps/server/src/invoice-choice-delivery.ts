@@ -62,8 +62,8 @@ export async function checkedInvoiceChoiceDelivery(
     return { medium: "receipt", printerId: printer.id, ...saving };
   }
   if (delivery.medium !== "email" && delivery.medium !== "a4") invalid("delivery.medium");
-  if (input.invoiceType !== "F1") invalid("delivery.medium");
   if (delivery.medium === "a4") {
+    if (input.invoiceType !== "F1") invalid("delivery.medium");
     if (typeof delivery.pagePrinterId !== "string") invalid("delivery.pagePrinterId");
     const printer = (await input.printers?.())?.find(({ id }) => id === delivery.pagePrinterId);
     if (printer?.kind !== "a4") {

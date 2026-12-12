@@ -156,7 +156,7 @@ import type { TradingContext } from "./trading-context.js";
  * PRINTING NEVER OPENS THE DRAWER (CLAUDE.md §5): a receipt is a `document` job carrying no drawer
  * command, the kick is a separate `drawer` job, and a cash or hand-keyed card payment writes its own
  * audit row.
- * NEVER-BLOCK: a broken or absent receipt printer never delays or fails a sale. Each test asserts
+ * NEVER-BLOCK: a broken or switched-off receipt printer never delays or fails a sale. Each test asserts
  * the fiscal record still lands, and the printer transports' `send` — the hardware entry points —
  * are spied to show the sale path delivers nothing.
  */
@@ -1403,18 +1403,22 @@ describe("receipt commands and cash drawer jobs after filing", () => {
     expect(await drawerOpensFor()).toHaveLength(1);
   });
 
-  it("auto but NO printer set: files the sale, enqueues nothing, opens no drawer", async () => {
+  it("refuses a cash sale on a device with no receipt printer, filing nothing and opening no drawer", async () => {
     const { cfg, each, zoneId } = await setupVenue();
-    await payFreshCounterInCash(
-      { ...deps(), admission: testTradingAdmission() },
-      cfg,
-      await counterOperator(cfg),
-      randomUUID(),
-      { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
-      "1.50",
-    );
+    await configureReceipt(cfg, { printerId: null });
 
-    expect(await fiscalRecordCount()).toBe(1); // the sale is unaffected by the absent printer
+    await expect(
+      payFreshCounterInCash(
+        { ...deps(), admission: testTradingAdmission() },
+        cfg,
+        await counterOperator(cfg),
+        randomUUID(),
+        { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
+        "1.50",
+      ),
+    ).rejects.toMatchObject({ code: "receipt.printer_required" });
+
+    expect(await fiscalRecordCount()).toBe(0);
     expect(await printJobsFor()).toEqual([]);
     expect(await drawerOpensFor()).toEqual([]);
   });
@@ -1676,7 +1680,7 @@ describe("every device whose profile allows the drawer opens its chosen drawer",
     const display = { ...cfg, origin: deviceOrigin(device!.id) };
 
     await expect(sale(display, product, "cash")).rejects.toMatchObject({
-      code: "receipt.no_printer",
+      code: "receipt.printer_required",
     });
     expect((await jobKinds()).filter((job) => job.kick)).toEqual([]);
     expect(await drawerOpensFor()).toEqual([]);
@@ -3494,7 +3498,7 @@ describe("automatic F1 receipt delivery enrollment", () => {
     ]);
   });
 
-  it("does not interpret a synthetic F2's stale email draft as a full-invoice delivery", async () => {
+  it("emails a synthetic F2 whose order chose an email, queuing no paper", async () => {
     const { cfg, saleId, orderId, ticket, personId } = await issued(true, false);
     await withTransaction(suite.db, async (tx) => {
       await tx
@@ -3511,7 +3515,9 @@ describe("automatic F1 receipt delivery enrollment", () => {
     });
     const jobs = await suite.db.select().from(printJobs);
     expect(jobs).toHaveLength(0);
-    expect(await suite.db.select().from(invoiceDeliveries)).toEqual([]);
+    expect(await suite.db.select().from(invoiceDeliveries)).toEqual([
+      expect.objectContaining({ saleId, medium: "email", status: "queued" }),
+    ]);
   });
 
   it("refuses a competing email after an explicit paper original", async () => {

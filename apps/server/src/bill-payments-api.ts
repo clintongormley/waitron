@@ -176,6 +176,8 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   const invoice = parseItemsInvoice(body.invoice);
   if (invoice !== undefined) {
     if (request.ownReceipt !== true) throw invalid("invoice");
+    // `bill_payments_invoice_choice_insert` (packages/db/triggers/core.sql) stores no such choice.
+    if (invoice.invoiceType === "F2" && invoice.delivery !== undefined) throw invalid("delivery");
     request.invoice = invoice;
   }
   const guestCount = readGuestCountChoice(body.guestCount);

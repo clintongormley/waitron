@@ -6,12 +6,16 @@ it.each([
   ["a list", [{ invoiceType: "F1" }], "invoice"],
   ["null", null, "invoice"],
   ["a receipt naming a customer", { invoiceType: "F2", recipient: { taxId: "B1" } }, "recipient"],
-  ["a receipt asking for delivery", { invoiceType: "F2", delivery: { kind: "print" } }, "delivery"],
   ["another invoice type", { invoiceType: "F3" }, "invoiceType"],
 ])("refuses %s as the invoice choice, naming the field", (_name, value, field) => {
   expect(() => parseItemsInvoice(value)).toThrow(
     expect.objectContaining({ code: "management.request_invalid", params: { field } }),
   );
+});
+
+it("reads a receipt with the delivery asked for", () => {
+  const choice = { invoiceType: "F2", delivery: { medium: "email", recipient: "a@example.com" } };
+  expect(parseItemsInvoice(choice)).toEqual(choice);
 });
 
 it("reads a receipt with no customer and nothing to deliver", () => {

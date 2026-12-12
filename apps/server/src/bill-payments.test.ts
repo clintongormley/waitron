@@ -2711,14 +2711,14 @@ describe("the invoice at full payment", () => {
     expect(saved).toMatchObject({ revision: 0, invoiceType: "F2", invoiceDelivery: null });
   });
 
-  it.each(["email", "a4"])("refuses %s delivery for a simplified bill", async (medium) => {
+  it("refuses A4 delivery for a simplified bill", async () => {
     const billId = await tabWith("Beer");
     await expect(
       setOrderInvoiceChoice(suite.db, backend, venue.cfg, billId, {
         revision: 0,
         invoiceType: "F2",
         recipient: null,
-        delivery: { medium },
+        delivery: { medium: "a4" },
       }),
     ).rejects.toMatchObject({
       code: "management.request_invalid",

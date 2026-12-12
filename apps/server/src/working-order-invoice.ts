@@ -165,12 +165,14 @@ export async function readInvoiceChoiceColumns(
   return order!;
 }
 
-/** `choice` with no customer unless it is a full invoice: a ticket files no customer
- * (`selectOrderInvoice`), and the payment row refuses an F2 that names one. */
+/** `choice` with no customer and no email unless it is a full invoice: a ticket files no customer
+ * (`selectOrderInvoice`), the email chosen is the bill's payer's, and the payment row refuses an F2
+ * holding either. */
 export function ownReceiptInvoiceColumns(choice: InvoiceChoiceRow): InvoiceChoiceRow {
   if (choice.invoiceType === "F1") return choice;
   return {
     ...choice,
+    invoiceDelivery: choice.invoiceDelivery?.medium === "email" ? null : choice.invoiceDelivery,
     recipientTaxId: null,
     recipientLegalName: null,
     recipientAddress: null,

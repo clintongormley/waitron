@@ -240,7 +240,7 @@ describe("unpaid invoice delivery", () => {
     ]);
   });
 
-  it("ignores a stale email draft on a simplified unpaid invoice", async () => {
+  it("reserves the email chosen for a simplified unpaid invoice", async () => {
     const { orderId } = await bill("email");
     await withTransaction(suite.db, (tx) =>
       tx.update(workingOrders).set({ invoiceType: "F2" }).where(eq(workingOrders.id, orderId)),
@@ -250,7 +250,9 @@ describe("unpaid invoice delivery", () => {
     expect(after.sales).toEqual([
       expect.objectContaining({ id: result.saleId, counterpartyTaxId: null, total: 300 }),
     ]);
-    expect(after.deliveries).toEqual([]);
+    expect(after.deliveries).toEqual([
+      expect.objectContaining({ saleId: result.saleId, medium: "email", designation: "original" }),
+    ]);
     expect(after.settlements).toEqual([]);
   });
 

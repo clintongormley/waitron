@@ -1365,6 +1365,11 @@ declare module "@waitron/shared" {
     /** A receipt, original or copy, asked of a device with no active receipt printer. */
     "receipt.no_printer": Record<string, never>;
     /**
+     * A payment, a deferred close or a receipt made a full invoice, asked on a device that cannot
+     * print receipts, with nothing else chosen that delivers the document (`requireReceiptWay`).
+     */
+    "receipt.printer_required": Record<string, never>;
+    /**
      * A receipt, original or copy, asked on a chosen printer that is not among this device's
      * switched-on receipt printers now.
      */

@@ -1649,6 +1649,22 @@ it("words Print the bill's not-served refusal, in both languages", () => {
   );
 });
 
+it("words a payment or full invoice refused because the device prints no receipts", () => {
+  expect(codeMessage("receipt.printer_required", "en")).toBe("This device cannot print receipts.");
+  expect(codeMessage("receipt.printer_required", "es")).toBe(
+    "Este dispositivo no puede imprimir tickets.",
+  );
+  expect(codeMessage("receipt.printer_required", "ca-ES")).toBe(
+    "Aquest dispositiu no pot imprimir tiquets.",
+  );
+  expect(codeMessage("receipt.printer_required", "ca-ES-valencia")).toBe(
+    "Este dispositiu no pot imprimir tiquets.",
+  );
+  expect(codeMessage("receipt.printer_required", "gl-ES")).toBe(
+    "Este dispositivo non pode imprimir tíckets.",
+  );
+});
+
 it("words Print the bill's other refusals, in both languages", () => {
   expect(codeMessage("meal_end.already_issued", "en")).toBe("This bill already has its receipt.");
   expect(codeMessage("meal_end.already_issued", "es")).toBe("Esta cuenta ya tiene su ticket.");

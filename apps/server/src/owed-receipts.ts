@@ -313,8 +313,8 @@ export async function printOwedTickets(
       continue;
     }
     try {
-      // Resolved once per device and pass, outside the write lock: a handheld with no printer can
-      // owe every sale of the day.
+      // Resolved once per device and pass, outside the write lock: a device whose printer was
+      // taken away can owe every sale of the day.
       if (!printing.has(deviceId)) printing.set(deviceId, await originalsPrinter(db, deviceId));
       const printer = printing.get(deviceId);
       const skip =

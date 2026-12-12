@@ -22,7 +22,7 @@ import {
   startManagementSession,
   setProfileAdmission,
 } from "@waitron/identity";
-import { createDeviceProfile } from "@waitron/layouts";
+import { createDeviceProfile, emptyPrinterLists } from "@waitron/layouts";
 import {
   createMenu,
   createProduct,
@@ -39,6 +39,7 @@ import {
   setProfileServiceScope,
   writeDepartmentReceipt,
 } from "@waitron/venue-service";
+import { createPrinter } from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { enabledModules } from "@waitron/module";
 import { venueFiscalSelection } from "@waitron/provisioning";
@@ -74,11 +75,21 @@ async function prepareSale(config: ServerConfig) {
       await importAccessRoleMembership(tx, person!.id, (await ensureBuiltInRoles(tx))["admin"]);
       await verifyPersonCredential(tx, person!.id, pin);
       const session = await startManagementSession(tx, { personId: person!.id, method: "setup" });
+      const printer = await createPrinter(tx, {
+        name,
+        transport: "cloud_poll",
+        pollId: randomUUID(),
+      });
       const profile = await createDeviceProfile(tx, {
         managementSessionId: session.token,
         name,
         formFactor: "pos",
-        capabilities: ["take-orders", "take-cash"],
+        capabilities: ["take-orders", "take-cash", "print-receipt"],
+        printerLists: {
+          ...emptyPrinterLists(),
+          receiptPrinterIds: [printer.id],
+          receiptPrinterDefaultId: printer.id,
+        },
       });
       const [staffRole] = await tx
         .insert(staffRoles)

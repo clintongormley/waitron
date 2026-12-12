@@ -57,6 +57,7 @@ import {
 import { readFamilyBills } from "./party-close.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { refreshWaitingOriginals } from "./receipt-print.js";
+import { requireReceiptWay } from "./receipt-way.js";
 import { refusePlacedPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -139,6 +140,7 @@ export async function closeBillDeferredTx(
   const issued = await refuseUndeferrableBill(tx, order);
   if (canonicalJson(await deferredCloseChoice(tx, order, issued)) !== requestedChoice(request))
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
+  if (issued === undefined) await requireReceiptWay(tx, cfg, order);
   const { held, advances } = await readHeld(tx, [billId]);
   let invoice: PricedInvoice | undefined;
   let total: Decimal;

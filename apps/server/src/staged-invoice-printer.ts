@@ -107,13 +107,21 @@ export async function invoiceFallback(
   return { chosen: used.unavailable, printer: printer!.name };
 }
 
+/** The saved choice as its invoice uses it: a simplified invoice's is only ever an email. */
+export function savedDelivery(
+  fullInvoice: boolean,
+  saved: StagedInvoiceDelivery | null,
+): StagedInvoiceDelivery | null {
+  return fullInvoice || saved?.medium === "email" ? saved : null;
+}
+
 /** Whether a sale `deviceId` issues takes its own invoice printer rather than `saved`. */
 export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): boolean {
   return saved.medium !== "email" && saved.deviceId !== deviceId;
 }
 
-/** Sale `saleId`'s staged full invoice as the sale's device issues it, an advance's being its
- * payment's; null for a simplified invoice or no saved choice. */
+/** Sale `saleId`'s saved choice ({@link savedDelivery}) as the sale's device issues it, an advance's
+ * being its payment's; null when none applies. */
 export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
@@ -129,9 +137,10 @@ export async function usedSaleInvoiceDelivery(
       .from(sales)
       .$dynamic(),
   ).where(eq(sales.id, saleId));
-  if (sale?.recipient == null || sale.delivery === null) return null;
+  const saved = savedDelivery(sale?.recipient != null, sale?.delivery ?? null);
+  if (sale === undefined || saved === null) return null;
   return {
-    used: await usedInvoiceDelivery(tx, sale.delivery, sale.deviceId),
+    used: await usedInvoiceDelivery(tx, saved, sale.deviceId),
     operatorId: sale.operatorId,
   };
 }
