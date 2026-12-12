@@ -17,11 +17,9 @@ export const catalanFindBill = {
   "find_bill.owes": "Pendent de cobrar: {amount}",
   "find_bill.left_on": "Van marxar sense pagar el {date}",
   "find_bill.left": "Van marxar sense pagar",
-  "find_bill.cash": "Efectiu",
-  "find_bill.card": "Targeta al datàfon",
-  "find_bill.card_reference": "Número d’operació del datàfon (opcional)",
-  "find_bill.confirm": "Cobra {amount}",
   "find_bill.back": "Torna als resultats",
+  "find_bill.reader_unanswered":
+    "El lector de targetes no ha respost. És possible que el pagament s’hagi fet.",
   "find_bill.reopen_counter": "el taulell",
   "find_bill.reopen_at": "Reobre a",
   "find_bill.reopen_no_tables": "No hi ha taules per triar.",
@@ -213,6 +211,8 @@ export const valencianFindBill = {
   "find_bill.search_failed": "No s’ha pogut completar la busca.",
   "find_bill.left_on": "Se’n\u00a0van anar sense pagar el {date}",
   "find_bill.left": "Se’n\u00a0van anar sense pagar",
+  "find_bill.reader_unanswered":
+    "El lector de targetes no ha respost. És possible que el pagament s’haja fet.",
   "find_bill.reopen_at": "Reobri a",
   "find_bill.reopen_no_tables": "No hi ha taules per a triar.",
   "find_page.business-day": "Esta jornada",
