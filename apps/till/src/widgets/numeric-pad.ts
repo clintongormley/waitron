@@ -123,7 +123,10 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
 
       [data-key="clear"]::part(button) {
         padding-inline: var(--wt-space-1);
-        font-size: var(--wt-till-keypad-font-size, var(--wt-font-size-sm));
+        font-size: var(
+          --wt-till-keypad-clear-font-size,
+          var(--wt-till-keypad-font-size, var(--wt-font-size-sm))
+        );
         white-space: nowrap;
       }
 

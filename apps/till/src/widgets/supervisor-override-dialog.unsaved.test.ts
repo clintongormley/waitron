@@ -4,6 +4,7 @@ import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { chooseApprover } from "./approval-step.test-helpers.js";
 import "./supervisor-override-dialog.js";
 import type {
   OverrideConfirmDetail,
@@ -40,8 +41,7 @@ function pad(form: TillSupervisorOverrideDialog) {
   return form.shadowRoot!.querySelector("till-numeric-pad")!;
 }
 async function pick(form: TillSupervisorOverrideDialog) {
-  button(form, "[data-person]").click();
-  await form.updateComplete;
+  await chooseApprover(form, "manager-1");
   await pad(form).updateComplete;
 }
 async function key(form: TillSupervisorOverrideDialog, value: string) {
@@ -56,8 +56,14 @@ async function question(app: ProofLeaveApp) {
   await q.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return q;
 }
-async function answer(app: ProofLeaveApp, decision: "keep" | "discard") {
+/** The question, once it opens: the window's Escape asks a moment after it is pressed. */
+async function asked(app: ProofLeaveApp) {
   const q = await question(app);
+  await expect.poll(() => q.open).toBe(true);
+  return q;
+}
+async function answer(app: ProofLeaveApp, decision: "keep" | "discard") {
+  const q = await asked(app);
   q.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
   await expect.poll(() => q.open).toBe(false);
 }
@@ -67,45 +73,59 @@ function unload() {
   return event.defaultPrevented;
 }
 
-for (const action of ["Back", "Escape"] as const) {
-  it(`PIN ${action} keeps unsubmitted digits, then discards only the proof once`, async () => {
+it("PIN Escape keeps unsubmitted digits, then discards only the proof once", async () => {
+  const { app, form } = await mount();
+  await pick(form);
+  await key(form, "0");
+  await key(form, "1");
+  await userEvent.keyboard("{Escape}");
+  await asked(app);
+  expect(pad(form).value).toBe("01");
+  expect(app.cancelled).toBe(0);
+  expect(app.submitted).toEqual([]);
+  await answer(app, "keep");
+  expect(pad(form).value).toBe("01");
+  expect(unload()).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await answer(app, "discard");
+  await expect.poll(() => app.cancelled).toBe(1);
+  expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+  expect(pad(form).value).toBe("");
+  expect(unload()).toBe(false);
+  expect(app.submitted).toEqual([]);
+});
+it("the window's Cancel discards typed digits without asking, and sends one override-cancel", async () => {
+  const { app, form } = await mount();
+  await pick(form);
+  await key(form, "0");
+  expect(unload()).toBe(true);
+  button(form, ".cancel").click();
+  await expect.poll(() => app.cancelled).toBe(1);
+  expect((await question(app)).open).toBe(false);
+  expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+  expect(pad(form).value).toBe("");
+  expect(unload()).toBe(false);
+  expect(app.submitted).toEqual([]);
+});
+it.each(["Cancel", "Escape"])(
+  "%s after choosing an approver without typing asks nothing",
+  async (action) => {
     const { app, form } = await mount();
     await pick(form);
-    await key(form, "0");
-    await key(form, "1");
-    if (action === "Back") button(form, ".back").click();
-    else await userEvent.keyboard("{Escape}");
-    expect((await question(app)).open).toBe(true);
-    expect(pad(form).value).toBe("01");
-    expect(app.cancelled).toBe(0);
-    expect(app.submitted).toEqual([]);
-    await answer(app, "keep");
-    expect(pad(form).value).toBe("01");
-    expect(unload()).toBe(true);
-    if (action === "Back") button(form, ".back").click();
-    else await userEvent.keyboard("{Escape}");
-    await answer(app, "discard");
-    if (action === "Back") {
-      await expect.poll(() => form.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
-      expect(app.cancelled).toBe(0);
-      await pick(form);
-      expect(pad(form).value).toBe("");
-    } else {
-      await expect.poll(() => app.cancelled).toBe(1);
-      expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
-    }
     expect(unload()).toBe(false);
-    expect(app.submitted).toEqual([]);
-  });
-}
+    if (action === "Cancel") button(form, ".cancel").click();
+    else {
+      await expect.poll(() => form.shadowRoot!.activeElement).toBe(pad(form));
+      await userEvent.keyboard("{Escape}");
+    }
+    await expect.poll(() => app.cancelled).toBe(1);
+    expect((await question(app)).open).toBe(false);
+  },
+);
 it("selecting an authorizer without typing is exempt, and deleting all digits reverts", async () => {
   const { app, form } = await mount();
   await pick(form);
   expect(unload()).toBe(false);
-  button(form, ".back").click();
-  await expect.poll(() => form.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
-  expect((await question(app)).open).toBe(false);
-  await pick(form);
   await key(form, "0");
   expect(unload()).toBe(true);
   await key(form, "backspace");
@@ -129,8 +149,8 @@ it("Authorise sends exact leading-zero proof once and clears the warning without
   form.error = { code: "pin.invalid", personId: "manager-1" };
   await form.updateComplete;
   await key(form, "2");
-  button(form, ".back").click();
-  expect((await question(app)).open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await asked(app);
   await answer(app, "keep");
   expect(pad(form).value).toBe("2");
   expect(app.submitted).toEqual([{ personId: "manager-1", pin: "01" }]);
@@ -139,24 +159,23 @@ it("a refusal or roster refresh cannot clear unsubmitted digits or a pending que
   const { app, form } = await mount();
   await pick(form);
   await key(form, "3");
-  button(form, ".back").click();
-  expect((await question(app)).open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await asked(app);
   form.error = { code: "pin.throttled", personId: "manager-1" };
   form.authorizers = [{ personId: "manager-1", displayName: "Ana refreshed" }];
   await form.updateComplete;
-  expect((await question(app)).open).toBe(true);
+  await asked(app);
   await answer(app, "keep");
   expect(pad(form).value).toBe("3");
   expect(unload()).toBe(true);
   expect(app.submitted).toEqual([]);
 });
-it("Authorise invalidates an outstanding Back answer before clearing the proof", async () => {
+it("Authorise invalidates an outstanding Escape answer before clearing the proof", async () => {
   const { app, form } = await mount();
   await pick(form);
   await key(form, "4");
-  button(form, ".back").click();
-  const q = await question(app);
-  expect(q.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const q = await asked(app);
   const staleDiscard = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
   button(form, ".authorize").click();
   await form.updateComplete;
@@ -174,10 +193,10 @@ it("disconnect clears sensitive digits and unregisters proof; departed controls 
   await key(form, "5");
   expect(unload()).toBe(true);
   const oldAuthorize = button(form, ".authorize");
-  const oldBack = button(form, ".back");
+  const oldCancel = button(form, ".cancel");
   form.remove();
   oldAuthorize.click();
-  oldBack.click();
+  oldCancel.click();
   expect(app.submitted).toEqual([]);
   expect(app.cancelled).toBe(0);
   expect(unload()).toBe(false);
@@ -191,9 +210,8 @@ it("forced reset makes an old discard inert while the owner is removed", async (
   const { app, form } = await mount();
   await pick(form);
   await key(form, "7");
-  button(form, ".back").click();
-  const q = await question(app);
-  expect(q.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const q = await asked(app);
   const oldDiscard = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
   app.leave.forceReset();
   form.remove();
@@ -203,7 +221,7 @@ it("forced reset makes an old discard inert while the owner is removed", async (
   expect(app.cancelled).toBe(0);
   expect(unload()).toBe(false);
 });
-it("the clean picker Cancel reports once without asking or submitting", async () => {
+it("Cancel before choosing an approver reports once without asking or submitting", async () => {
   const { app, form } = await mount();
   button(form, ".cancel").click();
   await expect.poll(() => app.cancelled).toBe(1);
@@ -220,8 +238,7 @@ it("Keep restores keypad focus, and repeated Escape cannot cancel or submit the 
   await userEvent.click(page.elementLocator(digit));
   await form.updateComplete;
   await userEvent.keyboard("{Escape}");
-  const q = await question(app);
-  expect(q.open).toBe(true);
+  const q = await asked(app);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => q.open).toBe(false);
   expect(pad(form).value).toBe("8");
@@ -231,13 +248,12 @@ it("Keep restores keypad focus, and repeated Escape cannot cancel or submit the 
   expect(app.cancelled).toBe(0);
   expect(app.submitted).toEqual([]);
 });
-it("disconnect aborts Back; reconnect starts with an empty proof and old answers stay inert", async () => {
+it("disconnect aborts Escape; reconnect starts with an empty proof and old answers stay inert", async () => {
   const { app, form } = await mount();
   await pick(form);
   await key(form, "9");
-  button(form, ".back").click();
-  const q = await question(app);
-  expect(q.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const q = await asked(app);
   const oldDiscard = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
   form.remove();
   await expect.poll(() => q.open).toBe(false);
@@ -287,7 +303,7 @@ it("discarding proof leaves its independent action draft dirty", async () => {
   await pick(form);
   await key(form, "1");
   await userEvent.keyboard("{Escape}");
-  expect((await question(app)).open).toBe(true);
+  await asked(app);
   await answer(app, "discard");
   await expect.poll(() => app.cancelled).toBe(1);
   expect(note).toBe("edited");

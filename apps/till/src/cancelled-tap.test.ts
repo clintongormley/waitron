@@ -8,7 +8,8 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { TillNumericPad } from "./widgets/numeric-pad.js";
-import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
+import { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import {
   cleanupWidgets,
   declareTouchScreen,
@@ -18,7 +19,6 @@ import {
 import "./screens/till-lock-screen.js";
 import "./widgets/menu-browser.js";
 import "./widgets/numeric-pad.js";
-import "./widgets/supervisor-override-dialog.js";
 
 /** A press as the owner's phone sent it (`~/waitron-campaign/receipts/a1983/owner-taplog-20261211-*.txt`): Chrome
  * cancels the pointer `cancelMs` after it lands, then the finger lifts `endMs` later, `move` from
@@ -138,11 +138,14 @@ const innerButton = (host: Element) => host.shadowRoot!.querySelector("button")!
 
 const ana = { personId: "ana", displayName: "Ana" };
 
-/** Chooses Ana on `el`'s person list and returns its PIN pad, with the click count back at 0. */
+/** Chooses Ana on `el` and returns its PIN pad, with the click count back at 0. */
 async function choosePerson(el: TillLockScreen | TillSupervisorOverrideDialog) {
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-person=ana]")).not.toBeNull();
-  el.shadowRoot!.querySelector<HTMLElement>("[data-person=ana]")!.click();
-  await el.updateComplete;
+  if (el instanceof TillSupervisorOverrideDialog) await chooseApprover(el, "ana");
+  else {
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-person=ana]")).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-person=ana]")!.click();
+    await el.updateComplete;
+  }
   clicks = 0;
   const pad = el.shadowRoot!.querySelector<TillNumericPad>("till-numeric-pad")!;
   const key = (digit: string) => pad.shadowRoot!.querySelector(`[data-key="${digit}"]`)!;

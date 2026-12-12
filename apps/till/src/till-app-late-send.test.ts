@@ -1,6 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -37,6 +36,7 @@ import {
   tableOrder as allergyOrder,
 } from "../test/allergy-app-fixture.js";
 import { burger, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
 interface Menu {
   id: string;
@@ -1075,14 +1075,17 @@ const MANAGER_NEEDED = {
 const WRONG_PIN = { code: "pin.invalid", status: 401 };
 const MARTA = { personId: "p-marta", displayName: "Marta" };
 const approval = (el: TillApp) => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
-const approvalText = (el: TillApp, selector: string) =>
-  approval(el)!.shadowRoot!.querySelector(selector)?.textContent?.trim();
+/** What Who approves shows: its placeholder while nobody is chosen, else the name. */
+const approverShown = (el: TillApp) =>
+  approval(el)!
+    .shadowRoot!.querySelector("wt-combobox")!
+    .shadowRoot!.querySelector(".trigger")!
+    .textContent!.trim();
 
-/** Picks Marta when the dialog still asks who approves, then types `digits` on the keypad. */
+/** Chooses Marta, then types `digits` on the keypad. */
 async function typePin(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
-  override.shadowRoot!.querySelector<HTMLElement>(`[data-person="${MARTA.personId}"]`)?.click();
-  await override.updateComplete;
+  await chooseApprover(override, MARTA.personId);
   for (const digit of digits) {
     override
       .shadowRoot!.querySelector("till-numeric-pad")!
@@ -1117,7 +1120,7 @@ describe("a manager's PIN", () => {
     const el = await managerAsked();
 
     expect(api.serviceDayAuthorizers).toHaveBeenCalledTimes(1);
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     expect(windowOf(el)).toBeNull();
     await authorize(el, "0123");
 
@@ -1159,11 +1162,7 @@ describe("a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe("Wrong PIN.");
+    expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
@@ -1280,11 +1279,7 @@ describe("a manager's PIN", () => {
     const el = await managerAsked({ code: "pin.throttled", status: 429 });
     await authorize(el, "0123");
 
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe(t("override.pin_throttled"));
+    expect(shownRefusal(approval(el)!)).toBe(t("override.pin_throttled"));
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     expect(submissions()).toHaveLength(2);
   });
@@ -1294,11 +1289,7 @@ describe("a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe(codeMessage("authorization.not_permitted"));
+    expect(shownRefusal(approval(el)!)).toBe(codeMessage("authorization.not_permitted"));
     expect(api.serviceDayAuthorizers).toHaveBeenCalledTimes(1);
     expect(submissions()).toHaveLength(2);
   });
@@ -1360,7 +1351,7 @@ describe("a manager's PIN", () => {
     await act(el, "send-all");
     await choose(el, "data-late-agreed");
     expect(approval(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     expect(submissions()).toHaveLength(3);
   });
 });
@@ -1393,13 +1384,7 @@ describe("an allergy party's send that needs a manager's PIN", () => {
     expect(submitDraft.mock.calls[1]![2].lateSend).toEqual({ menuIds: ["lunch"] });
     await authorize(el, "0123");
 
-    await vi.waitFor(async () =>
-      expect(
-        (
-          await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-        )?.textContent?.trim(),
-      ).toBe("Wrong PIN."),
-    );
+    await vi.waitFor(async () => expect(shownRefusal(approval(el)!)).toBe("Wrong PIN."));
     expect(allergyDialog(el)).toBeNull();
     expect(submitDraft.mock.calls[2]![2].lateSend).toEqual({
       menuIds: ["lunch"],
@@ -1461,13 +1446,7 @@ describe("an allergy party's PIN rerun", () => {
 
     await authorize(el, "0123");
 
-    await vi.waitFor(async () =>
-      expect(
-        (
-          await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-        )?.textContent?.trim(),
-      ).toBe("Wrong PIN."),
-    );
+    await vi.waitFor(async () => expect(shownRefusal(approval(el)!)).toBe("Wrong PIN."));
     expect(allergyDialog(el)).toBeNull();
     expect(submitDraft).toHaveBeenCalledTimes(4);
     const packets = submitDraft.mock.calls.map((call) => call[2]);
@@ -2422,11 +2401,7 @@ describe("counter pay of a partly paid order", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe("Wrong PIN.");
+    expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
     expect(billPayDialog(el)).toBeNull();
     await authorize(el, "4567");
 
@@ -2456,7 +2431,7 @@ describe("counter pay with a manager's PIN", () => {
     await flush(el, 6);
     await choose(el, "data-late-agreed");
 
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "0123");
 
@@ -2484,11 +2459,7 @@ describe("counter pay with a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe("Wrong PIN.");
+    expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
@@ -2548,11 +2519,7 @@ describe("counter pay with a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe(codeMessage("authorization.not_permitted"));
+    expect(shownRefusal(approval(el)!)).toBe(codeMessage("authorization.not_permitted"));
     expect(recordSale).toHaveBeenCalledTimes(2);
   });
 
@@ -2570,7 +2537,7 @@ describe("counter pay with a manager's PIN", () => {
     await flush(el, 6);
     await choose(el, "data-late-agreed");
 
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     await authorize(el, "0123");
 
     expect(pay.mock.calls.map(([request]) => request.lateSend)).toEqual([
@@ -2597,11 +2564,7 @@ describe("counter pay with a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe("Wrong PIN.");
+    expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
     await authorize(el, "4567");
 
     expect(pay.mock.calls.map(([request]) => request.lateSend)).toEqual([
@@ -2838,7 +2801,7 @@ describe("counter place and park", () => {
     await place(el);
     await confirmLateSheet(el);
 
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     await authorize(el, "0123");
 
     expect(parkedLateSends()).toEqual([
@@ -2916,7 +2879,7 @@ describe("counter place and park", () => {
     await place(el);
     await choose(el, "data-late-agreed");
 
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     await authorize(el, "0123");
 
     expect(placedLateSends()).toEqual([
@@ -3021,7 +2984,7 @@ describe("counter place and park", () => {
     await park(el);
     await choose(el, "data-late-agreed");
 
-    expect(approvalText(el, ".prompt")).toBe("Choose who approves");
+    expect(approverShown(el)).toBe("Choose who approves");
     await authorize(el, "0123");
 
     expect(parkedLateSends()).toEqual([
@@ -3046,11 +3009,7 @@ describe("counter place and park", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(
-      (
-        await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
-      )?.textContent?.trim(),
-    ).toBe("Wrong PIN.");
+    expect(shownRefusal(approval(el)!)).toBe("Wrong PIN.");
     expect(parkOrder).toHaveBeenCalledTimes(2);
   });
 });
