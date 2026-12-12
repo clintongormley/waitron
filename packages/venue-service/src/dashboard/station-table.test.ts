@@ -199,9 +199,9 @@ it("reads each station's printers and screens in Printed on and Shown on, beside
     "Epson, Star",
   );
   expect(row.querySelector('[data-test="screens-bar"] [data-test="screen-device"]')).not.toBeNull();
-  expect(
-    row.querySelectorAll("td")[0]!.querySelector('[part="station-status"]')!.textContent?.trim(),
-  ).toBe("Closed for today → Grill");
+  const note = row.querySelectorAll("td")[0]!.querySelector('[part="station-status"]')!;
+  expect(note.textContent?.trim()).toBe("Closed for today → Grill");
+  expect(getComputedStyle(note).marginBlockStart).toBe("0px");
 });
 it("names the read-out columns in Spanish", async () => {
   setLocale("es");

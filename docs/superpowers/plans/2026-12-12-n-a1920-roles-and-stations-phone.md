@@ -1,8 +1,8 @@
 # A1920 cut 6 · Staff roles, Access roles and Prep stations on a phone
 
-Cleared by the watcher on 12 Dec 2026 at 02:14 with three changes, all included here: details on one line joined by ` · `, screen links separated by commas, and fewer repeated checks.
+Cleared by the watcher on 12 Dec 2026 at 02:14 with three changes, all included here: details on one line joined by ` · `, screen links separated by commas, and fewer repeated checks. At 05:01 the same day, after lane P's read of the pictures, the watcher had the Prep stations note moved below the details, where Printers draws it.
 
-**Outcome:** on a phone, a manager reads each staff role, access role and prep station as one row, with no sideways scrolling, and opens it from its row or its ⋮ menu. The rows appear wherever the table is 48 rem (768 px) wide or less; where the table is wider than 768 px it is unchanged. Before this, Staff roles and Access roles scrolled sideways at 390 px; Prep stations did not, but squeezed its columns to fit.
+**Outcome:** on a phone, a manager reads each staff role, access role and prep station as one row, with no sideways scrolling, and opens it from its row or its ⋮ menu. The rows appear wherever the table is 48 rem wide or less (768 px at the browser's normal text size); where the table is wider it is unchanged. Before this, Staff roles and Access roles scrolled sideways at 390 px; Prep stations did not, but squeezed its columns to fit.
 
 Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows.md` (main). These three come first because they are flat lists with no drag, no inputs and no open pull request on their files.
 
