@@ -83,6 +83,43 @@ export class HoursDayDialog extends LitElement {
         border-block-start: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
       }
+      :host(:not([dashboard])) .time-row {
+        grid-template-columns:
+          calc(4 * var(--wt-space-5) + var(--wt-space-3) + var(--wt-space-1) / 2)
+          minmax(0, 1fr);
+        padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2)
+          calc(var(--wt-space-4) + var(--wt-space-1));
+        line-height: 1.45;
+      }
+      :host(:not([dashboard])) .time-row:last-child {
+        border-block-end: 1px solid var(--wt-color-border);
+      }
+      :host(:not([dashboard])) dt {
+        color: var(--wt-color-text-muted);
+      }
+      :host(:not([dashboard])) .time-row time {
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+      :host(:not([dashboard])) .time-row small {
+        margin-block-start: calc(var(--wt-space-1) / 2);
+      }
+      @media (width > 40rem) {
+        :host(:not([dashboard])) wt-amount-block {
+          margin-inline: 0;
+        }
+        :host(:not([dashboard])) .times:has(> .time-row) {
+          ${cardFrameStyles}
+          padding: 0;
+          border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
+          overflow: clip;
+        }
+        :host(:not([dashboard])) .time-row:first-child {
+          border-block-start: 0;
+        }
+        :host(:not([dashboard])) .time-row:last-child {
+          border-block-end: 0;
+        }
+      }
       dt,
       wt-amount-block time {
         font-weight: inherit;

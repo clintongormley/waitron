@@ -498,3 +498,114 @@ it("draws a request with no row of its own at the size of a row's note", async (
   expect(note.textContent).toContain("Not on the rota");
   expect(getComputedStyle(note).fontSize).toBe("14px");
 });
+
+function twoRows() {
+  const view = hoursDay();
+  const out = view.record.entries[0]!;
+  const clockIn = {
+    ...out,
+    entry: { ...out.entry, entryId: "clock-in", entryKind: "in" as const },
+    author: { kind: "worker" as const, personId: out.entry.personId },
+  };
+  clockIn.entry.eventAt = "2026-10-13T20:00:00.000Z";
+  view.record.entries = [clockIn, out];
+  return view;
+}
+function rowLook(el: HoursDayDialog) {
+  const root = el.shadowRoot!;
+  const rows = [...root.querySelectorAll<HTMLElement>("[data-effective]")];
+  const row = getComputedStyle(rows[0]!);
+  const note = getComputedStyle(rows[1]!.querySelector("small")!);
+  return {
+    time: getComputedStyle(rows[0]!.querySelector("time")!).fontSize,
+    timeWeight: getComputedStyle(rows[0]!.querySelector("time")!).fontWeight,
+    labelSize: getComputedStyle(rows[0]!.querySelector("dt")!).fontSize,
+    labelMuted:
+      getComputedStyle(rows[0]!.querySelector("dt")!).color === note.color &&
+      note.color !== getComputedStyle(rows[0]!.querySelector("dd")!).color,
+    padding: [row.paddingTop, row.paddingRight, row.paddingBottom, row.paddingLeft],
+    labelColumn: row.gridTemplateColumns.split(" ")[0],
+    noteSize: note.fontSize,
+    noteGap: note.marginTop,
+    lastLine: getComputedStyle(rows.at(-1)!).borderBottomWidth,
+  };
+}
+async function at<T>(width: number, height: number, run: () => Promise<T>): Promise<T> {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(width, height);
+  try {
+    return await run();
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+}
+
+it("draws the till's rows as h3: 16 px times, grey labels, 14 × 20 rows and a line under the last", async () => {
+  const { el } = await mount({ view: twoRows() });
+  expect(rowLook(el)).toEqual({
+    time: "16px",
+    timeWeight: "600",
+    labelSize: "14px",
+    labelMuted: true,
+    padding: ["14px", "20px", "14px", "20px"],
+    labelColumn: "110px",
+    noteSize: "14px",
+    noteGap: "2px",
+    lastLine: "1px",
+  });
+  const times = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
+  expect([times.borderTopWidth, times.borderLeftWidth, times.borderTopLeftRadius]).toEqual([
+    "0px",
+    "0px",
+    "0px",
+  ]);
+  const panel = el.shadowRoot!.querySelector("wt-amount-block")!.getBoundingClientRect();
+  expect([panel.left, panel.width]).toEqual([16, window.innerWidth - 32]);
+});
+
+it("draws the till's day at 1024 as one rounded group as wide as the Worked panel", async () => {
+  await at(1024, 768, async () => {
+    const { el } = await mount({ view: twoRows() });
+    const root = el.shadowRoot!;
+    const panel = root.querySelector("wt-amount-block")!.getBoundingClientRect();
+    const group = root.querySelector("dl")!;
+    const box = group.getBoundingClientRect();
+    expect([panel.left, panel.width]).toEqual([224, 576]);
+    expect([box.left, box.width]).toEqual([224, 576]);
+    const style = getComputedStyle(group);
+    expect([
+      style.borderTopWidth,
+      style.borderRightWidth,
+      style.borderBottomWidth,
+      style.borderLeftWidth,
+    ]).toEqual(["1px", "1px", "1px", "1px"]);
+    expect(style.borderTopLeftRadius).toBe("12px");
+    const rows = [...root.querySelectorAll("[data-effective]")].map((row) => getComputedStyle(row));
+    expect(rows.map((row) => [row.borderTopWidth, row.borderBottomWidth])).toEqual([
+      ["0px", "0px"],
+      ["1px", "0px"],
+    ]);
+    expect(rowLook(el).padding).toEqual(["14px", "20px", "14px", "20px"]);
+  });
+});
+
+it("keeps the dashboard's day rows as they were, at every width", async () => {
+  for (const width of [414, 1024])
+    await at(width, 768, async () => {
+      const { el } = await mount({ dashboard: true, view: twoRows() });
+      expect(rowLook(el)).toEqual({
+        time: "14px",
+        timeWeight: "600",
+        labelSize: "14px",
+        labelMuted: false,
+        padding: ["12px", "16px", "12px", "16px"],
+        labelColumn: "96px",
+        noteSize: "14px",
+        noteGap: "0px",
+        lastLine: "0px",
+      });
+      const style = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
+      expect(style.borderTopLeftRadius).toBe(style.getPropertyValue("--wt-radius-lg").trim());
+      cleanup();
+    });
+});
