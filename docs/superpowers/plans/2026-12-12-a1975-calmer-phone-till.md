@@ -209,6 +209,7 @@ content at `z-index: 999`; halfway, focus was already back on its button and a t
   - `packages/ui/src/modal-layer.ts:93`: without it the keypad ignores keys while a sheet leaves
     (`apps/till/src/state/pad-keys.ts:98`);
   - `apps/till/src/screens/order-columns.ts:51`, or a menu on its way out opens again when the screen turns.
+    (No longer: since #5794 the bill menu stays in the fixed title, so nothing there opens it again.)
 
   `apps/till/src/state/keyboard-inset.ts:71` needs no change: it looks around the field being typed in, and a
   leaving sheet holds no focus.
@@ -286,7 +287,7 @@ tests first there and in the two components' files, motion on:
 6. A step opened while its menu is leaving takes the menu's place, as from an open one. `carryVeilOn`
    (`menu-sheet-veil.ts`) copies the running fade whichever way it goes; from a leaving menu the step's veil must
    fade in from that strength.
-7. `surfaceOutside` and `openSurfaces` leave out a leaving sheet; `order-columns` does not reopen a leaving menu.
+7. `surfaceOutside` and `openSurfaces` leave out a leaving sheet.
 8. ☰'s layer ends at the bar's top edge while the sheet is halfway.
 
 Pitfalls. Wait for the sheet's own slide, never for every animation inside it. For the second case, close the

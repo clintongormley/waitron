@@ -1,5 +1,5 @@
 import { LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
-import { openWindows, type WtRowActions } from "@waitron/ui";
+import type { WtRowActions } from "@waitron/ui";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { MediaQueryController } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
@@ -47,8 +47,8 @@ export class ShortWindow implements ReactiveController {
   }
 }
 
-/** Not asked of its popover, which stays open while the menu slides away. */
-const menuOpen = (menu: Element): boolean => openWindows().includes(menu);
+const menuOpen = (menu: Element): boolean =>
+  menu.shadowRoot?.querySelector("[popover]")?.matches(":popover-open") ?? false;
 
 type ColumnsHost = ReactiveControllerHost & HTMLElement & { renderRoot: ParentNode; wide: boolean };
 
