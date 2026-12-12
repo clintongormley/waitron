@@ -1775,7 +1775,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           buttonInFooter: shown?.closest("wt-form-actions")?.assignedSlot?.name === "footer",
           buttonTop: button?.top ?? null,
           buttonBottom: button?.bottom ?? null,
-          footerMessages: dialog.shadowRoot!.querySelectorAll(".footer > .form-message").length,
+          footerMessages: dialog.shadowRoot!.querySelectorAll("[data-foot-message]").length,
           background,
         }),
       );
