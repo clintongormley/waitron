@@ -339,6 +339,32 @@ it("connects again with a new key and no Cloud venue only once the installation 
     await f.close();
   }
 });
+it("lets a code-paired Demo box connect again", async () => {
+  const f = await fixture();
+  try {
+    const { options } = await revokedConnection(f);
+    const codePairedDemo = createCloudConnection({
+      ...options,
+      signIn: {
+        callback: "https://box.waitron.test/cloud/pairing/callback",
+        demo: true,
+        readProfile: async () => [
+          "ES",
+          "Sun",
+          ["First", "", "28001", "Madrid", "Madrid"],
+          "",
+          "Sun SL",
+        ],
+      },
+    });
+    expect((await codePairedDemo.start(false, async () => {})).state).toBe("awaiting_cloud");
+    expect(await options.readVenueId()).toBeNull();
+    expect(f.requests.at(-1)?.[2]).toBe("start");
+  } finally {
+    await f.close();
+  }
+});
+
 it("keeps a revoked installation when Start or Start again is pressed without Connect again", async () => {
   const f = await fixture();
   try {

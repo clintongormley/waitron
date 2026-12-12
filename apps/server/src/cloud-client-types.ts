@@ -71,6 +71,7 @@ export interface SavedCloudState extends CloudInstallationCredentials {
   emergencyHints?: SavedEmergencyHints;
   version: 2;
   signedIn?: true;
+  demo?: true;
   venueId: string;
   requestId: string;
   code: string;

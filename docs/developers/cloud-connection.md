@@ -66,11 +66,18 @@ never extends your management login. Choose **Refresh status** to check immediat
 
 A Cloud outage keeps the last known configuration and shows that status is unavailable.
 Pending requests are saved before sending, so a restart can recover a renewal or stop
-request whose response was lost. A revoked installation, whether stopped here or removed in
-Cloud, gets a new identity only when someone chooses **Connect again** on the primary. That
+request whose response was lost. Outside a Cloud Demo, a revoked installation gets a new identity
+only when someone chooses **Connect again** on the primary. That
 rechecks the person's permission, the primary role and the sign-in confirmation, sets aside a
 completed reconnection record, forgets the venue's Cloud venue id, and pairs with a new key and a
 start request naming no venue, so Cloud adds the box as a new venue.
+
+When a Cloud Demo has received its expiry date, Cloud Services shows **Cloud demo expired** at
+that time, even if the box starts offline. The next installation refresh retires the connection
+without sending a renewal. You can still use the local Demo. A retired Cloud Demo has no
+**Connect again** action. The box checks the date against its own clock. A clock set ahead can
+retire the connection early. Correcting the clock leaves it retired. A box that never received
+the date can still show Cloud as unavailable.
 
 Choose **Stop Cloud access**, read the consequences, then confirm. You need a live
 local manager session. You can stop access even after this node loses its primary

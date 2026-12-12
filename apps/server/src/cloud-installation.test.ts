@@ -24,6 +24,72 @@ it("persists renewal intent, resumes a lost response after restart, and keeps cr
     await f.close();
   }
 });
+it("keeps the Demo deadline when a later installation reply omits it", async () => {
+  const f = await installationFixture();
+  const deadline = new Date(Date.now() + 86_400_000).toISOString();
+  const path = join(f.stateDir, "cloud/connection.json");
+  try {
+    f.patch({ demoExpiresAt: deadline });
+    expect((await f.client.refresh()).installation?.state).toBe("active");
+    f.patch({});
+    await createCloudConnection(f.options).refresh();
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.lifecycle.view.demoExpiresAt).toBe(deadline);
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
+  ["test", "2099-01-01T10:00:00+01:00"],
+  ["test", "2099-02-31T09:00:00.000Z"],
+  ["production", "2099-01-01T09:00:00.000Z"],
+] as const)(
+  "refuses a %s installation's invalid Demo deadline %s",
+  async (environment, deadline) => {
+    const f = await installationFixture(undefined, { environment });
+    try {
+      f.patch({ demoExpiresAt: deadline });
+      await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("shows Demo expiry after restart and retires a pending renewal at the deadline", async () => {
+  const f = await installationFixture();
+  const path = join(f.stateDir, "cloud/connection.json");
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await f.client.refresh();
+    clock.mockReturnValue(now + 55 * 60_000);
+    f.lose();
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.lifecycle.pending.action).toBe("renew");
+    saved.lifecycle.view.demoExpiresAt = new Date(now + 60 * 60_000).toISOString();
+    await writeFile(path, JSON.stringify(saved));
+    clock.mockReturnValue(now + 60 * 60_000);
+    const restarted = createCloudConnection(f.options);
+    const requests = f.requests.length;
+    expect((await restarted.status()).installation).toMatchObject({
+      state: "revoked",
+      demoExpired: true,
+    });
+    expect((await restarted.refresh()).installation?.state).toBe("revoked");
+    expect(f.requests).toHaveLength(requests);
+    const retired = JSON.parse(await readFile(path, "utf8"));
+    expect(retired.lifecycle.revoked).toBe(true);
+    expect(retired.lifecycle.pending).toBeUndefined();
+    expect(retired.lifecycle.lease).toBeUndefined();
+  } finally {
+    clock.mockRestore();
+    await f.close();
+  }
+});
+
 it("signs {} as the body of renew and revoke, and the version-2 body of configuration", async () => {
   const f = await installationFixture();
   try {
