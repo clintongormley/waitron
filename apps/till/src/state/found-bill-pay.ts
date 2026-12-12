@@ -9,6 +9,7 @@ import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
 import { paymentNotRecorded } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import type { DeferredOffer } from "./deferred-close.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import { settlementForTicket } from "./paid-settlement.js";
 import {
@@ -27,6 +28,7 @@ import {
   unknownAfterRefusalBeforeRoute,
 } from "./sale-refusals.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
+import { withinLimit } from "./write-answer.js";
 
 export type FoundBillError =
   | StringKey
@@ -100,7 +102,8 @@ export interface FoundBillPayHost {
   reader(readerId: string | undefined): { name: string | undefined; printsSlip: boolean };
   offerSlip(billId: string, slipPaymentId: string | undefined): void;
   readerNotHeld(billId: string): Promise<void>;
-  reopen(billId: string): void;
+  /** Opens the bill as its row in the list does, read again. */
+  reopen(billId: string): Promise<void>;
 }
 
 /**
@@ -123,7 +126,7 @@ export class FoundBillPay {
       reread: async ({ status, outstanding }) => {
         if (status !== "settled" && outstanding === stillOwed) return true;
         host.paidLate(billId);
-        if (status !== "settled") host.reopen(billId);
+        if (status !== "settled") void host.reopen(billId);
         return true;
       },
       redraw: () => host.showRefusal(payId, null),
@@ -257,10 +260,18 @@ export class FoundBillPay {
     if (ended?.end === "reader_lost") await host.readerNotHeld(workingOrderId);
     if (ended?.end === "partial") host.offerSlip(workingOrderId, ended.slipPaymentId);
     if ((ended?.end === "partial" || ended?.end === "reread") && current())
-      host.reopen(workingOrderId);
+      void this.#reread(workingOrderId);
     if (ended?.end !== "paid" || !current()) return;
     await host.rendered();
     if (current()) host.refreshAfterWrite(session);
+  }
+
+  /** Reads the window's bill again. It may no longer be one the window collects, or may not be read:
+   * the window and Pay then close, as they would show the old amount. */
+  async #reread(billId: string): Promise<void> {
+    const before = this.host.collectionBill();
+    await withinLimit(this.host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
+    if (this.host.collectionBill() === before) this.host.paidLate(billId);
   }
 
   /** Pay's reader card for the window's bill, for `owed`, the amount Pay showed when pressed. */

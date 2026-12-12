@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   billOf,
@@ -1306,6 +1306,65 @@ it("Check again answered as declined, another device having paid part of the bil
   expect(shown.amount).toBe("32.00");
   expect(offered(shown)).toEqual(["on", "on", "on"]);
 });
+
+describe.each([
+  ["refuses the next Charge as changed", undefined, []],
+  [
+    "answers Check again as declined",
+    owing,
+    [
+      () => readerAnswer("timeout"),
+      () => readerAnswer("declined", { ...owing, received: "20.00", outstanding: "32.00" }),
+    ],
+  ],
+] as [string, BillBalance | undefined, (() => Response)[]][])(
+  "another device having paid part of S/101, so that the box %s,",
+  (_, boxBalance, answers) => {
+    const nowOwing = { ...owing, received: "20.00", outstanding: "32.00" };
+    it.each([
+      [
+        "waits at its table for the rest, opens the bill's payment window for it",
+        async () => ({
+          ...found,
+          collectionStatus: null,
+          state: "part-paid",
+          paid: "20.00",
+          stillOwed: "32.00",
+        }),
+        true,
+      ],
+      [
+        "cannot be read again, opens nothing",
+        async () => {
+          throw new TypeError("Failed to fetch");
+        },
+        false,
+      ],
+    ])(
+      "leaves no Pay or window at the old amount, and where the bill %s",
+      async (_bill, row, opens) => {
+        const getFindBill = vi.fn().mockResolvedValue(found);
+        const { el } = await findBill(
+          [...answers],
+          {},
+          { getFindBill, boxBalance: boxBalance ?? nowOwing },
+        );
+        const shown = await openPay(el);
+        getFindBill.mockImplementation(row);
+        for (let sent = 0; sent < Math.max(1, answers.length); sent++) {
+          emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+          await flush(el);
+          await vi.waitFor(() => expect(shown.busy).toBe(false));
+        }
+
+        await vi.waitFor(() => expect(pay(el)).toBeNull());
+        await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("till-bill-pay-dialog") !== null).toBe(opens);
+      },
+    );
+  },
+);
 
 it("the Demo card reader's No answer choice on Pay over the window goes to the box, and Check again resends the same payment with it", async () => {
   const { el, posts } = await findBill(

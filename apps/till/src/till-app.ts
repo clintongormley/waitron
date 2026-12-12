@@ -5662,7 +5662,7 @@ export class TillApp extends LitElement {
     },
     reopen: (billId) => {
       this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
-      void this.#onFindBillOpen(billId);
+      return this.#onFindBillOpen(billId);
     },
   });
 
