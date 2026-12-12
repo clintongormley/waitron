@@ -638,6 +638,42 @@ it("This device sends this device's time to the setter, then confirms the time i
     expect(await page.locator("#clock-step").innerText()).toBe(words.confirmed);
   }));
 
+it("marks all three buttons busy and unavailable until a clock press answers", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, DAY_MS, { setRefusal: "synchronised" });
+    await enterKey(page, KEY);
+    const buttons = [words.keyContinue, words.confirm, words.thisDevice].map((name) =>
+      page.getByRole("button", { name }),
+    );
+    const release = deferred();
+    await page.route("**/restore-clock/set", async (route) => {
+      await release.promise;
+      await route.fallback();
+    });
+    const started = page.waitForRequest("**/restore-clock/set", { timeout: 2_000 });
+    try {
+      await buttons[2]!.click();
+      await started;
+      for (const button of buttons) {
+        expect(await button.getAttribute("aria-busy")).toBe("true");
+        expect(await button.isDisabled()).toBe(true);
+        const ring = await button.evaluate((element) =>
+          parseFloat(getComputedStyle(element, "::before").borderTopWidth),
+        );
+        expect(ring).toBeGreaterThan(0);
+      }
+    } finally {
+      release.resolve();
+    }
+    await expect
+      .poll(() => page.getByRole("alert").innerText())
+      .toBe(words.setReasons.synchronised);
+    for (const button of buttons) {
+      expect(await button.getAttribute("aria-busy")).not.toBe("true");
+      expect(await button.isEnabled()).toBe(true);
+    }
+  }));
+
 it.each([
   [words.thisDevice, "The box is already keeping time over the internet."],
   [words.confirm, "The box's time and this device's time do not match."],
@@ -651,7 +687,8 @@ it.each([
       route.fulfill({ json: { result: "challenge" } }),
     );
     await choose.click();
-    await expect.poll(() => choose.isDisabled()).toBe(true);
+    await expect.poll(() => page.locator("#clock-readings").isVisible()).toBe(false);
+    expect(await choose.isDisabled()).toBe(true);
     expect(await page.getByRole("alert").allTextContents()).toEqual([reason]);
   }),
 );

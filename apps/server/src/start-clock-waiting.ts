@@ -229,6 +229,25 @@ function renderWaitingPage(
 #clock-readings dd + dt { margin-top: var(--wt-space-2); }
 .clock-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-2); margin-top: var(--wt-space-4); }
 .clock-actions button { margin-top: 0; }
+button[aria-busy="true"] { cursor: progress; }
+button[aria-busy="true"]::before {
+  content: "";
+  box-sizing: border-box;
+  display: inline-block;
+  inline-size: var(--wt-font-size-lg);
+  block-size: var(--wt-font-size-lg);
+  margin-inline-end: var(--wt-space-2);
+  vertical-align: middle;
+  border: calc(var(--wt-space-1) / 2) solid var(--wt-color-spinner-track);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: clock-spin 0.8s linear infinite;
+}
+@keyframes clock-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::before { animation: none; } }
+@media (forced-colors: active) {
+  button[aria-busy="true"]::before { forced-color-adjust: none; border-color: transparent; border-top-color: ButtonText; }
+}
 `,
       body: `<p>${escapeHtml(words.why)}</p>
 <form id="clock-key" class="box-form">
@@ -264,6 +283,13 @@ function renderWaitingPage(
   const confirmed = $("clock-confirmed");
   let compares = 0;
   let pressing = false;
+  const setPressing = (value) => {
+    pressing = value;
+    for (const id of ["clock-continue", "clock-confirm", "clock-this-device"]) {
+      $(id).setAttribute("aria-busy", String(value));
+      $(id).setAttribute("aria-disabled", String(value));
+    }
+  };
   const showRefusal = (reason) => {
     refusal.textContent = reason === null ? "" : Object.hasOwn(clockLines, reason)
       ? clockLines[reason] : clockLines.unknown;
@@ -348,7 +374,7 @@ function renderWaitingPage(
   });
   const press = async (path) => {
     if (pressing) return;
-    pressing = true;
+    setPressing(true);
     compares += 1;
     showRefusal(null);
     try {
@@ -366,7 +392,7 @@ function renderWaitingPage(
         void compare(true, reason);
       }
     } finally {
-      pressing = false;
+      setPressing(false);
     }
   };
   $("clock-confirm").addEventListener("click", () => void press("confirm"));
