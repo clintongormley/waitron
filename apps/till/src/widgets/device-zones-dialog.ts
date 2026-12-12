@@ -4,6 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  fieldStyles,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -46,6 +47,7 @@ export class DeviceZonesDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    fieldStyles,
     firstReadNoticeStyles,
     css`
       .fields {
@@ -82,10 +84,6 @@ export class DeviceZonesDialog extends LitElement {
       input:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
-      }
-      [data-zones-error],
-      [data-start-error] {
-        color: var(--wt-color-danger);
       }
       .notice {
         color: var(--wt-color-text-muted);
@@ -339,8 +337,8 @@ export class DeviceZonesDialog extends LitElement {
               </table>`
             : nothing
         }
-        <p data-zones-error id="zones-error" ?hidden=${!zonesError}>${zonesError}</p>
-        <p data-start-error id="start-error" ?hidden=${!startError}>${startError}</p>
+        <p class="error" data-zones-error id="zones-error" ?hidden=${!zonesError}>${zonesError}</p>
+        <p class="error" data-start-error id="start-error" ?hidden=${!startError}>${startError}</p>
         ${
           empty
             ? html`<wt-button

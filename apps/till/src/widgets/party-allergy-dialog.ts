@@ -4,6 +4,7 @@ import { live } from "lit/directives/live.js";
 import {
   baseStyles,
   draftScopeFor,
+  fieldStyles,
   focusFirstInvalid,
   saveActionState,
   submitOnEnter,
@@ -88,6 +89,7 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 export class TillPartyAllergyDialog extends LitElement {
   static override styles = [
     baseStyles,
+    fieldStyles,
     formMessageStyles,
     nutritionIconStyles,
     css`
@@ -154,7 +156,6 @@ export class TillPartyAllergyDialog extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
-      .error,
       [data-clash] {
         color: var(--wt-color-danger);
       }

@@ -72,7 +72,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/till/src/widgets/department-transfers.ts": 1,
   "apps/till/src/widgets/finish-table-dialog.ts": 1,
   "apps/till/src/widgets/give-back-styles.ts": 1,
-  "apps/till/src/widgets/party-allergy-dialog.ts": 1,
   "apps/till/src/widgets/pay-equipment.ts": 2,
   "packages/bookings/src/dashboard/bookings-screen.ts": 1,
   "packages/fiscal-verifactu/src/dashboard/certificate-card.ts": 1,
