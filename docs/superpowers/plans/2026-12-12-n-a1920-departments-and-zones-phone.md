@@ -36,9 +36,9 @@ Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows
 1. `packages/venue-service/src/dashboard/departments-list.ts`: add `phoneRow`. Split the Name cell into the handle with name, and the notes, so both widths draw the same pieces. Split `#policy` so the cell and the details line share one answer for "does this apply, and is it the zone's own".
 2. Same file, styles: the `[narrow]` rules (440 px and under) can no longer apply, because the phone row starts at 48 rem. Remove them with the `service-policy` part, and give the handle and ⋮ their phone positions: without that a zone's ⋮ sits 8 px above its name, and the handle pushes a one-line zone's details 7 px down.
 3. `periods-list.styles.ts`: move the two phone rules for the department band into a small file of their own that both lists use, without Periods' swatch colours.
-4. Guides: no change. `table-service.md` says to click a row and drag a zone by its handle, true at both widths, and names no column.
+4. Guides: the staff guide's sentences beside Access roles say "staff roles", as the link now does. `table-service.md` needs no change: it says to click a row and drag a zone by its handle, true at both widths, and names no column.
 5. A dated pointer at decision 6 of the 29 Nov spec.
-6. `apps/dashboard/src/screens/access-roles-screen.ts`: use `titleRowStyles` and drop its own heading, toolbar and title margins; the link's words use the page's own name ("Staff roles", "Roles de personal"). Catalan stays as it is: that page has no Catalan name yet.
+6. `apps/dashboard/src/screens/access-roles-screen.ts`: use `titleRowStyles` for the list's heading, without the extra toolbar and title margins there (the role editor keeps its own); the link's words use the page's own name ("Staff roles", "Roles de personal"). Catalan stays as it is: that page has no Catalan name yet.
 7. Prep stations' Add button is cut off at 320 px in Spanish (seen by lane P): let it fit.
 8. `packages/staffing/src/dashboard/strings.ts`: a staff role nobody holds reads "Sin personas" in Spanish instead of "Nadie", which says too little without its label on a phone (the watcher, 12 Dec 05:36). It changes at every width.
 

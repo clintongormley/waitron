@@ -145,7 +145,7 @@ export class PrepStationsScreen extends LitElement {
       wt-tabs::part(tab-actions) {
         max-width: 50%;
       }
-      /* Narrower than its words, the add button wraps them instead of being cut off. */
+      /* Where the strip is too narrow for the button's words, they wrap instead of being cut off. */
       [slot="actions"] {
         width: auto;
       }

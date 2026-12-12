@@ -1,7 +1,7 @@
 # Users
 
 Use **Users** to keep your team's details and access roles up to date. Access roles decide what
-each person may do; job roles put them on the rota and on the devices that take that job.
+each person may do; staff roles put them on the rota and on the devices that take that job.
 
 To find a setting, type its label in **Search pages** and choose the window to open; if several rows offer it, choose the one you want.
 
@@ -74,7 +74,7 @@ Choose **Cancel** to leave the action undone. If the disk is full, open **Box st
 
 Choose access roles for what each person needs to do, rather than for their job title. Their
 permissions combine: someone with both Waiter and Accountant access roles can do what either
-role allows. Job roles are separate; they put people on the rota and device sign-in screens
+role allows. Staff roles are separate; they put people on the rota and device sign-in screens
 and grant no permissions.
 
 Open **Access roles** under **Team** to create a role for a job such as Accountant. Choose

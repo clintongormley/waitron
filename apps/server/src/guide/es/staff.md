@@ -1,8 +1,8 @@
 # Usuarios
 
 Usa **Usuarios** para mantener al día los datos y roles de acceso del equipo. Los roles de acceso
-deciden qué puede hacer cada persona; los puestos la incluyen en el turno y en los dispositivos
-que admiten ese puesto.
+deciden qué puede hacer cada persona; los roles de personal la incluyen en el turno y en los
+dispositivos que admiten ese rol.
 
 Para encontrar un ajuste, escribe su etiqueta en **Buscar páginas** y elige la ventana que quieres abrir; si varias filas lo ofrecen, elige la que necesitas.
 
@@ -78,7 +78,7 @@ servidor** y usa **Liberar** para dejar espacio antes de confirmar. Consulta
 
 Elige los roles de acceso según lo que cada persona necesita hacer, no según su puesto. Sus
 permisos se suman: una persona con los roles de acceso Camarero y Contable puede hacer lo que
-permita cualquiera de los dos. Los puestos son independientes: ponen a las personas en el
+permita cualquiera de los dos. Los roles de personal son independientes: ponen a las personas en el
 cuadrante y en las pantallas de acceso de los dispositivos, sin conceder permisos.
 
 Abre **Roles de acceso** en **Equipo** para crear un rol, por ejemplo para contabilidad. Pulsa
@@ -209,8 +209,8 @@ Si la lista muestra un departamento o puesto de preparación no disponible, desm
 ## Eliminar un rol de personal {#delete-staff-role}
 
 En la lista de roles de personal, elige **Eliminar** en el menú del rol. Comprueba cuántas
-personas lo tienen y qué perfiles de dispositivo no tienen ningún otro puesto visible seleccionado; después confirma. Esto quita sus puestos y los bloques del plan de personal.
-Los turnos existentes conservan el nombre del puesto. Para asignar nuevos turnos, elige otro.
+personas lo tienen y qué perfiles de dispositivo no tienen ningún otro puesto visible seleccionado; después confirma. Esto les quita el rol y elimina sus bloques del plan de personal.
+Los turnos existentes conservan el nombre del rol. Para asignar nuevos turnos, elige otro.
 
 ## Puestos por persona {#job-roles}
 

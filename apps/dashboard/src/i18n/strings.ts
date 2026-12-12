@@ -73,7 +73,7 @@ export const en = {
   "permission.person.email.help":
     "Change another person’s email address in Users, with Manage staff details, Manage staff permissions and every permission they hold. Confirm your sign-in; the old address is notified.",
   "permission.schedule.manage.help":
-    "Plan and publish the rota, manage job roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too.",
+    "Plan and publish the rota, manage staff roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too.",
   "permission.workforce.correct.help":
     "Review attendance questions, propose or respond to changes, and approve finished days. Approving your own time also needs Approve your own working time.",
   "permission.workforce.self_approve.help":
@@ -81,7 +81,7 @@ export const en = {
   "permission.menu.manage.help":
     "Edit products, menus, extras, options and product images. Publish menus.",
   "permission.venue.view.help":
-    "View venue settings, courses, appearance, job roles and staffing calendars. Changing those settings needs their editing permission.",
+    "View venue settings, courses, appearance, staff roles and staffing calendars. Changing those settings needs their editing permission.",
   "permission.venue.configure.help":
     "Change venue settings, departments, service periods, floor plans, device profiles and appearance. Authorise keeping service open or sending dishes after their service period ends.",
   "permission.hardware.manage.help":
@@ -5456,7 +5456,7 @@ export const es: Record<StringKey, string> = {
   "permission.person.email.help":
     "Cambia el correo de otra persona en Usuarios, con Gestionar datos del personal, Gestionar permisos del personal y todos sus permisos. Confirma tu acceso; se avisa a la dirección anterior.",
   "permission.schedule.manage.help":
-    "Planifica y publica el cuadrante, gestiona puestos y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios.",
+    "Planifica y publica el cuadrante, gestiona los roles de personal y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios.",
   "permission.workforce.correct.help":
     "Revisa las incidencias de presencia, propón cambios o responde a ellos y aprueba los días terminados. Para aprobar tus propias horas también necesitas el permiso Aprobar tus propias horas.",
   "permission.workforce.self_approve.help":
@@ -5464,7 +5464,7 @@ export const es: Record<StringKey, string> = {
   "permission.menu.manage.help":
     "Edita productos, cartas, extras, opciones e imágenes de productos. Publica cartas.",
   "permission.venue.view.help":
-    "Consulta la configuración del local, órdenes de plato, apariencia, puestos y calendarios de personal. Para cambiarlos necesitas el permiso de edición correspondiente.",
+    "Consulta la configuración del local, órdenes de plato, apariencia, roles de personal y calendarios de personal. Para cambiarlos necesitas el permiso de edición correspondiente.",
   "permission.venue.configure.help":
     "Cambia la configuración del local, secciones, periodos de servicio, planos, perfiles de dispositivo y apariencia. Autoriza mantener el servicio abierto o enviar platos tras terminar su periodo.",
   "permission.hardware.manage.help":

@@ -515,10 +515,10 @@ it.each(["pointer", "keyboard"])("a %s move on a phone writes the same request",
   const { table, writes, grip } = await setup();
   expect(table.hasAttribute("phone-rows")).toBe(true);
   if (kind === "pointer") {
-    const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
-    pointer(grip, "pointerdown", point(grip));
-    pointer(document, "pointermove", point(target));
-    pointer(document, "pointerup", point(target));
+    await userEvent.dragAndDrop(
+      grip,
+      table.shadowRoot!.querySelector('[data-row-key="department:d2"] td[data-pinned="end"]')!,
+    );
   } else {
     grip.focus();
     await userEvent.keyboard(" {ArrowDown}{ArrowDown}{ArrowDown}{Enter}");

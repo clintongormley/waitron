@@ -361,6 +361,42 @@ describe("department list", () => {
       expect(line.top).toBeGreaterThanOrEqual(previousBottom + 4);
     },
   );
+  it.each([390, 732])("aligns the department band and zone rows (%i px)", async (width) => {
+    await viewport(width);
+    const el = await setup({
+      ...model,
+      departments: [
+        { ...model.departments[0]!, name: "Restaurant, terrace and bar on the main ground floor" },
+        model.departments[1]!,
+      ],
+      readiness: [
+        {
+          code: "zone.menu_empty",
+          zoneId: "z1",
+          zoneName: "Dining room",
+          menuId: "m2",
+          menuName: "A long seasonal dinner menu",
+        },
+      ],
+    });
+    expect(table(el).hasAttribute("phone-rows")).toBe(true);
+    const band = find(el, '[data-row-key="department:d1"] td')!;
+    expect(getComputedStyle(band)).toMatchObject({
+      paddingBlockStart: "8px",
+      paddingBlockEnd: "8px",
+    });
+    const name = band.querySelector('[part~="department-name"]')!;
+    expect(getComputedStyle(name)).toMatchObject({ fontSize: "15px", lineHeight: "21px" });
+    const zone = find(el, '[data-row-key="zone:z1"]')!;
+    const grip = zone.querySelector('[part="zone-grip"]')!.getBoundingClientRect();
+    expect(grip.left).toBeCloseTo(name.getBoundingClientRect().left - 12, 0);
+    const cap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-cell-name-max-width"));
+    expect(name.getBoundingClientRect().width).toBeGreaterThan(cap);
+    if (width === 732)
+      expect(
+        zone.querySelector('[part="setup-issue"]')!.getBoundingClientRect().width,
+      ).toBeGreaterThan(2 * cap);
+  });
   it("says on a phone how each department trades and what a zone sets for itself", async () => {
     await viewport(390);
     const el = await setup({
@@ -451,6 +487,7 @@ describe("department list", () => {
       expect(style.color).toBe(getComputedStyle(sibling).color);
       expect(style.fontSize).toBe(getComputedStyle(sibling).fontSize);
       expect(style.textDecorationLine).toBe("underline");
+      expect(style.textAlign).toBe("start");
       expect(words.left).toBeCloseTo(periods!.firstElementChild!.getBoundingClientRect().left, 0);
     },
   );
@@ -691,6 +728,8 @@ describe("department list", () => {
         const list = table(el);
         list.scrollIntoView({ block: "center" });
         expectRowMenusOnScreen(list, model.departments.length + 2, undefined, false);
+        const scroll = list.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
       } finally {
         await page.viewport(width, height);
       }

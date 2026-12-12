@@ -118,6 +118,10 @@ it.each([390, 1440])("heads the list with the shared title spacing at %i px", as
   expect(heading.top).toBe(top);
   expect(Math.min(box(".heading > h1").top, q(el, "create").getBoundingClientRect().top)).toBe(top);
   expect(heading.bottom).toBe(q(el, "create").getBoundingClientRect().bottom);
+  const [refresh, add] = [...el.shadowRoot!.querySelectorAll(".actions > wt-button")].map(
+    (button) => button.getBoundingClientRect(),
+  );
+  expect(add!.left - refresh!.right).toBe(12);
   expect(box('p:has(> a[href="/staff-roles"])').top - heading.bottom).toBe(16);
   expect(box("wt-data-table").top - box('p:has(> a[href="/staff-roles"])').bottom).toBe(16);
 });
@@ -130,11 +134,11 @@ it("keeps the role editor's buttons and title spaced apart", async () => {
   expect(title.getBoundingClientRect().top - back.bottom).toBe(16);
   expect(getComputedStyle(title).marginBlockEnd).toBe("16px");
 });
-it("does not offer Job roles when the viewer cannot open it", async () => {
+it("does not offer Staff roles when the viewer cannot open it", async () => {
   const { el } = await mount({}, ["person.admin"]);
   expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).toBeNull();
 });
-it.each(["venue.view", "schedule.manage"])("links to Job roles with %s", async (permission) => {
+it.each(["venue.view", "schedule.manage"])("links to Staff roles with %s", async (permission) => {
   const { el } = await mount({}, ["person.admin", permission]);
   expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).not.toBeNull();
 });
