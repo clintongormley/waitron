@@ -1156,6 +1156,12 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     expect(notReviewed(picker)).toEqual([
       fill(t("allergens.extras_not_reviewed", "es"), { extras: "Bread y Butter" }),
     ]);
+    setLocale("gl-ES");
+    picker.requestUpdate();
+    await picker.updateComplete;
+    expect(notReviewed(picker)).toEqual([
+      fill(t("allergens.extras_not_reviewed", "gl-ES"), { extras: "Bread e Butter" }),
+    ]);
     setLocale("en");
     await userEvent.click(extraStepButton(picker, "pick-breads-bread", -1));
     await userEvent.click(extraStepButton(picker, "pick-breads-butter", -1));

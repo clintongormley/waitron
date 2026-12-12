@@ -199,6 +199,12 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "«Actualiza o plano» coloca agora as mesas libres desta zona segundo o plano novo. As mesas ocupadas ou por recoller quedan no seu sitio ata quedaren libres. Entón márcanse como Por mover. As mesas libres que retiraches volven segundo o plano novo.",
     "help.floor.needs_moving":
       "Non se pode sentar a ninguén nesta mesa ata que se resolva. «Déixaa aquí» mantén a mesa no seu sitio ata que se volvan colocar as mesas e permite usala decontado.",
+    "help.counter.park":
+      "«Aparca» garda este pedido sen cobralo e baleira a cesta para o seguinte cliente. O nome é opcional. Volve ao Mostrador e toca o pedido aparcado para retomalo.",
+    "help.menu.dishes":
+      "Toca un prato para engadilo. Manteno premido ou preme Shift+F10 sobre el para ver antes os alérxenos e as indicacións de dieta. A busca tamén mostra pratos das outras cartas das que podes pedir.",
+    "help.order.send":
+      "Con «Envía» envíanse todos os pratos novos que poden saír. Unha quenda en espera queda pendente de preparar. Con «Envía agora» pides que a preparen. Mantén premido un prato para seleccionalo e enviar, mover ou retirar só os pratos que selecciones.",
   },
 };
 

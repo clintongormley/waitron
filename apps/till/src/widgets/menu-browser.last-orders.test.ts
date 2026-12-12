@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { DEFAULT_HOME_ORDER, type DocumentMember } from "@waitron/shared";
 import { es } from "../i18n/strings.js";
-import { fill, setLocale } from "../i18n/t.js";
+import { galicianOrderEntry } from "../i18n/strings/order-gl.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { EndedMenuOffers, type OfferedMenu } from "../state/ended-menus.js";
 import { LastOrders, setMenuDishKey } from "../state/last-orders.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -305,6 +306,19 @@ describe("the last-orders line", () => {
         { station: "Bar", n: "8" },
       )}`,
     );
+  });
+
+  it("joins the names of closed stations in Galician", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("gl-ES");
+      const { el } = await mount(lastOrders({ steak: [-1, "kitchen"], stew: [-1, "grill"] }));
+      expect(lineText(el)).toBe(
+        fill(galicianOrderEntry["last_orders.closed_many"], { station: "Kitchen e Grill" }),
+      );
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("uses the Body text style beside a clock of the same size", async () => {

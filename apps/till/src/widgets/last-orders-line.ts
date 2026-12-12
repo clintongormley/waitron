@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
+import { conjunctionList } from "@waitron/shared";
 import type { TillProduct } from "../api/menu-api.js";
 import type { LastOrders } from "../state/last-orders.js";
 import type { EndedPeriod } from "../state/late-send.js";
@@ -9,13 +10,9 @@ import { dotPartStyles, dotParts } from "./dot-parts.js";
 
 const MINUTE = 60_000;
 
-function joined(names: readonly string[]): string {
-  return new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(names);
-}
-
 function closedText(names: readonly string[]): string {
   return fill(t(names.length > 1 ? "last_orders.closed_many" : "last_orders.closed"), {
-    station: joined(names),
+    station: conjunctionList(names, currentLocale()),
   });
 }
 
@@ -28,7 +25,10 @@ export function endedPeriodWords({ periodName, station }: EndedPeriod): string {
 }
 
 function countingText(names: readonly string[], minutes: number): string {
-  return fill(t("last_orders.counting"), { station: joined(names), n: String(minutes) });
+  return fill(t("last_orders.counting"), {
+    station: conjunctionList(names, currentLocale()),
+    n: String(minutes),
+  });
 }
 
 /** The station a dish asks, when it is one to name: No preparation never is. */

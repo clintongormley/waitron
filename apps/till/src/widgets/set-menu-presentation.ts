@@ -1,4 +1,4 @@
-import { formatMoney, type BillSetMenuState } from "@waitron/shared";
+import { disjunctionList, formatMoney, type BillSetMenuState } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -11,8 +11,9 @@ export function setMenuCourseName(
   courseIds: readonly string[],
   courseNames: Readonly<Record<string, string>>,
 ): string {
-  return new Intl.ListFormat(currentLocale(), { type: "disjunction" }).format(
+  return disjunctionList(
     courseIds.map((id) => courseNames[id] ?? t("table.course_none")),
+    currentLocale(),
   );
 }
 

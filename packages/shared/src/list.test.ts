@@ -3,6 +3,7 @@ import { conjunctionList } from "./list.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it.each([
@@ -10,6 +11,24 @@ it.each([
   ["es-ES", "Wine, Beer y Soup"],
 ])("joins the items as an 'and' list in the locale given (%s)", (locale, joined) => {
   expect(conjunctionList(["Wine", "Beer", "Soup"], locale)).toBe(joined);
+});
+
+it("keeps Galician conjunctions when the browser lacks Galician list data", () => {
+  const ListFormat = class extends Intl.ListFormat {
+    constructor(locale: string, options: Intl.ListFormatOptions) {
+      super(locale === "gl-ES" ? "en-GB" : locale, options);
+    }
+
+    static override supportedLocalesOf(): string[] {
+      return [];
+    }
+  };
+  vi.stubGlobal("Intl", Object.create(Intl, { ListFormat: { value: ListFormat } }));
+
+  expect.soft(conjunctionList([], "gl-ES")).toBe("");
+  expect.soft(conjunctionList(["Pan"], "gl-ES")).toBe("Pan");
+  expect.soft(conjunctionList(["Pan", "Queixo"], "gl-ES")).toBe("Pan e Queixo");
+  expect(conjunctionList(["Pan", "Queixo", "Sopa"], "gl-ES")).toBe("Pan, Queixo e Sopa");
 });
 
 it("builds one list formatter per language and reuses it", () => {

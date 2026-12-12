@@ -3,7 +3,7 @@ import { quantityText } from "./dish-format.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
-import { allergenLabel, dietName } from "@waitron/shared";
+import { allergenLabel, conjunctionList, dietName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { offeredListsOf, quantityLabel } from "../state/order-line.js";
 import type { LineSelection } from "../state/working-order.js";
@@ -165,9 +165,7 @@ export function renderPanelNutrition(
               ? nothing
               : html`<p class="dish-facts-text" data-extras-not-reviewed>
                   ${fill(t("allergens.extras_not_reviewed"), {
-                    extras: new Intl.ListFormat(locale, { type: "conjunction" }).format(
-                      unreviewedExtras,
-                    ),
+                    extras: conjunctionList(unreviewedExtras, locale),
                   })}
                 </p>`
           }`

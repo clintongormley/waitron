@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { galicianOrderEntry } from "../i18n/strings/order-gl.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { userEvent } from "vitest/browser";
 import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
@@ -238,6 +239,25 @@ describe("Current orders and Sent service", () => {
         `En espera desde las ${clock(heldAt)}, por Ana`,
         `En espera desde las ${clock(laterHeldAt)}`,
       ]);
+    });
+
+    it("uses Galician for sent and held dishes, with a sender where recorded", async () => {
+      const previous = currentLocale();
+      try {
+        setLocale("gl-ES");
+        const { el } = await mountSent();
+        expect(await sentOf(el)).toEqual([
+          fill(galicianOrderEntry["table.group_sent"], {
+            time: clock(sentBeforeFired),
+            name: "Luis",
+          }),
+          fill(galicianOrderEntry["table.group_sent_unnamed"], { time: clock(fired) }),
+          fill(galicianOrderEntry["table.group_held_since"], { time: clock(heldAt), name: "Ana" }),
+          fill(galicianOrderEntry["table.group_held_since_unnamed"], { time: clock(laterHeldAt) }),
+        ]);
+      } finally {
+        setLocale(previous);
+      }
     });
   });
 

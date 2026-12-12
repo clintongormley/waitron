@@ -4,6 +4,7 @@ import type { Draft, RecallAsk, RecalledLine } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
+import { galicianOrderEntry } from "../i18n/strings/order-gl.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { draftServer } from "../widgets/test-helpers.js";
 import { asRefusal, DraftSync, SUBMIT_RETRIES, SUBMIT_RETRY_PAUSE_MS } from "./draft-sync.js";
@@ -215,6 +216,22 @@ describe("the words for a recall that did not happen", () => {
       text: "Rare and Peppercorn are no longer offered for Steak.",
       cancelOnly: true,
     });
+  });
+
+  it("names the unavailable choices in Galician", () => {
+    const previous = currentLocale();
+    try {
+      setLocale("gl-ES");
+      expect(recallResultOf(choicesRefused, "Steak", ["Rare", "Peppercorn"])).toMatchObject({
+        text: fill(galicianOrderEntry["table.change_choices_gone"], {
+          choices: "Rare e Peppercorn",
+          dish: "Steak",
+        }),
+        cancelOnly: true,
+      });
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("says a choice is gone when the till does not know which", () => {
