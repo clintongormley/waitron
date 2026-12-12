@@ -5,8 +5,6 @@ import {
   floorOtherZone,
   pendingFloorControls,
   floorZoneControls,
-  floorZoneMarks,
-  type ZoneJob,
   type FloorChooserActions,
   type FloorCollectionChoice,
 } from "../widgets/floor-bar.js";
@@ -23,13 +21,7 @@ import type { FloorSeating } from "./floor-seating.js";
 import { floorBookingRefusal, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
-import {
-  floorColumns,
-  floorOverview,
-  floorOverviewRooms,
-  floorOverviewStyles,
-  type OverviewRoom,
-} from "./floor-overview.js";
+import { floorColumns, floorOverview, floorOverviewStyles } from "./floor-overview.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
@@ -54,27 +46,20 @@ import {
 } from "../widgets/first-read-notice.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
-import {
-  baseStyles,
-  UrlStateController,
-  buildZoneTabs,
-  floorRingStyles,
-  floorTrayStyles,
-  resolveActiveTabKey,
-} from "@waitron/ui";
-import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { baseStyles, UrlStateController, floorRingStyles, floorTrayStyles } from "@waitron/ui";
+import type { WtFloorMap, ZoneTab } from "@waitron/ui";
+import { fill, t } from "../i18n/t.js";
 import type { FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import { FloorBookingMove, type FloorRefusal } from "../widgets/floor-move-booking.js";
 import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
 import "../widgets/floor-zone-menu.js";
 import { codeMessage } from "../i18n/codes.js";
-import { needsMovingToday, seatsGuests, type CarriedRevision } from "../state/floor-today.js";
-import { floorMapCopy, listedTables, mapTables } from "../state/floor-map.js";
+import { needsMovingToday, type CarriedRevision } from "../state/floor-today.js";
+import { floorMapCopy } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
-import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
+import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
-import { nextMapJobMinute, reminderClock } from "../state/floor-look.js";
+import { nextMapJobMinute } from "../state/floor-look.js";
 import { type TableWarning } from "../state/table-signals.js";
 import { signalChipStyles } from "../widgets/signal-chips.js";
 import { snoozeWarningDetail, stepChipStyles, warningCardStyles } from "../widgets/step-chip.js";
@@ -88,12 +73,7 @@ import {
   transferJobs,
 } from "./floor-job-list.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import {
-  floorCollectionJobs,
-  floorJobs,
-  nextCollectionMinute,
-  nextTransferJobMinute,
-} from "../state/floor-jobs.js";
+import { floorJobs, nextCollectionMinute, nextTransferJobMinute } from "../state/floor-jobs.js";
 import {
   FloorJobActions,
   type FloorBillRequest,
@@ -107,7 +87,6 @@ import {
   type FloorJoinRefusal,
   type FloorRefreshDetail,
   type Refused,
-  type ZonedTable,
 } from "./till-floor-layout-edits.js";
 import {
   FloorTableDialogs,
@@ -115,35 +94,13 @@ import {
   type Renaming,
 } from "./till-floor-table-dialogs.js";
 import { floorRefusalText } from "./till-floor-refusal-text.js";
+import { FloorZones, type ZoneOnScreen } from "./till-floor-zones.js";
 
 export type {
   FloorJoinRefusal,
   FloorRefreshDetail,
   TodayAction,
 } from "./till-floor-layout-edits.js";
-
-function placedAt(table: TableState, pending: Map<string, TodayPlacement>): TableState {
-  const placement = pending.get(table.id);
-  return placement === undefined || table.today === null
-    ? table
-    : { ...table, today: { ...table.today, placement } };
-}
-
-interface ZoneOnScreen {
-  tabs: ZoneTab[];
-  marks: ReadonlyMap<string, ZoneJob>;
-  refusedZone: FloorZone | undefined;
-  activeKey: string | undefined;
-  planned: boolean;
-  /** The active zone's tables as the server last read them, before pending drops are applied. */
-  visible: ZonedTable[];
-  view: "map" | "list";
-  listed: TableState[];
-  onMap: FloorMapTable[];
-  unplaced: TableState[];
-  overviewRooms?: OverviewRoom[];
-  collection: ReturnType<typeof floorCollectionJobs>;
-}
 
 @customElement("till-floor-screen")
 export class TillFloorScreen extends LitElement {
@@ -267,9 +224,8 @@ export class TillFloorScreen extends LitElement {
     tillPath,
   );
 
-  /** The zone on screen, worked out in `willUpdate` when one of `#zoneInputs` changes. */
   #zone!: ZoneOnScreen;
-  #zoneInputs?: readonly unknown[];
+  readonly #zones = new FloorZones();
   #drawnAt = 0;
   #reminderTimer?: ReturnType<typeof setTimeout>;
   @property({ attribute: false }) live?: TillLiveConnection;
@@ -563,77 +519,22 @@ export class TillFloorScreen extends LitElement {
   }
 
   #zoneOnScreen(): ZoneOnScreen {
-    const inputs = [
-      this.tables,
-      this.zones,
-      this.activeZone,
-      this.useFloorFooter,
-      this.collectionStation,
-      this.allZones,
-      this.wideFloor,
-      this.canChangeToday,
-      this.refusedZoneId,
-      this.viewOverride,
-      this.viewMemory,
-      this.#layoutEdits.pendingDrops,
-      currentLocale(),
-      reminderClock(this.tables, this.#drawnAt),
-    ];
-    if (this.#zoneInputs?.every((input, i) => input === inputs[i])) return this.#zone;
-    this.#zoneInputs = inputs;
-    const tabs = buildZoneTabs(
-      this.zones.map((zone) => ({
-        ...zone,
-        name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
-      })),
-    );
-    const refusedZone = this.zones.find(
-      (zone) => zone.id === this.refusedZoneId && (zone.closed || !seatsGuests(zone)),
-    );
-    const activeKey = resolveActiveTabKey(this.activeZone, tabs);
-    const marks = floorZoneMarks(this.tables, tabs, this.#drawnAt);
-    const visible = this.tables.filter((table): table is ZonedTable => table.zoneId === activeKey);
-    const planned = visible.some((table) => table.today !== null);
-    const roomKeys = this.useFloorFooter
-      ? new Set(this.zones.filter(seatsGuests).map(({ id }) => id))
-      : null;
-    const roomTables =
-      roomKeys === null
-        ? []
-        : this.tables.filter(({ zoneId }) => zoneId !== null && roomKeys.has(zoneId));
-    const listed = listedTables(this.#showAllZones ? roomTables : visible);
-    const pending = new Map<string, TodayPlacement>();
-    for (const drop of this.#layoutEdits.pendingDrops)
-      for (const [id, place] of drop.places) pending.set(id, place);
-    const drawn = pending.size === 0 ? visible : visible.map((table) => placedAt(table, pending));
-    const onMap = mapTables(drawn, this.#drawnAt);
-    const mapIds = new Set(onMap.map((table) => table.id));
-    const unplaced = listed.filter((table) => !mapIds.has(table.id));
-    const view = this.#showAllZones
-      ? "list"
-      : this.wideFloor
-        ? "map"
-        : (this.viewOverride.get(activeKey) ??
-          (activeKey === undefined ? undefined : this.viewMemory?.read(activeKey)) ??
-          (onMap.length > 0 ? "map" : "list"));
-    const overviewRooms =
-      this.#showAllZones && roomKeys !== null && this.wideFloor
-        ? floorOverviewRooms(tabs, roomKeys, this.tables, this.#drawnAt)
-        : undefined;
-    return {
-      tabs,
-      marks,
-      refusedZone,
-      activeKey,
-      planned,
-      visible,
-      view,
-      listed,
-      onMap,
-      unplaced,
-      overviewRooms,
-      collection: floorCollectionJobs(listedTables(roomTables)),
-    };
+    return this.#zones.read({
+      tables: this.tables,
+      zones: this.zones,
+      activeZone: this.activeZone,
+      useFloorFooter: this.useFloorFooter,
+      collectionStation: this.collectionStation,
+      allZones: this.allZones,
+      wideFloor: this.wideFloor,
+      canChangeToday: this.canChangeToday,
+      refusedZoneId: this.refusedZoneId,
+      viewOverride: this.viewOverride,
+      viewMemory: this.viewMemory,
+      pendingDrops: this.#layoutEdits.pendingDrops,
+      showAllZones: this.#showAllZones,
+      drawnAt: this.#drawnAt,
+    });
   }
 
   #savedView(key: string) {
