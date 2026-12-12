@@ -1,4 +1,4 @@
-import { css, html, noChange } from "lit";
+import { css, html, noChange, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -6,6 +6,37 @@ import "@waitron/ui/src/components/wt-switch.js";
 import { allergenLabel } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
+
+const actionIcons: Partial<Record<StringKey, string>> = {
+  "allergy.title": "info",
+  "bill.print": "menu-print",
+  "cancel_credit.action": "menu-credit",
+  "departure.record": "menu-unpaid",
+  "invoice.full": "page",
+  "kitchen_note.menu_title": "pencil",
+  "signal.bill_requested": "floor-bill",
+  "split.action": "menu-undo",
+  "table.action_close_bill": "close",
+  "table.action_guests": "menu-account",
+  "table.action_join": "menu-merge",
+  "table.action_merge_bills": "menu-merge",
+  "table.action_move_bill": "menu-move",
+  "table.action_move_dishes": "menu-move",
+  "table.action_move_to_table": "menu-move",
+  "table.action_name": "menu-rename",
+  "table.action_name_bill": "menu-rename",
+  "table.action_split_table": "menu-split",
+  "table.bill_receipt": "menu-bill",
+  "table.discount_bill_dialog": "menu-discount",
+  "table.new_bill_menu": "menu-add",
+};
+
+export function tableActionIcon(key: StringKey) {
+  const icon = actionIcons[key];
+  return icon === undefined
+    ? nothing
+    : html`<wt-icon slot="leading" name=${icon} size="lg" aria-hidden="true"></wt-icon>`;
+}
 
 export function allergySummary(allergy: PartyAllergyRead | null): string {
   const snapshot = allergy?.snapshot;
@@ -21,7 +52,7 @@ export function allergySummary(allergy: PartyAllergyRead | null): string {
       ].join(", ") || t("allergy.banner")
     : snapshot?.answer === "none"
       ? t("allergy.none")
-      : "";
+      : t("allergy.unknown");
 }
 
 export function partyActionRow<Action extends string>(
@@ -35,10 +66,33 @@ export function partyActionRow<Action extends string>(
     type="button"
     data-row-choice
     data-action=${action}
+    ?data-has-value=${value !== null && value !== ""}
     ?disabled=${disabled}
     @click=${(event: Event) => choose(event, action)}
   >
-    <wt-menu-row label=${t(key)} .value=${value ?? ""} chevron></wt-menu-row>
+    <wt-menu-row label=${t(key)} .value=${value ?? ""} chevron>${tableActionIcon(key)}</wt-menu-row>
+  </button>`;
+}
+
+export function kitchenNoteActionRow(
+  note: string | null,
+  choose: (event: Event, action: "kitchen-note") => void,
+  disabled: boolean,
+) {
+  return html`<button
+    type="button"
+    data-row-choice
+    data-action="kitchen-note"
+    ?disabled=${disabled}
+    @click=${(event: Event) => choose(event, "kitchen-note")}
+  >
+    <wt-menu-row label=${t("kitchen_note.menu_title")}>
+      ${tableActionIcon("kitchen_note.menu_title")}
+      <span class="kitchen-note-value">
+        <span>${note}</span>
+        <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+      </span>
+    </wt-menu-row>
   </button>`;
 }
 
@@ -52,7 +106,6 @@ export function billRequestRow(
     class="bill-request-row"
     ?data-actionable=${!commandBusy}
     label=${t("signal.bill_requested")}
-    divider
     @click=${(event: MouseEvent) => {
       if (commandBusy || event.target !== event.currentTarget) return;
       const row = event.currentTarget as HTMLElement;
@@ -60,6 +113,7 @@ export function billRequestRow(
       change(row, !requested);
     }}
   >
+    ${tableActionIcon("signal.bill_requested")}
     <wt-switch
       data-bill-request
       hide-label
@@ -74,7 +128,7 @@ export function billRequestRow(
 
 export function finishTableButton(finish: () => void, disabled = false) {
   return html`<wt-button
-    icon=""
+    icon="menu-finish"
     variant="secondary"
     data-finish-table
     ?disabled=${disabled}
@@ -84,13 +138,29 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
-  /* The value takes nearly all the room the label leaves, and never less than a third of the row,
-     so the label wraps only when it does not fit beside that third. */
-  [data-row-choice] wt-menu-row::part(trailing) {
-    flex: 1000 1 0;
+  [data-row-choice][data-has-value] wt-menu-row::part(trailing) {
+    flex: 0 1 auto;
     justify-content: end;
-    min-inline-size: calc(100% / 3);
+    max-inline-size: 50%;
+    min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+  .kitchen-note-value {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-menu-row-value-gap);
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    color: var(--wt-color-text-muted);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
+  }
+  .kitchen-note-value span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kitchen-note-value wt-icon {
+    flex: none;
   }
   .bill-request-row[data-actionable] {
     cursor: pointer;

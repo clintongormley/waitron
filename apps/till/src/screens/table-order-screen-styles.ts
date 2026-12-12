@@ -100,8 +100,23 @@ export const tableOrderScreenStyles = css`
     flex-direction: column;
     gap: var(--wt-space-4);
   }
-  .screen .screen-head:not(:has(> :not(.allergy-line), > .allergy-line > *)) {
-    display: none;
+  .screen
+    .screen-head:not(
+      :has(
+        > :not(.allergy-line, .head-actions, till-table-warning-band),
+        > .allergy-line > *,
+        > till-table-warning-band[data-warning-visible]
+      )
+    ) {
+    display: var(--empty-order-head-display, flex);
+    margin-block-end: var(--empty-order-head-margin, calc(-1 * var(--wt-space-4)));
+  }
+  .columns {
+    --empty-order-head-display: none;
+  }
+  .screen:not(.columns):has(.draft-pane:not([hidden]) > .order-lead) {
+    /* The status notice still needs its positioned parent when the head has no rows. */
+    --empty-order-head-margin: calc(-2 * var(--wt-space-4));
   }
 
   .screen {
@@ -130,19 +145,6 @@ export const tableOrderScreenStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
   }
-  .head-bill-controls {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    /* A basis free of the bill's amount, so its arrival never wraps the dining choice. */
-    flex: 1 1 calc(var(--wt-row-menu-min-width) + var(--wt-space-2) + var(--wt-tap-min));
-    min-width: 0;
-  }
-  .head-bill-controls .bill-switcher {
-    flex: 1;
-    min-width: 0;
-  }
-
   .bill-gone {
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);

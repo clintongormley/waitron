@@ -46,6 +46,7 @@ import type { FloorZone, PartyBill, TableState } from "./api/floor-api.js";
 import type { TillSaleResult } from "./api/payments-api.js";
 import type { Station, TabLine } from "./api/kitchen-api.js";
 import type { TillMenu, TillProduct, ZoneOffers } from "./api/menu-api.js";
+import { billChoiceText } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentDetails } from "../test/open-sent-row.js";
 
 const coffee: TillProduct = {
@@ -4119,7 +4120,7 @@ describe("A803 action results: the bill on screen after a table action", () => {
     const { el } = await splitOffOnlyBill(reads, true, {
       createPartyBill: vi.fn().mockResolvedValue({ billId: "wo-10", revision: 5 }),
     });
-    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-new-bill]")!.click();
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-action="new-bill"]')!.click();
     await flush(el);
     await flush(el);
     expect(tableOrder(el)!.orderId).toBe("wo-10");
@@ -4523,15 +4524,27 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
   const euros = (amount: string) => formatMoney(amount, currentLocale());
   const switcher = (el: TillApp) =>
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-bill-switcher]")!;
+  const newBillAction = (el: TillApp) =>
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="new-bill"]')!;
   const closedLabel = (el: TillApp) =>
     switcher(el).shadowRoot!.querySelector("button")!.getAttribute("aria-label");
-  const rows = (el: TillApp) =>
-    [...switcher(el).querySelectorAll<HTMLElement>("[data-switch-bill]")].map((row) =>
-      row.getAttribute("data-switch-bill"),
+  const billRows = (el: TillApp) => [
+    ...(switcher(el)?.querySelectorAll<HTMLElement>("[data-switch-bill]") ?? []),
+  ];
+  const rows = (el: TillApp) => billRows(el).map((row) => row.dataset.switchBill);
+  const billValue = (el: TillApp, id: string) =>
+    billChoiceText(
+      billRows(el).find((row) => row.dataset.switchBill === id)!,
+      "value",
     );
 
   async function choose(el: TillApp, selector: string): Promise<void> {
-    switcher(el).querySelector<HTMLElement>(selector)!.click();
+    const menu = switcher(el);
+    const choice =
+      selector === "[data-new-bill]" && menu === null
+        ? newBillAction(el)
+        : menu.querySelector<HTMLElement>(selector)!;
+    choice.click();
     await flush(el);
     await flush(el);
   }
@@ -4567,7 +4580,9 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     expect(createPartyBill).toHaveBeenCalledOnce();
     expect(createPartyBill).toHaveBeenCalledWith("v-2", 3);
     expect(tableOrder(el)!.orderId).toBe("wo-new");
-    expect(closedLabel(el)).toBe(`Cuentas: Cuenta 2 · ${euros("0.00")} · 2 de 2`);
+    expect(closedLabel(el)).toBe("2 · Cuenta 2");
+    expect(rows(el)).toEqual(["wo-7", "wo-new"]);
+    expect(billValue(el, "wo-new")).toBe(euros("0.00"));
     expect(await nextSavedBill(el)).toBe("wo-new");
   });
 
@@ -4623,7 +4638,9 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     await choose(el, '[data-switch-bill="wo-9"]');
 
     expect(tableOrder(el)!.orderId).toBe("wo-9");
-    expect(closedLabel(el)).toBe(`Cuentas: Cuenta 3 · ${euros("12.00")} · 3 de 3`);
+    expect(closedLabel(el)).toBe("2 · Cuenta 3");
+    expect(rows(el)).toEqual(["wo-7", "wo-8", "wo-9"]);
+    expect(billValue(el, "wo-9")).toBe(euros("12.00"));
     expect(await nextSavedBill(el)).toBe("wo-9");
   });
 
@@ -4639,7 +4656,9 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     await choose(el, '[data-switch-bill="wo-8"]');
 
     expect(tableOrder(el)!.orderId).toBe("wo-8");
-    expect(closedLabel(el)).toBe("Cuentas: Cuenta 2 · Pagada · 2 de 2");
+    expect(closedLabel(el)).toBe("2 · Cuenta 2");
+    expect(rows(el)).toEqual(["wo-7", "wo-8"]);
+    expect(billValue(el, "wo-8")).toBe("Pagada");
     const store = tableOrder(el)!.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
       .store as unknown as { billStatus: string; editsLocked: boolean };
     expect({ billStatus: store.billStatus, locked: store.editsLocked }).toEqual({
@@ -4659,7 +4678,9 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     });
     await toTableOrder(el);
     await choose(el, '[data-switch-bill="wo-8"]');
-    expect(closedLabel(el)).toBe(`Cuentas: Cuenta 2 · ${euros("12.00")} · 2 de 2`);
+    expect(closedLabel(el)).toBe("2 · Cuenta 2");
+    expect(rows(el)).toEqual(["wo-7", "wo-8"]);
+    expect(billValue(el, "wo-8")).toBe(euros("12.00"));
 
     gone = true;
     vi.mocked(api.setPartyName).mockRejectedValueOnce({
@@ -4672,7 +4693,10 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     await flush(el);
 
     expect(tableOrder(el)!.orderId).toBe("wo-7");
-    expect(closedLabel(el)).toBe(`Cuentas: Cuenta 1 · ${euros("9.00")}`);
+    expect(switcher(el)).toBeNull();
+    expect(
+      tableOrder(el)!.shadowRoot!.querySelector("[data-table-menu]")?.getAttribute("sheet-heading"),
+    ).toBe(`Cuenta 1 · ${euros("9.00")}`);
   });
 
   type Created = { billId: string; revision: number };
@@ -4707,7 +4731,7 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     emit(screen, "new-bill", {});
     await flush(el);
     await flush(el);
-    expect(newBillItem(el).getAttribute("aria-disabled")).toBe("true");
+    expect(newBillAction(el).disabled).toBe(true);
     held.answer({ billId: "wo-new", revision: 4 });
     await flush(el);
     await flush(el);
@@ -4919,14 +4943,17 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
 
     expect(tableOrder(el)!.orderId).toBe("wo-7");
     const trigger = switcher(el).querySelector<HTMLElement>('[slot="trigger"]')!;
-    expect(trigger.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      `Cuenta 1 ${euros("12.00")} 1 de 2 Cuenta 2 sin enviar`.replace(/\s+/g, " "),
-    );
+    expect(trigger.textContent!.replace(/\s+/g, " ").trim()).toBe("2 · Cuenta 1");
+    expect(rows(el)).toEqual(["wo-7", "wo-new"]);
+    expect(billValue(el, "wo-7")).toBe(euros("12.00"));
+    expect(
+      switcher(el).querySelector('[data-switch-bill="wo-new"] [data-bill-row-unsent-mark]'),
+    ).not.toBeNull();
     expect(
       switcher(el)
         .querySelector('[data-switch-bill="wo-new"] .bill-row-unsent')
         ?.textContent?.trim(),
-    ).toBe("Ana tiene un pedido sin enviar: 1 artículo");
+    ).toBe("Tu pedido sin enviar: 1 artículo");
   });
 
   describe("A1760: Close this bill", () => {
@@ -4973,7 +5000,8 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
         expectedEdits: [expect.objectContaining({ billId: "wo-8" })],
       });
       expect(tableOrder(el)!.orderId).toBe("wo-7");
-      expect(rows(el)).toEqual(["wo-7"]);
+      expect(switcher(el)).toBeNull();
+      expect(tableOrder(el)!.bills.map((bill) => bill.workingOrderId)).toContain("wo-7");
       expect(banner(el)).toBeNull();
       const [closing] = vi.mocked(api.closeBill).mock.invocationCallOrder;
       expect(
@@ -5018,7 +5046,8 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
         expect(tableOrder(el)!.billGone).toBeNull();
         expect(tableOrder(el)!.party?.id).toBe("v-2");
         expect(tableOrder(el)!.orderId).toBe("wo-7");
-        expect(rows(el)).toEqual(["wo-7"]);
+        expect(switcher(el)).toBeNull();
+        expect(tableOrder(el)!.bills.map((bill) => bill.workingOrderId)).toContain("wo-7");
         const [closing] = vi.mocked(api.closeBill).mock.invocationCallOrder;
         expect(
           vi
@@ -5058,7 +5087,8 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
       expect(api.finishTable).not.toHaveBeenCalled();
       expect(tableOrder(el)!.party?.id).toBe("v-2");
       expect(tableOrder(el)!.orderId).toBe("wo-8");
-      expect(rows(el)).toEqual(["wo-8"]);
+      expect(switcher(el)).toBeNull();
+      expect(tableOrder(el)!.bills.map((bill) => bill.workingOrderId)).toContain("wo-8");
       expect(closeRow()).toBeNull();
     });
 
@@ -5089,7 +5119,8 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
 
       expect(api.closeBill).toHaveBeenCalledTimes(1);
       expect(tableOrder(el)!.orderId).toBe("wo-7");
-      expect(rows(el)).toEqual(["wo-7"]);
+      expect(switcher(el)).toBeNull();
+      expect(tableOrder(el)!.bills.map((bill) => bill.workingOrderId)).toContain("wo-7");
       expect(banner(el)?.textContent?.trim()).toBe(t("table.reread_failed"));
     });
 

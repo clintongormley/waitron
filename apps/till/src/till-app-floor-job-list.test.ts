@@ -98,11 +98,11 @@ const allergyView: PartyAllergyRead = {
 };
 
 it.each([
-  ["Allergies", "till-party-allergy-dialog"],
-  ["Guests", "till-party-guests-dialog"],
-  ["Name the party", "till-party-name-dialog"],
-  ["Move to another table", "[data-target-picker]"],
-])("opens %s from Floor using the Order action", async (name, panel) => {
+  ["Allergies", "till-party-allergy-dialog", "Allergies Not reviewed"],
+  ["Guests", "till-party-guests-dialog", "Guests 3"],
+  ["Name the party", "till-party-name-dialog", "Name the party"],
+  ["Move to another table", "[data-target-picker]", "Move to another table"],
+])("opens %s from Floor using the Order action", async (name, panel, accessibleName) => {
   const draft = name === "Guests";
   const unsentDrafts = draft
     ? [
@@ -124,7 +124,11 @@ it.each([
     [],
   );
   await openFloorMenu(el, draft);
-  await page.getByRole("button", { name: draft ? "Guests 3" : name, exact: true }).click();
+  if (draft)
+    await expect
+      .element(page.getByText("Bill 2 · Your unsent order: 2 items", { exact: true }))
+      .toBeVisible();
+  await page.getByRole("button", { name: accessibleName, exact: true }).click();
   await vi.waitFor(() => expect(tableOrder(el)?.party?.id).toBe("v1"));
   const root = name === "Allergies" ? el.shadowRoot! : tableOrder(el)!.shadowRoot!;
   await vi.waitFor(() => expect(root.querySelector(panel)).not.toBeNull());
@@ -134,8 +138,11 @@ it.each([
     await userEvent.click(panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!));
     await vi.waitFor(() => {
       expect(root.querySelector(panel)).toBeNull();
-      const menu = root.querySelector("[data-party-menu]");
+      const menu = root.querySelector("[data-table-menu]")!;
       expect(root.activeElement).toBe(menu);
+      expect(menu.shadowRoot!.activeElement).toBe(
+        menu.shadowRoot!.querySelector("button[part=trigger]"),
+      );
     });
   }
 });

@@ -742,7 +742,7 @@ export class WtRowActions extends LitElement {
                 .clear=${this.clear}
                 .heading=${this.sheetHeading}
                 .ariaLabel=${this.sheetLabel || this.label}
-                exportparts="sheet, rows, handle"
+                exportparts="sheet, rows, handle, heading"
                 @wt-step-sheet-dismiss=${(event: Event) => {
                   event.stopPropagation();
                   this.hide({ restoreFocus: true });

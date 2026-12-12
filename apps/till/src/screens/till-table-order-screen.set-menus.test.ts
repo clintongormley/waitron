@@ -69,10 +69,11 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   expect(courseChoice.getBoundingClientRect().width).toBeCloseTo(
     (await billChoice.element()).getBoundingClientRect().width,
   );
-  const billControls = el.shadowRoot!.querySelector(".head-bill-controls")!.getBoundingClientRect();
+  const billControls = pane.getBoundingClientRect();
   const viewBar = (await views.element()).getBoundingClientRect();
-  expect(viewBar.left).toBeCloseTo(billControls.left);
-  expect(viewBar.right).toBeCloseTo(billControls.right);
+  const padding = Number.parseFloat(getComputedStyle(pane).paddingInlineStart);
+  expect(viewBar.left).toBeCloseTo(billControls.left + padding);
+  expect(viewBar.right).toBeCloseTo(billControls.right - padding);
   const row = draftRow(el, 0)!;
   const price = row.querySelector(".row-price")!;
   expect(price.textContent?.trim()).toBe("in menu");

@@ -142,6 +142,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) offerJoinConflicts?: (refusal: FloorJoinRefusal) => boolean;
   @property({ attribute: false }) operatorSession = 0;
+  @property({ attribute: false }) personId = "";
   @property({ attribute: false }) canChangeToday = false;
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) pendingDraftSave?: FloorDetailsOptions["pendingDraftSave"];

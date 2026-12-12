@@ -80,6 +80,9 @@ export class WtMenuRow extends LitElement {
       .row ::slotted(*) {
         flex: none;
       }
+      .row ::slotted([slot="leading"]) {
+        color: var(--wt-color-text-muted);
+      }
 
       ::slotted(*) {
         flex: 1 1 auto;
@@ -126,7 +129,8 @@ export class WtMenuRow extends LitElement {
   }
 
   private renderRow() {
-    const label = html`<span class="label">${this.label}</span>`;
+    const leading = html`<slot name="leading"></slot>`;
+    const label = html`<span class="label" part="label">${this.label}</span>`;
     const marks = this.busy
       ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
       : html`${this.chevron ? html`<wt-icon part="chevron" name="chevron-right" size="lg"></wt-icon>` : nothing}
@@ -144,10 +148,10 @@ export class WtMenuRow extends LitElement {
         ?disabled=${this.disabled}
         aria-busy=${this.busy ? "true" : nothing}
       >
-        <slot name="leading"></slot>${label}${trailing}
+        ${leading}${label}${trailing}
       </button>`;
     return this.label
-      ? html`<div class="row"><slot name="leading"></slot>${label}${trailing}<slot></slot></div>`
+      ? html`<div class="row">${leading}${label}${trailing}<slot></slot></div>`
       : html`<slot></slot>`;
   }
 

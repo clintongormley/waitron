@@ -13,7 +13,6 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { TableState } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
 import { menuBox, menuBoxIsOpen, openMenuBox } from "../widgets/menu-switcher.test-helpers.js";
 import {
   expectCoverUnderBox,
@@ -41,7 +40,11 @@ import {
   wideMenuBody,
 } from "./till-table-order-screen.test-helpers.js";
 import type { OrderLine } from "../state/working-order.js";
-import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import {
+  openBillSwitcher,
+  partyBill,
+  switcherParty,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 afterEach(async () => {
   await parkTouch();
@@ -356,7 +359,7 @@ describe("the menu box's cover on a till", () => {
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;
-    for (const part of [backOf(el), root.querySelector("[data-order-top-bar] [data-party-menu]")!])
+    for (const part of [backOf(el), root.querySelector("[data-order-top-bar] [data-table-menu]")!])
       expect(hitAt(part)).toBe(menuClearOf(el));
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
     await userEvent.click(backOf(el), { force: true });
@@ -578,12 +581,7 @@ describe("the menu box's cover on a till", () => {
     el.party = switcherParty;
     el.bills = [partyBill("wo-1", 1, "10.00"), partyBill("wo-2", 2, "5.00")];
     await el.updateComplete;
-    const bills = root.querySelector<WtRowActions>("[data-bill-switcher]")!;
-    bills.show();
-    await vi.waitFor(() =>
-      expect(bills.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-    );
-    await el.updateComplete;
+    await openBillSwitcher(el);
     expect(isShown(menuCoverOf(root))).toBe(false);
     expect(isShown(menuClearOf(root))).toBe(false);
     expect(isShown(menuClearOutsideOf(root))).toBe(false);

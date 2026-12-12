@@ -390,7 +390,8 @@ describe("till-floor-screen's details sheet", () => {
         row.localName === "wt-menu-row" ? [row.label, row.value] : row.textContent?.trim(),
       ),
     ).toEqual([
-      ["Allergies", ""],
+      ["Allergies", "Not reviewed"],
+      ["Kitchen note", ""],
       ["Guests", 3],
       ["Name the party", "Ana"],
       ["Bill requested", ""],
@@ -408,8 +409,10 @@ describe("till-floor-screen's details sheet", () => {
       .shadowRoot!.querySelector('[data-today-action="join-with"]')!
       .getBoundingClientRect();
     const open = sheet.shadowRoot!.querySelector(".table-menu-primary")!.getBoundingClientRect();
-    expect(layout.left).toBeCloseTo(open.left);
-    expect(layout.right).toBeCloseTo(open.right);
+    expect(layout.left).toBeCloseTo(first.left);
+    expect(layout.right).toBeCloseTo(first.right);
+    expect(open.left - layout.left).toBeCloseTo(16);
+    expect(layout.right - open.right).toBeCloseTo(16);
     expect(layout.top).toBeCloseTo(actions.at(-1)!.getBoundingClientRect().bottom);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
     const join = sheet.shadowRoot!.querySelector('[data-today-action="join-with"]')!;
@@ -418,6 +421,7 @@ describe("till-floor-screen's details sheet", () => {
       .shadowRoot!.querySelector('[part="chevron"]')!;
     expect(join.getBoundingClientRect().width).toBe(first.width);
     expect(join.getBoundingClientRect().right - chevron.getBoundingClientRect().right).toBe(16);
+    expect(getComputedStyle(join.querySelector("wt-menu-row")!).borderBlockEndWidth).toBe("0px");
     el.canChangeToday = false;
     await el.updateComplete;
     await sheet.updateComplete;

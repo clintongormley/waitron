@@ -560,6 +560,15 @@ async function phone(over: Partial<TillTableOrderScreen> = {}, offered = dishes)
 }
 
 describe("till-table-order-screen: the menu sheet's Order foot", () => {
+  it("names the current bill on the Menu sheet's Order bar", async () => {
+    const { el } = await phone({
+      orderId: "wo-4",
+      party: { ...switcherParty, billCount: 2 },
+      bills: [partyBill("wo-1", 1, "0.00"), partyBill("wo-4", 2, "0.00", { billName: "Ana" })],
+    });
+    expect(footText(el)).toBe("Order · Ana");
+  });
+
   it("reads Order alone while nothing is new, and is not drawn side by side", async () => {
     const { el, host } = await phone();
     expect(shown(foot(el))).toBe(true);
@@ -1529,10 +1538,10 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     await vi.waitFor(() => expect(isShown(menuCoverOf(el))).toBe(false));
   });
 
-  it("opening the bill box draws no menu cover", async () => {
+  it("opening the bill picker draws no menu cover", async () => {
     const { el } = await inShell();
-    el.party = switcherParty;
-    el.bills = [partyBill("wo-4", 1, "12.00")];
+    el.party = { ...switcherParty, billCount: 2 };
+    el.bills = [partyBill("wo-4", 1, "12.00"), partyBill("wo-5", 2, "8.00")];
     await el.updateComplete;
     await showView(el, "order");
     const bills = el.shadowRoot!.querySelector<WtRowActions>("[data-bill-switcher]")!;

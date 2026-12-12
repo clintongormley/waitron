@@ -251,6 +251,7 @@ export class FloorTableDialogs {
       tables: host.tables,
       offersJoinWith: layoutEdits.offersJoinWith(table),
       api: host.api,
+      personId: host.personId,
       pendingDraftSave: host.pendingDraftSave,
       billBusy: jobActions.busy,
       choose: (kind, partyId) =>

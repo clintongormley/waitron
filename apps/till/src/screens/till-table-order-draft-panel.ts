@@ -22,6 +22,7 @@ export function kitchenNoteEditor(
   screen: TillTableOrderScreen,
   draft: WorkingOrderStore | null,
   visit: number,
+  focusMenu: () => void,
 ): TemplateResult {
   const party = screen.party;
   return html`<till-order-kitchen-note
@@ -32,7 +33,7 @@ export function kitchenNoteEditor(
     .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : screen.kitchenNoteRevision}
     .visit=${visit}
     .busy=${screen.busy}
-    .focusMenu=${() => screen.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
+    .focusMenu=${focusMenu}
     @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
       if (screen.party !== null || draft === null) return;
       event.stopPropagation();

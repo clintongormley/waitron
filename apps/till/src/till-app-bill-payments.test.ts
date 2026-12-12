@@ -1370,9 +1370,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
       expect(settlement).not.toBeNull();
       const billAmount = () =>
         tableOrder(el)
-          .shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-amount")
-          ?.textContent?.trim();
-      await vi.waitFor(() => expect(billAmount()).toBe(money("80.00")));
+          .shadowRoot!.querySelector("[data-table-menu]")
+          ?.getAttribute("sheet-heading");
+      await vi.waitFor(() => expect(billAmount()).toBe(`Bill 1 · ${money("80.00")}`));
       expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBe(settlement);
     } finally {
       await resetPage();

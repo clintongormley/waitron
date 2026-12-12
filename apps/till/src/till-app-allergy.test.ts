@@ -1,3 +1,4 @@
+import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { WtInput, WtSelectingHeader } from "@waitron/ui";
@@ -1082,18 +1083,21 @@ describe("A669 live table editor", () => {
     ).toBe(true);
   });
 
-  it("returns focus to the table name when its allergy editor closes", async () => {
+  it("returns focus to the table menu entry when its allergy editor closes", async () => {
     const { el } = await mountApp();
     const screen = await openTable(el);
     await leaveMenuSheet(screen);
     const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await openPartyMenu(screen);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
     await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
-    expect(screen.shadowRoot!.activeElement).toBe(menu);
-    expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+    const bill = screen.shadowRoot!.querySelector("[data-table-menu]")!;
+    await expect.poll(() => screen.shadowRoot!.activeElement).toBe(bill);
+    expect(bill.shadowRoot!.activeElement).toBe(
+      bill.shadowRoot!.querySelector("button[part=trigger]"),
+    );
   });
 
   it("keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on wide POS", async () => {
@@ -1139,13 +1143,16 @@ describe("A669 live table editor", () => {
   });
 
   it("opens Allergies from the table menu and saves an explicit answer with the reviewed revision", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     const { el } = await mountApp();
     const screen = await openTable(el);
     await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
     await expect.poll(() => screen.wide).toBe(true);
     await screen.updateComplete;
     const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await openPartyMenu(screen);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
     await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
     const form = dialog(el)!;
@@ -1175,7 +1182,11 @@ describe("A669 live table editor", () => {
     ]);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
     expect(screen.party?.revision).toBe(4);
-    expect(screen.shadowRoot!.activeElement).toBe(menu);
+    const bill = screen.shadowRoot!.querySelector("[data-table-menu]")!;
+    await expect.poll(() => screen.shadowRoot!.activeElement).toBe(bill);
+    expect(bill.shadowRoot!.activeElement).toBe(
+      bill.shadowRoot!.querySelector("button[part=trigger]"),
+    );
   });
 });
 

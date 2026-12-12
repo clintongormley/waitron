@@ -5,7 +5,8 @@ import type { OrderGroup } from "../api/kitchen-api.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
 import { reminderDueAt } from "./release-reminder.js";
 
-export type FloorPartyAction = "allergy" | "guests" | "name" | "move" | "finish";
+export type FloorPartyAction =
+  "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "finish";
 
 export type FloorOrderAction =
   | { kind: "fire"; partyId: string; groupId: string }

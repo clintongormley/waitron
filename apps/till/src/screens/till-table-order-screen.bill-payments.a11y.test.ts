@@ -143,16 +143,15 @@ describe("till-table-order-screen handheld Pay button look", () => {
           const { el } = await mountHandheld(theme, bill, balance);
           await resized(el);
           await showView(el, "order", { ifShown: true });
-          // The bill switcher is painted in the surface colour the drawer was.
-          const switcher = el
-            .shadowRoot!.querySelector("[data-bill-switcher]")!
-            .shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!;
+          const title = el
+            .shadowRoot!.querySelector("[data-order-top-bar]")!
+            .shadowRoot!.querySelector("header")!;
           const totals = el.shadowRoot!.querySelector<HTMLElement>("[data-bill-totals]")!;
           const pay = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
           expect(totals.getBoundingClientRect().width).toBeGreaterThan(0);
           expect(totals.scrollWidth).toBeLessThanOrEqual(totals.clientWidth);
           expect(pay.checkVisibility()).toBe(true);
-          backgrounds[theme] = getComputedStyle(switcher).backgroundColor;
+          backgrounds[theme] = getComputedStyle(title).backgroundColor;
           totals.scrollIntoView({ block: "end" });
           await page.screenshot({
             path: `__screenshots__/look/a796-handheld-pay-${theme}-${width}.png`,

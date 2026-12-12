@@ -1,3 +1,7 @@
+import {
+  openPartyMenu,
+  openTableMenu,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -133,10 +137,8 @@ async function mount(verb: "split-table" | "merge" | "move-dishes" = "move-dishe
   const { el: app } = await mountWidget<ActionsLeaveApp>("actions-leave-test-app", {});
   const screen = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
   await screen.updateComplete;
-  screen
-    .shadowRoot!.querySelector(verb === "split-table" ? "[data-party-menu]" : "[data-table-menu]")!
-    .shadowRoot!.querySelector<HTMLElement>("button")!
-    .click();
+  if (verb === "split-table") await openPartyMenu(screen);
+  else await openTableMenu(screen);
   await click(screen, `[data-action="${verb}"]`);
   return { app, screen };
 }
@@ -512,7 +514,12 @@ it("A803 single menu: a ⋮ item's old Discard answer does not replace a step op
 });
 
 it.each([
-  ["another bill", '[data-switch-bill="other"]', "switch-bill", { workingOrderId: "other" }],
+  [
+    "another bill",
+    '[data-switch-bill="other"]',
+    "switch-bill",
+    { workingOrderId: "other", keepOrder: true },
+  ],
   ["+ New bill", "[data-new-bill]", "new-bill", {}],
 ])(
   "A803 switcher: choosing %s asks before leaving staged picks",
@@ -537,7 +544,7 @@ it.each([
   },
 );
 it.each([
-  ['[data-switch-bill="other"]', "switch-bill", { workingOrderId: "other" }],
+  ['[data-switch-bill="other"]', "switch-bill", { workingOrderId: "other", keepOrder: true }],
   ["[data-new-bill]", "new-bill", {}],
 ])(
   "A803 switcher: %s with Move dishes open and nothing chosen sends at once, asking nothing",
@@ -634,7 +641,7 @@ it("A803 move dishes unsaved: switching bill with a dish picked asks, and keeps 
   await answer(app, "discard");
   await expect
     .poll(() => app.commands)
-    .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other" } }]);
+    .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other", keepOrder: true } }]);
   expect(moveOpen(screen)).toBe(false);
 });
 it("A803 move dishes unsaved: leaving the table with a dish picked asks, and keeps the picks on stay", async () => {
@@ -695,7 +702,7 @@ it("A803 move dishes unsaved: with nothing picked, Back and switching bill ask n
   await click(screen, '[data-bill-switcher] [data-switch-bill="other"]');
   await expect
     .poll(() => app.commands)
-    .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other" } }]);
+    .toEqual([{ type: "switch-bill", detail: { workingOrderId: "other", keepOrder: true } }]);
   expect((await question(app)).open).toBe(false);
 });
 it("A803 move dishes unsaved: a refresh is not a change, and keeps a pick it does not touch", async () => {

@@ -32,6 +32,7 @@ export interface FloorDetailsOptions {
   tables: readonly TableState[];
   offersJoinWith: boolean;
   api: TillApi | undefined;
+  personId: string;
   pendingDraftSave: PendingFloorDraftSave | undefined;
   billBusy: boolean;
   choose: (action: FloorPartyAction, partyId: string) => void;
@@ -54,6 +55,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .tables=${options.tables}
     .offersJoinWith=${options.offersJoinWith}
     .api=${options.api}
+    .personId=${options.personId}
     .pendingDraftSave=${options.pendingDraftSave}
     .billBusy=${options.billBusy}
     .choosePartyAction=${options.choose}
@@ -171,8 +173,11 @@ export const floorTableMenuStyles = css`
   .floor-table-menu::part(trigger) {
     display: none;
   }
-  :is(.floor-table-menu, .party-menu)::part(rows) {
-    padding-inline: var(--wt-space-4);
+  .floor-table-menu[data-occupied] {
+    --wt-menu-sheet-panel-breakpoint: Infinity;
+  }
+  :is(.table-menu-header, .table-menu-primary, .floor-table-menu .table-warning-bands) {
+    margin-inline: var(--wt-space-4);
   }
   .table-menu-header {
     display: flex;
@@ -216,10 +221,13 @@ export const floorTableMenuStyles = css`
   .table-warning-bands {
     margin-block-end: var(--wt-space-2);
   }
+  .floor-table-menu > :has(+ .table-menu-finish) > :last-child:is([data-row-choice], wt-menu-row) {
+    --wt-sheet-row-divider-width: 0px;
+  }
   :is(.floor-table-menu, .party-menu) [data-finish-table] {
     display: block;
     inline-size: auto;
-    margin-block-start: var(--wt-space-2);
+    margin: var(--wt-space-2) var(--wt-space-4) 0;
   }
   :is(.floor-table-menu, .party-menu) [data-finish-table]::part(button) {
     inline-size: 100%;

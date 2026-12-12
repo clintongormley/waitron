@@ -1,3 +1,4 @@
+import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -10,7 +11,7 @@ import {
   resized,
   showView,
 } from "./till-table-order-screen.test-helpers.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, tokenColour } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "./till-table-order-screen.js";
 import { clearOrderTopOfDock } from "./table-view-scroll.js";
@@ -47,12 +48,13 @@ const menuNote = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-party-menu] [data-action="kitchen-note"]');
 
 async function openMenu(el: TillTableOrderScreen) {
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!);
+  await openPartyMenu(el);
 }
 
 it("opens the table-wide note from its menu under Allergies", async () => {
   const { el } = await mount({ party, kitchenNote: "Together", draftStore: null });
   new LeaveController(el);
+  expect(orderNote(el)?.querySelector(".note-label")?.textContent).toBe("Kitchen note");
   await openMenu(el);
   const choice = menuNote(el);
   expect(choice).not.toBeNull();
@@ -73,7 +75,19 @@ it("opens the table-wide note from its menu under Allergies", async () => {
   await userEvent.click(top.shadowRoot!.querySelector("wt-button")!);
   await vi.waitFor(() => expect(widget(el).shadowRoot!.querySelector("wt-dialog")).toBeNull());
   const menu = el.shadowRoot!.querySelector("[data-party-menu]")!;
-  expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+  expect(menu.shadowRoot!.activeElement).toBe(
+    menu.shadowRoot!.querySelector("button[part=trigger]"),
+  );
+});
+
+it("draws the phone Kitchen note strip on the order surface", async () => {
+  await page.viewport(390, 844);
+  const { el } = await mount({ party, kitchenNote: "Together" });
+  await showView(el, "order");
+  expect(orderNote(el)?.checkVisibility()).toBe(true);
+  expect(getComputedStyle(widget(el)).backgroundColor).toBe(
+    tokenColour(el.shadowRoot!, "--wt-color-surface"),
+  );
 });
 
 it("keeps the editor visible and preserves its draft when the till narrows", async () => {

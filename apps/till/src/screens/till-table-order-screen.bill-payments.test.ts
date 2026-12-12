@@ -541,7 +541,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       "Overpaid",
       money("5.00"),
     ]);
-    expect(text(el.shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-caption"))).toBe(
+    expect(el.shadowRoot!.querySelector("[data-table-menu]")?.getAttribute("sheet-heading")).toBe(
       `Bill 1 · ${money("5.00")} overpaid`,
     );
     expect(el.shadowRoot!.querySelector("[data-overpaid] p:not([data-closes-bill])")).toBeNull();
@@ -600,7 +600,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         );
         expect(asked).toEqual([]);
       }
-      expect(el.shadowRoot!.querySelector(".bill-switcher-amount")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-bill-switcher]")).toBeNull();
     },
   );
 

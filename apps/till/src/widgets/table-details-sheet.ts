@@ -8,7 +8,7 @@ import type { TillApi } from "../api/client.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { UnsentDraft } from "../api/drafts-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import { countText, named, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { mapLook, readyText } from "../state/floor-look.js";
@@ -29,24 +29,25 @@ import {
   type PendingFloorDraftSave,
 } from "./floor-table-menu.js";
 
+import { unsentDescription } from "../state/unsent-description.js";
 import {
   allergySummary,
   billRequestRow,
   finishTableButton,
+  kitchenNoteActionRow,
   partyActionRow,
   tablePartyActionStyles,
 } from "./table-party-actions.js";
 
-export function unsentText({ billNumber, ownerName, lineCount }: UnsentDraft): string {
+export function unsentText(
+  { billNumber, ownerId, ownerName, lineCount }: UnsentDraft,
+  personId = "",
+): string {
   const bill =
     billNumber === null
       ? t("floor.unsent_bill_unnumbered")
       : t("floor.unsent_bill").replace("{n}", String(billNumber));
-  return `${bill} · ${named(
-    ownerName,
-    countText(lineCount, "floor.unsent_owner", "floor.unsent_owner_one"),
-    countText(lineCount, "floor.unsent", "floor.unsent_one"),
-  )}`;
+  return `${bill} · ${unsentDescription({ ownerId, ownerName, lineCount }, personId)}`;
 }
 
 /** Nothing of the party is left to pay, and no tab is open that could still take a round. */
@@ -126,11 +127,12 @@ interface TableMenuDetailsOptions {
   now: number;
   savedName: string | null;
   showBillRequestChip: boolean;
+  personId: string;
 }
 
 export function tableMenuDetails(
   table: TableState,
-  { now, savedName, showBillRequestChip }: TableMenuDetailsOptions,
+  { now, savedName, showBillRequestChip, personId }: TableMenuDetailsOptions,
 ): TemplateResult | typeof nothing {
   const party = table.party;
   const look = party === null ? undefined : mapLook([table], now);
@@ -148,7 +150,7 @@ export function tableMenuDetails(
   const kitchen = kitchenProgress(table);
   if (kitchen !== "") lines.push(html`<li data-kitchen>${kitchen}</li>`);
   for (const draft of party?.unsentDrafts ?? [])
-    lines.push(html`<li data-unsent>${unsentText(draft)}</li>`);
+    lines.push(html`<li data-unsent>${unsentText(draft, personId)}</li>`);
   if (reminderDueAt(party?.reminder) <= now)
     lines.push(html`<li class="fire-due" data-fire-due>${fireWarningWords(party?.reminder)}</li>`);
   if (table.nextReservation !== null)
@@ -204,6 +206,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
 
   @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false }) personId = "";
   @property({ attribute: false }) pendingDraftSave?: PendingFloorDraftSave;
   @property({ attribute: false }) billBusy = false;
   @property({ attribute: false }) choosePartyAction?: (
@@ -335,9 +338,9 @@ export class TillTableDetailsSheet extends LitElement {
     if (action !== "rotate") this.#emit("details-close");
   }
 
-  #todayActions(table: TableState): TemplateResult | typeof nothing {
+  #offeredTodayActions(table: TableState): SheetAction[] {
     const occupied = table.party !== null || table.hasOpenTab;
-    const offered = this.actions
+    return this.actions
       ? sheetActions(table, this.tables).filter(
           (action) =>
             (this.offersJoinWith || action !== "join-with") &&
@@ -345,6 +348,12 @@ export class TillTableDetailsSheet extends LitElement {
             (action !== "back" || table.today?.movedFromSaved === true),
         )
       : [];
+  }
+
+  #todayActions(
+    table: TableState,
+    offered: readonly SheetAction[],
+  ): TemplateResult | typeof nothing {
     if (offered.length === 0) return nothing;
     const actions = MENU_ACTIONS.filter((action) => offered.includes(action));
     return html`${actions.map(
@@ -364,7 +373,12 @@ export class TillTableDetailsSheet extends LitElement {
     )}`;
   }
 
-  #partyActions(table: TableState, party: TableParty, choose: (action: FloorPartyAction) => void) {
+  #partyActions(
+    table: TableState,
+    party: TableParty,
+    choose: (action: FloorPartyAction) => void,
+    offersLayoutJoin: boolean,
+  ) {
     const allergy =
       this.#allergy === null && table.hasAllergy
         ? t("floor.allergy")
@@ -374,10 +388,12 @@ export class TillTableDetailsSheet extends LitElement {
     const requested = billRequestOf(this.tables, party.id) !== undefined;
     return html`<div data-keep-open>
       ${row("allergy", "allergy.title", allergy)}
+      ${kitchenNoteActionRow(party.kitchenNote.note, (_, action) => choose(action), this.billBusy)}
       ${row("guests", "table.action_guests", party.guestCount)}
       ${row("name", "table.action_name", party.name)}
       ${billRequestRow(requested, this.billBusy, (_, checked) => this.requestPartyBill?.(party, checked), true)}
       ${row("move", "table.action_move_to_table")}
+      ${offersLayoutJoin ? nothing : row("join", "table.action_join")}
     </div>`;
   }
 
@@ -391,15 +407,18 @@ export class TillTableDetailsSheet extends LitElement {
       now,
       savedName: this.savedName,
       showBillRequestChip: party === null,
+      personId: this.personId,
     });
     const choose = (action: FloorPartyAction) => {
       if (party === null) return;
       this.#emit("details-close");
       this.choosePartyAction?.(action, party.id);
     };
-    const todayActions = this.#todayActions(table);
+    const offeredToday = this.#offeredTodayActions(table);
+    const todayActions = this.#todayActions(table, offeredToday);
     return html`<wt-row-actions
       class="floor-table-menu"
+      ?data-occupied=${table.party !== null}
       bottom-sheet
       ?focus-sheet=${this.canSnoozeWarnings && table.party !== null && tableWarning(table.signals) !== undefined}
       panel
@@ -425,8 +444,9 @@ export class TillTableDetailsSheet extends LitElement {
             </button>`
           : nothing
       }
-      ${party === null ? nothing : this.#partyActions(table, party, choose)} ${todayActions}
-      ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
+      ${party === null ? nothing : this.#partyActions(table, party, choose, offeredToday.includes("join-with"))}
+      ${todayActions}
+      ${party === null ? nothing : html`<div class="table-menu-finish" data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
     </wt-row-actions>`;
   }
 }

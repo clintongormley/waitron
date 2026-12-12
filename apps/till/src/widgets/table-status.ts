@@ -188,13 +188,18 @@ export class TillTableWarningBand extends LitElement {
 
   override render() {
     clearTimeout(this.#timer);
-    if (this.party === null) return nothing;
+    if (this.party === null) {
+      this.removeAttribute("data-warning-visible");
+      return nothing;
+    }
     const tables = partyRows(this.tables, this.party);
     const now = Date.now();
     const next = Math.min(...tables.map((table) => nextMapJobMinute(table, now, "table-warning")));
     if (this.isConnected && Number.isFinite(next))
       this.#timer = setTimeout(() => this.requestUpdate(), delayUntil(next));
-    return tableWarningBand(tables, now, this.canSnoozeWarnings);
+    const band = tableWarningBand(tables, now, this.canSnoozeWarnings);
+    this.toggleAttribute("data-warning-visible", band !== nothing);
+    return band;
   }
 }
 
@@ -229,10 +234,30 @@ export class TillTableStatus extends LitElement {
         inset-block-end: var(--order-status-notice-end, auto);
         z-index: 1;
       }
+
+      .flash-notice[data-guard-fixed]:not([open]) {
+        position: fixed;
+        inset: var(--guard-top) auto auto var(--guard-left);
+        inline-size: 0;
+      }
     `,
   ];
 
-  @property({ attribute: false }) tables: TableState[] = [];
+  #tables: TableState[] = [];
+  #beforeTableRead?: DOMRect;
+
+  @property({ attribute: false })
+  get tables(): TableState[] {
+    return this.#tables;
+  }
+  set tables(tables: TableState[]) {
+    if (tables === this.#tables) return;
+    const notice = this.shadowRoot?.querySelector<WtToast>("wt-toast[open]");
+    // The warning band can move the toast before this component renders the same table reading.
+    if (notice) this.#beforeTableRead ??= notice.getBoundingClientRect();
+    this.#tables = tables;
+  }
+
   @property({ attribute: false }) party: TableParty | null = null;
 
   #judgedPartyId: string | null = null;
@@ -253,11 +278,16 @@ export class TillTableStatus extends LitElement {
   }
 
   /** Called before the toast redraws closed, so it still measures the open notice. */
-  #keepSpot(notice: WtToast): void {
+  #keepSpot(notice: WtToast, beforeRead?: DOMRect): void {
     this.#releaseSpot();
-    const { width, height } = notice.getBoundingClientRect();
+    const { width, height } = beforeRead ?? notice.getBoundingClientRect();
     notice.style.minInlineSize = `${width}px`;
     notice.style.minBlockSize = `${height}px`;
+    if (beforeRead) {
+      notice.style.setProperty("--guard-top", `${beforeRead.top}px`);
+      notice.style.setProperty("--guard-left", `${beforeRead.left}px`);
+      notice.setAttribute("data-guard-fixed", "");
+    }
     this.#kept = notice;
     this.#guard = setTimeout(() => this.#releaseSpot(), CLOSED_NOTICE_GUARD_MS);
   }
@@ -266,6 +296,9 @@ export class TillTableStatus extends LitElement {
     clearTimeout(this.#guard);
     this.#kept?.style.removeProperty("min-inline-size");
     this.#kept?.style.removeProperty("min-block-size");
+    this.#kept?.style.removeProperty("--guard-top");
+    this.#kept?.style.removeProperty("--guard-left");
+    this.#kept?.removeAttribute("data-guard-fixed");
     this.#kept = null;
   }
 
@@ -278,10 +311,12 @@ export class TillTableStatus extends LitElement {
   }
 
   override updated(): void {
+    const beforeRead = this.#beforeTableRead;
+    this.#beforeTableRead = undefined;
     const notice = this.renderRoot.querySelector<WtToast>("wt-toast[data-flash-notice]");
     if (notice === null) return;
     if (this.#message === "" && notice.open) {
-      this.#keepSpot(notice);
+      this.#keepSpot(notice, beforeRead);
       notice.open = false;
     }
     const partyId = this.party!.id;

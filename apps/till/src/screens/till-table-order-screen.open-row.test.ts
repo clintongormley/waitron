@@ -588,10 +588,10 @@ describe("opening a row near the window's foot", () => {
     },
   );
 
-  // Side by side at 844 × 270 the order's pane holds a whole row, but not an opened box.
+  // Side by side at 844 × 258 the order's pane holds a whole row, but not an opened box.
   it.each([
     [700, 200],
-    [844, 270],
+    [844, 258],
   ])(
     "at %i × %i, where the box is taller than the list shows, its foot wins over its line",
     async (width, height) => {

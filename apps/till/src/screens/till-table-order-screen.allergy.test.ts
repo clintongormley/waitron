@@ -11,6 +11,7 @@ import {
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -176,7 +177,7 @@ it("offers Allergies first in Actions even before an answer or dish exists", asy
   await resized(el);
   const events: Event[] = [];
   el.addEventListener("edit-party-allergy", (event) => events.push(event));
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-move-split]")!);
+  await openPartyMenu(el);
   const controls = el.shadowRoot!.querySelectorAll<HTMLElement>(
     "[data-table-menu-table] [data-action]",
   );

@@ -325,7 +325,7 @@ export class TillOrderKitchenNote extends LitElement {
       >
         ${kitchenNoteIcon}
         <span>
-          <span class="note-label">${t("kitchen_note.table_title")}</span>
+          <span class="note-label">${t("kitchen_note.menu_title")}</span>
           <span class="note-value">${this.note}</span>
         </span>
         <wt-icon name="chevron-right" size="lg"></wt-icon>

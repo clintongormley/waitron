@@ -84,6 +84,23 @@ test("Back emits one composed event from the bar", async () => {
   }
 });
 
+test("a Back icon keeps the accessible name and sends Back without a visible label", async () => {
+  const bar = await mountThemed(
+    '<wt-top-bar heading="Table 4" back-icon="home" back-label="Tables"></wt-top-bar>',
+    "light",
+  );
+  const back = bar.shadowRoot!.querySelector("wt-button")!;
+  expect(back.querySelector('wt-icon[name="home"]')).not.toBeNull();
+  expect(back.querySelector(".back-label")).toBeNull();
+  const button = back.shadowRoot!.querySelector("button")!;
+  expect(page.getByRole("button", { name: "Tables", exact: true }).query()).toBe(button);
+  expect(button.getBoundingClientRect().height).toBe(44);
+  const listener = vi.fn();
+  bar.addEventListener("wt-back", listener);
+  await userEvent.click(button);
+  expect(listener).toHaveBeenCalledOnce();
+});
+
 test("a close label draws a 44 px icon-only close at the start that sends one wt-back", async () => {
   const bar = await mountThemed(
     '<wt-top-bar heading="Sirloin" subtitle="€21.50" back-label="Table 4" close-label="Close"></wt-top-bar>',

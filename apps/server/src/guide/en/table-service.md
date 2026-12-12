@@ -5,8 +5,8 @@ To practise a card payment on a Demo or Prepare box, use the [Demo card reader](
 ## Apply a discount {#comps-and-discounts}
 
 To discount a dish already sent, open its row among the sent dishes, press **More** (⋮) and choose
-**Discount…**. To discount the whole table bill, choose **Discount the bill** from **⋮** beside the
-bill switcher; for a set menu, open its row in **Bill** and choose **Discount…**. At the Counter, once you open a parked order or a
+**Discount…**. To discount the whole table bill, choose **Discount the bill** from **⋮** at the top of the
+order; for a set menu, open its row in **Bill** and choose **Discount…**. At the Counter, once you open a parked order or a
 table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. If your reason offers a choice, tap **Free**, **%** or **€**. The button says what
@@ -210,7 +210,7 @@ or takes its final payment. The saved choice lets the bill grow above the simpli
 or printing it with **Print the bill** issues the invoice; recording an unpaid departure also issues
 it, leaving the amount unpaid. A bill still open when the business day ends is issued then.
 
-At a table, open **Full invoice** from **⋮** beside the bill switcher. You can also choose
+At a table, open **Full invoice** from **⋮** at the top of the order. You can also choose
 **Full invoice instead** in **Pay**. After you save a customer, Pay shows their name with **Change**.
 When you merge bills or move every dish to another bill, Waitron asks before changing the customer
 on a full invoice.
@@ -927,47 +927,40 @@ In **Edit booking**, choose **Cancel** to leave without saving your edits and ke
 ## Switch bills {#bill-switcher}
 
 Guests often pay separately: two couples at one table, or one guest who pays for their own drinks.
-Each of them gets a bill of their own at the table. The bill switcher shows the current bill and its
-amount at the top of the order, below any table warning. If the table has several bills, the number
-on the right shows where the current bill sits in the list. **2 of 3** means you are on the second bill.
+Each of them gets a bill of their own at the table. With several bills, the order title shows the
+short table name, the current bill and a down arrow. A named bill takes its name from the one you gave it.
 
-Tap the switcher to list the table's bills in number order. On a narrow screen, the list opens
-from the bottom. The teal check marks the bill you have open. Each row shows the bill's number and
-name, what it still owes, how much it was paid over its total, such as **€5.00 overpaid**, or
-**Paid ✓** (**Deferred payment** for a bill closed as a deferred payment), and a line such as **Ana has an unsent order: 3 items** for each person with dishes on that bill not yet sent. When another bill holds dishes you have not
-sent, the switcher says so, such as **✎ Bill 2 unsent**, and the list marks that bill **✎ Unsent**.
-Choose a row to put that bill on screen. On a phone, you start on **Menu** for an empty bill and
-**Order** for a bill with dishes. You can name a paid bill and print a copy when it has a receipt.
-New dishes go on a separate bill. Choose **+ New bill**, last in the list, to start another bill at
-the table.
+Tap the title to list the bills by number. The check marks the bill on screen. Each row shows what
+is still due, what was paid over its total, or **Paid**. A deferred bill says **Deferred payment**.
+The row names who has dishes to send and marks another bill with your dishes **Unsent**. Choose
+a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
+You can name a paid bill and print a copy if it has a receipt. Put new dishes on a separate bill.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
-If the menu is open on a handheld, tap **Order** first. Tap **Tables** at the top of the order to go
-to the tables. If you opened it from Counter, tap **Counter**.
-On Tables, use **Not sent** or a table shortcut to pick up another draft. The order shows the
-table name, guest count and party name at the top.
+If the menu is open on a handheld, tap **Order** first. Tap the home icon at the top of the order to
+return to Tables, or to Counter if you opened the order there.
+On Tables, use **Not sent** or a table shortcut to pick up another draft.
 
-Tap the table name to open the table menu. At the top you can see the guests,
-amount due, bills, seating time and any current warnings. You can check **Allergies**,
-change **Guests** or **Name the party**, and turn **Bill requested** on or off. Use **Move to another
-table**, **Join tables** or **Split the table** to change where the party sits. **Finish table** is at
-the bottom of the sheet.
+Tap **⋮**, then the table name in the first row to open the table menu. The heading shows the table
+and seating time. **Guests** shows the guest count and **Name the party** shows the saved name.
+You can change those details, check **Allergies**, or turn **Bill requested** on or off. Use
+**Move to another table**, **Join tables**, or **Split the table** to change where the party sits.
+**Finish table** is at the bottom. **Back** in the heading returns to the bill menu.
 
 **Allergies**, **Guests** and **Name the party** open an editor. Tap the table name at the top to
 return to the same bill. Use **Back** at the top of **Move to another table**, **Join tables** or
 **Split the table** to go back a step. If you changed a field, you can keep editing or discard the
 changes.
 
-To give the kitchen one instruction for the table, tap the table name and choose
-**Note for the kitchen**. Write the note and tap **Save**. It appears on station tickets and kitchen
-screens and applies to every bill once you seat the table. Tap the saved note above the dishes
-to edit it. To remove it, tap **Clear**, then **Save**. To record or change the table's allergies,
-tap the table name and choose **Allergies**. Recorded allergies appear above the dishes. To remove
-a guest from the allergy record, tap **Delete** by their name, confirm, then tap **Save**.
+Choose **Kitchen note** in the table menu to give the kitchen one instruction for every bill.
+Write the note and tap **Save**. It appears on station tickets and kitchen screens. Tap the saved
+note above the dishes to edit it. To remove it, tap **Clear**, then **Save**. Use **Allergies** in
+that same menu to record the table's allergies. Recorded allergies appear above the dishes. To
+remove a guest from the allergy record, tap **Delete** by their name, confirm, then tap **Save**.
 
-Tap **⋮** beside the bill switcher to open the action sheet for the bill you are viewing. Check
+Open **⋮** to act on the bill you are viewing. Check
 the bill name and balance at the top. On a phone, swipe down from the handle or heading to close the sheet.
 Choose **Full invoice** before **Print the bill** if you need
 to enter invoice details. **Merge bills** and **Move this bill** fill the screen on a phone and

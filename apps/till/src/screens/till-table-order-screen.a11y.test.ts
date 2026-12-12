@@ -402,9 +402,9 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     );
     await showView(el, "order", { ifShown: true });
     const sheet = el.shadowRoot!.querySelector("[data-party-menu]")!;
-    await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+    await openPartyMenu(el);
     expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-    expect(sheet.querySelector("[data-table-summary]")).not.toBeNull();
+    expect(sheet.querySelector("[data-table-menu-table]")).not.toBeNull();
     expect(sheet.querySelector("wt-switch")!.checked).toBe(true);
     await expectNoA11yViolations(host);
   });

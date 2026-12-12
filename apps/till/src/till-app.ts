@@ -453,6 +453,7 @@ import type {
   MealEndDeclinedDetail,
   TableRelocationOpenDetail,
   SplitRefusal,
+  SwitchBillDetail,
   TakeOverDraftDetail,
   TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
@@ -2085,7 +2086,7 @@ export class TillApp extends LitElement {
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
   /** The bill chosen last in the switcher while the draft's save before showing it is out. */
-  #switchTo: { workingOrderId: string; menu: boolean } | undefined;
+  #switchTo: { workingOrderId: string; menu: boolean; keepOrder: boolean } | undefined;
   /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
   #groupsRead = 0;
   #groupsShown = 0;
@@ -9333,11 +9334,10 @@ export class TillApp extends LitElement {
   }
 
   async #onSwitchBill(event: Event): Promise<void> {
-    const { workingOrderId, menu, pick } = (
-      event as CustomEvent<{ workingOrderId: string; menu?: boolean; pick?: MenuPick }>
-    ).detail;
+    const { workingOrderId, menu, pick, keepOrder } = (event as CustomEvent<SwitchBillDetail>)
+      .detail;
     const current = this.#tableOpener.nextRoundPick(pick);
-    const shown = await this.#switchToBill(workingOrderId, menu);
+    const shown = await this.#switchToBill(workingOrderId, menu, keepOrder);
     if (shown) {
       await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
       await current?.(workingOrderId);
@@ -9345,15 +9345,18 @@ export class TillApp extends LitElement {
   }
 
   /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
-   * the table or the bill on screen changed while the save was out. True when it showed a bill, whose
-   * lines and balance the caller reads. */
-  async #switchToBill(workingOrderId: string, menu = false): Promise<boolean> {
-    this.#switchTo = { workingOrderId, menu };
+   * the table or the bill on screen changed while the save was out. */
+  async #switchToBill(workingOrderId: string, menu = false, keepOrder = false): Promise<boolean> {
+    this.#switchTo = { workingOrderId, menu, keepOrder };
     const left = this.#billLeaving();
     if (!(await this.#flushBeforeSwitch())) return false;
     const chosen = this.#switchTo;
     this.#switchTo = undefined;
     if (chosen === undefined) return false;
+    if (chosen.keepOrder)
+      this.renderRoot
+        .querySelector("till-table-order-screen")
+        ?.keepOrderForBill(chosen.workingOrderId);
     this.#showBill(chosen.workingOrderId, left, chosen.menu);
     return true;
   }
@@ -12150,6 +12153,7 @@ export class TillApp extends LitElement {
         .carriedRevisions=${this.floorCarried}
         .api=${this.api}
         .operatorSession=${this.#operatorSession}
+        .personId=${signingIn ? "" : this.operatorPersonId}
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}

@@ -255,9 +255,12 @@ it("keeps the box's discounted figure for the bill left while its own price is s
   await addDish(el);
   await vi.waitFor(() => expect(server.drafts.some(({ billId }) => billId === "wo-4")).toBe(true));
   await openPartyMenu(order);
-  expect(order.shadowRoot!.querySelector("[data-table-summary]")?.textContent).toBe(
-    "2 guests · 2 bills",
-  );
+  expect(
+    order.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      '[data-party-menu] [data-action="guests"] wt-menu-row',
+    )?.value,
+  ).toBe(2);
+  expect(order.shadowRoot!.querySelectorAll("[data-switch-bill]")).toHaveLength(2);
   await closePartyMenu(order);
   stream.event("change", '[{"type":"order_drafts"}]');
   await flush(el);
@@ -434,9 +437,11 @@ it.each([1, 2])(
     await showView(order, "menu");
     await addDish(el);
     await openPartyMenu(order);
-    expect(order.shadowRoot!.querySelector("[data-table-summary]")?.textContent).toContain(
-      "€44.00",
-    );
+    const orderAmount =
+      count === 1
+        ? order.shadowRoot!.querySelector('[data-foot="pay"] .foot-amount')?.textContent?.trim()
+        : stillToPay(order);
+    expect(orderAmount).toBe("€44.00");
     await closePartyMenu(order);
     emit(order, "back-to-floor");
     await waitForTableExit(el);

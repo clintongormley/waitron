@@ -194,6 +194,8 @@ export const catalanFloor = {
   "floor.unsent_one": "Una comanda sense enviar: 1 article",
   "floor.unsent_owner": "{name} té una comanda sense enviar: {n} articles",
   "floor.unsent_owner_one": "{name} té una comanda sense enviar: 1 article",
+  "floor.unsent_yours": "La teva comanda sense enviar: {n} articles",
+  "floor.unsent_yours_one": "La teva comanda sense enviar: 1 article",
   "floor.unsent_mark": "Sense enviar",
   "floor.view_map": "Plànol",
   "floor.view_list": "Llista",
@@ -318,6 +320,8 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "floor.unsent_yours": "La teua comanda sense enviar: {n} articles",
+  "floor.unsent_yours_one": "La teua comanda sense enviar: 1 article",
   "table.action_join": "Unix taules",
   "table.draft_read_failed": "No s’ha pogut llegir la comanda d’esta taula.",
   "table.guests_save": "Guarda",

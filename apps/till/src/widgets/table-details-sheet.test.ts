@@ -80,6 +80,84 @@ const lines = (el: TillTableDetailsSheet) =>
   );
 
 describe("till-table-details-sheet", () => {
+  it.each(["kitchen-note", "join"])(
+    "opens the occupied table's %s action on Order",
+    async (action) => {
+      const choosePartyAction = vi.fn();
+      const el = await mount({
+        table: table({ ...seated, party: party() }),
+        primary: { label: "floor.menu_open", run: () => undefined },
+        actions: true,
+        choosePartyAction,
+      });
+      const button = find(el, `[data-action="${action}"]`);
+      expect(button).not.toBeNull();
+      await expect.poll(() => button?.checkVisibility()).toBe(true);
+      await userEvent.click(button!);
+      expect(choosePartyAction).toHaveBeenCalledWith(action, "p1");
+    },
+  );
+
+  it("ends the occupied Floor table's actions without a divider above Finish table", async () => {
+    const el = await mount({
+      table: table({ ...seated, party: party() }),
+      primary: { label: "floor.menu_open", run: () => undefined },
+      actions: true,
+    });
+    const finish = find(el, "[data-finish-table]")!;
+    await expect.poll(() => finish.checkVisibility()).toBe(true);
+    expect(getComputedStyle(find(el, '[data-action="join"]')!).borderBlockEndWidth).toBe("0px");
+    expect(getComputedStyle(find(el, '[data-action="move"]')!).borderBlockEndWidth).toBe("1px");
+  });
+
+  it("puts the occupied Floor table menu against the bottom at till width", async () => {
+    await page.viewport(1180, 900);
+    try {
+      const el = await mount({ table: table({ ...seated, party: party() }) });
+      const root = el.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!;
+      await expect.poll(() => root.querySelector("[popover]")?.matches(":popover-open")).toBe(true);
+      const sheet = actionSheetPart(root, "sheet");
+      await expect.poll(() => Math.round(sheet.getBoundingClientRect().bottom)).toBe(900);
+      expect(actionSheetPart(root, "handle").getBoundingClientRect().height).toBeGreaterThan(0);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("calls the signed-in person's unsent order yours while still naming another person's", async () => {
+    const savedAt = "2026-10-26T12:00:00.000Z";
+    const el = await mount({
+      personId: "clerk",
+      table: table({
+        ...seated,
+        party: party({
+          unsentDrafts: [
+            {
+              billId: "b1",
+              billNumber: 1,
+              ownerId: "clerk",
+              ownerName: "Ana",
+              lineCount: 2,
+              savedAt,
+            },
+            {
+              billId: "b2",
+              billNumber: 2,
+              ownerId: "peer",
+              ownerName: "Ana",
+              lineCount: 1,
+              savedAt,
+            },
+          ],
+        }),
+      }),
+    });
+    expect(lines(el)).toEqual([
+      "Bill 1 · Your unsent order: 2 items",
+      "Bill 2 · Ana has an unsent order: 1 item",
+    ]);
+  });
+
   it("uses the bill amount without a draft preview when Floor shows no draft", async () => {
     const bill = { ...tabBill, total: "38.50", outstanding: "38.50" };
     const getDraftPreview = vi.fn(async () => ({
@@ -621,7 +699,7 @@ describe("till-table-details-sheet", () => {
     expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
   });
 
-  it("aligns the swatch with the table name and insets action rows by 16 px", async () => {
+  it("aligns the swatch with the table name and spans the sheet with each action row", async () => {
     const el = await mount({
       table: table({ ...seated, party: party() }),
       actions: true,
@@ -636,8 +714,8 @@ describe("till-table-details-sheet", () => {
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
     const sheetBounds = surface.getBoundingClientRect();
     const rowBounds = box("[data-action=guests]");
-    expect(rowBounds.left - sheetBounds.left).toBeCloseTo(16);
-    expect(sheetBounds.right - rowBounds.right).toBeCloseTo(16);
+    expect(rowBounds.left).toBeCloseTo(sheetBounds.left);
+    expect(rowBounds.right).toBeCloseTo(sheetBounds.right);
     expect(getComputedStyle(surface).backgroundColor).toBe(
       tokenColour(el.shadowRoot!, "--wt-color-surface"),
     );

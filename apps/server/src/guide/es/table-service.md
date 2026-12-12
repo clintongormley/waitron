@@ -6,7 +6,7 @@ Para practicar un cobro con tarjeta en un servidor en modo Demostración o Prepa
 
 Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos enviados, pulsa
 **Más** (⋮) y elige **Descuento…**. Para toda la cuenta de una mesa, elige **Descuento en la
-cuenta** en **⋮** junto al selector de cuentas; para un menú, abre su línea en **Cuenta** y elige
+cuenta** en **⋮** en la parte superior del pedido; para un menú, abre su línea en **Cuenta** y elige
 **Descuento…**. En el mostrador, cuando abres en la cesta un pedido aparcado o la cuenta de una mesa, elige
 **Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
@@ -224,7 +224,7 @@ la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al reg
 ido sin pagar también se emite y queda pendiente de pago. Una cuenta que sigue abierta al terminar
 el día de trabajo se emite entonces.
 
-En una mesa, abre **Factura completa** desde **⋮** junto al selector de cuentas. También puedes
+En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
 elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, Cobrar muestra
 su nombre con **Cambiar**. Al juntar cuentas o mover todos los platos a otra cuenta, Waitron
 pregunta antes de cambiar el cliente de una factura completa.
@@ -984,52 +984,45 @@ En **Editar reserva**, elige **Cancelar** para salir sin guardar tus cambios y c
 ## Cambiar de cuenta {#bill-switcher}
 
 Es habitual que los clientes paguen por separado: dos parejas en una misma mesa, o alguien que paga
-sus propias bebidas. Cada uno tiene entonces su propia cuenta en la mesa. El selector de cuentas
-muestra la cuenta abierta y su importe arriba en el pedido, debajo de los avisos de la mesa. Si hay
-varias cuentas, a la derecha ves la posición de la cuenta abierta en la lista. **2 de 3** indica que
-estás en la segunda cuenta.
+sus propias bebidas. Cada uno tiene entonces su propia cuenta en la mesa. Si hay varias, el título
+muestra el nombre corto de la mesa, la cuenta abierta y una flecha hacia abajo. Si diste un nombre
+a la cuenta, aparece ese nombre.
 
-Toca el selector para ver las cuentas de la mesa por orden de número. En una pantalla estrecha,
-la lista se abre desde abajo. La marca verde azulada indica qué cuenta tienes abierta. Cada fila muestra el número y
-el nombre de la cuenta, lo que queda por pagar, lo que se pagó de más, por ejemplo **5,00 € de
-más**, o **Pagada ✓** (**Pago aplazado** si se cerró como pago aplazado), y una línea como **Ana tiene un
-pedido sin enviar: 3 artículos** por cada persona con platos sin enviar en esa cuenta. Cuando otra
-cuenta tiene platos tuyos sin enviar, el selector lo indica, como **✎ Cuenta 2 sin enviar**, y la
-lista marca esa cuenta con **✎ Sin enviar**. Elige una fila para poner esa cuenta en pantalla. En el
-móvil, se abre la **Carta** si la cuenta está vacía y el **Pedido** si tiene platos. Puedes poner
-nombre a una cuenta pagada e imprimir una copia si tiene ticket. Los platos nuevos van en otra
-cuenta. Elige **+ Cuenta nueva**, al final de la lista, para abrir otra cuenta en la mesa.
+Toca el título para ver las cuentas por orden de número. La marca indica cuál tienes abierta.
+Cada fila muestra lo que queda por pagar, lo que se pagó de más o **Pagada**. Una cuenta aplazada
+dice **Pago aplazado**. La fila dice quién tiene platos por enviar y marca con **Sin enviar** otra
+cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
+de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
+si tiene ticket. Añade los platos nuevos a una cuenta aparte.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
 Escape cierra la lista.
 
-Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Mesas** en la
-parte superior del pedido para ir a las mesas. Si lo abriste desde el mostrador, toca **Mostrador**.
-En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
-pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
-nombre del grupo.
+Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca el icono de la casa
+arriba del pedido para volver a Mesas o a Mostrador, si abriste el pedido desde allí.
+En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro pedido.
 
-Toca el nombre de la mesa para abrir su menú. Arriba puedes ver los
-comensales, el importe pendiente, las cuentas, la hora a la que se sentaron y los avisos activos. Puedes consultar
-**Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar
-**Cuenta pedida**. Usa **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para cambiar
-dónde se sienta el grupo. **Cerrar mesa** está al final del panel.
+Pulsa **⋮** y luego el nombre de la mesa en la primera fila para abrir el menú de la mesa. El
+encabezado muestra la mesa y la hora a la que se sentaron los clientes. **Comensales** muestra el
+número de personas y **Poner nombre a los clientes** muestra el nombre guardado. Puedes cambiar
+esos datos, consultar **Alergias** o activar o desactivar **Cuenta pedida**. Usa **Mover a otra mesa**,
+**Unir mesas** o **Separar la mesa** para cambiar dónde se sienta el grupo. **Cerrar mesa** está al
+final del panel. Pulsa **Atrás** en el encabezado para volver al menú de la cuenta.
 
 **Alergias**, **Comensales** y **Poner nombre a los clientes** abren un editor. Pulsa el nombre
 de la mesa en la parte superior para volver a la misma cuenta. Usa **Atrás** en la parte superior
 de **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para volver al paso anterior. Si
 cambiaste algún campo, puedes seguir editando o descartar los cambios.
 
-Para dar a la cocina una indicación para toda la mesa, toca el nombre de la mesa y elige
-**Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Aparece en las comandas y en las
-pantallas de cocina. Cuando sientas al grupo, la nota se aplica a todas las cuentas de la mesa.
-Toca la nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
-**Guardar**. Para registrar o cambiar las alergias de la mesa, toca su nombre y elige **Alergias**.
-Las alergias registradas aparecen encima de los platos. Para quitar a una persona del registro de
-alergias, toca **Eliminar** junto a su nombre, confirma y pulsa **Guardar**.
+Elige **Nota de cocina** en el menú de la mesa para dar una indicación para todas sus cuentas.
+Escribe la nota y pulsa **Guardar**. Aparece en las comandas y en las pantallas de cocina. Toca la
+nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
+**Guardar**. Usa **Alergias** en ese mismo menú para registrar las alergias de la mesa. Aparecen
+encima de los platos. Para quitar a una persona del registro, toca **Eliminar** junto a su nombre,
+confirma y pulsa **Guardar**.
 
-Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
+Abre **⋮** para actuar sobre la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. En el móvil, desliza hacia abajo
 desde el tirador o el encabezado para cerrar el panel. Si necesitas introducir los datos
 de la factura, elige **Factura completa** antes de **Imprimir la cuenta**. **Juntar cuentas**

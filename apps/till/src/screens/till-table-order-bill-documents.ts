@@ -20,12 +20,7 @@ import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-import {
-  billActionRow,
-  billActions,
-  billSwitcher,
-  discountBillRow,
-} from "./table-bill-controls.js";
+import { billActionRow, billActions, discountBillRow } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";
@@ -40,7 +35,6 @@ interface BillDocumentOptions {
   readonly host: TillTableOrderScreen;
   readonly pay: TableOrderPaySummary;
   readonly actionWindow: TableOrderActionWindow;
-  readonly shownBill: PartyBill | undefined;
   readonly draftStore: WorkingOrderStore | null;
   placeOrderPanels(): void;
   fromMenu(event: Event, choose: () => void): void;
@@ -55,38 +49,8 @@ interface BillDocumentOptions {
 export class TableOrderBillDocuments {
   constructor(private readonly options: BillDocumentOptions) {}
 
-  controls(): TemplateResult | typeof nothing {
+  actions(shown: PartyBill, tableMenu: TemplateResult, newBill: TemplateResult): TemplateResult {
     const { host } = this.options;
-    if (host.party === null) return nothing;
-    const draft = this.options.draftStore;
-    const hideAmount =
-      this.options.pay.payQuoteOut(draft) ||
-      (this.options.pay.billHasUnsent() && overpaidOf(this.options.shownBill ?? null) !== null);
-    return html`<div class="head-bill-controls">
-      ${billSwitcher({
-        party: host.party,
-        tables: host.tables,
-        bills: host.bills,
-        billId: host.orderId,
-        personId: host.personId,
-        shownOwes: hideAmount ? null : this.options.pay.payEstimate(draft),
-        newBillBusy: host.newBillBusy,
-        place: () => this.options.placeOrderPanels(),
-        onSwitch: (workingOrderId) =>
-          this.options.actionWindow.leavingActions(() =>
-            this.options.dispatch("switch-bill", { workingOrderId }),
-          ),
-        onNewBill: () =>
-          this.options.actionWindow.leavingActions(() => this.options.dispatch("new-bill", {})),
-      })}
-      ${this.#billActions()}
-    </div>`;
-  }
-
-  #billActions(): TemplateResult | typeof nothing {
-    const { host } = this.options;
-    const shown = shownBills(host.bills).find((bill) => bill.workingOrderId === host.orderId);
-    if (host.party === null || shown === undefined) return nothing;
     const action = (name: string, key: StringKey, choose: () => void) =>
       billActionRow(key, (event) => this.options.fromMenu(event, choose), { action: name });
     const verb = (name: ActionVerb, key: StringKey) =>
@@ -113,12 +77,17 @@ export class TableOrderBillDocuments {
         : nothing,
       invoice,
       receipt,
+      newBill,
       shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
       shown.status === "open" && this.options.actionWindow.otherBills().length > 0
         ? verb("merge", "table.action_merge_bills")
         : nothing,
       this.options.movable() ? verb("move-bill", "table.action_move_bill") : nothing,
-      action("name-bill", "table.action_name_bill", () => this.options.openBillNaming()),
+      billActionRow(
+        "table.action_name_bill",
+        (event) => this.options.fromMenu(event, () => this.options.openBillNaming()),
+        { action: "name-bill", value: shown.billName ?? "" },
+      ),
       this.options.adjustable() && host.lines.length > 0
         ? discountBillRow(
             billName(host.billPanelPartyName, shown),
@@ -150,6 +119,7 @@ export class TableOrderBillDocuments {
     ];
     return billActions(
       shown,
+      tableMenu,
       rows,
       () => this.options.placeOrderPanels(),
       this.options.pay.payAmount(this.options.draftStore),

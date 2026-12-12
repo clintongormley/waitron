@@ -4,9 +4,9 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
-import { partyTitle } from "../widgets/table-targets.js";
+import { tablesLabel } from "../widgets/table-targets.js";
 import type { StringKey } from "../i18n/strings.js";
-import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   amountToPay,
   billLabel,
@@ -14,7 +14,9 @@ import {
   shownBills,
   stillOwed,
 } from "../state/bill-state.js";
-import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
+import { dropdownBoxChevron } from "../widgets/dropdown-box-styles.js";
+import { unsentDescription } from "../state/unsent-description.js";
+import { tableActionIcon } from "../widgets/table-party-actions.js";
 import { checkColumnRowStyles } from "./check-column-rows.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 
@@ -56,14 +58,12 @@ function othersUnsent(
   );
 }
 
-/** "Bill 2 unsent", or "2 bills unsent" with several. */
-function unsentWords(marked: readonly PartyBill[]): string {
-  return marked.length === 1
-    ? fill(t("table.unsent_bill"), { bill: billNumberLabel(marked[0]!) })
-    : fill(t("table.unsent_bills"), { n: String(marked.length) });
-}
-
-function billUnsentDetails(bill: PartyBill, party: TableParty, marked: boolean): TemplateResult {
+function billUnsentDetails(
+  bill: PartyBill,
+  party: TableParty,
+  marked: boolean,
+  personId: string,
+): TemplateResult {
   const unsent = party.unsentDrafts.filter((draft) => draft.billId === bill.workingOrderId);
   return html`${
     marked
@@ -73,31 +73,20 @@ function billUnsentDetails(bill: PartyBill, party: TableParty, marked: boolean):
       : nothing
   }
   ${unsent.map(
-    (draft) =>
-      html`<span class="bill-row-unsent"
-        >${named(
-          draft.ownerName,
-          countText(draft.lineCount, "floor.unsent_owner", "floor.unsent_owner_one"),
-          countText(draft.lineCount, "floor.unsent", "floor.unsent_one"),
-        )}</span
-      >`,
+    (draft) => html`<span class="bill-row-unsent">${unsentDescription(draft, personId)}</span>`,
   )}`;
-}
-
-function billSheetHeading(party: TableParty, tables: readonly TableState[]): string {
-  const words = { party: partyTitle(party, tables) };
-  return fill(t(party.name === null ? "table.bills_on_table" : "table.bills_for_party"), words);
 }
 
 export interface BillSwitcherOptions {
   party: TableParty | null;
-  /** The floor, to name a party with no name by its tables. */
+  /** The floor, for the full table names in the picker. */
   tables: readonly TableState[];
   bills: readonly PartyBill[];
   /** The bill on screen. */
   billId: string | undefined;
   /** Who is signed in: another bill holding their unsent dishes is marked. */
   personId: string;
+  tableName: string;
   /** What Pay shows for the bill on screen, its unsent dishes counted, `null` while Pay shows no
    * amount; other bills show what the box says they owe, as the till does not know their unsent
    * dishes' prices. */
@@ -109,75 +98,35 @@ export interface BillSwitcherOptions {
   onNewBill(): void;
 }
 
-/**
- * The picker naming the bill on screen, listing the party's shown bills in number order and,
- * always last, New bill. Drawn whenever there is a party, even with one bill or none.
- */
 export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typeof nothing {
   const { party, billId } = options;
   if (party === null) return nothing;
   const bills = shownBills(options.bills);
-  const index = bills.findIndex((bill) => bill.workingOrderId === billId);
-  const shown = bills[index];
-  const name = shown === undefined ? t("table.bills_title") : billLabel(shown);
+  if (bills.length < 2) return nothing;
+  const shown = bills.find((bill) => bill.workingOrderId === billId);
+  const name =
+    shown === undefined ? t("table.bills_title") : (shown.billName ?? billNumberLabel(shown));
   const owedBy = (bill: PartyBill) =>
     owes(bill, bill.workingOrderId === billId ? options.shownOwes : undefined);
-  const amount = shown === undefined ? undefined : owedBy(shown);
-  const position =
-    shown !== undefined && bills.length > 1
-      ? fill(t("table.bill_position"), { position: String(index + 1), count: String(bills.length) })
-      : undefined;
-  const heading = billSheetHeading(party, options.tables);
+  const tables = tablesLabel(party.tableIds, options.tables) || party.displayName;
+  const heading = `${t("table.bills_title")} · ${tables}`;
   const marked = othersUnsent(bills, party, billId, options.personId);
-  const words = marked.length === 0 ? undefined : unsentWords(marked);
-  const label = [
-    amount === undefined ? name : `${t("table.bills_title")}: ${name}`,
-    amount,
-    position,
-    words,
-  ]
-    .filter((piece) => piece !== undefined)
-    .join(" · ");
   return html`<wt-row-actions
-    class="bill-switcher dropdown-box table-action-sheet"
+    slot="title"
+    class="bill-switcher table-action-sheet"
     data-bill-switcher
     bottom-sheet
     sheet-heading=${heading}
-    label=${label}
+    label=${`${options.tableName} · ${name}`}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
       if (event.detail.open) options.place();
     }}
   >
     <span slot="trigger" class="bill-switcher-trigger">
-      <span class="bill-switcher-closed">
-        <span class="bill-switcher-caption">
-          <span class="bill-switcher-name">${name}</span>
-          ${
-            amount === undefined
-              ? nothing
-              : html`${shown?.overpaid === undefined ? nothing : html`<span aria-hidden="true">·</span>`}
-                  <span class="bill-switcher-amount"
-                    >${amount}${
-                      isPaid(shown)
-                        ? html`<span data-paid-mark aria-hidden="true"> ✓</span>`
-                        : nothing
-                    }</span
-                  >`
-          }
-        </span>
-        ${
-          position === undefined
-            ? nothing
-            : html`<span class="bill-switcher-position">${position}</span>`
-        }
-        ${dropdownBoxChevron}
-      </span>
-      ${
-        words === undefined
-          ? nothing
-          : html`<span class="bill-unsent-mark" data-unsent-mark>${unsentIcon}${words}</span>`
-      }
+      <span class="bill-switcher-table">${options.tableName} ·</span>
+      <span class="bill-switcher-name">${name}</span>
+      ${dropdownBoxChevron}
     </span>
     <div role="menu" class="bill-switcher-menu" aria-label=${heading}>
       ${bills.map(
@@ -195,7 +144,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
             <wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>
             <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
             </wt-menu-row>
-            ${billUnsentDetails(bill, party, marked.includes(bill))}
+            ${billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
           </button>`,
       )}
       <button
@@ -223,11 +172,13 @@ export function billActionRow(
     hook,
     disabled = false,
     direct = false,
+    value = "",
   }: {
     action?: string;
     hook?: "discount" | "invoice" | "receipt" | "cancel-credit" | "reopen";
     disabled?: boolean;
     direct?: boolean;
+    value?: string;
   },
 ): TemplateResult {
   return html`<button
@@ -243,7 +194,9 @@ export function billActionRow(
     ?disabled=${disabled}
     @click=${choose}
   >
-    <wt-menu-row label=${t(key)} ?chevron=${!direct}></wt-menu-row>
+    <wt-menu-row label=${t(key)} .value=${value} ?chevron=${!direct}
+      >${tableActionIcon(key)}</wt-menu-row
+    >
   </button>`;
 }
 
@@ -262,39 +215,77 @@ export function discountBillRow(
 
 export function billActions(
   bill: PartyBill,
+  tableMenu: TemplateResult,
   items: readonly (TemplateResult | typeof nothing)[],
   place: () => void,
   /** What Pay shows for this bill, its unsent dishes counted, `null` while Pay shows no amount. */
   payOwes?: string | null,
 ): TemplateResult {
   const owed = owes(bill, payOwes);
+  const number = billNumberLabel(bill);
   return html`<wt-row-actions
+    slot="action"
     class="bill-menu table-action-sheet"
     data-table-menu
     bottom-sheet
+    panel
     iconSize="lg"
     label=${t("table.bill_actions")}
-    sheet-heading=${owed === undefined ? billLabel(bill) : `${billLabel(bill)} · ${owed}`}
+    sheet-heading=${owed === undefined ? number : `${number} · ${owed}`}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+      if (event.target !== event.currentTarget) return;
       (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
       if (event.detail.open) place();
     }}
   >
+    ${tableMenu}
     <div data-table-menu-bill>${items}</div>
   </wt-row-actions>`;
 }
 
 export const billControlStyles = css`
   ${actionChoiceStyles}
-  ${dropdownBoxStyles}
+  :is(.bill-switcher, .bill-menu, .party-menu) {
+    --wt-menu-sheet-panel-breakpoint: Infinity;
+  }
+  :is(.bill-switcher, .bill-menu, .party-menu)::part(heading) {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
+  :is(.bill-switcher, .bill-menu, .party-menu)::part(popup) {
+    background-clip: content-box;
+  }
+  .bill-menu:has(.party-menu[data-open])::part(popup) {
+    background-color: transparent;
+  }
+  .bill-menu:has(.party-menu[data-open])::part(sheet) {
+    opacity: 0;
+  }
   .bill-switcher {
-    --dropdown-box-padding-end: var(--wt-space-2);
+    display: block;
+    min-inline-size: 0;
+  }
+  .bill-switcher::part(trigger) {
+    display: flex;
+    max-inline-size: 100%;
+    min-block-size: var(--wt-tap-min);
+    padding-inline: var(--wt-space-1);
+    font-weight: var(--wt-font-weight-bold);
+    font-size: var(--wt-font-size-lg);
+  }
+  .bill-switcher::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
+  .bill-switcher::part(popup) {
+    text-align: start;
+    white-space: normal;
+    font-weight: var(--wt-font-weight-normal);
   }
   .bill-switcher-menu {
     --wt-bill-row-text-size: max(var(--wt-menu-row-label-size), var(--wt-font-size-md));
-  }
-  .bill-switcher[data-sheet-panel] .bill-switcher-menu {
-    --wt-menu-row-gap: var(--wt-space-4);
   }
   .bill-switcher::part(rows) {
     padding-block-end: max(
@@ -319,6 +310,9 @@ export const billControlStyles = css`
     overflow-wrap: anywhere;
   }
   .bill-switcher-menu wt-menu-row::part(trailing) {
+    flex: 1000 1 0;
+    justify-content: end;
+    min-inline-size: calc(100% / 3);
     white-space: nowrap;
   }
   .bill-switcher-menu wt-menu-row::part(check) {
@@ -355,6 +349,9 @@ export const billControlStyles = css`
     display: flex;
     flex-direction: column;
   }
+  :is(.bill-menu [data-table-menu-bill], .bill-switcher-menu) > [data-row-choice]:last-child {
+    border-block-end-color: transparent;
+  }
   .bill-menu [data-row-choice]:disabled {
     color: var(--wt-color-text-muted);
     background: transparent;
@@ -371,41 +368,21 @@ export const billControlStyles = css`
   }
   .bill-switcher-trigger {
     display: flex;
-    flex-direction: column;
-    min-width: 0;
-    gap: var(--wt-space-1);
-  }
-  .bill-switcher-closed,
-  .bill-switcher-caption {
-    display: flex;
     align-items: center;
-    gap: var(--wt-space-2);
-    min-width: 0;
-  }
-  .bill-switcher-caption {
-    flex: 1;
-    align-items: baseline;
-    flex-wrap: wrap;
-    row-gap: 0;
-    font-size: var(--wt-font-size-lg);
-    overflow-wrap: anywhere;
-  }
-  .bill-switcher-name {
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .bill-switcher-amount,
-  .bill-switcher-position {
-    color: var(--wt-color-text-muted);
-    font-weight: var(--wt-font-weight-normal);
+    gap: var(--wt-space-1);
+    min-inline-size: 0;
     white-space: nowrap;
   }
-  .bill-switcher-amount {
-    font-variant-numeric: tabular-nums;
+  .bill-switcher-name,
+  .bill-switcher-trigger > wt-icon {
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
   }
-  .bill-switcher-position {
-    font-size: var(--wt-font-size-sm);
+  .bill-switcher-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .bill-switcher-closed > wt-icon {
+  .bill-switcher-trigger > wt-icon {
     flex: none;
   }
   .bill-unsent-mark {

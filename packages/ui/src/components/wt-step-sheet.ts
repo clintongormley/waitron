@@ -839,7 +839,7 @@ export class WtStepSheet extends LitElement {
     const form = this.modal && this.formLayout;
     const heading = html`
       <slot name="heading"></slot>
-      ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
+      ${this.heading ? html`<h2 id="heading" part="heading">${this.heading}</h2>` : nothing}
     `;
     const contents = html`
       <div

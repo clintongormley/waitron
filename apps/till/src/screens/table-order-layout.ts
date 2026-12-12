@@ -1,7 +1,12 @@
 import { css, unsafeCSS } from "lit";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { DRAFT_GRIP_MIN_WIDTH } from "../widgets/draft-row.js";
-import { PHONE_ORDER_INLINE } from "../widgets/row-text.js";
+import {
+  ORDER_END,
+  PHONE_ORDER_END,
+  PHONE_ORDER_INLINE,
+  WIDE_ORDER_INLINE,
+} from "../widgets/row-text.js";
 
 export const orderLayoutStyles = css`
   .ordering {
@@ -28,8 +33,33 @@ export const orderLayoutStyles = css`
     min-width: 0;
   }
 
+  .order-lead {
+    display: flex;
+    align-items: center;
+    padding-block: var(--wt-space-2);
+    background: var(--wt-color-surface);
+  }
+
+  .screen:not(.columns) .draft-pane > till-order-kitchen-note:not([data-empty-table-note]) {
+    margin-block: calc(-1 * var(--order-pane-gap));
+    margin-inline: calc(-1 * var(--order-pane-inset));
+    padding-block: var(--order-pane-gap);
+    padding-inline: ${WIDE_ORDER_INLINE};
+    background: var(--wt-color-surface);
+  }
+
+  .screen:not(.columns) .order-lead {
+    margin-inline: calc(-1 * var(--order-pane-inset));
+    padding-inline: ${WIDE_ORDER_INLINE};
+  }
+
   .screen {
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
+    --order-title-end: ${ORDER_END};
+  }
+
+  .screen.columns {
+    --order-title-end: ${WIDE_ORDER_INLINE};
   }
 
   /* The lines between sent and new rows run to the window's sides. */
@@ -42,6 +72,10 @@ export const orderLayoutStyles = css`
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
+    .screen:not(.columns) {
+      --order-title-end: ${PHONE_ORDER_END};
+    }
+
     .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
       padding-inline: ${PHONE_ORDER_INLINE};
     }
@@ -78,6 +112,14 @@ export const orderLayoutStyles = css`
     z-index: 2;
     margin-block-start: calc(-1 * var(--wt-space-4));
     margin-inline: calc(-1 * var(--order-end-reach));
+  }
+
+  [data-order-top-bar][back-icon="home"] > [slot="action"] {
+    margin-inline-end: calc(var(--order-title-end) - var(--wt-space-1));
+  }
+
+  [data-order-top-bar][back-icon="home"]::part(back) {
+    margin-inline-start: calc(var(--order-title-end) - var(--wt-space-1));
   }
 
   .loading-screen [data-beside] {
