@@ -8,7 +8,7 @@ const catalan = {
   wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
   keyContinue: "Continua",
   waitingForClock:
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
+    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu. Si l’hora d’aquest dispositiu és incorrecta, corregeix-la primer.",
   deviceTime: "Hora d’aquest dispositiu:",
   serverTime: "Hora del servidor:",
   confirm: "Confirma l’hora",
@@ -21,6 +21,7 @@ const catalan = {
       "L’hora d’aquest dispositiu és anterior a l’hora que la restauració ha triat per a la nova sèrie de facturació.",
     refused: "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu.",
     challenge: "El servidor no ha pogut comparar la seva hora amb la d’aquest dispositiu.",
+    differs: "L’hora del servidor i la d’aquest dispositiu no coincideixen.",
     stale: "La lectura del rellotge del servidor ja no és actual.",
     target_invalid: "La data d’aquest dispositiu és fora de l’interval que admet el servidor.",
     host_unavailable: "El servei de rellotge del servidor no està disponible.",
@@ -57,6 +58,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
           | "later"
           | "refused"
           | "challenge"
+          | "differs"
           | "stale"
           | "target_invalid"
           | "host_unavailable"
@@ -78,7 +80,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     wrongKey: "Wrong master key. The expected key is dated {keyName}.",
     keyContinue: "Continue",
     waitingForClock:
-      "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
+      "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time. If this device's time is wrong, correct it first.",
     deviceTime: "This device's time:",
     serverTime: "The box's time:",
     confirm: "Confirm the time",
@@ -91,6 +93,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
         "This device's time is earlier than the time this restore chose for the new invoice series.",
       refused: "The box could not set its clock from this device.",
       challenge: "The box could not compare its time with this device's time.",
+      differs: "The box's time and this device's time do not match.",
       stale: "The box's clock reading is no longer current.",
       target_invalid: "This device's date is outside the range the box accepts.",
       host_unavailable: "The box's clock service is unavailable.",
@@ -108,7 +111,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     wrongKey: "Clave maestra incorrecta. La clave esperada es la del {keyName}.",
     keyContinue: "Continuar",
     waitingForClock:
-      "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
+      "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo. Si la hora de este dispositivo está mal, corrígela primero.",
     deviceTime: "Hora de este dispositivo:",
     serverTime: "Hora del servidor:",
     confirm: "Confirmar la hora",
@@ -121,6 +124,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
         "La hora de este dispositivo es anterior a la hora que eligió esta restauración para la nueva serie de facturas.",
       refused: "El servidor no ha podido ponerse en hora con este dispositivo.",
       challenge: "El servidor no ha podido comparar su hora con la de este dispositivo.",
+      differs: "La hora del servidor y la de este dispositivo no coinciden.",
       stale: "La lectura del reloj del servidor ya no está actualizada.",
       target_invalid:
         "La fecha de este dispositivo está fuera del intervalo que admite el servidor.",
@@ -137,7 +141,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirme l’hora.",
     why: "Per a evitar que es repetisca cap sèrie de facturació, el servidor només crea les noves sèries quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes en la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra davall per a confirmar l’hora des d’este dispositiu.",
     waitingForClock:
-      "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
+      "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu. Si l’hora d’este dispositiu és incorrecta, corregix-la primer.",
     deviceTime: "Hora d’este dispositiu:",
     thisDevice: "Este dispositiu",
     onBox: "Esta pantalla està en el mateix servidor i la seua hora no compta.",
@@ -147,6 +151,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
         "L’hora d’este dispositiu és anterior a l’hora que la restauració ha triat per a la nova sèrie de facturació.",
       refused: "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
       challenge: "El servidor no ha pogut comparar la seua hora amb la d’este dispositiu.",
+      differs: "L’hora del servidor i la d’este dispositiu no coincidixen.",
       target_invalid: "La data d’este dispositiu està fora de l’interval que admet el servidor.",
       agrees: "L’hora del servidor ja coincidix amb la d’este dispositiu.",
       pending_step: "El servidor encara no ha acabat de guardar el canvi d’hora anterior.",

@@ -224,7 +224,9 @@ function renderWaitingPage(
         BOX_FORM_STYLE +
         `
 #clock-step { margin-top: var(--wt-space-5); }
-#clock-step .clock-times, #clock-confirmed { margin-top: var(--wt-space-3); }
+#clock-readings dl, #clock-confirmed { margin: var(--wt-space-3) 0 0; }
+#clock-readings dd { margin: 0; }
+#clock-readings dd + dt { margin-top: var(--wt-space-2); }
 .clock-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-2); margin-top: var(--wt-space-4); }
 .clock-actions button { margin-top: 0; }
 `,
@@ -237,12 +239,18 @@ function renderWaitingPage(
 <p><button type="submit" id="clock-continue">${escapeHtml(words.keyContinue)}</button></p>
 </form>
 <div id="clock-step" class="box-form" hidden>
+<div id="clock-choices">
+<div id="clock-readings" hidden>
 <p>${escapeHtml(words.waitingForClock)}</p>
-<p class="clock-times">${escapeHtml(words.serverTime)} <strong id="clock-server"></strong><br>
-${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong></p>
+<dl>
+<dt>${escapeHtml(words.serverTime)}</dt><dd><strong id="clock-server"></strong></dd>
+<dt>${escapeHtml(words.deviceTime)}</dt><dd><strong id="clock-device"></strong></dd>
+</dl>
+</div>
 <p id="clock-refusal" role="alert" hidden></p>
-<div class="clock-actions"><button type="button" id="clock-confirm" disabled>${escapeHtml(words.confirm)}</button>
+<div class="clock-actions"><button type="button" id="clock-confirm" class="secondary" disabled>${escapeHtml(words.confirm)}</button>
 <button type="button" id="clock-this-device" class="secondary" disabled>${escapeHtml(words.thisDevice)}</button></div>
+</div>
 <div role="status"><p id="clock-confirmed" hidden>${escapeHtml(words.confirmed)}</p></div>
 </div>
 <script>
@@ -252,15 +260,14 @@ ${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong></p>
   const clockLines = ${JSON.stringify(clockLines).replaceAll("<", "\\u003c")};
   const $ = (id) => document.getElementById(id);
   const field = $("clock-key-field");
+  const refusal = $("clock-refusal");
+  const confirmed = $("clock-confirmed");
+  let compares = 0;
+  let pressing = false;
   const showRefusal = (reason) => {
-    const line = $("clock-refusal");
-    line.textContent = reason === null ? "" : Object.hasOwn(clockLines, reason)
+    refusal.textContent = reason === null ? "" : Object.hasOwn(clockLines, reason)
       ? clockLines[reason] : clockLines.unknown;
-    line.hidden = reason === null;
-  };
-  const clearFeedback = () => {
-    showRefusal(null);
-    $("clock-confirmed").hidden = true;
+    refusal.hidden = reason === null;
   };
   const when = (ms) =>
     new Date(ms).toLocaleString(document.documentElement.lang, {
@@ -277,7 +284,9 @@ ${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong></p>
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ key: field.value, ...body }),
     }).then((response) => response.json()).catch(() => null);
-  const requestError = (refused, error, fromClock) => {
+  const requestError = (answer, fromClock) => {
+    const error = answer?.error;
+    const refused = answer === null || error !== undefined;
     const invalid = error?.code === "promotion.break_glass_invalid";
     const line = $("clock-key-error");
     if (invalid) {
@@ -294,60 +303,71 @@ ${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong></p>
     line.hidden = !invalid;
     $("clock-request-error").hidden = !refused || invalid || fromClock;
     if (invalid) field.focus();
-    else if (refused && fromClock) showRefusal("unknown");
+    else if (refused && fromClock && refusal.hidden) showRefusal("unknown");
+    return refused;
   };
-  const timed = async (path, fromClock) => {
+  const timed = async (path) => {
     const challenge = await post("challenge", {});
-    if (typeof challenge?.id !== "string") {
-      requestError(true, challenge?.error, fromClock);
-      return null;
-    }
+    if (typeof challenge?.id !== "string") return challenge?.error ? challenge : null;
     const reading = { challengeId: challenge.id, instantMs: Date.now() };
-    const answer = await (path === "compare"
+    return path === "compare"
       ? post("compare?" + new URLSearchParams({ "${BOX_LANGUAGE}": document.documentElement.lang }), {
           ...reading,
           displayZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
         })
-      : post(path, reading));
-    const refused = answer === null || answer.error !== undefined;
-    requestError(refused, answer?.error, fromClock);
-    return refused ? null : answer;
+      : post(path, reading);
   };
-  const compare = async (fromClock = false) => {
-    const answer = await timed("compare", fromClock);
-    if (answer === null) return;
+  const compare = async (fromClock = false, actionReason = null) => {
+    const request = ++compares;
+    const answer = await timed("compare");
+    if (request !== compares || requestError(answer, fromClock) || !confirmed.hidden) return;
     $("clock-step").hidden = false;
+    $("clock-choices").hidden = false;
     $("clock-continue").classList.add("secondary");
     const compared = typeof answer.deviceMs === "number" && typeof answer.serverMs === "number";
+    $("clock-readings").hidden = !compared;
+    $("clock-confirm").classList.toggle("secondary", answer.result !== "agrees");
     $("clock-confirm").disabled = !compared;
     $("clock-this-device").disabled = !compared;
     $("clock-device").textContent = compared ? answer.deviceDisplay ?? when(answer.deviceMs) : "";
     $("clock-server").textContent = compared ? answer.serverDisplay ?? when(answer.serverMs) : "";
-    if (!compared) showRefusal(answer.result === "same_machine" ? "same_machine" : "challenge");
+    if (compared && (actionReason === null || actionReason === "differs")) {
+      showRefusal(answer.result === "differs" ? "differs" : null);
+    } else if (!compared && refusal.hidden) {
+      showRefusal(answer.result === "same_machine" ? "same_machine" : "challenge");
+    }
   };
   $("clock-key").addEventListener("submit", (event) => {
     event.preventDefault();
-    clearFeedback();
+    if (pressing) return;
+    showRefusal(null);
     void compare();
   });
-  const confirm = async () => {
-    const answer = await timed("confirm", true);
-    if (answer?.result === "confirmed") $("clock-confirmed").hidden = false;
-    else if (answer !== null) await compare(true);
+  const press = async (path) => {
+    if (pressing) return;
+    pressing = true;
+    compares += 1;
+    showRefusal(null);
+    try {
+      let answer = await timed(path);
+      // Confirm against the new reading, since a set alone does not establish agreement.
+      if (answer?.status === "set") answer = await timed("confirm");
+      if (requestError(answer, true)) return;
+      if (answer.result === "confirmed") {
+        $("clock-choices").hidden = true;
+        confirmed.hidden = false;
+      } else {
+        const setReason = answer.status === "refused" ? answer.reason ?? "unknown" : null;
+        const reason = answer.result === "differs" ? "differs" : setReason;
+        showRefusal(reason);
+        void compare(true, reason);
+      }
+    } finally {
+      pressing = false;
+    }
   };
-  $("clock-confirm").addEventListener("click", () => {
-    clearFeedback();
-    void confirm();
-  });
-  // Choosing this device's time is the confirmation, measured against the clock just set.
-  $("clock-this-device").addEventListener("click", async () => {
-    clearFeedback();
-    const answer = await timed("set", true);
-    if (answer?.status === "set") return confirm();
-    if (answer === null) return;
-    showRefusal(answer.reason ?? "unknown");
-    await compare(true);
-  });
+  $("clock-confirm").addEventListener("click", () => void press("confirm"));
+  $("clock-this-device").addEventListener("click", () => void press("set"));
   // Any answer but the waiting one means the wait is over. A look that fails, or stalls past its
   // deadline, is tried again at the next turn. A refused try drops the confirmation, which the
   // waiting answer says: ask again then.
@@ -369,8 +389,8 @@ ${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong></p>
         field.value = "";
         return location.replace(destination);
       }
-      if (answer.error.params?.confirmed === false && !$("clock-confirmed").hidden) {
-        clearFeedback();
+      if (answer.error.params?.confirmed === false && !confirmed.hidden) {
+        confirmed.hidden = true;
         void compare(true);
       }
     } catch {

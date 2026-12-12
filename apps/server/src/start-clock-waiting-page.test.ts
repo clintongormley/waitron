@@ -304,7 +304,47 @@ it("with no readings, explains a slow comparison and disables both clock choices
       .toBe(true);
     expect(await page.getByRole("button", { name: words.thisDevice }).isDisabled()).toBe(true);
     expect(await page.getByRole("alert").innerText()).toBe(words.setReasons.challenge);
-    expect(await page.locator("#clock-device").innerText()).toBe("");
+    expect(await page.getByText(words.deviceTime, { exact: true }).isVisible()).toBe(false);
+    expect(await page.getByText(words.serverTime, { exact: true }).isVisible()).toBe(false);
+    expect(await page.getByText(words.waitingForClock).isVisible()).toBe(false);
+  }));
+
+it("keeps newer readings when an earlier comparison arrives last", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, 0);
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      "**/restore-clock/compare*",
+      async (route) => {
+        await release.promise;
+        await route.fulfill({ json: { result: "challenge" } });
+      },
+      { times: 1 },
+    );
+    const first = page.waitForRequest("**/restore-clock/compare*", { timeout: 2_000 });
+    await enterKey(page, KEY);
+    await first;
+    await enterKey(page, KEY);
+    const confirm = page.getByRole("button", { name: words.confirm });
+    await expect.poll(() => confirm.isEnabled()).toBe(true);
+    const readings = await page.locator("#clock-step strong").allTextContents();
+    expect(readings).toEqual([
+      expect.stringContaining("13 Nov"),
+      expect.stringContaining("13 Nov"),
+    ]);
+
+    const late = page.waitForResponse("**/restore-clock/compare*", { timeout: 2_000 });
+    release.resolve();
+    await (await late).finished();
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => done()));
+        }),
+    );
+    expect(await page.locator("#clock-step strong").allTextContents()).toEqual(readings);
+    expect(await confirm.isEnabled()).toBe(true);
+    expect(await page.getByRole("alert").count()).toBe(0);
   }));
 
 it.each(regionalLocales)("opens and uses the restore clock form in %s", (locale) =>
@@ -400,6 +440,12 @@ it("with the key, shows the done screen's step with both times and their dates",
     expect(
       await page.locator("#clock-step strong").evaluateAll((times) => times.map((time) => time.id)),
     ).toEqual(["clock-server", "clock-device"]);
+    for (const id of ["clock-server", "clock-device"]) {
+      const time = page.locator(`#${id}`);
+      const label = page.getByText(id === "clock-server" ? words.serverTime : words.deviceTime);
+      const { y, height } = (await label.boundingBox())!;
+      expect((await time.boundingBox())!.y).toBeGreaterThanOrEqual(y + height);
+    }
     expect(await page.locator("button.secondary").allTextContents()).toEqual([
       words.keyContinue,
       words.thisDevice,
@@ -450,18 +496,29 @@ it("keeps local readings and both actions when the box cannot format the device'
     expect(await page.getByRole("button", { name: words.thisDevice }).isEnabled()).toBe(true);
   }));
 
-it("clears a refused clock change when the next press confirms the time", () =>
+it("can confirm after a refused clock change while its follow-up comparison is pending", () =>
   withPage("en-GB", async (page) => {
     const box = await open(page, 0, { setRefusal: "synchronised" });
     await enterKey(page, KEY);
-    await page.getByRole("button", { name: words.thisDevice }).click();
-    await expect
-      .poll(() => page.getByRole("alert").allTextContents())
-      .toEqual([words.setReasons.synchronised]);
-    await page.getByRole("button", { name: words.confirm }).click();
-    await expect.poll(() => page.getByRole("status").innerText()).toBe(words.confirmed);
-    expect(await page.getByRole("alert").count()).toBe(0);
-    expect(box.confirmation()?.boot.bootId).toBe("boot-1");
+    const choose = page.getByRole("button", { name: words.thisDevice });
+    await expect.poll(() => choose.isEnabled()).toBe(true);
+    const release = Promise.withResolvers<void>();
+    await page.route("**/restore-clock/compare*", async (route) => {
+      await release.promise;
+      await route.fulfill({ json: { result: "challenge" } });
+    });
+    try {
+      await choose.click();
+      await expect
+        .poll(() => page.getByRole("alert").allTextContents())
+        .toEqual([words.setReasons.synchronised]);
+      await page.getByRole("button", { name: words.confirm }).click();
+      await expect.poll(() => page.getByRole("status").innerText()).toBe(words.confirmed);
+      expect(await page.getByRole("alert").count()).toBe(0);
+      expect(box.confirmation()?.boot.bootId).toBe("boot-1");
+    } finally {
+      release.resolve();
+    }
   }));
 
 it("Confirm the time keeps an agreeing time and says so", () =>
@@ -483,6 +540,10 @@ it("asks again once the server no longer holds the confirmation, as after a refu
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     await page.getByRole("button", { name: words.confirm }).click();
     await expect.poll(() => page.locator("#clock-confirmed").isVisible()).toBe(true);
+    const retried = page.waitForResponse("**/restore-clock/compare*", { timeout: 2_000 });
+    await enterKey(page, KEY);
+    await (await retried).finished();
+    expect(await page.getByRole("status").innerText()).toBe(words.confirmed);
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
     for (const look of [1, 2])
@@ -496,7 +557,9 @@ it("asks again once the server no longer holds the confirmation, as after a refu
     box.dropConfirmation(box.confirmation()!);
     await runUntil(page, 5_000, async () => !(await page.locator("#clock-confirmed").isVisible()));
     await expect.poll(() => requests.filter((path) => path.endsWith("/compare")).length).toBe(1);
-    expect(await page.locator("#clock-step").isVisible()).toBe(true);
+    await expect
+      .poll(() => page.getByRole("button", { name: words.confirm }).isVisible())
+      .toBe(true);
   }));
 
 it("Confirm the time keeps nothing while the times differ (control)", () =>
@@ -504,10 +567,18 @@ it("Confirm the time keeps nothing while the times differ (control)", () =>
     const box = await open(page, DAY_MS);
     await enterKey(page, KEY);
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
+    const confirm = page.getByRole("button", { name: words.confirm });
+    const mismatch = "The box's time and this device's time do not match.";
+    expect(await page.getByRole("alert").allTextContents()).toEqual([mismatch]);
+    expect(await confirm.getAttribute("class")).toBe("secondary");
+    expect(
+      await page.getByText("If this device's time is wrong, correct it first.").isVisible(),
+    ).toBe(true);
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-    await page.getByRole("button", { name: words.confirm }).click();
+    await confirm.click();
     await expect.poll(() => requests.filter((path) => path.endsWith("/compare")).length).toBe(1);
+    await expect.poll(() => page.getByRole("alert").allTextContents()).toEqual([mismatch]);
     expect(await page.locator("#clock-confirmed").isVisible()).toBe(false);
     expect(box.confirmation()).toBeNull();
   }));
@@ -519,7 +590,12 @@ it("This device sends this device's time to the setter, then confirms the time i
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     const requests: string[] = [];
     page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-    await page.getByRole("button", { name: words.thisDevice }).click();
+    await page
+      .getByRole("button", { name: words.thisDevice })
+      .evaluate((button: HTMLButtonElement) => {
+        button.click();
+        button.click();
+      });
     await expect.poll(() => page.locator("#clock-confirmed").isVisible()).toBe(true);
     expect(box.sets).toHaveLength(1);
     expect(Math.abs(box.sets[0]!.offsetMs + DAY_MS)).toBeLessThan(5_000);
@@ -531,7 +607,26 @@ it("This device sends this device's time to the setter, then confirms the time i
     ]);
     expect(box.confirmation()?.boot.bootId).toBe("boot-1");
     expect(await page.getByRole("status").innerText()).toBe(words.confirmed);
+    expect(await page.locator("#clock-step").innerText()).toBe(words.confirmed);
   }));
+
+it.each([
+  [words.thisDevice, "The box is already keeping time over the internet."],
+  [words.confirm, "The box's time and this device's time do not match."],
+])("keeps the reason for a refused %s when the next comparison has no readings", (action, reason) =>
+  withPage("en-GB", async (page) => {
+    await open(page, DAY_MS, { setRefusal: "synchronised" });
+    await enterKey(page, KEY);
+    const choose = page.getByRole("button", { name: action });
+    await expect.poll(() => choose.isEnabled()).toBe(true);
+    await page.route("**/restore-clock/compare*", (route) =>
+      route.fulfill({ json: { result: "challenge" } }),
+    );
+    await choose.click();
+    await expect.poll(() => choose.isDisabled()).toBe(true);
+    expect(await page.getByRole("alert").allTextContents()).toEqual([reason]);
+  }),
+);
 
 it("This device keeps nothing when the clock it set still differs (control)", () =>
   withPage("en-GB", async (page) => {
