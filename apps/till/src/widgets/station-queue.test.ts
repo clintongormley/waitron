@@ -5247,7 +5247,7 @@ describe("A803 portion grouping: the station queue", () => {
     );
   });
 
-  it("keeps 2 × and HAKE on the same line beside an Undo button on a narrow tablet card", async () => {
+  it("keeps short counted names together and longer names readable on a narrow tablet card", async () => {
     await pageAt(1024, 844);
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [
@@ -5260,6 +5260,18 @@ describe("A803 portion grouping: the station queue", () => {
             state: "preparing",
           }),
           portion("hake", { name: "HAKE", quantity: "2.000", state: "ready" }),
+          portion("cooking-croquettes", {
+            name: "CROQUETTES",
+            quantity: "2.000",
+            state: "preparing",
+          }),
+          portion("ready-croquettes", { name: "CROQUETTES", quantity: "2.000", state: "ready" }),
+          portion("cooking-burgers", {
+            name: "HAMBURGUESAS",
+            quantity: "2.000",
+            state: "preparing",
+          }),
+          portion("ready-burgers", { name: "HAMBURGUESAS", quantity: "2.000", state: "ready" }),
         ]),
       ],
       columns: STATION_COLUMNS,
@@ -5268,16 +5280,28 @@ describe("A803 portion grouping: the station queue", () => {
     host.style.paddingInline = "var(--wt-space-4)";
     el.requestUpdate();
     await el.updateComplete;
-    const row = el.shadowRoot!.querySelector('[data-item="hake"]')!;
-    const name = row.querySelector(".line-name")!;
+    const row = (id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[data-item="${id}"]`)!;
+    const name = row("hake").querySelector(".line-name")!;
     const [count] = textRects(name.querySelector(".row-qty")!);
     const dishText = name.querySelector(".dish-name")!.lastChild!;
     const [dish] = textRects(dishText);
     expect(name.textContent).toBe("2 × HAKE");
     expect(dish!.top).toBe(count!.top);
     expect(dish!.left).toBeGreaterThan(count!.right);
-    const weighedName = el.shadowRoot!.querySelector('[data-item="cooking"] .dish-name')!;
-    expect(textRects(weighedName.lastChild!)).toHaveLength(1);
+    expect(
+      row("hake").querySelector("[data-undo-dish]")!.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(dish!.bottom);
+    for (const id of ["cooking-croquettes", "ready-croquettes"]) {
+      expect.soft(textRects(row(id).querySelector(".dish-name")!.lastChild!)).toHaveLength(1);
+    }
+    for (const id of ["cooking-burgers", "ready-burgers"]) {
+      const line = row(id);
+      const edge =
+        line.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(line).paddingInlineEnd);
+      const rects = textRects(line.querySelector(".dish-name")!.lastChild!);
+      expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(edge);
+    }
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {

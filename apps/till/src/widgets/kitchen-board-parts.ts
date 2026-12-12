@@ -184,8 +184,10 @@ export const kitchenBoardStyles = css`
       padding-inline-end: 0;
     }
 
-    .row-qty:not([data-unit]) + .dish-name > .dish-gap {
-      white-space: pre;
+    .undoable .line-name:has(> .row-qty:not([data-unit])) {
+      /* Give the counted title room before placing Undo. */
+      inline-size: max-content;
+      max-inline-size: calc(100cqi - 2 * var(--card-inset));
     }
 
     .row-sizer {
@@ -511,9 +513,7 @@ export function kitchenDishName(
   prefix: string,
 ): TemplateResult {
   return html`<span class="${prefix}-name"
-    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"
-      ><span class="dish-gap"> </span>${dish.name}</span
-    ></span
+    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"> ${dish.name}</span></span
   >`;
 }
 
