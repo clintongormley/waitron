@@ -661,8 +661,8 @@ themes. **Design rule change:** the type scale (NOTES-start, replacing Typograph
 
 **Answered by the watcher, 12 Dec 00:58** (`~/waitron-campaign-b/questions.md`): PR 1a starts now; 3 yes, with the
 rising windows; 4, 5, 6 and 7 as recommended (lane K is told); 8 the minute, with an order left alone for over a minute
-shown in PR 4's pictures. 1 goes to the owner with PR 1b's pictures, and 2 with
-PR 1a's, which ships that movement (watcher, 12 Dec 05:51).
+shown in PR 4's pictures. 1 goes to the owner with PR 1b's pictures. 2 went with
+PR 1a's, and the owner answered on 12 Dec 12:36: "Keep it (Recommended)".
 
 1. **For the owner, with PR 1's pictures: some sheets slide in but go at once when closed.** Those that stop the page
    until you answer (Seated today, Split joined tables, "Has this table paid?", the two discount questions, moving a
