@@ -21,7 +21,7 @@ export type ReaderAnswer = PayOutcome & { noPaymentTaken?: true };
 /**
  * What is left to do once Pay's reader card is answered: show the paid bill; show the bill read
  * again after a payment for less than it owed (`slipPaymentId` when Waitron prints its slip); read
- * the bill again after a refusal saying it changed at the box; or say the device no longer holds
+ * the bill again after an answer saying it changed at the box; or say the device no longer holds
  * the reader. Null when Pay already shows the answer, or was left.
  */
 export type ReaderEnd =
@@ -209,7 +209,7 @@ export async function answerReader(
           ? null
           : { code: PRESENTED_CARD_REFUSALS[out.outcome] },
     );
-    return null;
+    return "owedChanged" in out ? { end: "reread" } : null;
   } catch (error) {
     if (!host.here()) return null;
     if (host.copiedRefused(error, billId)) {
