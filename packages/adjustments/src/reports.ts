@@ -23,7 +23,7 @@ import {
   type AdjustmentAction,
 } from "@waitron/shared";
 import { DEFAULT_ENTRY_PAGE_SIZE, MAX_ENTRY_PAGE_SIZE } from "./entry-pages.js";
-import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+import { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 
 /** An inclusive range of the venue's business days, and the clock that places them. */
 export interface AdjustmentReportInput extends BusinessDayClock {
@@ -184,7 +184,7 @@ const LAST_OF_CHAIN = sql`not exists (select 1 from ${adjustments} as given_agai
  * A dish Close without paying took off a printed bill, whose lines cannot change: its line is still
  * there at the quantity it had.
  */
-const LINE_UNCHANGED = sql`(${adjustments.reasonId} = ${LEFT_WITHOUT_PAYING_REASON.id}
+const LINE_UNCHANGED = sql`(${adjustments.reasonId} in (${LEFT_WITHOUT_PAYING_REASON.id}, ${BILL_CANCELLED_REASON.id})
     and exists (select 1 from ${workingOrderLines} as unchanged
       where unchanged.id = ${adjustments.lineId}
         and unchanged.quantity = ${adjustments.lineQuantity}))`;

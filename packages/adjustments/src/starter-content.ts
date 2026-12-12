@@ -62,7 +62,11 @@ export const STARTER_REASON_NAMES = {
   },
 } as const satisfies StarterTranslations<StarterContentLanguage>;
 
-/** The Spanish name of the fixed reason `fixed-reasons.ts` declares. */
+/** The Spanish names of the fixed reasons `fixed-reasons.ts` declares. */
 export const LEFT_WITHOUT_PAYING_NAMES = {
   es: "Se fueron sin pagar",
+} as const satisfies Partial<Record<StarterContentLanguage, string>>;
+
+export const BILL_CANCELLED_NAMES = {
+  es: "Cuenta anulada",
 } as const satisfies Partial<Record<StarterContentLanguage, string>>;
