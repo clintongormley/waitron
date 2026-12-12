@@ -27,6 +27,8 @@ export interface ReturnedInvoiceRecord {
   issueDate: string;
   kind: string;
   category: "invoice" | "simplified" | "replacement" | "correction" | "cancellation";
+  /** Set on a correction after which the sale it corrects stands at zero. */
+  cancellation?: true;
   correctsRecordId: string | null;
   taxable: string | null;
   gross: string | null;

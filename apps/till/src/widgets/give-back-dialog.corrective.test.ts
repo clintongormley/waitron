@@ -969,28 +969,28 @@ describe("the end screen", () => {
     ["on the receipt printer", { medium: "receipt" as const, id: null }],
   ])("says it is printing %s, for whom and its own amount", async (_case, delivery) => {
     const el = await ended(filed(delivery));
-    expect(outcome(el)).toContain("Refund invoice R/7");
-    expect(outcome(el)).toContain("The refund invoice for Acme SL (−\u2060€4.50) is printing.");
+    expect(outcome(el)).toContain("Invoice correction R/7");
+    expect(outcome(el)).toContain("The invoice correction for Acme SL (−\u2060€4.50) is printing.");
   });
 
   it("says it is being emailed, to which address", async () => {
     const el = await ended(filed({ invoiceRecipientEmail: "ana@example.com" }));
     expect(outcome(el)).toContain(
-      "The refund invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
+      "The invoice correction for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
     );
   });
 
   it("says it is being emailed while it is sending", async () => {
     const el = await ended(filed({ status: "sending", invoiceRecipientEmail: "ana@example.com" }));
     expect(outcome(el)).toContain(
-      "The refund invoice for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
+      "The invoice correction for Acme SL (−\u2060€4.50) is being emailed to ana@example.com.",
     );
   });
 
   it("says it has been emailed once it was sent", async () => {
     const el = await ended(filed({ status: "sent", invoiceRecipientEmail: "ana@example.com" }));
     expect(outcome(el)).toContain(
-      "The refund invoice for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
+      "The invoice correction for Acme SL (−\u2060€4.50) has been emailed to ana@example.com.",
     );
   });
 
@@ -1017,7 +1017,7 @@ describe("the end screen", () => {
 
   it("says nothing of the way when nothing was sent, and that it is in Find a bill", async () => {
     const el = await ended(filed(null));
-    expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
+    expect(outcome(el).some((shown) => shown.startsWith("The invoice correction for"))).toBe(false);
     expect(outcome(el)).toContain(en["give_back.print_later_invoice"]);
   });
 
@@ -1033,21 +1033,23 @@ describe("the end screen", () => {
     "says nothing of the way when its send %s, and that it is in Find a bill",
     async (status) => {
       const el = await ended(filed({ status, invoiceRecipientEmail: "ana@example.com" }));
-      expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
+      expect(outcome(el).some((shown) => shown.startsWith("The invoice correction for"))).toBe(
+        false,
+      );
       expect(outcome(el)).toContain(en["give_back.print_later_invoice"]);
     },
   );
 
   it("says nothing of an email whose address the box does not show this device", async () => {
     const el = await ended(filed({}));
-    expect(outcome(el).some((shown) => shown.startsWith("The refund invoice for"))).toBe(false);
+    expect(outcome(el).some((shown) => shown.startsWith("The invoice correction for"))).toBe(false);
   });
 
   it("says it is printing, and on the receipt printer instead of A4, without contradiction", async () => {
     const el = await ended({ ...filed({ medium: "receipt" }), printedOnReceiptNotA4: true });
     expect(outcome(el)).toEqual(
       expect.arrayContaining([
-        "The refund invoice for Acme SL (−\u2060€4.50) is printing.",
+        "The invoice correction for Acme SL (−\u2060€4.50) is printing.",
         en["give_back.printing_on_receipt_not_a4"],
       ]),
     );
@@ -1057,7 +1059,9 @@ describe("the end screen", () => {
     "says it is printing while its %s print is in progress",
     async (medium) => {
       const el = await ended(filed({ medium, status: "sending" }));
-      expect(outcome(el)).toContain("The refund invoice for Acme SL (−\u2060€4.50) is printing.");
+      expect(outcome(el)).toContain(
+        "The invoice correction for Acme SL (−\u2060€4.50) is printing.",
+      );
     },
   );
 
@@ -1066,7 +1070,7 @@ describe("the end screen", () => {
     async (medium) => {
       const el = await ended(filed({ medium, status: "sent" }));
       expect(outcome(el)).toContain(
-        "The refund invoice for Acme SL (−\u2060€4.50) has been printed.",
+        "The invoice correction for Acme SL (−\u2060€4.50) has been printed.",
       );
       expect(outcome(el).some((shown) => shown.includes("is printing"))).toBe(false);
       expect(outcome(el)).not.toContain(en["give_back.print_later_invoice"]);
@@ -1088,8 +1092,8 @@ describe("the end screen", () => {
     });
     expect(outcome(el)).toEqual(
       expect.arrayContaining([
-        "The refund invoice for Acme SL (−\u2060€4.50) has been printed.",
-        "The refund invoice was printed on the receipt printer, instead of A4.",
+        "The invoice correction for Acme SL (−\u2060€4.50) has been printed.",
+        "The invoice correction was printed on the receipt printer, instead of A4.",
       ]),
     );
     expect(outcome(el).some((shown) => shown.includes("is printing"))).toBe(false);
@@ -1110,7 +1114,7 @@ describe("the end screen", () => {
 
   it("says nothing of the receipt printer once a later print went to A4", async () => {
     const el = await ended({ ...filed({ medium: "a4" }), printedOnReceiptNotA4: true });
-    expect(outcome(el)).toContain("The refund invoice for Acme SL (−\u2060€4.50) is printing.");
+    expect(outcome(el)).toContain("The invoice correction for Acme SL (−\u2060€4.50) is printing.");
     expect(outcome(el).some((shown) => shown.includes("receipt printer"))).toBe(false);
   });
 

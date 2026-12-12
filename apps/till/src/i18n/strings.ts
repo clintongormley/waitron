@@ -270,18 +270,19 @@ export const en = {
     "Cancellation receipt: available in Find a bill. It was not printed.",
   "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
-    "The refund invoice is printing on the receipt printer, instead of A4.",
+    "The invoice correction is printing on the receipt printer, instead of A4.",
   "give_back.printed_on_receipt_not_a4":
-    "The refund invoice was printed on the receipt printer, instead of A4.",
-  "give_back.corrective_done_printing": "The refund invoice for {customer} ({amount}) is printing.",
+    "The invoice correction was printed on the receipt printer, instead of A4.",
+  "give_back.corrective_done_printing":
+    "The invoice correction for {customer} ({amount}) is printing.",
   "give_back.corrective_done_printed":
-    "The refund invoice for {customer} ({amount}) has been printed.",
+    "The invoice correction for {customer} ({amount}) has been printed.",
   "give_back.corrective_done_held":
-    "The refund invoice for {customer} ({amount}) is waiting at the office printer.",
+    "The invoice correction for {customer} ({amount}) is waiting at the office printer.",
   "give_back.corrective_done_emailing":
-    "The refund invoice for {customer} ({amount}) is being emailed to {email}.",
+    "The invoice correction for {customer} ({amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
-    "The refund invoice for {customer} ({amount}) has been emailed to {email}.",
+    "The invoice correction for {customer} ({amount}) has been emailed to {email}.",
   "give_back.cancellation_printing_on_receipt_not_a4":
     "The cancellation invoice is printing on the receipt printer, instead of A4.",
   "give_back.cancellation_printed_on_receipt_not_a4":
@@ -313,7 +314,7 @@ export const en = {
   "give_back.result_failed": "Refund failed",
   "give_back.result_partial": "Partly refunded",
   "give_back.back_receipt": "Back to the receipt",
-  "give_back.corrective_number": "Refund invoice {number}",
+  "give_back.corrective_number": "Invoice correction {number}",
   "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_left": "{amount} left to refund.",
@@ -3358,19 +3359,19 @@ export const es: Record<StringKey, string> = {
     "Ticket de anulación: está en Buscar cuenta. No se ha impreso.",
   "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
-    "La factura de la devolución se está imprimiendo en la impresora de tickets en lugar de A4.",
+    "La corrección de factura se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.printed_on_receipt_not_a4":
-    "La factura de la devolución se ha impreso en la impresora de tickets en lugar de A4.",
+    "La corrección de factura se ha impreso en la impresora de tickets en lugar de A4.",
   "give_back.corrective_done_printing":
-    "Se está imprimiendo la factura de la devolución para {customer} ({amount}).",
+    "Se está imprimiendo la corrección de factura para {customer} ({amount}).",
   "give_back.corrective_done_printed":
-    "Se ha impreso la factura de la devolución para {customer} ({amount}).",
+    "Se ha impreso la corrección de factura para {customer} ({amount}).",
   "give_back.corrective_done_held":
-    "La factura de la devolución para {customer} ({amount}) está esperando en la impresora de oficina.",
+    "La corrección de factura para {customer} ({amount}) está esperando en la impresora de oficina.",
   "give_back.corrective_done_emailing":
-    "Se está enviando por correo a {email} la factura de la devolución para {customer} ({amount}).",
+    "Se está enviando por correo a {email} la corrección de factura para {customer} ({amount}).",
   "give_back.corrective_done_emailed":
-    "Se ha enviado por correo a {email} la factura de la devolución para {customer} ({amount}).",
+    "Se ha enviado por correo a {email} la corrección de factura para {customer} ({amount}).",
   "give_back.cancellation_printing_on_receipt_not_a4":
     "La factura de anulación se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.cancellation_printed_on_receipt_not_a4":
@@ -3403,7 +3404,7 @@ export const es: Record<StringKey, string> = {
   "give_back.result_failed": "No se pudo devolver",
   "give_back.result_partial": "Devuelto en parte",
   "give_back.back_receipt": "Volver al ticket",
-  "give_back.corrective_number": "Factura de la devolución {number}",
+  "give_back.corrective_number": "Corrección de factura {number}",
   "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_left": "Quedan {amount} por devolver.",

@@ -404,66 +404,83 @@ it.each([
 });
 
 it.each([
-  ["R5", "en-GB", "Corrective receipt"],
-  ["R4", "en-GB", "Corrective invoice"],
-  ["R1", "en-GB", "Corrective invoice"],
-  ["R5", "es-ES", es["returned_invoices.kind_correction_receipt"]],
-  ["R4", "es-ES", es["returned_invoices.kind_correction"]],
-  ["R5", "ca-ES", regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"], "earlier-ca"],
+  ["R5", "en-GB", false, "Receipt correction"],
+  ["R4", "en-GB", false, "Invoice correction"],
+  ["R1", "en-GB", false, "Invoice correction"],
+  ["R5", "es-ES", false, es["returned_invoices.kind_correction_receipt"]],
+  ["R4", "es-ES", false, es["returned_invoices.kind_correction"]],
+  ["R5", "en-GB", true, "Cancellation receipt"],
+  ["R1", "en-GB", true, "Cancellation invoice"],
+  ["R5", "es-ES", true, es["returned_invoices.kind_cancellation_receipt"]],
+  ["R1", "es-ES", true, es["returned_invoices.kind_cancellation_invoice"]],
+  ["R5", "ca-ES", false, regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"], "earlier-ca"],
   [
     "R5",
     "ca-ES-valencia",
+    false,
     regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"],
     "earlier-va",
   ],
-] as const)("names a returned %s in %s", async (kind, locale, named, correctsRecordId?: string) => {
-  setLocale(locale);
-  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
-    api: {
-      listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
-      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
-      listReturnedInvoices: async () => ({
-        ...invoicePage,
-        rows: [
-          { ...invoice, kind, category: "correction", correctsRecordId: correctsRecordId ?? null },
-        ],
-        total: 1,
-      }),
-    } as unknown as DashboardApi,
-  });
-  const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
-  await vi.waitFor(() => expect(table().rows).toHaveLength(1));
-  await table().updateComplete;
-  const invoiceText =
-    [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
-      value.textContent?.includes(invoice.invoiceNumber),
-    )?.textContent ?? "";
-  expect(invoiceText).toContain(invoice.invoiceNumber);
-  expect(invoiceText).toContain(named);
-  expect(invoiceText).toContain(kind);
-  if (locale === "ca-ES" || locale === "ca-ES-valencia") {
-    const words: Partial<Record<StringKey, string>> = {
-      ...regionalDashboardCatalogues["ca-ES"],
-      ...regionalDashboardCatalogues[locale],
-    };
-    const searchLabel = tableSearchInput(table().shadowRoot!).placeholder;
-    expect(searchLabel).not.toBe(en["returned_invoices.search"]);
-    expect(searchLabel).toBe(words["returned_invoices.search"]);
-    expect(el.shadowRoot!.querySelector("section.returned-invoices p")?.textContent).toBe(
-      words["returned_invoices.tracking"],
+] as const)(
+  "names a returned %s in %s (cancellation: %s)",
+  async (kind, locale, cancellation, named, correctsRecordId?: string) => {
+    setLocale(locale);
+    const { el } = await mountWidget<HandoverIntervalsScreen>(
+      "dashboard-handover-intervals-screen",
+      {
+        api: {
+          listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
+          listReturnedInvoices: async () => ({
+            ...invoicePage,
+            rows: [
+              {
+                ...invoice,
+                kind,
+                category: "correction",
+                correctsRecordId: correctsRecordId ?? null,
+                ...(cancellation ? { cancellation } : {}),
+              },
+            ],
+            total: 1,
+          }),
+        } as unknown as DashboardApi,
+      },
     );
-    expect(table().shadowRoot!.textContent).toContain(
-      words["returned_invoices.position"]!.replace("{sequence}", String(invoice.sequence)),
-    );
-    expect(table().getAttribute("aria-label")).toBe(words["returned_invoices.title"]);
-    expect(table().columns.find(({ key }) => key === "source")?.label).toBe(
-      words["handover_intervals.source"],
-    );
-    expect(table().shadowRoot!.textContent).toContain(
-      words["returned_invoices.corrects"]!.replace("{id}", correctsRecordId!),
-    );
-  }
-});
+    const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
+    await vi.waitFor(() => expect(table().rows).toHaveLength(1));
+    await table().updateComplete;
+    const invoiceText =
+      [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
+        value.textContent?.includes(invoice.invoiceNumber),
+      )?.textContent ?? "";
+    expect(invoiceText).toContain(invoice.invoiceNumber);
+    expect(invoiceText).toContain(named);
+    expect(invoiceText).toContain(kind);
+    if (locale === "ca-ES" || locale === "ca-ES-valencia") {
+      const words: Partial<Record<StringKey, string>> = {
+        ...regionalDashboardCatalogues["ca-ES"],
+        ...regionalDashboardCatalogues[locale],
+      };
+      const searchLabel = tableSearchInput(table().shadowRoot!).placeholder;
+      expect(searchLabel).not.toBe(en["returned_invoices.search"]);
+      expect(searchLabel).toBe(words["returned_invoices.search"]);
+      expect(el.shadowRoot!.querySelector("section.returned-invoices p")?.textContent).toBe(
+        words["returned_invoices.tracking"],
+      );
+      expect(table().shadowRoot!.textContent).toContain(
+        words["returned_invoices.position"]!.replace("{sequence}", String(invoice.sequence)),
+      );
+      expect(table().getAttribute("aria-label")).toBe(words["returned_invoices.title"]);
+      expect(table().columns.find(({ key }) => key === "source")?.label).toBe(
+        words["handover_intervals.source"],
+      );
+      expect(table().shadowRoot!.textContent).toContain(
+        words["returned_invoices.corrects"]!.replace("{id}", correctsRecordId!),
+      );
+    }
+  },
+);
 
 it("lists the bills from before a switch or restore after Returned invoices, passing on whether the session may export", async () => {
   setLocale("en-GB");

@@ -306,6 +306,24 @@ describe("Orders routes", () => {
     });
   });
 
+  it.each([
+    ["takes its invoice to zero", "27.27", "-30.00", true],
+    ["leaves one cent standing", "27.26", "-29.99", false],
+  ])(
+    "calls a corrective that %s a cancellation only when whole",
+    async (_case, base, total, whole) => {
+      const party = await departed(venue, "Red wine bottle");
+      await credit(venue, party.tabId, base, total);
+      const answer = await get(venue.supervisorDashboard, `/${party.tabId}`);
+      expect(answer.status).toBe(200);
+      const corrective = (
+        answer.json as { invoices: { kind: string; total: string; cancellation?: true }[] }
+      ).invoices.find((invoice) => invoice.kind === "corrective");
+      expect(corrective!.total).toBe(total);
+      expect(corrective!.cancellation).toBe(whole ? true : undefined);
+    },
+  );
+
   it("identifies filed full and simplified invoices in order details", async () => {
     const simplified = await billlessSale(venue);
     const [taxpayerRow] = await venue.db

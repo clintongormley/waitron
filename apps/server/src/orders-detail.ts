@@ -44,6 +44,7 @@ import { canEmailInvoice } from "./invoice-email-contact.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type { LineNutrition } from "./line-nutrition.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
 import "./errors.js";
@@ -68,6 +69,8 @@ export interface OrderInvoiceReference {
 
 export interface OrderInvoice extends OrderInvoiceReference {
   kind: "invoice" | "corrective" | "replacement";
+  /** Set on a corrective after which what it corrects stands at zero (`cancelsWhatItCorrects`). */
+  cancellation?: true;
   invoiceType?: "F1" | "F2";
   recipient?: {
     taxId: string;
@@ -496,6 +499,8 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     .orderBy(sales.issuedAt, sql`${sales}.rowid`);
   const replacements = correctives.filter((invoice) => invoice.replacesOriginal);
   const corrections = correctives.filter((invoice) => !invoice.replacesOriginal);
+  const cancels: boolean[] = [];
+  for (const invoice of corrections) cancels.push(await cancelsWhatItCorrects(tx, invoice.id));
   return [
     ...base.map((invoice): OrderInvoice => ({
       kind: "invoice",
@@ -527,8 +532,9 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,
     })),
-    ...corrections.map((invoice): OrderInvoice => ({
+    ...corrections.map((invoice, index): OrderInvoice => ({
       kind: "corrective",
+      ...(cancels[index] ? { cancellation: true as const } : {}),
       ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,

@@ -5,7 +5,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { allergenLabel } from "../i18n/domain.js";
-import { en, es } from "../i18n/strings.js";
+import { catalogues, en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderDetailDto, OrderInvoiceReferenceDto } from "../api/orders-api.js";
@@ -1094,29 +1094,46 @@ it.each([
 const receivedLocale = currentLocale();
 
 it.each([
-  ["F2", "en-GB", "Corrective receipt"],
-  ["F1", "en-GB", "Corrective invoice"],
-  ["F2", "es-ES", es["orders.detail.corrective_receipt"]],
-  ["F1", "es-ES", es["orders.detail.corrective_invoice"]],
-] as const)("names the corrective of an %s in %s", async (invoiceType, locale, named) => {
-  setLocale(locale);
-  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
-    api: {
-      getOrder: vi.fn().mockResolvedValue({
-        ...detail,
-        invoices: [{ ...detail.invoices[0]!, invoiceType }, detail.invoices[1]!],
-      }),
-      liveData: new LiveData(),
-    } as unknown as DashboardApi,
-    orderId: "bill-1",
-  });
-  const corrective = () =>
-    [...el.shadowRoot!.querySelectorAll("li")].find((item) => item.textContent!.includes("R/2"));
-  await vi.waitFor(() => expect(corrective()).toBeDefined());
-  expect(corrective()!.textContent!.trim().replace(/\s+/g, " ")).toMatch(
-    new RegExp(`^${named} R/2 `),
-  );
-});
+  ["F2", "en-GB", false, "Receipt correction"],
+  ["F1", "en-GB", false, "Invoice correction"],
+  ["F2", "es-ES", false, es["orders.detail.corrective_receipt"]],
+  ["F1", "es-ES", false, es["orders.detail.corrective_invoice"]],
+  ["F2", "ca-ES", false, catalogues["ca-ES"]!["orders.detail.corrective_receipt"]],
+  ["F1", "ca-ES", false, catalogues["ca-ES"]!["orders.detail.corrective_invoice"]],
+  ["F2", "en-GB", true, "Cancellation receipt"],
+  ["F1", "en-GB", true, "Cancellation invoice"],
+  ["F2", "es-ES", true, es["orders.detail.cancellation_receipt"]],
+  ["F1", "es-ES", true, es["orders.detail.cancellation_invoice"]],
+  ["F2", "ca-ES", true, catalogues["ca-ES"]!["orders.detail.cancellation_receipt"]],
+  ["F1", "ca-ES", true, catalogues["ca-ES"]!["orders.detail.cancellation_invoice"]],
+] as const)(
+  "names the corrective of an %s in %s (cancellation: %s)",
+  async (invoiceType, locale, cancellation, named) => {
+    setLocale(locale);
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api: {
+        getOrder: vi.fn().mockResolvedValue({
+          ...detail,
+          invoices: [
+            { ...detail.invoices[0]!, invoiceType },
+            {
+              ...detail.invoices[1]!,
+              ...(cancellation ? { total: "-30.00", cancellation: true } : {}),
+            },
+          ],
+        }),
+        liveData: new LiveData(),
+      } as unknown as DashboardApi,
+      orderId: "bill-1",
+    });
+    const corrective = () =>
+      [...el.shadowRoot!.querySelectorAll("li")].find((item) => item.textContent!.includes("R/2"));
+    await vi.waitFor(() => expect(corrective()).toBeDefined());
+    expect(corrective()!.textContent!.trim().replace(/\s+/g, " ")).toMatch(
+      new RegExp(`^${named} R/2 `),
+    );
+  },
+);
 
 it("says who is unknown and leaves out what a bill never recorded", async () => {
   setLocale("en-GB");

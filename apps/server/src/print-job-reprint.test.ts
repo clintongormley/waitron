@@ -1093,32 +1093,38 @@ describe("the print queue's resend to another printer", () => {
     );
   });
 
-  it("names the corrective receipt and shows its printed number", async () => {
-    const { billId, saleId } = await paidSale(at80);
-    await credit(venue, billId, "10.00", "-11.00");
-    const [corrective] = await venue.db
-      .select({ id: sales.id, number: sales.invoiceNumber })
-      .from(sales)
-      .where(eq(sales.correctsSaleId, saleId));
-    const jobId = await inTx(venue, async (tx) => {
-      const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id);
-      await enqueueOriginalReceipt(tx, venue.cfg, ticket, corrective!.id);
-      const [job] = await tx
-        .select({ id: printJobs.id })
-        .from(printJobs)
-        .where(eq(printJobs.saleId, corrective!.id));
-      return job!.id;
-    });
-    const response = await printApi().request("/management-api/print-jobs", {
-      headers: { cookie: venue.adminDashboard },
-    });
-    expect(await response.json()).toContainEqual(
-      expect.objectContaining({
-        id: jobId,
-        printout: { kind: "corrective_receipt", detail: `R/${corrective!.number}` },
-      }),
-    );
-  });
+  it.each([
+    ["a correction of part of it", "10.00", "-11.00", "corrective_receipt"],
+    ["a cancellation", "31.82", "-35.00", "cancellation_receipt"],
+  ])(
+    "names the receipt's corrective %s and shows its printed number",
+    async (_case, base, total, kind) => {
+      const { billId, saleId } = await paidSale(at80);
+      await credit(venue, billId, base, total);
+      const [corrective] = await venue.db
+        .select({ id: sales.id, number: sales.invoiceNumber })
+        .from(sales)
+        .where(eq(sales.correctsSaleId, saleId));
+      const jobId = await inTx(venue, async (tx) => {
+        const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id);
+        await enqueueOriginalReceipt(tx, venue.cfg, ticket, corrective!.id);
+        const [job] = await tx
+          .select({ id: printJobs.id })
+          .from(printJobs)
+          .where(eq(printJobs.saleId, corrective!.id));
+        return job!.id;
+      });
+      const response = await printApi().request("/management-api/print-jobs", {
+        headers: { cookie: venue.adminDashboard },
+      });
+      expect(await response.json()).toContainEqual(
+        expect.objectContaining({
+          id: jobId,
+          printout: { kind, detail: `R/${corrective!.number}` },
+        }),
+      );
+    },
+  );
 
   it("lists the queue with an expired kitchen payload without decoding a null head", async () => {
     const id = await kitchenTicket(at58);

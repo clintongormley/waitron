@@ -6852,6 +6852,34 @@ it.each([
     "Hay 2 impresiones atascadas en Cocina.",
     "Imprimir los 2 en…",
   ],
+  [
+    "en-GB",
+    "Office",
+    ["corrective_invoice"],
+    "1 invoice correction is stuck on Office.",
+    "Print it on…",
+  ],
+  [
+    "en-GB",
+    "Bar",
+    ["corrective_receipt", "corrective_receipt"],
+    "2 receipt corrections are stuck on Bar.",
+    "Print all 2 on…",
+  ],
+  [
+    "en-GB",
+    "Office",
+    ["cancellation_invoice"],
+    "1 cancellation invoice is stuck on Office.",
+    "Print it on…",
+  ],
+  [
+    "en-GB",
+    "Bar",
+    ["cancellation_receipt", "cancellation_receipt"],
+    "2 cancellation receipts are stuck on Bar.",
+    "Print all 2 on…",
+  ],
 ] as const)(
   "names the offered printouts in the queue banner (%s, %j)",
   async (locale, printer, kinds, title, action) => {

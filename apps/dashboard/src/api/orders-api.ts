@@ -116,6 +116,7 @@ export interface OrderDetailDto {
   discounts: PendingDiscountView[];
   invoices: (OrderInvoiceReferenceDto & {
     kind: "invoice" | "corrective" | "replacement";
+    cancellation?: true;
     invoiceType?: "F1" | "F2";
     recipient?: {
       taxId: string;

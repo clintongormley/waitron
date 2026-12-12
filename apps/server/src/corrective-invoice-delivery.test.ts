@@ -61,7 +61,7 @@ useVenueDb({
 /** An R1: €10.00 of goodwill given back in cash on a full invoice; the corrective's sale. The
  * till may not print receipts and the box cannot email, so the press shows no way and the filing
  * records {@link UNSENT_WHEN_FILED}. */
-async function filedR1(): Promise<string> {
+async function filedR1(amount = "10.00"): Promise<string> {
   const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
   const answer = await send(
     venue.app,
@@ -73,7 +73,7 @@ async function filedR1(): Promise<string> {
         venue,
         adminCookie,
         saleId,
-        ask("goodwill", "10.00"),
+        ask("goodwill", amount),
         reasonId,
       )),
     },
@@ -199,6 +199,17 @@ describe("a corrective full invoice (R1) and a replacement (R4) are delivered as
       const label = await readPrintJobLabels(tx, [job!]);
       const { result } = await readInvoiceDocument(venue.backend, tx, venue.cfg, saleId);
       expect(label(job!)).toEqual({ kind: "corrective_invoice", detail: result.invoiceNumber });
+    });
+  });
+
+  it("names an R1 that takes the invoice to zero a cancellation invoice", async () => {
+    const saleId = await filedR1("37.00");
+    const jobId = await printedOriginal(saleId);
+    await inTx(venue, async (tx) => {
+      const [job] = await tx.select().from(printJobs).where(eq(printJobs.id, jobId));
+      const label = await readPrintJobLabels(tx, [job!]);
+      const { result } = await readInvoiceDocument(venue.backend, tx, venue.cfg, saleId);
+      expect(label(job!)).toEqual({ kind: "cancellation_invoice", detail: result.invoiceNumber });
     });
   });
 

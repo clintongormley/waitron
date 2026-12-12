@@ -3,7 +3,7 @@ import { receiptRollColumns, tableInService } from "@waitron/db";
 import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   AppError,
   businessDayBounds,
@@ -20,6 +20,7 @@ import {
   readHistoryNodes,
   readTaxpayer,
   recordActivity,
+  sales,
   withTransaction,
   type Database,
   type Transaction,
@@ -63,6 +64,7 @@ import {
   readHeldToGiveBack,
   summariseClosures,
 } from "./daily-sales-figures.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { readHandoverIntervals } from "./handover-intervals.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
 import { readCopiedBills } from "./copied-bills-report.js";
@@ -280,7 +282,37 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           sortKey,
           sortDirection,
         })) ?? { rows: [], total: 0, page: 0, pageSize: 50 };
-        return { ...result, timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone };
+        const corrections = result.rows.filter((row) => row.category === "correction");
+        const local = new Set(
+          corrections.length === 0
+            ? []
+            : (
+                await tx
+                  .select({ id: sales.id })
+                  .from(sales)
+                  .where(
+                    inArray(
+                      sales.id,
+                      corrections.map((row) => row.saleId),
+                    ),
+                  )
+              ).map((row) => row.id),
+        );
+        const cancellations = new Set<string>();
+        for (const row of corrections) {
+          if (local.has(row.saleId) && (await cancelsWhatItCorrects(tx, row.saleId)))
+            cancellations.add(row.saleId);
+        }
+        const rows = result.rows.map((row) =>
+          row.category === "correction" && cancellations.has(row.saleId)
+            ? { ...row, cancellation: true as const }
+            : row,
+        );
+        return {
+          ...result,
+          rows,
+          timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
+        };
       });
       c.header("Cache-Control", "no-store");
       return c.json(result);

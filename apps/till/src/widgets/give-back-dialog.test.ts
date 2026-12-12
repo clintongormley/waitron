@@ -2223,7 +2223,7 @@ describe("sending", () => {
     expect(outcomeText(el)).toContain("Cancellation invoice R/7");
     expect(outcomeText(el)).toContain("Cancellation invoice: available in Find a bill.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later_invoice"));
-    expect(outcomeText(el)).not.toContain("Refund invoice R/7");
+    expect(outcomeText(el)).not.toContain("Invoice correction R/7");
   });
 
   it("in Spanish, names a full invoice's correction that cancels it as a cancellation invoice", async () => {
@@ -2247,7 +2247,7 @@ describe("sending", () => {
     expect(outcomeText(el)).toContain(
       "The cancellation invoice for Acme SL (−\u2060€4.50) has been emailed to a@b.es.",
     );
-    expect(outcomeText(el)).not.toContain("refund invoice");
+    expect(outcomeText(el)).not.toContain("invoice correction");
     cleanupWidgets();
     localStorage.clear();
     const onReceipt = await cancelled({
@@ -2258,7 +2258,7 @@ describe("sending", () => {
     expect(outcomeText(onReceipt)).toContain(
       "The cancellation invoice was printed on the receipt printer, instead of A4.",
     );
-    expect(outcomeText(onReceipt)).not.toContain("refund invoice");
+    expect(outcomeText(onReceipt)).not.toContain("invoice correction");
   });
 
   it("in Spanish, names a sent corrective that cancelled the invoice a cancellation invoice in its delivery lines", async () => {
@@ -2355,7 +2355,7 @@ describe("sending", () => {
       await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded on card ··4242"));
       expect(
         outcomeText(el).includes(
-          "The refund invoice is printing on the receipt printer, instead of A4.",
+          "The invoice correction is printing on the receipt printer, instead of A4.",
         ),
       ).toBe(flag);
     },
@@ -4092,7 +4092,7 @@ describe("a give-back still under way", () => {
       await settled(el, api.fileInvoiceCorrection);
 
       expect(text(inView(el, "[data-outcome]"))).toBe(
-        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} The refund invoice for Acme SL (−\u2060€4.50) is printing.`,
+        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} The invoice correction for Acme SL (−\u2060€4.50) is printing.`,
       );
       expect(inView(el, "[data-choice=finish]")).toBeNull();
     });
