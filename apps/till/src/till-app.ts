@@ -2096,8 +2096,7 @@ export class TillApp extends LitElement {
   #amountsReread = 0;
   /** The last read of the party's groups failed, so {@link tabGroups} is empty for want of an answer. */
   #groupsUnread = false;
-  /** Bumped when the operator's session ends by logout or a server switch, so an answer arriving
-   * afterwards can tell that the session it was asked in has ended. */
+  /** Lets a late reply detect a logout or server switch. */
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
   /** The person the server session now belongs to, and so the person any draft save goes in as. It
@@ -2142,12 +2141,10 @@ export class TillApp extends LitElement {
       };
   }
 
-  /** The person every request names, one object per sign-in: a refusal hands back the object its
-   * request was sent with, so one for an earlier sign-in, even the same person's, is told apart. A
-   * sign-out keeps it, so the sign-out itself names who is leaving. */
+  /** One identity per sign-in distinguishes old refusals, even for the same person. Sign-out
+   * keeps it so its own request names who is leaving. */
   #tabPerson: SessionPerson | null = null;
-  /** The sign-in the box refused, kept until a boot; a later sign-in or a server switch moves
-   * {@link #tabPerson} away from it. */
+  /** Kept until boot. Another sign-in or server switch moves {@link #tabPerson} away from it. */
   #refusedPerson: SessionPerson | undefined;
   get #lockedForRefusedPerson(): boolean {
     return this.#refusedPerson !== undefined && this.#refusedPerson === this.#tabPerson;
@@ -11813,9 +11810,8 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** A sign-in waits for this before it asks the server: its new session replaces the cookie that
-   * names the session a sign-out is still to end. Only a sign-out that waits for the owed receipt
-   * sets it. */
+  /** Sign-in waits for a sign-out held by an owed receipt, since signing in replaces the cookie
+   * that identifies the session to end. */
   #serverSignOut: Promise<void> | undefined;
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
@@ -11823,8 +11819,7 @@ export class TillApp extends LitElement {
   async #onLogout(endServerSession = true, pinChanged = false): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const owedReceipt = this.#askForOwedReceipt();
-    // Lock locally first: a rejecting or hanging `api.logout()` (offline, failover) must never leave
-    // the till unlocked. The server logout is best-effort.
+    // Lock locally before the server request, which can fail or hang.
     this.#tableToResume =
       this.#inShell() &&
       this.#tableMenuActive() &&
