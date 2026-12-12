@@ -70,7 +70,7 @@ describe("till-floor-key", () => {
 
   it.each([
     [1024, 600],
-    [390, 700],
+    [390, 600],
   ])("keeps its title at the top as the rows scroll at %i x %i", async (width, height) => {
     await pageAt(width, height);
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
@@ -128,8 +128,8 @@ describe("till-floor-key", () => {
       "Forgotten",
     ]);
     expect(rowsOf(el, "borders").map(text)).toEqual([
-      "Waiting",
-      "Overdue",
+      "Food on its way",
+      "Late",
       "Needs clearing or moving",
     ]);
   });
@@ -144,9 +144,12 @@ describe("till-floor-key", () => {
       "Colores",
       "Bordes",
     ]);
+    const colours = rowsOf(el, "colours").map(text);
+    expect(colours).toContain("Ocupada, sin tareas");
+    expect(colours.at(-1)).toBe("Olvidado");
     expect(rowsOf(el, "borders").map(text)).toEqual([
-      "Esperando",
-      "Con retraso",
+      "Platos en camino",
+      "Retraso",
       "Por recoger o mover",
     ]);
   });
@@ -174,7 +177,7 @@ describe("till-floor-key", () => {
     },
   );
 
-  it("keeps every row's words clear of the divider lines, with one-line rows at the menu row height", async () => {
+  it("keeps every row's words clear of the divider lines, with one-line rows 44 px tall", async () => {
     await pageAt(390, 844);
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     await openKey(el);
@@ -184,15 +187,16 @@ describe("till-floor-key", () => {
     for (const row of rows) {
       const box = row.getBoundingClientRect();
       const words = row.lastElementChild!.getBoundingClientRect();
-      expect(words.top - box.top, text(row)).toBeGreaterThanOrEqual(6);
-      expect(box.bottom - words.bottom, text(row)).toBeGreaterThanOrEqual(6);
+      expect(words.top - box.top, text(row)).toBeGreaterThanOrEqual(4);
+      expect(box.bottom - words.bottom, text(row)).toBeGreaterThanOrEqual(4);
+      for (const line of [row, ...row.querySelectorAll("small")])
+        expect(getComputedStyle(line).fontSize, text(row)).toBe("14px");
     }
-    const height = parseFloat(getComputedStyle(el).getPropertyValue("--wt-menu-row-height"));
-    for (const words of ["Free", "Reserved", "Overdue"])
-      expect(rowSaying(el, words).getBoundingClientRect().height, words).toBeCloseTo(height);
+    for (const words of ["Free", "Reserved", "Forgotten", "Late"])
+      expect(rowSaying(el, words).getBoundingClientRect().height, words).toBeCloseTo(44);
   });
 
-  it("outlines every colour swatch so a pale fill reads on the sheet, and no ring", async () => {
+  it("edges only the Free swatch in grey, as the map does", async () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     await openKey(el);
     const edge = (row: Element) => {
@@ -208,7 +212,7 @@ describe("till-floor-key", () => {
       expect(edge(row), text(row)).toEqual({
         borderTopWidth: "1px",
         borderTopStyle: "solid",
-        borderTopColor: getComputedStyle(line).color,
+        borderTopColor: text(row) === "Free" ? getComputedStyle(line).color : "rgba(0, 0, 0, 0)",
       });
     const [waiting, overdue, clearing] = rowsOf(el, "borders").map(edge);
     expect(waiting!.borderTopColor).toBe("rgba(0, 0, 0, 0)");
@@ -216,7 +220,7 @@ describe("till-floor-key", () => {
     expect(clearing).toMatchObject({ borderTopWidth: "4px", borderTopStyle: "dashed" });
   });
 
-  it.each(["Forgotten", "Overdue"])(
+  it.each(["Forgotten", "Late"])(
     "draws %s with its pulse ring, still there under reduced motion",
     async (words) => {
       await commands.emulateReducedMotion(true);
@@ -296,8 +300,8 @@ const TABLE_SAYING: Record<string, Partial<TableState>> = {
   "Collect ready dishes": { readyToServe: 1 },
   "Needs you": { signals: [{ kind: "held_unavailable", groupId: "g", lineNames: ["Steak"] }] },
   Forgotten: { timingBand: "forgotten" },
-  Waiting: { timingBand: "warm" },
-  Overdue: { timingBand: "overdue" },
+  "Food on its way": { timingBand: "warm" },
+  Late: { timingBand: "overdue" },
   "Needs clearing or moving": { ...free, condition: "needs_clearing" },
 };
 

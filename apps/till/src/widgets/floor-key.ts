@@ -78,11 +78,11 @@ export class TillFloorKey extends LitElement {
       .row {
         display: flex;
         align-items: center;
-        gap: var(--wt-menu-row-gap);
-        min-block-size: var(--wt-menu-row-height);
-        padding-block: calc(var(--wt-space-3) / 2);
+        gap: var(--wt-space-3);
+        min-block-size: var(--wt-tap-min);
+        padding-block: var(--wt-space-1);
         padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
-        font-size: var(--wt-menu-row-label-size);
+        font-size: var(--wt-font-size-md);
         overflow-wrap: anywhere;
       }
 
@@ -93,23 +93,21 @@ export class TillFloorKey extends LitElement {
       .row small {
         display: block;
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+        font-size: inherit;
       }
 
-      /* A line on every colour, so a pale fill still reads on the sheet. The till's maps draw it
-         only on free and plain tables. */
       .swatch {
         position: relative;
         flex: none;
-        inline-size: var(--wt-space-6);
-        block-size: var(--wt-space-6);
-        margin-inline: var(--wt-space-1);
-        border: 1px solid var(--wt-color-field-line);
-        border-radius: var(--wt-radius-sm);
+        inline-size: calc(var(--wt-space-6) - var(--wt-space-1));
+        block-size: calc(var(--wt-space-6) - var(--wt-space-1));
+        margin-inline: calc(var(--wt-space-1) / 2) calc(1.5 * var(--wt-space-1));
+        border: 1px solid transparent;
+        border-radius: calc(1.5 * var(--wt-radius-sm));
       }
 
-      .swatch[data-outline] {
-        border-color: transparent;
+      .swatch[data-fill="free"] {
+        border-color: var(--wt-color-field-line);
       }
 
       .swatch[data-outline="clearing"] {

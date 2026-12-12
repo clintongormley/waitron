@@ -38,7 +38,7 @@ export const KEY_COLOURS: readonly KeyRow<Exclude<FloorMapFill, "plain">>[] = [
 ];
 
 export const KEY_BORDERS: readonly KeyBorder[] = [
-  { outline: "waiting", fill: "calm", label: "signal.wait_warm", kinds: ["waiting"] },
+  { outline: "waiting", fill: "calm", label: "floor.job_waiting", kinds: ["waiting"] },
   {
     outline: "overdue",
     fill: "calm",

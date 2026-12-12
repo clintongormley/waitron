@@ -4540,7 +4540,7 @@ export const es: Record<StringKey, string> = {
   "floor.key": "Leyenda",
   "floor.key_colours": "Colores",
   "floor.key_borders": "Bordes",
-  "floor.key_seated": "Ocupada, nada pendiente",
+  "floor.key_seated": "Ocupada, sin tareas",
   "floor.key_unsent_detail": "O platos por entregar",
   "floor.key_needs_you": "Necesita atención",
   "floor.key_needs_you_detail":
