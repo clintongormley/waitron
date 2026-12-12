@@ -780,6 +780,8 @@ hours appear only where the venue records working time and the profile allows cl
 1. **Check your times** stays as today: only at the day's first sign-in, only when something needs
    an answer, one card per question ("That's right" / "No, I left at…"; "Accept" / "Disagree").
    "Answer later" goes on to Clock in; the question waits for the next sign-in.
+   _Superseded 2026-12-09 (A1979): asked at Clock in, never at sign-in alone; Answer later clocks
+   in._
 2. **Clock in** stays a full page, as today. New: the person's shift from the rota when there is one
    ("Your shift today · 17:00 – 23:30 · Dining room"). Today's "Cancel" becomes **Not now**: the
    person works without clocking in, and that is recorded, as today.

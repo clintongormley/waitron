@@ -322,8 +322,8 @@ Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece a
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
 **Corregir mis horas** para cambiar o añadir un fichaje. Si un responsable propone fichajes que
 faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**. Pulsa **Responder más tarde** para
-fichar ya; las preguntas vuelven en tu próxima entrada y, mientras tanto, **Tu jornada** y
-**Mis horas** en el menú muestran cuántas quedan.
+fichar ya; las preguntas vuelven en tu próxima entrada y, mientras tanto, **Mis horas** en
+**Más**, y **Tu jornada** si aparece, muestran cuántas quedan.
 
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 

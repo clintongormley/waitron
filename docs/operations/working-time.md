@@ -1,8 +1,8 @@
 # Clocking, corrections and working-time exports
 
 Use a device that allows clocking. When you sign in, choose **Clock in**, or **Not now** to
-use the till without clocking in. During your shift, open your name menu, inside **More** on a
-narrow handheld, to start or end a break, open **My hours**, or **Clock out**. Clocking out
+use the till without clocking in. During your shift, open **More** to start or end a break, open **My hours** (inside **Your
+time** when it appears), or **Clock out**. Clocking out
 also signs you out.
 
 ## Fix a missing or incorrect time
@@ -15,7 +15,7 @@ and the reason, then send the request.
 
 In the dashboard, open **Team** and choose **To approve** to review requests and approve finished
 days. If a manager proposes a change to your hours, review it in **Check your times** when you
-next clock in, or in **My hours**, and accept it or disagree. Sending a request and accepting a
+next clock in, or in the dashboard's **My hours**, and accept it or disagree. Sending a request and accepting a
 manager's proposal are separate actions. Check the recorded day afterwards.
 
 ## Download the working-time record

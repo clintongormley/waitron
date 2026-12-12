@@ -80,7 +80,7 @@ async function myHoursCount(el: TillApp) {
 }
 const empty = (): AttendanceInbox => ({ ...inbox(), prompts: [], items: [] });
 
-describe("till attendance sign-in flow", () => {
+describe("till attendance at sign-in and Clock in", () => {
   it("sign-in with an open question shows Clock in, not Check your times, and counts it on My hours", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox.mockResolvedValue(inbox());
@@ -1042,7 +1042,7 @@ it("a submitted correction goes to the manager and the clock-in goes ahead", asy
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
 });
 
-it("Cancel can return to work during uncertainty, and My hours can recover it without another POST", async () => {
+it("Answer later can return to work during uncertainty, and My hours can recover it without another POST", async () => {
   const f = await clockApp();
   f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());
   let commandId = "";
