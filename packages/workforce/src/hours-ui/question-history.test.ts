@@ -1,7 +1,15 @@
 import { expect, it } from "vitest";
 import { render } from "lit";
-import { attendanceEntry, attendancePrompt } from "../../test/attendance-questions.js";
-import { questionAttendanceHistory, questionSentence } from "./question-history.js";
+import {
+  attendanceEntry,
+  attendanceItem,
+  attendancePrompt,
+} from "../../test/attendance-questions.js";
+import {
+  questionAttendanceHistory,
+  questionAttendanceProposal,
+  questionSentence,
+} from "./question-history.js";
 import { hoursViewCatalan, hoursViewValencian } from "./strings.js";
 
 const extension = {
@@ -83,6 +91,19 @@ it.each([
     );
   },
 );
+
+it.each([
+  ["2026-10-13", /d’oct[.] Un responsable/],
+  ["2026-03-03", /de \p{L}+[.] Un responsable/u],
+])("ends the proposal date with one period for %s", (day, expected) => {
+  const at = `${day}T16:00:00.000Z`;
+  const host = document.createElement("ul");
+  for (const target of [{ entryId: "original-out" }, { missingKind: "in" }] as const) {
+    const item = attendanceItem({ changes: [{ target, at, offsetMinutes: 60 }] });
+    render(questionAttendanceProposal("ca-ES", item, "Europe/Madrid"), host);
+    expect(host.textContent!.replace(/\s+/g, " ")).toMatch(expected);
+  }
+});
 
 it("keeps a declined request to add a break as a declined correction, not an ask to add", () => {
   expect(
