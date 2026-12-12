@@ -128,10 +128,10 @@ it.each([390, 1440])("heads the list with the shared title spacing at %i px", as
 it("keeps the role editor's buttons and title spaced apart", async () => {
   const { el } = await mount();
   await edit(el, "accounts");
-  const back = q(el, "back").getBoundingClientRect();
+  const toolbar = el.shadowRoot!.querySelector(".toolbar")!;
   const title = el.shadowRoot!.querySelector("h1")!;
-  expect(getComputedStyle(el.shadowRoot!.querySelector(".toolbar")!).marginBlockStart).toBe("16px");
-  expect(title.getBoundingClientRect().top - back.bottom).toBe(16);
+  expect(getComputedStyle(toolbar).marginBlockStart).toBe("16px");
+  expect(title.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom).toBe(16);
   expect(getComputedStyle(title).marginBlockEnd).toBe("16px");
 });
 it("does not offer Staff roles when the viewer cannot open it", async () => {
