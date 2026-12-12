@@ -824,13 +824,33 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       expect(await choiceOf(id)).toMatchObject({ recipientTaxId: null, invoiceDelivery: delivery });
     });
 
+    const EMAIL = { medium: "email", recipient: "ana@example.com", personId: PERSON } as const;
+
+    it("stores an email with no customer on a payment with its own receipt", async () => {
+      const id = await insertPayment({
+        ownReceipt: true,
+        invoiceType: "F2",
+        invoiceDelivery: EMAIL,
+      });
+      expect(await choiceOf(id)).toMatchObject({ recipientTaxId: null, invoiceDelivery: EMAIL });
+    });
+
     it.each([
-      ["an email delivery", { medium: "email", recipient: "ana@example.com", personId: PERSON }],
       ["an A4 delivery", { medium: "a4", pagePrinterId: "printer-a4", personId: PERSON }],
       ["a receipt delivery naming a printer", { medium: "receipt", printerId: "printer-1" }],
-    ] as const)("refuses %s with no customer", async (_name, delivery) => {
+      ["an email with no address", { medium: "email", personId: PERSON }],
+      ["an email to a blank address", { ...EMAIL, recipient: " \t\n" }],
+      ["an email whose address is not text", { ...EMAIL, recipient: 7 }],
+      ["an email naming nobody who chose it", { medium: "email", recipient: "ana@example.com" }],
+      ["an email naming a printer", { ...EMAIL, printerId: "printer-1" }],
+      ["a delivery with no medium", { recipient: "ana@example.com", personId: PERSON }],
+    ])("refuses %s with no customer", async (_name, delivery) => {
       const error = await captureError(() =>
-        insertPayment({ ownReceipt: true, invoiceType: "F2", invoiceDelivery: delivery }),
+        insertPayment({
+          ownReceipt: true,
+          invoiceType: "F2",
+          invoiceDelivery: delivery as PaymentValues["invoiceDelivery"],
+        }),
       );
       expect(triggerRaised(error, BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL)).toBe(true);
     });

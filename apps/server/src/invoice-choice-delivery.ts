@@ -27,6 +27,19 @@ export function isEmailDelivery(delivery: unknown): boolean {
   return object(delivery) && delivery.medium === "email";
 }
 
+/** Whether an invoice choice as sent names a delivery and neither a document type nor a customer. */
+export function isDeliveryAlone(choice: {
+  invoiceType?: unknown;
+  recipient?: unknown;
+  delivery?: unknown;
+}): boolean {
+  return (
+    choice.delivery !== undefined &&
+    choice.invoiceType === undefined &&
+    choice.recipient === undefined
+  );
+}
+
 /** Whether invoice email can be sent now, asked only when `delivery` emails the invoice. Read
  * through `db` with no write lock held, as the check can wait on the Cloud (`paidEmailRouting`). */
 export async function invoiceEmailAvailableFor(

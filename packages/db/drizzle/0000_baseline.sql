@@ -3221,10 +3221,15 @@ BEGIN
   WHERE new.own_receipt = 0
     AND (new.recipient_tax_id IS NOT NULL OR new.invoice_delivery IS NOT NULL
       OR new.invoice_type IS NOT NULL);
-  SELECT raise(abort, 'a payer''s delivery with no customer is only their plain receipt')
+  SELECT raise(abort, 'a payer''s delivery with no customer is receipt paper or an email')
   WHERE new.recipient_tax_id IS NULL AND new.invoice_delivery IS NOT NULL
-    AND (json_extract(new.invoice_delivery, '$.medium') IS NOT 'receipt'
-      OR json_type(new.invoice_delivery, '$.printerId') IS NOT NULL);
+    AND (json_type(new.invoice_delivery, '$.printerId') IS NOT NULL
+      OR NOT (json_extract(new.invoice_delivery, '$.medium') IS 'receipt'
+        OR (json_extract(new.invoice_delivery, '$.medium') IS 'email'
+          AND json_type(new.invoice_delivery, '$.recipient') IS 'text'
+          AND length(trim(json_extract(new.invoice_delivery, '$.recipient'),
+            char(9, 10, 11, 12, 13, 32))) > 0
+          AND json_type(new.invoice_delivery, '$.personId') IS 'text')));
   SELECT raise(abort, 'a payer''s own receipt needs the invoice type its customer gives')
   WHERE new.own_receipt = 1
     AND NOT ((new.invoice_type IS 'F1' AND new.recipient_tax_id IS NOT NULL)

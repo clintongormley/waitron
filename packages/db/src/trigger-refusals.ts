@@ -102,11 +102,11 @@ export const BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL =
   "a payer's invoice choice needs their own receipt";
 
 /**
- * `bill_payments_invoice_choice_insert`: a delivery with no customer whose medium is not `receipt`,
- * or which names a `printerId`.
+ * `bill_payments_invoice_choice_insert`: a delivery with no customer which names a `printerId`, or
+ * is neither `receipt` nor an `email` with an address and the person who chose it.
  */
 export const BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL =
-  "a payer's delivery with no customer is only their plain receipt";
+  "a payer's delivery with no customer is receipt paper or an email";
 
 /**
  * `bill_payments_invoice_choice_insert`: a payment with its own receipt whose invoice type is not

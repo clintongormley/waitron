@@ -1,5 +1,6 @@
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
-import type { PinThrottle } from "@waitron/identity";
+import { authorize, type PinThrottle } from "@waitron/identity";
+import { profileAllows } from "@waitron/layouts";
 import {
   readJsonBody,
   readRawJsonBody,
@@ -24,7 +25,8 @@ import {
   parseCustomItemApproval,
 } from "./custom-item-approval.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
-import { invoiceEmailAvailableFor } from "./invoice-choice-delivery.js";
+import { assertProfileAction, takesPayments } from "./device-session.js";
+import { invoiceEmailAvailableFor, isDeliveryAlone } from "./invoice-choice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -41,7 +43,7 @@ import {
 } from "./till-request-fields.js";
 import { runBodyCourse, run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireSession } from "./till-session.js";
+import { assertRequestDevice, requireSession } from "./till-session.js";
 import { placeOrder, sendCounterRound } from "./working-order-counter.js";
 import { listHeldOrders, getHeldOrder, getPlacedCounterOrder } from "./working-order-held-read.js";
 import {
@@ -51,6 +53,7 @@ import {
 } from "./working-order-held-write.js";
 import {
   setOrderInvoiceChoice,
+  setOrderInvoiceDelivery,
   setOrderReceiptLanguage,
   type InvoiceChoiceRequest,
 } from "./working-order-invoice.js";
@@ -323,10 +326,8 @@ export function mountTillWorkingOrderRoutes(
 
   app.put("/api/working-orders/:id/invoice-choice", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "take-orders" });
-      const cfg = requestCfg(deps.cfg, session);
-      const id = requireUuidId(c.req.param("id"), "working_order.not_open");
-      await gateZones(deps, session, [{ orderId: id }]);
+      const session = await requireSession(deps, c);
+      await assertRequestDevice(deps, c, session);
       const body = await readJsonBody<{
         revision?: unknown;
         invoiceType: "F1" | "F2";
@@ -334,30 +335,44 @@ export function mountTillWorkingOrderRoutes(
         delivery?: unknown;
         recipient: InvoiceChoiceRequest["recipient"];
       }>(c);
+      // Paying may need an email address, so a till that only takes payments sets how the invoice
+      // is sent, never what it is or whom it names.
+      const { device } = session;
+      const deliveryAlone = isDeliveryAlone(body);
+      if (deliveryAlone && takesPayments(device) && !profileAllows(device, "take-orders"))
+        await authorize(deps.db, { sessionId: session.sessionId, permission: "payment.take" });
+      else assertProfileAction(device, "take-orders");
+      const cfg = requestCfg(deps.cfg, session);
+      const id = requireUuidId(c.req.param("id"), "working_order.not_open");
+      await gateZones(deps, session, [{ orderId: id }]);
       const delivery = body.delivery;
       const emailAvailable = await invoiceEmailAvailableFor(
         deps.db,
         delivery,
         deps.invoiceEmailAvailable,
       );
-      const revision = await setOrderInvoiceChoice(
-        deps.db,
-        deps.backend,
-        cfg,
-        id,
-        {
-          revision: requireRevision(body.revision),
-          invoiceType: body.invoiceType,
-          recipient: body.recipient,
-          delivery,
-          operatorId: session.personId,
-          expectedEdit: body.expectedEdit,
-        },
-        { personId: session.personId, emailAvailable },
+      const request = {
+        revision: requireRevision(body.revision),
+        delivery,
+        operatorId: session.personId,
+        expectedEdit: body.expectedEdit,
+      };
+      const context = { personId: session.personId, emailAvailable };
+      const attendance =
         deps.attendance === undefined
           ? undefined
-          : { recorder: deps.attendance, clock: deps.clock, personId: session.personId },
-      );
+          : { recorder: deps.attendance, clock: deps.clock, personId: session.personId };
+      const revision = deliveryAlone
+        ? await setOrderInvoiceDelivery(deps.db, cfg, id, request, context, attendance)
+        : await setOrderInvoiceChoice(
+            deps.db,
+            deps.backend,
+            cfg,
+            id,
+            { ...request, invoiceType: body.invoiceType, recipient: body.recipient },
+            context,
+            attendance,
+          );
       return c.json({ revision });
     }),
   );

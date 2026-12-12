@@ -87,11 +87,13 @@ import { type TillSaleDeps } from "./working-order-context.js";
 import type { BillRead } from "./working-order-counter.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import {
+  applyItemsDelivery,
   applyItemsInvoice,
   checkItemsInvoice,
   itemsInvoiceDelivery,
-  type ItemsInvoiceChoice,
+  type RequestedItemsInvoice,
 } from "./pay-for-items-invoice.js";
+import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
 import "./errors.js";
 
@@ -333,7 +335,7 @@ export interface PayForItemsRequest {
   /** The invoice the till showed for the source bill ({@link parseShownInvoice}). */
   shownInvoice?: InvoiceIdentity | null;
   /** In place of the full invoice the items start as (`itemsStartAsFullInvoice`). */
-  invoice?: ItemsInvoiceChoice;
+  invoice?: RequestedItemsInvoice;
 }
 
 /** The request as its retry fingerprint reads it: amounts at the money scale, an absent added tip
@@ -470,17 +472,17 @@ async function itemsMove(
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
   holdSourceInvoice: boolean,
-  invoice: { choice?: ItemsInvoiceChoice; emailAvailable: boolean },
+  invoice: { choice?: RequestedItemsInvoice; emailAvailable: boolean },
   read?: BillRead,
 ): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
-  // As `PUT /invoice-choice` does, on an open bill as on a printed one.
-  if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
-  const chosen =
-    invoice.choice &&
-    (await checkItemsInvoice(tx, deps.backend, cfg, sent.fromBillId, invoice.choice, {
-      personId: operator.personId,
-      emailAvailable: invoice.emailAvailable,
-    }));
+  const { choice, emailAvailable } = invoice;
+  const context = { personId: operator.personId, emailAvailable };
+  let chosen: InvoiceChoiceColumns | undefined;
+  if (choice?.invoiceType !== undefined) {
+    // As `PUT /invoice-choice` does, on an open bill as on a printed one.
+    assertProfileAction(device, "take-orders");
+    chosen = await checkItemsInvoice(tx, deps.backend, cfg, sent.fromBillId, choice, context);
+  }
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
     sourceId: source.fromBillId,
@@ -500,6 +502,8 @@ async function itemsMove(
         { holdSourceInvoice, sentOrder: source.sentOrder },
       );
       if (chosen !== undefined) await applyItemsInvoice(tx, moved.billId, chosen);
+      else if (choice !== undefined)
+        await applyItemsDelivery(tx, cfg, moved.billId, choice.delivery, context);
       return moved;
     },
   };
@@ -512,7 +516,7 @@ async function itemsMove(
  * nothing puts the items back (`failBillPayment`). A resend of the same submission answers as the
  * first did. A printed bill is reopened first, in the same transaction ({@link reopenIfPrinted}), on
  * a profile that takes orders or any payment ({@link assertMayReopenPrinted}); an `invoice` choice
- * needs `take-orders`.
+ * naming a document type needs `take-orders`.
  */
 export async function payForItems(
   deps: BillPaymentDeps | ReaderBillPaymentDeps,
@@ -690,7 +694,7 @@ export interface PayForItemsAsk {
   tendered?: string;
   addedTip?: string;
   entry?: "reader";
-  invoice?: ItemsInvoiceChoice;
+  invoice?: RequestedItemsInvoice;
 }
 
 /** What a preview of Pay for items answers. */

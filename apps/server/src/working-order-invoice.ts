@@ -2,6 +2,7 @@ import "./errors.js";
 import { recordSale } from "@waitron/core";
 import type { RecipientIdentifierType } from "@waitron/country";
 import {
+  type StagedInvoiceDelivery,
   type Transaction,
   workingOrders,
   sales,
@@ -107,16 +108,16 @@ export type InvoiceChoiceRow = {
   [K in keyof typeof INVOICE_CHOICE_SELECT]: (typeof workingOrders.$inferSelect)[K];
 };
 
-/** {@link InvoiceChoiceColumns} for an invoice choice on `orderId` whose recipient is already
- * checked; its delivery is checked here, against the printers `cfg`'s device may choose. */
-export async function invoiceChoiceColumns(
+/** The delivery `choice` asks for an invoice on `orderId`, checked against the printers `cfg`'s
+ * device may choose. */
+export function orderInvoiceDelivery(
   tx: Transaction,
   cfg: Partial<Pick<OriginConfig, "origin">>,
   orderId: string,
-  choice: { invoiceType: "F1" | "F2"; recipient: InvoiceRecipient | null; delivery: unknown },
+  choice: { invoiceType: "F1" | "F2"; delivery: unknown },
   context: InvoiceChoiceDeliveryContext | undefined,
-): Promise<InvoiceChoiceColumns> {
-  const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
+): Promise<StagedInvoiceDelivery | null> {
+  return checkedInvoiceChoiceDelivery(tx, {
     delivery: choice.delivery,
     invoiceType: choice.invoiceType,
     source: { kind: "order", orderId },
@@ -125,8 +126,19 @@ export async function invoiceChoiceColumns(
       cfg.origin === undefined ? [] : readInvoicePrinterChoices(tx, cfg.origin),
     deviceId: cfg.origin?.deviceId,
   });
+}
+
+/** {@link InvoiceChoiceColumns} for an invoice choice on `orderId` whose recipient is already
+ * checked; its delivery is checked here ({@link orderInvoiceDelivery}). */
+export async function invoiceChoiceColumns(
+  tx: Transaction,
+  cfg: Partial<Pick<OriginConfig, "origin">>,
+  orderId: string,
+  choice: { invoiceType: "F1" | "F2"; recipient: InvoiceRecipient | null; delivery: unknown },
+  context: InvoiceChoiceDeliveryContext | undefined,
+): Promise<InvoiceChoiceColumns> {
   return {
-    invoiceDelivery,
+    invoiceDelivery: await orderInvoiceDelivery(tx, cfg, orderId, choice, context),
     invoiceType: choice.invoiceType,
     ...recipientColumns(choice.recipient),
   };
@@ -166,8 +178,8 @@ export async function readInvoiceChoiceColumns(
 }
 
 /** `choice` with no customer and no email unless it is a full invoice: a ticket files no customer
- * (`selectOrderInvoice`), the email chosen is the bill's payer's, and the payment row refuses an F2
- * holding either. */
+ * (`selectOrderInvoice`) and its payment row refuses one, and the email chosen is the bill's
+ * payer's. */
 export function ownReceiptInvoiceColumns(choice: InvoiceChoiceRow): InvoiceChoiceRow {
   if (choice.invoiceType === "F1") return choice;
   return {
@@ -261,10 +273,7 @@ export async function setOrderInvoiceChoice(
   if (request.invoiceType === "F2" && recipient !== null) {
     throw new AppError("management.request_invalid", { field: "recipient" });
   }
-  return withTransaction(db, async (tx) => {
-    const order = await readChoiceChangeableOrder(tx, orderId, request.revision, "invoice");
-    await refusePendingItemsPayment(tx, [orderId]);
-    await requireOrderBillEditor(tx, orderId, request);
+  return changeInvoiceChoice(db, orderId, request, attendance, async (tx, order) => {
     if (order.invoiceType === "F1" && request.invoiceType === "F2") {
       // An advance's money is on its own ticket, so it does not hold the rest to a full invoice.
       const [paid] = await tx
@@ -280,7 +289,7 @@ export async function setOrderInvoiceChoice(
         .limit(1);
       if (paid !== undefined) throw new AppError("invoice.choice_locked", {});
     }
-    const columns = await invoiceChoiceColumns(
+    return invoiceChoiceColumns(
       tx,
       cfg,
       orderId,
@@ -291,6 +300,47 @@ export async function setOrderInvoiceChoice(
       },
       deliveryContext,
     );
+  });
+}
+
+/** {@link setOrderInvoiceChoice} for how the invoice is sent alone: the order keeps its document
+ * type and customer. */
+export function setOrderInvoiceDelivery(
+  db: Database,
+  cfg: Partial<Pick<OriginConfig, "origin">>,
+  orderId: string,
+  request: OrderEditAuthority & { revision: number; delivery: unknown },
+  context: InvoiceChoiceDeliveryContext,
+  attendance?: OrderAttendance & { personId: string },
+): Promise<number> {
+  return changeInvoiceChoice(db, orderId, request, attendance, async (tx, { invoiceType }) => ({
+    invoiceDelivery: await orderInvoiceDelivery(
+      tx,
+      cfg,
+      orderId,
+      { invoiceType, delivery: request.delivery },
+      context,
+    ),
+  }));
+}
+
+/** Sets the columns `choose` answers on an order whose invoice choice may still change
+ * ({@link readChoiceChangeableOrder}), and answers its new revision. */
+async function changeInvoiceChoice(
+  db: Database,
+  orderId: string,
+  request: OrderEditAuthority & { revision: number },
+  attendance: (OrderAttendance & { personId: string }) | undefined,
+  choose: (
+    tx: Transaction,
+    order: Pick<typeof workingOrders.$inferSelect, "invoiceType">,
+  ) => Promise<Partial<InvoiceChoiceColumns>>,
+): Promise<number> {
+  return withTransaction(db, async (tx) => {
+    const order = await readChoiceChangeableOrder(tx, orderId, request.revision, "invoice");
+    await refusePendingItemsPayment(tx, [orderId]);
+    await requireOrderBillEditor(tx, orderId, request);
+    const columns = await choose(tx, order);
     const revision = order.revision + 1;
     await tx
       .update(workingOrders)

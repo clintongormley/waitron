@@ -141,7 +141,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/working-orders/:id                            | order                  | refuses GET /api/working-orders/:id                  |
  * | GET  /api/working-orders/:id/placed                     | order                  | refuses GET /api/working-orders/:id/placed           |
  * | PUT  /api/working-orders/:id                            | order                  | refuses PUT /api/working-orders/:id                  |
- * | PUT  /api/working-orders/:id/invoice-choice             | order                  | refuses PUT .../invoice-choice                       |
+ * | PUT  /api/working-orders/:id/invoice-choice             | order                  | refuses PUT .../invoice-choice; a till that only takes payments: "lets a till that only takes payments set how a bill in its own zones is sent, and no other" |
  * | PUT  /api/working-orders/:id/receipt-language           | order                  | refuses PUT .../receipt-language                     |
  * | PUT  /api/working-orders/:id/label                      | order                  | refuses PUT .../label                                |
  * | PUT  /api/working-orders/:id/dining                     | order                  | refuses PUT .../dining                               |
@@ -318,6 +318,7 @@ interface Fixtures {
   /** A Deli menu's item, also offered in the bar. */
   deliSpecial: string;
   deliItem: string;
+  barItem: string;
   /** The Deli tables zone's offer of the product the Deli round orders. */
   deliTablesItem: string;
 }
@@ -357,11 +358,11 @@ function deviceOf(cookie: string): string {
   return cookie.split(`${DEVICE_COOKIE}=`)[1]!.split(".")[0]!;
 }
 
-async function profile(): Promise<string> {
+async function profile(capabilities: string[] = [...CAPABILITY_FLAGS]): Promise<string> {
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
     formFactor: "pos",
-    capabilities: [...CAPABILITY_FLAGS],
+    capabilities,
   });
   return row!.id;
 }
@@ -489,6 +490,7 @@ beforeAll(async () => {
     restTab: restSeated.tabId,
     deliSpecial: zones.deliSpecial,
     deliItem: zones.deliItem,
+    barItem: zones.barItem,
     deliTablesItem: zones.deliTablesItem,
   };
   const [person] = await seedPersons(suite.db, {
@@ -1546,6 +1548,32 @@ const ROUTES: readonly Row[] = [
     deliOrderZone,
   ],
 ];
+
+it("lets a till that only takes payments set how a bill in its own zones is sent, and no other", async () => {
+  const profileId = await profile(["take-cash"]);
+  await inTx(v, async (tx) =>
+    setProfileServiceAccess(tx, profileId, {
+      departmentId: await departmentOf(tx, v.tables.zoneId),
+      allowedZoneIds: null,
+      startingZoneId: f.bar,
+    }),
+  );
+  const cookie = await signIn(profileId);
+  const read = async (id: string) =>
+    (await suite.db.select().from(workingOrders).where(eq(workingOrders.id, id)))[0]!;
+  const choose = async (id: string) =>
+    send(cookie, "PUT", `/api/working-orders/${id}/invoice-choice`, {
+      revision: (await read(id)).revision,
+      expectedEdit: null,
+      delivery: { medium: "receipt" },
+    });
+  const before = await read(f.deliOrder);
+
+  expect(await choose(f.deliOrder)).toEqual(notAllowed(f.deliCounter));
+
+  expect(await read(f.deliOrder)).toEqual(before);
+  expect(await choose(await park(f.bar, f.barItem))).toMatchObject({ status: 200 });
+});
 
 describe("a kitchen display", () => {
   it("receives the Restaurant's and the Deli's work at its station, and cannot browse either department's orders", async () => {

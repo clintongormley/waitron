@@ -4,13 +4,15 @@ import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
-import type { InvoiceChoiceDeliveryContext } from "./invoice-choice-delivery.js";
+import { isDeliveryAlone, type InvoiceChoiceDeliveryContext } from "./invoice-choice-delivery.js";
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
   invoiceChoiceColumns,
   type InvoiceChoiceColumns,
   type InvoiceChoiceRequest,
+  orderInvoiceDelivery,
+  readInvoiceChoiceColumns,
 } from "./working-order-invoice.js";
 import "./errors.js";
 
@@ -22,6 +24,11 @@ export type ItemsInvoiceChoice =
       recipient: NonNullable<InvoiceChoiceRequest["recipient"]>;
       delivery?: unknown;
     };
+
+/** A request's invoice choice: {@link ItemsInvoiceChoice}, or a delivery alone, the invoice keeping
+ * its bill's document type and customer. */
+export type RequestedItemsInvoice =
+  ItemsInvoiceChoice | { invoiceType?: undefined; delivery: unknown };
 
 /** What {@link itemsStartAsFullInvoice} reads of a bill. */
 export interface ItemsBillFacts {
@@ -141,11 +148,33 @@ export async function applyItemsInvoice(
   await tx.update(workingOrders).set(checked).where(eq(workingOrders.id, billId));
 }
 
-/** A request body's `invoice`, its recipient and delivery left for {@link checkItemsInvoice}. */
-export function parseItemsInvoice(value: unknown): ItemsInvoiceChoice | undefined {
+/** Sends the invoice of `billId`, the bill the items moved to, as `delivery` asks, checked for the
+ * document type that bill starts as. */
+export async function applyItemsDelivery(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  delivery: unknown,
+  context: InvoiceChoiceDeliveryContext,
+): Promise<void> {
+  const { invoiceType } = await readInvoiceChoiceColumns(tx, billId);
+  const invoiceDelivery = await orderInvoiceDelivery(
+    tx,
+    cfg,
+    billId,
+    { invoiceType, delivery },
+    context,
+  );
+  await tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId));
+}
+
+/** A request body's `invoice`, its recipient and delivery left for {@link checkItemsInvoice} or
+ * {@link applyItemsDelivery}. */
+export function parseItemsInvoice(value: unknown): RequestedItemsInvoice | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid("invoice");
   const choice = value as Record<string, unknown>;
+  if (isDeliveryAlone(choice)) return { delivery: choice.delivery };
   if (choice.invoiceType === "F2") {
     if (choice.recipient != null) throw invalid("recipient");
     return {
@@ -162,6 +191,6 @@ export function parseItemsInvoice(value: unknown): ItemsInvoiceChoice | undefine
 }
 
 /** The delivery `choice` asks for, if any. */
-export function itemsInvoiceDelivery(choice: ItemsInvoiceChoice | undefined): unknown {
+export function itemsInvoiceDelivery(choice: RequestedItemsInvoice | undefined): unknown {
   return choice?.delivery;
 }

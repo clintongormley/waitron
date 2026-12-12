@@ -409,6 +409,11 @@ const PAYMENT_ACTIONS = [
   "hand-keyed-card-payment",
 ] as const satisfies readonly ProfileAction[];
 
+/** Whether the device's profile takes any payment. */
+export function takesPayments(device: DeviceBinding): boolean {
+  return PAYMENT_ACTIONS.some((action) => profileAllows(device, action));
+}
+
 /** Whether a reopen of a printed bill on this device may stop its unserved dishes: no device, or a
  * profile that takes orders. */
 export function mayStopDishes(device: DeviceBinding | null): boolean {
@@ -425,6 +430,6 @@ export function assertMayReopenPrinted(
   { stopsDishes }: { stopsDishes: boolean },
 ): void {
   if (mayStopDishes(device)) return;
-  if (!stopsDishes && PAYMENT_ACTIONS.some((action) => profileAllows(device!, action))) return;
+  if (!stopsDishes && takesPayments(device!)) return;
   throw new AppError("device.forbidden_action", { action: "take-orders" });
 }

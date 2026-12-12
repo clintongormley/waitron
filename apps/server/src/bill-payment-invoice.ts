@@ -7,14 +7,15 @@ import { itemsInvoiceColumns } from "./pay-for-items-invoice.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
   type InvoiceChoiceColumns,
+  orderInvoiceDelivery,
   ownReceiptInvoiceColumns,
   readInvoiceChoiceColumns,
 } from "./working-order-invoice.js";
 
 /** The invoice choice a payment with its own receipt stores: the payer's, else the bill's as it
- * stands. Selected for `applied` as its advance will be ({@link paymentInvoiceChoice}), so a ticket
- * over the simplified-invoice limit, or a type the box has no live series for, is refused before
- * any money is taken. */
+ * stands, sent as the payer asks when they ask only that. Selected for `applied` as its advance will
+ * be ({@link paymentInvoiceChoice}), so a ticket over the simplified-invoice limit, or a type the box
+ * has no live series for, is refused before any money is taken. */
 export async function paymentInvoiceColumns(
   tx: Transaction,
   backend: Pick<FiscalBackend, "recipientNameMaxLength">,
@@ -24,13 +25,19 @@ export async function paymentInvoiceColumns(
   personId: string,
   applied: Decimal,
 ): Promise<InvoiceChoiceColumns> {
-  const columns =
-    req.invoice === undefined
-      ? ownReceiptInvoiceColumns(await readInvoiceChoiceColumns(tx, billId))
-      : await itemsInvoiceColumns(tx, backend, cfg, billId, req.invoice, {
-          personId,
-          emailAvailable: req.invoiceEmailAvailable === true,
-        });
+  const { invoice } = req;
+  const context = { personId, emailAvailable: req.invoiceEmailAvailable === true };
+  let columns: InvoiceChoiceColumns;
+  if (invoice?.invoiceType !== undefined) {
+    columns = await itemsInvoiceColumns(tx, backend, cfg, billId, invoice, context);
+  } else {
+    const bill = ownReceiptInvoiceColumns(await readInvoiceChoiceColumns(tx, billId));
+    const asked = { invoiceType: bill.invoiceType, delivery: invoice?.delivery };
+    columns =
+      invoice === undefined
+        ? bill
+        : { ...bill, invoiceDelivery: await orderInvoiceDelivery(tx, cfg, billId, asked, context) };
+  }
   await selectOrderInvoice(tx, backend, cfg, billId, applied, {
     invoiceType: columns.invoiceType!,
     recipientTaxId: columns.recipientTaxId ?? null,

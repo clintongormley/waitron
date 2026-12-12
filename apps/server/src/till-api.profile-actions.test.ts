@@ -539,8 +539,15 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "session device (source)",
     actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis:
-      'Its writes are always undone; on a printed bill take-orders or any payment action, and take-orders with an invoice choice. This file: "previews it the same way, writing nothing", "refuses Pay for items\' preview on a printed bill on a till that neither takes orders nor takes payment" and "refuses an invoice choice with Pay for items on a till without take-orders, even on a bill already reopened, writing nothing"',
+      'Its writes are always undone; on a printed bill take-orders or any payment action, and take-orders with an invoice choice naming a document type or customer. This file: "previews it the same way, writing nothing", "refuses Pay for items\' preview on a printed bill on a till that neither takes orders nor takes payment" and "refuses an invoice choice with Pay for items on a till without take-orders, even on a bill already reopened, writing nothing"',
     routes: ["POST /api/working-orders/:id/item-payments/preview"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
+      'Without take-orders, only how the bill\'s receipt is sent, for a person holding payment.take. This file: "changes only how a bill\'s receipt is sent on a till that takes payments but not orders", "refuses to change how a bill\'s receipt is sent on a till that neither takes orders nor takes payment" and "asks the person for Take payments before changing how a bill\'s receipt is sent on a till that takes payments but not orders"; receipt-way-callers.test.ts: "refuses %s named in the bill\'s choice"',
+    routes: ["PUT /api/working-orders/:id/invoice-choice"],
   },
   {
     proof: "matching request (source)",
@@ -1450,7 +1457,8 @@ describe("the person's permission and the profile's action are both needed", () 
     return tabId;
   }
 
-  it("asks the person for Take payments before reopening a printed bill on a till that takes payments but not orders", async () => {
+  /** A person with every admin permission but payment.take, and what grants it to them. */
+  async function cannotCollect() {
     const [admin] = await suite.db
       .select({ permissions: roles.permissions })
       .from(roles)
@@ -1472,7 +1480,74 @@ describe("the person's permission and the profile's action are both needed", () 
       await tx.delete(personRoles).where(eq(personRoles.personId, someone!.id));
       await tx.insert(personRoles).values({ personId: someone!.id, roleId: role!.id });
     });
-    const { cookie } = await signIn(["take-cash"], "admin", someone!.id);
+    const grant = () =>
+      suite.db
+        .update(roles)
+        .set({ permissions: [...role!.permissions, "payment.take"] })
+        .where(eq(roles.id, role!.id));
+    return { personId: someone!.id, grant };
+  }
+
+  /** Asks, as `cookie`'s till, for an open Counter bill's receipt to go on receipt paper. */
+  async function chooseHowSent(cookie: string) {
+    const billId = await counterOrder(v, "Caña");
+    const read = async () =>
+      (await suite.db.select().from(workingOrders).where(eq(workingOrders.id, billId)))[0]!;
+    const before = await read();
+    const ask = () =>
+      send(cookie, "PUT", `/api/working-orders/${billId}/invoice-choice`, {
+        revision: before.revision,
+        expectedEdit: null,
+        delivery: { medium: "receipt" },
+      });
+    return { before, read, ask };
+  }
+
+  it.each(["take-cash", "integrated-card-payment", "hand-keyed-card-payment"] as const)(
+    "changes only how a bill's receipt is sent on a till that takes payments but not orders: %s",
+    async (action) => {
+      const { cookie, deviceId } = await signIn([action]);
+      const { before, read, ask } = await chooseHowSent(cookie);
+
+      expect(await ask()).toEqual({ status: 200, body: { revision: before.revision + 1 } });
+
+      expect(await read()).toEqual({
+        ...before,
+        revision: before.revision + 1,
+        invoiceDelivery: { medium: "receipt", deviceId },
+      });
+    },
+  );
+
+  it("refuses to change how a bill's receipt is sent on a till that neither takes orders nor takes payment", async () => {
+    const { cookie } = await signIn(["print-receipt", "open-cash-drawer"]);
+    const { before, read, ask } = await chooseHowSent(cookie);
+
+    const refused = await ask();
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
+    expect(await read()).toEqual(before);
+  });
+
+  it("asks the person for Take payments before changing how a bill's receipt is sent on a till that takes payments but not orders", async () => {
+    const { personId, grant } = await cannotCollect();
+    const { cookie } = await signIn(["take-cash"], "admin", personId);
+    const { before, read, ask } = await chooseHowSent(cookie);
+
+    const refused = await ask();
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual({
+      status: 403,
+      error: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(await read()).toEqual(before);
+    await grant();
+    expect((await ask()).status).toBe(200);
+  });
+
+  it("asks the person for Take payments before reopening a printed bill on a till that takes payments but not orders", async () => {
+    const { personId, grant } = await cannotCollect();
+    const { cookie } = await signIn(["take-cash"], "admin", personId);
     const billId = await printedTableBill();
     const before = reopenWrites();
     const reopen = () =>
@@ -1487,10 +1562,7 @@ describe("the person's permission and the profile's action are both needed", () 
     expect(await statusOfBill(billId)).toBe("placed");
     expect(reopenWrites()).toEqual(before);
 
-    await suite.db
-      .update(roles)
-      .set({ permissions: [...role!.permissions, "payment.take"] })
-      .where(eq(roles.id, role!.id));
+    await grant();
     const reopened = await reopen();
 
     expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
