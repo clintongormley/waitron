@@ -1,4 +1,5 @@
 import { encodePathSegment, type DataTableColumn, type UrlPathConfig } from "@waitron/ui";
+import type { Alert } from "@waitron/module";
 import { html } from "lit";
 import type { FilingCaseView } from "../filing-overview-types.js";
 import { t } from "./strings.js";
@@ -12,6 +13,22 @@ export const filingCasePath: UrlPathConfig = {
 
 export function filingCaseHref(registroId: string): string {
   return `/${filingScreenId}/case/${encodePathSegment(registroId)}`;
+}
+
+export function filingAlertCaseHref(
+  alert: Pick<Alert, "code" | "params" | "screen">,
+): string | undefined {
+  const { count, registroId } = alert.params;
+  if (
+    alert.code === "fiscal.filing_cases_open" &&
+    alert.screen === filingScreenId &&
+    count === 1 &&
+    typeof registroId === "string" &&
+    registroId !== ""
+  ) {
+    return filingCaseHref(registroId);
+  }
+  return undefined;
 }
 
 export function caseView(): DataTableColumn<FilingCaseView> {

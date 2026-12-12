@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
+import { filingAlertCaseHref } from "@waitron/dashboard-modules";
 import { subscribeLocalDay } from "@waitron/shared";
 import {
   ChangeObserver,
@@ -33,6 +34,7 @@ import {
   wholeTimes,
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
+import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];
@@ -44,6 +46,7 @@ export class AlertsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     wholeTimesStyles,
+    tableTextLinkStyles,
     css`
       :host {
         display: block;
@@ -209,15 +212,30 @@ export class AlertsScreen extends LitElement {
   #alertCell(alert: AlertView): TemplateResult {
     const from = sourceLabel(alert);
     return html`<span part="alert-message"
-      >${wholeTimes(alertMessage(alert.code, alert.params))}${
+      >${this.#alertMessage(alert)}${
         hasAlertMessage(alert.code) ? nothing : html`<br />${alert.code}`
       }<br />${severityLabel(alert.severity)}${from === "" ? nothing : html` · ${from}`}</span
     >`;
   }
 
+  #alertMessage(alert: AlertView) {
+    const href = filingAlertCaseHref(alert);
+    if (href === undefined) return wholeTimes(alertMessage(alert.code, alert.params));
+
+    const [before, after] = t("alerts.single_filing_case").split("{case}");
+    const label = t("alerts.filing_case");
+    const item =
+      screenTargetOf(alert, this.canOpen) === null
+        ? label
+        : html`<a href=${href} part="table-text-link">${label}</a>`;
+    return html`${before}${item}${after}`;
+  }
+
   #alertText(alert: AlertView): string {
     return [
-      alertMessage(alert.code, alert.params),
+      filingAlertCaseHref(alert) === undefined
+        ? alertMessage(alert.code, alert.params)
+        : fill("alerts.single_filing_case", { case: t("alerts.filing_case") }),
       hasAlertMessage(alert.code) ? "" : alert.code,
       severityLabel(alert.severity),
       sourceLabel(alert),

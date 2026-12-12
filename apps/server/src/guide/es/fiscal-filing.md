@@ -42,6 +42,10 @@ usar el menú de enlaces del navegador.
 Los códigos y las huellas que puede pedirte tu asesor fiscal están en
 **Detalles técnicos**.
 
+Cuando **Avisos** muestra un solo caso abierto, selecciona **caso** en el mensaje para abrirlo
+aquí. Puedes abrir el mismo caso en otra pestaña con Ctrl o Cmd al hacer clic, o con el menú de
+enlaces del navegador. Si el mensaje agrupa varios casos, **Ir a Remisión a la AEAT** abre la lista.
+
 Cuando la AEAT rechazó un registro por su descripción de la operación, el caso muestra el mensaje de
 la AEAT junto a la descripción: corrígela ahí y elige **Enviar la subsanación**. Cuando la AEAT
 rechazó una factura simplificada porque su fecha era futura, indica el día en que se hizo de

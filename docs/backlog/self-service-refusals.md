@@ -407,6 +407,8 @@ Wording: `apps/dashboard/src/i18n/alert-messages.ts:258` and `apps/dashboard/src
 
 Reworded 2026-11-10 (W41s-9 slice 1): the words above no longer end with a support referral; they say the record is on **Reporting → Fiscal filing**, and the bell's Go to opens that page. Current text: `apps/dashboard/src/i18n/alert-messages.ts`, key `fiscal.filing_cases_open`.
 
+Reworded 2026-12-12 (A1844). The shared alert sentence now uses singular and plural. The single-case summary in **Alerts** names the case and links to it when you can open **Fiscal filing**.
+
 State: The query finds open filing cases. They require a decision; elapsed time does not make that decision. Receipt: `packages/fiscal-verifactu/src/submission-alerts.ts:75`.
 
 Route: Missing: the supported filing-case decision action; the evidence page, **Reporting → Fiscal filing**, exists (W41s-9 slice 1, 2026-11-10). Keep W41s-8 and A696 dependencies visible instead of directing the owner to support.

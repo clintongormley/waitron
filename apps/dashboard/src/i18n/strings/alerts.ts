@@ -11,6 +11,8 @@ export const catalanAlerts = {
   "alerts.tab_open": "Oberts",
   "alerts.tab_handled": "Resolts",
   "alerts.col_alert": "Avís",
+  "alerts.single_filing_case": `Aquest {case} necessita una decisió. La resposta de l’AEAT, si n’hi ha, és a «${taxFiling}».`,
+  "alerts.filing_case": "cas",
   "alerts.col_area": "Àrea",
   "alerts.col_since": "Des de",
   "alerts.col_handled": "Resolt",
@@ -50,6 +52,7 @@ export const catalanAlerts = {
 
 export const valencianAlerts = {
   "alerts.none": "No hi ha res que requerisca atenció.",
+  "alerts.single_filing_case": `Este {case} necessita una decisió. La resposta de l’AEAT, si n’hi ha, és a «${taxFiling}».`,
   "alerts.search_open": "Busca avisos oberts",
   "alerts.search_handled": "Busca avisos resolts",
 } satisfies Partial<Record<keyof typeof catalanAlerts, string>>;

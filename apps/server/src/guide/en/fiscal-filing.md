@@ -37,6 +37,10 @@ its status, AEAT's reply in Spanish and **What happens now**. To open a case in 
 or Cmd while you click the row. You can also use the browser's link menu.
 The codes and fingerprints your tax adviser may ask for are under **Technical details**.
 
+When **Alerts** shows one open filing case, select **filing case** in the message to open it here.
+You can open the same case in a new tab with Ctrl-click, Cmd-click or the browser’s link menu.
+If the message groups several cases, **Go to Fiscal filing** opens the list.
+
 When AEAT refused a record for its operation description, the case shows AEAT's message beside the
 description: correct it there and choose **Send the correction**. When AEAT refused a simplified
 or full invoice because its date was in the future, give the day the sale really happened and

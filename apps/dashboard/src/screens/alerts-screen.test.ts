@@ -35,6 +35,16 @@ const ongoing: AlertView = {
   area: "backup",
   screen: "backup",
 };
+const filingCase: AlertView = {
+  key: "fiscal.filing_cases_open",
+  kind: "ongoing",
+  code: "fiscal.filing_cases_open",
+  params: { count: 1, registroId: "3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23" },
+  severity: "error",
+  since: open.since,
+  area: "fiscal",
+  screen: "fiscal-filing",
+};
 
 function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}): DashboardApi {
   return {
@@ -178,6 +188,55 @@ describe("dashboard-alerts-screen", () => {
     );
     expect(location.pathname).toBe("/alerts/view/open");
   });
+
+  it.each([
+    {
+      count: 1,
+      allowed: true,
+      href: "/fiscal-filing/case/3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23",
+      message: "This filing case needs a decision.",
+    },
+    { count: 1, allowed: false, href: null, message: "This filing case needs a decision." },
+    {
+      count: 2,
+      allowed: true,
+      href: null,
+      message: "2 fiscal records need someone to decide what to do.",
+    },
+  ])(
+    "renders the filing summary for $count case(s) with Fiscal filing access $allowed",
+    async ({ count, allowed, href, message }) => {
+      const alert: AlertView = {
+        ...filingCase,
+        params: count === 1 ? filingCase.params : { count },
+      };
+      const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts }),
+        canOpen: (screen: string) => screen !== "fiscal-filing" || allowed,
+      });
+      await flush(el);
+
+      const row = rows(el, "open-alerts-table")[0]!;
+      const cell = row.querySelector('[part="alert-message"]')!;
+      const links = [...cell.querySelectorAll("a")];
+      expect
+        .soft(links.map((link) => [link.textContent, link.getAttribute("href")]))
+        .toEqual(href === null ? [] : [["filing case", href]]);
+      expect.soft(cell.textContent).toContain(message);
+      const goTo = row.querySelector<HTMLElement>('[data-test="alert-go-to"]');
+      if (allowed) {
+        const navigate = vi.fn();
+        el.addEventListener("wt-alert-go-to", navigate);
+        goTo!.click();
+        expect(navigate).toHaveBeenCalledWith(
+          expect.objectContaining({ detail: { screen: "fiscal-filing" } }),
+        );
+      } else {
+        expect(goTo).toBeNull();
+      }
+    },
+  );
 
   it("never breaks a written time across two lines", async () => {
     const stepped = (n: number): AlertView => ({
@@ -973,8 +1032,9 @@ describe("searching and filtering the alerts", () => {
     handledAt: "2026-09-14T14:00:00.000Z",
     handledBy: "Jordi",
   };
-  async function mountAlerts(): Promise<AlertsScreen> {
+  async function mountAlerts(openAlerts = [open, ongoing]): Promise<AlertsScreen> {
     const api = stubApi({
+      listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: openAlerts }),
       listHandledAlerts: vi
         .fn()
         .mockResolvedValue({ visible: true, alerts: [handled, handledBackup] }),
@@ -1008,6 +1068,12 @@ describe("searching and filtering the alerts", () => {
     expect(rowKeys(el, "open-alerts-table")).toEqual(["backup.disabled:local"]);
     await search(el, "open-alerts-table", "problem");
     expect(rowKeys(el, "open-alerts-table")).toEqual(["incident:i1"]);
+  });
+
+  it("finds the single-case alert by the words shown in its message", async () => {
+    const el = await mountAlerts([open, filingCase]);
+    await search(el, "open-alerts-table", "filing case");
+    expect(rowKeys(el, "open-alerts-table")).toEqual(["fiscal.filing_cases_open"]);
   });
 
   it("narrows the handled alerts to those whose wording or handler matches the search", async () => {
