@@ -2384,6 +2384,26 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(guest(el)).toBeNull();
   });
 
+  it("steps Back from the custom amount on Pay the rest's whole bill to the tip tiles", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    await tap(el, "[data-guest-leave-tip]");
+    const tipsPath = location.pathname;
+    await tap(el, "[data-guest-custom]");
+    expect(inGuest(el, "[data-guest-custom-step]")).not.toBeNull();
+    expect(location.pathname).not.toBe(tipsPath);
+
+    history.back();
+    await expect.poll(() => inGuest(el, "[data-guest-custom-step]")).toBeNull();
+    await expect.poll(() => location.pathname).toBe(tipsPath);
+    expect(inGuest(el, '[data-guest-tip="10"]')).not.toBeNull();
+    expect(guest(el)!.share).toBeNull();
+    expect(dialog(el)?.balance?.outstanding).toBe("55.50");
+  });
+
   it("opens Next guest: choose dishes's guest in the language the guest paying for dishes picked", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box, {
