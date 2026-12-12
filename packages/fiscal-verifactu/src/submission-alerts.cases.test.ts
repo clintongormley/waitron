@@ -13,7 +13,7 @@ import {
 } from "../test/drain-fixtures.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "./drain.js";
-import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
+import { openAcceptedWithErrorsCase, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { fiscalSubmissionSource } from "./submission-alerts.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -38,8 +38,8 @@ describe("fiscalSubmissionSource — open filing cases", () => {
   });
 
   it("errors with the count of open cases, since the oldest one opened, leaving resolved cases out", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    const [resolvedOne, oldestOpen, newerOpen] = seeded.registroIds;
+    const seeded = await seedPendingEnvios(suite.db, { count: 4 });
+    const [resolvedOne, oldestOpen, newerOpen, exempt] = seeded.registroIds;
     await withTransaction(suite.db, async (tx) => {
       const resolved = await openFilingCase(tx, {
         registroId: resolvedOne!,
@@ -67,13 +67,20 @@ describe("fiscalSubmissionSource — open filing cases", () => {
         evidence: EVIDENCE,
         now: LATER,
       });
+      await openAcceptedWithErrorsCase(tx, {
+        registroId: exempt!,
+        codigo: 2004,
+        mensaje: null,
+        csv: null,
+        now: LATER,
+      });
     });
 
     expect(await openCasesAlert()).toEqual([
       {
         key: "fiscal.filing_cases_open",
         code: "fiscal.filing_cases_open",
-        params: { count: 2 },
+        params: { count: 2, openCaseRecordIds: [newerOpen, oldestOpen] },
         severity: "error",
         since: EARLIER.toISOString(),
         screen: "fiscal-filing",
@@ -117,7 +124,7 @@ describe("fiscalSubmissionSource — open filing cases", () => {
     });
 
     expect((await openCasesAlert()).map((alert) => alert.params)).toEqual([
-      { count: 1, registroId: openId },
+      { count: 1, registroId: openId, openCaseRecordIds: [openId] },
     ]);
   });
 });

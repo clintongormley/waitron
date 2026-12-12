@@ -20,6 +20,7 @@ import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { appendHistory } from "./history.js";
 import { verifactuSeriesConflicts } from "./schema/verifactu-series-conflicts.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
+import { fiscalSubmissionSource } from "./submission-alerts.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
@@ -536,6 +537,11 @@ describe("readFilingOverview", () => {
     expect(unbounded.cases.map((each) => each.registroId)).toEqual(
       [...seeded.registroIds].reverse(),
     );
+    const alerts = await inTx((tx) => fiscalSubmissionSource.read({ tx, now: OBSERVED_AT }));
+    expect(alerts.find((alert) => alert.code === "fiscal.filing_cases_open")?.params).toEqual({
+      count: 201,
+      openCaseRecordIds: seeded.registroIds.slice(1).reverse(),
+    });
   });
 });
 

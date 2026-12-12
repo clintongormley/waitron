@@ -37,7 +37,8 @@ its status, AEAT's reply in Spanish and **What happens now**. To open a case in 
 or Cmd while you click the row. You can also use the browser's link menu.
 The codes and fingerprints your tax adviser may ask for are under **Technical details**.
 
-When **Alerts** shows one open filing case, select **filing case** in the message to open it here.
+When a message on the **Open** or **Handled** tab in **Alerts** links to a filing case, select
+**filing case** to open it here. The summary for one open case also links to that case.
 You can open the same case in a new tab with Ctrl-click, Cmd-click or the browser’s link menu.
 If the message groups several cases, **Go to Fiscal filing** opens the list.
 

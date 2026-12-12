@@ -789,8 +789,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
   numbers in Order details and invoice rows in customer search open the preview for their issue
   day. Filing case rows, their › chevrons and invoice links in the conflict notice open the case over
-  Fiscal filing. The single-case summary in Alerts opens the case over Fiscal filing. Individual
-  filing incidents in Alerts and any other case mentions still need links.
+  Fiscal filing. The single-case summary and individual incidents for listed open cases in Alerts
+  open the case over Fiscal filing. Other case mentions still need links.
   The dashboard's To approve and Hours pages open a worker's day, and a finished day, in the editor
   with no address (left by A1817-2 cut 6). Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).

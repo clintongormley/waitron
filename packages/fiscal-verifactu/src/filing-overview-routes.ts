@@ -9,8 +9,7 @@ import { AppError, localCalendarDate, type ErrorCode } from "@waitron/shared";
 import type { BoxToday } from "./filing-overview-types.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { readFilingWarnings } from "./filing-warnings.js";
-
-const CASE_LIMIT = 200;
+import { DEFAULT_FILING_CASE_LIMIT } from "./filing-cases.js";
 
 /** What `prepareIssueClock` raises when the venue row, its settings or its time zone cannot
  * date a record here. Any other error fails the read, as it would any other route. */
@@ -67,7 +66,7 @@ export function mountFilingOverview(
     run(c, log, async () => {
       c.header("Cache-Control", "no-store");
       const managementSessionId = requireManagementSession(c);
-      const limit = c.req.query("cases") === "all" ? null : CASE_LIMIT;
+      const limit = c.req.query("cases") === "all" ? null : DEFAULT_FILING_CASE_LIMIT;
       const overview = await withTransaction(ctx.db, async (tx) => {
         await authorizeManager(tx, { managementSessionId, permission: "report.export" });
         const read = await readFilingOverview(tx, {

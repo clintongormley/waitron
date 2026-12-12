@@ -318,6 +318,8 @@ const openCase = and(isNotNull(cases.caseOpenedAt), isNull(cases.caseResolvedAt)
 const creditReissue = alias(saleReissues, "credit_reissue");
 const madeFrom = alias(saleReissues, "made_from");
 
+export const DEFAULT_FILING_CASE_LIMIT = 200;
+
 /** The invoice number on an alta record of `saleId`'s sale; null when `saleId` is null. */
 function altaNumberOf(saleId: SQLWrapper) {
   return sql<string | null>`case when ${saleId} is not null then (
@@ -328,12 +330,7 @@ function altaNumberOf(saleId: SQLWrapper) {
     ) end`;
 }
 
-/**
- * The newest `limit` cases with no resolution yet, newest first (every one when `limit` is null),
- * each with its record, identity and submission, and how many cases are open in all. `recordIds` is the same list as a subquery of
- * the cases' record ids, so a caller can restrict a read to them without binding a list that grows.
- */
-export async function openFilingCases(tx: Transaction, limit: number | null) {
+function openCaseList(tx: Transaction, limit: number | null) {
   const query = tx
     .select({
       ...caseColumns,
@@ -405,7 +402,16 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
     )
     .where(openCase)
     .orderBy(desc(cases.caseOpenSeq));
-  const listed = limit === null ? query : query.limit(limit);
+  return limit === null ? query : query.limit(limit);
+}
+
+/**
+ * The newest `limit` cases with no resolution yet, newest first (every one when `limit` is null),
+ * each with its record, identity and submission, and how many cases are open in all. `recordIds` is the same list as a subquery of
+ * the cases' record ids, so a caller can restrict a read to them without binding a list that grows.
+ */
+export async function openFilingCases(tx: Transaction, limit: number | null) {
+  const listed = openCaseList(tx, limit);
   const rows = await listed;
   const [{ total }] = await tx.select({ total: count() }).from(cases).where(openCase);
   const inList = listed.as("listed");
@@ -413,20 +419,20 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
   return { cases: rows.map((row) => ({ ...row, ...filingCase(row) })), total, recordIds };
 }
 
-/** How many cases have no resolution yet, and when the oldest of them opened; null when none. */
-export async function openFilingCasesSummary(
-  tx: Transaction,
-): Promise<{ count: number; oldestOpenedAt: Date; registroId?: string } | null> {
+export async function openFilingCasesSummary(tx: Transaction) {
   const [{ n, oldest, registroId }] = await tx
     .select({ n: count(), oldest: min(cases.caseOpenedAt), registroId: min(cases.registroId) })
     .from(cases)
     .where(openCase);
   // `opened_at` is not null, so the oldest is null exactly when no case is open.
   if (oldest === null) return null;
+  const listed = openCaseList(tx, DEFAULT_FILING_CASE_LIMIT).as("listed");
+  const ids = await tx.select({ registroId: listed.registroId }).from(listed);
   return {
     count: n,
     oldestOpenedAt: new Date(oldest),
     ...(n === 1 ? { registroId: registroId! } : {}),
+    openCaseRecordIds: ids.map((row) => row.registroId),
   };
 }
 

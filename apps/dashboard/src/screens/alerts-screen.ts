@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { filingAlertCaseHref } from "@waitron/dashboard-modules";
+import { filingAlertCaseHref, filingCaseHref, filingScreenId } from "@waitron/dashboard-modules";
 import { subscribeLocalDay } from "@waitron/shared";
 import {
   ChangeObserver,
@@ -38,6 +38,10 @@ import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];
+type FilingCaseLink = {
+  message: "alerts.single_filing_case" | "alerts.incident_filing_case";
+  href: string | null;
+};
 
 /** Open and recently handled alerts. Not in the navigation: the banner bell opens it. */
 @customElement("dashboard-alerts-screen")
@@ -209,33 +213,56 @@ export class AlertsScreen extends LitElement {
     );
   }
 
-  #alertCell(alert: AlertView): TemplateResult {
+  #alertCell(alert: AlertView, caseLink: FilingCaseLink | undefined): TemplateResult {
     const from = sourceLabel(alert);
     return html`<span part="alert-message"
-      >${this.#alertMessage(alert)}${
+      >${this.#alertMessage(alert, caseLink)}${
         hasAlertMessage(alert.code) ? nothing : html`<br />${alert.code}`
       }<br />${severityLabel(alert.severity)}${from === "" ? nothing : html` · ${from}`}</span
     >`;
   }
 
-  #alertMessage(alert: AlertView) {
-    const href = filingAlertCaseHref(alert);
-    if (href === undefined) return wholeTimes(alertMessage(alert.code, alert.params));
-
-    const [before, after] = t("alerts.single_filing_case").split("{case}");
-    const label = t("alerts.filing_case");
-    const item =
-      screenTargetOf(alert, this.canOpen) === null
-        ? label
-        : html`<a href=${href} part="table-text-link">${label}</a>`;
-    return html`${before}${item}${after}`;
+  #caseLink(alert: AlertView, openIds: ReadonlySet<unknown>): FilingCaseLink | undefined {
+    const summaryHref = filingAlertCaseHref(alert);
+    if (summaryHref !== undefined) {
+      return {
+        message: "alerts.single_filing_case",
+        href: this.canOpen(filingScreenId) ? summaryHref : null,
+      };
+    }
+    const { registroId } = alert.params;
+    if (
+      alert.kind === "event" &&
+      alert.code.startsWith("fiscal.") &&
+      typeof registroId === "string" &&
+      registroId !== "" &&
+      openIds.has(registroId) &&
+      this.canOpen(filingScreenId)
+    ) {
+      return { message: "alerts.incident_filing_case", href: filingCaseHref(registroId) };
+    }
+    return undefined;
   }
 
-  #alertText(alert: AlertView): string {
+  #alertMessage(alert: AlertView, caseLink: FilingCaseLink | undefined) {
+    if (caseLink === undefined) return wholeTimes(alertMessage(alert.code, alert.params));
+    const { message, href } = caseLink;
+    const [before, after] = t(message).split("{case}");
+    const label = t("alerts.filing_case");
+    const item = href === null ? label : html`<a href=${href} part="table-text-link">${label}</a>`;
+    return html`${
+      message === "alerts.incident_filing_case"
+        ? html`${wholeTimes(alertMessage(alert.code, alert.params))} `
+        : nothing
+    }${before}${item}${after}`;
+  }
+
+  #alertText(alert: AlertView, caseLink: FilingCaseLink | undefined): string {
     return [
-      filingAlertCaseHref(alert) === undefined
-        ? alertMessage(alert.code, alert.params)
-        : fill("alerts.single_filing_case", { case: t("alerts.filing_case") }),
+      caseLink?.message === "alerts.single_filing_case"
+        ? ""
+        : alertMessage(alert.code, alert.params),
+      caseLink === undefined ? "" : fill(caseLink.message, { case: t("alerts.filing_case") }),
       hasAlertMessage(alert.code) ? "" : alert.code,
       severityLabel(alert.severity),
       sourceLabel(alert),
@@ -243,11 +270,14 @@ export class AlertsScreen extends LitElement {
   }
 
   #alertColumn(): DataTableColumn<AlertView> {
+    const ids = this.open.find((alert) => alert.code === "fiscal.filing_cases_open")?.params
+      .openCaseRecordIds;
+    const openIds = new Set<unknown>(Array.isArray(ids) ? ids : []);
     return {
       key: "alert",
       label: t("alerts.col_alert"),
-      cell: (a) => this.#alertCell(a),
-      searchValue: (a) => this.#alertText(a),
+      cell: (a) => this.#alertCell(a, this.#caseLink(a, openIds)),
+      searchValue: (a) => this.#alertText(a, this.#caseLink(a, openIds)),
     };
   }
 

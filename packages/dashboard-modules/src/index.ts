@@ -22,7 +22,11 @@ export const DASHBOARD_MODULES: readonly DashboardContribution[] = [
 ];
 
 export { CARD_PROVIDER_PANELS } from "./card-providers.js";
-export { filingAlertCaseHref } from "@waitron/fiscal-verifactu/src/dashboard/filing-case-address.js";
+export {
+  filingAlertCaseHref,
+  filingCaseHref,
+  filingScreenId,
+} from "@waitron/fiscal-verifactu/src/dashboard/filing-case-address.js";
 
 export {
   ATTENDANCE_QUERY_DEPENDENCIES,
