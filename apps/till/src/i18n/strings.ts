@@ -212,6 +212,15 @@ export const en = {
   "give_back.corrective_not_sent": "Invoice correction: available in Find a bill. It was not sent.",
   "give_back.corrective_change": "Change",
   "give_back.corrective_heading": "Invoice correction",
+  "give_back.cancellation_printed_a4": "Cancellation invoice: printed on A4 · {printer}",
+  "give_back.cancellation_printed_receipt": "Cancellation invoice: printed on the receipt printer",
+  "give_back.cancellation_printed_receipt_on":
+    "Cancellation invoice: printed on the receipt printer · {printer}",
+  "give_back.cancellation_emailed": "Cancellation invoice: emailed to {address}",
+  "give_back.cancellation_emailed_customer": "Cancellation invoice: emailed to the customer",
+  "give_back.cancellation_not_sent":
+    "Cancellation invoice: available in Find a bill. It was not sent.",
+  "give_back.cancellation_heading": "Cancellation invoice",
   "give_back.corrective_printer_invalid": "That printer is no longer available.",
   "give_back.corrective_email_unavailable": "Email cannot be sent now.",
   "give_back.corrective_invalid": "The invoice correction cannot be sent this way.",
@@ -3282,6 +3291,16 @@ export const es: Record<StringKey, string> = {
     "Corrección de factura: está en Buscar cuenta. No se ha enviado.",
   "give_back.corrective_change": "Cambiar",
   "give_back.corrective_heading": "Corrección de factura",
+  "give_back.cancellation_printed_a4": "Factura de anulación: se imprime en A4 · {printer}",
+  "give_back.cancellation_printed_receipt":
+    "Factura de anulación: se imprime en la impresora de tickets",
+  "give_back.cancellation_printed_receipt_on":
+    "Factura de anulación: se imprime en la impresora de tickets · {printer}",
+  "give_back.cancellation_emailed": "Factura de anulación: se envía por correo a {address}",
+  "give_back.cancellation_emailed_customer": "Factura de anulación: se envía por correo al cliente",
+  "give_back.cancellation_not_sent":
+    "Factura de anulación: está en Buscar cuenta. No se ha enviado.",
+  "give_back.cancellation_heading": "Factura de anulación",
   "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible.",
   "give_back.corrective_email_unavailable": "Ahora no se puede enviar por correo.",
   "give_back.corrective_invalid": "La corrección de la factura no se puede enviar de esta forma.",

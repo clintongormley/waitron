@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { standsAtCents } from "@waitron/core";
+import { correctionTargetFor, standsAtCents } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
-import { saleId as brandSaleId } from "@waitron/shared";
+import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 
 /** Whether the sale `saleId` is a corrective Find a bill lists as a cancellation: a correction, not
  * a replacement, after which the sale it corrects stands at zero, counting that sale's stored total
@@ -18,4 +18,14 @@ export async function cancelsWhatItCorrects(tx: Transaction, saleId: string): Pr
     .where(eq(sales.id, saleId));
   if (sale!.correctsSaleId === null || sale!.replacesOriginal) return false;
   return (await standsAtCents(tx, brandSaleId(sale!.correctsSaleId), brandSaleId(saleId))) === 0;
+}
+
+/** Whether a correction of `saleId` for `amountCents` would leave the invoice it is filed against
+ * (`correctionTargetFor`) standing at zero, as {@link cancelsWhatItCorrects} would then find. */
+export async function wouldCancel(
+  tx: Transaction,
+  saleId: SaleId,
+  amountCents: number,
+): Promise<boolean> {
+  return (await standsAtCents(tx, await correctionTargetFor(tx, saleId))) === amountCents;
 }

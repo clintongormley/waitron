@@ -106,8 +106,9 @@ export function correctiveError(
   );
 }
 
-/** The document the line's way is for: a corrective invoice, or the new invoice of a move. */
-export type WayDocument = "corrective" | "invoice";
+/** The document the line's way is for: a corrective invoice, one that takes its invoice to zero,
+ * or the new invoice of a move. */
+export type WayDocument = "corrective" | "cancellation" | "invoice";
 
 const WAY_WORDS = {
   corrective: {
@@ -118,6 +119,15 @@ const WAY_WORDS = {
     emailed: "give_back.corrective_emailed",
     emailedCustomer: "give_back.corrective_emailed_customer",
     notSent: "give_back.corrective_not_sent",
+  },
+  cancellation: {
+    heading: "give_back.cancellation_heading",
+    a4: "give_back.cancellation_printed_a4",
+    receipt: "give_back.cancellation_printed_receipt",
+    receiptOn: "give_back.cancellation_printed_receipt_on",
+    emailed: "give_back.cancellation_emailed",
+    emailedCustomer: "give_back.cancellation_emailed_customer",
+    notSent: "give_back.cancellation_not_sent",
   },
   invoice: {
     heading: "customer_change.invoice_heading",
@@ -177,7 +187,7 @@ export function correctiveLine(
   for (const printer of choice.printers) memory.printers.set(printer.id, printer);
   return html`<till-corrective-choice
     .choice=${choice}
-    .document=${document}
+    .document=${document === "corrective" && choice.cancellation ? "cancellation" : document}
     .chosen=${chosenDelivery(choice, chosen) ?? null}
     .memory=${memory}
     .error=${error}

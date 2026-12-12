@@ -247,6 +247,30 @@ describe("the corrective invoice's way on the form", () => {
     expect(root(el).querySelector("till-corrective-choice")).toBeNull();
   });
 
+  it("names a cancellation invoice on the line and the sheet when the box says it takes the invoice to zero, and an invoice correction when not", async () => {
+    const heading = (el: TillGiveBackDialog) =>
+      inSheet<HTMLElement & { heading: string }>(el, "wt-dialog")!.heading;
+    const cancelled = await mount(answering({ ...EMAILED, cancellation: true }));
+    expect(line(cancelled.el)).toBe("Cancellation invoice: emailed to ana@example.com");
+    await openSheet(cancelled.el);
+    expect(heading(cancelled.el)).toBe("Cancellation invoice");
+    cleanupWidgets();
+    const corrected = await mount(answering(EMAILED));
+    expect(line(corrected.el)).toBe("Invoice correction: emailed to ana@example.com");
+    await openSheet(corrected.el);
+    expect(heading(corrected.el)).toBe("Invoice correction");
+  });
+
+  it("in Spanish, names a cancellation invoice on the line and the sheet", async () => {
+    setLocale("es-ES");
+    const { el } = await mount(answering({ ...A4, cancellation: true }));
+    expect(line(el)).toBe("Factura de anulación: se imprime en A4 · Office");
+    await openSheet(el);
+    expect(inSheet<HTMLElement & { heading: string }>(el, "wt-dialog")!.heading).toBe(
+      "Factura de anulación",
+    );
+  });
+
   it("in Spanish, says the way in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mount(answering({ ...A4, default: null }));

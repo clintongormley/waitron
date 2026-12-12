@@ -96,6 +96,8 @@ export interface CorrectiveChoice {
   /** This box can send invoice email, but the invoice has no receipt contact address, which an
    * invoice email needs. */
   emailNeedsReceiptContact: boolean;
+  /** Set by the give-back preview alone: the corrective would take the invoice to zero. */
+  cancellation?: true;
 }
 
 export type GiveBackRight = "payment.take" | "sale.refund" | "sale.rectify";
