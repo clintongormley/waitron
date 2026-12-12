@@ -422,7 +422,7 @@ function passwordResetEmailDigest(email: string): string {
 
 async function readAvailableResetAttempts(tx: Transaction, emailDigest: string, nowIso: string) {
   const [attempts] = await tx
-    .select({ count: passwordResetAttempts.count, expiresAt: passwordResetAttempts.expiresAt })
+    .select({ count: passwordResetAttempts.count })
     .from(passwordResetAttempts)
     .where(
       and(
@@ -486,18 +486,17 @@ export async function completePasswordResetByCode(
   );
   if (action?.codeHash == null || !valid) {
     // Every wrong code does the same write whether a usable proof exists or not.
-    const expiry = latestLiveExpiry(nowIso, "password_reset");
+    const expiresAt = latestLiveExpiry(nowIso, "password_reset");
     await tx
       .delete(passwordResetAttempts)
       .where(
         or(
           lte(passwordResetAttempts.expiresAt, nowIso),
-          gt(passwordResetAttempts.expiresAt, expiry),
+          gt(passwordResetAttempts.expiresAt, expiresAt),
         ),
       );
     const count = (attempts?.count ?? 0) + 1;
-    const expiresAt =
-      count === ACCOUNT_ACTION_CODE_ATTEMPTS ? expiry : (attempts?.expiresAt ?? expiry);
+    // A resend near the old deadline must not give a live code a fresh count.
     await tx
       .insert(passwordResetAttempts)
       .values({ emailDigest, count, expiresAt })

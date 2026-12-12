@@ -223,14 +223,15 @@ describe("management account actions", () => {
         .mockImplementationOnce(() => 246810);
       const first = await issue(personId);
       expect(first.codeExpiresAt).toBe(later(10).toISOString());
+      expect(await redeem(email, "654321")).toBeNull();
       expect(await redeem(email, first.code!, later(10))).toBeNull();
-      for (let attempt = 0; attempt < 3; attempt++) {
-        expect(await redeem(email, "654321", later(11))).toBeNull();
-      }
       const next = await issue(personId, later(29));
       expect(next.codeExpiresAt).toBe(later(39).toISOString());
-      expect(await redeem(email, "654321", later(29))).toBeNull();
-      await expect(redeem(email, next.code!, later(29))).rejects.toMatchObject({
+      for (let attempt = 0; attempt < 2; attempt++) {
+        expect(await redeem(email, "654321", later(29))).toBeNull();
+      }
+      expect(await redeem(email, "654321", later(30))).toBeNull();
+      await expect(redeem(email, next.code!, later(30))).rejects.toMatchObject({
         code: "account_action.rate_limited",
       });
       expect(
@@ -241,12 +242,12 @@ describe("management account actions", () => {
               personId,
               params: { purpose: "password_reset" },
             },
-            { keyRing, now: later(30) },
+            { keyRing, now: later(31) },
           ),
         ),
       ).toBeNull();
-      const fresh = await issue(personId, later(59));
-      expect(await redeem(email, fresh.code!, later(59))).toMatchObject({ personId });
+      const fresh = await issue(personId, later(60));
+      expect(await redeem(email, fresh.code!, later(60))).toMatchObject({ personId });
     });
   });
 
