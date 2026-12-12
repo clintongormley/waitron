@@ -718,6 +718,18 @@ function closingProps(state: ClosingState, email = false) {
   };
 }
 
+it.each([
+  [false, "En tancar, s’imprimix el tiquet."],
+  [true, "En tancar, s’imprimix el tiquet si no l’envies per correu."],
+])("uses a Valencian print note when email is %s", async (email, note) => {
+  setLocale("ca-ES-valencia");
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    closingProps("prints", email),
+  );
+  expect(el.shadowRoot!.querySelector("[data-settlement-closing]")?.textContent?.trim()).toBe(note);
+});
+
 for (const language of ["en", "es"] as const)
   for (const state of Object.keys(closingLines) as ClosingState[])
     for (const email of [false, true])

@@ -422,7 +422,9 @@ it.each(["ca-ES", "ca-ES-valencia"])("uses the action names in %s correction hel
     `«${dashboard["sales.export_accountant"]}»`,
   );
   const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
-  expect(tillHelpText("help.give_money_back", locale)).toContain(`«${till["find_page.refund"]}»`);
+  const refund = tillHelpText("help.give_money_back", locale);
+  expect(refund).toContain(`«${till["find_bill.title"]}»`);
+  expect(refund).toContain(`«${till["find_page.refund"]}»`);
 });
 
 it.each([

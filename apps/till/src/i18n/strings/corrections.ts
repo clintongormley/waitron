@@ -521,6 +521,8 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "settlement.closing_prints": "En tancar, s’imprimix el tiquet si no l’envies per correu.",
+  "settlement.closing_prints_no_email": "En tancar, s’imprimix el tiquet.",
   "finish_table.collect": "Ho recolliran en el taulell",
   "give_back.preview_failed":
     "No s’ha pogut contactar amb el servidor per a comprovar la devolució. No s’ha retornat res.",

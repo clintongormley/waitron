@@ -1427,6 +1427,10 @@ it("says what can still go back from a payment on account's own ticket, naming i
   expect(codeMessage("tender.refund_of_advance", "es", ticket)).toBe(
     "Este ticket o factura A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   );
+  for (const locale of ["ca-ES", "ca-ES-valencia"])
+    expect(codeMessage("tender.refund_of_advance", locale, ticket)).toBe(
+      "El tiquet o la factura A/12 correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
+    );
   expect(codeMessage("bill.refund_of_advance", "en", ticket)).toBe(
     "This payment was taken on account and has its own ticket or invoice A/12, so it is not refunded from the bill.",
   );
