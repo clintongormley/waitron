@@ -1,45 +1,97 @@
 import { describe, expect, it } from "vitest";
-import { balanceOf } from "../../test/bill-pay-app.js";
+import { balanceOf, cardPaymentOf, paymentOf } from "../../test/bill-pay-app.js";
+import type { BillPaymentView } from "../api/payments-api.js";
+import { TableTip } from "../state/agreed-tip.js";
 import { ShareGuests } from "./bill-pay-share-guest.js";
 
 const bill = balanceOf({ total: "73.30", outstanding: "73.30" });
-const opens = (guests: ShareGuests) => guests.share("24.44", { paidCount: 0 }, "3", bill).opens;
+const opens = (guests: ShareGuests, on = bill) =>
+  guests.share("24.44", { paidCount: 0 }, "3", on).opens;
 
-/** Guests who agreed 10%, or a typed total's €6.70 tip, on `bill`. */
-function agreed(percent: 10 | null): ShareGuests {
-  const guests = new ShareGuests();
-  guests.showing(bill);
+let paid = 0;
+/** A payment for dishes taken from the bill, with `tip` on a card, or in cash with none. */
+const dishes = (tip: string | null, state: BillPaymentView["state"] = "received") =>
+  tip === null
+    ? paymentOf({ id: `items-${++paid}`, state })
+    : cardPaymentOf({ id: `items-${++paid}`, tip, state });
+
+/** Guests who agreed 10%, or a typed total's €6.70 tip, on `bill`, and the table's tip they share. */
+function agreed(percent: 10 | null): ShareGuests & { table: TableTip } {
+  const table = new TableTip();
+  const guests = Object.assign(new ShareGuests(() => table), { table });
+  table.showing(bill.workingOrderId);
   guests.agree("6.70", percent, []);
   return guests;
 }
+
+describe("the language a guest picked on the bill", () => {
+  it("is kept through an agreement and while the same bill is shown again, not for another", () => {
+    const guests = agreed(10);
+    guests.table.picked("en-GB");
+    guests.table.picked(null);
+    guests.agree("6.70", null, []);
+    guests.table.showing(bill.workingOrderId);
+    expect(guests.table.language).toBe("en-GB");
+
+    guests.table.showing("wo-9");
+    expect(guests.table.language).toBeNull();
+  });
+
+  it("follows the rest of the bill to the bill the box left it on after dishes are paid for, with no tip agreed, not to the dishes' bill", () => {
+    const table = new TableTip();
+    table.showing("wo-4");
+    table.picked("en-GB");
+    table.itemsPaid("wo-4", dishes("1.77"), "wo-5", "wo-11");
+    table.showing("wo-5");
+    expect(table.language).toBe("en-GB");
+    expect(table.on("wo-5")).toBeNull();
+    expect(table.itemsTips).toBe("0");
+
+    table.showing("wo-11");
+    expect(table.language).toBeNull();
+  });
+});
 
 describe("the tip agreed on the whole bill", () => {
   it.each([
     [10, { percent: 10 }],
     [null, { tip: "2.24" }],
-  ] as const)("is kept while the same bill is read again (%s%%)", (percent, part) => {
+  ] as const)("is kept while the same bill is shown again (%s%%)", (percent, part) => {
     const guests = agreed(percent);
-    guests.showing(null);
-    guests.showing({ ...bill, revision: 4 });
+    guests.table.showing(bill.workingOrderId);
 
-    expect(opens(guests)).toEqual(part);
+    expect(opens(guests, { ...bill, revision: 4 })).toEqual(part);
   });
 
-  it("is not kept for another bill, even one read after a gap", () => {
+  it("is not kept for another bill, nor once Pay has shown another", () => {
     const guests = agreed(10);
-    guests.showing(null);
-    guests.showing({ ...bill, workingOrderId: "wo-9" });
+    const other = { ...bill, workingOrderId: "wo-9" };
+    expect(opens(guests, other)).toBeNull();
+    guests.table.showing(other.workingOrderId);
 
+    expect(opens(guests, other)).toBeNull();
     expect(opens(guests)).toBeNull();
   });
 
-  it("is kept after dishes were paid for as a percentage, not as a typed total", () => {
+  it("is kept after dishes were paid for, a typed total less the tip taken on them", () => {
     const [percent, total] = [agreed(10), agreed(null)];
-    percent.itemsPaid();
-    total.itemsPaid();
+    percent.table.itemsPaid("wo-4", dishes("1.77"), "wo-4");
+    total.table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
+    total.table.itemsPaid("wo-4", dishes(null), "wo-4");
 
     expect(opens(percent)).toEqual({ percent: 10 });
-    expect(opens(total)).toBeNull();
+    expect(opens(total)).toEqual({ tip: "1.70" });
+  });
+
+  it("counts the tip of dishes paid for by a card received or still being taken, and no other", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.00", "declined"), "wo-4");
+    guests.table.itemsPaid("wo-4", dishes("1.00", "failed"), "wo-4");
+    guests.table.itemsPaid("wo-4", dishes(null), "wo-4");
+    expect(opens(guests)).toEqual({ tip: "2.24" });
+    guests.table.itemsPaid("wo-4", dishes("1.00"), "wo-4");
+    guests.table.itemsPaid("wo-4", dishes("0.40", "pending"), "wo-4");
+    expect(opens(guests)).toEqual({ tip: "1.77" });
   });
 
   it("goes when the waiter changes the tip on the whole bill, not on a share", () => {
@@ -58,37 +110,162 @@ describe("the tip agreed on the whole bill", () => {
   });
 });
 
+describe("the dishes paid for under the agreed tip", () => {
+  it("count their tip no more once the box says the card failed or was declined", () => {
+    const guests = agreed(null);
+    const late = dishes("1.62", "pending");
+    guests.table.itemsPaid("wo-4", late, "wo-4");
+    expect(opens(guests)).toEqual({ tip: "1.70" });
+
+    guests.table.seen([{ ...late, state: "failed" }]);
+    expect(opens(guests)).toEqual({ tip: "2.24" });
+  });
+
+  it("count a tip given back as unpaid again, and payments of other bills not at all", () => {
+    const guests = agreed(null);
+    const taken = dishes("1.62");
+    guests.table.itemsPaid("wo-4", taken, "wo-4");
+    guests.table.seen([dishes("3.00")]);
+    expect(opens(guests)).toEqual({ tip: "1.70" });
+
+    const refund = { appliedAmount: "0.00", tipAmount: "1.62", state: "completed" };
+    guests.table.seen([{ ...taken, refunds: [refund as BillPaymentView["refunds"][number]] }]);
+    expect(opens(guests)).toEqual({ tip: "2.24" });
+  });
+
+  it("are not counted when the box answers for a bill other than the one agreed on", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-9", dishes("1.62"), "wo-9");
+
+    expect(opens(guests)).toEqual({ tip: "2.24" });
+  });
+
+  it("are not counted with nothing agreed", () => {
+    const table = new TableTip();
+    table.showing("wo-4");
+    table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
+    table.agree({ kind: "total", tip: "6.70", before: [] });
+
+    expect(table.itemsTips).toBe("0");
+  });
+
+  it("leave the agreement in place while Pay shows a bill they were put on, whose payments count", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.62", "failed"), "wo-5", "wo-11");
+    guests.table.showing("wo-11");
+    guests.agree("3.00", null, []);
+    guests.waiterTip(true);
+    guests.table.paid("wo-11", dishes("1.62"));
+    guests.table.itemsPaid("wo-11", dishes("0.40"), "wo-11", "wo-12");
+    guests.table.paid("wo-12", dishes("0.10"));
+    guests.table.paid("wo-9", dishes("2.00"));
+    guests.table.showing("wo-5");
+
+    const rest = { ...bill, workingOrderId: "wo-5" };
+    expect(opens(guests, rest)).toEqual({ tip: "1.53" });
+    expect(guests.table.on("wo-11")).toBeNull();
+    guests.table.showing("wo-9");
+    expect(opens(guests, rest)).toBeNull();
+  });
+
+  it("carry the agreement to the bill the box reopened a printed one as, and to no other", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-5");
+    const reopened = { ...bill, workingOrderId: "wo-5" };
+    guests.table.showing(reopened.workingOrderId);
+
+    expect(opens(guests, reopened)).toEqual({ tip: "1.70" });
+    expect(opens(guests)).toBeNull();
+  });
+});
+
+describe("the dishes one guest pays for", () => {
+  const items = (guests: ShareGuests, dishes: string | null = "17.70") =>
+    guests.items(dishes, { ...bill, outstanding: "73.20" });
+
+  it("are the guest's share, with their part of the agreed tip", () => {
+    const none = new TableTip();
+    expect(items(agreed(null))).toEqual({ amount: "17.70", items: true, opens: { tip: "1.62" } });
+    expect(items(agreed(10))).toEqual({ amount: "17.70", items: true, opens: { percent: 10 } });
+    expect(items(new ShareGuests(() => none), null)).toEqual({
+      amount: null,
+      items: true,
+      opens: null,
+    });
+  });
+
+  it("leave out of a typed total the tips taken on dishes paid for since", () => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
+    guests.table.itemsPaid("wo-4", dishes("0.40"), "wo-4");
+    expect(items(guests)?.opens).toEqual({ tip: "1.13" });
+  });
+
+  it.each([
+    ["the guest agrees again", (guests: ShareGuests) => guests.agree("6.70", null, [])],
+    [
+      "the agreement is dropped and made again",
+      (guests: ShareGuests) => {
+        guests.waiterTip(true);
+        guests.agree("6.70", null, []);
+      },
+    ],
+    [
+      "another bill is shown, then agreed on",
+      (guests: ShareGuests & { table: TableTip }) => {
+        guests.table.showing("wo-9");
+        guests.agree("6.70", null, []);
+        guests.table.showing("wo-4");
+        guests.agree("6.70", null, []);
+      },
+    ],
+  ])("count those tips afresh once %s", (_, after) => {
+    const guests = agreed(null);
+    guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
+    after(guests);
+    expect(items(guests)?.opens).toEqual({ tip: "1.62" });
+  });
+});
+
 describe("the tip agreed on a printed bill, reopened as another", () => {
-  const { agreed: carried } = agreed(10);
+  const reopened = { ...bill, workingOrderId: "wo-5" };
 
-  it.each(["before", "after"])(
-    "is kept when handed over %s the new bill's balance is read",
-    (when) => {
-      const guests = new ShareGuests();
-      const reopened = { ...bill, workingOrderId: "wo-5" };
-      if (when === "after") guests.showing(reopened);
-      guests.agreed = carried;
-      guests.showing(null);
-      guests.showing(reopened);
-      expect(opens(guests)).toEqual({ percent: 10 });
+  it.each(["before", "after"])("is kept when handed over %s the new bill is shown", (when) => {
+    const { table } = agreed(10);
+    const carried = table.on("wo-4");
+    const guests = new ShareGuests(() => table);
+    if (when === "after") table.showing(reopened.workingOrderId);
+    table.reopened(reopened.workingOrderId, carried);
+    table.showing(reopened.workingOrderId);
+    expect(opens(guests, reopened)).toEqual({ percent: 10 });
 
-      guests.showing({ ...bill, workingOrderId: "wo-9" });
-      expect(opens(guests)).toBeNull();
-    },
-  );
+    table.showing("wo-9");
+    expect(opens(guests, reopened)).toBeNull();
+  });
+
+  it("keeps the tips of dishes paid for under that agreement, and none under another", () => {
+    const [same, other] = [agreed(null), agreed(null)];
+    for (const { table } of [same, other]) table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
+    same.table.reopened(reopened.workingOrderId, same.table.on("wo-4"));
+    other.table.reopened(reopened.workingOrderId, { kind: "total", tip: "6.70", before: [] });
+
+    expect(opens(same, reopened)).toEqual({ tip: "1.70" });
+    expect(opens(other, reopened)).toEqual({ tip: "2.24" });
+  });
 });
 
 describe("a share handed back with a tip", () => {
   const handedBack = (tip: string | null) => {
-    const guests = new ShareGuests();
-    guests.ask();
+    const table = new TableTip();
+    const guests = new ShareGuests(() => table);
+    guests.ask("share");
     guests.handedBack(tip, "24.44");
     return guests;
   };
 
   it("has another price only once the box names another amount", () => {
     const guests = handedBack("2.44");
-    expect(guests.tipped).toBe(true);
+    expect(guests.tippedOn).toBe("share");
     for (const same of [undefined, "24.44", "24.440"]) expect(guests.repriced(same)).toBe(false);
     expect(guests.repriced("20.00")).toBe(true);
     expect(guests.repriced("24.45")).toBe(true);
@@ -99,10 +276,19 @@ describe("a share handed back with a tip", () => {
     const waiter = handedBack("2.44");
     waiter.waiterTip(false);
     const next = handedBack("2.44");
-    next.ask();
+    next.ask("share");
     for (const guests of [waiter, next]) {
       expect(guests.repriced("20.00")).toBe(false);
-      expect(guests.tipped).toBe(false);
+      expect(guests.tippedOn).toBeNull();
     }
+  });
+
+  it("is held to the dishes it was chosen on", () => {
+    const table = new TableTip();
+    const guests = new ShareGuests(() => table);
+    guests.ask("items");
+    guests.handedBack("1.77", "17.70");
+    expect(guests.tippedOn).toBe("items");
+    expect(guests.repriced("15.00")).toBe(true);
   });
 });

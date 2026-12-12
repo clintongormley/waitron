@@ -12,10 +12,12 @@ import {
   discardUnsavedLeave,
   deviceSheetOpen,
   dialog,
+  emit,
   equipmentWith,
   flush,
   inDialog,
   invoiceOf,
+  line,
   money,
   openDeviceSheet,
   openTable,
@@ -24,11 +26,13 @@ import {
   press,
   readyBillCharge,
   resetBillPayDrafts,
+  drafts,
   reviewAmount,
   reviewItems,
   showBillFooter,
   splitAmong,
   stubApi,
+  takenOf,
   text,
   till,
   type,
@@ -42,12 +46,25 @@ import type {
   BillPaymentRequest,
   BillPaymentView,
 } from "./api/payments-api.js";
-import type { ItemPaymentAsk } from "./api/item-payment-types.js";
+import type {
+  ItemPaymentAsk,
+  ItemPaymentPreview,
+  ItemPaymentRequest,
+  ItemPaymentResult,
+} from "./api/item-payment-types.js";
+import type { TabLine } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
-import { setLocale, t } from "./i18n/t.js";
+import { fill, setLocale, t } from "./i18n/t.js";
 import { moneyPlus, refundableOf } from "./state/bill-payment.js";
 import type { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import "./till-app.js";
 
 const TOTAL = "73.30";
@@ -158,7 +175,7 @@ const CARD_AND_CASH: CapabilityFlag[] = ["print-receipt", "integrated-card-payme
 
 /** A €73.30 table's Pay, its whole-bill guest screen showing where the till shows one. */
 async function openPay(
-  box: ReturnType<typeof boxOf>,
+  box: { api: object },
   {
     phone = false,
     tillOver = {},
@@ -282,6 +299,9 @@ const settledShown = (el: TillApp) =>
   el
     .shadowRoot!.querySelector("till-settlement-document-dialog")
     ?.shadowRoot?.querySelector("till-paid-screen") ?? null;
+
+const nextGuest = (el: TillApp) =>
+  settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
 
 const amount = (el: TillApp) => text(inDialog(el, "[data-quiet-pay-amount]"));
 const paidRows = (el: TillApp) =>
@@ -1397,6 +1417,9 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await choosePayWay(el, "items");
       await pressPayDish(el, 1);
       await reviewItems(el);
+      await itemsAsked(el, "35.00");
+      expect(chosen(el)).toBe("10");
+      await tap(el, "[data-guest-done]");
       await type(el, "cardTip", "5");
       history.back();
       await expect.poll(() => location.pathname).toMatch(/\/payment\/items$/);
@@ -1513,3 +1536,936 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     );
   });
 });
+
+/** A €73.20 table bill whose dishes a guest pays for on a bill of their own: Cake and Wine, lines 3
+ * and 4, come to €17.70. Each card ends as `outcomes` says in turn, and received once they run out.
+ * The last dishes on the bill are paid for as the whole of it. */
+function itemsBoxOf(outcomes: ("received" | "declined")[] = []) {
+  let lines = [
+    line({ lineNo: 1, name: "Rice", unitPriceGross: "30.00" }),
+    line({ lineNo: 2, name: "Steak", unitPriceGross: "25.50" }),
+    line({ lineNo: 3, name: "Cake", unitPriceGross: "9.20" }),
+    line({ lineNo: 4, name: "Wine", unitPriceGross: "8.50" }),
+  ];
+  const sent: (ItemPaymentRequest | BillPaymentRequest)[] = [];
+  const priceOf = (picked: readonly TabLine[]) =>
+    toScale(sumDecimals(picked.map(({ unitPriceGross }) => decimal(unitPriceGross))), 2);
+  const balance = (): BillBalance => {
+    const total = priceOf(lines);
+    return balanceOf({ workingOrderId: "wo-4", total, outstanding: total });
+  };
+  const pickedOf = (ask: ItemPaymentAsk) =>
+    lines.filter(({ id }) => ask.picks.some((pick) => pick.lineId === id));
+  const price = (ask: ItemPaymentAsk): ItemPaymentPreview => {
+    const picked = pickedOf(ask);
+    const applied = priceOf(picked);
+    const card = ask.method === "card";
+    return {
+      total: applied,
+      applied,
+      tip: card ? (ask.addedTip ?? "0.00") : "0.00",
+      change: card ? null : (Number(ask.tendered) - Number(applied)).toFixed(2),
+      bill: {
+        lines: picked,
+        setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
+        discounts: [],
+      },
+    };
+  };
+  const outcomeOf = (method: string) =>
+    method === "card" ? (outcomes.shift() ?? "received") : "received";
+  let paidBills = 0;
+  const payForItems = vi.fn(
+    async (_id: string, request: ItemPaymentRequest): Promise<ItemPaymentResult> => {
+      sent.push(request);
+      const { applied, tip, change } = price(request);
+      const outcome = outcomeOf(request.method);
+      const billId = `wo-${10 + ++paidBills}`;
+      if (outcome === "received") lines = lines.filter((each) => !pickedOf(request).includes(each));
+      const payment = {
+        ...takenOf(
+          {
+            id: `pay-${paidBills}`,
+            method: request.method,
+            entry: request.method === "card" ? "reader" : null,
+            applied,
+            tip,
+            tendered: request.method === "cash" ? (request.tendered ?? null) : null,
+            change,
+            state: outcome === "received" ? "received" : "failed",
+          },
+          {
+            workingOrderId: billId,
+            total: applied,
+            ...(outcome === "received"
+              ? { status: "settled", received: applied, outstanding: "0.00" }
+              : { outstanding: applied }),
+          },
+          outcome === "received" ? invoiceOf(applied) : undefined,
+        ),
+        outcome,
+      };
+      return { billId, payment, sourceBalance: balance() };
+    },
+  );
+  const wholePrice = (ask: BillPaymentAsk) => {
+    const { outstanding: applied } = balance();
+    const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
+    return {
+      kind: "allocated" as const,
+      applied,
+      tip,
+      change: ask.method === "card" ? null : (Number(ask.tendered) - Number(applied)).toFixed(2),
+      charged: ask.method === "card" ? moneyPlus(applied, tip) : null,
+    };
+  };
+  const takeBillPayment = vi.fn(async (_id: string, request: BillPaymentRequest) => {
+    sent.push(request);
+    const { applied, tip } = wholePrice(request);
+    lines = [];
+    return {
+      ...takenOf(
+        { method: request.method, entry: "reader", applied, tip, tendered: null, change: null },
+        { status: "settled", total: applied, received: applied, outstanding: "0.00" },
+        invoiceOf(applied),
+      ),
+    };
+  });
+  return {
+    sent: () => sent,
+    tips: () => sent.map((request) => request.addedTip ?? null),
+    api: {
+      getBillBalance: vi.fn(async () => balance()),
+      getPartyBills: vi.fn(async () => [
+        billOf({ total: balance().total, outstanding: balance().outstanding }),
+      ]),
+      getTabLines: vi.fn(async () => ({ lines, revision: 0, receiptTradingName: "Bar Sur" })),
+      previewItemPayment: vi.fn(async (_id: string, ask: ItemPaymentAsk) => price(ask)),
+      previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => wholePrice(ask)),
+      payForItems,
+      takeBillPayment,
+    },
+  };
+}
+
+/** Items on the dishes of `lineNos`, then Continue. */
+async function payForDishes(el: TillApp, lineNos: number[]): Promise<void> {
+  await choosePayWay(el, "items");
+  for (const lineNo of lineNos) await pressPayDish(el, lineNo);
+  await reviewItemsOnly(el);
+}
+
+/** The Paid screen's Next guest: choose dishes, the dishes of `lineNos`, then Continue, and waits
+ * for the guest's screen on them, priced `price`. */
+async function nextGuestPays(el: TillApp, lineNos: number[], price: string): Promise<void> {
+  await expect.poll(() => nextGuest(el)).not.toBeNull();
+  nextGuest(el)!.click();
+  await flush(el);
+  await vi.waitFor(() => expect(inDialog(el, "[data-items-continue]")).not.toBeNull());
+  for (const lineNo of lineNos) await pressPayDish(el, lineNo);
+  await reviewItemsOnly(el);
+  await itemsAsked(el, price);
+}
+
+/** Waits for the guest's screen on the dishes they pay for, priced `dishes`. */
+async function itemsAsked(el: TillApp, dishes: string): Promise<void> {
+  await expect.poll(() => share(el)?.share).toMatchObject({ items: true, amount: dishes });
+  await share(el)!.updateComplete;
+  expect(quietPay(el)).toBeNull();
+}
+
+const breakdown = (el: TillApp) => text(inDialog(el, "[data-quiet-pay-breakdown] span"));
+const tipButton = (el: TillApp) => text(inDialog(el, "[data-quiet-pay-tip]"));
+
+describe("each guest's tip on the dishes they pay for", () => {
+  it("asks the guest on the dishes' price, and charges the dishes with the tip they chose", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+
+    await itemsAsked(el, "17.70");
+    expect(text(inGuest(el, "wt-amount-block"))).toBe(inSpanish("17.70"));
+    expect(chosen(el)).toBeNull();
+    await tap(el, '[data-guest-tip="10"]');
+    await tap(el, "[data-guest-tip-done]");
+
+    await expect.poll(() => amount(el)).toBe(money("19.47"));
+    expect(share(el)).toBeNull();
+    expect(breakdown(el)).toBe(
+      fill(t("bill_pay.items_breakdown"), { amount: money("17.70"), tip: money("1.77") }),
+    );
+    expect(tipButton(el)).toBe(t("bill_pay.remove_tip"));
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    expect(box.sent()[0]).toMatchObject({ method: "card", addedTip: "1.77" });
+    expect(box.api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["No tip", "[data-guest-done]"],
+    ["Skip", "[data-guest-skip]"],
+  ])("charges the dishes with no tip after %s", async (_name, handBack) => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    await tap(el, handBack);
+    await expect.poll(() => amount(el)).toBe(money("17.70"));
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    expect(box.sent()[0]).toMatchObject({ method: "card" });
+    expect(box.sent()[0]).not.toHaveProperty("addedTip");
+  });
+});
+
+describe("each guest's tip on the dishes they pay for, as the waiter moves about Pay", () => {
+  it.each([
+    ["nothing agreed", null, null, null],
+    ["10% agreed", 10, "10", "0.92"],
+  ] as const)(
+    "asks again on the dishes' new price after Back to the picks (%s)",
+    async (_name, agreed, opens, tip) => {
+      const box = itemsBoxOf();
+      const el = await openPay(box);
+      if (agreed === null) await tap(el, "[data-guest-skip]");
+      else await wholeBillTip(el, agreed);
+      await payForDishes(el, [3, 4]);
+      await itemsAsked(el, "17.70");
+      await tap(el, '[data-guest-tip="15"]');
+      await tap(el, "[data-guest-tip-done]");
+      await expect.poll(() => amount(el)).toBe(money("20.36"));
+
+      history.back();
+      await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+      expect(guest(el)).toBeNull();
+      await pressPayDish(el, 4);
+      await reviewItemsOnly(el);
+      await itemsAsked(el, "9.20");
+      expect(chosen(el)).toBe(opens);
+      await tap(el, "[data-guest-skip]");
+      await expect
+        .poll(() => amount(el))
+        .toBe(money(tip === null ? "9.20" : moneyPlus("9.20", tip)));
+      await charge(el);
+      await expect.poll(() => box.sent()).toHaveLength(1);
+      expect(box.tips()).toEqual([tip]);
+    },
+  );
+
+  it("takes the dishes alone in cash after a tip on them", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    await tap(el, '[data-guest-tip="10"]');
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("19.47"));
+    await takeCash(el, { tendered: "20" });
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    expect(box.sent()[0]).toMatchObject({ method: "cash", tendered: "20" });
+    expect(box.sent()[0]).not.toHaveProperty("addedTip");
+  });
+
+  it.each([
+    ["with tips off", { tipsEnabled: false }, "card"],
+    [
+      "on a device that takes cash only",
+      {
+        capabilities: ["print-receipt", "take-cash"],
+        cardProvider: "none",
+        activeReaders: [],
+        defaultReaderId: null,
+      },
+      "cash",
+    ],
+  ] as const)("asks the guest nothing %s", async (_name, tillOver, method) => {
+    const box = itemsBoxOf();
+    const el = await openPay(box, { tillOver });
+    if (guest(el) !== null) await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+    await expect.poll(() => amount(el)).toBe(money("17.70"));
+    expect(guest(el)).toBeNull();
+    if (method === "card") await charge(el);
+    else await takeCash(el, { tendered: "20" });
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    expect(guest(el)).toBeNull();
+    expect(box.sent()[0]).toMatchObject({ method });
+    expect(box.sent()[0]).not.toHaveProperty("addedTip");
+  });
+
+  it("steps Back from the custom amount to the guest's first view, then to the picks", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    const reviewPath = location.pathname;
+    await tap(el, "[data-guest-custom]");
+    expect(location.pathname).not.toBe(reviewPath);
+    await typeOnPad(el, "20");
+
+    history.back();
+    await expect.poll(() => text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").shareHeading);
+    await expect.poll(() => location.pathname).toBe(reviewPath);
+    expect(quietPay(el)).toBeNull();
+
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    expect(guest(el)).toBeNull();
+    await reviewItemsOnly(el);
+    await itemsAsked(el, "17.70");
+    expect(chosen(el)).toBeNull();
+  });
+});
+
+describe("each guest's tip on the dishes they pay for, the tip agreed on the whole bill shared out", () => {
+  /** The whole bill's guest types that they pay €79.90 on the €73.20 bill, a tip of €6.70. */
+  async function agreeTotal(el: TillApp): Promise<void> {
+    await tap(el, "[data-guest-leave-tip]");
+    await tap(el, "[data-guest-custom]");
+    await typeOnPad(el, "79.9");
+    await tap(el, "[data-guest-tip-done]");
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+  }
+
+  it("opens on 10% of the dishes, which the card carries", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await wholeBillTip(el, 10);
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    expect(chosen(el)).toBe("10");
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("19.47"));
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    expect(box.tips()).toEqual(["1.77"]);
+  });
+
+  it("gives each guest their part of a typed total, of what is left of it after each", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    const parts: [number[], string, string][] = [
+      [[3, 4], "17.70", "1.62"],
+      [[2], "25.50", "2.33"],
+      [[1], "30.00", "2.75"],
+    ];
+    for (const [index, [dishes, price, part]] of parts.entries()) {
+      if (index === 0) {
+        await payForDishes(el, dishes);
+        await itemsAsked(el, price);
+      } else await nextGuestPays(el, dishes, price);
+      expect(chosen(el)).toBe("custom");
+      await tap(el, "[data-guest-tip-done]");
+      await charge(el);
+      await expect.poll(() => box.sent()).toHaveLength(index + 1);
+      expect(box.sent()[index]).toMatchObject({ method: "card", addedTip: part });
+    }
+    expect(box.tips()).toEqual(["1.62", "2.33", "2.75"]);
+  });
+
+  it.each([
+    ["10%", (el: TillApp) => wholeBillTip(el, 10)],
+    ["a typed total", agreeTotal],
+  ] as const)(
+    "opens Pay the rest on the whole bill's guest screen, nothing chosen, in the receipt's language, with %s agreed",
+    async (_name, agree) => {
+      const box = itemsBoxOf();
+      const el = await openPay(box, {
+        tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
+      });
+      await agree(el);
+      await payForDishes(el, [3, 4]);
+      await itemsAsked(el, "17.70");
+      guest(el)!.dispatchEvent(
+        new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }),
+      );
+      await flush(el);
+      await tap(el, "[data-guest-tip-done]");
+      const first = dialog(el);
+      await charge(el);
+      await expect.poll(() => box.sent()).toHaveLength(1);
+      const rest = () =>
+        settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-rest]") ?? null;
+      await expect.poll(rest).not.toBeNull();
+      rest()!.click();
+      await flush(el);
+
+      await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("55.50");
+      expect(dialog(el)).not.toBe(first);
+      await expect.poll(() => guest(el)).not.toBeNull();
+      await guest(el)!.updateComplete;
+      expect(guest(el)!.share).toBeNull();
+      expect(inGuest(el, "[data-guest-share-step]")).toBeNull();
+      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").heading);
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
+        guestBillLabelsFor("es-ES").heading,
+      );
+      await tap(el, "[data-guest-leave-tip]");
+      expect(chosen(el)).toBeNull();
+    },
+  );
+
+  it("counts no tip from a refused card in what is left of a typed total", async () => {
+    const box = itemsBoxOf(["declined"]);
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    await tap(el, "[data-guest-tip-done]");
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    await expect.poll(() => quietPay(el)).not.toBeNull();
+    expect(share(el)).toBeNull();
+    await expect.poll(() => amount(el)).toBe(money("19.32"));
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(2);
+    expect(box.tips()).toEqual(["1.62", "1.62"]);
+    await nextGuestPays(el, [2], "25.50");
+    expect(chosen(el)).toBe("custom");
+    await tap(el, "[data-guest-tip-done]");
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(3);
+    expect(box.tips()).toEqual(["1.62", "1.62", "2.33"]);
+  });
+});
+
+describe("a tip given back on a payment for dishes paid for under the agreed tip", () => {
+  it("counts as unpaid again once the refund is answered", async () => {
+    const taken = cardPaymentOf({ id: "pay-1", applied: "10.00", tip: "1.62" });
+    const box = boxOf([], [taken]);
+    const refund = {
+      id: "refund-1",
+      paymentId: "pay-1",
+      submissionId: "refund-submission",
+      appliedAmount: "0.00",
+      tipAmount: "1.62",
+      reason: "Charged twice",
+      state: "completed" as const,
+      createdAt: "2026-09-30T20:10:00.000Z",
+      completedAt: "2026-09-30T20:10:00.000Z",
+    };
+    const refundBillPayment = vi.fn(async () => ({
+      refund,
+      balance: { ...(await box.api.getBillBalance()), payments: [{ ...taken, refunds: [refund] }] },
+    }));
+    const el = await openPay(box, {
+      api: {
+        refundBillPayment,
+        listAdjustmentReasons: vi
+          .fn()
+          .mockResolvedValue([{ ...cancelReason, id: "Charged twice", name: "Charged twice" }]),
+      },
+    });
+    // The payment stands for one taken for dishes under the agreement, which the till records.
+    const table = dialog(el)!.tableTip;
+    table.agree({ kind: "total", tip: "6.70", before: [] });
+    table.itemsPaid("wo-4", taken, "wo-4", "wo-11");
+    expect(toScale(table.itemsTips, 2)).toBe("1.62");
+
+    await vi.waitFor(() => expect(inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull());
+    inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+    await flush(el);
+    const refunding = el.shadowRoot!.querySelector("till-bill-refund-dialog")!;
+    const combo = refunding.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'wt-combobox[name="reason"]',
+    )!;
+    await expect.poll(() => combo.options.length).toBeGreaterThan(0);
+    emit(combo, "wt-change", { value: combo.options[0]!.value });
+    await flush(el);
+    refunding.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
+    await flush(el);
+
+    await expect.poll(() => refundBillPayment).toHaveBeenCalledOnce();
+    await expect.poll(() => toScale(table.itemsTips, 2)).toBe("0.00");
+  });
+});
+
+describe("a card for dishes paid for under the agreed tip, the bill holding it read again", () => {
+  it("counts no tip from it once the read shows it refused", async () => {
+    const { closeBillPay, tableOrder } = await import("../test/bill-pay-app.js");
+    const taken = cardPaymentOf({ id: "pay-1", applied: "10.00", tip: "1.62", state: "pending" });
+    const box = boxOf([], [taken]);
+    const el = await openPay(box);
+    // The payment stands for one taken for dishes under the agreement, which the till records.
+    const table = dialog(el)!.tableTip;
+    table.agree({ kind: "total", tip: "6.70", before: [] });
+    table.itemsPaid("wo-4", taken, "wo-4", "wo-11");
+    expect(toScale(table.itemsTips, 2)).toBe("1.62");
+    await closeBillPay(el);
+    box.payments[0] = { ...taken, state: "failed" };
+    const reads = box.api.getBillBalance.mock.calls.length;
+
+    await showBillFooter(tableOrder(el));
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await expect.poll(() => box.api.getBillBalance.mock.calls.length).toBeGreaterThan(reads);
+    await expect.poll(() => toScale(table.itemsTips, 2)).toBe("0.00");
+  });
+});
+
+describe("the tip agreed on the whole bill, as dishes are paid for and the box answers", () => {
+  /** The whole bill's guest types that they pay €79.90 on the €73.20 bill, a tip of €6.70. */
+  async function agreeTotal(el: TillApp): Promise<void> {
+    await expect.poll(() => guest(el)).not.toBeNull();
+    await tap(el, "[data-guest-leave-tip]");
+    await tap(el, "[data-guest-custom]");
+    await typeOnPad(el, "79.9");
+    await tap(el, "[data-guest-tip-done]");
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+  }
+
+  const restButton = (el: TillApp) =>
+    settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-rest]") ?? null;
+
+  /** The guest pays for the Cake and the Wine with their €1.62 part of the €6.70 agreed. */
+  async function payCakeAndWine(el: TillApp): Promise<void> {
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    expect(share(el)?.share?.opens).toEqual({ tip: "1.62" });
+    await tap(el, "[data-guest-tip-done]");
+    await charge(el);
+  }
+
+  /** Pays the rest, which opens on the whole bill's guest screen. */
+  async function payTheRest(el: TillApp): Promise<void> {
+    await expect.poll(() => restButton(el)).not.toBeNull();
+    restButton(el)!.click();
+    await flush(el);
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("55.50");
+    await expect.poll(() => guest(el)).not.toBeNull();
+    expect(guest(el)!.share).toBeNull();
+  }
+
+  /** The bill is printed: paying for dishes, the box reopens what is left of it as `wo-5`. */
+  function reopensPrinted(box: ReturnType<typeof itemsBoxOf>): void {
+    const pay = box.api.payForItems.getMockImplementation()!;
+    const balance = box.api.getBillBalance.getMockImplementation()!;
+    const party = box.api.getPartyBills.getMockImplementation()!;
+    let reopened = false;
+    box.api.payForItems.mockImplementation(async (id, request) => {
+      const result = await pay(id, request);
+      reopened = true;
+      return { ...result, sourceBalance: { ...result.sourceBalance, workingOrderId: "wo-5" } };
+    });
+    box.api.getBillBalance.mockImplementation(async () => {
+      const current = await balance();
+      return reopened ? { ...current, workingOrderId: "wo-5" } : current;
+    });
+    box.api.getPartyBills.mockImplementation(async () => {
+      const current = await party();
+      return reopened
+        ? [{ ...current[0]!, workingOrderId: "wo-5", reopenedFrom: "wo-4" }]
+        : current;
+    });
+  }
+
+  it("offers the guests left no tip when they split the rest equally after Skip on Pay the rest", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    expect(dialog(el)!.tableTip.on("wo-4")).toMatchObject({ kind: "total", tip: "6.70" });
+    await tap(el, "[data-guest-skip]");
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+    expect(dialog(el)!.tableTip.on("wo-4")).toBeNull();
+    await split(el, 2);
+
+    await guestAsked(el, 1, 2);
+    expect(share(el)?.share?.opens).toBeNull();
+    expect(chosen(el)).toBeNull();
+  });
+
+  it("shares out the tip the guest paying the rest picks on its whole bill when the rest is then split", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    await wholeBillTip(el, 10);
+    await expect.poll(() => amount(el)).toBe(money("61.05"));
+    await split(el, 2);
+
+    await guestAsked(el, 1, 2);
+    expect(share(el)?.share?.opens).toEqual({ percent: 10 });
+    expect(chosen(el)).toBe("10");
+    expect(box.tips()).toEqual(["1.62"]);
+  });
+
+  /** The Cake and the Wine's €1.62 card, under the €6.70 agreed, charges nothing, and the box keeps
+   * them on their own bill wo-11, leaving the rest of the bill on wo-5. */
+  async function keptOnOwnBill(api: object = {}) {
+    const box = itemsBoxOf();
+    const party = box.api.getPartyBills.getMockImplementation()!;
+    const source = box.api.getBillBalance.getMockImplementation()!;
+    let declined = false;
+    const failed = cardPaymentOf({ id: "pay-1", applied: "17.70", tip: "1.62", state: "failed" });
+    const kept = balanceOf({
+      workingOrderId: "wo-11",
+      total: "17.70",
+      outstanding: "17.70",
+      status: "open",
+      payments: [failed],
+    });
+    const rest = async () => ({ ...(await source()), workingOrderId: "wo-5" });
+    box.api.payForItems.mockImplementationOnce(async () => {
+      declined = true;
+      return {
+        billId: "wo-11",
+        payment: { ...takenOf(failed, kept), outcome: "declined" },
+        sourceBalance: await rest(),
+      };
+    });
+    box.api.getPartyBills.mockImplementation(async () =>
+      declined
+        ? [
+            billOf({ workingOrderId: "wo-5", billNumber: 2, total: "55.50", outstanding: "55.50" }),
+            billOf({
+              workingOrderId: "wo-11",
+              billNumber: 3,
+              total: "17.70",
+              outstanding: "17.70",
+            }),
+          ]
+        : await party(),
+    );
+    const getBillBalance = vi.fn(async (id: string) =>
+      id === "wo-11" ? kept : id === "wo-5" ? await rest() : await source(),
+    );
+    const el = await openPay(box, { api: { getBillBalance, ...api } });
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-11");
+    await flush(el);
+
+    return { box, el, kept, getBillBalance };
+  }
+
+  const restBill = balanceOf({ workingOrderId: "wo-5", total: "55.50", outstanding: "55.50" });
+  /** Guest 1 of 2's part of the agreed tip on the rest of the bill, wo-5. */
+  const firstOfTwo = (el: TillApp) =>
+    new ShareGuests(() => dialog(el)!.tableTip).share("27.75", { paidCount: 0 }, "2", restBill)
+      .opens;
+
+  it("keeps the agreement, the refused card's tip uncounted, when the box keeps the dishes on their own bill", async () => {
+    const { el } = await keptOnOwnBill();
+
+    const table = dialog(el)!.tableTip;
+    expect(table.on("wo-5")).toMatchObject({ kind: "total", tip: "6.70" });
+    expect(table.on("wo-11")).toBeNull();
+    expect(firstOfTwo(el)).toEqual({ tip: "3.35" });
+  });
+
+  it("counts a tip taken on the whole of the kept dishes' bill against what is left of the agreement", async () => {
+    // The box lists the kept bill's edit state, without which Pay's read of its amount is refused.
+    drafts.bills.add("wo-11");
+    const { box, el, kept, getBillBalance } = await keptOnOwnBill();
+    const settled = { ...kept, status: "settled" as const, received: "17.70", outstanding: "0.00" };
+    box.api.previewBillPayment.mockImplementation(async (id: string, ask: BillPaymentAsk) => {
+      const applied = id === "wo-11" ? "17.70" : "55.50";
+      const tip = ask.addedTip ?? "0.00";
+      return { kind: "allocated", applied, tip, change: null, charged: moneyPlus(applied, tip) };
+    });
+    box.api.takeBillPayment.mockImplementation(async (_id: string, request: BillPaymentRequest) => {
+      const payment = cardPaymentOf({ id: "pay-2", applied: "17.70", tip: request.addedTip! });
+      settled.payments = [...kept.payments, payment];
+      return takenOf(payment, settled, invoiceOf("17.70"));
+    });
+    const read = getBillBalance.getMockImplementation()!;
+    getBillBalance.mockImplementation(async (id: string) =>
+      id === "wo-5"
+        ? restBill
+        : id === "wo-11" && settled.payments.length > 1
+          ? settled
+          : await read(id),
+    );
+    const tab = await box.api.getTabLines();
+    box.api.getTabLines.mockImplementation(async (...[id]: unknown[]) => ({
+      ...tab,
+      lines: tab.lines.filter(({ lineNo }) => (id === "wo-11") === lineNo > 2),
+    }));
+    history.back();
+    await flush(el);
+    await choosePayWay(el, "whole");
+    await type(el, "cardTip", "2.30");
+    await expect.poll(() => amount(el)).toBe(money("20.00"));
+    await charge(el);
+    await expect.poll(() => settledShown(el)).not.toBeNull();
+    expect(box.api.takeBillPayment).toHaveBeenCalledOnce();
+    const [paidOn, taken] = box.api.takeBillPayment.mock.calls[0]!;
+    expect([paidOn, taken.addedTip]).toEqual(["wo-11", "2.30"]);
+    settledShown(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+    await flush(el);
+    await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+
+    const opens = firstOfTwo(el);
+    expect(opens).toEqual({ tip: "2.20" });
+    const each = (opens as { tip: string }).tip;
+    expect(moneyPlus(taken.addedTip!, moneyPlus(each, each))).toBe("6.70");
+    await expect.poll(() => guest(el)).not.toBeNull();
+    expect(guest(el)!.share).toBeNull();
+  });
+
+  it("carries the agreement to the bill the box reopens a printed bill as", async () => {
+    const box = itemsBoxOf();
+    reopensPrinted(box);
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+
+    expect(dialog(el)!.balance?.workingOrderId).toBe("wo-5");
+    expect(firstOfTwo(el)).toEqual({ tip: "2.54" });
+  });
+
+  describe("on two bills of one table", () => {
+    async function twoBills() {
+      const { closeBillPay, tableOrder } = await import("../test/bill-pay-app.js");
+      const box = itemsBoxOf();
+      const source = box.api.getBillBalance.getMockImplementation()!;
+      const second = await source();
+      const el = await openPay(box, {
+        api: {
+          getPartyBills: vi.fn(async () => [
+            billOf({ total: "73.20", outstanding: "73.20" }),
+            billOf({ workingOrderId: "wo-5", billNumber: 2, total: "73.20", outstanding: "73.20" }),
+          ]),
+          getBillBalance: vi.fn(async (id: string) =>
+            id === "wo-5" ? { ...second, workingOrderId: id } : await source(),
+          ),
+        },
+      });
+      const toSecondBill = async () => {
+        if (dialog(el) !== null) await closeBillPay(el);
+        emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
+        await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
+        await showBillFooter(tableOrder(el));
+        tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+        await flush(el);
+        await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+      };
+      return { box, el, toSecondBill };
+    }
+
+    it("leaves the second bill's agreement alone when the first bill's answer comes late", async () => {
+      const { box, el, toSecondBill } = await twoBills();
+      const pay = box.api.payForItems.getMockImplementation()!;
+      let answer = () => {};
+      const answered = vi.fn();
+      box.api.payForItems.mockImplementationOnce(async (id, request) => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        const result = await pay(id, request);
+        answered();
+        return result;
+      });
+      await agreeTotal(el);
+      await payCakeAndWine(el);
+      await expect.poll(() => box.api.payForItems).toHaveBeenCalled();
+      await toSecondBill();
+      await agreeTotal(el);
+      answer();
+      await expect.poll(() => answered).toHaveBeenCalled();
+      await flush(el);
+
+      // The first bill's payment took the Cake and the Wine off the lines both bills read.
+      await payForDishes(el, [1]);
+      await itemsAsked(el, "30.00");
+      expect(share(el)?.share?.opens).toEqual({ tip: "2.75" });
+    });
+
+    it("asks the second bill's guest on the whole bill after dishes were paid for on the first", async () => {
+      const { el, toSecondBill } = await twoBills();
+      await agreeTotal(el);
+      await payCakeAndWine(el);
+      await expect.poll(() => restButton(el)).not.toBeNull();
+      settledShown(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-close]")!.click();
+      await expect.poll(() => settledShown(el)).toBeNull();
+      await toSecondBill();
+
+      await expect.poll(() => guest(el)).not.toBeNull();
+      expect(guest(el)!.share).toBeNull();
+    });
+  });
+
+  it("counts no tip from a card for dishes that a phone later learns was refused", async () => {
+    const box = itemsBoxOf();
+    const child = cardPaymentOf({
+      id: "late-items",
+      state: "pending",
+      applied: "17.70",
+      tip: "1.62",
+    });
+    const held = balanceOf({
+      workingOrderId: "wo-9",
+      total: "17.70",
+      reserved: "17.70",
+      outstanding: "0.00",
+      payments: [child],
+    });
+    let refused = false;
+    const source = box.api.getBillBalance.getMockImplementation()!;
+    const read = vi.fn(async (billId: string) => {
+      if (billId !== "wo-9") return await source();
+      return refused
+        ? {
+            ...held,
+            reserved: "0.00",
+            outstanding: "17.70",
+            payments: [{ ...child, state: "failed" as const }],
+          }
+        : held;
+    });
+    box.api.payForItems.mockImplementationOnce(async () => ({
+      billId: "wo-9",
+      payment: { ...takenOf(child, held), outcome: "timeout" },
+      sourceBalance: await source(),
+    }));
+    const el = await openPay(box, { phone: true, api: { getBillBalance: read } });
+    await agreeTotal(el);
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    await tap(el, "[data-guest-tip-done]");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    await charge(el);
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+    refused = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect.poll(() => inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(read).toHaveBeenCalledWith("wo-9", expect.anything());
+    vi.useRealTimers();
+
+    for (const lineNo of [3, 4]) await pressPayDish(el, lineNo);
+    await reviewItemsOnly(el);
+    await itemsAsked(el, "17.70");
+    expect(share(el)?.share?.opens).toEqual({ tip: "1.62" });
+  });
+
+  it("asks the guest again when the box prices their dishes otherwise at Charge", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    await tap(el, '[data-guest-tip="10"]');
+    await tap(el, "[data-guest-tip-done]");
+    await expect.poll(() => amount(el)).toBe(money("19.47"));
+    await readyBillCharge(el);
+    const preview = box.api.previewItemPayment.getMockImplementation()!;
+    box.api.previewItemPayment.mockImplementation(async (id, ask) => ({
+      ...(await preview(id, ask)),
+      total: "15.00",
+      applied: "15.00",
+    }));
+    await charge(el);
+
+    await itemsAsked(el, "15.00");
+    expect(chosen(el)).toBeNull();
+    expect(box.sent()).toEqual([]);
+  });
+
+  it("asks nobody after An amount's Next when nothing was agreed and no dishes were paid for", async () => {
+    const box = boxOf();
+    const el = await openPay(box);
+    await tap(el, "[data-guest-skip]");
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "20");
+    await reviewAmount(el);
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(1);
+    await next(el);
+
+    await expect.poll(() => quietPay(el)).not.toBeNull();
+    expect(guest(el)).toBeNull();
+  });
+
+  it("steps Back from the custom amount on Pay the rest's whole bill to the tip tiles", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box);
+    await agreeTotal(el);
+    await payCakeAndWine(el);
+    await payTheRest(el);
+    await tap(el, "[data-guest-leave-tip]");
+    const tipsPath = location.pathname;
+    await tap(el, "[data-guest-custom]");
+    expect(inGuest(el, "[data-guest-custom-step]")).not.toBeNull();
+    expect(location.pathname).not.toBe(tipsPath);
+
+    history.back();
+    await expect.poll(() => inGuest(el, "[data-guest-custom-step]")).toBeNull();
+    await expect.poll(() => location.pathname).toBe(tipsPath);
+    expect(inGuest(el, '[data-guest-tip="10"]')).not.toBeNull();
+    expect(guest(el)!.share).toBeNull();
+    expect(dialog(el)?.balance?.outstanding).toBe("55.50");
+  });
+
+  it("opens Next guest: choose dishes's guest in the language the guest paying for dishes picked", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box, {
+      tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
+    });
+    await agreeTotal(el);
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").shareHeading);
+    guest(el)!.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }));
+    await flush(el);
+    await tap(el, "[data-guest-tip-done]");
+    const first = dialog(el);
+    await charge(el);
+
+    await nextGuestPays(el, [2], "25.50");
+    expect(dialog(el)).not.toBe(first);
+    expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
+      guestBillLabelsFor("en-GB").shareHeading,
+    );
+  });
+
+  it.each(["an open", "a printed"])(
+    "opens Next guest: choose dishes's guest on %s bill in the language picked on the dishes, no tip agreed",
+    async (bill) => {
+      const box = itemsBoxOf();
+      if (bill === "a printed") reopensPrinted(box);
+      const el = await openPay(box, {
+        tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
+      });
+      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").heading);
+      await tap(el, "[data-guest-skip]");
+      await payForDishes(el, [3, 4]);
+      await itemsAsked(el, "17.70");
+      guest(el)!.dispatchEvent(
+        new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }),
+      );
+      await flush(el);
+      await tap(el, "[data-guest-done]");
+      const first = dialog(el);
+      await charge(el);
+
+      await nextGuestPays(el, [2], "25.50");
+      expect(dialog(el)).not.toBe(first);
+      expect(dialog(el)!.balance?.workingOrderId).toBe(bill === "a printed" ? "wo-5" : "wo-4");
+      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
+        guestBillLabelsFor("en-GB").shareHeading,
+      );
+    },
+  );
+});
+
+/** Presses Continue under the dishes chosen, as `reviewItems` does, but leaves the guest's screen
+ * that follows to the test. */
+async function reviewItemsOnly(el: TillApp): Promise<void> {
+  const next = () =>
+    dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-items-continue]",
+    );
+  await expect.poll(() => next()?.disabled).toBe(false);
+  next()!.click();
+  await flush(el);
+}

@@ -1542,10 +1542,11 @@ On a device that can take a card, the guest's bill also offers **Leave a tip?**,
 of the bill, or **Custom amount**, where the guest types the total they want to pay and the tip is
 what is above the bill. **Done · hand back to your waiter** goes on to Pay, which shows the bill and the tip.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
-**Items** or **An amount** drops the tip. With **Split equally**, the tip is shared out among the guests.
+**An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
-order or the table’s bill. From a guest’s share, Back takes you to **Split equally** first, and from
+order or the table’s bill. From a guest’s share, Back takes you to **Split equally**, or to the
+dishes picked in **Items**, first, and from
 the guest’s **Leave a tip**, back to their bill. If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
@@ -1580,7 +1581,10 @@ In **Items**, check the options and extras under the dish name so you can pick t
 dishes. Tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Each set menu has its own price row. Its dishes show
 any supplements and paid extras. Choose every dish in a set menu to pay for it together.
-Tap **Pay for …** when it shows the price of the selected dishes. Under **Paying for**, check how
+Tap **Pay for …** when it shows the price of the selected dishes. At a venue that takes tips, on a
+device that can take a card, turn the screen to the guest first: they can leave a tip on their dishes.
+If the table already chose a tip on the whole bill, that guest's part is chosen for them to keep or
+change. Under **Paying for**, check how
 their new bill groups and prices them. A set menu shows its price once, with any supplements or paid
 extras beside the dishes. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.

@@ -1,0 +1,72 @@
+import { bottomMessage, type FormFeedback } from "@waitron/ui";
+import { t } from "../i18n/t.js";
+import type { PayWay } from "./bill-pay-dialog.js";
+import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
+import { refusalText, type PayRefusal } from "./pay-refusal.js";
+
+export interface PayMessageFacts {
+  /** The refusal the window shows, null when none is shown. */
+  refusal: PayRefusal | null;
+  method: Method;
+  way: PayWay;
+  amountStep: boolean;
+  splitsOnScreen: boolean;
+  checkTime: boolean;
+}
+
+/** Where the Pay window puts a refusal: beside the field it names, or at the foot. */
+export class PayMessages {
+  readonly #feedback: FormFeedback;
+  readonly #facts: () => PayMessageFacts;
+
+  constructor(feedback: FormFeedback, facts: () => PayMessageFacts) {
+    this.#feedback = feedback;
+    this.#facts = facts;
+  }
+
+  field(): Field | null {
+    const { refusal, method, way, amountStep, splitsOnScreen } = this.#facts();
+    const field = refusal === null ? null : refusalField(refusal, method, way);
+    if (field === "amount" && amountStep) return null;
+    return field === "people" && splitsOnScreen ? null : field;
+  }
+
+  fieldErrors(own: ReadonlyMap<Field, string>): Map<Field, string> {
+    const errors = new Map(own);
+    const field = this.field();
+    if (field !== null) errors.set(field, this.#message(field));
+    return errors;
+  }
+
+  bottom(fieldErrors: ReadonlyMap<Field, string>): string {
+    const { refusal } = this.#facts();
+    return bottomMessage(
+      this.#feedback.message({}, new Set(fieldErrors.keys()), t("form.fix_fields")),
+      this.#feedback.message(
+        {
+          refusal: refusal === null || this.field() !== null ? undefined : this.#text(refusal),
+        },
+        new Set(),
+        t("form.fix_fields"),
+      ),
+    );
+  }
+
+  /** Cash shows only its own field, so any other refusal stays above the foot, in Cash's words for
+   * a changed bill. */
+  cash(): string {
+    const { refusal } = this.#facts();
+    if (refusal === null || this.field() === "tendered") return "";
+    return refusal.code === "bill.allocation_changed"
+      ? t("bill_pay.cash_bill_changed")
+      : this.#text(refusal);
+  }
+
+  #message(field: Field): string {
+    return field === "tendered" ? t("bill_pay.tendered_short") : this.#text(this.#facts().refusal!);
+  }
+
+  #text(refusal: PayRefusal): string {
+    return refusalText(refusal, { checkTime: this.#facts().checkTime, billPayment: true });
+  }
+}

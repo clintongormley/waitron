@@ -228,6 +228,7 @@ import {
   heldOrderLoadRefusal,
   READER_REFUSED_BEFORE_LOOKUP,
   NOT_CHARGED_OUTCOMES,
+  stoppedOnReader,
   TYPED_FIELDS,
   type ReadBills,
   basketPayload,
@@ -292,6 +293,7 @@ import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js"
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
 import "./widgets/bill-pay-dialog.js";
+import { TableTip } from "./state/agreed-tip.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
@@ -2680,6 +2682,7 @@ export class TillApp extends LitElement {
     live: () => this.#live,
     handOver: (id) => this.#handOver.order(id, true),
   });
+  readonly #tableTip = new TableTip();
   readonly #settlement = settlementFlow(this, {
     shown: () => this.settlementDocument,
     ticketId: () => this.ticketWorkingOrderId,
@@ -2859,12 +2862,7 @@ export class TillApp extends LitElement {
       });
       if (
         (out.outcome === "declined" || out.outcome === "network_unavailable") &&
-        (stop?.status === "requested" ||
-          stop?.status === "sending" ||
-          (stripeReader &&
-            stop?.status === "unknown" &&
-            out.outcome === "declined" &&
-            out.failureReason === undefined))
+        (stop?.status === "sending" || stoppedOnReader(stop?.status, stripeReader, out))
       )
         return { ...out, noPaymentTaken: true };
       return out;
@@ -3284,6 +3282,7 @@ export class TillApp extends LitElement {
     const answered = this.#printBill.answerOnScreen();
     if (answered !== undefined) answered.seen = true;
     this.#tableSplit.resetReadIfPartyChanged();
+    if (changed.has("billBalance")) this.#tableTip.seen(this.billBalance?.payments ?? []);
     const paying = this.billPaying;
     if (
       paying?.refusal != null &&
@@ -6592,6 +6591,7 @@ export class TillApp extends LitElement {
         .taken=${open.taken}
         .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, guestFacts)}
         .guestFacts=${guestFacts}
+        .tableTip=${this.#tableTip}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };
@@ -6825,6 +6825,7 @@ export class TillApp extends LitElement {
 
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
     if (this.activeTabId !== billId) return;
+    this.#tableTip.reopened(billId, way.agreed);
     const pay = await this.#openBillPaying("whole", this.#payLinesOnScreen());
     if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
     await this.updateComplete;
@@ -10538,6 +10539,7 @@ export class TillApp extends LitElement {
       sentAt <= (this.#sendEndedAt.get(billId) ?? 0)
     )
       return;
+    this.#tableTip.seen(balance.payments);
     reread.retry = false;
     if (reread.billId === undefined)
       await this.#showBillPayingBalance(reread.dialogId, billId, balance, sentAt);
@@ -11065,13 +11067,9 @@ export class TillApp extends LitElement {
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
             : undefined;
-        const cancelled =
-          stopOutcome === "requested" ||
-          (stripeReader &&
-            stopOutcome === "unknown" &&
-            result.outcome === "declined" &&
-            result.failureReason === undefined);
+        const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
+        this.#tableTip.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);

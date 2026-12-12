@@ -3,7 +3,7 @@ import type { TillApi } from "./api/client.js";
 import type { CancellationContext } from "./api/line-cancel-types.js";
 import { setLocale } from "./i18n/t.js";
 import type { BillEditConflict } from "./state/bill-edit-conflicts.js";
-import { sameFinishContext, takeOverRemoteConflict } from "./till-app-helpers.js";
+import { sameFinishContext, stoppedOnReader, takeOverRemoteConflict } from "./till-app-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => setLocale("en"));
@@ -78,5 +78,30 @@ describe("whether a dish's cancel consent still matches what the kitchen has", (
         context([{ ...again[0]!, state: "ready" }, again[1]!, again[2]!]),
       ),
     ).toBe(false);
+  });
+});
+
+describe("whether the till's stop ended a bill payment on the reader", () => {
+  const declined = { outcome: "declined" as const };
+
+  it("is so when the reader took the stop, on any reader", () => {
+    expect(stoppedOnReader("requested", false, { outcome: "failed" })).toBe(true);
+  });
+
+  it("is so on a Stripe reader whose stop got no sure answer and which declined without a reason", () => {
+    expect(stoppedOnReader("unknown", true, declined)).toBe(true);
+    expect(stoppedOnReader("unknown", false, declined)).toBe(false);
+    expect(stoppedOnReader("unknown", true, { ...declined, failureReason: "card_declined" })).toBe(
+      false,
+    );
+    expect(stoppedOnReader("unknown", true, { outcome: "network_unavailable" })).toBe(false);
+  });
+
+  it("is not so when the stop was refused, unavailable, still being sent or never asked", () => {
+    expect(stoppedOnReader("refused", true, declined)).toBe(false);
+    expect(stoppedOnReader("unavailable", true, declined)).toBe(false);
+    expect(stoppedOnReader(undefined, true, declined)).toBe(false);
+    expect(stoppedOnReader("ready", true, declined)).toBe(false);
+    expect(stoppedOnReader("sending", true, declined)).toBe(false);
   });
 });

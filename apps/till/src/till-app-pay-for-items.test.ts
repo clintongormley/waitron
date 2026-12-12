@@ -1323,6 +1323,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       smallScreen: true,
       getTill: vi.fn().mockResolvedValue({
         ...till,
+        tipsEnabled: false,
         capabilities: [...till.capabilities, "hand-keyed-card-payment"],
         courses: [{ id: "starter", name: "Starter", displayOrder: 0, fireNowZoneIds: [] }],
       }),
@@ -1497,6 +1498,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   const withReader = (provider: "stripe_terminal" | "sumup_cloud" = "stripe_terminal") => ({
     getTill: vi.fn().mockResolvedValue({
       ...till,
+      tipsEnabled: false,
       cardProvider: provider,
       capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
       activeReaders: readers.map((reader) => ({ ...reader, provider })),
@@ -1868,6 +1870,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
+        tipsEnabled: false,
         cardProvider: "stripe_terminal",
         capabilities: [
           "print-receipt",
@@ -1953,6 +1956,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
+        tipsEnabled: false,
         formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",
@@ -2222,6 +2226,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
+        tipsEnabled: false,
         formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",
@@ -2341,6 +2346,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
+        tipsEnabled: false,
         formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",

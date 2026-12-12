@@ -12,6 +12,7 @@ import { isOrderGone } from "./state/counter-copies-read.js";
 import { decimal, sumDecimals } from "@waitron/shared";
 import type { TillApi } from "./api/client.js";
 import type { RefundLink } from "./api/line-cancel-types.js";
+import type { BillReaderStop } from "./state/bill-reader-stop.js";
 import type { BillEditConflict } from "./state/bill-edit-conflicts.js";
 import type { CancellingItem } from "./state/bill-windows.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
@@ -97,6 +98,23 @@ export const NOT_CHARGED_OUTCOMES = new Set<BillPaymentResult["outcome"]>([
   "failed",
   "network_unavailable",
 ]);
+
+/** Whether the till's stop ended a bill payment, given the reader stop's answer (`stop`): the
+ * reader took the stop, or a Stripe reader whose stop got no sure answer declined the payment
+ * without a reason. */
+export function stoppedOnReader(
+  stop: BillReaderStop["status"] | undefined,
+  stripeReader: boolean,
+  result: Pick<BillPaymentResult, "outcome" | "failureReason">,
+): boolean {
+  return (
+    stop === "requested" ||
+    (stripeReader &&
+      stop === "unknown" &&
+      result.outcome === "declined" &&
+      result.failureReason === undefined)
+  );
+}
 
 /** Fields of a payment's ask that a preview refuses for what was typed alone. */
 export const TYPED_FIELDS = new Set(["tendered", "amount", "shareOf", "addedTip"]);

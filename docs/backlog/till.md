@@ -2215,8 +2215,8 @@ At a venue with tips on, Pay on a table's whole bill, printed or not, with nothi
 first shows the guest their bill. On a device that can take a card tip, the guest can leave a 5, 10
 or 15% tip, or type the total they want to pay, the tip being what is above the bill, charged once
 with the card; Pay's tip line offers Remove tip while a tip shows.
-On Split equally each guest is asked the same on their own share, which opens with their part of any
-tip chosen on the whole bill.
+On Split equally, and on the dishes a guest pays for on Items, each guest is asked the same on their
+own share, which opens with their part of any tip chosen on the whole bill.
 After Charge, Table and Counter Pay and Pay for a presented bill show the sent amount, reader
 and elapsed time. Use **Cancel payment** from that screen on SumUp and Stripe Terminal readers.
 After a confirmed payment settles the bill, **Paid** shows that payment and the document’s

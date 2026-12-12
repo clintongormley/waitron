@@ -41,13 +41,19 @@ const view: GuestBillView = {
 };
 const first: GuestShare = { amount: "24.44", guest: 1, guests: 3, opens: null };
 
-/** Mounts a guest's share with a host that holds the custom amount's step and the language, as Pay
- * does. */
-async function mount(share: Partial<GuestShare> = {}, over: Partial<GuestBillView> = {}) {
+const dishes: GuestShare = { amount: "17.70", items: true, opens: null };
+
+/** Mounts a guest's share, `base` with `share` over it, with a host that holds the custom amount's
+ * step and the language, as Pay does. */
+async function mount(
+  share: Partial<GuestShare> = {},
+  over: Partial<GuestBillView> = {},
+  base: GuestShare = first,
+) {
   const { el } = await mountWidget<TillGuestBill>("till-guest-bill", {
     view: { ...view, ...over },
     tipOffered: true,
-    share: { ...first, ...share },
+    share: { ...base, ...share } as GuestShare,
   });
   const heard: unknown[] = [];
   el.addEventListener("guest-bill-custom-step", (event) => {
@@ -79,7 +85,7 @@ async function type(el: TillGuestBill, keys: string) {
 const field = (el: TillGuestBill) =>
   root(el).querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
 async function setShare(el: TillGuestBill, share: Partial<GuestShare>) {
-  el.share = { ...el.share!, ...share };
+  el.share = { ...el.share!, ...share } as GuestShare;
   await el.updateComplete;
 }
 
@@ -190,6 +196,72 @@ describe("a guest's share", () => {
   it("still asks on the share when the bill's dishes could not be read", async () => {
     const { el } = await mount({}, { failed: true, total: null });
     expect(tiles(el)).toEqual(PLAIN);
+  });
+});
+
+describe("the dishes one guest pays for", () => {
+  const mountDishes = (share: Partial<GuestShare> = {}, over: Partial<GuestBillView> = {}) =>
+    mount(share, over, dishes);
+  const DISHES = ["5% €0.89", "10% €1.77", "15% €2.66", "Custom amount"];
+
+  it("shows the venue, the dishes' price as the share, the bill's total and the tips worked out on the dishes", async () => {
+    const { el, heard } = await mountDishes();
+    expect(text(el, "[data-guest-venue]")).toBe("Casa Delgado");
+    expect(text(el, "h2")).toBe("Your share");
+    expect(text(el, "[data-guest-when]")).toBe("Table 4 · bill €73.30");
+    expect(text(el, "wt-amount-block")).toBe("€17.70");
+    expect(text(el, "[data-guest-share-tip]")).toBe("Leave a tip?");
+    expect(tiles(el)).toEqual(DISHES);
+    expect(foot(el)).toEqual([
+      [DONE, "secondary", true],
+      [NO_TIP, "secondary", false],
+    ]);
+    expect(root(el).querySelector("wt-full-screen-panel")!.bodyLabel).toBe("Your share");
+    await press(el, '[data-guest-tip="10"]');
+    await press(el, "[data-guest-tip-done]");
+    expect(heard).toEqual([{ amount: "1.77", percent: 10 }]);
+  });
+
+  it("leaves the bill out of the line while its total is unknown", async () => {
+    const { el } = await mountDishes({}, { total: null });
+    expect(text(el, "[data-guest-when]")).toBe("Table 4");
+  });
+
+  it("words the line and the custom amount in the guest's language", async () => {
+    const { el } = await mountDishes({}, { language: "ca-ES" });
+    const words = guestBillLabelsFor("ca-ES");
+    const money = (amount: string) => formatMoney(amount, "ca-ES").replace(/\s+/g, " ");
+    expect(text(el, "h2")).toBe(words.shareHeading);
+    expect(text(el, "[data-guest-when]")).toBe(
+      fill(words.itemsLine, { table: "4", amount: money("73.30") }),
+    );
+    await press(el, "[data-guest-custom]");
+    expect(text(el, "[data-guest-custom-bill]")).toBe(
+      words.customOnShare.replace("{amount}", money("17.70")),
+    );
+  });
+
+  it("says the custom amount is above the share in English", async () => {
+    const { el } = await mountDishes();
+    await press(el, "[data-guest-custom]");
+    expect(text(el, "[data-guest-custom-bill]")).toBe(
+      "Your share is €17.70. Anything above it is a tip.",
+    );
+  });
+
+  it("opens on the agreed part of a typed tip, the custom amount holding the dishes and the part", async () => {
+    const { el, heard } = await mountDishes({ opens: { tip: "1.62" } });
+    expect(tiles(el)).toEqual([...DISHES.slice(0, 3), "*Custom amount €1.62"]);
+    await press(el, "[data-guest-custom]");
+    expect(field(el).value).toBe("19.32");
+    await press(el, "[data-guest-tip-done]");
+    expect(heard).toEqual([{ amount: "1.62", percent: null }]);
+  });
+
+  it("opens on an agreed percentage of the dishes", async () => {
+    const { el } = await mountDishes({ opens: { percent: 10 } });
+    expect(tiles(el)[1]).toBe("*10% €1.77");
+    expect(doneOn(el)).toBe(true);
   });
 });
 
