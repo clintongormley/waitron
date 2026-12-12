@@ -4743,9 +4743,10 @@ export class TillApp extends LitElement {
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
     const asks = asksCustomItemPin(this.#store, this.permissions);
-    void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
-      .then((approved) => approved && customRates.basketRatesChosen(this.#store, this.#rates.ask))
-      .then((rated) => rated && this.#askCounterDeadEnds("pay"))
+    void this.#counterPlacement
+      .checkBeforeTender(
+        asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true),
+      )
       .then(resolve);
   }
 

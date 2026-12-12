@@ -119,7 +119,7 @@ interface CounterPlacementOptions {
     purpose?: "send" | "save",
   ): boolean;
   askCounterDeadEnds(
-    step: "place" | "edit",
+    step: "pay" | "place" | "edit",
     proceedWithoutAnswer: boolean,
     clearInactiveChoices: boolean,
     check?: (questions: CounterCheck) => Promise<boolean>,
@@ -170,6 +170,28 @@ interface CounterPlacementOptions {
 
 export class TillCounterPlacement {
   constructor(private readonly options: CounterPlacementOptions) {}
+
+  async checkBeforeTender(approval: Promise<boolean>): Promise<boolean> {
+    const { options } = this;
+    const { store } = options;
+    const visit = store.loadGeneration;
+    const session = options.operatorSession();
+    const api = options.api();
+    const current = () =>
+      visit === store.loadGeneration &&
+      session === options.operatorSession() &&
+      api === options.api() &&
+      options.stage() === "order";
+    if (!(await approval) || !current()) return false;
+    const proceed = await options.askCounterDeadEnds(
+      "pay",
+      true,
+      false,
+      async () =>
+        current() && (await customRates.basketRatesChosen(store, options.rates.ask)) && current(),
+    );
+    return proceed && current();
+  }
 
   /** After a park the box answered as a replay of an earlier park that held another basket: saves
    * this basket over it as an update, unless another device changed the order since that park, when
