@@ -13,6 +13,17 @@ export interface FloorMenuLayer {
   count?: number;
 }
 
+/** For `floorHoursRows`, after `actionChoiceStyles`: the count sits before the chevron. */
+export const floorHoursRowStyles = css`
+  button[data-my-hours] wt-menu-row::part(trailing) {
+    order: 1;
+  }
+  button[data-my-hours] {
+    border-radius: 0;
+    --wt-menu-row-outer-divider: var(--wt-field-line-width);
+  }
+`;
+
 export const floorMenuLayerStyles = css`
   till-floor-menu-layers {
     display: block;
@@ -64,17 +75,13 @@ export const floorMenuLayerStyles = css`
     padding: 0;
     border-block-end-width: 0;
   }
-  [data-floor-waiting] wt-menu-row::part(trailing),
-  button[data-my-hours] wt-menu-row::part(trailing) {
+  [data-floor-waiting] wt-menu-row::part(trailing) {
     order: 1;
   }
-  [data-floor-waiting] [data-row-choice],
-  button[data-my-hours] {
+  [data-floor-waiting] [data-row-choice] {
     border-radius: 0;
   }
-  button[data-my-hours] {
-    --wt-menu-row-outer-divider: var(--wt-field-line-width);
-  }
+  ${floorHoursRowStyles}
   [data-menu-item][disabled] wt-menu-row::part(trailing),
   wt-menu-row[data-open-transfers][disabled]::part(trailing) {
     font-size: var(--wt-menu-row-label-size);

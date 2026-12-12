@@ -1,5 +1,7 @@
 import { MIN_PIN_LENGTH, SUPPORTED_LOCALES, isValidTelephone } from "@waitron/shared";
 import { baseStyles, formMessage, formMessageStyles, TickingClock } from "@waitron/ui";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-count-badge.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-initials.js";
@@ -26,6 +28,8 @@ import {
   floorOperatorStatus,
   floorShiftActions,
 } from "../widgets/floor-clock-controls.js";
+import { floorHoursRows } from "../widgets/floor-bar.js";
+import { floorHoursRowStyles } from "../widgets/floor-menu-layers.js";
 import "../widgets/numeric-pad.js";
 import { readTodayShifts, todayShiftBox, todayShiftStyles } from "./till-clock-in-screen.js";
 import { TillOwnTime } from "./till-own-time.js";
@@ -58,6 +62,8 @@ export class TillAccountVisit extends LitElement {
     todayShiftStyles,
     pinDotsStyles,
     firstReadNoticeStyles,
+    actionChoiceStyles,
+    floorHoursRowStyles,
     css`
       :host {
         display: block;
@@ -369,7 +375,7 @@ export class TillAccountVisit extends LitElement {
           : nothing
       }
       <div class="group">
-        ${this.clockingAvailable ? this.#row("hours.mine", "hours", "", true) : nothing}${this.#row("schedule.open", "schedule")}
+        ${this.clockingAvailable ? floorHoursRows(this.#time.hoursBusy, this.#time.checkTimesCount, () => this.#open("hours")) : nothing}${this.#row("schedule.open", "schedule")}
       </div>
       <div class="group">
         ${this.#row("visit.change_pin", "pin", "", true)}${this.#row("shell.language", "language", language, true)}

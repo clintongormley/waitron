@@ -32,7 +32,7 @@ import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { loadedAs } from "../../test/page-load.js";
 import { hoursView } from "../../test/hours-fixtures.js";
-import { attendanceInbox } from "../../test/attendance-fixtures.js";
+import { attendanceInbox, attendancePrompt } from "../../test/attendance-fixtures.js";
 
 const ana: StaffMember = { personId: "p1", displayName: "Ana" };
 const ben: StaffMember = { personId: "p2", displayName: "Ben" };
@@ -396,6 +396,104 @@ describe("till-lock-screen", () => {
     await vi.waitFor(() => expect(hoursDay()).toBeTruthy());
     hoursDay()!.click();
     await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+  });
+
+  async function openVisitWithQuestions(questions: number) {
+    const locale = currentLocale();
+    setLocale("en-GB");
+    reloadVisitor();
+    onTestFinished(() => setLocale(locale));
+    let clock = {
+      personId: "p2",
+      businessDay: "2026-10-12",
+      state: "out",
+      lastEntryId: null as string | null,
+      firstClockIn: true,
+      shiftStart: null,
+      breakStart: null,
+    };
+    const prompts = Array.from({ length: questions }, (_, index) =>
+      attendancePrompt({ id: `q${index}`, questionId: `q${index}`, personId: "p2" }),
+    );
+    let answerInbox!: () => void;
+    const inboxRead = new Promise<void>((resolve) => (answerInbox = resolve));
+    const clockIn = vi.fn();
+    const api = new TillApi("", async (url, init) => {
+      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?everyone=true") return Response.json([ana, ben]);
+      if (url === "/api/session")
+        return Response.json({ ...ben, permissions: [], locale: null, visit: true });
+      if (url === "/api/clock/state") return Response.json(clock);
+      if (url === "/api/session/visit/activity") return new Response(null, { status: 204 });
+      if (String(url).startsWith("/api/schedule/shifts?")) return Response.json([]);
+      if (url === "/api/attendance/inbox") {
+        await inboxRead;
+        return Response.json({ ...attendanceInbox(prompts), personId: "p2" });
+      }
+      if (url === "/api/clock/in" && init?.method === "POST") {
+        clockIn();
+        return Response.json((clock = { ...clock, state: "working", lastEntryId: "entry" }));
+      }
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const visit = () => query(el, "till-account-visit")!.shadowRoot!;
+    const myHours = () =>
+      vi.waitFor(() => {
+        const row = visit().querySelector<HTMLElement>("[data-my-hours]");
+        expect(row).not.toBeNull();
+        return row!;
+      });
+    await expect.element(page.getByRole("button", { name: /^Clock in/ })).toBeVisible();
+    expect((await myHours()).querySelector("wt-count-badge")).toBeNull();
+    answerInbox();
+    return { visit, myHours, clockIn };
+  }
+
+  it("counts the visitor's open questions on the visit's My hours, as More does", async () => {
+    const { myHours } = await openVisitWithQuestions(2);
+    await vi.waitFor(async () => {
+      const badge = (await myHours()).querySelector("wt-count-badge");
+      expect(badge?.count).toBe(2);
+      expect(badge?.tone).toBe("warning");
+    });
+    expect((await myHours()).getAttribute("aria-label")).toBe(`${t("hours.mine")} 2`);
+    await expect
+      .element(page.getByRole("button", { name: `${t("hours.mine")} 2`, exact: true }))
+      .toBeVisible();
+  });
+
+  it("with nothing open, the visit's Clock in clocks in and My hours counts nothing", async () => {
+    const { myHours, visit, clockIn } = await openVisitWithQuestions(0);
+    await page.getByRole("button", { name: /^Clock in/ }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: "Start break" }), { timeout: 2000 })
+      .toBeVisible();
+    expect(clockIn).toHaveBeenCalledTimes(1);
+    expect(visit().querySelector("workforce-attendance-questions")).toBeNull();
+    expect(visit().querySelector("wt-count-badge")).toBeNull();
+    expect((await myHours()).hasAttribute("aria-label")).toBe(false);
+    await page.getByRole("button", { name: t("hours.mine"), exact: true }).click({ timeout: 2000 });
+    await vi.waitFor(() => expect(visit().querySelector("till-hours-screen")).not.toBeNull());
+  });
+
+  it("Clock in on the visit asks the open questions first, and Answer later clocks in", async () => {
+    const { visit, myHours, clockIn } = await openVisitWithQuestions(1);
+    await vi.waitFor(async () =>
+      expect((await myHours()).querySelector("wt-count-badge")?.count).toBe(1),
+    );
+    await page.getByRole("button", { name: /^Clock in/ }).click({ timeout: 2000 });
+    const questions = () =>
+      visit().querySelector("workforce-attendance-questions")?.shadowRoot ?? null;
+    await vi.waitFor(() => expect(questions()?.querySelector("[data-cancel]")).toBeTruthy());
+    expect(clockIn).not.toHaveBeenCalled();
+    questions()!.querySelector<HTMLElement>("[data-cancel]")!.click();
+    await expect
+      .element(page.getByRole("button", { name: "Start break" }), { timeout: 2000 })
+      .toBeVisible();
+    expect(clockIn).toHaveBeenCalledTimes(1);
+    expect(visit().querySelector("workforce-attendance-questions")).toBeNull();
+    expect((await myHours()).querySelector("wt-count-badge")?.count).toBe(1);
   });
 
   it("reads again for a job change delivered while the initial staff read waits", async () => {
