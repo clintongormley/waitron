@@ -1,3 +1,4 @@
+import { layerLeaving } from "./leaving-layer.js";
 import { renderedParent } from "./tabbable.js";
 
 /** The open modal windows, each with its place in the order they were opened (later is higher), and
@@ -88,9 +89,11 @@ export function openModalsInside(host: Node): Element[] {
     .map(([modal]) => modal);
 }
 
-/** Open popovers and modal dialogs in `root` and in every open shadow root inside it. */
+/** Open popovers and modal dialogs in `root` and in every open shadow root inside it, leaving out
+ * a sheet that is sliding away. */
 export function* openSurfaces(root: Document | ShadowRoot): Generator<HTMLElement> {
-  yield* root.querySelectorAll<HTMLElement>(":popover-open, dialog:modal");
+  for (const surface of root.querySelectorAll<HTMLElement>(":popover-open, dialog:modal"))
+    if (!layerLeaving(surface)) yield surface;
   for (const each of root.querySelectorAll("*"))
     if (each.shadowRoot) yield* openSurfaces(each.shadowRoot);
 }

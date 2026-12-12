@@ -16,6 +16,11 @@ export function drawnBox(element: Element): DOMRect | undefined {
     : box;
 }
 
+/** The layer of `control`'s own menu while it is drawn, a menu sliding away included. */
+export function menuLayerOf(control: Element | null): HTMLElement | null {
+  return control?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
+}
+
 /** Above or below the trigger, or the row it keeps clear; beside that row; over the trigger
  * against the window's top or bottom margin, or from the trigger's own top; or holding an edge
  * kept from before. */

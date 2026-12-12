@@ -537,6 +537,13 @@ export async function slidIn(sheet: Element): Promise<void> {
   await Promise.all(sheet.getAnimations().map((run) => run.finished));
 }
 
+/** Ends what moves as `sheet` comes in or goes, and the veil of the `layer` around it. */
+export async function endSlide(layer: Element, sheet: Element): Promise<void> {
+  for (const run of [...layer.getAnimations({ subtree: true }), ...sheet.getAnimations()])
+    run.finish();
+  await frames(2);
+}
+
 /** Every transition running on `element`, or on its `pseudo`, and the values it runs between. */
 export function transitionsOf(element: Element, pseudo: string | null = null) {
   return (element.getAnimations({ subtree: true }) as CSSTransition[])

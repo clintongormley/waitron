@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { commands } from "vitest/browser";
+import { closeLayer, layerLeaving, leaveLayer } from "./leaving-layer.js";
+import { cleanup, frames, host, mount } from "./test-helpers.js";
+
+beforeEach(() => commands.emulateReducedMotion("no-preference"));
+afterEach(async () => {
+  cleanup();
+  await commands.emulateReducedMotion(null);
+});
+
+/** An open layer whose sheet slides in and out over a minute, unless a test ends the slide. */
+async function shown(move = "translate 60s") {
+  const layer = await mount(`<div popover="manual" style="inset: 0; width: 100%; height: 100%">
+    <style>
+      .sheet { transition: ${move}; @starting-style { translate: 0 100%; } }
+      .sheet[data-leaving] { translate: 0 100%; }
+    </style>
+    <div class="sheet">Rows</div>
+  </div>`);
+  layer.showPopover();
+  const sheet = layer.querySelector<HTMLElement>(".sheet")!;
+  const slide = () => sheet.getAnimations()[0]!;
+  return { layer, sheet, slide, open: () => layer.matches(":popover-open") };
+}
+
+it("keeps the layer up, inert and counted as leaving, until its sheet has slid away", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  slide().finish();
+  await frames(2);
+  leaveLayer(layer, sheet);
+  expect([open(), layerLeaving(layer), layer.inert]).toEqual([true, true, true]);
+  await frames(2);
+  expect(open()).toBe(true);
+  slide().finish();
+  await expect.poll(open).toBe(false);
+  expect([layerLeaving(layer), layer.inert, sheet.hasAttribute("data-leaving")]).toEqual([
+    false,
+    false,
+    false,
+  ]);
+});
+
+it("closes at once when its sheet does not move, whatever moves inside it", async () => {
+  const { layer, sheet, open } = await shown("none");
+  sheet.firstChild!.replaceWith(document.createElement("i"));
+  sheet.querySelector("i")!.animate({ rotate: ["0turn", "1turn"] }, { duration: 60_000 });
+  leaveLayer(layer, sheet);
+  expect([open(), layerLeaving(layer), layer.inert]).toEqual([false, false, false]);
+});
+
+it("is not ended by what moves inside the sheet, nor held by it", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  sheet.innerHTML = "<b>Row</b>";
+  const row = sheet.querySelector("b")!;
+  row.animate({ rotate: ["0turn", "1turn"] }, { duration: 60_000 });
+  slide().finish();
+  leaveLayer(layer, sheet);
+  row.dispatchEvent(new TransitionEvent("transitionend", { bubbles: true }));
+  await frames(2);
+  expect(open()).toBe(true);
+  slide().finish();
+  await expect.poll(open).toBe(false);
+});
+
+it("left while still sliding in, slides away rather than closing there", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  slide().currentTime = 30_000;
+  leaveLayer(layer, sheet);
+  await frames(3);
+  expect(open()).toBe(true);
+  slide().finish();
+  await expect.poll(open).toBe(false);
+});
+
+it("closes when its slide is cut short", async () => {
+  const { layer, sheet, open } = await shown();
+  leaveLayer(layer, sheet);
+  sheet.style.display = "none";
+  await expect.poll(open).toBe(false);
+  expect(layerLeaving(layer)).toBe(false);
+});
+
+it("closed and shown again halfway, is not closed by the slide it cut short", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  slide().finish();
+  await frames(2);
+  leaveLayer(layer, sheet);
+  await frames(2);
+  closeLayer(layer);
+  expect(open()).toBe(false);
+  layer.showPopover();
+  expect([open(), layerLeaving(layer), layer.inert]).toEqual([true, false, false]);
+  leaveLayer(layer, sheet);
+  await frames(3);
+  expect(open()).toBe(true);
+  expect(host.querySelectorAll("[data-leaving]")).toHaveLength(2);
+});

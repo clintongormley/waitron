@@ -130,7 +130,8 @@ describe("fallback bottom sheet", () => {
     host.append(outside);
     await userEvent.click(trigger);
     await userEvent.click(outside, { force: true });
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await expect.poll(() => popup.matches(":popover-open")).toBe(false);
     expect(otherAction).not.toHaveBeenCalled();
     await userEvent.click(trigger);
     expect(getComputedStyle(popup, "::before").backgroundColor).toBe("rgb(9, 10, 11)");
@@ -144,7 +145,8 @@ describe("fallback bottom sheet", () => {
     await userEvent.click(trigger);
     await userEvent.click(choice);
     expect(picked).toHaveBeenCalledOnce();
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await expect.poll(() => popup.matches(":popover-open")).toBe(false);
   });
 });
 

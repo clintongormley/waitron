@@ -5,6 +5,7 @@ import {
   actionSheetPart,
   cleanup,
   elementPixels,
+  endSlide,
   expectShownOnlyAt,
   frames,
   host,
@@ -30,7 +31,7 @@ import "./wt-dialog.js";
 import "./wt-combobox.js";
 import "./wt-form-actions.js";
 import type { WtDialog } from "./wt-dialog.js";
-import { surfaceOutside } from "../modal-layer.js";
+import { openWindows, surfaceOutside } from "../modal-layer.js";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -169,7 +170,7 @@ describe("opening and closing", () => {
       expect(deepActive()).not.toBe(opener);
       el.open = false;
       await el.updateComplete;
-      expect(layer(el).matches(":popover-open")).toBe(false);
+      await expect.poll(() => layer(el).matches(":popover-open")).toBe(false);
       expect(document.activeElement).toBe(opener);
     } finally {
       opener.remove();
@@ -188,7 +189,7 @@ describe("opening and closing", () => {
     el.remove();
     host.append(el);
     await el.updateComplete;
-    expect(layer(el).matches(":popover-open")).toBe(false);
+    await expect.poll(() => layer(el).matches(":popover-open")).toBe(false);
   });
 
   it("keeps focus on a different control when the page closes the sheet", async () => {
@@ -203,7 +204,7 @@ describe("opening and closing", () => {
       next.focus();
       el.open = false;
       await el.updateComplete;
-      expect(layer(el).matches(":popover-open")).toBe(false);
+      await expect.poll(() => layer(el).matches(":popover-open")).toBe(false);
       expect(document.activeElement).toBe(next);
     } finally {
       opener.remove();
@@ -2926,6 +2927,33 @@ describe("the veil over the page", () => {
   });
 });
 
+/** The one fade running on `layer`'s veil. */
+function veilFade(layer: Element): Animation {
+  const runs = layer
+    .getAnimations({ subtree: true })
+    .filter(({ effect }) => (effect as KeyframeEffect).pseudoElement === "::before");
+  expect(runs).toHaveLength(1);
+  return runs[0]!;
+}
+const strength = (layer: Element) => Number(getComputedStyle(layer, "::before").opacity);
+
+/** Puts `layer`'s veil `at` ms into its fade of 9 s, and answers how strong it is. */
+function partWay(layer: Element, at = 3000): number {
+  veilFade(layer).currentTime = at;
+  const held = strength(layer);
+  expect(held).toBeGreaterThan(0.3);
+  expect(held).toBeLessThan(0.7);
+  return held;
+}
+function carriesOn(layer: Element, held: number): void {
+  expect(strength(layer)).toBeCloseTo(held, 1);
+  expect(strength(layer)).toBeGreaterThanOrEqual(held);
+  const { effect } = veilFade(layer);
+  expect((effect as KeyframeEffect).getKeyframes().at(-1)!.opacity).toBe("1");
+  veilFade(layer).finish();
+  expect(strength(layer)).toBe(1);
+}
+
 describe("how a sheet comes in", () => {
   const SLIDE = {
     property: "translate",
@@ -3080,6 +3108,7 @@ describe("how a sheet comes in", () => {
 
       step.open = false;
       await step.updateComplete;
+      await endSlide(layer(step), sheet(step));
       step.open = true;
       await step.updateComplete;
       await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
@@ -3118,37 +3147,12 @@ describe("how a sheet comes in", () => {
       expect(getComputedStyle(menuLayer, "::before").opacity).toBe("1");
 
       menu.hide();
-      await frames(2);
+      await endSlide(menuLayer, surface);
       menu.show();
       await expect.poll(() => transitionsOf(surface)).not.toEqual([]);
       expect(transitionsOf(menuLayer, "::before")).toEqual([FADE]);
     },
   );
-
-  /** The one fade running on `layer`'s veil. */
-  function veilFade(layer: Element): Animation {
-    const runs = layer
-      .getAnimations({ subtree: true })
-      .filter(({ effect }) => (effect as KeyframeEffect).pseudoElement === "::before");
-    expect(runs).toHaveLength(1);
-    return runs[0]!;
-  }
-  const strength = (layer: Element) => Number(getComputedStyle(layer, "::before").opacity);
-
-  /** Puts `layer`'s veil a third of the way through its fade, and answers how strong it is. */
-  function partWay(layer: Element): number {
-    veilFade(layer).currentTime = 3000;
-    const held = strength(layer);
-    expect(held).toBeGreaterThan(0.3);
-    expect(held).toBeLessThan(0.7);
-    return held;
-  }
-  function carriesOn(layer: Element, held: number): void {
-    expect(strength(layer)).toBeCloseTo(held, 1);
-    expect(strength(layer)).toBeGreaterThanOrEqual(held);
-    veilFade(layer).finish();
-    expect(strength(layer)).toBe(1);
-  }
 
   it.each([390, 1280])(
     "taken from a menu still fading in at %i wide, the veil carries on from the strength the menu's had",
@@ -3288,4 +3292,169 @@ it("starts the frost past the line the sheet's column opens with", async () => {
   expect(veil(el).left).toBe("300px");
   expect(veil(el).marginLeft).toBe("1px");
   expect(parseFloat(veil(el).width)).toBe(innerWidth - 301);
+});
+
+describe("how a sheet goes", () => {
+  const SLOW = 'style="--wt-duration-move: 9s; --wt-space-4: 23px"';
+  const out = (property: string, path: string[]) => ({
+    property,
+    path,
+    easing: "ease-in",
+    duration: 9000,
+  });
+  const DOWN = out("translate", ["none", "0px 100%"]);
+  const open = (el: Element) => layer(el).matches(":popover-open");
+  const endMotion = (el: Element) => endSlide(layer(el), sheet(el));
+
+  beforeEach(async () => {
+    await commands.emulateReducedMotion("no-preference");
+    await page.viewport(390, 844);
+  });
+  afterEach(async () => {
+    await commands.emulateReducedMotion(null);
+    await page.viewport(1280, 900);
+  });
+
+  async function shown(attributes = SLOW) {
+    const opener = document.createElement("button");
+    opener.style.cssText = "position: fixed; inset: 0; width: 100%";
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" ${attributes}>${ROWS}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    host.prepend(opener);
+    opener.focus();
+    el.open = true;
+    await el.updateComplete;
+    await endMotion(el);
+    return { el, opener };
+  }
+
+  it("is closed at once for all who ask, while it slides down and the veil fades", async () => {
+    const { el, opener } = await shown();
+    const { top } = sheet(el).getBoundingClientRect();
+    el.open = false;
+    await el.updateComplete;
+    expect(document.activeElement).toBe(opener);
+    expect(openWindows()).not.toContain(el);
+    expect(transitionsOf(sheet(el))).toEqual([DOWN]);
+    expect(transitionsOf(layer(el), "::before")).toEqual([out("opacity", ["1", "0"])]);
+    expect(document.elementFromPoint(100, top + 20)).toBe(opener);
+    expect(surfaceOutside(opener)).toBe(false);
+    await frames(2);
+    expect(open(el)).toBe(true);
+    await endMotion(el);
+    expect(open(el)).toBe(false);
+    expect(layer(el).inert).toBe(false);
+  });
+
+  it("opened again halfway, ends fully open in front of what was opened since", async () => {
+    const { el } = await shown();
+    el.open = false;
+    await el.updateComplete;
+    const over = document.createElement("div");
+    over.popover = "manual";
+    over.style.cssText = "position: fixed; inset: 0; width: 100%; height: 100%";
+    host.append(over);
+    over.showPopover();
+    el.open = true;
+    await el.updateComplete;
+    await endMotion(el);
+    expect(open(el)).toBe(true);
+    const { top, bottom } = sheet(el).getBoundingClientRect();
+    expect(bottom).toBe(844);
+    expect(el.contains(document.elementFromPoint(100, top + 100))).toBe(true);
+    expect(el.contains(deepActive())).toBe(true);
+  });
+
+  it("goes at once under reduced motion", async () => {
+    await commands.emulateReducedMotion("reduce");
+    const { el, opener } = await shown();
+    el.open = false;
+    await el.updateComplete;
+    expect(open(el)).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("a wide panel with its anchor not drawn goes back down a little, fading", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await openAnchoredSheet("visibility: hidden", SLOW);
+    await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
+    await endMotion(el);
+    el.open = false;
+    await el.updateComplete;
+    const moves = transitionsOf(sheet(el));
+    expect(moves).toHaveLength(2);
+    expect(moves).toContainEqual(out("translate", ["none", "0px 23px"]));
+    expect(moves).toContainEqual(out("opacity", ["1", "0"]));
+  });
+
+  async function menuAndStep() {
+    const menu = (await mount(
+      '<wt-row-actions label="Dish" bottom-sheet style="position: fixed; top: 600px; left: 20px; --wt-duration-move: 9s"><button>Cancel</button></wt-row-actions>',
+    )) as WtRowActions;
+    const step = document.createElement("wt-step-sheet") as WtStepSheet;
+    step.setAttribute("style", "--wt-duration-move: 9s");
+    step.anchor = menu;
+    step.innerHTML = ROWS;
+    host.append(step);
+    await step.updateComplete;
+    return { menu, step, menuLayer: menu.shadowRoot!.querySelector<HTMLElement>("[popover]")! };
+  }
+
+  it.each([390, 1280])(
+    "opened while its anchor's menu is sliding away at %i wide, takes the menu's place and the veil comes back from the strength it had",
+    async (width) => {
+      await page.viewport(width, 900);
+      const { menu, step, menuLayer } = await menuAndStep();
+      menu.show();
+      await frames(3);
+      await endSlide(menuLayer, actionSheetPart(menuLayer));
+      menu.hide();
+      await frames(2);
+      expect(menuLayer.matches(":popover-open")).toBe(true);
+      const held = partWay(menuLayer, 5400);
+      step.open = true;
+      await step.updateComplete;
+      expect(veiled(veil(step))).toBe(true);
+      await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
+      expect(menuLayer.matches(":popover-open")).toBe(false);
+      carriesOn(layer(step), held);
+      expect(sheet(step).getAnimations()).toEqual([]);
+      expect(getComputedStyle(sheet(step)).translate).toBe("none");
+    },
+  );
+
+  it.each([
+    ["before", 390],
+    ["after", 390],
+    ["before", 1280],
+    ["after", 1280],
+  ])(
+    "Back, the step closed %s its menu shows again at %i wide: the menu takes its place and the step goes at once",
+    async (when, width) => {
+      await page.viewport(width, 900);
+      const { menu, step, menuLayer } = await menuAndStep();
+      step.open = true;
+      await step.updateComplete;
+      await frames(3);
+      await endMotion(step);
+      const close = async () => {
+        step.open = false;
+        await step.updateComplete;
+      };
+      let held = 1;
+      if (when === "before") {
+        await close();
+        held = partWay(layer(step), 5400);
+      }
+      menu.show();
+      if (when === "after") await close();
+      expect(open(step)).toBe(false);
+      const surface = actionSheetPart(menu.shadowRoot!, "sheet");
+      await expect.poll(() => getComputedStyle(surface).opacity).toBe("1");
+      expect(surface.getAnimations()).toEqual([]);
+      if (when === "before") carriesOn(menuLayer, held);
+      else expect(strength(menuLayer)).toBe(1);
+    },
+  );
 });

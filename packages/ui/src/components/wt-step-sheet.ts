@@ -7,11 +7,13 @@ import "./wt-icon.js";
 import "./wt-icon-button.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
+import { closeLayer, endLeaving, layerLeaving, leaveLayer } from "../leaving-layer.js";
 import { surfaceShown, windowToggled } from "../modal-layer.js";
 import { contentEnd, measuredWith, scrollersOf } from "./step-sheet-measure.js";
 import {
   drawnBox,
   forgetMenuPanel,
+  menuLayerOf,
   type MenuPanelPlace,
   menuPanelBeside,
   menuPanelWide,
@@ -482,12 +484,13 @@ export class WtStepSheet extends LitElement {
       return;
     }
     if (!actions) {
+      endLeaving(this.layer);
       if (this.layer.matches(":popover-open")) return;
       const active = deepActiveElement();
       this.#opener = active instanceof HTMLElement ? active : null;
-      this.#menu =
-        this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
-      this.layer.toggleAttribute("data-over-menu", this.#menu !== null);
+      this.#menu = menuLayerOf(this.anchor);
+      const veiled = this.#menu !== null && !layerLeaving(this.#menu);
+      this.layer.toggleAttribute("data-over-menu", veiled);
       if (this.anchor) stepsFrom.set(this.anchor, this);
       this.layer.showPopover();
       this.#setInPlace(this.#menu);
@@ -498,12 +501,13 @@ export class WtStepSheet extends LitElement {
     const anchor = actions?.host ?? this.anchor;
     this.#carried =
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
-    // Back to a menu whose step is still open.
+    // Back to a menu whose step is still open, or sliding away.
     const step = actions && stepsFrom.get(actions.host);
+    const left = step && (layerLeaving(step.layer) || step.#isShown()) ? step.layer : null;
     const under = (this.#under = actions && openSheetAround(actions.host));
     if (under) this.#openLayer.toggleAttribute("data-over-menu", true);
-    const replaced = step !== undefined && step.#isShown() ? step : under;
-    if (actions) this.#setInPlace(replaced ? replaced.#openLayer : null);
+    if (actions) this.#setInPlace(left ?? under?.#openLayer ?? null);
+    endLeaving(left);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {
@@ -555,7 +559,7 @@ export class WtStepSheet extends LitElement {
 
   /** Closes the anchor's menu in the frame this step is first seen, so no frame shows neither. */
   #takeOver(): void {
-    if (this.#menu?.matches(":popover-open") && this.#isShown()) this.#menu.hidePopover();
+    if (this.#menu && this.#isShown()) closeLayer(this.#menu);
     this.#menu = null;
     if (!this.#under) this.#openLayer.removeAttribute("data-over-menu");
     for (const mark of ["data-covered", "data-in-place"]) this.#under?.toggleAttribute(mark, true);
@@ -753,14 +757,19 @@ export class WtStepSheet extends LitElement {
     this.removeAttribute("data-centered");
     this.#setInPlace(null);
     this.#menu = null;
-    this.#under?.removeAttribute("data-covered");
+    const under = this.#under;
+    under?.removeAttribute("data-covered");
     this.#under = undefined;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
     this.#forgetPlace();
     this.#giveRoomBack();
     const focusInside = this.#holdsFocus();
-    if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
+    if (this.#openLayer) leaveLayer(this.#openLayer, this.sheet);
+    if (under?.open) closeLayer(this.#openLayer);
+    // Back: the menu this step came from is already drawn in its place.
+    const menu = menuLayerOf(this.anchor);
+    if (this.layer && menu && !layerLeaving(menu)) closeLayer(this.layer);
     windowToggled(this, false);
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
     this.#opener = null;

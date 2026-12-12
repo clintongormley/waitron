@@ -77,6 +77,10 @@ export const sheetLayerStyles = css`
   &[data-over-menu]::before {
     visibility: hidden;
   }
+  &[data-leaving]::before {
+    opacity: 0;
+    transition-timing-function: ease-in;
+  }
 `;
 
 export const sheetLayerOpenStyles = css`
@@ -210,7 +214,8 @@ export const sheetSlideStyles = css`
 /** Whole rules for `wt-step-sheet`. A bottom sheet slides up as soon as it is drawn; a wide panel
  * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
  * takes an open one's place (`data-in-place`) does not move, nor does a menu's sheet that stays open
- * under one of its rows' own (`data-covered`). */
+ * under one of its rows' own (`data-covered`). Closed, each goes back the way it came
+ * (`data-leaving`, set by `leaveLayer`). */
 export const stepSheetRules = css`
   /* Not visibility, which the sheet over it, in one of its rows, would inherit. */
   :host([data-covered]) .sheet {
@@ -247,9 +252,17 @@ export const stepSheetRules = css`
       @starting-style {
         translate: 0 100%;
       }
+      &[data-leaving] {
+        translate: 0 100%;
+        transition-timing-function: ease-in;
+      }
     }
     :host([dock-to-bar]) .sheet {
       transition-property: translate;
+    }
+    :host([data-sheet-panel]:not([dock-to-bar], [modal])) .sheet[data-leaving] {
+      translate: var(--sheet-from, 0 var(--wt-space-4));
+      opacity: 0;
     }
     :host([data-in-place]) .sheet {
       transition: none;

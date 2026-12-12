@@ -10,6 +10,7 @@ import { WtDataTable } from "./wt-data-table.js";
 import {
   actionSheetPart,
   cleanup,
+  endSlide,
   expectShownOnlyAt,
   frames,
   host,
@@ -21,6 +22,7 @@ import {
 } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
+import { openWindows, surfaceOutside } from "../modal-layer.js";
 import {
   actionChoiceStyles,
   menuSheetSectionHeadingStyles,
@@ -1000,7 +1002,7 @@ test("the visible bar stays active and its sheet trigger closes on the second ta
 
   expect(popup.matches(":popover-open")).toBe(true);
   await userEvent.click(trigger);
-  expect(popup.matches(":popover-open")).toBe(false);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await userEvent.click(trigger);
   expect(popup.matches(":popover-open")).toBe(true);
   await userEvent.click(map);
@@ -1024,7 +1026,7 @@ test("a sheet can start focus on its dialog and tab into the first action", asyn
 test.each(["forward", "backward", "Escape"])(
   "the menu sheet dismisses from the keyboard (%s)",
   async (direction) => {
-    const { el, trigger, popup } = await menuSheet(
+    const { el, trigger } = await menuSheet(
       '<wt-menu-row action disabled label="Unavailable"></wt-menu-row><wt-menu-row action label="Edit"></wt-menu-row><div><button>Move</button></div>',
     );
     const edit = page.getByRole("button", { name: "Edit" });
@@ -1036,7 +1038,7 @@ test.each(["forward", "backward", "Escape"])(
     } else {
       await userEvent.keyboard(direction === "Escape" ? "{Escape}" : "{Shift>}{Tab}{/Shift}");
     }
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(el.shadowRoot!.activeElement).toBe(trigger);
   },
 );
@@ -1044,15 +1046,13 @@ test.each(["forward", "backward", "Escape"])(
 test.each(["pointer", "keyboard"])(
   "a %s action crosses the row's shadow root once and closes the sheet",
   async (input) => {
-    const { el, trigger, popup } = await menuSheet(
-      '<wt-menu-row action label="Print"></wt-menu-row>',
-    );
+    const { el, trigger } = await menuSheet('<wt-menu-row action label="Print"></wt-menu-row>');
     const picked = vi.fn();
     el.querySelector("wt-menu-row")!.addEventListener("click", picked);
     if (input === "pointer") await page.getByRole("button", { name: "Print" }).click();
     else await userEvent.keyboard("{Enter}");
     expect(picked).toHaveBeenCalledTimes(1);
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(el.shadowRoot!.activeElement).toBe(trigger);
   },
 );
@@ -1060,7 +1060,7 @@ test.each(["pointer", "keyboard"])(
 test("a plain row's slotted control precedes its help button in the sheet's Tab order", async () => {
   setHelpMode(true);
   try {
-    const { el, popup } = await menuSheet(
+    const { el, trigger } = await menuSheet(
       '<wt-menu-row label="Notifications" help="Send a reminder." help-label="Help: Notifications"><input type="checkbox" aria-label="Notifications"></wt-menu-row>',
     );
     expect(document.activeElement).toBe(el.querySelector("input"));
@@ -1069,7 +1069,7 @@ test("a plain row's slotted control precedes its help button in the sheet's Tab 
       page.getByRole("button", { name: "Help: Notifications" }).element().matches(":focus"),
     ).toBe(true);
     await userEvent.tab();
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   } finally {
     setHelpMode(false);
   }
@@ -1122,7 +1122,7 @@ describe("a row choice that takes no tap", () => {
 });
 
 test("a native bill choice uses the shared row layout and keeps checked focus and activation", async () => {
-  const { el, popup } = await menuSheet(`<style>${actionChoiceStyles.cssText}</style>
+  const { el, trigger } = await menuSheet(`<style>${actionChoiceStyles.cssText}</style>
     <div role="menu" aria-label="Bills">
       <button type="button" data-row-choice role="menuitemradio" aria-checked="false">
         <wt-menu-row label="Bill 1" value="2" chevron divider></wt-menu-row>
@@ -1150,7 +1150,7 @@ test("a native bill choice uses the shared row layout and keeps checked focus an
   first!.addEventListener("click", selected);
   await userEvent.keyboard("{Enter}");
   expect(selected).toHaveBeenCalledOnce();
-  expect(popup.matches(":popover-open")).toBe(false);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("an anchored menu clips through the middle of an opt-in action row", async () => {
@@ -1892,7 +1892,7 @@ describe("opens-below", () => {
     expect(popup.matches(":popover-open")).toBe(true);
     el.querySelector("button")!.focus();
     await userEvent.click(outside, { force: true });
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(otherAction).not.toHaveBeenCalled();
     expect(el.shadowRoot!.activeElement).toBe(trigger);
   });
@@ -3323,6 +3323,7 @@ describe("how a menu sheet comes in", () => {
     const { el, popup } = await menuSheet("<button>Edit</button>", SLOW);
     await frames(2);
     (el as WtRowActions).hide();
+    await endSlide(popup, actionSheetPart(popup));
     await page.viewport(390, 844);
     (el as WtRowActions).show();
     expect(transitionsOf(actionSheetPart(popup))).toEqual([SLIDE]);
@@ -3413,5 +3414,158 @@ describe("how a menu sheet comes in", () => {
     expect(popup.getAnimations({ subtree: true })).toEqual([]);
     expect(actionSheetPart(popup).getBoundingClientRect().bottom).toBe(844);
     expect(getComputedStyle(popup, "::before").opacity).toBe("1");
+  });
+});
+
+describe("how a menu sheet goes", () => {
+  const SLOW =
+    'style="position: fixed; right: 20px; top: 20px; --wt-duration-move: 9s; --wt-space-4: 23px; --wt-menu-sheet-bottom-offset: 80px"';
+  const ROWS = '<button id="first">Edit</button><button>Copy</button>';
+  const out = (property: string, path: string[]) => ({
+    property,
+    path,
+    easing: "ease-in",
+    duration: 9000,
+  });
+
+  beforeEach(async () => {
+    await commands.emulateReducedMotion("no-preference");
+    await page.viewport(390, 844);
+  });
+  afterEach(async () => {
+    await commands.emulateReducedMotion(null);
+    await page.viewport(1280, 900);
+  });
+
+  async function shown(attributes = "") {
+    const behind = document.createElement("button");
+    behind.style.cssText = "position: fixed; inset: 64px 0 0; width: 100%";
+    const menu = await menuSheet(ROWS, `${SLOW} ${attributes}`);
+    host.prepend(behind);
+    await frames(3);
+    await endSlide(menu.popup, actionSheetPart(menu.popup));
+    const el = menu.el as WtRowActions;
+    const toggles: boolean[] = [];
+    el.addEventListener("wt-row-actions-toggle", (event) =>
+      toggles.push((event as CustomEvent<{ open: boolean }>).detail.open),
+    );
+    return { ...menu, el, behind, toggles, sheet: actionSheetPart(menu.popup) };
+  }
+
+  it("is closed at once for all who ask, while the sheet slides down behind the bar and takes no tap", async () => {
+    const { el, popup, trigger, behind, toggles, sheet } = await shown();
+    const box = sheet.getBoundingClientRect();
+    el.hide();
+    expect(toggles).toEqual([false]);
+    expect(openWindows()).not.toContain(el);
+    expect(el.shadowRoot!.activeElement).toBe(trigger);
+    await el.updateComplete;
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(transitionsOf(sheet)).toEqual([out("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(popup, "::before")).toEqual([out("opacity", ["1", "0"])]);
+    expect(sheet.getBoundingClientRect().height).toBe(box.height);
+    expect(popup.getBoundingClientRect().bottom, "the bar's top edge").toBe(764);
+    expect(getComputedStyle(popup).overflow).toBe("clip");
+    expect(document.elementFromPoint(100, box.top + 20)).toBe(behind);
+    expect(surfaceOutside(behind)).toBe(false);
+    await frames(2);
+    expect(popup.matches(":popover-open")).toBe(true);
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(toggles).toEqual([false]);
+  });
+
+  it.each([
+    [
+      "a row",
+      (menu: Awaited<ReturnType<typeof shown>>) => menu.el.querySelector("button")!.click(),
+    ],
+    ["its button", (menu: Awaited<ReturnType<typeof shown>>) => menu.trigger.click()],
+    ["a tap outside it", (menu: Awaited<ReturnType<typeof shown>>) => menu.popup.click()],
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["Tab past its last row", () => userEvent.keyboard("{Shift>}{Tab}{/Shift}")],
+  ])("slides away when closed by %s, focus back on its button", async (_, close) => {
+    const menu = await shown();
+    await close(menu);
+    expect(transitionsOf(menu.sheet)).toEqual([out("translate", ["none", "0px 100%"])]);
+    expect(menu.el.shadowRoot!.activeElement).toBe(menu.trigger);
+    await frames(2);
+    expect(menu.toggles).toEqual([false]);
+  });
+
+  it("pressed again halfway, opens again in front of what was opened since", async () => {
+    const { el, popup, trigger, toggles, sheet } = await shown();
+    el.hide();
+    const over = document.createElement("div");
+    over.popover = "manual";
+    over.style.cssText = "position: fixed; inset: 0; width: 100%; height: 100%";
+    host.append(over);
+    over.showPopover();
+    trigger.click();
+    await el.updateComplete;
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    await frames(3);
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(true);
+    expect(toggles).toEqual([false, true]);
+    const { bottom, top } = sheet.getBoundingClientRect();
+    expect(bottom).toBe(764);
+    expect(document.activeElement).toBe(el.querySelector("button"));
+    expect(document.elementFromPoint(100, top + 30)).toBe(el.querySelector("button"));
+  });
+
+  it("is neither opened again nor moved by Escape, a new window size or a scroll", async () => {
+    const { el, sheet, popup, trigger } = await shown();
+    el.hide();
+    const { style } = sheet;
+    const placed = style.cssText;
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    document.dispatchEvent(new Event("scroll"));
+    el.reposition();
+    await page.viewport(1280, 900);
+    await frames(3);
+    expect(style.cssText).toBe(placed);
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+    await el.updateComplete;
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(false);
+  });
+
+  it.each([
+    ["beside its button, back towards it, fading", "", ["none", "0px -23px"], true],
+    ["joined to the bar, down behind it", "dock-to-bar", ["none", "0px 100%"], false],
+  ])("a wide panel %s", async (_, attributes, path, fades) => {
+    await page.viewport(1280, 900);
+    const { el, sheet } = await shown(attributes);
+    el.hide();
+    const moves = transitionsOf(sheet);
+    expect(moves).toContainEqual(out("translate", path));
+    expect(moves.filter(({ property }) => property !== "translate")).toEqual(
+      fades ? [out("opacity", ["1", "0"])] : [],
+    );
+  });
+
+  it("goes at once under reduced motion", async () => {
+    await commands.emulateReducedMotion("reduce");
+    const { el, popup, trigger, toggles } = await shown();
+    el.hide();
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(popup.inert).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBe(trigger);
+    await frames(2);
+    expect(toggles).toEqual([false]);
+  });
+
+  it("goes at once, leaving nothing behind, when its row leaves the page halfway", async () => {
+    const { el, popup } = await shown();
+    el.hide();
+    el.remove();
+    await frames(2);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(popup.inert).toBe(false);
+    host.append(el);
+    el.show();
+    expect(popup.matches(":popover-open")).toBe(true);
   });
 });
