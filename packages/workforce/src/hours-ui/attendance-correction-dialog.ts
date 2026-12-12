@@ -301,11 +301,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       spans.push({ start, end, inIndex, outIndex });
       const breaks: { start: number; end?: number; from: number; until: number }[] = [];
       for (const index of indices) {
-        const { kind, added } = rows[index]!;
+        const { kind, added, optional } = rows[index]!;
         if ((kind !== "break_start" && kind !== "break_end") || !counted.includes(rows[index]!))
           continue;
         const at = instants[index]!;
-        const touchesShiftEnd = added && (at === start || at === end);
+        const touchesShiftEnd = (added || optional) && (at === start || at === end);
         if (at < start || at > end || touchesShiftEnd)
           errors[index]!.time = this.#t("hours.break_outside_shift");
         else if (
@@ -314,9 +314,10 @@ export class AttendanceCorrectionDialog extends LitElement {
           at <= instants[index - 1]!
         )
           errors[index]!.time = this.#t("hours.break_time_order");
+        const next = rows[index + 1];
         if (kind === "break_start")
           breaks.push(
-            rows[index + 1]?.kind === "break_end"
+            next?.kind === "break_end" && !isSkipped(next)
               ? { start: index, end: index + 1, from: at, until: instants[index + 1]! }
               : { start: index, from: at, until: end },
           );

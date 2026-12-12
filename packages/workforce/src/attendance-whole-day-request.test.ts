@@ -213,6 +213,24 @@ it("a whole-day request of only a break before the recorded one answers an autom
   ]);
 });
 
+it("a whole-day request of only the end of a break Waitron's clock-out ended answers its question and shortens the break when approved", async () => {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
+  await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));
+  const openEntryId = (await f.entries())[0]!.id;
+  const automaticEntryId = await f.run((tx) =>
+    f.backend.recordAutomaticClose(tx, { ...f.event("2026-01-05T17:00:00Z"), openEntryId }),
+  );
+  const questionId = await question("automatic-out", { openEntryId, automaticEntryId });
+  const worked = { startedAt: at("09:00"), endedAt: at("17:00") };
+  expect(await sessions()).toEqual([{ ...worked, breakMinutes: 300 }]);
+  const { commandId } = await send(wholeDay([missing("break_end", "12:30")], questionId));
+  expect(await queue()).toEqual([{ id: commandId, status: "waiting-manager", changes: 1 }]);
+  expect(await pendingQuestions()).toEqual([]);
+  await send({ action: "approve", itemId: commandId }, f.manager);
+  expect(await pendingQuestions()).toEqual([]);
+  expect(await sessions()).toEqual([{ ...worked, breakMinutes: 30 }]);
+});
+
 it("a missing-times question is answered by a whole-day request that fills its missing clock-out and adds a break, and a refusal reopens it", async () => {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
   const openEntryId = (await f.entries())[0]!.id;

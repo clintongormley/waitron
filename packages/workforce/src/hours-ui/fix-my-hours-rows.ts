@@ -25,7 +25,8 @@ const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
 
 /** Every time of the worker's day in time order, leaving out a shift clocked in on an earlier day;
  * a shift with no clock-out gets an empty one, which only the question's missing kinds make
- * required. A day with no times offers a shift. */
+ * required, and a break with no end before its clock-out gets an empty optional one. A day with no
+ * times offers a shift. */
 export function fixMyHoursRows(
   day: AttendanceDayView,
   missingKinds: readonly ClockKind[],
@@ -44,7 +45,10 @@ export function fixMyHoursRows(
       close();
       if (rows.length) shift++;
       open = true;
-    } else if (kind === "out") open = false;
+    } else if (kind === "out") {
+      if (rows.at(-1)!.kind === "break_start") rows.push(empty("break_end", shift, true));
+      open = false;
+    }
     rows.push({ ...timeDraft(change), kind, shift });
   }
   close();
