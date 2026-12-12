@@ -56,9 +56,9 @@ export function hasAlertMessage(code: string): boolean {
 
 const DECIMAL = /^-?\d+(?:\.\d+)?$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MINUTE_LOCALES = { en: "en-GB", es: "es-ES" };
-const DAY_LOCALES = {
-  ...MINUTE_LOCALES,
+const DATE_LOCALES = {
+  en: "en-GB",
+  es: "es-ES",
   "ca-ES": "ca-ES",
   "ca-ES-valencia": "ca-ES-valencia",
 };
@@ -71,7 +71,7 @@ function formatDay(value: unknown, l: string): string {
   if (!m) return "—";
   const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   if (at.toISOString().slice(0, 10) !== value) return "—";
-  return formatAbsoluteDate(value, pickLocale(DAY_LOCALES, l));
+  return formatAbsoluteDate(value, pickLocale(DATE_LOCALES, l));
 }
 
 function formatMinute(value: unknown, l: string): string {
@@ -79,7 +79,7 @@ function formatMinute(value: unknown, l: string): string {
   const at = new Date(value);
   if (Number.isNaN(at.getTime()) || at.toISOString() !== value) return "—";
   // This text also goes straight into toast messages, where a date and time must wrap together.
-  return formatRecentMinute(at, pickLocale(MINUTE_LOCALES, l)).replaceAll(" ", "\u00a0");
+  return formatRecentMinute(at, pickLocale(DATE_LOCALES, l)).replaceAll(" ", "\u00a0");
 }
 
 function formatParam(value: unknown): string {

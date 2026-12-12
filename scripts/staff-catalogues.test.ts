@@ -1023,6 +1023,10 @@ const topics: {
     ...dashboardAlertTopic(/^(backup|start|storage|restore)\./),
   },
   {
+    name: "Catalan and Valencian Dashboard clock alerts",
+    ...dashboardAlertTopic(/^clock\./),
+  },
+  {
     name: "Catalan and Valencian Dashboard kitchen alerts",
     ...dashboardAlertTopic(/^(station|kitchen_screen|route)\./),
   },
