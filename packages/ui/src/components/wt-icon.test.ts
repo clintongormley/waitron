@@ -115,6 +115,18 @@ it("draws the home icon: walls and roof inked, the door left open", async () => 
 
 it.each([
   [
+    "menu-guests",
+    "two people with outlined heads",
+    [
+      [6, 3.2],
+      [11.33, 4.2],
+    ],
+    [
+      [6, 5.33],
+      [11.33, 6],
+    ],
+  ],
+  [
     "close",
     "a cross: its middle and corners inked, the middle of each side empty",
     [
