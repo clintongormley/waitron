@@ -94,6 +94,17 @@ const openSheet = async (el: TillApp) => {
   await expect.poll(() => sheetOpen(el)).toBe(true);
 };
 
+it("Print again's sheet draws Print 52 px tall with a 16 px label", async () => {
+  const { el } = await foundReceipt();
+  await openSheet(el);
+  const print = ticket(el)!
+    .shadowRoot!.querySelector("[data-print-again]")!
+    .shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(print).fontSize).toBe("16px");
+  // Layout height, as the sheet may still be sliding in.
+  expect(print.offsetHeight).toBe(52);
+});
+
 it("browser Back with Print again's sheet open closes only the sheet, and Back again leaves for Find a bill", async () => {
   const { el, findPath, receiptPath } = await foundReceipt();
   expect(receiptPath).not.toBe(findPath);

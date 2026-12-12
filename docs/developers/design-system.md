@@ -825,8 +825,8 @@ What each element sends, and what its code does not show at a glance:
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `form-width` sets
   that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
-  Set `description-subtitle` when the description only names what the window is about, such as a day
-  or a board: it is then muted and sits closer to the heading than to the content. `wt-modal` adds
+  Set `description-subtitle` when the description is only a day or a board's name: it is then muted
+  and sits closer to the heading than to the content. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
   a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give
@@ -844,10 +844,11 @@ What each element sends, and what its code does not show at a glance:
 - `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`;
   `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
-  ancestor sets `--wt-form-actions-in-place: true`. An ancestor sizes the row's buttons, other than a
-  `variant="link"` one, with `--wt-form-actions-button-height` and
-  `--wt-form-actions-button-font-size`. The till app sets them to 52 px and 16 px; left unset, the
-  buttons keep their usual size. `wt-form-error` — `{ message }`. An app calls
+  ancestor sets `--wt-form-actions-in-place: true`. An ancestor sizes the `wt-button`s placed
+  directly in the row's slots, links (`variant="link"`) apart, with
+  `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size`. The till app sets them
+  to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
+  those buttons still wins. `wt-form-error` — `{ message }`. An app calls
   `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
   `wt-dialog` can keep its footer's red line; see `wt-dialog`): the drawing gets
   the message and is shown in a holder floating 8 px above the row's top or the footer's line,

@@ -217,6 +217,11 @@ export class WtDialog extends LitElement {
         font-size: var(--wt-font-size-md);
       }
 
+      /* The header's own padding is below it. */
+      :host([description-subtitle]) .header > .description {
+        margin-bottom: calc(-1 * var(--wt-space-1));
+      }
+
       .footer {
         position: relative;
         min-height: 0;
@@ -339,8 +344,7 @@ export class WtDialog extends LitElement {
   @property() heading = "";
   @property({ type: Boolean, attribute: "fixed-heading", reflect: true }) fixedHeading = false;
   @property() description = "";
-  /** The description names what the window is about, such as a day or a board, rather than saying
-   * something about it. */
+  /** The description is only a day or a board's name. */
   @property({ type: Boolean, attribute: "description-subtitle", reflect: true })
   descriptionSubtitle = false;
 
