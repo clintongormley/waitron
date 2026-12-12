@@ -1781,6 +1781,18 @@ describe("the Edit dialog", () => {
     expect(dialog.getBoundingClientRect().width).toBeCloseTo(672, 0);
   });
 
+  it("keeps the Spanish profile-switch hint within the field width", async () => {
+    const viewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
+    const el = await openEdit(editApi());
+    const profileField = field(el, "edit-profile").shadowRoot!.querySelector('[part="field"]')!;
+    const hint = q(el, "#approved-profiles-hint")!;
+    expect(hint.getBoundingClientRect().right).toBeLessThanOrEqual(
+      profileField.getBoundingClientRect().right,
+    );
+  });
+
   it("pre-fills every field of a till from the device", async () => {
     const api = editApi();
     const el = await openEdit(api);
@@ -4465,6 +4477,20 @@ describe("add a device", () => {
     q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
     await expect.poll(() => q(el, "[data-test=pair-modal] > wt-help-tooltip")).toBeNull();
   });
+
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "uses Help to explain when to deny a pairing request in %s",
+    async (locale) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      setLocale(locale);
+      const el = await openAdd(stubApi());
+      await openPair(el);
+      const deny = text(el, "[data-test=pair-deny]")!;
+      expect(deny).toBeTruthy();
+      expect(text(el, "[data-test=pair-modal] > wt-help-tooltip[slot=help]")).toContain(deny);
+    },
+  );
 
   it("shows a steady notice while the Add window holds pairing open", async () => {
     const el = await openAdd(stubApi());

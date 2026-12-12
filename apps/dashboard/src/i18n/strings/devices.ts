@@ -39,7 +39,8 @@ export const catalanDevices = {
   "devices.add_title": "Afegeix un dispositiu",
   "devices.add_help":
     "El dispositiu apareix a les sol·licituds d’aparellament quan envies la sol·licitud des de la seva pantalla.",
-  "devices.number_help": "Busca el número a la pantalla del dispositiu que demana aparellar-se.",
+  "devices.number_help":
+    "Si no coincideix cap número, prem Denega. Pot ser que no sigui el teu dispositiu.",
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obre {address} al seu navegador i demana l’aparellament.",
   "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",
@@ -325,6 +326,8 @@ export const valencianDevices = {
   "devices.add_title": "Afig un dispositiu",
   "devices.add_help":
     "El dispositiu apareix a les sol·licituds d’aparellament quan envies la sol·licitud des de la seua pantalla.",
+  "devices.number_help":
+    "Si no coincidix cap número, prem Denega. Pot ser que no siga el teu dispositiu.",
   "devices.join_match_confirmed": "El número {number} coincidix.",
   "devices.join_profile_question": "Per a què s’usarà?",
   "devices.window_open":

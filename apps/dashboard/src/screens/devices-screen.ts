@@ -376,7 +376,8 @@ export class DevicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
-      .edit-section > .hint {
+      .edit-section > .hint,
+      .approved-profiles > .hint {
         max-inline-size: var(--wt-form-max-width);
       }
       .approved-profiles {

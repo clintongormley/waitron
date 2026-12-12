@@ -2343,7 +2343,7 @@ export const en = {
   "devices.add_title": "Add a device",
   "devices.add_help":
     "A device appears under Asking to pair once you send the request from its own screen.",
-  "devices.number_help": "Look for the number on the screen of the device asking to pair.",
+  "devices.number_help": "If none of these numbers match, choose Deny. It may not be your device.",
   "devices.add_hint":
     "Scan this with the device's camera, or open {address} in its browser, then press Ask to pair.",
   "devices.qr_alt": "QR code with the address to pair a device",
@@ -7750,7 +7750,7 @@ export const es: Record<StringKey, string> = {
   "devices.add_help":
     "El dispositivo aparece en Solicitudes de emparejamiento cuando envías la solicitud desde su propia pantalla.",
   "devices.number_help":
-    "Busca el número en la pantalla del dispositivo que solicita el emparejamiento.",
+    "Si no coincide ningún número, pulsa Rechazar. Puede que no sea tu dispositivo.",
   "devices.add_hint":
     "Escanéalo con la cámara del dispositivo, o abre {address} en su navegador y pulsa «Solicitar emparejamiento».",
   "devices.qr_alt": "Código QR con la dirección para emparejar un dispositivo",
