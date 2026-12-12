@@ -709,8 +709,28 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "ha fet un salt"],
-  ["ca-ES-valencia", "ha fet un bot"],
+  ["box_status.restart.what", "fins que torne a estar en marxa"],
+  ["box_status.checks_unavailable", "no mostre tots els problemes"],
+  ["box_status.clock.compared_behind", "s retardat"],
+] as const)("keeps Valencian Box status wording for %s", (key, words) => {
+  expect(t(key, "ca-ES-valencia")).toContain(words);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "uses the clock alert's terms on Box status in %s",
+  (locale) => {
+    const producer = t("box_status.clock.waiting_identity_change", locale);
+    expect(producer).toContain("productor del programari");
+    expect(producer).toContain("Fins aleshores no s’accepten cobraments");
+    expect(t("box_status.clock.admin.set.refused.stopped", locale)).toContain(
+      "28 d’octubre de 2024",
+    );
+  },
+);
+
+it.each([
+  ["ca-ES", "ha canviat de cop"],
+  ["ca-ES-valencia", "ha canviat de colp"],
 ])("gives each waiting reason its own explanation in %s", (locale, jump) => {
   const start = t("box_status.clock.waiting", locale);
   expect(start).toContain("({agreed} de 2 fins ara)");

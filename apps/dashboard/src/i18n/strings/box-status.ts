@@ -86,11 +86,11 @@ export const catalanBoxStatus = {
   "box_status.clock.waiting":
     "El servidor espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_jumped":
-    "L’hora del servidor ha fet un salt i el servidor no pot comprovar-la per internet. Espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
+    "L’hora del servidor ha canviat de cop i el servidor no pot comprovar-la per internet. Espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_future_date":
     "Hisenda ha rebutjat una venda amb data futura. No s’accepten cobraments fins que es comprovi l’hora. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_identity_change":
-    "El nou productor del programa necessita una instal·lació fiscal nova, que s’obrirà quan es confirmi l’hora del servidor. Fins llavors no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
+    "El nou productor del programari necessita una instal·lació fiscal nova, que s’obrirà quan es confirmi l’hora del servidor. Fins aleshores no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_host_silent":
     "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Per això, el servidor espera així cada cop que s’engega.",
   "box_status.clock.waiting_host_silent_jumped":
@@ -133,7 +133,7 @@ export const catalanBoxStatus = {
   "box_status.clock.admin.set.refused.not_stopped":
     "Ja no cal posar en hora el rellotge del servidor.",
   "box_status.clock.admin.set.refused.stopped":
-    "El rellotge del servidor marca una data anterior al 28 d’octubre del 2024 i no es pot deixar així.",
+    "El rellotge del servidor marca una data anterior al 28 d’octubre de 2024 i no es pot deixar així.",
   "box_status.clock.admin.set.failed.refused": "El servidor no ha pogut posar el rellotge en hora.",
   "box_status.clock.admin.set.failed.unverified":
     "El servidor ha ajustat el rellotge, però no ha pogut confirmar que coincideixi amb l’hora del teu dispositiu.",
@@ -204,14 +204,16 @@ export const valencianBoxStatus = {
   "box_status.retry_awaiting_certificate":
     "No es pot enviar res fins que s’instal·le el certificat d’Hisenda.",
   "box_status.bucket.starting": "Arrancant",
+  "box_status.clock.compared_behind":
+    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s retardat",
   "box_status.clock.waiting":
     "El servidor espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_jumped":
-    "L’hora del servidor ha fet un bot i el servidor no pot comprovar-la per internet. Espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
+    "L’hora del servidor ha canviat de colp i el servidor no pot comprovar-la per internet. Espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_future_date":
     "Hisenda ha rebutjat una venda amb data futura. No s’accepten cobraments fins que es comprove l’hora. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_identity_change":
-    "El nou productor del programa necessita una instal·lació fiscal nova, que s’obrirà quan es confirme l’hora del servidor. Fins llavors no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
+    "El nou productor del programari necessita una instal·lació fiscal nova, que s’obrirà quan es confirme l’hora del servidor. Fins aleshores no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
   "box_status.clock.waiting_host_silent":
     "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Per això, el servidor espera així cada vegada que arranca.",
   "box_status.clock.waiting_host_silent_jumped":
@@ -250,6 +252,8 @@ export const valencianBoxStatus = {
   "box_status.free_nothing": "No hi ha res per a alliberar",
   "box_status.free_read_only":
     "Este servidor només conserva una còpia de lectura i no pot alliberar espai des d’ací.",
+  "box_status.restart.what":
+    "Waitron es reinicia al servidor. Les caixes deixen de vendre fins que torne a estar en marxa.",
   "box_status.restart.stop": valencianServers["servers.handover_stop"],
   "box_status.restart.done":
     "El servidor s’està reiniciant. Esta pàgina s’actualitza tota sola quan torna a estar disponible.",
@@ -259,6 +263,8 @@ export const valencianBoxStatus = {
     "Reinicia’l quan ho indique un avís. Les caixes deixen de vendre fins que torne.",
   "box_status.fillers":
     "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja està ple. Per a parar, ix sense fer canvis. Conserva la base de dades, la clau de xifratge i les còpies guardades.",
+  "box_status.checks_unavailable":
+    "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostre tots els problemes.",
   "box_status.alerts_unavailable":
     "No s’han pogut llegir els avisos. Pot ser que una part parega correcta encara que hi haja un problema.",
 } satisfies Partial<Record<BoxStatusKey, string>>;
