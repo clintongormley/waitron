@@ -185,9 +185,10 @@ it("adds a matching menu tap to an already open family", async () => {
 it("folds a mixed family with the individual picks and the sum of their prices", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.extras = [
-    { listId: "side", productId: "chips", name: "Chips", price: "1.00", quantity: 1 },
+    { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
   ];
   draft.lines[1]!.extras = [...draft.lines[0]!.extras];
+  draft.lines[0]!.note = draft.lines[1]!.note = "No salt";
   draft.lines[2]!.extras = [
     { listId: "side", productId: "salad", name: "Salad", price: "2.00", quantity: 1 },
   ];
@@ -196,8 +197,9 @@ it("folds a mixed family with the individual picks and the sum of their prices",
   await userEvent.click(fold(el)!);
   const control = fold(el)!;
   expect(control.getAttribute("aria-expanded")).toBe("false");
+  expect(control.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
   expect(control.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-    "2 Chips · 1 Salad",
+    "2 × Beer (2 × Chips, No salt) · 1 × Beer (Salad)",
   );
   expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€13.00");
   const basket = control.closest("till-basket")!;
@@ -280,7 +282,7 @@ it("uses the dish text color for diet labels on the highlighted folded group", a
     ),
   };
   const extras = [
-    { listId: "list-extras", productId: "p-bacon", name: "Chips", price: "1.00", quantity: 1 },
+    { listId: "list-extras", productId: "p-bacon", name: "Chips", price: "1.00", quantity: 2 },
   ];
   const { el } = await mount();
   const draft = store(el);
@@ -292,6 +294,7 @@ it("uses the dish text color for diet labels on the highlighted folded group", a
   draft.addMerging(product, "1", { extras });
   await el.updateComplete;
   const group = fold(el)!;
+  expect(group.querySelector(".row-more")?.textContent?.trim()).toMatch(/^2 × Chips\s+Vegan$/);
   const label = group.querySelector("[data-diet=vegan]")!;
   expect(label).toBeVisible();
   expect(getComputedStyle(label).color).toBe(

@@ -665,6 +665,9 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
+- **A1913. Shared quantity labels on recorded dishes.** Apply the shared format to sent rows, the
+  sent dish sheet, Items Pay and recorded details. A weighed extra shows its unit.
+
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this
   is designed. For now, orders remain at table/tab level and staff select items manually when
   splitting bills; seat assignment is not a prerequisite for the service workflow.

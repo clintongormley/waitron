@@ -17,7 +17,7 @@ import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
-import { kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { countedExtraText, kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
@@ -46,13 +46,9 @@ import { coursePriceText } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
 
-export function pickQuantityBadge(quantity: number): string {
-  return quantity > 1 ? ` ×${quantity}` : "";
-}
-
 export function orderExtraLabel(extra: Pick<SelectedExtra, "name" | "quantity">, sent = false) {
-  return sent
-    ? `${extra.name}${pickQuantityBadge(extra.quantity)}`
+  return sent && extra.quantity > 1
+    ? countedExtraText(extra.name, String(extra.quantity))
     : kitchenExtraLabel({ name: extra.name, perDish: extra.quantity });
 }
 

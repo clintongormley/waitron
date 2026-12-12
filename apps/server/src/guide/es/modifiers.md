@@ -184,8 +184,10 @@ comensal es lo que imprime el ticket, y el de la estación es lo que imprime la 
 
 Cada extra elegido se convierte en su propia línea sangrada bajo el plato en la cesta, con su propio
 precio y sus propios alérgenos y etiquetas dietéticas, nunca sumados a los del plato. En un plato
-nuevo, verás **2 × Aceitunas** si cada ración lleva dos selecciones y **Aceitunas** si lleva una. Una respuesta de
-opciones no cuesta nada y acompaña como texto a la línea del plato.
+nuevo, verás **2 × Aceitunas** si cada ración lleva dos selecciones y **Aceitunas** si lleva una.
+Al agrupar en una línea las raciones con distintas elecciones, puedes leer **2 × Hamburguesa
+(2 × Aceitunas) · 1 × Hamburguesa (Ensalada)**. Una respuesta de opciones no cuesta nada y acompaña
+como texto a la línea del plato.
 
 Un pedido guarda las respuestas que recibió. Un extra conserva el producto y la lista de la que se
 eligió, así que otra lista que ofrece el mismo producto no puede ocupar su lugar sin avisar.

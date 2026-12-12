@@ -8,13 +8,8 @@ import { orderLineMergeKey } from "../state/draft-lines.js";
 import { lineCourseId } from "../state/draft-place.js";
 import { lineGross, takesExtras } from "../state/order-line.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { quantityText } from "./dish-format.js";
-import {
-  draftSelectBox,
-  draftSplitChevron,
-  offeredExtraNutrition,
-  pickQuantityBadge,
-} from "./draft-row.js";
+import { dishQuantityText, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { draftSelectBox, draftSplitChevron, offeredExtraNutrition } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { rowMore, rowQuantity } from "./row-text.js";
@@ -157,13 +152,15 @@ function portionSummary(family: readonly OrderLine[], index: number) {
         const own = offeredExtraNutrition(line, extra);
         const id = `family-${index}-${part}-${i}`;
         return html`<span
-          >${extra.name}${pickQuantityBadge(extra.quantity)}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
+          >${kitchenExtraLabel({ name: extra.name, perDish: extra.quantity })}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
         >`;
       });
-      const details = [...picks, ...answers, ...(line.note === undefined ? [] : [line.note])];
-      return html`<span
-        >${count === total ? nothing : `${count} `}${details.map((detail, i) => (i === 0 ? detail : html`, ${detail}`))}</span
-      >`;
+      const details = [...picks, ...answers, ...(line.note === undefined ? [] : [line.note])].map(
+        (detail, i) => (i === 0 ? detail : html`, ${detail}`),
+      );
+      if (count === total) return html`<span>${details}</span>`;
+      const dish = dishQuantityText(lineProductName(line.product), String(count));
+      return html`<span>${dish} (${details})</span>`;
     }),
   );
 }
