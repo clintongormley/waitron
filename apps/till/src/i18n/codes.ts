@@ -1180,10 +1180,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A persoa que o aprobou non ten permiso para facelo.",
   },
   "bill.refund_in_progress": {
-    en: "A card refund on this bill is still waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed",
-    es: "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe",
+    en: "A card refund on this bill is still waiting for the card provider.",
+    es: "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
     "ca-ES":
-      "La devolució amb targeta del compte encara espera resposta del proveïdor de pagaments. Mentrestant, el compte no admet cobraments, devolucions ni canvis d’import.",
+      "La devolució amb targeta del compte encara espera resposta del proveïdor de pagaments.",
   },
   "reader.not_found": {
     en: "This device has no card reader it can use.",
@@ -2238,10 +2238,10 @@ const GIVE_BACK_RECORDS_NEED_CHECKING = {
       "Els registres de tiquets i factures del servidor estan pendents de revisió. Encara no es pot registrar la devolució en el tiquet. Les devolucions ja fetes es mantenen.",
   },
   fullInvoice: {
-    en: "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.",
-    es: "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede devolver más en esta factura completa ni registrar en ella el dinero devuelto. El dinero ya devuelto queda devuelto.",
+    en: "No more can be refunded on this full invoice because the box's receipt and invoice records need checking.",
+    es: "No se puede devolver más en esta factura completa porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
-      "Els registres de tiquets i factures del servidor estan pendents de revisió. Encara no es poden retornar més diners de la factura completa ni registrar-hi la devolució. Les devolucions ja fetes es mantenen.",
+      "No es poden retornar més diners de la factura completa perquè els registres de tiquets i factures del servidor estan pendents de revisió.",
   },
 };
 

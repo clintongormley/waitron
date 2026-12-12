@@ -552,7 +552,7 @@ describe("ending it", () => {
   });
 
   const RECORDS_NEED_CHECKING =
-    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.";
+    "No more can be refunded on this full invoice because the box's receipt and invoice records need checking.";
   const button = (el: TillGiveBackUnderWay, name: string) =>
     root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-choice=${name}]`)!;
 

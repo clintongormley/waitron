@@ -379,6 +379,21 @@ it("explains each refusal a bill paid in parts can give, in both languages, nami
   );
 });
 
+it("says in one sentence that a card refund on the bill still waits for the card provider, in every staff language", () => {
+  expect(codeMessage("bill.refund_in_progress", "en")).toBe(
+    "A card refund on this bill is still waiting for the card provider.",
+  );
+  expect(codeMessage("bill.refund_in_progress", "es")).toBe(
+    "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
+  );
+  expect(codeMessage("bill.refund_in_progress", "ca-ES")).toBe(
+    "La devolució amb targeta del compte encara espera resposta del proveïdor de pagaments.",
+  );
+  expect(codeMessage("bill.refund_in_progress", "ca-ES-valencia")).toBe(
+    "La devolució amb targeta del compte encara espera resposta del proveïdor de pagaments.",
+  );
+});
+
 it("words the bill-would-owe-less refusal so it fits a comp or discount as well as a move, in both languages", () => {
   expect(codeMessage("bill.received_exceeds_total", "en")).toBe(
     "The bill would owe less than has already been paid on it.",
@@ -1253,12 +1268,12 @@ it("says in Money back under way that the box's records need checking, so the re
   expect(
     giveBackFilingMessage("invoice_correction.chain_unsound", "en", { fullInvoice: true }),
   ).toBe(
-    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.",
+    "No more can be refunded on this full invoice because the box's receipt and invoice records need checking.",
   );
   expect(
     giveBackFilingMessage("invoice_correction.chain_unsound", "es", { fullInvoice: true }),
   ).toBe(
-    "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede devolver más en esta factura completa ni registrar en ella el dinero devuelto. El dinero ya devuelto queda devuelto.",
+    "No se puede devolver más en esta factura completa porque hay que revisar los registros de tickets y facturas del servidor.",
   );
   expect(giveBackFilingMessage("invoice_correction.chain_unsound", "en", {})).toBe(
     "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded.",
