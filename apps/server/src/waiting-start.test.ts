@@ -1140,13 +1140,17 @@ describe("the waiting start", () => {
 
     it.each(regionalLocales)("renders both HTTPS forms in the %s preview", async (locale) => {
       const shown = await page(true, locale);
+      const thisBox = locale === "ca-ES" ? "Aquest servidor" : "Este servidor";
       expect.soft(shown).toContain(`<html lang="${locale}">`);
+      expect.soft(shown).toContain(`<h1>${thisBox} està esperant Spare</h1>`);
       expect.soft(shown).toContain('action="/carry-on"');
       expect
         .soft(shown)
         .toContain('<button type="submit" disabled>Continua com a servidor principal</button>');
+      expect.soft(shown).toContain('<label for="carry-on-email">Correu electrònic');
       expect.soft(shown).toContain('action="/old-box-data"');
       expect.soft(shown).toContain('<button type="submit">Descarrega</button>');
+      expect.soft(shown).toContain('<label for="old-box-data-email">Correu electrònic');
     });
 
     it("draws its whole page in the box pages' typeface and colours", async () => {
@@ -1232,9 +1236,12 @@ describe("the waiting start", () => {
       const shown = await page(true, locale);
       const answer = await post({ ...ADMIN, ...BOTH }, true, locale);
       expect(answer.status).toBe(409);
+      const thisBox = locale === "ca-ES" ? "Aquest servidor" : "Este servidor";
       for (const html of [shown, await answer.text()]) {
         expect(html).toContain(`<html lang="${locale}">`);
-        expect(html).toContain("<strong>spare.example</strong> (servidor principal)");
+        expect(html).toContain(
+          `${thisBox} ja ha traspassat el local a <strong>spare.example</strong> (servidor principal). No pot continuar com a servidor principal.`,
+        );
         expect(html).not.toContain("<form");
       }
     });

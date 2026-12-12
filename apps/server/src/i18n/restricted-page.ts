@@ -153,7 +153,7 @@ const catalanDownload: RestrictedDownloadWords = {
   password: "Contrasenya",
   totp: "Codi de l’autenticador",
   throttled: (minutes) =>
-    `Hi ha hagut massa intents incorrectes. El bloqueig acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}.`,
+    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba en ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   emailMissing: "Falta el correu electrònic.",
   passwordMissing: "Falta la contrasenya.",
   fixFields: "Hi ha camps marcats que cal corregir.",
@@ -167,17 +167,19 @@ const catalanDownload: RestrictedDownloadWords = {
   action: "Descarrega",
   insecure: "No es poden descarregar les dades d’aquest servidor amb una connexió HTTP.",
   wipeUnderWay: "No es poden descarregar les dades perquè el servidor s’està esborrant.",
-  otherPage: "La sol·licitud de descàrrega prové d’una altra pàgina.",
+  otherPage: "La sol·licitud de descàrrega prové d’una altra pàgina. No s’ha canviat res.",
   busy: "Aquest servidor ja està creant el fitxer.",
   signInRefused:
-    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. Els comptes són els de l’última vegada que aquest servidor portava el local.",
+    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. Els comptes són els de l’última vegada que aquest servidor portava el local. No s’ha canviat res.",
   passkeyAction: "Inicia la sessió amb una clau d’accés",
   passkeyRefused:
-    "No s’ha pogut iniciar la sessió amb aquesta clau d’accés. Les claus d’accés són les de l’última vegada que aquest servidor portava el local.",
-  passkeyExpired: "La sol·licitud d’inici de sessió amb clau d’accés ha caducat.",
+    "No s’ha pogut iniciar la sessió amb aquesta clau d’accés. Les claus d’accés són les de l’última vegada que aquest servidor portava el local. No s’ha canviat res.",
+  passkeyExpired:
+    "La sol·licitud d’inici de sessió amb clau d’accés ha caducat. No s’ha canviat res.",
   passkeyCancelled: "L’inici de sessió amb clau d’accés no s’ha completat.",
   totpRequired: "Falta el codi de l’autenticador.",
-  notPermitted: "Aquest compte no pot descarregar les dades d’aquest servidor.",
+  notPermitted:
+    "Aquest compte no pot descarregar les dades d’aquest servidor. No s’ha canviat res.",
 };
 
 export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, RestrictedDownloadWords>> =
@@ -262,9 +264,10 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
       busy: "Este servidor ja està creant el fitxer.",
       signInRefused:
-        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor portava el local.",
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor portava el local. No s’ha canviat res.",
       passkeyRefused:
-        "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor portava el local.",
-      notPermitted: "Este compte no pot descarregar les dades d’este servidor.",
+        "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor portava el local. No s’ha canviat res.",
+      notPermitted:
+        "Este compte no pot descarregar les dades d’este servidor. No s’ha canviat res.",
     },
   };

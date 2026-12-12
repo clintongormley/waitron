@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./restricted-page.js";
-import { WAITING_PAGE_WORDS } from "./waiting-page.js";
+import { REPLACED_PAGE_WORDS, SHUTDOWN_WAIT_WORDS, WAITING_PAGE_WORDS } from "./waiting-page.js";
 
 const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
 
@@ -29,5 +29,18 @@ describe("waiting page wording", () => {
     expect(carryOn.throttled(2)).toMatch(/\b2 minuts\b/);
     expect(download.throttled(1)).toMatch(/\bun minut\b/);
     expect(download.throttled(2)).toMatch(/\b2 minuts\b/);
+  });
+
+  it.each(regionalLocales)("explains what sign-in does on the stopped page in %s", (locale) => {
+    expect(SHUTDOWN_WAIT_WORDS[locale].body).toContain("Inicia la sessió");
+  });
+
+  it.each(regionalLocales)("says the venue was unchanged after sign-in refusal in %s", (locale) => {
+    expect(WAITING_PAGE_WORDS[locale].carryOn.signInRefused).toContain("No s’ha canviat res.");
+    expect(RESTRICTED_DOWNLOAD_WORDS[locale].signInRefused).toContain("No s’ha canviat res.");
+  });
+
+  it.each(regionalLocales)("names the replacement guide's language in %s", (locale) => {
+    expect(REPLACED_PAGE_WORDS[locale].guide).toContain("(en anglès)");
   });
 });

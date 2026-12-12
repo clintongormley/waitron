@@ -25,7 +25,7 @@ export const BUCKET_WAIT_WORDS = {
 
 const catalanShutdownWait = {
   title: "Aquest servidor està aturat",
-  body: "Un administrador ha apagat aquest servidor. Si un altre servidor ha assumit el servei, mantenir aquest apagat permet conservar juntes les vendes i els registres de facturació.",
+  body: "Un administrador ha apagat aquest servidor. Inicia la sessió per continuar venent aquí o per mantenir-lo aturat. Si un altre servidor ha assumit el servei, mantenir aquest apagat permet conservar juntes les vendes i els registres de facturació.",
   carry: "Continua venent en aquest servidor",
   keep: "Mantén-lo aturat",
   kept: "Aquest servidor continuarà aturat.",
@@ -50,7 +50,7 @@ export const SHUTDOWN_WAIT_WORDS = {
   "ca-ES-valencia": {
     ...catalanShutdownWait,
     title: "Este servidor està parat",
-    body: "Un administrador ha apagat este servidor. Si un altre servidor ha assumit el servici, mantindre este apagat permet conservar juntes les vendes i els registres de facturació.",
+    body: "Un administrador ha apagat este servidor. Inicia la sessió per a continuar venent ací o per a mantindre’l parat. Si un altre servidor ha assumit el servici, mantindre este apagat permet conservar juntes les vendes i els registres de facturació.",
     carry: "Continua venent en este servidor",
     keep: "Mantín-lo parat",
     kept: "Este servidor continuarà parat.",
@@ -128,11 +128,12 @@ const catalanCarryOn: CarryOnWords = {
   totpMissing: "Falta el codi de l’autenticador o un codi de recuperació.",
   statementMissing: "Falta confirmar aquesta declaració.",
   fixFields: "Hi ha camps marcats que cal corregir.",
-  signInRefused: "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquí.",
+  signInRefused:
+    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquí. No s’ha canviat res.",
   totpRequired: "Falta el codi de l’autenticador o un codi de recuperació.",
-  notPermitted: "El teu rol no permet triar quin servidor porta el local.",
+  notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
   throttled: (minutes) =>
-    `Hi ha hagut massa intents incorrectes. El bloqueig acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}.`,
+    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba en ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   insecure: "No es pot continuar com a servidor principal amb una connexió HTTP.",
   unavailable: "No s’ha pogut mostrar el formulari per continuar com a servidor principal.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
@@ -297,7 +298,8 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha passat a portar el local. Ho torna a preguntar quan es reinicia.",
       ],
       statementMissing: "Falta confirmar esta declaració.",
-      signInRefused: "El correu electrònic i la contrasenya no coincidixen amb cap compte d’ací.",
+      signInRefused:
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’ací. No s’ha canviat res.",
       unavailable: "No s’ha pogut mostrar el formulari per a continuar com a servidor principal.",
       knownHandover: [
         "Este servidor ja ha traspassat el local a ",
@@ -323,7 +325,7 @@ const catalanReplaced = {
   body: "El servidor de substitució és ara el principal del local. Mantén aquest servidor apagat.",
   recovery:
     "Per tornar a fer servir aquest servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en aquest servidor.",
-  guide: "Com restaurar la còpia del servidor de substitució",
+  guide: "Com restaurar la còpia del servidor de substitució (en anglès)",
 };
 
 export const REPLACED_PAGE_WORDS = {
