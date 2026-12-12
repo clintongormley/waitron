@@ -20,6 +20,7 @@ import {
   workingOrderLines,
   workingOrders,
   withTransaction,
+  devices,
   type Transaction,
   nextInvoiceNumberOf,
 } from "@waitron/db";
@@ -2988,6 +2989,44 @@ describe("kitchen routing for current and confirmed late dishes", () => {
       return { listId: list.id, mintId: mint.id };
     });
   };
+
+  it("checks a late drink at Lunch's bar and its extra at the other bar", async () => {
+    at(mondayAt("13:00"));
+    const c = await cocktailVenue();
+    const { listId, mintId } = await mintExtra(c);
+    const deviceId = c.v.cookie.split("; ")[1]!.split("=")[1]!.split(".")[0]!;
+    await suite.db
+      .update(devices)
+      .set({ madeHereStationIds: [c.downstairs.stationId] })
+      .where(eq(devices.id, deviceId));
+    const held = await park(c.v, c.v.diningZone, c.offer);
+    expect(held.status, JSON.stringify(held.body)).toBe(200);
+    const [stored] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
+    at(mondayAt("14:05"));
+    const ask = (withMint: boolean) =>
+      sendAsTill(c.v, "POST", "/api/dead-ends/sale", {
+        step: "place",
+        zoneId: c.v.diningZone,
+        lines: [
+          {
+            menuItemId: c.offer,
+            quantity: "1",
+            ...(withMint
+              ? { extras: [{ listId, picks: [{ productId: mintId, quantity: 1 }] }] }
+              : {}),
+          },
+        ],
+      });
+    expect(await ask(false)).toMatchObject({ status: 200, body: { needsPreparation: false } });
+    expect(await ask(true)).toMatchObject({ status: 200, body: { needsPreparation: true } });
+    expect(
+      await sendAsTill(c.v, "POST", "/api/dead-ends/sale", {
+        step: "place",
+        workingOrderId: held.id,
+        lines: [{ workingOrderLineId: stored!.id, menuItemId: c.offer, quantity: "1" }],
+      }),
+    ).toMatchObject({ status: 200, body: { needsPreparation: false } });
+  });
 
   const lateMintGroup = async (
     c: Awaited<ReturnType<typeof cocktailVenue>>,

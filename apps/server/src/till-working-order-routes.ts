@@ -460,6 +460,7 @@ export function mountTillWorkingOrderRoutes(
       await gateZones(deps, session, subjects);
       const body = await readJsonBody<{
         submissionId?: unknown;
+        label?: unknown;
         lines: ((RequestedLine | CustomOrderLine) & SetMenuWireFields)[];
         revision?: unknown;
         expectedEdit: BillEditExpected | null;
@@ -495,6 +496,7 @@ export function mountTillWorkingOrderRoutes(
             id,
             {
               submissionId,
+              label: body.label === undefined ? undefined : requireString(body.label, "label"),
               revision,
               lines,
               expectedEdit: body.expectedEdit,

@@ -89,6 +89,7 @@ export type FreshDraftLineInput = Omit<
 export type DraftLineInput = FreshDraftLineInput;
 
 export interface SaleDeadEndAnswer extends DeadEndAnswer {
+  needsPreparation: boolean;
   numbered: boolean;
 }
 

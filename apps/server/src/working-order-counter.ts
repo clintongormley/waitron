@@ -14,7 +14,7 @@ import {
 import type { TrustedClock } from "@waitron/fiscal";
 import { type PinAttempts, type Override, authorize } from "@waitron/identity";
 import type { ClosedZoneConfirmation, ServiceMode } from "@waitron/module";
-import { AppError, partyTablesName, rawCentsToDecimal } from "@waitron/shared";
+import { AppError, normalisePartyName, partyTablesName, rawCentsToDecimal } from "@waitron/shared";
 import { eq, and, isNull, sql, isNotNull, gt, inArray } from "drizzle-orm";
 import { type AttendanceRecorder, captureKitchenActivity } from "./attendance-capture.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
@@ -148,6 +148,7 @@ export async function placeOrder(
 }
 
 interface CounterRoundRequest extends OrderEditAuthority {
+  label?: string;
   operatorId: string;
   submissionId: string;
   revision: number;
@@ -179,6 +180,7 @@ export function sendCounterRound(
       revision,
       expectedEdit,
       ...wire,
+      label: request.label,
       zoneConfirmation: request.zoneConfirmation,
     },
     async () => {
@@ -212,8 +214,15 @@ export function sendCounterRound(
         tx,
         id,
         async () => {
-          await requireEditableOrder(tx, id, revision);
+          const current = await requireEditableOrder(tx, id, revision);
           await requireOrderBillEditor(tx, id, request);
+          const name = normalisePartyName(request.label);
+          if (name !== null && !current.billName) {
+            await tx
+              .update(workingOrders)
+              .set({ label: name, billName: name })
+              .where(eq(workingOrders.id, id));
+          }
           const editable = await readEditableOrder(tx, id);
           const { changed, chargesUnchanged, at } = await applyLineEdits(
             tx,

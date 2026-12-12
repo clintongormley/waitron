@@ -1,11 +1,5 @@
-import {
-  withTransaction,
-  workingOrders,
-  workingOrderLines,
-  ticketItems,
-  newId,
-  products,
-} from "@waitron/db";
+import type { MakerResolver } from "@waitron/module";
+import { withTransaction, workingOrders, workingOrderLines, newId, products } from "@waitron/db";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
 import { AppError, type Dining } from "@waitron/shared";
 import { eq } from "drizzle-orm";
@@ -41,7 +35,14 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { readTillSetup, setupRevisionOf, completeTillSetup } from "./till-setup.js";
 import { paysAfterSending } from "./working-order-context.js";
-import { unsentDishLines } from "./working-order-kitchen-fire.js";
+import { readMadeHereStations } from "./made-here.js";
+import {
+  extraRoutes,
+  makersByLine,
+  routingOnce,
+  unsentDishLines,
+} from "./working-order-kitchen-fire.js";
+import { judgeLateUnsent } from "./working-order-late-send.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 import { checkZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
@@ -226,8 +227,8 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           (zoneId === undefined
             ? "prepay"
             : (await VENUE_SERVICE.resolveZoneContext(tx, zoneId)).serviceMode);
-        const unsentCount =
-          order === undefined ? lines.length : (await unsentDishLines(tx, order.id)).length;
+        const unsent = order === undefined ? undefined : await unsentDishLines(tx, order.id);
+        const unsentCount = unsent?.length ?? lines.length;
         const sends =
           body.step === "pay"
             ? unsentCount > 0 &&
@@ -238,7 +239,9 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             : body.step === "place"
               ? unsentCount > 0
               : lines.length > 0;
-        const alreadySent = new Set<string>();
+        const remaining = new Set(unsent?.map((row) => row.id));
+        const excluded = new Set<string>();
+        const agreed = new Map<string, LateRoute>();
         const storedCustom = new Map<
           string,
           { name: string; productId: string; makeAt: string | null }
@@ -251,11 +254,11 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               productId: workingOrderLines.productId,
               makeAt: workingOrderLines.makeAtStationId,
               customItemKey: products.customItemKey,
-              sentAt: workingOrderLines.sentAt,
-              ticketId: ticketItems.id,
+              lateStationId: workingOrderLines.lateStationId,
+              latePeriodId: workingOrderLines.latePeriodId,
+              role: workingOrderLines.setMenuRole,
             })
             .from(workingOrderLines)
-            .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
             .leftJoin(products, eq(products.id, workingOrderLines.productId))
             .where(eq(workingOrderLines.workingOrderId, order.id));
           for (const row of rows) {
@@ -265,11 +268,12 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                 productId: row.productId,
                 makeAt: row.makeAt,
               });
-            if (row.sentAt !== null || row.ticketId !== null) alreadySent.add(row.id);
+            if (row.role === "set_menu" || !remaining.has(row.id)) excluded.add(row.id);
+            if (row.latePeriodId !== null || row.lateStationId !== null) agreed.set(row.id, row);
           }
         }
         const active = lines.flatMap((line, index) =>
-          line.workingOrderLineId !== undefined && alreadySent.has(line.workingOrderLineId)
+          line.workingOrderLineId !== undefined && excluded.has(line.workingOrderLineId)
             ? []
             : [{ line, key: String(index) }],
         );
@@ -297,6 +301,20 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           menuActive.some(({ line }) => line[SET_MENU_DRAFT_LINE] !== undefined)
         )
           await orderDining();
+        const routing = routingOnce(tx, at);
+        if (
+          sends &&
+          order &&
+          unsent &&
+          menuActive.some(({ line }) => line.workingOrderLineId !== undefined)
+        ) {
+          const pending = await judgeLateUnsent(tx, order.id, unsent, routing);
+          for (const dish of pending?.late ?? [])
+            agreed.set(dish.lineId, {
+              latePeriodId: dish.periodId,
+              lateStationId: dish.stationId ?? null,
+            });
+        }
         const priced =
           sends && menuActive.length > 0
             ? await priceOrderLines(
@@ -307,19 +325,28 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                 zoneId ?? undefined,
                 undefined,
                 "ignore",
-                "none",
+                zoneId !== undefined &&
+                  menuActive.some(({ line }) => line.workingOrderLineId === undefined)
+                  ? "quote"
+                  : "none",
+                undefined,
+                routing,
               )
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];
         const asked: DeadEndLine[] = [];
+        const byParent = new Map<string, LateRoute>();
         if (sends) {
           let menuIndex = 0;
           for (const { line, key } of active) {
             const makeAt = line.makeAt ?? null;
             if (!isCustom(line)) {
+              const parent = parents[menuIndex++]!;
+              const mark = line.workingOrderLineId && agreed.get(line.workingOrderLineId);
+              if (mark) byParent.set(parent.id!, mark);
               asked.push({
                 key,
-                productId: parents[menuIndex++]!.productId!,
+                productId: parent.productId!,
                 quantity: line.quantity,
                 makeAt,
               });
@@ -358,6 +385,16 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         }
         return {
           sends,
+          needsPreparation:
+            sends &&
+            (await needsPreparation(
+              await routing(),
+              zoneId ?? null,
+              await readMadeHereStations(tx, session.deviceId),
+              priced,
+              asked,
+              byParent,
+            )),
           numbered:
             zoneId !== undefined &&
             (await VENUE_SERVICE.resolveSalePolicy(tx, zoneId)).collectionNumber === "numbered",
@@ -367,5 +404,75 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
       });
       return c.json(answer);
     }),
+  );
+}
+
+type LateRoute = { lateStationId: string | null; latePeriodId: string | null };
+
+async function needsPreparation(
+  resolver: MakerResolver,
+  zoneId: string | null,
+  here: ReadonlySet<string>,
+  priced: Awaited<ReturnType<typeof priceOrderLines>> | null,
+  asked: readonly DeadEndLine[],
+  byParent: ReadonlyMap<string, LateRoute>,
+): Promise<boolean> {
+  const stations = await resolver.stations();
+  for (const line of asked) {
+    if (line.makeAt && stations.get(line.makeAt)?.active && !here.has(line.makeAt)) return true;
+    if (line.name !== undefined && !stations.get(line.makeAt ?? "")?.active) {
+      const fallback = await resolver.uncategorisedMaker(zoneId);
+      if (
+        fallback.kind === "made" &&
+        fallback.route.kind === "station" &&
+        !here.has(fallback.route.stationId)
+      )
+        return true;
+    }
+  }
+  if (!priced) return false;
+  const rows = priced.lineRows.map((row, i) => {
+    const late = priced.lineContexts[i]!.late;
+    const saved = byParent.get(row.parentLineId ?? row.id!);
+    return {
+      id: row.id!,
+      productId: row.productId ?? null,
+      parentLineId: row.parentLineId ?? null,
+      latePeriodId: saved?.latePeriodId ?? late?.periodId ?? null,
+      lateStationId: saved?.lateStationId ?? late?.stationId ?? null,
+      menuId: null,
+      offerDepartmentId: null,
+      makeAtStationId: row.makeAtStationId ?? null,
+    };
+  });
+  const dishes = rows.filter((row) => row.parentLineId === null);
+  const routes = await makersByLine(
+    resolver,
+    zoneId,
+    dishes.filter((row) => !row.makeAtStationId),
+  );
+  const places = new Map<
+    string,
+    { stationId: string | null; productId: string | null; chosenStation: boolean }
+  >();
+  for (const dish of dishes) {
+    const outcome = routes.get(dish.id);
+    if (!dish.makeAtStationId && outcome?.kind !== "made") continue;
+    const stationId =
+      dish.makeAtStationId ??
+      (outcome?.kind === "made" && outcome.route.kind === "station"
+        ? outcome.route.stationId
+        : null);
+    if (stationId && !here.has(stationId)) return true;
+    places.set(dish.id, {
+      stationId,
+      productId: dish.productId,
+      chosenStation: !!dish.makeAtStationId,
+    });
+  }
+  const extras = rows.filter((row) => row.parentLineId !== null && places.has(row.parentLineId));
+  const decisions = await extraRoutes(resolver, zoneId, places, extras);
+  return [...decisions.values()].some(
+    (decision) => decision.kind === "made" && !here.has(decision.stationId),
   );
 }

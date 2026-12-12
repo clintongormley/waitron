@@ -223,7 +223,7 @@ interface LateUnsentDish {
 type EndedDish = Omit<LateUnsentDish, "stoppedAt"> & { lastOrders: LastOrderService | undefined };
 type LineContext = Awaited<ReturnType<typeof VENUE_SERVICE.listLineContexts>>[number];
 
-async function judgeLateUnsent(
+export async function judgeLateUnsent(
   tx: Transaction,
   orderId: string,
   lines: readonly Pick<FireableLine, "id" | "parentLineId">[],

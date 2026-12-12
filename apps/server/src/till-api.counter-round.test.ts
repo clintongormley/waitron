@@ -98,6 +98,25 @@ const postRound = (venue: BillVenue, id: string, body: unknown) =>
 const readPlaced = (venue: BillVenue, id: string) =>
   send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}/placed`);
 
+it("names an unnamed order with the added round and replays only the same name", async () => {
+  const { venue, id } = await sentOrder();
+  const request = { ...(await roundRequest(venue, id)), label: "  Alex  " };
+  const first = await postRound(venue, id, request);
+  expect(first.status).toBe(200);
+  expect(await postRound(venue, id, request)).toEqual(first);
+  expect(
+    await venue.db
+      .select({ label: workingOrders.label, billName: workingOrders.billName })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, id)),
+  ).toEqual([{ label: "Alex", billName: "Alex" }]);
+  expect(await postRound(venue, id, { ...request, label: "Sam" })).toMatchObject({
+    status: 409,
+    json: { code: "submission.id_reused" },
+  });
+  expect(await orderLines(venue, id)).toHaveLength(3);
+});
+
 it("sends the added dish once after Pay for items, keeping the paid and sent dishes", async () => {
   const { venue, id, printerId } = await sentOrder();
   const [original, salad] = await orderLines(venue, id);

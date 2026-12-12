@@ -25,6 +25,7 @@ const pie = { product: dish("pie", "Pie"), quantity: "1" };
 function unavailable(...dishes: [key: string, name: string][]): SaleDeadEndAnswer {
   return {
     sends: true,
+    needsPreparation: true,
     numbered: false,
     deadEnds: dishes.map(([key, name]) => ({
       key,
