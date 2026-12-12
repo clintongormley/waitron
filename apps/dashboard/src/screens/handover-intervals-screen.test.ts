@@ -434,11 +434,13 @@ it.each([
   const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
   await vi.waitFor(() => expect(table().rows).toHaveLength(1));
   await table().updateComplete;
-  const cell = [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
-    value.textContent!.includes("A/42"),
-  )!;
-  expect(cell.textContent).toContain(named);
-  expect(cell.textContent).toContain(kind);
+  const invoiceText =
+    [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
+      value.textContent?.includes(invoice.invoiceNumber),
+    )?.textContent ?? "";
+  expect(invoiceText).toContain(invoice.invoiceNumber);
+  expect(invoiceText).toContain(named);
+  expect(invoiceText).toContain(kind);
   if (locale === "ca-ES" || locale === "ca-ES-valencia") {
     const words: Partial<Record<StringKey, string>> = {
       ...regionalDashboardCatalogues["ca-ES"],
