@@ -147,8 +147,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   it). Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not
   print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
   (`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
-  receipts"); another, the end-of-day close issues a bill it does not print (`issueBillAtClose`,
-  `apps/server/src/close-of-day.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
+  receipts"). The end-of-day close, and an unpaid departure recorded on a device that cannot print,
+  list their bill as not delivered instead of printing it on the zone's receipt printer, a setting
+  that does not exist yet (`apps/server/src/receipt-undelivered.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
   Trace every issuing path and close each gap. Left open by A2011 parts 1, 2 and 3a.
 - **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;

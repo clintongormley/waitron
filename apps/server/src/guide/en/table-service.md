@@ -196,7 +196,7 @@ has refused the address.
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
 not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
-or send the email before closing; otherwise it prints if the device gets one within a day. You close the table separately.
+or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Find a bill** and choose **Print again**.
 
@@ -1088,7 +1088,11 @@ receipts and invoices** where a receipt or invoice has to be corrected, choose s
 has it and ask them to enter their PIN. With nothing sent yet, **Close without paying** takes the unsent dishes off
 at once, with **Undo**.
 
-The other bills keep their food, so you can still serve a paid guest’s dessert. When the guest comes back to pay, open the bill
+The other bills keep their food, so you can still serve a paid guest’s dessert. If served dishes are
+recorded as unpaid on a bill that had no receipt yet, the bill’s receipt prints on this device, or waits there until a
+switched-off printer is back on. A full invoice set for A4, email or another receipt printer goes
+there instead. If it cannot be printed or sent, **Alerts** on the dashboard lists it until it reaches
+the customer: print it from **Orders** there. When the guest comes back to pay, open the bill
 from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
@@ -1099,7 +1103,9 @@ the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** o
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
 and is paid there like any other.
 
-A table's bill still open when the business day ends gets its receipt then, without printing. Take its
+A table's bill still open when the business day ends gets its receipt then, without printing.
+**Alerts** on the dashboard lists it until it reaches the customer: print it from **Orders** there. A
+full invoice set for A4 or email goes there instead. Take its
 payment with **Pay**, or record it unpaid with **Close without paying**. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore

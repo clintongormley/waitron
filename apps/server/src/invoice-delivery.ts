@@ -187,12 +187,11 @@ export async function recordUnsentInvoiceDelivery(
   saleId: string,
   input: {
     requestKey: string;
-    personId: string;
     failureCode: "transport_failed" | "printer_disabled" | null;
   } & (
-    | { medium: "email"; recipient: string }
-    | { medium: "a4"; pagePrinterId: string }
-    | { medium: "receipt" }
+    | { medium: "email"; personId: string; recipient: string }
+    | { medium: "a4"; personId: string; pagePrinterId: string }
+    | { medium: "receipt"; personId: string | null }
   ),
 ): Promise<void> {
   const now = new Date().toISOString();

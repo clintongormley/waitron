@@ -28,6 +28,7 @@ import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
+import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readBillEditState } from "./bill-editing.js";
 import { endMeal } from "./meal-end.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -335,6 +336,32 @@ describe("issueBillAtClose", () => {
     expect(countOf(ticketItems)).toBe(kitchen);
   });
 
+  it("lists its bill as not delivered, for the person who seated the table, once", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    await close(party.tabId);
+    expect(await close(party.tabId)).toEqual({ kind: "not_due" });
+
+    const [sale] = await salesOf(party.tabId);
+    const rows = await inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale!.id)),
+    );
+    expect(rows).toMatchObject([
+      {
+        medium: "receipt",
+        designation: "original",
+        status: "failed",
+        failureCode: null,
+        personId: sale!.operatorId,
+      },
+    ]);
+    const undelivered = await inTx(venue, (tx) =>
+      readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
+    );
+    expect(undelivered.filter((row) => row.sale.id === sale!.id)).toMatchObject([
+      { found: { kind: "failed" } },
+    ]);
+  });
+
   it("a part-paid bill's ticket is for the whole bill, the paid part kept against it", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
@@ -466,7 +493,9 @@ describe("issueBillAtClose", () => {
     const [sale] = await salesOf(party.tabId);
     expect(outcome).toEqual({ kind: "issued", saleId: sale!.id });
     expect(sale).toMatchObject({ counterpartyTaxId: "B12345674", source: "business_day_close" });
-    expect(await deliveryRowsOf(sale!.id)).toEqual([]);
+    expect(await deliveryRowsOf(sale!.id)).toEqual([
+      { medium: "receipt", status: "failed", failureCode: null },
+    ]);
     expect(await jobsOf(sale!.id)).toEqual([]);
   });
 

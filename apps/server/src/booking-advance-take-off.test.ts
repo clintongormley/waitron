@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  deviceProfiles,
+  invoiceDeliveries,
   readVenueClock,
   saleLines,
   sales,
@@ -206,6 +208,36 @@ describe("Take off a booking's payment", () => {
     const record = filedRecord(rest!.id);
     expect(record).toMatchObject({ total: "0.00", vatTotal: "0.00" });
     expect(await statusOf(billId)).toBe("settled");
+  });
+
+  it.each([
+    ["is listed as not delivered on a till that may not print receipts", [], 1],
+    ["is not listed on a till that can print it", ["print-receipt"], 0],
+  ])("the €0.00 rest %s", async (_outcome, capabilities, listed) => {
+    const { billId, advanceSaleId } = await bookedParty("Group menu");
+    const profile = eq(
+      deviceProfiles.id,
+      sql`(select device_profile_id from devices where id = ${venue.deviceId})`,
+    );
+    const [kept] = await venue.db.select().from(deviceProfiles).where(profile);
+    const others = (kept!.capabilities as string[]).filter((name) => name !== "print-receipt");
+    const setActions = (names: unknown) =>
+      inTx(venue, (tx) => tx.update(deviceProfiles).set({ capabilities: names }).where(profile));
+    await setActions([...others, ...capabilities]);
+    try {
+      expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    } finally {
+      await setActions(kept!.capabilities);
+    }
+
+    const rest = await restOf(billId);
+    const failed = { medium: "receipt", status: "failed", printJobId: null };
+    const rows = await venue.db
+      .select()
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, rest!.id));
+    expect(rows).toHaveLength(listed);
+    for (const row of rows) expect(row).toMatchObject(failed);
   });
 
   it("E5: after €600 cash, Take off is refused bill.overpaid and writes nothing", async () => {

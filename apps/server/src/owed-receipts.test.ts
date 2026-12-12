@@ -960,7 +960,7 @@ describe("printOwedTickets", () => {
   });
 
   it("leaves a bill whose party left without paying", async () => {
-    const { venue, cfg, ring } = await till();
+    const { venue, cfg, ring, newPrinter } = await till({ printer: false });
     const party = await seatedWith(venue, "Croquettes");
     const left = await send(
       venue.app,
@@ -978,6 +978,7 @@ describe("printOwedTickets", () => {
       },
     );
     expect(left.status).toBe(200);
+    await newPrinter();
     const [walkout] = await suite.db
       .select({ id: sales.id, issuedAt: sales.issuedAt })
       .from(sales)

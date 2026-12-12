@@ -38,6 +38,7 @@ import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { deliverDepartureReceipt } from "./receipt-undelivered.js";
 import { refuseBillPaymentInFlight, settleIssuedOwingNothing } from "./till-sale.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
@@ -145,7 +146,7 @@ export async function recordUnpaidDeparture(
   if (standing === "overpaid") throw new AppError("bill.overpaid", { workingOrderId: req.billId });
   if (standing === "nothing_owed")
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
-  return leaveUnpaid(tx, deps, cfg, {
+  const left = await leaveUnpaid(tx, deps, cfg, {
     bill,
     bills,
     saleId,
@@ -158,6 +159,13 @@ export async function recordUnpaidDeparture(
     authorizedBy,
     activityKey: `unpaid-departure:${partyId}:${req.expectedPartyRevision}`,
   });
+  if (issued === undefined)
+    await deliverDepartureReceipt(tx, deps.backend, cfg, {
+      workingOrderId: req.billId,
+      saleId,
+      personId: operator.personId,
+    });
+  return left;
 }
 
 /** Issues the invoice `bill` is owed against, dated at `reading`, and places the bill if it was open.

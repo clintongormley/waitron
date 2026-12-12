@@ -2,7 +2,7 @@ import { departments, floorZones, printJobs } from "@waitron/db";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import {
   invoiceDeliveries,
@@ -298,6 +298,10 @@ describe("Counter full invoice through the bill window", () => {
         .set({ orderStart: "counter", paidWhen: "prepay", collectionNumber: "numbered" })
         .where(eq(floorZones.id, venue.zoneId));
       await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
+      // The till can print, so its receipt is not recorded as not delivered.
+      suite.db.run(
+        sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')`,
+      );
       await suite.db
         .update(departments)
         .set({ operationDescription: "Restaurant", receiptText: { email: "dining@example.test" } });
