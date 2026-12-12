@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { outgoingMail } from "@waitron/db";
+import { outgoingMail, personRoles, roles } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { PERSON_HEADER } from "@waitron/shared";
 import {
@@ -198,6 +198,39 @@ it("keeps the manager's own PIN outside the handover", async () => {
   });
   expect.soft(save.status).toBe(403);
 });
+
+it.each([false, true])(
+  "denies PIN writes with person.manage=%s and no person.admin",
+  async (manage) => {
+    const app = mountApp();
+    const actorId = await person("1234");
+    const colleagueId = await person("4321");
+    if (manage) {
+      const name = `Staff manager ${randomUUID()}`;
+      const [role] = await suite.db
+        .insert(roles)
+        .values({
+          name,
+          nameFolded: name.toLowerCase(),
+          permissions: ["person.manage"],
+        })
+        .returning({ id: roles.id });
+      await suite.db.insert(personRoles).values({ personId: actorId, roleId: role!.id });
+    }
+    const headers = await signedHeaders(app, actorId, "1234");
+    const route = "/api/session/manager-pin";
+    const list = await app.request(route, { headers });
+    expect(list.status).toBe(manage ? 200 : 403);
+    if (manage) expect(await list.json()).toEqual([]);
+    const save = await app.request(route, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ personId: colleagueId, pin: "2468" }),
+    });
+    expect(save.status).toBe(403);
+    expect(await save.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+  },
+);
 
 it("gives an active colleague their first PIN without queuing a replacement notice", async () => {
   const app = mountApp();

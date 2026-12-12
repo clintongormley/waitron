@@ -96,6 +96,11 @@ On the dashboard the same content is the account menu plus Account settings (dec
   your PIN" and ends their till sessions, as Reset PIN does.
 - The wide till draws the same sheet at the right (`t4`, `t5`), one UI across widths.
 
+The manager needs both staff permissions used by Reset PIN (`person.manage` and `person.admin`).
+On 12 December the watcher confirmed that the usual unsaved-changes check runs before the device
+changes hands. Save and Cancel both return to sign-in so the colleague holding the till cannot
+continue under the manager's session.
+
 ### 3. Anyone with a PIN reaches their own You on any device
 
 - A till's sign-in lists the people its profile's job roles admit, as today, then a quiet

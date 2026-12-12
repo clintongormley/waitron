@@ -272,7 +272,6 @@ export class TillManagerPin extends LitElement {
               this.error = "";
             }}
             @pad-enter=${() => void this.#next()}
-            @pad-escape=${() => this.#done(false)}
           ></till-numeric-pad>
           <wt-button
             variant="primary"
@@ -284,5 +283,12 @@ export class TillManagerPin extends LitElement {
         </section>
       </wt-full-screen-panel>
     </wt-dialog>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-manager-pin-staff": TillManagerPinStaff;
+    "till-manager-pin": TillManagerPin;
   }
 }

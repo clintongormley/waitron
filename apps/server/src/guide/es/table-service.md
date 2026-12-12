@@ -474,8 +474,8 @@ abrirlo, así que desactívala; [Servidores](servers.md) lo explica.
 ## Poner el PIN de alguien {#set-staff-pin}
 
 Cuando alguien necesite un PIN para la caja, abre **Más** (☰) y elige **Poner el PIN de alguien**.
-Elige su nombre y pásale el dispositivo. Esa persona escribe dos veces su nuevo PIN. **Guardar** y
-**Cancelar** cierran tu sesión en esa caja.
+Verás las cuentas activas cuyo PIN puedes poner. Elige su nombre y pásale el dispositivo. Esa persona
+escribe dos veces su nuevo PIN. **Guardar** y **Cancelar** cierran tu sesión en esa caja.
 
 Cuando sustituyes un PIN, se cierran las sesiones de caja de esa persona. Si tiene correo electrónico,
 Waitron le avisa de que lo has cambiado. Puedes poner un PIN aunque el correo no funcione.
