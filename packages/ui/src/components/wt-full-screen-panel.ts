@@ -21,7 +21,8 @@ export class WtFullScreenPanel extends LitElement {
         max-inline-size: var(--wt-form-max-width);
         margin-inline: auto;
         ${sheetTopStyles}
-        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-block-end: 0;
       }
 
       .handle {

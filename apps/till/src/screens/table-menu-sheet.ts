@@ -21,11 +21,22 @@ export const tableMenuSheetStyles = [
   menuCoverStyles,
   undoBarStyles,
   css`
+    .menu-sheet-room:not(.wide) {
+      position: absolute;
+      inset: 0 0 var(--wt-keyboard-inset);
+      z-index: 2;
+      /* A sheet still below the edge would otherwise lengthen the box this is placed in. */
+      overflow: clip;
+    }
+
+    .menu-sheet-room.wide {
+      display: contents;
+    }
+
     .menu-sheet,
     .menu-sheet-scrim {
       position: absolute;
-      inset: var(--wt-space-3) 0 var(--wt-keyboard-inset) 0;
-      z-index: 2;
+      inset: var(--wt-space-3) 0 0;
     }
 
     .menu-sheet {
@@ -36,14 +47,9 @@ export const tableMenuSheetStyles = [
       --menu-grid-end-room: 0px;
     }
 
-    @media (forced-colors: none) {
-      .menu-sheet {
-        border-block-start: 0;
-      }
-    }
-
+    /* Where the sheet's own line runs, it takes its width from the space beside it. */
     .menu-sheet::part(handle) {
-      margin-block-start: var(--wt-space-3);
+      margin-block-start: calc(var(--wt-space-3) - var(--wt-field-line-width));
     }
 
     /* With the handle's own 2 below it, the first thing in the sheet sits 8 under the handle. */
@@ -60,13 +66,12 @@ export const tableMenuSheetStyles = [
       ${sheetVeilStyles}
     }
 
-    :is(.menu-sheet, .menu-sheet-scrim).embedded {
+    .menu-sheet-room.embedded {
       inset-inline: calc(-1 * var(--wt-page-padding, 0px));
       inset-block-end: calc(var(--wt-keyboard-inset) - var(--wt-page-padding, 0px));
     }
 
-    .menu-sheet[hidden],
-    .menu-sheet-scrim[hidden] {
+    :is(.menu-sheet-room, .menu-sheet, .menu-sheet-scrim)[hidden] {
       display: none;
     }
 
@@ -89,7 +94,7 @@ export const tableMenuSheetStyles = [
     /* The sheet, its Last added strip and its foot bar reach the screen's edges; the menu does not. */
     .menu-sheet-header,
     .menu-sheet::part(body) {
-      padding-inline: var(--wt-space-3);
+      padding-inline: calc(var(--wt-space-3) - var(--wt-field-line-width));
     }
 
     /* Its height is the keypad's 100cqb below. */
@@ -138,7 +143,7 @@ export const tableMenuSheetStyles = [
     }
 
     .menu-sheet-footer wt-foot-button-bar {
-      --wt-foot-padding-inline: var(--wt-space-3);
+      --wt-foot-padding-inline: calc(var(--wt-space-3) - var(--wt-field-line-width));
       --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
     }
 
@@ -202,43 +207,46 @@ export function tableMenuSheet(parts: {
 }): TemplateResult {
   const { wide } = parts;
   const edge = parts.embedded ? " embedded" : "";
-  return html`${
-      wide
-        ? menuClearLayer
-        : html`<div
-            class="menu-sheet-scrim${edge}"
-            data-menu-sheet-scrim
-            aria-hidden="true"
-            ?hidden=${parts.hidden}
-          ></div>`
-    }${menuCover}<wt-full-screen-panel
-      ?rising=${!wide}
-      class=${wide ? "browsing" : `menu-sheet browsing${edge}`}
-      ?data-menu-sheet=${!wide}
-      data-menu-area
-      ?data-menu-cover-to-foot=${wide}
-      data-browsing
-      role=${wide ? nothing : "region"}
-      aria-label=${wide ? nothing : t("table.view_menu")}
-      body-label=${t("table.view_menu")}
-      tabindex=${wide ? nothing : "-1"}
-      ?hidden=${parts.hidden}
-    >
-      <div
-        slot=${wide ? nothing : "header"}
-        class=${wide ? "browsing-header" : "menu-sheet-header"}
-      >
-        ${parts.header}
-      </div>
-      ${parts.body}
+  return html`${wide ? menuClearLayer : nothing}${menuCover}
+    <div class="menu-sheet-room${wide ? " wide" : edge}" ?hidden=${parts.hidden}>
       ${
         wide
           ? nothing
-          : html`<div slot="footer" class="menu-sheet-footer" ?hidden=${parts.footerHidden}>
-              ${parts.footer}
-            </div>`
-      }
-    </wt-full-screen-panel>`;
+          : html`<div
+              class="menu-sheet-scrim"
+              data-menu-sheet-scrim
+              aria-hidden="true"
+              ?hidden=${parts.hidden}
+            ></div>`
+      }<wt-full-screen-panel
+        ?rising=${!wide}
+        class=${wide ? "browsing" : "menu-sheet browsing"}
+        ?data-menu-sheet=${!wide}
+        data-menu-area
+        ?data-menu-cover-to-foot=${wide}
+        data-browsing
+        role=${wide ? nothing : "region"}
+        aria-label=${wide ? nothing : t("table.view_menu")}
+        body-label=${t("table.view_menu")}
+        tabindex=${wide ? nothing : "-1"}
+        ?hidden=${parts.hidden}
+      >
+        <div
+          slot=${wide ? nothing : "header"}
+          class=${wide ? "browsing-header" : "menu-sheet-header"}
+        >
+          ${parts.header}
+        </div>
+        ${parts.body}
+        ${
+          wide
+            ? nothing
+            : html`<div slot="footer" class="menu-sheet-footer" ?hidden=${parts.footerHidden}>
+                ${parts.footer}
+              </div>`
+        }
+      </wt-full-screen-panel>
+    </div>`;
 }
 
 /** While the sheet covers the screen, focus goes to the sheet, as Menu sends it there, rather than

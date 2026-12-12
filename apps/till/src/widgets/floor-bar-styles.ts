@@ -254,6 +254,10 @@ export const floorBarStyles = css`
     border-block-start-color: transparent;
     --floor-bar-divider-shadow: 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-border);
   }
+  /* The inset keeps a panel to the page's padding; the frost still covers the window. */
+  .floor-bar wt-row-actions::part(popup)::before {
+    inset-inline: 0;
+  }
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
     box-shadow: none;
   }

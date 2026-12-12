@@ -230,8 +230,7 @@ export const counterScreenStyles = [
       overflow: visible;
       padding-block-start: 0;
     }
-    :host(:not([wide])) .menu-sheet,
-    :host(:not([wide])) .menu-sheet-scrim {
+    :host(:not([wide])) .menu-sheet-room {
       position: fixed;
     }
     :host(:not([wide])) .menu-sheet::part(body) {

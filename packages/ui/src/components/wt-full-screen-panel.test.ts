@@ -52,7 +52,7 @@ function riseOf(panel: WtFullScreenPanel) {
   }));
 }
 
-test("a rising panel has rounded top corners edged with a line, square bottom ones and an upward shadow", async () => {
+test("a rising panel has rounded top corners, a line along its top and sides, square bottom corners and an upward shadow", async () => {
   const panel = await mountPanel("rising");
   const look = getComputedStyle(panel);
   expect(look.borderTopLeftRadius).toBe("13px");
@@ -60,9 +60,9 @@ test("a rising panel has rounded top corners edged with a line, square bottom on
   expect(look.borderBottomLeftRadius).toBe("0px");
   expect(look.borderBottomRightRadius).toBe("0px");
   expect(look.boxShadow).toBe("rgb(1, 2, 3) 0px -3px 7px 0px");
-  expect(look.borderTopStyle).toBe("solid");
-  expect(look.borderTopWidth).toBe("2px");
-  expect(look.borderTopColor).toBe("rgb(4, 5, 6)");
+  const line = "2px solid rgb(4, 5, 6)";
+  expect([look.borderTop, look.borderLeft, look.borderRight]).toEqual([line, line, line]);
+  expect(look.borderBottomWidth).toBe("0px");
 });
 
 test("a rising panel draws a centred, unnamed handle above its header that takes no tab stop", async () => {

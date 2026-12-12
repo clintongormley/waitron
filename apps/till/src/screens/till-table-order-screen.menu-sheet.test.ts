@@ -125,7 +125,12 @@ async function risen(el: TillTableOrderScreen): Promise<void> {
   );
 }
 
-const hostOf = (element: Element) => (element.getRootNode() as ShadowRoot).host ?? null;
+/** The element drawn around `element`, across shadow roots and slots. */
+const boxAround = (element: Element): Element | null =>
+  element.assignedSlot ??
+  element.parentElement ??
+  (element.getRootNode() as ShadowRoot).host ??
+  null;
 
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
 function covers(outer: Element, inner: Element | null): boolean {
@@ -152,7 +157,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(box.bottom).toBeCloseTo(area.bottom, 0);
   });
 
-  it("slides up its full height over a veil that fades in, each time it opens, without scrolling the page, and closes at once", async () => {
+  it("slides up its full height over a veil that fades in, each time it opens, without growing or scrolling the page, and closes at once", async () => {
     const { el } = await inShell();
     el.style.setProperty("--wt-duration-move", "9s");
     const scrim = () => el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
@@ -167,8 +172,10 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
         { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
       ]);
       expect(transitionsOf(scrim())).toMatchObject([{ property: "opacity", path: ["0", "1"] }]);
-      for (let at: Element | null = sheet(el); at; at = at.parentElement ?? hostOf(at))
-        expect(at.scrollTop, at.tagName).toBe(0);
+      for (let at: Element | null = sheet(el); at; at = boxAround(at)) {
+        if (getComputedStyle(at).overflowY === "clip") continue;
+        expect([at.scrollTop, at.scrollHeight - at.clientHeight], at.tagName).toEqual([0, 0]);
+      }
     }
   });
 
@@ -208,6 +215,13 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const handle = panel.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
     expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(token("--wt-space-3"), 0);
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
+    const edge = getComputedStyle(panel);
+    expect([edge.borderTopWidth, edge.borderLeftWidth, edge.borderRightWidth]).toEqual([
+      "1px",
+      "1px",
+      "1px",
+    ]);
+    const insideLine = [page.left + 1, page.right - 1];
     const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
     const veil = getComputedStyle(scrim);
@@ -253,7 +267,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
 
     const last = sheet(el)!.querySelector("till-last-added")!.shadowRoot!;
     const strip = last.querySelector("[data-last-added]")!.getBoundingClientRect();
-    expect([strip.left, strip.right]).toEqual([page.left, page.right]);
+    expect([strip.left, strip.right]).toEqual(insideLine);
     expect(strip.height).toBe(2 * token("--wt-space-2") + token("--wt-tap-min"));
     const label = last.querySelector("[data-last-added-kicker]")!;
     // The label is part of the name's tap area.
@@ -272,12 +286,12 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const pad = getComputedStyle(bar);
     expect([pad.paddingTop, pad.paddingLeft, pad.paddingRight, pad.paddingBottom]).toEqual([
       "10px",
-      "12px",
-      "12px",
+      "11px",
+      "11px",
       "22px",
     ]);
     const barBox = bar.getBoundingClientRect();
-    expect([barBox.left, barBox.right]).toEqual([page.left, page.right]);
+    expect([barBox.left, barBox.right]).toEqual(insideLine);
     expect(foot(el)!.getBoundingClientRect().width).toBe(page.width - 24);
   });
 
