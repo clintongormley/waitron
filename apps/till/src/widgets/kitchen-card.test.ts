@@ -14,6 +14,7 @@ function draw(options: Partial<Parameters<typeof kitchenCard>[0]> = {}, theme = 
   document.body.append(host);
   applyTokens(host);
   host.dataset.theme = theme;
+  host.style.background = "var(--wt-color-bg)";
   const root = host.attachShadow({ mode: "open" });
   root.adoptedStyleSheets = kitchenCardStyles.map((style) => style.styleSheet!);
   render(
@@ -68,7 +69,7 @@ it.each([
 it.each(["light", "dark"])(
   "draws an untimed held card with a legible dashed border (%s)",
   (theme) => {
-    const { root, card } = draw({ held: true, band: null, ageFrom: null }, theme);
+    const { host, root, card } = draw({ held: true, band: null, ageFrom: null }, theme);
     const style = getComputedStyle(card);
     const line = tokenColour(root, "--wt-color-field-line");
     expect(style.borderTopWidth).toBe("2px");
@@ -76,10 +77,21 @@ it.each(["light", "dark"])(
       expect(style[`border${side}Style`]).toBe("dashed");
       expect(style[`border${side}Color`]).toBe(line);
     }
-    expect(rgbContrast(line, style.backgroundColor)).toBeGreaterThanOrEqual(3);
+    expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(rgbContrast(line, getComputedStyle(host).backgroundColor)).toBeGreaterThanOrEqual(3);
     expect(card.querySelector(".age")).toBeNull();
   },
 );
+
+it("draws the heading’s divider right up to the card border", () => {
+  const { card } = draw();
+  const heading = card.querySelector(".ticket-head")!;
+  const box = card.getBoundingClientRect();
+  const divider = heading.getBoundingClientRect();
+  expect(divider.left - box.left).toBeCloseTo(1);
+  expect(box.right - divider.right).toBeCloseTo(1);
+  expect(getComputedStyle(heading).paddingInlineStart).toBe("16px");
+});
 
 it("adds a divider only when the card has an action", () => {
   expect(draw({ actions: [nothing] }).card.querySelector("footer")).toBeNull();

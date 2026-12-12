@@ -1263,14 +1263,14 @@ describe("till-station-queue — courses & fire", () => {
     expect(getComputedStyle(held.querySelector(".line-name")!).color).toBe("rgb(4, 5, 6)");
   });
 
-  it("a held line starts with a dashed rule and has no box around it", async () => {
+  it("a held line on Station has no individual box", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [coursedOrder],
       stationId: "st-1",
     });
     const style = getComputedStyle(el.shadowRoot!.querySelector('[data-item="it-main"]')!);
     expect(style.borderLeftStyle).toBe("none");
-    expect(style.borderTopStyle).toBe("dashed");
+    expect(style.borderTopStyle).toBe("none");
     expect(style.borderRightStyle).toBe("none");
     expect(style.borderBottomStyle).toBe("none");
   });

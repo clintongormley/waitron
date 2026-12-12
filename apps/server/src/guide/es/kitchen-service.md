@@ -304,9 +304,9 @@ esperan al pase tras el **+**.
 
 Arriba verás el [nombre corto](table-service.md#short-names) de la mesa, como **M4** o **M4+M5**
 para mesas unidas. Debajo está el número de pedido. Si hay varias cuentas, cada número aparece
-junto a su mesa o nombre. Los minutos cuentan desde que el camarero pidió los platos.
-**Listo 3 min** cuenta desde que el último plato quedó listo. Una tarjeta en espera tiene el borde
-discontinuo y no muestra minutos. Fíjate en el borde y en la etiqueta de minutos, que pasan de ámbar
+junto a su mesa o nombre. Una tarjeta pendiente de marchar tiene el borde discontinuo. Si el
+camarero la ha pedido, fíjate en **Pedido hace 1 min** debajo de la cabecera. **Listo 3 min**
+cuenta desde que el último plato quedó listo. Fíjate en el borde y en la etiqueta de minutos, que pasan de ámbar
 a rojo mientras esperan los platos. Una tarjeta **Listo** con retraso también pasa a rojo. Un plato enviado
 hace demasiado tiempo dice **Olvidado**, y la fila encima de las columnas cuenta las tarjetas en
 rojo (**2 con retraso**). Cada plato muestra su estado y su estación, como **Preparando ·

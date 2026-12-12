@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { PassBoard } from "../api/kitchen-api.js";
 import { helpText } from "../i18n/help-strings.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { type BoardMeasure, columnsFit } from "../state/kitchen-board-fit.js";
 import { type ColumnKey, type ColumnState, PASS_COLUMNS } from "../state/kitchen-columns.js";
 import { type OverviewRow, overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -158,12 +158,6 @@ export class TillPassBoard extends LitElement {
 
       .item-closed {
         font-weight: var(--wt-font-weight-bold);
-      }
-
-      .kitchen-note {
-        margin: 0;
-        overflow-wrap: anywhere;
-        color: var(--wt-color-text);
       }
 
       .item-forgotten-flag {
@@ -327,33 +321,42 @@ export class TillPassBoard extends LitElement {
     const { card } = view;
     const badge = this.#help.on && !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;
-    const course = view.items[0]?.item.course;
+    const courses = view.items.flatMap(({ item }) => (item.course?.name ? [item.course] : []));
+    courses.sort(
+      (a, b) =>
+        (a.displayOrder ?? Number.MAX_SAFE_INTEGER) - (b.displayOrder ?? Number.MAX_SAFE_INTEGER),
+    );
+    const asked = view.column === "toFire";
+    const since = view.ageFrom === null ? null : Date.parse(view.ageFrom);
     return kitchenCard({
       key: card.key,
       orders: card.orders.map((order) => {
-        const { orderNumber, formerNumbers, dining } = order;
-        const place = passOrderPlace(order);
-        return { orderNumber, formerNumbers, dining, places: place === undefined ? [] : [place] };
+        const { orderNumber, formerNumbers, dining, counter } = order;
+        const place = counter ? order.billName : passOrderPlace(order);
+        return { orderNumber, formerNumbers, dining, counter, places: place ? [place] : [] };
       }),
       groupName: card.group?.numberPartyLabel ? groupName(card.group) : undefined,
-      course:
-        course && view.items.every(({ item }) => item.course?.id === course.id)
-          ? (course.name ?? undefined)
-          : undefined,
+      course: [...new Set(courses.map((course) => course.name))].join(" + "),
+      note:
+        asked && since !== null
+          ? html`<span class="ticket-status"
+              >${fill(t("pass.asked_ago"), { ago: elapsedAgo(since, this.now) })}</span
+            >`
+          : nothing,
       allergy: view.allergy,
-      held: view.column === "held",
+      held: asked || view.column === "held",
       ready: view.ageWord === "ready",
       band: view.band,
-      ageFrom: view.ageFrom === null ? null : Date.parse(view.ageFrom),
+      ageFrom: asked ? null : since,
       now: this.now,
       reducedMotion: this.reducedMotion,
+      notes: card.orders.map((order) =>
+        kitchenOrderNote(
+          order.kitchenNote,
+          card.orders.length === 1 ? "" : ` #${order.orderNumber}`,
+        ),
+      ),
       body: html`
-        ${card.orders.map((order) =>
-          kitchenOrderNote(
-            order.kitchenNote,
-            card.orders.length === 1 ? "" : ` #${order.orderNumber}`,
-          ),
-        )}
         <ul class="items">
           ${this.#rowsOf(view).map((members) => this.#item(members))}
         </ul>

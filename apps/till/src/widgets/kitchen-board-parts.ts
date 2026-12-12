@@ -81,7 +81,6 @@ export const kitchenBoardStyles = css`
   .lines {
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -92,19 +91,18 @@ export const kitchenBoardStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-1);
-    padding: var(--wt-space-2) 0;
+    padding: var(--wt-space-2) var(--card-inset);
     border: 0;
     background: transparent;
     color: var(--wt-color-text);
   }
 
   .item + .item,
-  .lines > li + li {
+  .lines > li:not(.after-period) + li:not(.after-period) {
     border-top: 1px solid var(--wt-color-border);
   }
 
-  .item.held,
-  .line.held {
+  .ticket:not(.held) .item.held {
     border-top: 1px dashed var(--wt-color-field-line);
   }
 

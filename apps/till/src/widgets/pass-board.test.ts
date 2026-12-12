@@ -220,14 +220,16 @@ describe("A773 pass board widget", () => {
     expect(root(el).querySelector('[data-column="overview"]')).toBeNull();
   });
 
-  it("draws a To fire card's table, minutes and captions, and Fire emits its key once", async () => {
+  it("draws a To fire card dashed with its request time in the heading, and Fire emits its key once", async () => {
     const el = await mountBoard({ board: passBoard({ toFire: [toFireCard] }) });
     const card = cardOf(el, toFireCard.key);
     const text = card.textContent!.replace(/\s+/g, " ");
     expect(text).not.toContain("New order");
     expect(text).toContain("T4");
     expect(card.querySelector(".group-name")).toBeNull();
-    expect(card.querySelector(".age")!.textContent).toBe("7 min");
+    expect(getComputedStyle(card).borderTopStyle).toBe("dashed");
+    expect(card.querySelector(".age")).toBeNull();
+    expect(card.querySelector(".ticket-head")!.textContent).toContain("Asked 7 min ago");
     expect(itemOf(el, "req-1").textContent).toContain(t("pass.waiting_for_pass"));
     expect(itemOf(el, "req-1").textContent).toContain("Grill");
 
@@ -426,7 +428,7 @@ describe("A773 pass board widget", () => {
     expect(card.querySelector(".age")).toBeNull();
     expect(card.querySelectorAll("button, wt-button")).toHaveLength(0);
     expect(itemOf(el, "held-1").classList.contains("held")).toBe(true);
-    expect(getComputedStyle(itemOf(el, "held-1")).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(itemOf(el, "held-1")).borderTopStyle).toBe("none");
   });
 
   it("draws the owner's column order and leaves the columns they hid out", async () => {
@@ -535,10 +537,27 @@ describe("A773 pass board widget", () => {
       });
       const el = await mountBoard({ mode, board: passBoard({ inProgress: [card] }) });
       const title = cardOf(el, card.key).querySelector(".ticket-title")!;
-      expect(title.textContent!.replace(/\s+/g, " ").trim()).toBe("Counter · Ana");
+      expect(title.textContent!.replace(/\s+/g, " ").trim()).toBe("Counter Ana");
       expect(cardOf(el, card.key).querySelector(".number")!.textContent).toBe("#3");
     },
   );
+
+  it("shows each named course once in menu order", async () => {
+    const starters = { id: "starters", name: "Starters", displayOrder: 1 };
+    const mains = { id: "mains", name: "Mains", displayOrder: 2 };
+    const card = passCard({
+      items: [
+        passItem({ id: "fish", course: mains }),
+        passItem({ id: "soup", course: starters }),
+        passItem({ id: "steak", course: mains }),
+        passItem({ id: "sorbet", course: { id: "sweets", name: "Desserts", displayOrder: null } }),
+      ],
+    });
+    const el = await mountBoard({ board: passBoard({ inProgress: [card] }) });
+    expect(cardOf(el, card.key).querySelector(".course-name")?.textContent).toBe(
+      "Starters + Mains + Desserts",
+    );
+  });
 
   it("dates a Ready card by when it was ready, in whole minutes passed", async () => {
     const halfPast = passCard({ ...readyCard, key: "bill:order-8", readyAt: minutesAgo(3.5) });

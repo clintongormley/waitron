@@ -17,3 +17,5 @@ Station, Pass and Pass display show the place, order numbers and waiting or read
 3. In the next PR, add the quantity column with the 1024 px Overview default for unsaved Station layouts. Keep saved layouts, preserve named options and muted reference dishes, and bring forward Lane P’s mixed Held label, allergen marks and dish-row points from its first read.
 
 Header, column headings, Overview styling, device choices, new action buttons and Undo, held-table allergies, and View only remain in later cuts.
+
+At 03:37 the watcher directed the k1 treatment for a requested To fire card. Draw its dashed border and a localized Asked time in the heading, and apply Lane P’s first read to the card dividers, notes and joined bill spacing.

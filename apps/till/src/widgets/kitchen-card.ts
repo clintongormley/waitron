@@ -31,6 +31,7 @@ interface KitchenCard {
   now: number;
   reducedMotion?: boolean;
   advance?: { run: () => void; label: string };
+  notes?: readonly Part[];
   body: TemplateResult;
   actions: readonly Part[];
   help: Part;
@@ -74,6 +75,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
       ${card.groupName ? html`<span class="group-name">${card.groupName}</span>` : nothing}
       ${card.note ?? nothing}
     </span>`;
+  const notes = card.notes?.filter((note) => note !== nothing) ?? [];
   const actions = card.actions.filter((action) => action !== nothing);
   return html`<article
     class="ticket help-anchor help-inset ${accent}${card.ready ? " card-ready" : ""}"
@@ -88,7 +90,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
             ${head}<span class="visually-hidden">${card.advance.label}</span>
           </button>`
     }
-    ${card.body}
+    ${notes.length === 0 ? nothing : html`<div class="ticket-notes">${notes}</div>`} ${card.body}
     ${actions.length === 0 ? nothing : html`<footer class="ticket-actions">${actions}</footer>`}
     ${card.help}
   </article>`;
@@ -108,13 +110,12 @@ export const kitchenCardStyles = [
   css`
     .ticket {
       --card-edge: var(--wt-color-border);
+      --card-inset: var(--wt-space-4);
       --age-fill: var(--wt-color-badge-neutral-tint);
       --age-ink: var(--wt-color-text);
       display: flex;
       flex-direction: column;
-      gap: var(--wt-space-2);
       min-width: 0;
-      padding: var(--wt-space-3);
       border: 1px solid var(--card-edge);
       border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
       background: var(--wt-color-surface);
@@ -146,6 +147,7 @@ export const kitchenCardStyles = [
       --card-edge: var(--wt-color-field-line);
       border-width: 2px;
       border-style: dashed;
+      background: transparent;
     }
 
     .ticket.age-forgotten.flash {
@@ -170,7 +172,7 @@ export const kitchenCardStyles = [
       gap: var(--wt-space-1) var(--wt-space-2);
       align-items: start;
       color: var(--wt-color-text);
-      padding: 0 0 var(--wt-space-2);
+      padding: var(--wt-space-3) var(--card-inset) var(--wt-space-2);
       border: 0;
       border-bottom: 1px solid var(--wt-color-border);
       text-align: start;
@@ -205,6 +207,7 @@ export const kitchenCardStyles = [
 
     .ticket-meta {
       grid-column: 1 / -1;
+      column-gap: var(--wt-space-4);
       color: var(--wt-color-text-muted);
       font-size: calc(var(--wt-font-size-md) * 16 / 14);
     }
@@ -213,8 +216,8 @@ export const kitchenCardStyles = [
       min-width: 0;
     }
 
-    .ticket-order + .ticket-order::before {
-      content: "· ";
+    .ticket-status {
+      font-weight: var(--wt-font-weight-bold);
     }
 
     .age {
@@ -229,11 +232,27 @@ export const kitchenCardStyles = [
       font-weight: var(--wt-font-weight-kitchen-allergy);
     }
 
+    .ticket-notes {
+      padding-block: var(--wt-space-2);
+      border-bottom: 1px solid var(--wt-color-border);
+    }
+
+    .ticket-notes,
     .ticket-actions {
       display: flex;
       flex-direction: column;
       gap: var(--wt-space-2);
-      padding-top: var(--wt-space-2);
+      padding-inline: var(--card-inset);
+    }
+
+    .kitchen-note {
+      margin: 0;
+      color: var(--wt-color-text);
+      overflow-wrap: anywhere;
+    }
+
+    .ticket-actions {
+      padding-block: var(--wt-space-2) var(--wt-space-3);
       border-top: 1px solid var(--wt-color-border);
     }
   `,

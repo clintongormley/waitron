@@ -35,17 +35,9 @@ export const stationQueueStyles = css`
     box-shadow: 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }
 
-  .kitchen-note {
-    margin: 0;
-    padding: var(--wt-space-2);
-    color: var(--wt-color-text);
-    background: var(--wt-color-surface);
-    overflow-wrap: anywhere;
-  }
-
   .elsewhere {
     border-top: 1px solid var(--wt-color-border);
-    padding-top: var(--wt-space-2);
+    padding: var(--wt-space-2) var(--card-inset);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
@@ -93,6 +85,10 @@ export const stationQueueStyles = css`
     align-items: flex-start;
     gap: var(--wt-space-1);
     margin-bottom: var(--wt-space-1);
+  }
+
+  .movable > wt-button {
+    margin-inline-start: var(--card-inset);
   }
 
   .line-modifiers,
@@ -150,8 +146,12 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-1);
   }
 
+  .course + .course {
+    border-top: 1px solid var(--wt-color-border);
+  }
+
   .course-head {
-    margin: var(--wt-space-1) 0 0;
+    margin: var(--wt-space-1) var(--card-inset) 0;
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-text-muted);
@@ -160,6 +160,7 @@ export const stationQueueStyles = css`
 
   .goes-with {
     margin: 0;
+    padding-inline: var(--card-inset);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
@@ -182,11 +183,16 @@ export const stationQueueStyles = css`
 
   .print-problem {
     align-self: flex-start;
-    margin: 0;
+    margin: var(--wt-space-1) var(--card-inset);
+  }
+
+  .after-period {
+    margin-inline: var(--card-inset);
   }
 
   .whole-ticket {
     display: inline-block;
+    margin: var(--wt-space-1) var(--card-inset);
     align-self: flex-start;
     padding: 0 var(--wt-space-2);
     border: 1px solid var(--wt-color-border);

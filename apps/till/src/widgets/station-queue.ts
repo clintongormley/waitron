@@ -767,9 +767,9 @@ export class TillStationQueue extends LitElement {
               run: () => this.#advanceHeading(card, stage),
               label: `${t("station.bump_ticket")} #${first.orderNumber}`,
             },
+      notes: card.orders.map((order) => kitchenOrderNote(order.kitchenNote, tag(order))),
       body: html`
         ${stage === undefined ? nothing : this.#wholeTicket(first)}
-        ${card.orders.map((order) => kitchenOrderNote(order.kitchenNote, tag(order)))}
         ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
         ${sections.map((section) => this.#courseSection(section, row, sections.length > 1))}
         ${goesWith(card)} ${card.orders.map((order) => this.#elsewhere(order, tag(order)))}

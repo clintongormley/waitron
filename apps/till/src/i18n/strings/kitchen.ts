@@ -46,6 +46,7 @@ export const catalanKitchen = {
   "pass.station_closed_dish": "{station} està tancada per avui: aquest plat no es pot enviar",
   "pass.station_closed_extra":
     "{station} està tancada: «Envia ara» l’envia igualment a aquesta estació",
+  "pass.asked_ago": "Demanat {ago}",
   "pass.waiting_for_pass": "Pendent del passe",
   "station.acknowledge_error": "No s’ha pogut treure l’avís.",
   "station.advance": "Avança",

@@ -469,7 +469,7 @@ describe("A773 pass board widget: dishes", () => {
     ]).toEqual(["1px", "0px", "0px", "0px"]);
   });
 
-  it("keeps a held reference dish muted with its dashed hairline", async () => {
+  it("keeps a held reference dish muted and separates it with a solid hairline", async () => {
     const el = await mountBoard(
       passBoard({
         held: [
@@ -504,13 +504,23 @@ describe("A773 pass board widget: dishes", () => {
       "rgb(1, 2, 3)",
     );
     const box = getComputedStyle(itemOf(el, "held-elsewhere"));
-    expect(box.borderTopColor).toBe(tokenColour(el.parentElement!, "--wt-color-field-line"));
+    expect(box.borderTopColor).toBe(tokenColour(el.parentElement!, "--wt-color-border"));
     expect([
       box.borderTopStyle,
       box.borderRightStyle,
       box.borderBottomStyle,
       box.borderLeftStyle,
-    ]).toEqual(["dashed", "none", "none", "none"]);
+    ]).toEqual(["solid", "none", "none", "none"]);
+  });
+
+  it("marks a held dish with a dashed line when the same card has cooking dishes", async () => {
+    const el = await inProgress([
+      passItem({ id: "cooking", phase: "preparing", state: "preparing" }),
+      passItem({ id: "held", phase: "held", firedAt: null, requestedAt: null }),
+    ]);
+    const style = getComputedStyle(itemOf(el, "held"));
+    expect(style.borderTopStyle).toBe("dashed");
+    expect(style.borderTopColor).toBe(tokenColour(el.parentElement!, "--wt-color-field-line"));
   });
 
   it("keeps notes and option answers muted on dishes shown for reference", async () => {
