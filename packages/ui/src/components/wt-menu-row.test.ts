@@ -102,11 +102,11 @@ test("keeps the help badge beside the new action", async () => {
       <wt-menu-row action divider label="Guests" help="Change the guest count." help-label="Help: Guests"></wt-menu-row>
     </wt-row-actions>`,
   );
-  const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+  const trigger = sheet.shadowRoot!.querySelector("button")!;
   const row = sheet.querySelector("wt-menu-row")!;
   const picked = vi.fn();
   row.addEventListener("click", picked);
-  await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+  await userEvent.click(trigger);
   const action = page.getByRole("button", { name: "Guests", exact: true });
   const help = page.getByRole("button", { name: "Help: Guests" });
   await expect.element(action).toBeVisible();
@@ -122,10 +122,10 @@ test("keeps the help badge beside the new action", async () => {
   expect(picked).not.toHaveBeenCalled();
   await tooltip.click();
   expect(picked).not.toHaveBeenCalled();
-  expect(popup.matches(":popover-open")).toBe(true);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
   await action.click();
   expect(picked).toHaveBeenCalledOnce();
-  expect(popup.matches(":popover-open")).toBe(false);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
 const MENU =
