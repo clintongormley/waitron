@@ -9,6 +9,8 @@ their invoice. Enter the date you received it, the total and each line of its VA
 Use up to two decimals for each amount. Correct any highlighted numbers before you save.
 Choose **Save** to record it. To correct an existing entry, open its edit action.
 
+Use **Close** to dismiss a delete message above the invoice list.
+
 ## Invoice numbers {#invoice-numbers}
 
 A supplier may restart their numbers each January. You can record invoice 001 issued in 2026 and
