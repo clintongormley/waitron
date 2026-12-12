@@ -132,6 +132,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
   return html`<section
     class="payments"
     data-pay-payments
+    ?data-refusal-steps=${!host.showHeading}
     aria-labelledby=${host.showHeading ? "payments-heading" : nothing}
   >
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}

@@ -495,7 +495,9 @@ export class TillCancelCreditDialog extends LitElement {
       this.shownRefusal?.canStop !== true;
     const error = unservedInFooter ? reopenUnservedText(unserved) : this.#bottomMessage();
     return html`<div class="body">
-      <p data-cancel-credit-scope>${this.#scopeText()}</p>
+      <p data-cancel-credit-scope ?data-refusal-steps=${this.mode === "split"}>
+        ${this.#scopeText()}
+      </p>
       ${this.mode === "split" ? nothing : this.#reasonField(fieldError)}
       ${unserved === null || unservedInFooter ? nothing : this.#unservedBody(unserved)}
       ${served === undefined ? nothing : this.#servedBody(served)}

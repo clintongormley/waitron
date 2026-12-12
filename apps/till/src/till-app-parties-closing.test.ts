@@ -48,7 +48,7 @@ import {
   closingEdits,
   held,
 } from "../test/party-app-fixture.js";
-import { closeRefusalBox, shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
+import { shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
 
 describe("till-app: cancelling an invoiced bill", () => {
   const invoiced: PartyBill = {
@@ -3375,7 +3375,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const choice = el.shadowRoot!.querySelector<HTMLElement>('[data-finish-refund="sale-wo-4"]')!;
     expect(choice).not.toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("find_bill.invoice_load_failed"));
-    await closeRefusalBox();
     await userEvent.click(choice);
     await flush(el, 10);
     expect(receipt).toHaveBeenCalledTimes(2);
