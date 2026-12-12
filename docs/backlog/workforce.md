@@ -145,8 +145,8 @@ are the go-ahead to change them. Mock-ups go to the owner.
 
 - **"Some times are missing."** shows above a clock-in of 17:10 and a clock-out of 21:20. Say exactly
   what is missing, or nothing.
-- **"Clocked out 21:20 · added automatically" and "You answered 21:20"** repeat each other on a
-  missing-times card, and "answered" does not say what the question was. Show one clear line.
+- **"Clocked out 21:20 · added automatically" and "You confirmed your clock-out at 21:20"** repeat
+  each other on a missing-times card. Show one clear line.
 - **"Fix my hours" opens with every field blank.** Fill in the times the screen already knows.
 
 ## Decisions and deliberate limits

@@ -7,13 +7,15 @@ const root = join(import.meta.dirname, "..");
 const instructions =
   /\b(?:(?:correct|complete) the (?:highlighted|marked) (?:fields?|staffing blocks)|(?:corrige|completa) (?:los|el) campos? (?:marcados?|señalados?|resaltados?)|(?:cal corregir|corregeix|corregix|completa) (?:els|el) camps? (?:marcats?|assenyalats?))\b/iu;
 
-it("keeps generic correction instructions out of Dashboard and Setup forms", () => {
+it("keeps generic correction instructions out of Dashboard, Setup, Till and custodian forms", () => {
   const sources = globSync(
     [
       "apps/{dashboard,setup}/src/**/*.ts",
       "packages/{dashboard-kit,dashboard-modules}/src/**/*.ts",
       "packages/*/src/{dashboard,setup}/**/*.ts",
-      "packages/workforce/src/hours-ui/attendance-correction-dialog.ts",
+      "apps/till/src/**/*.ts",
+      "packages/workforce/src/hours-ui/**/*.ts",
+      "packages/fiscal-verifactu/src/custodian/**/*.ts",
     ],
     {
       cwd: root,

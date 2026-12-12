@@ -76,7 +76,7 @@ it("replaces a vanished selection with the default and keeps the field refusal w
   expect(field.value).toBe("pass");
   expect(field.error).toBe("That station cannot take the work now.");
   expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-    "Correct the highlighted fields to continue.",
+    "Some fields are not valid.",
   );
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.disabled,
