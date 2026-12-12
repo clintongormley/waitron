@@ -589,10 +589,10 @@ describe("the outline ring", () => {
   });
 
   test("the forgotten marker takes its accessible name from an app-supplied label, never hardcoded here", async () => {
-    const el = await mountToken(table({ timingBand: "forgotten" }), { forgotten: "Olvidada" });
+    const el = await mountToken(table({ timingBand: "forgotten" }), { forgotten: "Olvidado" });
     const marker = el.shadowRoot!.querySelector("[data-forgotten]")!;
     expect(marker.getAttribute("role")).toBe("img");
-    expect(marker.getAttribute("aria-label")).toBe("Olvidada");
+    expect(marker.getAttribute("aria-label")).toBe("Olvidado");
     expect(marker.hasAttribute("aria-hidden")).toBe(false);
   });
 

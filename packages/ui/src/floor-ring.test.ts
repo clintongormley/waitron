@@ -165,7 +165,7 @@ test("paints the ring from the danger, warning and field-line tokens", async () 
   }
 });
 
-test("draws Waiting's outline half as thick as the others", async () => {
+test("draws the outline for food on its way half as thick as the others", async () => {
   const tokens = { "--wt-space-1": "8px" };
   for (const name of RINGS) {
     const shadow = getComputedStyle(ringOf(await probe(name, false, tokens))).boxShadow;
