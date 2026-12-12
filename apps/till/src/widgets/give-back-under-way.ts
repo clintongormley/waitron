@@ -15,6 +15,7 @@ import {
   APPROVER_OR_RIGHT_REFUSALS,
   NEEDS_APPROVER,
   askedAgainText,
+  correctionResult,
   correctiveReceiptNote,
   holdingReload,
   readApprovers,
@@ -57,6 +58,12 @@ export type GiveBackUnderWayApi = Pick<
 
 type Override = { personId: string; pin: string };
 type Step = () => Promise<void>;
+/** The detail of `give-back-busy`, which always carries `correction`; the window has none before it. */
+export interface UnderWayNow {
+  busy: boolean;
+  held: boolean;
+  correction?: InvoiceCorrectionView;
+}
 interface Retry {
   step: Step;
   lost: StringKey;
@@ -118,8 +125,8 @@ function cashNow(tenders: readonly RefundableTender[]): {
 
 /** A give-back still under way (D12): what is back, what is left, and the steps that finish it.
  * Closing the window it sits in ends nothing. `give-back-busy` says when a step starts and ends,
- * so the window is not closed before a step's answer is shown, and, as `held`, whether a step is
- * out or staff have its answer to read. */
+ * so the window is not closed before a step's answer is shown; as `held`, whether a step is out or
+ * staff have its answer to read; and the `correction` shown, each time it changes. */
 @customElement("till-give-back-under-way")
 export class TillGiveBackUnderWay extends LitElement {
   static override styles = [baseStyles, giveBackStyles];
@@ -128,6 +135,8 @@ export class TillGiveBackUnderWay extends LitElement {
   @property({ type: Boolean }) fullInvoice = false;
   @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) correction!: InvoiceCorrectionView;
+  /** What the press that left this correction under way gave back besides, said once it ends. */
+  @property({ attribute: false }) earlier: string | null = null;
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
@@ -176,10 +185,6 @@ export class TillGiveBackUnderWay extends LitElement {
     super.disconnectedCallback();
     this.#abandonCard();
   }
-  /** Whether the correction shown is filed; the window reads it at each `give-back-busy`. */
-  get filed(): boolean {
-    return this.current.state === "filed";
-  }
   #held(): boolean {
     return (
       this.busy ||
@@ -197,11 +202,11 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   override updated(changed: PropertyValues): void {
     const held = this.#held();
-    if (changed.has("busy") || held !== this.#lastHeld) {
+    if (changed.has("busy") || changed.has("current") || held !== this.#lastHeld) {
       this.#lastHeld = held;
       this.dispatchEvent(
-        new CustomEvent("give-back-busy", {
-          detail: { busy: this.busy, held },
+        new CustomEvent<UnderWayNow>("give-back-busy", {
+          detail: { busy: this.busy, held, correction: this.current },
           bubbles: true,
           composed: true,
         }),
@@ -686,14 +691,21 @@ export class TillGiveBackUnderWay extends LitElement {
     const receiptsOwn =
       this.#filedHere === correction.id && correction.corrective === undefined && !this.fullInvoice;
     if (receiptsOwn) this.#printerAtFiling ??= this.receiptPrinter;
-    return html`<div class="body-step" data-outcome ?data-completed=${this.filed} role="status">
-        ${this.filed ? largeSuccessMark : nothing}
+    const filed = correction.state === "filed";
+    return html`<div class="body-step" data-outcome ?data-completed=${filed} role="status">
+        ${correctionResult(correction) === "give_back.refunded" ? largeSuccessMark : nothing}
+        ${this.earlier === null ? nothing : html`<p>${this.earlier}</p>`}
         <p>${said}${cash}</p>
         ${corrective.map((line) => html`<p>${line}</p>`)}
         ${receiptsOwn ? correctiveReceiptNote(this.#printerAtFiling) : nothing}
       </div>
       <wt-form-actions
-        ><wt-button variant="primary" data-done @click=${() => this.close()}
+        ><wt-button
+          variant="primary"
+          data-done
+          .loading=${this.busy}
+          .disabled=${this.busy}
+          @click=${() => this.close()}
           >${t("give_back.done")}</wt-button
         ></wt-form-actions
       >`;
