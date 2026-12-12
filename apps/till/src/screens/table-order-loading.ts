@@ -2,13 +2,30 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { TableState } from "../api/floor-api.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { countText, t } from "../i18n/t.js";
-import type { FirstReadView } from "../state/first-read.js";
+import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { detailsHeading } from "../state/floor-today.js";
 import {
   firstMenuRead,
   firstOrderRead,
   firstReadNoticeStyles,
 } from "../widgets/first-read-notice.js";
+
+export class TableOrderRead {
+  #stop?: () => void;
+
+  constructor(private readonly show: (stage: FirstReadView) => void) {}
+
+  watch(loading: boolean): void {
+    this.stop();
+    this.show("quiet");
+    this.#stop = loading ? watchFirstRead(this.show) : undefined;
+  }
+
+  stop(): void {
+    this.#stop?.();
+    this.#stop = undefined;
+  }
+}
 
 export const tableOrderLoadingStyles = [
   firstReadNoticeStyles,
