@@ -45,6 +45,11 @@ describe("attendance questions before work", () => {
     expect(Number(getComputedStyle(time).fontWeight)).toBeGreaterThan(
       Number(getComputedStyle(time.closest("p")!).fontWeight),
     );
+    const sentenceStyle = getComputedStyle(time.closest("p")!);
+    expect(parseFloat(sentenceStyle.lineHeight)).toBeCloseTo(
+      1.45 * parseFloat(sentenceStyle.fontSize),
+      0,
+    );
     expect(el.shadowRoot!.textContent).not.toMatch(/unconfirmed/i);
   });
 

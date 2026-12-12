@@ -77,6 +77,7 @@ export class AttendanceQuestions extends LitElement {
       }
       .sentence {
         font-size: var(--wt-menu-row-label-size);
+        line-height: 1.45;
       }
       .muted {
         color: var(--wt-color-text-muted);
