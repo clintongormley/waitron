@@ -864,6 +864,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "working_order.not_settled": {
     en: "This order can no longer be handed over",
     es: "Este pedido ya no se puede entregar",
+    "ca-ES": "La comanda ja no es pot lliurar",
   },
   "ticket.not_fired": {
     en: "Nothing on this order has gone to the station, so there is nothing to hand over",

@@ -45,6 +45,18 @@ it("the over-limit refusal names the limit for a simplified invoice", () => {
   );
 });
 
+it.each([
+  ["ca-ES", "Moure aquests plats deixaria el total del compte 5,00 € per sota"],
+  ["ca-ES-valencia", "Moure estos plats deixaria el total del compte 5,00 € per davall"],
+] as const)("shows the movement refusal and Refund amount in %s", async (locale, refusal) => {
+  setLocale(locale);
+  const refund = await drawnButton({ excess: "5.00" }, "[data-refund-excess]");
+  expect(host!.querySelector(".error-part")!.textContent?.trim().replace(/\s/g, " ")).toContain(
+    refusal,
+  );
+  expect(refund.textContent?.trim().replace(/\s/g, " ")).toBe("Retorna 5,00 €");
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "shows the simplified invoice limit for a sent order in %s",
   (locale) => {
