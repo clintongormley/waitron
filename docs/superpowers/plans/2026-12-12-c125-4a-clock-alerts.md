@@ -14,3 +14,5 @@ In either regional Dashboard preview, staff can read why a box's time needs atte
 - [ ] Rerun the three files with `pnpm exec vitest run scripts/staff-catalogues.test.ts`, `pnpm --filter @waitron/dashboard-kit exec vitest run src/alert-messages.test.ts`, and `pnpm --filter @waitron/dashboard exec vitest run src/i18n/alerts.test.ts`. Run `scripts/alert-codes.test.ts`, `scripts/ongoing-alert-codes.test.ts`, `scripts/english-only.test.ts`, and the Dashboard `dashboard-app.alerts-text`, `alerts-screen`, `alerts-bell` and `box-status-rows` test files. Use the existing shell fixture and Lane K's `receipts/c125-4a-payment-alerts/k-payment-alert-picture.browser.test.ts` capture pattern. Inspect a clock correction and a long paused-payment message on Alerts, the bell, the toast and Box status across phone and desktop and both themes, with English and Spanish alongside the two regional previews. Send the pictures to Lane P before landing.
 
 Expect 65–105 product lines and 45–75 test lines. Budget under three hours to open the pull request.
+
+Lane P’s 12 December wording read matched the Till’s Valencian «servici d’hora» as well as its Catalan «servei d’hora».

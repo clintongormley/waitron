@@ -466,9 +466,9 @@ export const ALERT_MESSAGES: Readonly<
         en: "The spare box's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on both boxes.",
         es: "El reloj del servidor de reserva y el reloj de este servidor difieren en {differenceMs:duration}. Comprueba la fecha y la hora de ambos servidores.",
         "ca-ES":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor en espera i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
         "ca-ES-valencia":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor en espera i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
       },
     },
   },
