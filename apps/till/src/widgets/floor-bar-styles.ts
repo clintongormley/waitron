@@ -269,10 +269,6 @@ export const floorBarStyles = css`
     font-weight: var(--wt-font-weight-bold);
     text-align: start;
   }
-  [data-floor-zone-chooser] [data-floor-alert-dot] {
-    inline-size: var(--wt-space-3);
-    block-size: var(--wt-space-3);
-  }
   .floor-zone-trigger {
     display: inline-flex;
     align-items: center;

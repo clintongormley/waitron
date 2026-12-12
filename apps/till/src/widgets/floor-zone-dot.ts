@@ -26,8 +26,8 @@ export const floorZoneDotStyles = css`
   [data-floor-alert-dot] {
     display: inline-block;
     flex: none;
-    inline-size: var(--wt-space-2);
-    block-size: var(--wt-space-2);
+    inline-size: var(--wt-space-3);
+    block-size: var(--wt-space-3);
     border-radius: var(--wt-radius-full);
     background: var(--floor-mark-color, var(--wt-color-warning));
     outline: var(--floor-mark-outline, none);
