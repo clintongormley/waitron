@@ -132,6 +132,8 @@ export class AttendanceQuestions extends LitElement {
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property({ type: Boolean }) reading = false;
+  /** Answer later is under way: the card stays as it is, with Answer later loading. */
+  @property({ type: Boolean }) leaving = false;
   @property() error = "";
   @property({ attribute: false }) readError?: { message: string; unreachable: boolean };
 
@@ -144,6 +146,7 @@ export class AttendanceQuestions extends LitElement {
     if (
       !this.isConnected ||
       this.busy ||
+      this.leaving ||
       (this.reading && type !== "cancel-attendance") ||
       (this.blocked &&
         type !== "cancel-attendance" &&
@@ -169,7 +172,7 @@ export class AttendanceQuestions extends LitElement {
   }
 
   #prompt(prompt: AttendancePrompt, pendingProposalEntries: ReadonlySet<string>) {
-    const disabled = this.busy || this.reading || this.blocked;
+    const disabled = this.busy || this.reading || this.blocked || this.leaving;
     const item = this.inbox?.items.find((candidate) => candidate.id === prompt.itemId);
     const proposal = prompt.kind === "proposal";
     const pending = item?.direction === "manager_proposal" && item.status === "waiting-worker";
@@ -240,7 +243,7 @@ export class AttendanceQuestions extends LitElement {
               <h1>${this.#t("attendance.questions")}</h1>
             </header>`
       }
-      ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
+      ${this.error ? html`<p role="status">${this.error}</p>` : this.reading && !this.leaving ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), () => this.#emit(null, "retry-attendance"), true, this.busy || this.reading) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt, pendingProposalEntries))}
     </div>`;
@@ -260,6 +263,7 @@ export class AttendanceQuestions extends LitElement {
                       slot="link"
                       variant="ghost"
                       .disabled=${this.busy}
+                      ?loading=${this.leaving}
                       @click=${(event: Event) => this.#emit(event, "cancel-attendance")}
                       >${this.#t("attendance.answer_later")}</wt-button
                     >`

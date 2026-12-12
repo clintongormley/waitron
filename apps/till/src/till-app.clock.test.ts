@@ -10,6 +10,7 @@ import { en } from "./i18n/strings.js";
 import { ServerRouter } from "./api/server-router.js";
 import type { MyShift, TillClockState } from "./api/attendance-api.js";
 import {
+  askAtClockIn,
   clockApp,
   clockOutButton,
   clockOutSheet,
@@ -46,6 +47,7 @@ describe("till clocking integration", () => {
           personId: "p1",
         });
       await signIn(f.el);
+      if (screen === "attendance-questions") await askAtClockIn(f);
       const shown = () =>
         f.el.shadowRoot!.querySelector(
           screen === "clock-in" ? "till-clock-in-screen" : "workforce-attendance-questions",
@@ -894,10 +896,8 @@ describe("till clocking integration", () => {
     const old = deferred<TillClockState>();
     f.api.getClockState.mockReturnValueOnce(old.promise);
     await signIn(f.el);
-    await vi.waitFor(() =>
-      expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
-    );
-    expect(clockPage(f.el)).toBeNull();
+    await vi.waitFor(() => expect(clockPage(f.el)).not.toBeNull());
+    expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).toBeNull();
     router.dispatchEvent(new CustomEvent("server-changed", { detail: { from: "one", to: "two" } }));
     await vi.waitFor(() =>
       expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),

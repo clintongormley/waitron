@@ -3,7 +3,16 @@ import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
-import { clockApp, clockState, deferred, signIn, shellAction, working } from "../test/clock-app.js";
+import {
+  clockApp,
+  clockPage,
+  clockState,
+  deferred,
+  pageButton,
+  signIn,
+  shellAction,
+  working,
+} from "../test/clock-app.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
 import { asPage, expectAtEdges } from "../test/page-layout.js";
@@ -213,11 +222,10 @@ it("Hours reads the week after a failed initial clock read", async () => {
   f.api.getClockState.mockRejectedValueOnce(new TypeError("initial clock offline"));
   await signIn(f.el);
   await vi.waitFor(() =>
-    expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
+    expect(clockPage(f.el)?.shadowRoot?.querySelector("[role=alert]")).toBeTruthy(),
   );
-  const questions = f.el.shadowRoot!.querySelector("workforce-attendance-questions")!;
-  await questions.updateComplete;
-  await userEvent.click(questions.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
+  expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).toBeNull();
+  await pageButton(f.el, "[data-cancel]");
   await working(f.el);
   await open(f.el);
   await vi.waitFor(() => expect(screen(f.el)!.view?.workedMinutes).toBe(480));
@@ -235,11 +243,10 @@ it("Hours shows a failed clock read's message", async () => {
     .mockRejectedValueOnce(new TypeError("still offline"));
   await signIn(f.el);
   await vi.waitFor(() =>
-    expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
+    expect(clockPage(f.el)?.shadowRoot?.querySelector("[role=alert]")).toBeTruthy(),
   );
-  const questions = f.el.shadowRoot!.querySelector("workforce-attendance-questions")!;
-  await questions.updateComplete;
-  await userEvent.click(questions.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
+  expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).toBeNull();
+  await pageButton(f.el, "[data-cancel]");
   await working(f.el);
   await open(f.el);
   expect(screen(f.el)!.error).not.toBe("");

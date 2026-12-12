@@ -232,7 +232,8 @@ uses the standard dialog. Both offer **Fix my hours** from the chosen day when a
 already considering a request.
 
 [Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
-question cards in both apps. The till opens it before work and offers **Answer later**. The dashboard
+question cards in both apps. The till opens it when the person presses **Clock in** with questions
+open, and offers **Answer later**, which goes on to the clock-in. The dashboard
 opens it from the question strip in **My hours**. Pass a failed inbox read as `readError` with its
 message and connection flag. Each app sends answers through its own attendance API.
 

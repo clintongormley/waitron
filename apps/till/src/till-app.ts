@@ -3748,7 +3748,7 @@ export class TillApp extends LitElement {
       this.operatorPersonId = personId;
       this.permissions = permissions;
       this.#configureSessionActivity();
-      this.#ownTime.startAttendance(personId, signIn, session, !switched);
+      this.#ownTime.startAttendance(personId, signIn, session);
       this.#ownTime.startClocking(personId, signIn, session, !switched);
     }
     this.#menuOffers.resetPolledMenus();
@@ -6382,12 +6382,7 @@ export class TillApp extends LitElement {
     if (clocking === this.#clockingAllowed()) return;
     this.#ownTime.clearClockAccessLost();
     if (this.#clockingAllowed()) {
-      this.#ownTime.startAttendance(
-        this.operatorPersonId,
-        this.#signIns,
-        this.#operatorSession,
-        false,
-      );
+      this.#ownTime.startAttendance(this.operatorPersonId, this.#signIns, this.#operatorSession);
       this.#ownTime.startClocking(
         this.operatorPersonId,
         this.#signIns,
@@ -13386,14 +13381,16 @@ export class TillApp extends LitElement {
                             if (!event.detail.open) return;
                             const chooser = event.composedPath()[0] as HTMLElement;
                             this.#kitchenEntryCounts.open(chooser, this.api, this.#live);
-                            if (chooser.matches("[data-test=more-menu]"))
-                              void this.shadowRoot
-                                ?.querySelector("till-hours-approval-screen")
-                                ?.refresh();
+                            if (!chooser.matches("[data-test=more-menu]")) return;
+                            this.#ownTime.refreshCheckTimes();
+                            void this.shadowRoot
+                              ?.querySelector("till-hours-approval-screen")
+                              ?.refresh();
                           }}
                           .hoursApprovalCount=${canApproveHours ? (approvalCount ?? 0) : undefined}
                           .floorApprovalPending=${canApproveHours && approvalCount === null}
                           .hoursBusy=${this.#ownTime.hoursBusy}
+                          .checkTimesCount=${this.#ownTime.checkTimesCount}
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
                           .barTables=${signingIn ? [] : this.#barTables()}

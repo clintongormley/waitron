@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountHandheldFloor, mountWidget, openTillMore } from "./test-helpers.js";
 import "../screens/till-floor-screen.js";
@@ -254,9 +254,7 @@ it.each([
   const hours = vi.fn();
   el.addEventListener("my-hours", hours);
   await openTillMore(el);
-  await userEvent.click(
-    more.querySelector("[data-my-hours]")!.shadowRoot!.querySelector("button")!,
-  );
+  await userEvent.click(more.querySelector<HTMLElement>("button[data-my-hours]")!);
   expect(hours).toHaveBeenCalledOnce();
 });
 
@@ -408,4 +406,170 @@ it("keeps the sheet usable after leaving and returning to the page", async () =>
   } finally {
     observe.mockRestore();
   }
+});
+
+it.each(["en-GB", "es-ES"] as const)(
+  "counts open Check your times questions on Your time and My hours, never on More (%s)",
+  async (locale) => {
+    const before = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        operatorName: "Ana",
+        clockAvailable: true,
+        affordances: ["schedule"],
+        checkTimesCount: 2,
+      });
+      const more = await openTillMore(el);
+      expect(more.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
+      expect(more.querySelector("wt-count-badge[slot=badge]")).toBeNull();
+      expect(more.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
+        t("shell.more"),
+      );
+      const time = more.querySelector<HTMLElement>('[data-floor-layer-link="time"]')!;
+      await expect
+        .element(page.elementLocator(time))
+        .toHaveAccessibleName(
+          `${t("floor.menu_time")} 2 ${t("hours.mine")}, ${t("floor.schedule_subtitle")}`,
+        );
+      const timeBadge = time.querySelector("wt-count-badge")!;
+      expect([timeBadge.tone, timeBadge.count]).toEqual(["warning", 2]);
+      await userEvent.click(time);
+      await more.updateComplete;
+      const hours = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+      expect(hours.getAttribute("aria-label")).toBe(`${t("hours.mine")} 2`);
+      const hoursBadge = hours.querySelector("wt-count-badge")!;
+      expect([hoursBadge.tone, hoursBadge.count]).toEqual(["warning", 2]);
+      expect(more.querySelector(".schedule wt-count-badge")).toBeNull();
+      el.checkTimesCount = 0;
+      await el.updateComplete;
+      expect(more.querySelector("wt-count-badge")).toBeNull();
+      const plain = more.querySelector("[data-my-hours]")!;
+      expect(plain).toBe(hours);
+      expect(plain.hasAttribute("aria-label")).toBe(false);
+      await expect.element(page.elementLocator(plain)).toHaveAccessibleName(t("hours.mine"));
+      await userEvent.click(more.querySelector<HTMLElement>("[data-floor-layer-back]")!);
+      await more.updateComplete;
+      const link = more.querySelector('[data-floor-layer-link="time"]')!;
+      expect(link.hasAttribute("aria-label")).toBe(false);
+      expect(link.querySelector("wt-count-badge")).toBeNull();
+    } finally {
+      setLocale(before);
+    }
+  },
+);
+
+it("lines up Your time's count with My hours' count, the same gap before the same chevron", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    affordances: ["schedule"],
+    checkTimesCount: 2,
+  });
+  const more = await openTillMore(el);
+  const time = more.querySelector<HTMLElement>('[data-floor-layer-link="time"]')!;
+  const timeBadge = time.querySelector("wt-count-badge")!.getBoundingClientRect();
+  const timeChevron = time.querySelector('wt-icon[name="chevron-right"]')!.getBoundingClientRect();
+  await userEvent.click(time);
+  await more.updateComplete;
+  const hours = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+  const hoursBadge = hours.querySelector("wt-count-badge")!.getBoundingClientRect();
+  const hoursChevron = hours
+    .querySelector("wt-menu-row")!
+    .shadowRoot!.querySelector('[part="chevron"]')!
+    .getBoundingClientRect();
+  expect({
+    gap: timeChevron.left - timeBadge.right,
+    badgeRight: timeBadge.right,
+    chevronRight: timeChevron.right,
+  }).toEqual({
+    gap: hoursChevron.left - hoursBadge.right,
+    badgeRight: hoursBadge.right,
+    chevronRight: hoursChevron.right,
+  });
+});
+
+it("puts the count on My hours alone when it sits on the first layer, with no My schedule", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    checkTimesCount: 1,
+  });
+  const more = await openTillMore(el);
+  expect(more.querySelector('[data-floor-layer-link="time"]')).toBeNull();
+  const hours = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+  expect(hours.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
+  expect(hours.querySelector("wt-count-badge")!.count).toBe(1);
+  expect(more.querySelectorAll("wt-count-badge")).toHaveLength(1);
+  const opened = vi.fn();
+  el.addEventListener("my-hours", opened);
+  await userEvent.click(hours);
+  expect(opened).toHaveBeenCalledOnce();
+  el.hoursBusy = true;
+  await el.updateComplete;
+  const busy = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+  expect(busy).toBe(hours);
+  expect(busy.getAttribute("aria-disabled")).toBe("true");
+  busy.click();
+  expect(opened).toHaveBeenCalledOnce();
+});
+
+it("keeps My hours focused while its count arrives and goes, and while it waits on a clock action", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    checkTimesCount: 0,
+  });
+  const more = await openTillMore(el);
+  const plain = page.getByRole("button", { name: t("hours.mine"), exact: true });
+  await expect.element(plain).toBeVisible();
+  (plain.element() as HTMLElement).focus();
+  el.checkTimesCount = 1;
+  const counted = page.getByRole("button", { name: `${t("hours.mine")} 1`, exact: true });
+  await expect.poll(() => counted.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
+  el.hoursBusy = true;
+  await el.updateComplete;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  expect(counted.element().matches(":focus")).toBe(true);
+  expect(counted.element().getAttribute("aria-disabled")).toBe("true");
+  el.hoursBusy = false;
+  el.checkTimesCount = 0;
+  await el.updateComplete;
+  await expect.poll(() => plain.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
+  expect(more.querySelectorAll("[data-my-hours]")).toHaveLength(1);
+});
+
+it("fades My hours as Clock in fades while a clock action is being sent", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    clockBusy: true,
+    hoursBusy: true,
+    clockState: {
+      personId: "ana",
+      businessDay: "2026-10-14",
+      state: "out",
+      lastEntryId: "entry",
+      firstClockIn: false,
+      shiftStart: null,
+      breakStart: null,
+    },
+  });
+  const more = await openTillMore(el);
+  const look = (row: Element) => {
+    const label = row.shadowRoot!.querySelector(".label")!;
+    let opacity = 1;
+    for (let node: Element | null = label; node && node !== more;) {
+      opacity *= Number(getComputedStyle(node).opacity);
+      node =
+        node.parentElement ??
+        ((node.getRootNode() as ShadowRoot).host as Element | undefined) ??
+        null;
+    }
+    return { opacity, color: getComputedStyle(label).color };
+  };
+  const clockIn = more.querySelector('wt-menu-row[data-clock-action="in"]')!;
+  const hours = more.querySelector("button[data-my-hours] wt-menu-row")!;
+  expect(look(clockIn).opacity).toBeLessThan(1);
+  expect(look(hours)).toEqual(look(clockIn));
 });

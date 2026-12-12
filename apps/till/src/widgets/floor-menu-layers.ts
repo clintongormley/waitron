@@ -10,7 +10,19 @@ export interface FloorMenuLayer {
   label: string;
   description: string;
   rows: TemplateResult;
+  count?: number;
 }
+
+/** For `floorHoursRows`: the count sits before the chevron. */
+export const floorHoursRowStyles = css`
+  button[data-my-hours] wt-menu-row::part(trailing) {
+    order: 1;
+  }
+  button[data-my-hours] {
+    border-radius: 0;
+    --wt-menu-row-outer-divider: var(--wt-field-line-width);
+  }
+`;
 
 export const floorMenuLayerStyles = css`
   till-floor-menu-layers {
@@ -44,6 +56,11 @@ export const floorMenuLayerStyles = css`
   [data-floor-layer-copy] small::first-letter {
     text-transform: uppercase;
   }
+  [data-floor-layer-trailing] {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-menu-row-gap);
+  }
   [data-floor-layer-heading] {
     display: flex;
     align-items: center;
@@ -64,6 +81,7 @@ export const floorMenuLayerStyles = css`
   [data-floor-waiting] [data-row-choice] {
     border-radius: 0;
   }
+  ${floorHoursRowStyles}
   [data-menu-item][disabled] wt-menu-row::part(trailing),
   wt-menu-row[data-open-transfers][disabled]::part(trailing) {
     font-size: var(--wt-menu-row-label-size);
@@ -150,17 +168,21 @@ class TillFloorMenuLayers extends LitElement {
       });
   }
 
-  #link = ({ key, label, description }: FloorMenuLayer): TemplateResult => html`
+  #link = ({ key, label, description, count = 0 }: FloorMenuLayer): TemplateResult => html`
     <button
       type="button"
       role=${this.menu ? "menuitem" : nothing}
       data-row-choice
       data-keep-open
       data-floor-layer-link=${key}
+      aria-label=${count > 0 ? `${label} ${count} ${description}` : nothing}
       @click=${() => void this.#show(key, "[data-floor-layer-back]")}
     >
       <span data-floor-layer-copy>${label}<small>${description}</small></span>
-      <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+      <span data-floor-layer-trailing>
+        ${count > 0 ? html`<wt-count-badge tone="warning" .count=${count}></wt-count-badge>` : nothing}
+        <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+      </span>
     </button>
   `;
 
@@ -205,6 +227,7 @@ export function floorMoreLayers(options: {
   bills: readonly [findBill: Row, cash: Row, closeDrawer: Row];
   transfer: (hasOtherActions: boolean) => Row;
   time: readonly [hours: Row, schedule: Row];
+  timeCount: number;
   settings: TemplateResult;
   information: TemplateResult;
   help: Row;
@@ -242,10 +265,10 @@ export function floorMoreLayers(options: {
     .filter((_, index) => billRows[index] !== nothing)
     .map((key) => t(key));
   const billsLayer = layer("bills", t("floor.menu_bills_cash"), bills, billCopy);
-  const timeLayer = layer("time", t("floor.menu_time"), time, [
-    t("hours.mine"),
-    t("floor.schedule_subtitle"),
-  ]);
+  const timeLayer = {
+    ...layer("time", t("floor.menu_time"), time, [t("hours.mine"), t("floor.schedule_subtitle")]),
+    count: options.timeCount,
+  };
   const phone = {
     key: "phone",
     label: t("floor.menu_device"),
