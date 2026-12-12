@@ -73,6 +73,11 @@ export class TillCustomItemDialog extends LitElement {
     typedAmountEntryStyles,
     baseStyles,
     css`
+      wt-dialog[full-screen]::part(body) {
+        padding: var(--wt-space-5);
+        overflow: auto;
+      }
+
       /* Two columns, fields beside the pad, where the window has room for both; one on a phone. */
       .layout {
         --column: calc(var(--wt-till-form-column-width) * 3 / 4);
@@ -114,7 +119,6 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) rates: readonly string[] = [];
   /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
-  /** Whether the order can be switched to eaten here, named when there is no takeaway rate. */
   /** Where the order's column starts, when the window opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
 
