@@ -55,6 +55,8 @@ import {
   initialSetupValencia,
 } from "../apps/setup/src/screens/initial-setup-strings.js";
 import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
+import { t as tillText } from "../apps/till/src/i18n/t.js";
+import { catalanSignInAndShell as tillCatalanSignIn } from "../apps/till/src/i18n/strings/sign-in.js";
 import {
   helpEn as tillHelpEnglish,
   helpText as tillHelpText,
@@ -87,6 +89,8 @@ import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/string
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 import { VENUE_SERVICE_STRINGS } from "../packages/venue-service/src/dashboard/strings.js";
+
+import { hoursText } from "../packages/workforce/src/hours-ui/strings.js";
 
 type Strings = Readonly<Record<string, string>>;
 
@@ -243,13 +247,20 @@ function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings
   );
 }
 
-function tillHoursAndDrawer(strings: Partial<Record<string, string>> = {}): Strings {
+function tillHoursAndDrawer(strings: Partial<typeof tillEnglish> = {}): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(hours|attendance|clock|drawer_entry|drawer_close|drawer|waiter_float)\.|^floor\.(close_drawer|hours_to_approve)$/.test(
+    Object.entries(strings)
+      .filter(([key]) =>
+        /^(hours|attendance|clock|drawer_entry|drawer_close|drawer|waiter_float)\.|^floor\.(close_drawer|hours_to_approve)$/.test(
+          key,
+        ),
+      )
+      .map(([key, text]) => [
         key,
-      ),
-    ),
+        tillSpanish[key as keyof typeof tillSpanish]?.includes("{plural}")
+          ? text.replace("{hourArticle}", "")
+          : text,
+      ]),
   );
 }
 
@@ -318,6 +329,12 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     expect(dashboard["courses.hold_group"]).toContain(till["table.group_held"]);
   },
 );
+
+it.each(["ca-ES", "ca-ES-valencia"])("keeps the existing invalid-field wording in %s", (locale) => {
+  const priorWording = tillCatalanSignIn["form.fix_fields"];
+  expect(tillText("form.fix_fields", locale)).toBe(priorWording);
+  expect(hoursText(locale, "form.fix_fields")).toBe(priorWording);
+});
 
 it("names the Valencian keep action in the sold-out dish explanation", () => {
   const catalogue = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
@@ -632,7 +649,6 @@ const topics: {
     english: tillHoursAndDrawer(tillEnglish),
     base: tillHoursAndDrawer(tillCatalogues["ca-ES"]),
     overrides: tillHoursAndDrawer(tillCatalogues["ca-ES-valencia"]),
-    slots: /\{(?!hourArticle\})\w+\}/g,
   },
   {
     name: "Catalan and Valencian till hours, attendance and drawer refusals",
