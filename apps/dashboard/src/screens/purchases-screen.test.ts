@@ -433,8 +433,7 @@ describe("purchases-screen", () => {
       list(el)?.shadowRoot!.querySelector("wt-card") ??
       root.querySelector("[data-test=no-invoices]")!;
     const cardTop = firstCard.getBoundingClientRect().top;
-    const empty = refreshed.length === 0;
-    if (empty) {
+    if (action === "Close") {
       read.mockRejectedValue({ code: "server.internal" });
       liveData.refresh();
       await vi.waitFor(() => expect(readAlert()?.textContent).toBe(codeMessage("server.internal")));
@@ -485,11 +484,14 @@ describe("purchases-screen", () => {
     );
     await flush(el);
     expect(api.deletePurchaseInvoice).toHaveBeenCalledOnce();
-    if (empty) {
+    if (action === "Close") {
       const button = banner()!.shadowRoot!.querySelector("wt-icon-button")!;
       expect(button.label).toBe(t("action.close"));
       await userEvent.click(button);
       expect(root.querySelector("[data-test=no-invoices]")).toBe(firstCard);
+      expect(root.activeElement).toBe(root.querySelector("h1"));
+      await userEvent.keyboard("{Tab}");
+      expect(root.activeElement).toBe(root.querySelector("[data-test=add-purchase]"));
     } else if (action === "Delete") {
       await askToDelete(el);
     } else {

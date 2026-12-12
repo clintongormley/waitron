@@ -1,5 +1,6 @@
 import { LitElement, html } from "lit";
 import { afterEach, expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 import { ListRefusalActions } from "./list-refusal-actions.js";
 import { cleanup, mount } from "./test-helpers.js";
 
@@ -15,7 +16,8 @@ class RefusalList extends LitElement {
   });
 
   override render() {
-    return html`<section class="list">
+    return html`<section class="list" style="min-height: 250vh">
+        <h2 style="margin-bottom: 125vh">List</h2>
         <button>List action</button>
         ${this.#refusals.render(this.message, "Close")}
       </section>
@@ -36,12 +38,20 @@ async function fixture() {
   return { list, panel, act };
 }
 
-test("Close clears the refusal", async () => {
+test("Close returns focus to the list heading without scrolling", async () => {
   const { list, panel } = await fixture();
   await panel()!.updateComplete;
-  panel()!.shadowRoot!.querySelector("wt-icon-button")!.click();
-  await list.updateComplete;
+  const close = panel()!.shadowRoot!.querySelector("wt-icon-button")!;
+  close.scrollIntoView();
+  close.focus({ preventScroll: true });
+  const scroll = window.scrollY;
+  expect(scroll).toBeGreaterThan(0);
+  await userEvent.keyboard("{Enter}");
   expect(panel()).toBeNull();
+  expect(list.shadowRoot!.activeElement).toBe(list.shadowRoot!.querySelector("h2"));
+  expect(window.scrollY).toBe(scroll);
+  await userEvent.keyboard("{Tab}");
+  expect(list.shadowRoot!.activeElement).toBe(list.shadowRoot!.querySelector(".list button"));
 });
 
 test.each([

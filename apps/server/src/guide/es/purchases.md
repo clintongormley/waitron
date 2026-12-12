@@ -9,8 +9,6 @@ del proveedor. Introduce la fecha de recepción, el total y cada línea del desg
 Usa hasta dos decimales en cada importe. Corrige los números resaltados antes de guardar.
 Elige **Guardar** para registrarla. Para corregir una factura registrada, abre su acción de edición.
 
-Elige **Cerrar** para quitar un aviso de eliminación encima de la lista de facturas.
-
 ## Números de factura {#invoice-numbers}
 
 Un proveedor puede reiniciar su numeración en enero. Puedes registrar su factura 001 de 2026 y
