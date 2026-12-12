@@ -51,11 +51,10 @@ Each part has a row with a coloured dot:
   record a sale, or payments wait for the box's time to be confirmed. Each of these also turns
   **Sales** red.
 
-A row shows the alerts for that part. The **Continuous copy**,
-**Spare box**, **Printers** and **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that
-opens their own page when you can open it, and an alert that has a page of its own adds a button for
-that page too. Alerts that belong to none of the rows are counted below the rows, beside **See all
-alerts**.
+A row shows the alerts for that part. The **Continuous copy**, **Spare box**, **Printers** and
+**Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
+when you can open it, and an alert that has a page of its own adds a button for that page too.
+Alerts that belong to none of the rows are counted below the rows, beside **See all alerts**.
 
 When **Tax agency** shows a summary for one open case, select **filing case** to open that case over
 [Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or the browser’s link menu opens it
