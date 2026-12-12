@@ -1,12 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deviceProfiles, devices, printers, type StagedInvoiceDelivery } from "@waitron/db";
+import {
+  deviceProfiles,
+  devices,
+  printers,
+  type StagedInvoiceDelivery,
+  type Transaction,
+} from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { deviceOrigin } from "@waitron/shared";
+import { deletePagePrinter } from "./page-printers.js";
 import { correctiveReceiptPrints, requireReceiptWay } from "./receipt-way.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
@@ -123,6 +130,28 @@ describe("requireReceiptWay", () => {
     await till({ mayPrint: false, printer: null });
     await expect(way("F1", a4())).resolves.toBeUndefined();
     await expect(way("F2", a4())).rejects.toMatchObject(refused);
+  });
+
+  it.each([
+    [
+      "switched off",
+      (tx: Transaction, id: string) =>
+        tx.update(printers).set({ active: false }).where(eq(printers.id, id)),
+    ],
+    ["deleted", (tx: Transaction, id: string) => deletePagePrinter(tx, id)],
+  ])("counts no A4 printer that is %s, only the device's receipt printer", async (_name, end) => {
+    const gone = await inTx(venue, async (tx) => {
+      const id = await insertA4Printer(tx, { resourcePath: `/ipp/${randomUUID()}` });
+      await listInvoicePrinter(tx, { profileId, isDefault: false, pagePrinterId: id });
+      return id;
+    });
+    const set = { ...a4(), pagePrinterId: gone };
+    await till({ mayPrint: true, printer: null });
+    await expect(way("F1", set)).resolves.toBeUndefined();
+    await inTx(venue, async (tx) => void (await end(tx, gone)));
+    await expect(way("F1", set)).rejects.toMatchObject(refused);
+    await till({ mayPrint: true, printer: "on" });
+    await expect(way("F1", set)).resolves.toBeUndefined();
   });
 
   it("admits a full invoice's own chosen receipt printer, until it is switched off", async () => {

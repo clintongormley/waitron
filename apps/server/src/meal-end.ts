@@ -29,12 +29,7 @@ import {
 } from "./parties.js";
 import { billOwes } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup, type InvoiceFallback } from "./receipt-print.js";
-import {
-  invoiceFallback,
-  savedDelivery,
-  usedInvoiceDelivery,
-  usedReceiptLookup,
-} from "./staged-invoice-printer.js";
+import { invoiceFallback, usedReceiptLookup, usedSavedDelivery } from "./staged-invoice-printer.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -123,9 +118,12 @@ export async function endMeal(
       if (!billOwes(bill))
         throw new AppError("bill.nothing_outstanding", { workingOrderId: req.billId });
       await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-      const saved = savedDelivery(bill.invoiceType === "F1", bill.delivery);
-      const used =
-        saved === null ? null : await usedInvoiceDelivery(tx, saved, cfg.origin.deviceId);
+      const used = await usedSavedDelivery(
+        tx,
+        bill.invoiceType === "F1",
+        bill.delivery,
+        cfg.origin.deviceId,
+      );
       const paper = used === null || used.medium === "receipt";
       const printers = usedReceiptLookup(tx, cfg, used, printerLookup(tx, cfg.origin));
       if (paper) assertProfileAction(device, "print-receipt", "receipt");

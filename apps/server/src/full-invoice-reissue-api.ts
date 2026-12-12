@@ -30,7 +30,7 @@ import {
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { Logger } from "./logger.js";
 import { optionalDocument } from "./optional-document.js";
-import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
+import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
 import { requireReceiptWay } from "./receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
@@ -172,8 +172,9 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
  * Sends the full invoice the way chosen, under its `reissueRequestKey`: on receipt
  * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
  * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
- * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper prints only
- * where the device's profile may print receipts. Answers the full invoice's attempt.
+ * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper waits for a
+ * receipt printer that is switched off, as no later job prints the credit. Answers the full
+ * invoice's attempt.
  */
 async function deliver(
   tx: Transaction,
@@ -185,20 +186,18 @@ async function deliver(
   const { creditSaleId, invoiceSaleId, delivery } = written;
   if (delivery === null) return null;
   const requestKey = reissueRequestKey(invoiceSaleId);
+  const printers = printerLookup(tx, cfg.origin, { whileSwitchedOff: true });
   const printOriginal = async (saleId: SaleId, enrol?: { personId: string; requestKey: string }) =>
     enqueueOriginalReceipt(
       tx,
       cfg,
       await readTransactionReceipt(deps.backend, tx, cfg, saleId),
       saleId,
-      enrol,
+      { ...enrol, printers },
     );
-  let mayPrintRead: boolean | undefined;
-  const mayPrint = async () =>
-    (mayPrintRead ??= await deviceMayPrintReceipts(tx, cfg.origin.deviceId));
   const sent = await optionalDocument(tx, "deliverReissue", invoiceSaleId, async () => {
     if (delivery.medium === "receipt") {
-      if (await mayPrint()) await printOriginal(invoiceSaleId, { personId, requestKey });
+      await printOriginal(invoiceSaleId, { personId, requestKey });
     } else {
       await reserveInvoiceDelivery(tx, invoiceSaleId, { ...delivery, personId, requestKey });
     }
@@ -223,7 +222,7 @@ async function deliver(
         personId,
         requestKey: reissueCreditRequestKey(invoiceSaleId),
       });
-    else if (await mayPrint()) await printOriginal(creditSaleId);
+    else await printOriginal(creditSaleId);
   });
   return sent ?? null;
 }

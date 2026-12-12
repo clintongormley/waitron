@@ -96,9 +96,8 @@ async function readItemsBillFacts(tx: Transaction, billId: string): Promise<Item
 }
 
 /**
- * `choice` checked before anything moves; refused as `management.request_invalid` unless it is a
- * receipt with a delivery or the items of `fromBillId` start as a full invoice
- * ({@link itemsStartAsFullInvoice}).
+ * `choice` checked before anything moves; refused as `management.request_invalid` unless the items
+ * of `fromBillId` start as a full invoice ({@link itemsStartAsFullInvoice}).
  */
 export async function checkItemsInvoice(
   tx: Transaction,
@@ -108,11 +107,8 @@ export async function checkItemsInvoice(
   choice: ItemsInvoiceChoice,
   context: InvoiceChoiceDeliveryContext,
 ): Promise<InvoiceChoiceColumns> {
-  // A receipt sent somewhere is a choice on any bill; which kind of invoice only on one of these.
-  if (choice.invoiceType === "F1" || choice.delivery === undefined) {
-    const facts = await readItemsBillFacts(tx, fromBillId);
-    if (!(await itemsStartAsFullInvoice(tx, facts)).has(fromBillId)) throw invalid("invoice");
-  }
+  const facts = await readItemsBillFacts(tx, fromBillId);
+  if (!(await itemsStartAsFullInvoice(tx, facts)).has(fromBillId)) throw invalid("invoice");
   return itemsInvoiceColumns(tx, backend, cfg, fromBillId, choice, context);
 }
 
@@ -188,9 +184,4 @@ export function parseItemsInvoice(value: unknown): RequestedItemsInvoice | undef
     recipient: choice.recipient as Extract<ItemsInvoiceChoice, { invoiceType: "F1" }>["recipient"],
     ...(choice.delivery === undefined ? {} : { delivery: choice.delivery }),
   };
-}
-
-/** The delivery `choice` asks for, if any. */
-export function itemsInvoiceDelivery(choice: RequestedItemsInvoice | undefined): unknown {
-  return choice?.delivery;
 }

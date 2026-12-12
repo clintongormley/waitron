@@ -39,7 +39,7 @@ import {
   type PayForItemsRequest,
 } from "./pay-for-items.js";
 import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
-import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
+import { parseItemsInvoice } from "./pay-for-items-invoice.js";
 import {
   readRefundPayment,
   refundBillPayment,
@@ -476,7 +476,7 @@ export function mountBillPaymentsApi(
       }
       if (request.invoice !== undefined) {
         if (request.invoice.invoiceType !== undefined) assertProfileAction(device, "take-orders");
-        const delivery = itemsInvoiceDelivery(request.invoice);
+        const { delivery } = request.invoice;
         // Read before the payment's transaction, and not for a resend, which answers as the first did.
         request.invoiceEmailAvailable = false;
         if (

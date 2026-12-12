@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray, ne, and } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq, inArray, ne, and, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billAdvances,
   deviceProfiles,
   devices,
   invoiceDeliveries,
   printJobs,
+  printers,
   sales,
   taxpayer,
   workingOrders,
@@ -14,8 +15,12 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments, recordRefund } from "@waitron/payments";
+import { decimal } from "@waitron/shared";
 import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
+import { completeBillPayment } from "./bill-payment-settlement.js";
+import { printOwedTickets } from "./owed-receipts.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import {
   cashPayment,
@@ -32,6 +37,7 @@ import { CUSTOMER_TAX_ID, setReceiptContact } from "./testing/full-invoice-give-
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import "./errors.js";
@@ -181,10 +187,10 @@ function emailsOf(saleIds: string[]) {
   );
 }
 
-const originalEmail = (saleId: string) => ({
+const originalEmail = (saleId: string, recipient = EMAIL.recipient) => ({
   saleId,
   medium: "email",
-  recipient: "guest@example.test",
+  recipient,
   designation: "original",
   status: "queued",
   personId: venue.operatorId,
@@ -352,7 +358,7 @@ describe("paying a bill on a device that cannot print receipts", () => {
 
 describe("Pay for items on a device that cannot print receipts", () => {
   const cash = { method: "cash", entry: undefined, tendered: "18.00" };
-  const invoice = { invoiceType: "F2", delivery: EMAIL };
+  const invoice = { delivery: EMAIL };
 
   it.each([
     ["cash", cash],
@@ -371,6 +377,14 @@ describe("Pay for items on a device that cannot print receipts", () => {
     const before = await tableSnapshot(venue.db);
     expect(await ask()).toEqual(withoutRefundNeeds(paid));
     expect(await tableSnapshot(venue.db)).toEqual(before);
+  });
+
+  it("refuses a document type named with the email for items that do not start as a full invoice", async () => {
+    const { tabId } = await seatedWith(venue, "House salad", "Tarta");
+    await refusedWithNothingDone(
+      () => items(tabId, { invoice: { invoiceType: "F2", delivery: EMAIL } }),
+      { status: 400, json: { code: "management.request_invalid", params: { field: "invoice" } } },
+    );
   });
 });
 
@@ -416,6 +430,7 @@ describe("a payment with its own receipt on a device that cannot print receipts"
     const printed = await taken(() => post(path, body({ ownReceipt: true })));
     expect(printed.kinds).toEqual(["document", ...drawer]);
     await withPrinter(false);
+    if (how === reader) await chooseEmail(tabId);
     await refusedWithNothingDone(() => post(path, body({ ownReceipt: true })));
     const sent = body(emailed);
 
@@ -428,6 +443,106 @@ describe("a payment with its own receipt on a device that cannot print receipts"
     expect(await post(path, sent)).toEqual(withoutRefundNeeds(receipt.answer));
     expect(await tableSnapshot(venue.db)).toEqual(before);
     expect(venue.card.collectCalls.length).toBe(asked);
+  });
+
+  const PAYER = { medium: "email", recipient: "payer@example.test" };
+  const payersOwn = { ownReceipt: true, invoice: { invoiceType: "F2", delivery: PAYER } };
+
+  /** A reader card for `body` whose collect waits: its answer, and its release. */
+  async function heldCard(tabId: string, cookie: string, body: Record<string, unknown>) {
+    const release = venue.card.holdNextCollect();
+    const calls = venue.card.collectCalls.length;
+    const answer = send(app, cookie, "POST", `/api/working-orders/${tabId}/payments`, body);
+    await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
+    return async () => {
+      release();
+      const { status, json } = await answer;
+      expect(status, JSON.stringify(json)).toBe(200);
+    };
+  }
+
+  it("refuses a reader card for part of the bill until the bill's receipt is emailed too, as it may finish last", async () => {
+    const { tabId } = await seatedWith(venue, "House salad");
+    const body = { ...byReader("5.00"), ...payersOwn };
+    await refusedWithNothingDone(() => post(`/api/working-orders/${tabId}/payments`, body));
+    await chooseEmail(tabId);
+    const finish = await heldCard(tabId, venue.cookie, body);
+    expect((await cashPayment(venue, venue.cookie2, tabId, "7.00")).status).toBe(200);
+
+    await finish();
+
+    const [own] = await advances(tabId);
+    expect(await emailsOf([own!])).toEqual([originalEmail(own!, PAYER.recipient)]);
+    const bill = (await saleOf(tabId))!.id;
+    expect(await emailsOf([bill])).toEqual([originalEmail(bill)]);
+  });
+
+  it("refuses a reader card for the whole bill until both receipts are emailed, as it may complete for less", async () => {
+    const { tabId } = await seatedWith(venue, "House salad");
+    const path = `/api/working-orders/${tabId}/payments`;
+    const body = { ...byReader("12.00"), ...payersOwn };
+    await refusedWithNothingDone(() => post(path, body));
+    await chooseEmail(tabId);
+    await refusedWithNothingDone(() => post(path, { ...byReader("12.00"), ownReceipt: true }));
+    venue.card.crashNextCollect("captured");
+    expect((await post(path, body)).status).toBe(500);
+    const [card] = await venue.db.select().from(payments).where(eq(payments.workingOrderId, tabId));
+
+    await inTx(venue, async (tx) => {
+      await recordRefund(tx, {
+        provider: card!.provider,
+        paymentRef: card!.paymentRef,
+        amount: decimal("2.00"),
+        providerRefundRef: "outside-return",
+      });
+      await completeBillPayment(
+        tx,
+        {
+          db: venue.db,
+          backend: venue.backend,
+          clock: venue.clock,
+          admission: testTradingAdmission(),
+        },
+        venue.cfg,
+        card!.billPaymentId!,
+        new Date(),
+        {
+          attestation: { attestedBy: venue.adminId, note: "Confirmed net" },
+          confirmedNet: { applied: decimal("10.00"), tip: decimal("0.00") },
+        },
+      );
+    });
+
+    const [own] = await advances(tabId);
+    expect(await emailsOf([own!])).toEqual([originalEmail(own!, PAYER.recipient)]);
+    expect(await saleOf(tabId)).toBeUndefined();
+  });
+
+  it("takes cash for the whole bill with only the bill's receipt emailed, as it issues no other", async () => {
+    const { tabId } = await seatedWith(venue, "House salad");
+    const whole = () => pay(tabId, "12.00", { ownReceipt: true });
+    await refusedWithNothingDone(whole);
+    await chooseEmail(tabId);
+
+    await admittedAndEmailed(whole, tabId);
+
+    expect(await advances(tabId)).toEqual([]);
+  });
+
+  it("needs only the payer's receipt emailed for cash for all that is owed but a card still pending", async () => {
+    const { tabId } = await seatedWith(venue, "House salad");
+    const finish = await heldCard(tabId, venue.cookie2, byReader("7.00"));
+    try {
+      await refusedWithNothingDone(() => pay(tabId, "5.00", { ownReceipt: true }));
+
+      const paid = await pay(tabId, "5.00", payersOwn);
+
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      const [own] = await advances(tabId);
+      expect(await emailsOf([own!])).toEqual([originalEmail(own!, PAYER.recipient)]);
+    } finally {
+      await finish();
+    }
   });
 
   it("refuses to send the payer's plain receipt to an A4 printer", async () => {
@@ -661,5 +776,45 @@ describe("Make a full invoice on a device that cannot print receipts", () => {
           ),
         ),
     ).toEqual([]);
+  });
+});
+
+describe("Make a full invoice on a device whose receipt printer is switched off", () => {
+  it.each([
+    ["receipt paper", () => ({ medium: "receipt" }), () => printerId],
+    ["A4", () => ({ medium: "a4", pagePrinterId: a4PrinterId }), () => a4PrinterId],
+  ])("queues the invoice on %s and the credit for it to print, once", async (_name, way, on) => {
+    await withPrinter(true);
+    const { tabId } = await seatedWith(venue, "House salad");
+    expect((await pay(tabId, "12.00")).status).toBe(200);
+    const switchPrinter = (active: boolean) =>
+      venue.db.update(printers).set({ active }).where(eq(printers.id, printerId));
+    onTestFinished(async () => void (await switchPrinter(true)));
+    await switchPrinter(false);
+
+    const made = await post(`/api/transactions/${(await saleOf(tabId))!.id}/full-invoice`, {
+      recipient: ACME,
+      delivery: way(),
+    });
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = made.json as Record<string, string>;
+    const queued = async () =>
+      venue.db
+        .select({ saleId: printJobs.saleId, printerId: printJobs.printerId })
+        .from(printJobs)
+        .where(inArray(printJobs.saleId, [invoiceSaleId!, creditSaleId!]))
+        .orderBy(sql`rowid`);
+    const once = [
+      { saleId: invoiceSaleId, printerId: on() },
+      { saleId: creditSaleId, printerId },
+    ];
+    expect(await queued()).toEqual(once);
+    await switchPrinter(true);
+    await printOwedTickets(
+      { db: venue.db, backend: venue.backend, cfg: venue.cfg, log: () => {} },
+      new Date(Date.now() + 11 * 60_000),
+    );
+    expect(await queued()).toEqual(once);
   });
 });

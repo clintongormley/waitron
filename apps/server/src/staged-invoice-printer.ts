@@ -107,12 +107,16 @@ export async function invoiceFallback(
   return { chosen: used.unavailable, printer: printer!.name };
 }
 
-/** The saved choice as its invoice uses it: a simplified invoice's is only ever an email. */
-export function savedDelivery(
+/** {@link usedInvoiceDelivery} of the choice `saved` with a bill, payment or sale, null when none
+ * applies: a simplified invoice's is only ever an email. */
+export async function usedSavedDelivery(
+  tx: Transaction,
   fullInvoice: boolean,
   saved: StagedInvoiceDelivery | null,
-): StagedInvoiceDelivery | null {
-  return fullInvoice || saved?.medium === "email" ? saved : null;
+  deviceId: string | null,
+): Promise<UsedInvoiceDelivery | null> {
+  if (saved === null || (!fullInvoice && saved.medium !== "email")) return null;
+  return usedInvoiceDelivery(tx, saved, deviceId);
 }
 
 /** Whether a sale `deviceId` issues takes its own invoice printer rather than `saved`. */
@@ -120,8 +124,8 @@ export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): 
   return saved.medium !== "email" && saved.deviceId !== deviceId;
 }
 
-/** Sale `saleId`'s saved choice ({@link savedDelivery}) as the sale's device issues it, an advance's
- * being its payment's; null when none applies. */
+/** Sale `saleId`'s saved choice ({@link usedSavedDelivery}) as the sale's device issues it, an
+ * advance's being its payment's; null when none applies. */
 export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
@@ -137,12 +141,10 @@ export async function usedSaleInvoiceDelivery(
       .from(sales)
       .$dynamic(),
   ).where(eq(sales.id, saleId));
-  const saved = savedDelivery(sale?.recipient != null, sale?.delivery ?? null);
-  if (sale === undefined || saved === null) return null;
-  return {
-    used: await usedInvoiceDelivery(tx, saved, sale.deviceId),
-    operatorId: sale.operatorId,
-  };
+  if (sale === undefined) return null;
+  const { recipient, delivery, deviceId, operatorId } = sale;
+  const used = await usedSavedDelivery(tx, recipient !== null, delivery, deviceId);
+  return used === null ? null : { used, operatorId };
 }
 
 /** The receipt path's printer lookup, answering `printer` for the receipt printer. */

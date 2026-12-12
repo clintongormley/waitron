@@ -90,7 +90,6 @@ import {
   applyItemsDelivery,
   applyItemsInvoice,
   checkItemsInvoice,
-  itemsInvoiceDelivery,
   type RequestedItemsInvoice,
 } from "./pay-for-items-invoice.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
@@ -536,7 +535,7 @@ export async function payForItems(
   let emailAvailable = false;
   let emailUnreadable: { error: unknown } | undefined;
   if (
-    isEmailDelivery(itemsInvoiceDelivery(req.invoice)) &&
+    isEmailDelivery(req.invoice?.delivery) &&
     (await earlierItemsBill(deps.db, fromBillId, req.submissionId)) === undefined
   ) {
     try {
@@ -738,7 +737,7 @@ export async function previewPayForItems(
   const diskFull = () => preRead || (deps.disk?.noted() ?? false);
   const emailAvailable = await invoiceEmailAvailableFor(
     deps.db,
-    itemsInvoiceDelivery(ask.invoice),
+    ask.invoice?.delivery,
     invoiceEmailAvailable,
   );
   let answer: ItemsPreview | undefined;
