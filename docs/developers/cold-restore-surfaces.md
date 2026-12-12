@@ -59,7 +59,7 @@ failover addressing. Neither a successful database restore nor certificate repai
 deployment settings for you.
 
 **Cloud replacement has a narrower surface.** Follow
-[Reconnect a restored test server](cloud-connection.md#reconnect-a-restored-test-server-to-its-cloud-venue)
+[Reconnect a restored box](cloud-connection.md#reconnect-a-restored-box-to-its-cloud-venue)
 only for its stated non-production, managed-snapshot path. A completed registration still leaves
 the new WireGuard tunnel and staff TLS certificate as operator steps. The same guide's
 [staff-certificate procedure](cloud-connection.md#reissue-staff-tls-after-a-restore) explains why

@@ -3,6 +3,7 @@ import { CLOUD_RECOVERY_FILE } from "@waitron/store";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { DeploymentEnvironment } from "./config.js";
 import {
   validateBackupVerificationTarget,
   parseBackupVerificationJson,
@@ -20,7 +21,7 @@ export interface SnapshotRecoveryVerification {
 }
 interface RecoveryIdentity {
   origin: string;
-  environment: "preproduction";
+  environment: DeploymentEnvironment;
   requestId: string;
   publicKey: string;
   privateKey: string;
@@ -132,6 +133,7 @@ export function sameSnapshotRecoveryVerification(
 export async function readSnapshotRecoveryBinding(
   stateDir: string,
   input: {
+    environment: unknown;
     managedCloud?: { requestId: string; pointId: string };
     snapshotVerification?: SnapshotRecoveryVerification;
   },
@@ -165,6 +167,7 @@ export async function readSnapshotRecoveryBinding(
   const verification = readSnapshotRecoveryVerification(input.snapshotVerification);
   if (
     !state.snapshotVerification ||
+    state.environment !== input.environment ||
     state.requestId !== input.managedCloud.requestId ||
     state.pointId !== input.managedCloud.pointId ||
     verification.pointId !== state.pointId ||
@@ -195,7 +198,8 @@ export async function readCloudRecoveryState(
       (value.version !== 1 && value.version !== 2) ||
       (value.version === 1 && Buffer.byteLength(raw) > 8192) ||
       typeof value.origin !== "string" ||
-      value.environment !== "preproduction" ||
+      (value.environment !== "preproduction" &&
+        (value.version !== 2 || value.environment !== "production")) ||
       !uuid(value.requestId) ||
       typeof value.code !== "string" ||
       !/^\d{8}$/.test(value.code) ||

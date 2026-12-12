@@ -276,7 +276,7 @@ describe("runEntry", () => {
             return { close: async () => {} };
           },
           runStagedRestore: vi.fn(async ({ onManagedCloudRestored }) => {
-            await onManagedCloudRestored?.({ requestId, pointId });
+            await onManagedCloudRestored?.({ requestId, pointId }, "preproduction");
             return true;
           }),
         }),
@@ -290,25 +290,31 @@ describe("runEntry", () => {
       await rm(stateDir, { recursive: true, force: true });
     }
   });
-  it("keeps the server started if the Cloud restore report fails", async () => {
-    const d = deps({ baseEnv: { WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" } });
-    const report = vi
-      .spyOn(cloudRecovery, "reportSavedCloudRestore")
-      .mockClear()
-      .mockRejectedValue(new Error("Cloud offline"));
-    try {
-      await runEntry(d);
-      expect(report).toHaveBeenCalledWith({
-        stateDir: d.stateDir,
-        origin: "https://cloud.example.test",
-        environment: "preproduction",
+  it.each(["preproduction", "production"] as const)(
+    "keeps a %s server started if the Cloud restore report fails",
+    async (environment) => {
+      const d = deps({
+        baseEnv: { WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" },
+        loadBoxEnv: vi.fn(async (base) => ({ ...base, WAITRON_ENV: environment })),
       });
-      expect(d.startServer).toHaveBeenCalledBefore(report);
-      expect(d.installShutdownHandlers).toHaveBeenCalledOnce();
-    } finally {
-      report.mockRestore();
-    }
-  });
+      const report = vi
+        .spyOn(cloudRecovery, "reportSavedCloudRestore")
+        .mockClear()
+        .mockRejectedValue(new Error("Cloud offline"));
+      try {
+        await runEntry(d);
+        expect(report).toHaveBeenCalledWith({
+          stateDir: d.stateDir,
+          origin: "https://cloud.example.test",
+          environment,
+        });
+        expect(d.startServer).toHaveBeenCalledBefore(report);
+        expect(d.installShutdownHandlers).toHaveBeenCalledOnce();
+      } finally {
+        report.mockRestore();
+      }
+    },
+  );
   it("keeps the server stopped when the staged restore fails", async () => {
     const failure = new Error("restore bookkeeping failed");
     const d = deps({
