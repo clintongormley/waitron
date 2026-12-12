@@ -760,6 +760,8 @@ export const en = {
   "cloud.organisation": "Organisation",
   "cloud.business": "Legal business",
   "cloud.connected": "Connected",
+  "cloud.demo_expired": "Cloud demo expired.",
+  "cloud.demo_ended": "Cloud access for this demo has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
   "cloud.takeover_unconfirmed": "Cloud says another box took over; this box could not confirm it.",
   "cloud.ended_help": "Connect again to add this venue to Waitron Cloud as a new venue.",
@@ -778,6 +780,8 @@ export const en = {
   "cloud.stop": "Stop Cloud access",
   "cloud.confirm_stop": "Confirm stop",
   "cloud.cancel_stop": "Keep Cloud access",
+  "cloud.demo_stop_help":
+    "This permanently ends Cloud access for this demo. You can still use the demo on the box.",
   "cloud.stop_help":
     "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
   "cloud.state_unconfigured": "Not configured",
@@ -6122,6 +6126,8 @@ export const es: Record<StringKey, string> = {
   "cloud.organisation": "Organización",
   "cloud.business": "Negocio legal",
   "cloud.connected": "Conectado",
+  "cloud.demo_expired": "La demo de Cloud ha caducado.",
+  "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
   "cloud.ended":
     "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
   "cloud.takeover_unconfirmed":
@@ -6143,6 +6149,8 @@ export const es: Record<StringKey, string> = {
   "cloud.stop": "Detener el acceso a Cloud",
   "cloud.confirm_stop": "Confirmar detención",
   "cloud.cancel_stop": "Mantener el acceso a Cloud",
+  "cloud.demo_stop_help":
+    "Esto termina definitivamente el acceso a Cloud de esta demo. Puedes seguir usando la demo en el servidor.",
   "cloud.stop_help":
     "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
   "cloud.state_unconfigured": "Sin configurar",

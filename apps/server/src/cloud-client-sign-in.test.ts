@@ -210,6 +210,18 @@ it.each([
       expect(f.requests.map((request) => [request[0], request[5]])).toEqual(
         Array.from({ length: 5 }, () => [format, "test"]),
       );
+      if (setupIntent === "demo") {
+        const path = join(f.stateDir, "cloud/connection.json");
+        const saved = JSON.parse(await readFile(path, "utf8"));
+        saved.lifecycle = { unavailable: false, revoked: true };
+        await writeFile(path, JSON.stringify(saved));
+        const withoutCallback = f.client(false);
+        await expect(withoutCallback.start(false, f.authorize)).rejects.toMatchObject({
+          code: "cloud.binding_conflict",
+        });
+        expect(await f.options.readVenueId()).toBe(f.venueId);
+        expect(f.requests).toHaveLength(5);
+      }
     } finally {
       await f.close();
     }

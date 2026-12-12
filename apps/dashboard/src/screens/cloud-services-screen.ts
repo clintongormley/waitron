@@ -837,7 +837,7 @@ export class CloudServicesScreen extends LitElement {
       ${
         this.confirmingStop
           ? html`<div role="group" aria-label=${t("cloud.stop")}>
-              <p>${t("cloud.stop_help")}</p>
+              <p>${t(s.demo ? "cloud.demo_stop_help" : "cloud.stop_help")}</p>
               <wt-form-actions>
                 <wt-button
                   id="cancel-stop"
@@ -988,10 +988,18 @@ export class CloudServicesScreen extends LitElement {
                     : s.state === "complete"
                       ? s.installation?.state === "revoked"
                         ? html`<p role="status">
-                              ${t(s.installation.emergencyChartUnconfirmed ? "cloud.takeover_unconfirmed" : "cloud.ended")}
+                              ${t(
+                                s.installation.emergencyChartUnconfirmed
+                                  ? "cloud.takeover_unconfirmed"
+                                  : s.installation.demoExpired
+                                    ? "cloud.demo_expired"
+                                    : s.demo
+                                      ? "cloud.demo_ended"
+                                      : "cloud.ended",
+                              )}
                             </p>
-                            <p>${t("cloud.ended_help")}</p>
-                            ${s.isPrimary ? button("connect-again", t("cloud.connect_again"), () => this.api.reconnectCloudConnection()) : nothing}`
+                            ${s.demo ? nothing : html`<p>${t("cloud.ended_help")}</p>`}
+                            ${s.isPrimary && !s.demo ? button("connect-again", t("cloud.connect_again"), () => this.api.reconnectCloudConnection()) : nothing}`
                         : html`<p role="status">${t("cloud.connected")}</p>
                             ${s.legalBusinessName ? html`<p>${s.legalBusinessName}</p>` : nothing}
                             ${this.#installation(s, s.installation)}

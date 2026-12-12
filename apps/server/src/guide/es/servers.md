@@ -507,7 +507,9 @@ Desactivarlo no pide una nueva confirmación de identidad.
 
 Si restauras una copia hecha antes de conectarlo con Cloud, abre **Servicios Cloud** en **Sistema** y elige **Conectar con Cloud** de nuevo.
 
-Si el acceso a Cloud ha terminado, porque alguien eligió **Detener el acceso a Cloud** en el servidor o eliminó el local en Waitron Cloud, **Servicios Cloud** lo indica. En el servidor principal, elige **Volver a conectar** para añadir el local a Waitron Cloud como un local nuevo.
+Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción añade el local a Waitron Cloud como un local nuevo.
+
+Si **Servicios Cloud** indica **La demo de Cloud ha caducado**, puedes seguir usando la demo en el servidor.
 
 Si Cloud indica que otro servidor tomó el control y este no pudo confirmarlo, comprueba qué servidor está prestando servicio antes de volver a conectar.
 

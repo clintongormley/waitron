@@ -179,6 +179,7 @@ export function createCloudClientSignIn({
     await save({
       version: 2,
       signedIn: true,
+      ...(state.attempt?.setupIntent === "demo" && { demo: true }),
       ...(state.attempt?.emailRelayEnabled && { emailRelayEnabled: true }),
       origin: state.origin,
       privateKey: state.privateKey,

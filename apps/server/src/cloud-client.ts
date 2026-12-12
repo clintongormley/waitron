@@ -63,6 +63,7 @@ export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
   remoteAccessEnabled?: boolean;
   sameTabSignIn?: true;
+  demo?: true;
   configured?: false;
   remoteAccessPlanRequired?: true;
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
@@ -166,6 +167,10 @@ export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
 }
 
 const connectionTurns = new Map<string | symbol, Promise<void>>();
+function isCloudDemo(state: SavedCloudState): boolean {
+  return state.demo === true || state.lifecycle?.view?.demoExpiresAt !== undefined;
+}
+
 /** One server process owns a node state directory. */
 export function createCloudConnection(options: CloudConnectionOptions) {
   const path = join(resolve(options.stateDir), CLOUD_CONNECTION_FILE);
@@ -246,6 +251,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         (value.venueId !== "" && !uuid(value.venueId)) ||
         (venueId !== null && value.venueId !== "" && value.venueId !== venueId) ||
         value.environment !== options.environment ||
+        (value.demo !== undefined && (value.demo !== true || value.signedIn !== true)) ||
         (value.emailRelayEnabled !== undefined && typeof value.emailRelayEnabled !== "boolean") ||
         (value.paidEmailRelayEnabled !== undefined &&
           typeof value.paidEmailRelayEnabled !== "boolean") ||
@@ -332,9 +338,12 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       ...(state.view?.registration
         ? {
             installation,
+            ...(isCloudDemo(state) ? { demo: true } : {}),
             remoteAccessEnabled,
             ...(planRequired ? { remoteAccessPlanRequired: true } : {}),
-            ...(state.lifecycle?.revoked ? {} : { accountUrl: `${options.origin}/account` }),
+            ...(installation?.state === "revoked"
+              ? {}
+              : { accountUrl: `${options.origin}/account` }),
           }
         : { signupUrl: `${options.origin}/signup` }),
     };
@@ -868,6 +877,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         let state = saved;
         let remoteAccessOff = false;
         if (reconnect && state) {
+          if (isCloudDemo(state)) throw new AppError("cloud.binding_conflict", {});
           if (state.view?.state !== "complete" || !state.lifecycle?.revoked) return project(state);
           await reconnect();
           remoteAccessOff = state.remoteAccessEnabled === false;

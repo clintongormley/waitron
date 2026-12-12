@@ -1026,7 +1026,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   email relay). [Detail](backlog/replication-cloud.md#a1438-code-waitron-and-cloud-share-published-like-ui-core-owner-2026-11-08)
 
 - **A2003. Public Demo setup and going live (owner, 2026-12-11).** Prepare the callback and box key
-  for public Demo signup, decide whether it still offers Skip, and handle Cloud expiry on the box.
+  for public Demo signup and decide whether it still offers Skip.
   At go-live, carry the preparation box's setup into a fresh real database and keep the Cloud venue
   and menu address.
 

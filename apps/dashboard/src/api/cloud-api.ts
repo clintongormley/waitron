@@ -44,8 +44,9 @@ export interface CloudConnectionStatus {
   installation?: CloudInstallation &
     (
       | { state: "pending" | "active" | "unavailable" }
-      | { state: "revoked"; emergencyChartUnconfirmed?: true }
+      | { state: "revoked"; emergencyChartUnconfirmed?: true; demoExpired?: true }
     );
+  demo?: true;
   configured: boolean;
   isPrimary: boolean;
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";

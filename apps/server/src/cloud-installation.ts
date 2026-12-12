@@ -45,6 +45,7 @@ interface View extends CloudRegistration {
   revokedAt: string | null;
   lastContactAt: string | null;
   leaseExpiresAt: string | null;
+  demoExpiresAt?: string;
   services: ServiceView[];
 }
 export interface CloudInstallationState {
@@ -60,6 +61,7 @@ export interface CloudInstallationState {
 export interface CloudInstallationStatus {
   state: "pending" | "active" | "unavailable" | "revoked";
   emergencyChartUnconfirmed?: true;
+  demoExpired?: true;
   revision: number;
   lastContactAt: string | null;
   leaseExpiresAt: string | null;
@@ -91,6 +93,16 @@ function readView(value: unknown, state: CloudInstallationCredentials): View {
     !date(value.leaseExpiresAt) ||
     !Array.isArray(value.services) ||
     (value.services.length !== 3 && value.services.length !== 4)
+  )
+    unavailable();
+  const demoExpiresAt =
+    value.demoExpiresAt === undefined ? state.lifecycle?.view?.demoExpiresAt : value.demoExpiresAt;
+  if (
+    demoExpiresAt !== undefined &&
+    (state.environment !== "test" ||
+      typeof demoExpiresAt !== "string" ||
+      !Number.isFinite(Date.parse(demoExpiresAt)) ||
+      new Date(demoExpiresAt).toISOString() !== demoExpiresAt)
   )
     unavailable();
   const services: ServiceView[] = [];
@@ -128,6 +140,7 @@ function readView(value: unknown, state: CloudInstallationCredentials): View {
     revokedAt: value.revokedAt as string | null,
     lastContactAt: value.lastContactAt as string | null,
     leaseExpiresAt: value.leaseExpiresAt as string | null,
+    ...(demoExpiresAt !== undefined ? { demoExpiresAt } : {}),
     services,
   };
 }
@@ -223,23 +236,29 @@ export function readCloudInstallation(
   }
   return result;
 }
+function demoExpired(view?: View): boolean {
+  return view?.demoExpiresAt !== undefined && Date.parse(view.demoExpiresAt) <= Date.now();
+}
 export function projectCloudInstallation(
   state: CloudInstallationCredentials,
 ): CloudInstallationStatus | undefined {
   if (!state.view?.registration) return;
   const c = state.lifecycle,
     v = c?.view;
+  const expired = demoExpired(v);
   return {
-    state: c?.revoked
-      ? "revoked"
-      : c?.unavailable
-        ? "unavailable"
-        : !v
-          ? "pending"
-          : leaseExpiry(c?.lease) <= Date.now()
-            ? "unavailable"
-            : "active",
+    state:
+      c?.revoked || expired
+        ? "revoked"
+        : c?.unavailable
+          ? "unavailable"
+          : !v
+            ? "pending"
+            : leaseExpiry(c?.lease) <= Date.now()
+              ? "unavailable"
+              : "active",
     ...(c?.revoked && c.emergencyChartUnconfirmed ? { emergencyChartUnconfirmed: true } : {}),
+    ...(expired ? { demoExpired: true } : {}),
     revision: v?.revision ?? 0,
     lastContactAt: v?.lastContactAt ?? null,
     leaseExpiresAt: v?.leaseExpiresAt ?? null,
@@ -394,6 +413,13 @@ export function installationClient<T extends CloudInstallationCredentials>(
     signal?: AbortSignal,
     p: (Omit<Pending, "action"> & { action: Action | "tunnel-provision" }) | undefined = c.pending,
   ): Promise<void> {
+    if (demoExpired(c.view)) {
+      if (!c.revoked) {
+        markRevoked(c);
+        await save(state);
+      }
+      return;
+    }
     if (!p) return;
     if (p.action === "renew" && p.body !== "{}") {
       const body = await renewalBody();
