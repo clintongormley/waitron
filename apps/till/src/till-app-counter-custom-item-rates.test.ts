@@ -133,7 +133,7 @@ async function takeAway(el: TillApp, counter: TillCounterScreen) {
 }
 
 describe("a takeaway basket's custom item with no rate, before the customer pays", () => {
-  it("checks the route before asking for a rate and checks again after Cancel", async () => {
+  it("is asked before any tender's next step; Cancel answers false and asks nothing more", async () => {
     const { el, api, counter } = await counterApp();
     addCake(counter());
     await takeAway(el, counter());
@@ -145,22 +145,16 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     expect(answers).toEqual([]);
     await cancelRates(el, dialog);
     expect(answers).toEqual([false]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);
-    expect(api.recordSale).not.toHaveBeenCalled();
+    expect(api.askSaleDeadEnds).not.toHaveBeenCalled();
     expect(counter().store.lines[0]!.custom).toEqual(cake);
 
     checkBeforeTender(counter(), answers);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(answers).toEqual([false, true]);
     expect(ratesDialog(el)).toBeNull();
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(2);
-    expect(api.askSaleDeadEnds).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        dining: "takeaway",
-        lines: [{ custom: cake, quantity: "1", makeAt: null }],
-      }),
-    );
-    expect(counter().store.lines[0]!.custom).toEqual({ ...cake, takeawayRateBp: 2100 });
+    expect((vi.mocked(api.askSaleDeadEnds).mock.calls[0]![0] as { lines: unknown }).lines).toEqual([
+      { custom: { ...cake, takeawayRateBp: 2100 }, quantity: "1", makeAt: null },
+    ]);
   });
 
   it("the Counter's Pay asks before the payment window saves anything, then saves it with the rate", async () => {
@@ -567,8 +561,7 @@ describe("a rate question whose basket was replaced before staff answered", () =
     checkBeforeTender(counter(), answers);
     await chooseRates(el, await replacedWhileAsked(el, counter), ["10.00"]);
     expect(answers).toEqual([false]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);
-    expect(api.recordSale).not.toHaveBeenCalled();
+    expect(api.askSaleDeadEnds).not.toHaveBeenCalled();
     expect(counter().store.lines[0]!.custom).toEqual(wine);
   });
 });

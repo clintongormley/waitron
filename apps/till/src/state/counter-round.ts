@@ -1,5 +1,5 @@
 import type { TillApi } from "../api/client.js";
-import type { DeadEndAnswer, SaleDeadEndAnswer } from "../api/drafts-api.js";
+import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
 import type { CounterRoundRequest } from "../api/orders-api.js";
 import type { SaleLine } from "../api/order-types.js";
@@ -10,7 +10,7 @@ import {
   toWireModifiers,
   toWireProductIdentity,
 } from "./order-line.js";
-import type { OrderLine, WorkingOrderStore } from "./working-order.js";
+import type { WorkingOrderStore } from "./working-order.js";
 import { limited, pause, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import type { TillMenuOffers } from "./till-menu-offers.js";
 import { ZoneOfferIndex } from "./zone-offer-index.js";
@@ -127,13 +127,6 @@ export class CounterRound {
   }
 }
 
-export interface CounterCheck {
-  askName: boolean;
-  numbered: boolean;
-  needsPreparation: boolean;
-  marked: readonly OrderLine[];
-}
-
 export async function askCounterDeadEnds(
   api: TillApi,
   store: WorkingOrderStore,
@@ -142,13 +135,11 @@ export async function askCounterDeadEnds(
     step,
     proceedWithoutAnswer,
     clearInactiveChoices,
-    check,
     open,
   }: {
     step: "pay" | "place" | "edit";
     proceedWithoutAnswer: boolean;
     clearInactiveChoices: boolean;
-    check?: (questions: CounterCheck) => Promise<boolean>;
     open: (answer: DeadEndAnswer, allowRemove: boolean) => Promise<DeadEndsDecision | null>;
   },
 ): Promise<boolean> {
@@ -160,7 +151,7 @@ export async function askCounterDeadEnds(
     round && line.workingOrderLineId !== undefined ? [] : [index],
   );
   const question = limited(3_000);
-  let answer: SaleDeadEndAnswer | undefined;
+  let answer: DeadEndAnswer | undefined;
   try {
     answer = await Promise.race([
       round
@@ -177,18 +168,11 @@ export async function askCounterDeadEnds(
       pause(question.signal).then(() => undefined),
     ]);
   } catch {
-    answer = undefined;
+    return proceedWithoutAnswer;
   } finally {
     question.done();
   }
-  const current = () => store.id === id && store.loadGeneration === loadGeneration;
-  if (!current()) return false;
-  if (check && (answer || proceedWithoutAnswer)) {
-    const { needsPreparation = false, numbered = false } = answer ?? {};
-    const askName = needsPreparation && !numbered && !store.label?.trim();
-    const marked = store.lines.filter((line) => line.endedPeriod !== undefined);
-    if (!(await check({ askName, numbered, needsPreparation, marked })) || !current()) return false;
-  }
+  if (store.id !== id || (round && store.loadGeneration !== loadGeneration)) return false;
   if (answer === undefined) return proceedWithoutAnswer;
   if (clearInactiveChoices) {
     // The reply only names unresolved routes. Clearing a custom dish's station sends it nowhere.
@@ -207,7 +191,8 @@ export async function askCounterDeadEnds(
   }
   if (!answer.sends || answer.deadEnds.length === 0) return true;
   const decision = await open(answer, true);
-  if (decision === null || !current()) return false;
+  if (decision === null || store.id !== id || (round && store.loadGeneration !== loadGeneration))
+    return false;
   for (const [key, stationId] of Object.entries(decision.choices)) {
     const index = indexes[Number(key)];
     if (index !== undefined) store.setLineMakeAt(index, stationId);

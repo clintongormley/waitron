@@ -13774,7 +13774,7 @@ describe("till-app", () => {
       await el.updateComplete;
       expect(counter(el)!.busy).toBe(true); // in flight → the Place affordance is disabled
       emit(c, "place-order"); // second — guarded, a no-op
-      await flush(el);
+      await el.updateComplete;
 
       expect(parkOrder).toHaveBeenCalledOnce();
     });

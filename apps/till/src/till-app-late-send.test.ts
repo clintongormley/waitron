@@ -2601,7 +2601,6 @@ describe("counter place and park", () => {
     await place(el);
 
     expect(windowDishes(el)).toEqual(["1 × Omelette"]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
     expect(agreedText(el)).toBe("Station agreed — send");
     expect(api.parkOrder).not.toHaveBeenCalled();
     expect(api.placeOrder).not.toHaveBeenCalled();

@@ -243,7 +243,6 @@ import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import {
   CounterRound,
   askCounterDeadEnds,
-  type CounterCheck,
   counterOrderOffers,
   counterSaleLines,
   hasCounterAdditions,
@@ -4696,13 +4695,11 @@ export class TillApp extends LitElement {
     step: "pay" | "place" | "edit",
     proceedWithoutAnswer = true,
     clearInactiveChoices = false,
-    check?: (questions: CounterCheck) => Promise<boolean>,
   ) {
     return askCounterDeadEnds(this.api, this.#store, this.counterServiceZoneId, {
       step,
       proceedWithoutAnswer,
       clearInactiveChoices,
-      check,
       open: this.#openDeadEnds.bind(this),
     });
   }
@@ -4743,10 +4740,9 @@ export class TillApp extends LitElement {
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
     const asks = asksCustomItemPin(this.#store, this.permissions);
-    void this.#counterPlacement
-      .checkBeforeTender(
-        asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true),
-      )
+    void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
+      .then((approved) => approved && customRates.basketRatesChosen(this.#store, this.#rates.ask))
+      .then((rated) => rated && this.#askCounterDeadEnds("pay"))
       .then(resolve);
   }
 
