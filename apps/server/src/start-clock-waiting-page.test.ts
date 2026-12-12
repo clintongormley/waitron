@@ -242,6 +242,7 @@ it("shows nothing of the clock until the key is entered, and refuses a wrong key
     await enterKey(page, "not-the-key");
     await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
     expect(await page.locator("#clock-key-error").innerText()).toBe(words.keyRefused);
+    expect(await page.getByRole("alert").count()).toBe(0);
     expect(await field.getAttribute("aria-invalid")).toBe("true");
     expect(await field.getAttribute("aria-describedby")).toBe("clock-key-error");
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
@@ -264,33 +265,46 @@ it("shows a form refusal without marking a valid key wrong when the request's or
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
   }));
 
-it.each([
-  ["ca-ES", "Aquest dispositiu"],
-  ["ca-ES-valencia", "Este dispositiu"],
-] as const)("opens and uses the restore clock form in %s", (locale, thisDevice) =>
+it("shows a form refusal when setting the clock returns an unreadable answer", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, DAY_MS);
+    await enterKey(page, KEY);
+    await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
+    await page.route("**/restore-clock/set", (route) =>
+      route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" }),
+    );
+    await page.getByRole("button", { name: words.thisDevice }).click();
+    await expect.poll(() => page.getByRole("alert").allTextContents()).toEqual([words.setRefused]);
+    expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
+    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
+    expect(await page.getByRole("status").innerText()).toBe("");
+  }));
+
+it.each(regionalLocales)("opens and uses the restore clock form in %s", (locale) =>
   withPage(locale, async (page) => {
     await page.setExtraHTTPHeaders({ "Accept-Language": locale });
     const { response } = await open(page, DAY_MS, { setRefusal: "synchronised" });
     expect(response?.status()).toBe(503);
     expect(await page.locator("html").getAttribute("lang")).toBe(locale);
     expect(await page.getByRole("navigation", { name: "Idioma" }).isVisible()).toBe(true);
-    const field = page.getByLabel("Clau mestra");
-    const submit = page.getByRole("button", { name: "Continua" });
+    const copy = START_CLOCK_WAITING_WORDS[locale];
+    const field = page.getByLabel(copy.keyLabel);
+    const submit = page.getByRole("button", { name: copy.keyContinue });
     await field.fill("not-the-key", { timeout: 1_000 });
     await submit.click({ timeout: 1_000 });
     await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
-    expect(await page.locator("#clock-key-error").innerText()).toBe(
-      "La clau mestra és incorrecta.",
-    );
+    expect(await page.locator("#clock-key-error").innerText()).toBe(copy.keyRefused);
     await field.fill(KEY);
     await submit.click();
     await expect
       .poll(() => page.locator("#clock-device").innerText())
       .toContain(dateIn(locale, NOON_MS));
-    await page.getByRole("button", { name: thisDevice, exact: true }).click({ timeout: 1_000 });
+    await page
+      .getByRole("button", { name: copy.thisDevice, exact: true })
+      .click({ timeout: 1_000 });
     await expect
       .poll(() => page.getByRole("status").innerText())
-      .toBe("El servidor ja manté l’hora per internet.");
+      .toBe(copy.setReasons.synchronised);
   }),
 );
 

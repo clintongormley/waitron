@@ -1,40 +1,6 @@
 import type { WaitingUiLocale } from "./waiting-page.js";
 
-interface RestoreClockWords {
-  title: string;
-  why: string;
-  keyLabel: string;
-  /** A wrong key with no name staged for the backup. */
-  keyRefused: string;
-  /** `{keyName}` stands for the backup's master key's name. */
-  wrongKey: string;
-  keyContinue: string;
-  waitingForClock: string;
-  deviceTime: string;
-  serverTime: string;
-  confirm: string;
-  thisDevice: string;
-  confirmed: string;
-  onBox: string;
-  setRefused: string;
-  setReasons: Readonly<
-    Record<
-      | "later"
-      | "refused"
-      | "challenge"
-      | "stale"
-      | "target_invalid"
-      | "host_unavailable"
-      | "synchronised"
-      | "agrees"
-      | "pending_step"
-      | "unverified",
-      string
-    >
-  >;
-}
-
-const catalan: RestoreClockWords = {
+const catalan = {
   title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirmi l’hora.",
   why: "Per evitar que es repeteixi cap sèrie de facturació, el servidor només en crea una de nova quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra a sota per confirmar l’hora des d’aquest dispositiu.",
   keyLabel: "Clau mestra",
@@ -65,8 +31,45 @@ const catalan: RestoreClockWords = {
   },
 };
 
-/** The key field's words match the recovery pack without loading it on the waiting page. */
-export const START_CLOCK_WAITING_WORDS: Readonly<Record<WaitingUiLocale, RestoreClockWords>> = {
+/** The key field's wording follows the recovery pack's MASTER_KEY_FIELD_WORDS. */
+export const START_CLOCK_WAITING_WORDS: Readonly<
+  Record<
+    WaitingUiLocale,
+    {
+      title: string;
+      why: string;
+      keyLabel: string;
+      /** A wrong key with no name staged for the backup. */
+      keyRefused: string;
+      /** `{keyName}` stands for the backup's master key's name. */
+      wrongKey: string;
+      keyContinue: string;
+      waitingForClock: string;
+      deviceTime: string;
+      serverTime: string;
+      confirm: string;
+      thisDevice: string;
+      confirmed: string;
+      onBox: string;
+      setRefused: string;
+      setReasons: Readonly<
+        Record<
+          | "later"
+          | "refused"
+          | "challenge"
+          | "stale"
+          | "target_invalid"
+          | "host_unavailable"
+          | "synchronised"
+          | "agrees"
+          | "pending_step"
+          | "unverified",
+          string
+        >
+      >;
+    }
+  >
+> = {
   "en-GB": {
     title: "The box is restoring your backup and is waiting to confirm its time.",
     why: "So that no invoice series is ever repeated, it creates its new series only once its time is confirmed. It carries on by itself once it can check its time over the internet, or once its time is confirmed on the page where the restore was started. If that page is closed, type the master key below to confirm the time from this device.",
@@ -132,7 +135,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<Record<WaitingUiLocale, Restore
   "ca-ES-valencia": {
     ...catalan,
     title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirme l’hora.",
-    why: "Per a evitar que es repetisca cap sèrie de facturació, el servidor només en crea una de nova quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra davall per a confirmar l’hora des d’este dispositiu.",
+    why: "Per a evitar que es repetisca cap sèrie de facturació, el servidor només crea les noves sèries quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes en la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra davall per a confirmar l’hora des d’este dispositiu.",
     waitingForClock:
       "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
     deviceTime: "Hora d’este dispositiu:",
