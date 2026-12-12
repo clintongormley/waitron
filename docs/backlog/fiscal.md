@@ -1514,8 +1514,8 @@ _2026-12-11 (A2011): reversed by the owner ("any time we issue any type of recei
 must either print it or email it, by law"): a receipt's corrective filed while a person waits at a
 till (Check again included) prints on that till, not the one that opened the correction, when it
 may print receipts and its receipt printer resolves. One a background pass files (a card refund the card company confirms by itself, or the
-check that files a correction left open) is emailed instead, to the address the corrected sale was
-emailed to (never one the mail server refused), when the box can send email; otherwise it prints on the
+check that files a correction left open) is emailed instead, to an address the corrected sale, or the
+receipt it replaced, was emailed to (never one the mail server refused), when the box can send email; otherwise it prints on the
 till that opened the correction, when that till may print receipts and its receipt printer resolves
 (the owner's answer to Q3, relayed by the watcher in lane L's `questions.md`, 2026-12-11
 21:25: "print or email, if there was an email address recorded then use that, otherwise print it").
