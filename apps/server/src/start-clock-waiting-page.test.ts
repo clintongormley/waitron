@@ -638,11 +638,12 @@ it("This device sends this device's time to the setter, then confirms the time i
     expect(await page.locator("#clock-step").innerText()).toBe(words.confirmed);
   }));
 
-it("marks all three buttons busy and unavailable until a clock press answers", () =>
+it("marks only the pressed clock button busy and disables the other two until the reply", () =>
   withPage("en-GB", async (page) => {
     await open(page, DAY_MS, { setRefusal: "synchronised" });
     await enterKey(page, KEY);
-    const buttons = [words.keyContinue, words.confirm, words.thisDevice].map((name) =>
+    const pressed = page.getByRole("button", { name: words.thisDevice });
+    const otherButtons = [words.keyContinue, words.confirm].map((name) =>
       page.getByRole("button", { name }),
     );
     const release = deferred();
@@ -652,15 +653,18 @@ it("marks all three buttons busy and unavailable until a clock press answers", (
     });
     const started = page.waitForRequest("**/restore-clock/set", { timeout: 2_000 });
     try {
-      await buttons[2]!.click();
+      await pressed.click();
       await started;
-      for (const button of buttons) {
-        expect(await button.getAttribute("aria-busy")).toBe("true");
-        expect(await button.isDisabled()).toBe(true);
-        const ring = await button.evaluate((element) =>
-          parseFloat(getComputedStyle(element, "::before").borderTopWidth),
-        );
-        expect(ring).toBeGreaterThan(0);
+      expect(await pressed.getAttribute("aria-busy")).toBe("true");
+      expect(await pressed.isDisabled()).toBe(true);
+      expect(await pressed.evaluate((button) => button === document.activeElement)).toBe(true);
+      const ringWidth = (button: Element) =>
+        parseFloat(getComputedStyle(button, "::before").borderTopWidth);
+      expect(await pressed.evaluate(ringWidth)).toBeGreaterThan(0);
+      for (const button of otherButtons) {
+        expect(await button.getAttribute("aria-busy")).not.toBe("true");
+        expect(await button.evaluate((element: HTMLButtonElement) => element.disabled)).toBe(true);
+        expect(await button.evaluate(ringWidth)).toBe(0);
       }
     } finally {
       release.resolve();
@@ -668,7 +672,7 @@ it("marks all three buttons busy and unavailable until a clock press answers", (
     await expect
       .poll(() => page.getByRole("alert").innerText())
       .toBe(words.setReasons.synchronised);
-    for (const button of buttons) {
+    for (const button of [pressed, ...otherButtons]) {
       expect(await button.getAttribute("aria-busy")).not.toBe("true");
       expect(await button.isEnabled()).toBe(true);
     }
