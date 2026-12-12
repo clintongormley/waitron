@@ -5,6 +5,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { billReopenings, parties, sales, workingOrders } from "@waitron/db";
 import { latestVersionOf } from "@waitron/core";
+import { createPinThrottle } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenBill } from "./bill-reopen.js";
@@ -465,6 +466,31 @@ describe("POST /api/working-orders/:id/reopen", () => {
       { status: 401, code: "pin.invalid" },
     );
     expect(await reopeningsOf(id)).toEqual([]);
+  });
+
+  it("after four wrong PINs refuses even the right one 429 pin.throttled, until the wait is over", async () => {
+    const id = await placedIssuedBill(venue, "Tarta");
+    const clockAt = { now: 1_000 };
+    const app = venue.appWith({
+      clock: await clockDayAfter(id),
+      pinThrottle: createPinThrottle({ now: () => clockAt.now }),
+    });
+    const approvedBy = (pin: string) =>
+      reopen(id, { app, approver: { personId: venue.supervisorId, pin } });
+
+    for (let i = 0; i < 4; i += 1)
+      await expectRefused(id, () => approvedBy("0000"), { status: 401, code: "pin.invalid" });
+    await expectRefused(id, () => approvedBy("7777"), {
+      status: 429,
+      code: "pin.throttled",
+      params: { retryAfterSeconds: 2 },
+    });
+    expect(await reopeningsOf(id)).toEqual([]);
+
+    clockAt.now += 2_001;
+    const answer = await approvedBy("7777");
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await reopeningsOf(id)).toHaveLength(1);
   });
 
   it("judges the day by the bill's own receipt, not by a later corrective", async () => {

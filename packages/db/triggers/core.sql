@@ -1657,21 +1657,29 @@ BEGIN
   );
 END;
 --> statement-breakpoint
--- A reopening row is never corrected, so it is checked when written, before the bill goes to open.
+-- A reopening row is never corrected, so it is checked when written, before the bill goes to open. It
+-- names the one document that stands for the bill: the newest version (`latestVersionOf`) of the
+-- invoice a correction of the bill's receipt is filed against (`correctionTargetFor`, in
+-- packages/core/src/correction-target.ts).
 CREATE TRIGGER bill_reopenings_check_insert
 BEFORE INSERT ON bill_reopenings
 FOR EACH ROW
 BEGIN
-  SELECT raise(abort, 'a bill reopening records the closed bill as it stands and its own receipt')
+  SELECT raise(abort, 'a bill reopening records the closed bill and the invoice that stands for it')
   WHERE NOT exists (
     SELECT 1 FROM working_orders
     JOIN sales AS receipt ON receipt.working_order_id = working_orders.id
-    JOIN sales AS version
-      ON version.id = receipt.id OR version.corrects_sale_id = receipt.id
+    LEFT JOIN sale_reissues AS link ON link.original_sale_id = receipt.id
+    LEFT JOIN sales AS replacement
+      ON replacement.corrects_sale_id = coalesce(link.invoice_sale_id, receipt.id)
+      AND replacement.replaces_original = 1
+    JOIN sales AS version ON version.id = new.reopened_version_id
+      AND coalesce(replacement.id, link.invoice_sale_id, receipt.id)
+        = CASE WHEN version.restates_sale_id IS NULL THEN version.id ELSE version.corrects_sale_id END
     WHERE working_orders.id = new.working_order_id
       AND working_orders.status = new.status_before
       AND working_orders.settled_at IS new.settled_at_before
-      AND version.id = new.reopened_version_id
+      AND NOT exists (SELECT 1 FROM sales WHERE restates_sale_id = version.id)
   );
 END;
 --> statement-breakpoint

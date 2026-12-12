@@ -1491,7 +1491,7 @@ const SEEDED: Record<
   },
   bill_reopenings: {
     reason:
-      "a trigger wants a closed bill in the status the row records, and that bill's own receipt",
+      "a trigger wants a closed bill in the status the row records, and the invoice that stands for it",
     seed: (connection, n) => {
       const id = `reopening-${n}`;
       const [template] = readRows(connection, "select * from working_orders limit 1");

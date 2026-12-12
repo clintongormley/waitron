@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
+import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
 import {
   billReopenings,
   readVenueClock,
@@ -62,6 +62,7 @@ export async function reopenBill(
     ? await approverOf(tx, operator, approver)
     : null;
 
+  const standing = await correctionTargetFor(tx, brandSaleId(bill.sale.id));
   const [reopening] = await tx
     .insert(billReopenings)
     .values({
@@ -71,7 +72,7 @@ export async function reopenBill(
       authorizedBy,
       statusBefore: bill.status,
       settledAtBefore: bill.settledAt,
-      reopenedVersionId: await latestVersionOf(tx, brandSaleId(bill.sale.id)),
+      reopenedVersionId: await latestVersionOf(tx, standing),
     })
     .returning({ id: billReopenings.id });
   // Two updates: the trigger reopens a bill only with every other column unchanged.

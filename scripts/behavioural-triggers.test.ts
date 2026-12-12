@@ -2072,14 +2072,45 @@ describe("tenders_reject_reopened_bill and sale_settlements_reject_reopened_bill
 });
 
 describe("bill_reopenings_check_insert", () => {
-  it.each(["sale-of", "corrective-of"])("accepts a reopening naming the bill's %s", (version) => {
-    const id = `wo-insert-${version}`;
+  /** Documents of bill `id` beyond its receipt, each named for `id`. */
+  const DOCUMENTS = {
+    "a correction by differences": (id) =>
+      connection.exec(sale(`corrective-of-${id}`, 0, `sale-of-${id}`)),
+    "a correction by substitution": (id) =>
+      connection.exec(restatement(`version-of-${id}`, `sale-of-${id}`, `sale-of-${id}`)),
+    "a full invoice": (id) => {
+      connection.exec(
+        sale(`credit-of-${id}`, -100)
+          .replace("corrects_sale_id)", "credits_sale_id)")
+          .replace(/null\)$/, `'sale-of-${id}')`),
+      );
+      connection.exec(
+        sale(`invoice-of-${id}`, 100)
+          .replace("corrects_sale_id)", "counterparty_tax_id)")
+          .replace(/null\)$/, "'B12345674')"),
+      );
+      connection.exec(
+        `insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at) ` +
+          `values ('link-of-${id}', 'sale-of-${id}', 'credit-of-${id}', 'invoice-of-${id}', '${STAMP}')`,
+      );
+    },
+  };
+
+  it.each([
+    ["a correction by differences", "sale-of", ["corrective-of"]],
+    ["a correction by substitution", "version-of", ["sale-of"]],
+    ["a full invoice", "invoice-of", ["sale-of", "credit-of"]],
+  ])("accepts, of a receipt and %s, only the bill's %s", (document, stands, others) => {
+    const id = `wo-insert-${stands}`;
     soldBill(id, "placed");
-    connection.exec(sale(`corrective-of-${id}`, 0, `sale-of-${id}`));
-    const versionId = `${version}-${id}`;
-    expect(
-      refusalFor(connection, reopening(`reopening-${id}`, id, "placed", false, { versionId })),
-    ).toBeUndefined();
+    DOCUMENTS[document](id);
+    const naming = (version) =>
+      refusalFor(
+        connection,
+        reopening(`reopening-${id}`, id, "placed", false, { versionId: `${version}-${id}` }),
+      );
+    expect(others.map(naming)).toEqual(others.map(() => REOPENING_INSERT_REFUSAL));
+    expect(naming(stands)).toBeUndefined();
   });
 
   it.each([

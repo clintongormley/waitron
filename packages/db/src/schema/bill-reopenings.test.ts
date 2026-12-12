@@ -21,7 +21,7 @@ import {
 import { billReopenings } from "./bill-reopenings.js";
 import { workingOrders } from "./orders.js";
 import { parties } from "./parties.js";
-import { saleSettlements, sales, tenders } from "./sales.js";
+import { saleReissues, saleSettlements, sales, tenders } from "./sales.js";
 import { invoiceSeries } from "./series.js";
 
 const PERSON = "cccccccc-0000-4000-8000-000000000001";
@@ -29,6 +29,13 @@ const AT = "2026-12-08T12:00:00.000Z";
 const LATER = "2026-12-08T13:00:00.000Z";
 /** Earlier than every other time here, as after a clock stepped back. */
 const EARLIER = "2026-12-08T11:00:00.000Z";
+
+const HARBOUR = {
+  counterpartyTaxId: "B12345674",
+  counterpartyLegalName: "Harbour Foods",
+  counterpartyCountryCode: "ES",
+};
+const LIGHTHOUSE = { ...HARBOUR, counterpartyTaxId: "A58818501" };
 
 describe("bill_reopenings and the triggers that hold a reopened bill", () => {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -54,6 +61,7 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
   async function closedBill(
     status: "placed" | "settled",
     extra: { partyId?: string; billNumber?: number } = {},
+    sale: Partial<typeof sales.$inferInsert> = {},
   ): Promise<{ billId: string; saleId: string }> {
     const bill = await seedWorkingOrder(db, {
       deviceId: null,
@@ -63,7 +71,7 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       ...(status === "settled" ? { settledAt: AT } : {}),
       ...extra,
     });
-    return { billId: bill.id, saleId: await issue({ workingOrderId: bill.id }) };
+    return { billId: bill.id, saleId: await issue({ workingOrderId: bill.id, ...sale }) };
   }
 
   async function issue(of: Partial<typeof sales.$inferInsert>): Promise<string> {
@@ -584,15 +592,152 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       }
     });
 
-    it("accepts a reopening naming a corrective of the bill's own receipt", async () => {
-      const { billId, saleId } = await closedBill("placed");
-      const corrective = await issue({
+    /** A correction by substitution of `saleId`, whose newest version until now is `latest`. */
+    const restate = (saleId: string, latest: string) =>
+      issue({
         correctsSaleId: saleId,
-        correctionReason: "other",
+        restatesSaleId: latest,
+        restatedTotal: 900,
+        restatedVatBreakdown: [],
+        correctionReason: "article_80",
         total: -100,
       });
-      const id = await reopen(billId, corrective, "placed");
-      expect((await reopening(id)).reopenedVersionId).toBe(corrective);
-    });
+    const byDifferences = (saleId: string) =>
+      issue({ correctsSaleId: saleId, correctionReason: "article_80", total: -100 });
+    const replace = (saleId: string) =>
+      issue({ correctsSaleId: saleId, correctionReason: "other", replacesOriginal: true });
+
+    async function link(originalSaleId: string, creditSaleId: string, invoiceSaleId: string) {
+      await db.insert(saleReissues).values({ originalSaleId, creditSaleId, invoiceSaleId });
+      return { credit: creditSaleId, invoice: invoiceSaleId };
+    }
+    const makeFullInvoice = async (receipt: string) =>
+      link(
+        receipt,
+        await issue({ creditsSaleId: receipt, total: -1000 }),
+        await issue({ ...HARBOUR }),
+      );
+    const moveCustomer = async (invoice: string) =>
+      link(
+        invoice,
+        await issue({
+          ...HARBOUR,
+          correctsSaleId: invoice,
+          correctionReason: "other",
+          total: -1000,
+        }),
+        await issue({ ...LIGHTHOUSE }),
+      );
+
+    /** What each shape is issued as, then what it leaves: the document that stands for the bill, and
+     * the bill's other documents. */
+    const shapes: [
+      string,
+      Partial<typeof sales.$inferInsert>,
+      (own: string) => Promise<{ stands: string; others: string[] }>,
+    ][] = [
+      [
+        "corrected twice by substitution",
+        {},
+        async (receipt) => {
+          const first = await restate(receipt, receipt);
+          return { stands: await restate(receipt, first), others: [receipt, first] };
+        },
+      ],
+      [
+        "corrected by differences",
+        {},
+        async (receipt) => ({ stands: receipt, others: [await byDifferences(receipt)] }),
+      ],
+      [
+        "made a full invoice",
+        {},
+        async (receipt) => {
+          const { credit, invoice } = await makeFullInvoice(receipt);
+          return { stands: invoice, others: [receipt, credit] };
+        },
+      ],
+      [
+        "corrected by substitution, then made a full invoice",
+        {},
+        async (receipt) => {
+          const corrective = await restate(receipt, receipt);
+          const { credit, invoice } = await makeFullInvoice(receipt);
+          return { stands: invoice, others: [receipt, corrective, credit] };
+        },
+      ],
+      [
+        "made a full invoice corrected by substitution",
+        {},
+        async (receipt) => {
+          const { credit, invoice } = await makeFullInvoice(receipt);
+          return { stands: await restate(invoice, invoice), others: [receipt, credit, invoice] };
+        },
+      ],
+      [
+        "made a full invoice corrected by differences",
+        {},
+        async (receipt) => {
+          const { credit, invoice } = await makeFullInvoice(receipt);
+          return { stands: invoice, others: [receipt, credit, await byDifferences(invoice)] };
+        },
+      ],
+      [
+        "made a full invoice, replaced when refused",
+        {},
+        async (receipt) => {
+          const { credit, invoice } = await makeFullInvoice(receipt);
+          return { stands: await replace(invoice), others: [receipt, credit, invoice] };
+        },
+      ],
+      [
+        "issued to a customer, replaced when refused and then corrected",
+        HARBOUR,
+        async (invoice) => {
+          const details = await restate(invoice, invoice);
+          const replacement = await replace(invoice);
+          return {
+            stands: await restate(replacement, replacement),
+            others: [invoice, details, replacement],
+          };
+        },
+      ],
+      [
+        "moved to another customer",
+        HARBOUR,
+        async (invoice) => {
+          const moved = await moveCustomer(invoice);
+          return { stands: moved.invoice, others: [invoice, moved.credit] };
+        },
+      ],
+    ];
+
+    it.each(shapes)(
+      "names the one document that stands for a bill %s",
+      async (_name, sale, issued) => {
+        const { billId, saleId } = await closedBill("placed", {}, sale);
+        const { stands, others } = await issued(saleId);
+        for (const version of others) {
+          const error = await captureError(() => reopen(billId, version, "placed"));
+          expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
+        }
+        const id = await reopen(billId, stands, "placed");
+        expect((await reopening(id)).reopenedVersionId).toBe(stands);
+      },
+    );
+
+    it.each([
+      ["made a full invoice", {}, makeFullInvoice],
+      ["moved to another customer", HARBOUR, moveCustomer],
+    ] as const)(
+      "refuses a reopening naming the invoice of another bill %s",
+      async (_name, sale, reissue) => {
+        const { billId } = await closedBill("placed");
+        const { saleId: other } = await closedBill("placed", {}, sale);
+        const { invoice } = await reissue(other);
+        const error = await captureError(() => reopen(billId, invoice, "placed"));
+        expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
+      },
+    );
   });
 });

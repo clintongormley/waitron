@@ -17,7 +17,10 @@ export const LIGHTHOUSE = {
 
 /** Change customer, signed in as the administrator, moves the full invoice `saleId` to
  * `LIGHTHOUSE`; the new invoice's sale id. Throws when the move is refused. */
-export async function moveTo(t: DeferredCloseKit, saleId: string): Promise<string> {
+export async function moveTo(
+  t: { venue: Parameters<typeof adminTillCookie>[1] },
+  saleId: string,
+): Promise<string> {
   const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
   const moved = await send(
     t.venue.app,

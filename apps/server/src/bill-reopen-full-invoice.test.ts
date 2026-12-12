@@ -1,0 +1,162 @@
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { billReopenings, sales, taxpayer } from "@waitron/db";
+import { saleId as brandSaleId } from "@waitron/shared";
+import { statusOf, inTx, seatedWith } from "./testing/bill-venue.js";
+import { replaceRefused } from "./testing/customer-fix.js";
+import * as fixture from "./testing/full-invoice-give-back.js";
+import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { moveTo } from "./testing/moved-deferred-invoice.js";
+import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { payInCash, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { offerProducts } from "./testing/zone-offers.js";
+
+let venue: OrderVenue;
+let adminCookie: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionOrderVenue(db);
+    await inTx(venue, async (tx) => {
+      await offerProducts(tx, { zone: "tables" });
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      adminCookie = await fixture.adminTillCookie(tx, venue);
+    });
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+  },
+});
+
+/** A table's bill of a Tarta (18.00), printed and paid, and its receipt. */
+async function paidReceipt() {
+  const { tabId: billId } = await printed(venue, await seatedWith(venue, "Tarta"));
+  await payInCash(venue, billId, "18.00");
+  return { billId, receiptId: await fixture.saleOf(venue, billId) };
+}
+
+/** {@link paidReceipt} made a full invoice: `invoiceId`. */
+async function madeFullInvoice() {
+  const { billId, receiptId } = await paidReceipt();
+  const { invoiceSaleId } = await fixture.makeFullInvoice(venue.app, adminCookie, receiptId);
+  return { billId, receiptId, invoiceId: brandSaleId(invoiceSaleId) };
+}
+
+/** A bill issued as a full invoice (37.00) and paid. */
+async function fullInvoice() {
+  const { billId, saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+  return { billId, invoiceId: brandSaleId(saleId) };
+}
+
+const correct = async (
+  invoiceId: Parameters<typeof seedFullInvoiceCorrection>[1],
+  gross: string,
+  filing: "by differences" | "live",
+) =>
+  seedFullInvoiceCorrection(venue, invoiceId, gross, {
+    sessionId: await adminSessionOf(venue),
+    filing,
+  });
+
+async function restatesSale(saleId: string): Promise<boolean> {
+  const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
+  return sale!.restatesSaleId !== null;
+}
+
+function reopenedVersions(billId: string): string[] {
+  return venue.db
+    .select({ id: billReopenings.reopenedVersionId })
+    .from(billReopenings)
+    .where(eq(billReopenings.workingOrderId, billId))
+    .all()
+    .map((row) => row.id);
+}
+
+async function expectReopenedAs(billId: string, versionId: string) {
+  const answer = await reopenInPlace(venue, billId);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(await statusOf(venue, billId)).toBe("open");
+  expect(reopenedVersions(billId)).toEqual([versionId]);
+}
+
+async function expectRefused(
+  billId: string,
+  refusal: { status: number; code: string },
+  app = venue.app,
+) {
+  const before = await statusOf(venue, billId);
+  const answer = await reopenInPlace(venue, billId, { app });
+  expect({ status: answer.status, code: answer.json.code }).toEqual(refusal);
+  expect(await statusOf(venue, billId)).toBe(before);
+  expect(reopenedVersions(billId)).toEqual([]);
+}
+
+describe("the document a reopening names as the one it started from", () => {
+  it("is the full invoice a receipt was made into, not the credited receipt", async () => {
+    const { billId, invoiceId } = await madeFullInvoice();
+    await expectReopenedAs(billId, invoiceId);
+  });
+
+  it.each([
+    ["made from a receipt", madeFullInvoice],
+    ["issued as one", fullInvoice],
+  ])("is the substitution that corrected a full invoice %s in part", async (_name, issued) => {
+    const { billId, invoiceId } = await issued();
+    const first = await correct(invoiceId, "5.00", "live");
+    const second = await correct(invoiceId, "2.00", "live");
+    expect([await restatesSale(first), await restatesSale(second)]).toEqual([true, true]);
+    await expectReopenedAs(billId, second);
+  });
+
+  it.each([
+    ["made from a receipt", madeFullInvoice],
+    ["issued as one", fullInvoice],
+  ])("is the full invoice %s itself once corrected by differences", async (_name, issued) => {
+    const { billId, invoiceId } = await issued();
+    expect(await restatesSale(await correct(invoiceId, "5.00", "by differences"))).toBe(false);
+    await expectReopenedAs(billId, invoiceId);
+  });
+
+  it("is the new customer's invoice once Change customer moved it", async () => {
+    const { billId, invoiceId } = await fullInvoice();
+    const movedId = await moveTo({ venue }, invoiceId);
+    expect(movedId).not.toBe(invoiceId);
+    await expectReopenedAs(billId, movedId);
+  });
+
+  it("is the replacement of a full invoice AEAT refused", async () => {
+    const { billId, invoiceId } = await fullInvoice();
+    await expectReopenedAs(billId, await replaceRefused(venue, invoiceId));
+  });
+});
+
+describe("what still refuses reopening a receipt made a full invoice", () => {
+  it("a full invoice corrected to zero", async () => {
+    const { billId, invoiceId } = await madeFullInvoice();
+    await correct(invoiceId, "18.00", "live");
+    await expectRefused(billId, { status: 409, code: "bill.closed_at_zero" });
+  });
+
+  it("an earlier day's receipt, though its full invoice was issued today", async () => {
+    const { billId, receiptId } = await paidReceipt();
+    const [receipt] = await venue.db.select().from(sales).where(eq(sales.id, receiptId));
+    const nextDay = new Date(Date.parse(receipt!.issuedAt) + 30 * 3600_000).toISOString();
+    const app = venue.appAt(clockAtIso(nextDay));
+    const { invoiceSaleId } = await fixture.makeFullInvoice(app, adminCookie, receiptId);
+    const [invoice] = await venue.db.select().from(sales).where(eq(sales.id, invoiceSaleId));
+    expect(invoice!.issuedAt).toBe(nextDay);
+    await expectRefused(billId, { status: 403, code: "authorization.not_permitted" }, app);
+  });
+
+  it("a bill left unpaid", async () => {
+    const { tabId: billId } = await departed(venue, "Tarta");
+    const receiptId = await fixture.saleOf(venue, billId);
+    await fixture.makeFullInvoice(venue.app, adminCookie, receiptId);
+    await expectRefused(billId, { status: 409, code: "bill.left_unpaid" });
+  });
+});

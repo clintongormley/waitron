@@ -160,11 +160,10 @@ export const CORRECTS_A_CORRECTION_REFUSAL =
 
 /**
  * `bill_reopenings_check_insert`: a reopening whose `status_before` or `settled_at_before` is not
- * what its bill holds, or whose `reopened_version_id` is neither the bill's own receipt nor a
- * corrective of it.
+ * what its bill holds, or whose `reopened_version_id` is not the document that stands for the bill.
  */
 export const REOPENING_INSERT_REFUSAL =
-  "a bill reopening records the closed bill as it stands and its own receipt";
+  "a bill reopening records the closed bill and the invoice that stands for it";
 
 /** `bill_reopenings_guard_update`: a column other than the close's changed, or a close set twice. */
 export const REOPENING_CHANGE_REFUSAL = "a bill reopening cannot make that change";
