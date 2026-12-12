@@ -142,7 +142,7 @@ export const catalanOrders = {
   "orders.col.table": "Taula o taulell",
   "orders.col.invoice": "Factura",
   "orders.invoice_full": "Factura completa",
-  "orders.invoice_simplified": "Factura simplificada",
+  "orders.invoice_simplified": "Tiquet",
   "orders.col.status": "Estat",
   "orders.col.total": "Total",
   "orders.col.owed": "Pendent",
