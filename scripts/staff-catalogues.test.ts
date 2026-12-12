@@ -233,7 +233,7 @@ function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
 function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|cancel_item|finish_table)\.|^adjust\.(note(_required)?|no_reasons|reason(_required|s_error)?)$|^(meal_end\.(mark_served|unserved_heading)|receipt\.error|refresh\.held_after_sale|refund\.provider_balance_unavailable|reprint\.error)$/.test(
+      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^adjust\.(note(_required)?|no_reasons|reason(_required|s_error)?)$|^(action\.new_sale|meal_end\.(mark_served|unserved_heading)|receipt\.error|refresh\.held_after_sale|refund\.provider_balance_unavailable|reprint\.error)$/.test(
         key,
       ),
     ),

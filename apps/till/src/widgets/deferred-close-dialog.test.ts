@@ -57,7 +57,7 @@ describe("till-deferred-close-dialog", () => {
       "Factura simplificada",
     );
     expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toContain(later);
-    expect(text(confirmButton(el))).toBe("Emet la factura i tanca el compte");
+    expect(text(confirmButton(el))).toBe("Emet factura i tanca");
   });
 
   it("shows the total, a simplified invoice and the final-close sentence, with Issue invoice and close", async () => {

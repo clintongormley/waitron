@@ -1834,13 +1834,13 @@ it("asks whether to keep, edit or remove an amount off a dish whose price a save
 const REGIME_REFUSALS = [
   [
     "unsupported",
-    "Receipts cannot be made full invoices at this venue. Give the customer the receipt as it is.",
-    "En este local los tickets no se pueden convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "Receipts cannot be made full invoices at this venue.",
+    "En este local los tickets no se pueden convertir en factura completa.",
   ],
   [
     "missing",
-    "This receipt has no filing record, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This receipt has no filing record, so it cannot become a full invoice.",
+    "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa.",
   ],
   [
     "voided",
@@ -1854,8 +1854,8 @@ const REGIME_REFUSALS = [
   ],
   [
     "filing_versions_unusable",
-    "This receipt's filed figures cannot be checked, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This receipt's filed figures cannot be checked, so it cannot become a full invoice.",
+    "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa.",
   ],
 ] as const;
 
@@ -1888,8 +1888,8 @@ it.each([
   ],
   [
     "advance_taken_off",
-    "This payment on account was already taken off the table's bill, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This payment on account was already taken off the table's bill, so it cannot become a full invoice.",
+    "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
   ],
 ] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
   const params = { saleId: "s1", reason };

@@ -182,6 +182,20 @@ it("a confirm sends the close as the read gave it, then the documents window ope
   expect(closing(el)).toBeNull();
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "opens the customer document in %s after deferring a bill",
+  async (locale) => {
+    const { el } = await closeFromFindBill();
+    setLocale(locale);
+    await confirm(el);
+    await vi.waitFor(() => {
+      const dialog = documents(el)?.shadowRoot;
+      expect(dialog?.querySelector("wt-dialog")?.heading).toBe("Document per al client");
+      expect(dialog?.querySelector("[data-settlement-done]")?.textContent?.trim()).toBe("Fet");
+    });
+  },
+);
+
 it("offers the close on a placed Counter bill not yet invoiced that a device without the Counter collects", async () => {
   const placedCounter = {
     ...left,

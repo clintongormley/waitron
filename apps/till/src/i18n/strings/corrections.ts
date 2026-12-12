@@ -1,6 +1,20 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCorrections = {
+  "action.new_sale": "Nova venda",
+  "settlement.document": "Document per al client",
+  "settlement.full_invoice": "Factura completa",
+  "settlement.done": "Fet",
+  "settlement.closing_prints": "En tancar, s’imprimeix el tiquet si no l’envies per correu.",
+  "settlement.closing_prints_no_email": "En tancar, s’imprimeix el tiquet.",
+  "settlement.closing_switched_off":
+    "{printer} està apagada. El tiquet s’imprimirà quan es torni a encendre.",
+  "settlement.closing_no_printer":
+    "Aquest dispositiu no té impressora de tiquets. El tiquet s’imprimirà si en té una en el termini d’un dia.",
+  "settlement.closing_not_allowed":
+    "Aquest dispositiu no pot imprimir tiquets ni enviar-los per correu.",
+  "settlement.replacement_unavailable":
+    "Encara no es pot convertir el tiquet en una factura completa.",
   "adjust.no_reasons": "Encara no hi ha cap motiu disponible.",
   "adjust.note": "Nota",
   "adjust.note_required": "Aquest motiu requereix una nota",
@@ -12,7 +26,7 @@ export const catalanCorrections = {
   "deferred_close.simplified": "Factura simplificada",
   "deferred_close.final":
     "El client pagarà més endavant. El compte es tanca ara i Waitron no registrarà el pagament quan arribi.",
-  "deferred_close.issue_and_close": "Emet la factura i tanca el compte",
+  "deferred_close.issue_and_close": "Emet factura i tanca",
   "deferred_close.close": "Tanca el compte",
   "deferred_close.payment_unconfirmed":
     "No s’ha pogut confirmar un pagament d’aquest compte. Pot ser que s’hagi fet.",
@@ -31,16 +45,16 @@ export const catalanCorrections = {
   "finish_table.unserved": "{n} plats sense servir",
   "finish_table.preparation_known": "Preparació començada: {answer}",
   "finish_table.collect": "Ho recolliran al taulell",
-  "finish_table.free_refunded": "De cortesia: es retorna amb els plats pagats",
-  "finish_table.free_kept": "De cortesia: no es retornen diners",
+  "finish_table.free_refunded": "De franc: es retorna amb els plats pagats",
+  "finish_table.free_kept": "De franc: no es retornen diners",
   "cancel_item.preparation": "Ja se n’ha començat la preparació?",
   "cancel_item.yes": "Sí",
   "cancel_item.no": "No",
   "cancel_item.refund_at_till": "Aquest dispositiu no pot retornar aquest pagament.",
   "cancel_item.refund": "Cancel·la i retorna {amount}",
-  "cancel_item.with_free": "També es retiren els plats de cortesia: {dishes}",
+  "cancel_item.with_free": "També es retiren els plats de franc: {dishes}",
   "cancel_item.free_served":
-    "Ja s’ha servit un plat de cortesia que anava amb aquest i no es pot retirar.",
+    "Ja s’ha servit un plat de franc que anava amb aquest i no es pot retirar.",
   "cancel_item.unavailable": "Aquest plat no es pot cancel·lar aquí.",
   "tender_refund.refresh_failed":
     "S’ha registrat la devolució, però no s’han pogut actualitzar els saldos dels pagaments.",
@@ -67,10 +81,10 @@ export const catalanCorrections = {
   "give_back.cancelled_owed": "Cancel·lat, sense servir",
   "give_back.cancelled_back": "Cancel·lat, import retornat",
   "give_back.cancelled_waiting": "Cancel·lat, devolució pendent del proveïdor de la targeta",
-  "give_back.given_free": "De cortesia",
+  "give_back.given_free": "De franc",
   "give_back.amount": "Import per retornar",
   "give_back.why": "Motiu",
-  "give_back.up_to": "Es pot retornar fins a {amount}.",
+  "give_back.up_to": "Es poden retornar fins a {amount}.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per aquests plats.",
   "give_back.amount_invalid": "Introdueix un import superior a zero i de fins a {amount}.",
   "give_back.extra_amount": "Import pagat de més per retornar",
@@ -138,9 +152,9 @@ export const catalanCorrections = {
   "give_back.send_again": "Torna-ho a enviar",
   "give_back.uw_card_refused":
     "S’ha rebutjat una devolució a la targeta d’aquest tiquet. No s’ha retornat res.",
-  "give_back.done_cash": "S’ha retornat {amount} en efectiu. Dona-ho al client.",
-  "give_back.done_card_any": "S’ha retornat {amount} a la targeta.",
-  "give_back.done_card": "S’ha retornat {amount} a la targeta {card}.",
+  "give_back.done_cash": "S’han retornat {amount} en efectiu. Dona’ls al client.",
+  "give_back.done_card_any": "S’han retornat {amount} a la targeta.",
+  "give_back.done_card": "S’han retornat {amount} a la targeta {card}.",
   "give_back.refunded_card": "Retornat a la targeta {card}: {amount}",
   "give_back.done_terminal": "S’ha registrat la devolució de {amount} feta a l’altre datàfon.",
   "give_back.print_later": "Correcció de tiquet: disponible a «Cerca un compte». No s’ha imprès.",
@@ -179,10 +193,10 @@ export const catalanCorrections = {
     "S’ha enviat a {email} la factura d’anul·lació per a {customer} ({amount}).",
   "give_back.pending": "La devolució de {amount} espera la resposta del proveïdor de la targeta.",
   "give_back.rest":
-    "Queda pendent de retornar {amount} fins que respongui el proveïdor de la targeta.",
+    "Queden pendents de retornar {amount} fins que respongui el proveïdor de la targeta.",
   "give_back.check_again": "Comprova-ho de nou",
   "give_back.pending_unanswered": "El proveïdor de la targeta encara no ha respost.",
-  "give_back.rest_ready": "Queda pendent de retornar {amount}.",
+  "give_back.rest_ready": "Queden pendents de retornar {amount}.",
   "give_back.send_rest": "Retorna la resta",
   "give_back.still_waiting":
     "El proveïdor de la targeta encara no ha respost. La resta continua pendent en aquest dispositiu.",
@@ -197,7 +211,7 @@ export const catalanCorrections = {
   "give_back.back_receipt": "Torna al tiquet",
   "give_back.corrective_number": "Factura de la devolució {number}",
   "give_back.cancellation_number": "Factura d’anul·lació {number}",
-  "give_back.uw_back": "S’ha retornat {back} d’un total de {gross}.",
+  "give_back.uw_back": "S’han retornat {back} d’un total de {gross}.",
   "give_back.uw_left": "Queden {amount} per retornar.",
   "give_back.uw_cash": "Retorna {amount} en efectiu",
   "give_back.uw_cash_hint": "S’obre el calaix.",
@@ -249,7 +263,7 @@ export const catalanCorrections = {
   "bill_refund.whole": "Tot el pagament: {amount}",
   "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",
   "bill_refund.part": "Una part",
-  "bill_refund.amount": "Import",
+  "bill_refund.amount": "Import per retornar",
   "bill_refund.amount_invalid": "Introdueix un import superior a zero i de fins a {amount}",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
@@ -303,12 +317,12 @@ export const catalanCorrections = {
   "refund_payout.card": "A la targeta",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
   "refund_payout.pin_hint": "Cal un PIN amb permís per fer devolucions en efectiu.",
-  "refund_payout.amount": "Es retornarà {amount} en efectiu.",
+  "refund_payout.amount": "Es retornaran {amount} en efectiu.",
   "refund_payout.drawer":
     "S’obre el calaix. Als totals del dia hi consta una devolució en efectiu d’un pagament amb targeta.",
   "refund_payout.given": "Retornat en efectiu: {amount}",
-  "bill_refund.done_cash": "S’ha retornat {amount}. Dona-ho en efectiu.",
-  "bill_refund.done_card": "S’ha retornat {amount} a la targeta.",
+  "bill_refund.done_cash": "S’han retornat {amount}. Dona’ls en efectiu.",
+  "bill_refund.done_card": "S’han retornat {amount} a la targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta al datàfon.",
   "bill_refund.pending":
     "La devolució de {amount} a la targeta està pendent del proveïdor de la targeta. Fins que no acabi, el compte no admet cobraments ni devolucions i no se’n pot canviar l’import. Encara pots enviar plats a la cuina i demanar que els preparin.",
@@ -381,8 +395,7 @@ export const catalanCorrections = {
     "Factura nova: s’imprimeix a la impressora de tiquets · {printer}",
   "customer_change.invoice_emailed": "Factura nova: s’envia per correu a {address}",
   "customer_change.invoice_emailed_customer": "Factura nova: s’envia per correu al client",
-  "customer_change.invoice_not_sent":
-    "La factura nova queda sense enviar, disponible a «Cerca un compte»",
+  "customer_change.invoice_not_sent": "Factura nova: disponible a «Cerca un compte», sense enviar",
   "invoice.retry_original": "Torna a provar d’imprimir l’original",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original a {printer}",
   "invoice.receipt_instead_on": "Imprimeix a {printer}",
@@ -508,6 +521,17 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "finish_table.collect": "Ho recolliran en el taulell",
+  "give_back.preview_failed":
+    "No s’ha pogut contactar amb el servidor per a comprovar la devolució. No s’ha retornat res.",
+  "cancel_credit.refused_not_permitted": "La persona que ho ha aprovat no té permís per a fer-ho.",
+  "invoice.retry_original_on": "Torna a provar d’imprimir l’original en {printer}",
+  "settlement.closing_switched_off":
+    "{printer} està apagada. El tiquet s’imprimirà quan es torne a encendre.",
+  "settlement.closing_no_printer":
+    "Este dispositiu no té impressora de tiquets. El tiquet s’imprimirà si en té una en el termini d’un dia.",
+  "settlement.closing_not_allowed":
+    "Este dispositiu no pot imprimir tiquets ni enviar-los per correu.",
   "adjust.note_required": "Este motiu requerix una nota",
   "deferred_close.final":
     "El client pagarà més avant. El compte es tanca ara i Waitron no registrarà el pagament quan arribe.",
@@ -516,7 +540,7 @@ export const valencianCorrections = {
   "deferred_close.already_closed": "Este compte ja està tancat amb pagament ajornat.",
   "cancel_item.refund_at_till": "Este dispositiu no pot retornar este pagament.",
   "cancel_item.free_served":
-    "Ja s’ha servit un plat de cortesia que anava amb este i no es pot retirar.",
+    "Ja s’ha servit un plat de franc que anava amb este i no es pot retirar.",
   "cancel_item.unavailable": "Este plat no es pot cancel·lar ací.",
   "give_back.use_cancel":
     "Si el plat no s’ha servit, usa Cancel·la en la comanda quan estiga disponible.",
@@ -572,7 +596,7 @@ export const valencianCorrections = {
   "give_back.cancellation_done_held":
     "La factura d’anul·lació per a {customer} ({amount}) està pendent en la impressora d’oficina.",
   "give_back.rest":
-    "Queda pendent de retornar {amount} fins que responga el proveïdor de la targeta.",
+    "Queden pendents de retornar {amount} fins que responga el proveïdor de la targeta.",
   "give_back.still_waiting":
     "El proveïdor de la targeta encara no ha respost. La resta continua pendent en este dispositiu.",
   "give_back.uw_cash_hint": "S’obri el calaix.",
@@ -652,9 +676,8 @@ export const valencianCorrections = {
   "customer_change.invoice_printed_receipt": "Factura nova: s’imprimix en la impressora de tiquets",
   "customer_change.invoice_printed_receipt_on":
     "Factura nova: s’imprimix en la impressora de tiquets · {printer}",
-  "customer_change.invoice_not_sent":
-    "La factura nova queda sense enviar, disponible en «Busca un compte»",
-  "invoice.receipt_instead_on": "Imprimix a {printer}",
+  "customer_change.invoice_not_sent": "Factura nova: disponible en «Busca un compte», sense enviar",
+  "invoice.receipt_instead_on": "Imprimix en {printer}",
   "invoice.print_original": "Imprimix l’original",
   "invoice.print_failed_check": "No s’ha pogut imprimir. Pot ser que la factura ja s’haja lliurat.",
   "invoice.print_failed_withdrawn":

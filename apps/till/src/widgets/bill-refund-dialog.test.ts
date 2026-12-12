@@ -135,7 +135,7 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount choice in %s", asy
     "Quin import vols retornar?",
   );
   await pick(el, "part");
-  expect(field(el, "amount")?.label).toBe("Import");
+  expect(field(el, "amount")?.label).toBe("Import per retornar");
 });
 
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {

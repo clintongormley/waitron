@@ -93,7 +93,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "A dish given free is refunded only together with the last paid dish on the bill.",
     es: "Un plato por invitación solo devuelve dinero junto con el último plato pagado de la cuenta.",
     "ca-ES":
-      "Un plat de cortesia només es pot incloure en la devolució de l’últim plat pagat del compte.",
+      "Un plat de franc només es pot incloure en la devolució de l’últim plat pagat del compte.",
   },
   "ticket.pass_context_changed": {
     en: en["station.table_changed"],
@@ -601,12 +601,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "That delivery is no longer on this invoice.",
     es: "Esa entrega ya no figura en esta factura.",
     "ca-ES": "El lliurament ja no consta a la factura.",
+    "ca-ES-valencia": "El lliurament ja no consta en la factura.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
-    "ca-ES": "Només es pot enviar una factura completa d’aquesta manera.",
-    "ca-ES-valencia": "Només es pot enviar una factura completa d’esta manera.",
+    "ca-ES": "Només les factures completes es poden enviar d’aquesta manera.",
+    "ca-ES-valencia": "Només les factures completes es poden enviar d’esta manera.",
   },
   "invoice_delivery.corrective_only": {
     en: "Find a bill cannot email this invoice.",
@@ -756,11 +757,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Escribe un importe mayor que cero y no superior a lo que queda por devolver en este ticket por los platos elegidos o por cortesía.",
     "ca-ES":
       "L’import de la devolució ha de ser superior a zero i no pot superar el que queda per retornar al tiquet pels plats seleccionats o per cortesia.",
+    "ca-ES-valencia":
+      "L’import de la devolució ha de ser superior a zero i no pot superar el que queda per retornar en el tiquet pels plats seleccionats o per cortesia.",
   },
   "sale.correction_scope_invalid": {
     en: "The dishes chosen are not on this receipt.",
     es: "Los platos elegidos no están en este ticket.",
     "ca-ES": "Els plats seleccionats no consten al tiquet.",
+    "ca-ES-valencia": "Els plats seleccionats no consten en el tiquet.",
   },
   "sale.correction_history_unusable": {
     en: "The earlier corrections to this receipt or invoice cannot be read, so what you asked for cannot be done.",
@@ -818,8 +822,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "sale.correction_unsupported": {
     en: "The till cannot cancel or credit this invoice this way.",
     es: "La caja no puede anular ni abonar esta factura de esta forma.",
-    "ca-ES": "El punt de venda no pot anul·lar ni abonar la factura d’aquesta manera.",
-    "ca-ES-valencia": "El punt de venda no pot anul·lar ni abonar la factura d’esta manera.",
+    "ca-ES": "La caixa no pot anul·lar ni abonar la factura d’aquesta manera.",
+    "ca-ES-valencia": "La caixa no pot anul·lar ni abonar la factura d’esta manera.",
   },
   "bill.presented": {
     en: "This bill is ready for payment, so it cannot be changed.",
@@ -1001,6 +1005,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "That payment is no longer on this bill.",
     es: "Ese pago ya no está en esta cuenta.",
     "ca-ES": "El pagament ja no consta al compte.",
+    "ca-ES-valencia": "El pagament ja no consta en el compte.",
   },
   "waiter_float.changed": {
     en: "Your float changed.",
@@ -1040,13 +1045,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This money now has to be recorded on the receipt or invoice as it is refunded.",
     es: "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse.",
     "ca-ES": "La devolució s’ha de registrar al tiquet o a la factura quan es faci.",
-    "ca-ES-valencia": "La devolució s’ha de registrar al tiquet o a la factura quan es faça.",
+    "ca-ES-valencia": "La devolució s’ha de registrar en el tiquet o en la factura quan es faça.",
   },
   "tender.refund_of_advance": {
     en: "This ticket or invoice{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
     "ca-ES":
-      "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més sí que es pot retornar.",
+      "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
   },
   "bill.refund_of_advance": {
     en: "This payment was taken on account and has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
@@ -1678,26 +1683,22 @@ const CORRECTION_SCOPE_INVALID: Record<string, { en: string; es: string } & Regi
     en: "This receipt or invoice takes off no payment on account.",
     es: "Este ticket o factura no descuenta ningún pago a cuenta.",
     "ca-ES": "Al tiquet o a la factura no s’hi ha descomptat cap pagament a compte.",
+    "ca-ES-valencia": "En el tiquet o en la factura no s’ha descomptat cap pagament a compte.",
   },
-};
-
-const AS_IT_IS = {
-  en: "Give the customer the receipt as it is.",
-  es: "Entrega al cliente el ticket tal como está.",
 };
 
 /** Why the fiscal regime would not credit a receipt, by its `reason`; both
  * `fiscal.credit_not_admitted` and `sale.reissue_not_admitted` carry these. */
 const CREDIT_NOT_ADMITTED: Record<string, { en: string; es: string } & RegionalStaffText> = {
   unsupported: {
-    en: `Receipts cannot be made full invoices at this venue. ${AS_IT_IS.en}`,
-    es: `En este local los tickets no se pueden convertir en factura completa. ${AS_IT_IS.es}`,
+    en: "Receipts cannot be made full invoices at this venue.",
+    es: "En este local los tickets no se pueden convertir en factura completa.",
     "ca-ES": "En aquest local no es poden convertir els tiquets en factures completes.",
     "ca-ES-valencia": "En este local no es poden convertir els tiquets en factures completes.",
   },
   missing: {
-    en: `This receipt has no filing record, so it cannot become a full invoice. ${AS_IT_IS.en}`,
-    es: `Este ticket no tiene registro presentado, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
+    en: "This receipt has no filing record, so it cannot become a full invoice.",
+    es: "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa.",
     "ca-ES": "El tiquet no té registre de facturació i no es pot convertir en factura completa.",
   },
   voided: {
@@ -1712,8 +1713,8 @@ const CREDIT_NOT_ADMITTED: Record<string, { en: string; es: string } & RegionalS
     "ca-ES": "Només els tiquets es poden convertir en factures completes.",
   },
   filing_versions_unusable: {
-    en: `This receipt's filed figures cannot be checked, so it cannot become a full invoice. ${AS_IT_IS.en}`,
-    es: `No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
+    en: "This receipt's filed figures cannot be checked, so it cannot become a full invoice.",
+    es: "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa.",
     "ca-ES":
       "No es poden comprovar els imports del registre del tiquet. No es pot convertir en factura completa.",
   },
@@ -1752,8 +1753,8 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
       "La devolució amb targeta del tiquet encara està pendent de resposta del proveïdor de la targeta.",
   },
   advance_taken_off: {
-    en: `This payment on account was already taken off the table's bill, so it cannot become a full invoice. ${AS_IT_IS.en}`,
-    es: `Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
+    en: "This payment on account was already taken off the table's bill, so it cannot become a full invoice.",
+    es: "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
     "ca-ES":
       "El pagament a compte ja s’ha descomptat del compte de la taula i no es pot convertir en factura completa.",
   },
@@ -1765,20 +1766,20 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalS
     en: "This dish was given free, so it is refunded only together with the last paid dish on the bill.",
     es: "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta.",
     "ca-ES":
-      "El plat era de cortesia i només es pot incloure en la devolució de l’últim plat pagat del compte.",
+      "El plat era de franc i només es pot incloure en la devolució de l’últim plat pagat del compte.",
   },
   served: {
     en: "A dish given free with this one has been served, so it cannot come back with it.",
     es: "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
     "ca-ES":
-      "El plat de cortesia que anava amb aquest plat ja s’ha servit i no es pot incloure en la devolució.",
+      "El plat de franc que anava amb aquest plat ja s’ha servit i no es pot incloure en la devolució.",
     "ca-ES-valencia":
-      "El plat de cortesia que anava amb este plat ja s’ha servit i no es pot incloure en la devolució.",
+      "El plat de franc que anava amb este plat ja s’ha servit i no es pot incloure en la devolució.",
   },
   not_listed: {
     en: "A dish given free comes back with this one, so the amount has changed.",
     es: "Un plato por invitación vuelve con este, así que el importe ha cambiado.",
-    "ca-ES": "La devolució inclou un plat de cortesia i l’import ha canviat.",
+    "ca-ES": "La devolució inclou un plat de franc i l’import ha canviat.",
   },
 };
 
@@ -1790,21 +1791,21 @@ const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string } & RegionalS
     en: "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
     es: "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
     "ca-ES":
-      "El compte ha canviat des que es va obrir la finestra i ja no es pot incloure el plat de cortesia en la devolució dels plats pagats que has marcat.",
+      "El compte ha canviat des que es va obrir la finestra i ja no es pot incloure el plat de franc en la devolució dels plats pagats que has marcat.",
   },
   not_listed: {
     en: "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
     es: "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
     "ca-ES":
-      "El compte ha canviat des que es va obrir la finestra. La devolució dels plats pagats que has marcat ara inclou un plat de cortesia.",
+      "El compte ha canviat des que es va obrir la finestra. La devolució dels plats pagats que has marcat ara inclou un plat de franc.",
   },
   served: {
     en: "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
     es: "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
     "ca-ES":
-      "Ja s’ha servit un plat de cortesia del compte. Aquí no es poden retornar tots els plats pagats.",
+      "Ja s’ha servit un plat de franc del compte. Aquí no es poden retornar tots els plats pagats.",
     "ca-ES-valencia":
-      "Ja s’ha servit un plat de cortesia del compte. Ací no es poden retornar tots els plats pagats.",
+      "Ja s’ha servit un plat de franc del compte. Ací no es poden retornar tots els plats pagats.",
   },
 };
 
@@ -2116,7 +2117,7 @@ const GIVE_BACK_NEVER_RECORDED: Record<string, { en: string; es: string } & Regi
     en: "The refund cannot be recorded on this invoice here.",
     es: "Aquí no se puede registrar en esta factura el dinero devuelto.",
     "ca-ES": "Aquí no es pot registrar la devolució a la factura.",
-    "ca-ES-valencia": "Ací no es pot registrar la devolució a la factura.",
+    "ca-ES-valencia": "Ací no es pot registrar la devolució en la factura.",
   },
 };
 
@@ -2141,6 +2142,8 @@ const GIVE_BACK_NOT_RECORDED_BY_CODE: Record<
     es: "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa.",
     "ca-ES":
       "Falta el domicili fiscal del negoci. Encara no es pot registrar la devolució a la factura completa.",
+    "ca-ES-valencia":
+      "Falta el domicili fiscal del negoci. Encara no es pot registrar la devolució en la factura completa.",
   },
 };
 
@@ -2152,6 +2155,8 @@ const GIVE_BACK_RECORDS_NEED_CHECKING = {
     es: "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede registrar en este ticket el dinero devuelto. El dinero ya devuelto queda devuelto.",
     "ca-ES":
       "Els registres de tiquets i factures del servidor estan pendents de revisió. Encara no es pot registrar la devolució al tiquet. Les devolucions ja fetes es mantenen.",
+    "ca-ES-valencia":
+      "Els registres de tiquets i factures del servidor estan pendents de revisió. Encara no es pot registrar la devolució en el tiquet. Les devolucions ja fetes es mantenen.",
   },
   fullInvoice: {
     en: "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.",
@@ -2166,12 +2171,14 @@ const GIVE_BACK_NOT_RECORDED_NOW = {
   receipt: {
     en: "The refund cannot be recorded on this receipt now, so Finish is not offered.",
     es: "El dinero devuelto no se puede registrar ahora en este ticket, así que no se ofrece Terminar.",
-    "ca-ES": "Ara no es pot registrar ni donar per acabada la devolució al tiquet.",
+    "ca-ES": "Ara no es pot registrar la devolució al tiquet.",
+    "ca-ES-valencia": "Ara no es pot registrar la devolució en el tiquet.",
   },
   fullInvoice: {
     en: "The refund cannot be recorded on this full invoice now, so Finish is not offered.",
     es: "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar.",
-    "ca-ES": "Ara no es pot registrar ni donar per acabada la devolució a la factura completa.",
+    "ca-ES": "Ara no es pot registrar la devolució a la factura completa.",
+    "ca-ES-valencia": "Ara no es pot registrar la devolució en la factura completa.",
   },
 };
 
