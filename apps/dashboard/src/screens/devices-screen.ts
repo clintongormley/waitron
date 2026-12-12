@@ -1275,6 +1275,7 @@ export class DevicesScreen extends LitElement {
         restore: () => {},
       }).scope;
       if (this.#profileChangedWhileReaderLoads) {
+        this.#readerScope.commit(readerId ?? "");
         this.chosenReaderId = "";
         this.#readerScope?.changed();
         const chosen = this.editForm.profileId;

@@ -448,36 +448,50 @@ describe("the Edit dialog's Save", () => {
     },
   );
 
-  it("can retry a refused reader reset after changing to a profile without card payments", async () => {
-    const api = stubApi({
-      listDeviceProfiles: vi
-        .fn()
-        .mockResolvedValue([profiles[0], { ...profiles[1], capabilities: ["print-receipt"] }]),
-      setDeviceReader: vi
-        .fn()
-        .mockRejectedValueOnce({ code: "reader.payment_in_progress" })
-        .mockResolvedValue(undefined),
-    });
-    const { el } = await openEdit("t1", api);
-    await choose(el, "edit-profile", "pc");
-    expect(await state(el, "edit-save")).toEqual(ready);
-    await press(el, "edit-save");
-    await vi.waitFor(() => expect(api.setDeviceReader).toHaveBeenCalledExactlyOnceWith("t1", null));
-    const actions = q<HTMLElementTagNameMap["wt-form-actions"]>(el, "[data-test=edit-actions]")!;
-    expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
-      codeMessage("reader.payment_in_progress"),
-    );
-    expect(await state(el, "edit-save")).toEqual(ready);
+  it.each([false, true])(
+    "can retry a refused reset after changing to a profile without card payments (reader loads late: %s)",
+    async (loadsLate) => {
+      let finishReader!: (value: { readerId: string }) => void;
+      const pending = new Promise<{ readerId: string }>((resolve) => (finishReader = resolve));
+      const api = stubApi({
+        getDeviceReader: vi
+          .fn()
+          .mockReturnValue(loadsLate ? pending : Promise.resolve({ readerId: "r2" })),
+        listDeviceProfiles: vi
+          .fn()
+          .mockResolvedValue([profiles[0], { ...profiles[1], capabilities: ["print-receipt"] }]),
+        setDeviceReader: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "reader.payment_in_progress" })
+          .mockResolvedValue(undefined),
+      });
+      const { el } = await openEdit("t1", api, !loadsLate);
+      await choose(el, "edit-profile", "pc");
+      if (loadsLate) {
+        finishReader({ readerId: "r2" });
+        await vi.waitFor(() => expect(api.getProfileReaders).toHaveBeenCalledWith("pc"));
+      }
+      expect(await state(el, "edit-save")).toEqual(ready);
+      await press(el, "edit-save");
+      await vi.waitFor(() =>
+        expect(api.setDeviceReader).toHaveBeenCalledExactlyOnceWith("t1", null),
+      );
+      const actions = q<HTMLElementTagNameMap["wt-form-actions"]>(el, "[data-test=edit-actions]")!;
+      expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
+        codeMessage("reader.payment_in_progress"),
+      );
+      expect(await state(el, "edit-save")).toEqual(ready);
 
-    await press(el, "edit-save");
-    await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-    expect(api.setDeviceReader).toHaveBeenCalledTimes(2);
-    expect(api.setDeviceReader).toHaveBeenLastCalledWith("t1", null);
-    expect(api.updateDevice).toHaveBeenCalledWith(
-      "t1",
-      expect.objectContaining({ profileId: "pc" }),
-    );
-  });
+      await press(el, "edit-save");
+      await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
+      expect(api.setDeviceReader).toHaveBeenCalledTimes(2);
+      expect(api.setDeviceReader).toHaveBeenLastCalledWith("t1", null);
+      expect(api.updateDevice).toHaveBeenCalledWith(
+        "t1",
+        expect.objectContaining({ profileId: "pc" }),
+      );
+    },
+  );
 
   it("a press that reaches an untouched Save's handler sends nothing and marks nothing", async () => {
     const { el, api } = await openEdit();
