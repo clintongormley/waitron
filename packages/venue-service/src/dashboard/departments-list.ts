@@ -206,12 +206,20 @@ export class DepartmentsList extends LitElement {
         margin-block: calc(-1 * var(--wt-space-1));
       }
       ${phoneDepartmentBandStyles}
+      wt-data-table[phone-rows]::part(row-menu) {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
       wt-data-table[phone-rows]::part(zone-menu) {
         margin-block: calc(-1 * var(--wt-space-1));
       }
       /* The tall handle must not push a one-line zone's details away from its name. */
       wt-data-table[phone-rows]::part(zone-grip) {
         margin-block-end: calc(-1 * var(--wt-space-4));
+      }
+      /* The card's edge and the next row's cells cover an outward ring. */
+      wt-data-table[phone-rows]::part(zone-grip):focus-visible,
+      wt-data-table[phone-rows]::part(row-menu-trigger):focus-visible {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       wt-data-table[phone-rows]::part(item-name),
       wt-data-table[phone-rows]::part(setup-issue) {
@@ -223,6 +231,7 @@ export class DepartmentsList extends LitElement {
       wt-data-table[phone-rows]::part(row-detail) {
         display: grid;
         gap: var(--wt-space-1);
+        line-height: normal;
       }
       /* The handle's width, so a zone's details start under its name. */
       wt-data-table[phone-rows]::part(zone-detail) {
@@ -487,6 +496,7 @@ export class DepartmentsList extends LitElement {
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
       part=${department ? "row-menu" : "row-menu zone-menu"}
+      exportparts="trigger: row-menu-trigger"
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
       align="end"

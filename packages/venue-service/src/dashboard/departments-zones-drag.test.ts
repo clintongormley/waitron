@@ -529,3 +529,21 @@ it.each(["pointer", "keyboard"])("a %s move on a phone writes the same request",
       ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
     ]);
 });
+
+it.each([
+  [390, "600"],
+  [1280, "400"],
+])("the lifted copy keeps the row name's weight (%i px)", async (width, weight) => {
+  await viewport(width);
+  const { el, table, grip } = await setup();
+  expect(table.hasAttribute("phone-rows")).toBe(width === 390);
+  const name = grip.closest("tr")!.querySelector('[part~="item-name"]')!;
+  expect(getComputedStyle(name).fontWeight).toBe(weight);
+  const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+  pointer(grip, "pointerdown", point(grip));
+  pointer(document, "pointermove", point(target));
+  const copy = el.shadowRoot!.querySelector(".drag-copy")!;
+  const text = [...copy.children].find((child) => child.textContent === "Terrace")!;
+  expect(getComputedStyle(text).fontWeight).toBe(weight);
+  pointer(document, "pointercancel", point(target));
+});

@@ -397,6 +397,114 @@ describe("department list", () => {
         zone.querySelector('[part="setup-issue"]')!.getBoundingClientRect().width,
       ).toBeGreaterThan(2 * cap);
   });
+  it("spaces a department's wrapped notes and details as a zone's, on a phone", async () => {
+    setLocale("es");
+    await viewport(390);
+    const el = await setup({
+      ...model,
+      readiness: [
+        { code: "department.no_periods", departmentId: "d1", departmentName: "Restaurant and bar" },
+        { code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Dining room" },
+      ],
+      salePolicies: {
+        departments: [departmentPolicy("d1", "table")],
+        zones: [zonePolicy("z1", "table", null)],
+      },
+    });
+    host.style.width = "280px";
+    await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
+    const band = find(el, '[data-row-key="department:d1"]')!;
+    const zone = find(el, '[data-row-key="zone:z1"]')!;
+    const linkDrop = (row: Element) => {
+      const note = row.querySelector('[part="setup-issue"]')!.getBoundingClientRect();
+      const link = row.querySelector('[part~="setup-issue"] a')!.getBoundingClientRect();
+      expect(link.left).toBeLessThan(note.left + 40);
+      expect(link.top - note.top).toBeGreaterThan(10);
+      return link.top - note.top;
+    };
+    expect(linkDrop(band)).toBeCloseTo(linkDrop(zone), 0);
+    const lineHeight = (row: Element, part: string) =>
+      getComputedStyle(row.querySelector(`[part~="${part}"]`)!).lineHeight;
+    for (const part of ["setup-issue", "policy-line"])
+      expect(lineHeight(band, part), part).toBe(lineHeight(zone, part));
+    expect(lineHeight(band, "department-name")).toBe("21px");
+  });
+  it("keeps every phone menu's and handle's keyboard outline in the card and uncovered", async () => {
+    await viewport(390);
+    const el = await setup({
+      ...model,
+      zones: [
+        ...model.zones,
+        {
+          id: "z4",
+          name: "Counter",
+          departmentId: "d2",
+          departmentName: "Deli",
+          serviceMode: "prepay",
+          active: true,
+        },
+      ],
+      salePolicies: {
+        departments: [departmentPolicy("d1", "table"), departmentPolicy("d2", "counter")],
+        zones: [zonePolicy("z1", "counter", null)],
+      },
+    });
+    const list = table(el);
+    expect(list.hasAttribute("phone-rows")).toBe(true);
+    const card = list.shadowRoot!.querySelector(".scroll")!;
+    const edge = card.getBoundingClientRect();
+    const inside = {
+      top: edge.top + card.clientTop,
+      bottom: edge.bottom - card.clientTop,
+      left: edge.left + card.clientLeft,
+      right: edge.right - card.clientLeft,
+    };
+    const lines = [...list.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")];
+    expect(lines.map((row) => row.dataset.rowKey)).toEqual([
+      "department:d1",
+      "zone:z1",
+      "zone:z2",
+      "department:d2",
+      "zone:z4",
+    ]);
+    await userEvent.keyboard("{Tab}");
+    const menus: DOMRect[] = [];
+    for (const [index, row] of lines.entries()) {
+      const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+      menus.push(menu.getBoundingClientRect());
+      const grip = row.querySelector<HTMLElement>('[part~="zone-grip"]');
+      const covered = lines[index + 1]?.getBoundingClientRect().top ?? Infinity;
+      for (const control of grip ? [menu, grip] : [menu]) {
+        const name = `${row.dataset.rowKey} ${control === menu ? "menu" : "handle"}`;
+        control.focus();
+        expect(control.matches(":focus-visible"), name).toBe(true);
+        const style = getComputedStyle(control);
+        expect(style.outlineStyle, name).toBe("solid");
+        const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        const box = control.getBoundingClientRect();
+        expect.soft(box.top - reach, `${name} top`).toBeGreaterThanOrEqual(inside.top);
+        expect
+          .soft(box.bottom + reach, `${name} bottom`)
+          .toBeLessThanOrEqual(Math.min(covered, inside.bottom));
+        expect.soft(box.left - reach, `${name} left`).toBeGreaterThanOrEqual(inside.left);
+        expect.soft(box.right + reach, `${name} right`).toBeLessThanOrEqual(inside.right);
+        for (const y of [box.top + 1, box.bottom - 1])
+          expect
+            .soft(
+              control.contains(
+                (control.getRootNode() as ShadowRoot).elementFromPoint(box.left + box.width / 2, y),
+              ),
+              `${name} pressable at ${y}`,
+            )
+            .toBe(true);
+      }
+    }
+    for (const [index, box] of menus.entries()) {
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      if (index) expect.soft(box.top).toBeGreaterThanOrEqual(menus[index - 1]!.bottom);
+    }
+  });
   it("says on a phone how each department trades and what a zone sets for itself", async () => {
     await viewport(390);
     const el = await setup({

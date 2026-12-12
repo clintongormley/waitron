@@ -416,7 +416,8 @@ The exceptions:
   exception for a target in a sentence.
 - Departments and zones' setup note "Set up the tax-agency description" is a link-style button as
   tall as its words plus `--wt-space-1` above and below, so the department's name above it and the
-  note below it stay pressable.
+  note below it stay pressable. On one line in the default font that is about 25px,
+  above the 24px minimum of WCAG 2.2 criterion 2.5.8.
 - A link inside a sentence or a line of details, such as an invoice number in Order details, is as
   tall as its text and can be shorter than `--wt-tap-min`, under criterion 2.5.8's exception for a
   target in a sentence. It uses `--wt-color-primary-text` and the focus outline from `baseStyles`.
