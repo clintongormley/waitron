@@ -375,6 +375,8 @@ saying 'do you want to split it evenly' at the start of payment".
 2. "Pay for 2 dishes · €17.70" leads to this guest's tip screen (when tips are on), then the Pay
    screen for those dishes, which says once: "These dishes move to a bill of their own with its own
    receipt. The rest stays on Bill 1." (as today, A1515).
+   (2026-11-27) The owner had that sentence removed: "just delete that row". The dishes still move to
+   a bill of their own.
 3. Paid: what was taken, "Bill 2 · paid" with its dishes and tip, then what is still on Bill 1.
    "Next guest: choose dishes" is the main button, "Pay the rest · €55.50" the second.
 
