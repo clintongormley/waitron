@@ -272,14 +272,14 @@ owner's clocking, correction and automatic-finish decisions. Parts 1–6 are bui
 [plans](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-15-a10-6-record-export-plan.md).
 
 At your first till sign-in of the day, Clock in and Not now sit together. Not now lets you work and
-the next sign-in asks again. Later clock actions and My hours live in
-More. Clock out logs you out; Log out alone leaves your time record open.
+the next sign-in asks again. Later clock actions live in More. Choose your name there to open
+My hours. Clock out logs you out. Log out alone leaves your time record open.
 
 A forgotten finish counts automatically at your last later qualifying activity. Without later
 activity, no finish is invented. You answer automatic or missing-time questions at a later sign-in.
 Since A1979 (owner, 2026-12-09: "it should last until my next shift i think"), the till asks them
-when you choose Clock in, never at sign-in alone; Answer later clocks you in, and Your time and My
-hours count the open questions.
+when you choose Clock in. Answer later clocks you in, and your name in More and My hours count
+the open questions.
 Automatic time already counts while acknowledgment waits. Only an admin may approve their own
 request, and that self-approval stays in the recorded history after a role change (owner, 2026-10-14).
 A manager's proposed time takes effect after worker acceptance; a disagreement keeps both versions.

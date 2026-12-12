@@ -387,6 +387,7 @@ export class TillLockScreen extends LitElement {
   @state() private kitchenRead: FirstReadView = "quiet";
   @state() private finding = false;
   @state() private pinChanged = false;
+  @property() changedOwnPinFor?: string;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
   @state() private staffRead: FirstReadView = "quiet";
@@ -904,7 +905,7 @@ export class TillLockScreen extends LitElement {
   #renderList(notice: TemplateResult | typeof nothing) {
     return html`
       ${this.#renderHeading("login.pick_operator")} ${notice}
-      ${this.pinChanged ? html`<p class="status pin-changed" role="status">${t("visit.pin_changed")}</p>` : nothing}
+      ${this.pinChanged || this.changedOwnPinFor ? html`<p class="status pin-changed" role="status">${t("visit.pin_changed")}</p>` : nothing}
       ${this.#renderRoster()}
       ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
     `;
@@ -931,6 +932,7 @@ export class TillLockScreen extends LitElement {
   #renderPin(person: StaffMember) {
     const throttled = this.#throttle.remaining > 0;
     const error = this.errorKey;
+    const changedOwnPin = this.changedOwnPinFor === person.personId;
     const hasNotices =
       this.notices.length > 0 || this.loggedOutByOther || this.clockNotice !== undefined;
     let status = "";
@@ -938,7 +940,7 @@ export class TillLockScreen extends LitElement {
     else if (this.signingIn) status = t("login.signing_in");
     else if (error === "storage.disk_full") status = codeMessage(error);
     else if (error) status = t(error);
-    else if (this.pin === "") status = t("login.enter_pin");
+    else if (this.pin === "") status = t(changedOwnPin ? "visit.pin_changed" : "login.enter_pin");
     return html`
       <h1 class="heading pin-heading">${person.displayName}</h1>
       <div class="pin-status">

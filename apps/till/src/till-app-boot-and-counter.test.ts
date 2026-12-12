@@ -30,6 +30,7 @@ import {
   counterInvoiceAction,
   expectNoA11yViolations,
   mountWidget,
+  openTillMore,
   startCounterBasket,
   loadPhoneFont,
   PHONE_FONT,
@@ -3704,12 +3705,13 @@ describe("till-app fits the page it is given", () => {
       )!;
     await more.updateComplete;
     expectChooserOnPage(more.shadowRoot!.querySelector("button")!.getBoundingClientRect(), pageBox);
-    await userEvent.click(more.shadowRoot!.querySelector("button")!);
-    await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
-    const edges = edgesOf(el, shell(el)!);
-    expect(edges.app).toBe(pageBottom);
-    expect(edges.screen).toBe(pageBottom);
-    expectChooserOnPage(edges.chooser, pageBox);
+    await openTillMore(shell(el)!, "you");
+    await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
+    const chooser = page.getByRole("radiogroup", { name: t("shell.language"), exact: true });
+    await expect.element(chooser).toBeVisible();
+    expect(el.getBoundingClientRect().bottom).toBe(pageBottom);
+    expect(shell(el)!.getBoundingClientRect().bottom).toBe(pageBottom);
+    expectChooserOnPage(chooser.element().getBoundingClientRect(), pageBox);
   });
 
   it("keeps the whole page within the screen, its padding included, while a refusal banner shows", async () => {

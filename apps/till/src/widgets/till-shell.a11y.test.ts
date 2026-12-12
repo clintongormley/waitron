@@ -1,7 +1,7 @@
 import type { WtWaitronLockup } from "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   COUNTER_LOGO as LOGO,
@@ -9,6 +9,7 @@ import {
   mountWidget,
   mountHandheldFloor,
   openTillMore,
+  signedInAccount,
   QUIET_COUNTER as QUIET,
 } from "./test-helpers.js";
 import { startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
@@ -112,17 +113,15 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     await expectNoA11yViolations(host);
   });
 
-  it("the bar, and More with its language chooser, closed and open, has no violations", async () => {
+  it("the bar and the account language chooser have no violations", async () => {
     const { el, host } = await mountHandheldFloor(
-      { operatorName: "Ana", affordances, loadLocales },
+      { operatorName: "Ana", affordances, ownAccount: signedInAccount() },
       theme,
     );
     await expectNoA11yViolations(host);
-    const menu = await openTillMore(el, "phone");
-    const chooser = menu.querySelector("wt-language-chooser")!;
-    await vi.waitFor(() => {
-      expect(chooser.shadowRoot!.querySelector("wt-segmented-control")).not.toBeNull();
-    });
+    await openTillMore(el, "you");
+    await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
+    await expect.element(page.getByRole("radiogroup", { name: t("shell.language") })).toBeVisible();
     await expectNoA11yViolations(host);
   });
 

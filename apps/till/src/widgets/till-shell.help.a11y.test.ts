@@ -7,10 +7,11 @@ import {
   expectNoA11yViolations,
   mountWidget,
   openTillMore,
+  signedInAccount,
 } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 
 const loadLocales = async () => [
   { code: "es-ES", label: "Español" },
@@ -131,17 +132,26 @@ describe.each(looks)("till-shell's kitchen corner a11y (%s theme, %s)", (theme, 
 });
 
 describe.each(looks)(
-  "till-shell's language choices in More a11y (%s theme, %s)",
+  "till-shell's language choices in You a11y (%s theme, %s)",
   (theme, locale) => {
-    it("a handheld at 320px with the chooser in More and More open", () =>
+    it("a handheld at 320px with the account language chooser open", () =>
       inLocale(locale, async () => {
         await page.viewport(320, 844);
-        const { el, host } = await mountWidget<TillShell>("till-shell", shells.handheld, theme);
-        const more = await openTillMore(el, "phone");
-        expect(more.querySelector('wt-language-chooser[layout="segmented"]')).not.toBeNull();
-        expect(el.shadowRoot!.querySelectorAll("wt-language-chooser")).toHaveLength(1);
-        await expectNoA11yViolations(host);
+        const { el, host } = await mountWidget<TillShell>(
+          "till-shell",
+          { ...shells.handheld, ownAccount: signedInAccount() },
+          theme,
+        );
+        await openTillMore(el, "you");
+        const language = page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) });
+        await language.click();
+        await expect
+          .element(page.getByRole("radiogroup", { name: t("shell.language") }))
+          .toBeVisible();
         await userEvent.keyboard("{Escape}");
+        await expect.element(language).toBeVisible();
+        await language.click();
+        await expectNoA11yViolations(host);
       }));
   },
 );
@@ -158,7 +168,7 @@ const clockState = {
 
 describe.each(looks)("till-shell's menus with Help on a11y (%s theme, %s)", (theme, locale) => {
   it.each([
-    ["till", 1280, "time", "[data-my-hours] wt-menu-row"],
+    ["till", 1280, "you", "[data-my-hours] wt-menu-row"],
     ["till", 1280, undefined, "wt-menu-row"],
     ["handheld", 320, undefined, "wt-menu-row"],
   ] as const)("%s at %ipx with %s open and help on", (form, width, layer, itemSelector) =>

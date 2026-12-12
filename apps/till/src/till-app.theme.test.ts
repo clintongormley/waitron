@@ -246,13 +246,11 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
   expect(coordinator.isDirty()).toBe(true);
   expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
 
-  shell.shadowRoot!.querySelector("wt-language-chooser")!.dispatchEvent(
-    new CustomEvent("wt-locale-selected", {
-      detail: { code: currentLocale() === "es-ES" ? "en-GB" : "es-ES" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  await page.getByRole("button", { name: t("action.back"), exact: true }).click();
+  await openTillMore(shell, "you");
+  await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
+  const otherLanguage = currentLocale() === "es-ES" ? "English" : "Español";
+  await page.getByRole("radio", { name: otherLanguage, exact: true }).click();
   await expect.poll(() => question.open).toBe(true);
   expect(counter.store.lines.map((line) => line.product.id)).toEqual(["cafe"]);
   expect(staged).toBe("Typed");

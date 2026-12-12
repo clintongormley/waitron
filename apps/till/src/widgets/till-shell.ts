@@ -51,6 +51,7 @@ import "./guide-sheet.js";
 import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
+import { signedInAccountStyles, type SignedInAccount } from "./till-signed-in-account.js";
 
 /** The table buttons' fade spans this many `--wt-space-6`, as `wt-tabs`'s does. */
 const FADE_SPACES = 2;
@@ -146,6 +147,7 @@ export class TillShell extends LitElement {
     floorClockStyles,
     tillShellStyles,
     shellEdgeStyles,
+    signedInAccountStyles,
   ];
 
   @property() formFactor: FormFactor = "till";
@@ -164,6 +166,26 @@ export class TillShell extends LitElement {
    * sets `--wt-screen-edge` for the screen to pad its content back by. */
   @property({ attribute: false }) drillEdge = false;
   @property() operatorName = "";
+  @property({ attribute: false }) ownAccount?: SignedInAccount;
+  @state() private pinAccount?: SignedInAccount;
+
+  #closePin = async (): Promise<void> => {
+    const account = this.pinAccount;
+    this.pinAccount = undefined;
+    await this.updateComplete;
+    if (!this.isConnected || account?.session !== this.ownAccount?.session) return;
+    const layers = this.renderRoot
+      .querySelector("wt-row-actions.floor-menu")
+      ?.querySelector("till-floor-menu-layers");
+    await layers?.openLayer("you");
+    const panel = layers?.querySelector("till-signed-in-account");
+    await panel?.updateComplete;
+    const row = panel?.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      'wt-menu-row[data-account-setting="pin"]',
+    );
+    await row?.updateComplete;
+    row?.shadowRoot?.querySelector("button")?.focus();
+  };
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
   readonly #clock = new TickingClock(this, undefined, () => {
@@ -179,7 +201,7 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) clockState: TillClockState | null = null;
   @property({ type: Boolean }) clockAvailable = false;
   @property({ type: Boolean }) hoursBusy = false;
-  /** Open Check your times questions, counted on Your time and My hours. */
+  /** Open Check your times questions, counted on the name and My hours. */
   @property({ type: Number }) checkTimesCount = 0;
   @property({ attribute: false }) hoursApprovalCount?: number;
   @property({ type: Boolean }) floorApprovalPending = false;
@@ -410,6 +432,7 @@ export class TillShell extends LitElement {
   }
 
   override render(): TemplateResult {
+    const pin = this.pinAccount;
     const menus: ShellMenus = {
       shell: this,
       emit: (type, detail) => this.#emit(type, detail),
@@ -423,6 +446,13 @@ export class TillShell extends LitElement {
         ),
       clockNow: this.#clock.now,
       logo: this.#venueLogo.state,
+      openPin: () => {
+        const account = this.ownAccount;
+        account?.confirmPinChange(() => {
+          if (this.isConnected && this.ownAccount?.session === account.session)
+            this.pinAccount = account;
+        });
+      },
     };
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
@@ -512,6 +542,17 @@ export class TillShell extends LitElement {
               : nothing
         }
       </div>
+      ${
+        pin !== undefined && pin.session === this.ownAccount?.session
+          ? html`<till-own-account-editor
+              signedIn
+              .api=${pin.api}
+              .view=${"pin"}
+              .done=${this.#closePin}
+              .pinChanged=${pin.pinChanged}
+            ></till-own-account-editor>`
+          : nothing
+      }
       <till-guide-sheet
         .href=${this.guideHref}
         .heading=${this.guideAbout === undefined ? "" : aboutHeading(this.guideAbout)}

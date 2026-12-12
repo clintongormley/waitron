@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import { clockApp, clockState, signIn, shellAction, working } from "../test/clock-app.js";
+import { clockApp, clockState, signIn, working } from "../test/clock-app.js";
 import type { TillApp } from "./till-app.js";
 const locale = currentLocale();
 afterEach(() => {
@@ -14,7 +14,8 @@ async function edit() {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
   await working(f.el);
-  await shellAction(f.el, "[data-my-hours]");
+  const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "you");
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-my-hours]")!);
   const hours = () => f.el.shadowRoot!.querySelector("till-hours-screen");
   await vi.waitFor(() => expect(hours()?.view).not.toBeNull());
   await userEvent.click(

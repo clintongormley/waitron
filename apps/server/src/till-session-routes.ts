@@ -172,17 +172,20 @@ export function mountTillSessionRoutes(
           .select({
             displayName: persons.displayName,
             locale: persons.locale,
+            email: persons.email,
             telephone: persons.telephone,
           })
           .from(persons)
           .where(eq(persons.id, personId));
         const authority = session.visit ? null : await readPersonAuthority(tx, personId);
+        c.header("Cache-Control", "no-store");
         return c.json({
           personId,
           displayName: person!.displayName,
           permissions: [...(authority?.permissions ?? [])],
           locale: person!.locale,
-          ...(session.visit ? { visit: true, telephone: person!.telephone } : {}),
+          telephone: person!.telephone,
+          ...(session.visit ? { visit: true } : { email: person!.email }),
         });
       });
     }),

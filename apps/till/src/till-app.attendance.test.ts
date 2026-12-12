@@ -41,7 +41,7 @@ async function questionButton(el: TillApp, selector: string) {
   await userEvent.click(questions(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!);
 }
 async function openHoursDay(el: TillApp) {
-  await shellAction(el, "[data-my-hours]");
+  await userEvent.click(await myHoursRow(el));
   const row = await vi.waitFor(() => {
     const target = el
       .shadowRoot!.querySelector("till-hours-screen")
@@ -70,10 +70,11 @@ function inbox(): AttendanceInbox {
     timeZone: "Europe/Madrid",
   };
 }
-async function myHoursCount(el: TillApp) {
+async function myHoursRow(el: TillApp) {
   const shell = el.shadowRoot!.querySelector("till-shell")!;
+  const menu = await openTillMore(shell, "you");
   return vi.waitFor(() => {
-    const row = shell.shadowRoot!.querySelector<HTMLButtonElement>("button[data-my-hours]");
+    const row = menu.querySelector<HTMLButtonElement>("button[data-my-hours]");
     expect(row).not.toBeNull();
     return row!;
   });
@@ -95,7 +96,7 @@ describe("till attendance at sign-in and Clock in", () => {
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     expect(questions(f.el)).toBeNull();
-    const row = await myHoursCount(f.el);
+    const row = await myHoursRow(f.el);
     expect(row.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
     expect(row.querySelector("wt-count-badge")!.tone).toBe("warning");
     expect(f.api.clockIn).not.toHaveBeenCalled();
@@ -117,7 +118,7 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(questions(f.el)).toBeNull();
     expect(clockPage(f.el)).toBeNull();
     expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
-    expect((await myHoursCount(f.el)).querySelector("wt-count-badge")!.count).toBe(1);
+    expect((await myHoursRow(f.el)).querySelector("wt-count-badge")!.count).toBe(1);
   });
 
   it("with no open questions, Clock in clocks in straight away and nothing is counted", async () => {
@@ -130,9 +131,7 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
     expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1);
     expect(questions(f.el)).toBeNull();
-    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
-    expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
-    expect(shell.shadowRoot!.querySelector("button[data-my-hours]")).not.toBeNull();
+    expect((await myHoursRow(f.el)).querySelector("wt-count-badge")).toBeNull();
   });
 
   it("answering from the menu's Clock in drops the count", async () => {
@@ -141,7 +140,12 @@ describe("till attendance at sign-in and Clock in", () => {
     await signIn(f.el);
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
-    expect((await myHoursCount(f.el)).querySelector("wt-count-badge")!.count).toBe(1);
+    const hours = await myHoursRow(f.el);
+    expect(hours.querySelector("wt-count-badge")!.count).toBe(1);
+    await userEvent.click(
+      hours.closest("wt-row-actions")!.querySelector<HTMLElement>("[data-floor-layer-back]")!,
+    );
+    await userEvent.keyboard("{Escape}");
     await shellAction(f.el, '[data-clock-action="in"]');
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).toBeTruthy(),
@@ -150,11 +154,7 @@ describe("till attendance at sign-in and Clock in", () => {
     await questionButton(f.el, "[data-confirm]");
     await working(f.el);
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
-    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
-    await vi.waitFor(() =>
-      expect(shell.shadowRoot!.querySelector("button[data-my-hours]")).not.toBeNull(),
-    );
-    expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
+    expect((await myHoursRow(f.el)).querySelector("wt-count-badge")).toBeNull();
   });
 
   it("keeps Check your times open through an outage and its refused Retry", async () => {
@@ -417,7 +417,7 @@ describe("till attendance at sign-in and Clock in", () => {
     f.api.getAttendanceInbox.mockResolvedValue({ ...empty(), prompts: [prompt], items: [item] });
     await signIn(f.el);
     await working(f.el);
-    const row = await myHoursCount(f.el);
+    const row = await myHoursRow(f.el);
     expect(row.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
     expect(questions(f.el)).toBeNull();
     expect(clockPage(f.el)).toBeNull();
@@ -765,7 +765,7 @@ describe("till attendance at sign-in and Clock in", () => {
     await vi.waitFor(() =>
       expect(
         shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-badge"]>(
-          "[data-my-hours] wt-count-badge",
+          '[data-floor-layer-link="you"] wt-count-badge',
         )?.count,
       ).toBe(1),
     );
@@ -1124,10 +1124,10 @@ it("Answer later can return to work during uncertainty, and My hours can recover
   expect(
     shell.shadowRoot!.querySelector('[data-clock-action="in"]')!.hasAttribute("disabled"),
   ).toBe(true);
-  const myHours = shell.shadowRoot!.querySelector("[data-my-hours]")!;
+  const myHours = await myHoursRow(f.el);
   expect(myHours.hasAttribute("disabled")).toBe(false);
   expect(myHours.hasAttribute("aria-disabled")).toBe(false);
-  await shellAction(f.el, "[data-my-hours]");
+  await userEvent.click(myHours);
   await vi.waitFor(() =>
     expect(f.el.shadowRoot!.querySelector("till-hours-screen")?.blocked).toBe(false),
   );
@@ -1154,7 +1154,7 @@ it("My hours resends an absent response only when the worker presses Retry respo
   );
   await questionButton(f.el, "[data-cancel]");
   await working(f.el);
-  await shellAction(f.el, "[data-my-hours]");
+  await userEvent.click(await myHoursRow(f.el));
   const hours = () => f.el.shadowRoot!.querySelector("till-hours-screen");
   const retry = await vi.waitFor(() => {
     const button =
@@ -1190,7 +1190,7 @@ it("returns to sign-in when revisiting My hours finds the attendance session clo
   await f.api.getAttendanceInbox.mock.results[1]!.value;
   f.api.getAttendanceInbox.mockRejectedValueOnce({ code: "session.not_open" });
 
-  await userEvent.click(shell.shadowRoot!.querySelector<HTMLElement>("[data-my-hours]")!);
+  await userEvent.click(await myHoursRow(f.el));
 
   await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
   expect(f.el.shadowRoot!.querySelector("till-hours-screen")).toBeNull();

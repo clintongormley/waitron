@@ -1,6 +1,6 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -8,6 +8,7 @@ import {
   expectNoA11yViolations,
   loadPhoneFont,
   PHONE_FONT,
+  signedInAccount,
 } from "./test-helpers.js";
 import type { TillClockState } from "../api/attendance-api.js";
 import type { TillShell } from "./till-shell.js";
@@ -184,9 +185,10 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     const bills = page.getByRole("button", { name: /^Bills and cash/ });
     await expect.poll(() => bills.query(), { timeout: 1_000 }).not.toBeNull();
     expect(page.getByText("Waiting for you").query()).toBeNull();
-    await expect
-      .element(page.getByRole("button", { name: "My hours" }), { timeout: 1_000 })
-      .toBeVisible();
+    const you = page.getByRole("button", { name: /^Ana/ });
+    await you.click();
+    await expect.element(page.getByRole("button", { name: "My hours" })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
     expect(page.getByRole("button", { name: "Find a bill", exact: true }).query()).toBeNull();
     await bills.click();
     const back = page.getByRole("button", { name: "Back" });
@@ -279,8 +281,10 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const clockAction = vi.fn();
     el.addEventListener("clock-action", clockAction);
     moreTrigger.focus();
-    await userEvent.keyboard("{Enter}{Enter}");
+    await userEvent.keyboard("{Enter}");
     expect(clockAction).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(more().querySelector('[data-floor-layer-link="you"]')?.matches(":focus")).toBe(true);
     for (const action of ["break-start", "out"]) {
       await userEvent.tab();
       const button = more().querySelector(`[data-clock-action="${action}"]`)!.shadowRoot!;
@@ -432,7 +436,6 @@ it.each([
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
-      await expect.element(page.getByRole("button", { name: t("hours.mine") })).toBeVisible();
       const start = page.getByText(label, { exact: true });
       expect(start.elements(), `visible clock-in label: ${label}`).toHaveLength(1);
       await expect.element(start).toBeVisible();
@@ -668,25 +671,9 @@ it("shows the active language in the joined floor menu choice, draws its words a
       const style = getComputedStyle(choice);
       expect(style.fontWeight).toBe(style.getPropertyValue("--wt-font-weight-bold").trim());
     }
-    const chooser = more().querySelector("wt-language-chooser")!;
-    const language = page.getByRole("radiogroup", { name: "Language", exact: true });
-    await expect.element(language, { timeout: 1_000 }).toBeVisible();
-    await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
-    const [spanish, english] = language.getByRole("radio").elements();
-    expect(spanish!.getAttribute("aria-checked")).toBe("false");
-    expect(english!.getAttribute("aria-checked")).toBe("true");
-    expect(chooser.shadowRoot!.querySelector("[aria-pressed]")).toBeNull();
-    expect(spanish!.getBoundingClientRect().right).toBe(english!.getBoundingClientRect().left);
-    const words = (radio: Element) => {
-      const style = getComputedStyle(radio);
-      return [style.fontSize, style.fontWeight];
-    };
-    const themeWords = words(theme.getByRole("radio").elements()[0]!);
-    expect(themeWords[0]).toBe("14px");
-    for (const radio of [spanish!, english!]) expect(words(radio)).toEqual(themeWords);
-    expect(
-      getComputedStyle(chooser.shadowRoot!.querySelector(".choice-group-label")!).fontSize,
-    ).toBe("16px");
+    expect(more().querySelector("wt-language-chooser")).toBeNull();
+    for (const radio of theme.getByRole("radio").elements())
+      expect(getComputedStyle(radio).fontSize).toBe("14px");
     const themeSelected = vi.fn();
     el.addEventListener("wt-theme-selected", themeSelected);
     await theme.getByRole("radio", { name: "Dark", exact: true }).click();
@@ -698,13 +685,14 @@ it("shows the active language in the joined floor menu choice, draws its words a
   }
 });
 
-it("picks a language in the Floor More sheet from the keyboard once, then closes it onto ☰", async () => {
+it("picks a language in You from the keyboard once and returns to the Language row", async () => {
   setLocale("en-GB");
   await page.viewport(390, 844);
   try {
     const { el } = await mountWidget<TillShell>("till-shell", {
       formFactor: "phone-portrait",
       operatorName: "Ana",
+      ownAccount: signedInAccount(),
       activeScreen: "floor",
       loadLocales: async () => [...SUPPORTED_LOCALES],
     });
@@ -714,7 +702,9 @@ it("picks a language in the Floor More sheet from the keyboard once, then closes
     const trigger = more().shadowRoot!.querySelector("button")!;
     const open = () => more().shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
     await userEvent.click(trigger);
-    await page.getByRole("button", { name: /^This device/ }).click();
+    await page.getByRole("button", { name: /^Ana/ }).click();
+    const languageRow = page.getByRole("button", { name: /^Language/ });
+    await languageRow.click();
     const language = page.getByRole("radiogroup", { name: "Language", exact: true });
     await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
     const picked = vi.fn();
@@ -737,15 +727,15 @@ it("picks a language in the Floor More sheet from the keyboard once, then closes
     expect(picked).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ detail: { code: "es-ES" } }),
     );
-    await vi.waitFor(() => expect(open()).toBe(false));
-    expect(trigger.matches(":focus")).toBe(true);
+    await expect.element(languageRow).toBeVisible();
+    expect(open()).toBe(true);
   } finally {
     await page.viewport(1280, 900);
   }
 });
 
 it.each(["a click", "Enter"] as const)(
-  "in the Floor More sheet, %s on the checked Theme asks nothing and keeps it open, and on the active language sends it once and closes it onto ☰",
+  "in the Floor More sheet, %s on the checked Theme asks nothing and keeps it open, and on the active language in You sends it once and returns to You",
   async (how) => {
     setLocale("en-GB");
     await page.viewport(390, 844);
@@ -753,6 +743,7 @@ it.each(["a click", "Enter"] as const)(
       const { el } = await mountWidget<TillShell>("till-shell", {
         formFactor: "phone-portrait",
         operatorName: "Ana",
+        ownAccount: signedInAccount(),
         activeScreen: "floor",
         loadLocales: async () => [...SUPPORTED_LOCALES],
       });
@@ -769,8 +760,6 @@ it.each(["a click", "Enter"] as const)(
       await userEvent.click(trigger);
       await page.getByRole("button", { name: /^This device/ }).click();
       const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
-      const language = page.getByRole("radiogroup", { name: "Language", exact: true });
-      await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
       const themeSelected = vi.fn();
       const picked = vi.fn();
       el.addEventListener("wt-theme-selected", themeSelected);
@@ -780,14 +769,20 @@ it.each(["a click", "Enter"] as const)(
       await pick(device as HTMLElement);
       expect(themeSelected).not.toHaveBeenCalled();
       expect(open()).toBe(true);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByRole("button", { name: /^Ana/ }).click();
+      const languageRow = page.getByRole("button", { name: /^Language/ });
+      await languageRow.click();
+      const language = page.getByRole("radiogroup", { name: "Language", exact: true });
+      await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
       const english = language.getByRole("radio", { name: /^English/ }).element();
       expect(english.getAttribute("aria-checked")).toBe("true");
       await pick(english as HTMLElement);
       expect(picked).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ detail: { code: "en-GB" } }),
       );
-      await vi.waitFor(() => expect(open()).toBe(false));
-      expect(trigger.matches(":focus")).toBe(true);
+      await expect.element(languageRow).toBeVisible();
+      expect(open()).toBe(true);
     } finally {
       await page.viewport(1280, 900);
     }
@@ -846,8 +841,6 @@ it.each([
         const lastRow = menu.querySelector<HTMLElement>(
           selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
         )!;
-        if (selector === ".floor-menu")
-          expect(menu.querySelector('section[aria-label="Your time"]')).toBeNull();
         expect(lastRow.getBoundingClientRect().width).toBe(sheet.getBoundingClientRect().width);
         expect([
           selector,
@@ -875,7 +868,9 @@ it.each([
       if (selector === ".floor-menu") {
         const operator = menu.querySelector(".floor-operator")!;
         expect(getComputedStyle(operator.parentElement!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-        expect(parseFloat(getComputedStyle(operator).paddingInlineStart)).toBeGreaterThan(0);
+        expect(
+          parseFloat(getComputedStyle(operator.parentElement!).paddingInlineStart),
+        ).toBeGreaterThan(0);
       }
       expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
       if (selector === "[data-floor-zone-chooser]") {
@@ -972,6 +967,17 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     expect(getComputedStyle(native("break-end")).backgroundColor).toBe(
       getComputedStyle(buttonColour).color,
     );
+    buttonColour.style.color = "var(--wt-color-primary-hover)";
+    await commands.mouseDownOn('[data-clock-action="break-end"] button');
+    try {
+      expect(native("break-end").matches(":active")).toBe(true);
+      expect
+        .soft(getComputedStyle(native("break-end")).backgroundColor)
+        .toBe(getComputedStyle(buttonColour).color);
+    } finally {
+      await commands.parkPointer();
+      await commands.mouseUp();
+    }
     await userEvent.keyboard("{Escape}");
     const strip = el.shadowRoot!.querySelector("[data-floor-break]")!;
     expect(strip.textContent).toContain("On a break · 12 min");
@@ -1088,7 +1094,12 @@ it("keeps Counter More open while retrying the connection to read the cash float
   const float = menu.querySelector("till-waiter-float-menu")!;
   const panel = float.shadowRoot!.querySelector('[data-stage="unreachable"]');
   expect(panel?.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Can't reach the box.");
-  await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  const retry = panel!
+    .querySelector("wt-button[data-first-read-retry]")!
+    .shadowRoot!.querySelector("button")!;
+  expect.soft(getComputedStyle(retry).borderTopWidth).toBe("1px");
+  expect.soft(getComputedStyle(retry).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  await userEvent.click(retry);
   expect(readWaiterFloat).toHaveBeenCalledTimes(2);
   expect(menu.shadowRoot!.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
 });
@@ -1128,7 +1139,7 @@ it("shows which way Counter More can scroll when an open cash float arrives", as
     expect(mask()).toBe("none");
 
     answer();
-    await expect.poll(() => rows.scrollHeight - rows.clientHeight).toBeGreaterThan(100);
+    await expect.poll(() => rows.scrollHeight - rows.clientHeight).toBeGreaterThan(48);
     await expect.poll(mask).toContain("calc(100% - 24px)");
     const logout = menu.querySelector<HTMLElement>(".logout")!;
     await userEvent.wheel(rows, { delta: { y: 1200 } });

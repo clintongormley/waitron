@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openTillMore, signedInAccount } from "./test-helpers.js";
 import { TillShell } from "./till-shell.js";
 import type { WtRowActions } from "@waitron/ui";
 
@@ -76,13 +76,19 @@ it.each([
 );
 
 it("A738 Language choices remain reachable inside More and emit one selection", async () => {
+  const account = signedInAccount();
+  const locales = [
+    { code: "en-GB", label: "English" },
+    { code: "es-ES", label: "Spanish" },
+  ];
+  account.api.getLocales = async () => ({ locales, venueDefault: "en-GB", loginDefault: "en-GB" });
   const { el } = await mountWidget<TillShell>("till-shell", {
-    loadLocales: async () => [
-      { code: "en-GB", label: "English" },
-      { code: "es-ES", label: "Spanish" },
-    ],
+    operatorName: "Ana",
+    ownAccount: account,
   });
-  const more = await openTillMore(el, "phone");
+  await openTillMore(el, "you");
+  const row = page.getByRole("button", { name: /^Language/ });
+  await row.click();
   const language = page.getByRole("radiogroup", { name: "Language", exact: true });
   await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
   const spanish = language.getByRole("radio", { name: "Spanish", exact: true }).element();
@@ -91,11 +97,8 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   el.addEventListener("wt-locale-selected", (event) => picked.push((event as CustomEvent).detail));
   await userEvent.click(spanish);
   expect(picked).toEqual([{ code: "es-ES" }]);
-  const trigger = more.shadowRoot!.querySelector("button")!;
-  await vi.waitFor(() =>
-    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false),
-  );
-  expect(trigger.matches(":focus")).toBe(true);
+  await expect.element(language).not.toBeInTheDocument();
+  await expect.poll(() => row.query()?.matches(":focus")).toBe(true);
 });
 
 it("opens Transfers from More with the keyboard", async () => {
@@ -152,12 +155,13 @@ it.each([390, 1280])(
 
 it("A738 More choices keep their navigation and session events", async () => {
   const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
     canSwitchProfile: true,
     affordances: ["find-bill", "schedule"],
   });
   const cases = [
     ["find-bill", "find-bill", undefined],
-    ["schedule", "show-schedule", undefined],
+    ["schedule", "show-schedule", "you"],
     ["profile", "open-profile", "phone"],
     ["equipment", "open-equipment", "phone"],
     ["logout", "logout", undefined],

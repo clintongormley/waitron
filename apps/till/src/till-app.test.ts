@@ -16548,13 +16548,17 @@ describe("till-app", () => {
       expect(el.shadowRoot!.textContent).not.toContain("locale.unsupported"); // never leaks the code
     });
 
-    it("renders the language chooser in the shell alongside the API-backed counter", async () => {
+    it("renders the language chooser in You alongside the API-backed counter", async () => {
       const { el } = await mountApp();
       const c = await toCounterAs(el, null);
       const menu = await openMore(el, "phone");
       // The counter is still handed the app's api (threaded by the shell's tab body).
       expect(c.api).toBe(currentApi);
-      expect(menu.querySelector("wt-language-chooser")).not.toBeNull();
+      expect(menu.querySelector("wt-language-chooser")).toBeNull();
+      await page.getByRole("button", { name: t("action.back"), exact: true }).click();
+      await openMore(el, "you");
+      await page.getByRole("button", { name: /^Idioma/ }).click();
+      await expect.element(page.getByRole("radiogroup", { name: "Idioma" })).toBeVisible();
     });
 
     /**
@@ -16575,13 +16579,14 @@ describe("till-app", () => {
       option()!.click();
     }
 
-    it("a pick from the bar's chooser saves the operator's language, then switches to it", async () => {
+    it("a pick from You saves the operator's language, then switches to it", async () => {
       const putLocale = vi.fn().mockResolvedValue(undefined);
       const { el } = await mountApp({ putLocale });
       await toCounterAs(el, null);
       expect(currentLocale()).toBe("es-ES");
-      const menu = await openMore(el, "phone");
-      await pickLanguage(menu.querySelector("wt-language-chooser")!, "en-GB");
+      await openMore(el, "you");
+      await page.getByRole("button", { name: /^Idioma/ }).click();
+      await page.getByRole("radio", { name: /English/ }).click();
       await flush(el);
       expect(putLocale).toHaveBeenCalledWith("en-GB");
       expect(currentLocale()).toBe("en-GB");
@@ -17208,7 +17213,7 @@ describe("till-app", () => {
   });
 });
 
-it("keeps More reachable below the scrolling counter and its language choices inside", async () => {
+it("keeps More reachable below the scrolling counter and Language in You", async () => {
   const width = window.innerWidth;
   const height = window.innerHeight;
   await page.viewport(390, 900);
@@ -17229,14 +17234,11 @@ it("keeps More reachable below the scrolling counter and its language choices in
     expect(trigger.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       bar.getBoundingClientRect().bottom,
     );
-    const opened = await openMore(el, "phone");
-    const language = opened.querySelector("wt-language-chooser")!;
-    expect(language.getAttribute("layout")).toBe("segmented");
-    expect(
-      language
-        .shadowRoot!.querySelector("wt-segmented-control")!
-        .shadowRoot!.querySelectorAll('[role="radio"]'),
-    ).toHaveLength(2);
+    await openMore(el, "you");
+    await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
+    const language = page.getByRole("radiogroup", { name: t("shell.language") });
+    await expect.element(language).toBeVisible();
+    await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
     const foot = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".foot-bar")!;
     expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       body.getBoundingClientRect().bottom,
@@ -17942,7 +17944,7 @@ describe("the device profile decides which screens a device offers", () => {
         ),
       ];
       expect(boards.map(({ label }) => label)).toEqual([t("expo.open")]);
-      expect((await openMore(el, "time")).querySelector(".schedule")).not.toBeNull();
+      expect((await openMore(el, "you")).querySelector(".schedule")).not.toBeNull();
       await userEvent.keyboard("{Escape}");
       expect((await openMore(el, "bills")).querySelector(".find-bill")).not.toBeNull();
     } finally {

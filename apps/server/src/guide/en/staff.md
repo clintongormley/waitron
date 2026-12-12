@@ -97,8 +97,12 @@ sign in to the dashboard.
 
 ## Your own account {#own-account}
 
-Open **Account settings** from the account menu to change your own email, password, PIN,
-passkeys or two-factor settings.
+On the till, open **More** and choose your name. In **You**, you can open your hours or schedule,
+change your PIN, choose your language, or update your phone number. When you change your PIN, the
+till returns to sign-in. Use your new PIN there.
+
+On the dashboard, open **Account settings** from the account menu to change your own email,
+password, PIN, passkeys or two-factor settings.
 
 These changes use the same 15-minute confirmation as other protected actions. If you use an
 authenticator, enter its current code for each sign-in change; a recovery code cannot replace it.
@@ -302,12 +306,11 @@ If Waitron has questions about your times, **Check your times** appears when you
 **Clock in**. Choose **That's right** if the clock-out Waitron added is right, or **Fix my hours** to
 change or add a time. If a manager proposes missing times, check them and choose **Accept** or
 **Disagree**. Choose **Answer later** to clock in now; the questions come back at your next clock-in,
-and until then **My hours** in **More**, and **Your time** when it appears, show how many are
-waiting.
+and until then your name in **More** and **My hours** in **You** show how many are waiting.
 
 Use **Start break** and **End break** for a pause during your shift. Choose **Clock out** when your work ends, review your day and confirm. To leave the till while staying clocked in, use **Log out**.
 
-Open **More**. If **Your time** appears, open it. Then choose **My hours**. Choose **Week**
+Open **More**, choose your name, then choose **My hours**. Choose **Week**
 or **Month** to compare your recorded time with the rota. Use the arrows beside the period to see
 earlier or later dates, and **Today** to return to this week or month. Open a day to see its rota, recorded
 times, and who added them.

@@ -19,6 +19,7 @@ import { floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js"
 import { floorMoreLayers } from "./floor-menu-layers.js";
 import { menuThemeChoices } from "./theme-chooser.js";
 import { waiterFloatMenu } from "./till-waiter-float-menu.js";
+import { accountTimeRows } from "../screens/till-own-account-editor.js";
 
 export interface ShellMenus {
   shell: TillShell;
@@ -26,10 +27,7 @@ export interface ShellMenus {
   aboutOption(): TemplateResult;
   clockNow: number;
   logo: VenueLogoState;
-}
-
-function closeMenuOf(from: Element): void {
-  from.closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true });
+  openPin(): void;
 }
 
 export function brandMark(state: VenueLogoState, legalName: string): TemplateResult {
@@ -67,17 +65,12 @@ export function counterLogo(
   ></wt-venue-logo>`;
 }
 
-export function chooser(
-  shell: TillShell,
-  layout: "menu" | "segmented" = "menu",
-): TemplateResult | typeof nothing {
+export function chooser(shell: TillShell): TemplateResult | typeof nothing {
   return shell.loadLocales !== undefined
     ? html`<wt-language-chooser
-        layout=${layout}
         label=${t("shell.language")}
         active=${currentLocale()}
         .loadLocales=${shell.loadLocales}
-        @wt-locale-selected=${layout === "menu" ? nothing : (event: Event) => closeMenuOf(event.currentTarget as Element)}
       ></wt-language-chooser>`
     : nothing;
 }
@@ -123,11 +116,10 @@ export function operatorName(shell: TillShell): TemplateResult {
   >`;
 }
 
-function operatorActions({ shell, clockNow, emit }: ShellMenus): TemplateResult {
+function operatorActions({ shell, emit }: ShellMenus): TemplateResult {
   const state = shell.clockState;
   const clockAction = (action: TillClockAction) => emit("clock-action", { action });
-  return html`${floorOperatorLine(shell.operatorName, shell.clockAvailable ? state : undefined, clockNow)}
-  ${
+  return html` ${
     shell.clockAvailable
       ? html`${shell.clockError ? html`<span class="clock-message" role="status">${shell.clockError}</span>` : nothing}
         ${
@@ -182,28 +174,47 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
     help: "help.more.equipment",
   });
   const theme = menuThemeChoices((choice) => emit(THEME_SELECTED_EVENT, { choice }));
+  const operator = floorOperatorLine(
+    shell.operatorName,
+    shell.clockAvailable ? shell.clockState : undefined,
+    context.clockNow,
+  );
+  const hours = shell.clockAvailable
+    ? floorHoursRows(shell.hoursBusy, shell.checkTimesCount, () => emit("my-hours"))
+    : nothing;
+  const rows = accountTimeRows(hours, schedule);
   return floorMoreSheet(
     shell.transferCount,
     shell.clockAvailable && shell.clockState?.state === "on_break",
     floorMoreLayers({
-      operator: html`${operatorActions(context)}${waiterFloatMenu(shell.waiterFloat)}`,
+      account: shell.operatorName
+        ? {
+            key: "you",
+            label: t("floor.menu_you"),
+            description: t("hours.mine"),
+            face: operator,
+            count: shell.clockAvailable ? shell.checkTimesCount : 0,
+            rows: shell.ownAccount
+              ? html`<till-signed-in-account
+                  .account=${shell.ownAccount}
+                  .displayName=${shell.operatorName}
+                  .rows=${rows}
+                  .openPin=${context.openPin}
+                ></till-signed-in-account>`
+              : rows,
+          }
+        : undefined,
+      operator: html`${shell.operatorName ? nothing : operator.content}${operatorActions(context)}${waiterFloatMenu(shell.waiterFloat)}`,
       bills: [findBill, drawerItem(context, "cash"), drawerItem(context, "close")],
       transfer: (hasOtherActions) =>
         floorTransferRow(shell, () => emit("open-transfers"), hasOtherActions),
-      time: [
-        shell.clockAvailable
-          ? floorHoursRows(shell.hoursBusy, shell.checkTimesCount, () => emit("my-hours"))
-          : nothing,
-        schedule,
-      ],
-      settings: html`${chooser(shell, "segmented")}${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
+      settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
       information: html`${reportOption(context)}${aboutOption()}`,
       help: helpInBar ? nothing : helpSwitch(),
       logout: floorMoreRow(t("shell.logout"), () => emit("logout"), {
         className: "logout",
       }),
       poweredBy: poweredBy(context.logo),
-      timeCount: shell.clockAvailable ? shell.checkTimesCount : 0,
       approvals: shell.floorApprovalPending ? undefined : (shell.hoursApprovalCount ?? 0),
       incoming: shell.transferCount ?? 0,
       open: (action) => emit(action),
