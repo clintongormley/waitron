@@ -72,7 +72,11 @@ function phoneRow(role: ListedStaffRole) {
   return {
     title: nameCell(role),
     detail: html`${phoneRowLabelled(t("staffing.role.works_in"), worksInCell(role))} ·
-    ${phoneRowLabelled(t("staffing.role.column.people"), peopleCell(role))}`,
+    ${
+      role.holderNames.length === 0
+        ? peopleCell(role)
+        : phoneRowLabelled(t("staffing.role.column.people"), peopleCell(role))
+    }`,
   };
 }
 

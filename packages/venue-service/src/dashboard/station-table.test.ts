@@ -227,10 +227,10 @@ async function mountPhone(...args: Parameters<typeof mount>) {
 const phonePart = (el: HTMLElement, id: string, part: string) =>
   table(el)!.querySelector(`tr[data-row-key="${id}"] [part="phone-row-${part}"]`)!;
 const words = (node: Element) => node.textContent!.replace(/[ \n]+/g, " ").trim();
-it("shows the note, printers, screens and a held station inside the phone row", async () => {
+it("shows printers, screens and a held station inside the phone row, with the note below them", async () => {
   const el = await mountPhone([
-    bar,
-    station({ id: "grill", name: "Upstairs bar", waitsForPass: true }),
+    { ...bar, waitsForPass: true },
+    station({ id: "grill", name: "Upstairs bar" }),
   ]);
   el.outputs = { ...outputs, grill: outputs.bar };
   await el.updateComplete;
@@ -238,18 +238,25 @@ it("shows the note, printers, screens and a held station inside the phone row", 
   const read = "Tickets\u00a0printed\u00a0on:\u00a0Epson, Star · Shown\u00a0on:\u00a0Bar display";
   expect(words(phonePart(el, "bar", "title"))).toBe("Bar");
   expect(phonePart(el, "bar", "title").querySelector("[data-station-colour=blue]")).not.toBeNull();
-  expect(words(phonePart(el, "grill", "detail"))).toBe(
-    `${read} · Held\u00a0at\u00a0the\u00a0pass:\u00a0Yes`,
-  );
+  expect(words(phonePart(el, "grill", "detail"))).toBe(read);
   const detail = phonePart(el, "bar", "detail");
-  expect(words(detail)).toBe(`Closed for today → Grill ${read}`);
-  const note = detail.querySelector('[part="station-status"]')!.getBoundingClientRect();
-  expect(note.top).toBeGreaterThanOrEqual(
-    phonePart(el, "bar", "title").getBoundingClientRect().bottom,
+  expect(words(detail)).toBe(
+    `${read} · Held\u00a0at\u00a0the\u00a0pass:\u00a0Yes Closed for today → Grill`,
   );
-  expect(
-    detail.querySelector('[data-test="printed-on-bar"]')!.getBoundingClientRect().top,
-  ).toBeGreaterThanOrEqual(note.bottom);
+  const note = detail.querySelector<HTMLElement>('[part="station-status"]')!;
+  expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    detail.querySelector('[data-test="waits-for-pass-bar"]')!.getBoundingClientRect().bottom,
+  );
+  const halfStep = document.createElement("div");
+  halfStep.style.height = "calc(var(--wt-space-1) / 2)";
+  el.parentElement!.append(halfStep);
+  expect(halfStep.offsetHeight).toBeGreaterThan(0);
+  expect(getComputedStyle(note).marginBlockStart).toBe(`${halfStep.offsetHeight}px`);
+  const type = (node: Element) => {
+    const { color, fontSize, lineHeight } = getComputedStyle(node);
+    return { color, fontSize, lineHeight };
+  };
+  expect(type(note)).toEqual(type(detail));
 });
 
 it("keeps the shared phone row's spacing", async () => {

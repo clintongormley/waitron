@@ -63,6 +63,9 @@ export class StationTable extends LitElement {
         display: block;
         white-space: normal;
       }
+      wt-data-table[phone-rows]::part(station-status) {
+        margin-block-start: calc(var(--wt-space-1) / 2);
+      }
       wt-data-table::part(devices-link) {
         color: var(--wt-color-primary-text);
       }
@@ -120,7 +123,7 @@ export class StationTable extends LitElement {
       details.push(phoneRowLabelled(t("prep.waits_for_pass"), this.#waitsForPass(station)));
     return {
       title: this.#name(station, nothing),
-      detail: html`${this.#note(station)} ${joined(details, " · ")}`,
+      detail: html`${joined(details, " · ")} ${this.#note(station)}`,
     };
   }
   #columns(): DataTableColumn<PrepStation>[] {

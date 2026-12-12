@@ -691,9 +691,7 @@ describe("the staff roles page", () => {
     expect(phoneText("role-w", "detail")).toBe(
       "Works\u00a0in:\u00a0Kitchen, Upstairs bar · People:\u00a0Ana, Marc",
     );
-    expect(phoneText("role-r", "detail")).toBe(
-      "Works\u00a0in:\u00a0Everywhere · People:\u00a0No people",
-    );
+    expect(phoneText("role-r", "detail")).toBe("Works\u00a0in:\u00a0Everywhere · No people");
   });
 
   it.each([false, true])(
