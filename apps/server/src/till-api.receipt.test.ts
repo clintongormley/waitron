@@ -1279,7 +1279,7 @@ describe("an original receipt whose printer was deleted", () => {
     expect(facts).not.toHaveProperty("failureCode");
   });
 
-  it("leaves the device with no receipt printer, as if none were set: a new sale queues no paper and a reprint refuses as with none", async () => {
+  it("leaves the device with no receipt printer, as if none were set: a sale already paid queues no paper and a reprint refuses as with none", async () => {
     const { app, cookie, printerId, menuItemId } = await open();
     await deleteVia(printerId);
     const jobsBefore = await suite.db.select().from(printJobs);

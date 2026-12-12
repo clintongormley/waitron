@@ -24,7 +24,8 @@ import {
 } from "../state/pay-equipment.js";
 
 /** What the row and the device sheet say under the receipt printer field when the receipt cannot
- * print now; the payment still goes ahead (design default 19). */
+ * print now. With no printer the box refuses a payment whose receipt or invoice is neither emailed
+ * nor sent to an A4 printer; a switched-off receipt printer does not stop it. */
 export function printerWarning(printer: PayPrinter): string | null {
   if (printer.kind === "switched_off")
     return t("pay_equipment.printer_switched_off").replace("{item}", () => printer.name);

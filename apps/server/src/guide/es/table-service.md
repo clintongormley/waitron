@@ -204,8 +204,9 @@ Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una vent
 **Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
 pendiente. Si la impresora está desactivada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
-venta. Si el dispositivo no tiene impresora de tickets, elige una o envía el
-correo antes de cerrar; si no, se imprime si el dispositivo pasa a tener una en el plazo de un día. Cierras la mesa por separado.
+venta. Un dispositivo que no puede imprimir tickets solo acepta un cobro si el ticket o la factura se
+envía por correo, si la factura completa va a una impresora A4 o si la cuenta ya tiene su ticket.
+Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
 Si necesitas un documento más tarde, abre la venta en **Buscar cuenta** y elige **Imprimir otra vez**.
 

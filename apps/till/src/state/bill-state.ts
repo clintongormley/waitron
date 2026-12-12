@@ -86,9 +86,9 @@ export function finishBlocker(
   return undefined;
 }
 
-/** As Print the bill decides on the server: only a full invoice going to A4 or by email prints no
- * receipt, and a printed choice another device saved goes to A4 only on this device's own A4
- * invoice printer. */
+/** Whether Print the bill needs receipt paper here. A printed choice another device saved goes to A4
+ * only on this device's own A4 invoice printer. The server also prints no paper for a simplified
+ * receipt set to go by email, which this does not read. */
 function needsReceiptPaper(
   bill: Pick<PartyBill, "invoiceType" | "invoiceDelivery">,
   equipment: DeviceEquipment | null,

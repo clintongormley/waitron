@@ -64,8 +64,9 @@ export interface InvoicePrinterChoice {
   kind: "a4" | "receipt";
   own: "invoice" | "receipt" | null;
 }
-/** How a full invoice is delivered, staged with the invoice choice; a bill's read returns it too,
- * a printed choice with the device that saved it, which only that device's payment prints on. */
+/** How a full invoice, or a receipt going by email, is delivered, staged with the invoice choice; a
+ * bill's read returns it too, a printed choice with the device that saved it, which only that
+ * device's payment prints on. */
 export type InvoiceDeliveryChoice =
   | { medium: "receipt"; printerId?: string; deviceId?: string }
   | { medium: "a4"; pagePrinterId: string; deviceId?: string }

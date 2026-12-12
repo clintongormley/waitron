@@ -19,6 +19,11 @@ printer for payment slips and not receipts, "Has recogido {item} para tickets" w
 not payment slips, and "Has recogido {item}" where for both. See
 [Payments — Decisions and deliberate limits](../../backlog/payments.md#decisions-and-deliberate-limits).
 
+**2026-12-11, A2011:** The owner's answer "Require printer or email" replaces default 19's "the
+payment still goes ahead" where the device has no receipt printer: a payment is refused
+(`receipt.printer_required`) unless the device can print its receipt or invoice or it is set to go by
+email. The device's own receipt printer, switched off, still lets the payment go ahead.
+
 Status: **design decided; no owner questions open (§9).**
 
 Built: #1921, 2026-10-20.

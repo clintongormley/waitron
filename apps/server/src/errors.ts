@@ -727,12 +727,12 @@ declare module "@waitron/shared" {
     /** Print the bill found the bill already has its ticket. */
     "meal_end.already_issued": { workingOrderId: string };
     /**
-     * Print the bill found the bill needs paper (a simplified invoice, or a full invoice not staged
-     * for A4 or email) and this device's receipts resolve to no printer.
+     * Print the bill found the bill needs paper (it is not set to go by email, nor as a full invoice
+     * to an A4 printer) and this device's receipts resolve to no printer.
      */
     "meal_end.no_printer": { workingOrderId: string };
     /**
-     * Print the bill found the full invoice staged for A4 or email could not be handed to that
+     * Print the bill found the invoice or receipt staged for A4 or email could not be handed to that
      * destination (an A4 printer switched off since it was chosen, or the delivery not queued), so
      * nothing was issued. Staff choose another destination and print again.
      */
@@ -1367,6 +1367,7 @@ declare module "@waitron/shared" {
     /**
      * A payment, a deferred close or a receipt made a full invoice, asked on a device that cannot
      * print receipts, with nothing else chosen that delivers the document (`requireReceiptWay`).
+     * There, Make a full invoice accepts only an email, since its credit prints on receipt paper.
      */
     "receipt.printer_required": Record<string, never>;
     /**

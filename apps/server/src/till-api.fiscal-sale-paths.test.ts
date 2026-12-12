@@ -2246,7 +2246,7 @@ describe("POST /api/orders/:id/collect — Mode P's counter handover", () => {
 
 describe("handheld sales and device capability gates", () => {
   /** Enrol a handheld device and return its `waitron_device=<id>.<token>` cookie. Its default
-   * profile takes cash and nothing else. */
+   * profile takes cash and prints receipts, on a receipt printer of its own. */
   async function enrolHandheldCookie(
     cfg: TradingContext,
     capabilities: string[] = ["print-receipt", "take-cash"],

@@ -19,7 +19,7 @@ import {
   type PrinterLookup,
 } from "./receipt-print.js";
 
-/** How a staged full invoice goes when a device issues it; `printer` is the receipt printer the
+/** How a staged invoice or receipt goes when a device issues it; `printer` is the receipt printer the
  * device chose or its own invoice printer when that is a receipt printer, else `receiptDeviceId`
  * names it when its receipt printer takes the invoice in place of a choice another device saved or
  * a chosen receipt printer that has gone. `unavailable` names a gone printer that was found. */

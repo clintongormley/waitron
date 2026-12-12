@@ -42,7 +42,8 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import "./errors.js";
 
-/** Every payment here is taken on the venue's first till, which has no receipt printer. */
+/** Payments are taken on the venue's first till, which has no receipt printer, unless a case says
+ * otherwise. */
 let venue: BillVenue;
 let app: Hono;
 let counterZone: string;
@@ -151,7 +152,7 @@ async function putChoice(billId: string, choice: Record<string, unknown>): Promi
   });
 }
 
-/** Sets how the bill's receipt goes, as Pay's email field will. */
+/** Sets the bill's receipt or invoice to be emailed. */
 async function chooseEmail(billId: string, invoiceType: "F1" | "F2" = "F2"): Promise<void> {
   const recipient = invoiceType === "F1" ? ACME : null;
   const chosen = await putChoice(billId, { invoiceType, recipient, delivery: EMAIL });
@@ -224,7 +225,8 @@ async function kindsSince(before: { id: string }[]): Promise<string[]> {
     .sort();
 }
 
-/** `act` is admitted and `billId`'s invoice is emailed once, with no print or drawer job queued. */
+/** `act` is admitted and the invoice of the bill `billOf` names is emailed once, with no receipt or
+ * invoice queued to print. */
 async function admittedAndEmailed(
   act: () => Promise<Answer>,
   billOf: string | ((answer: Answer) => string),
@@ -234,7 +236,6 @@ async function admittedAndEmailed(
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   const sale = await saleOf(typeof billOf === "string" ? billOf : billOf(answer));
   expect(await emailsOf([sale!.id])).toEqual([originalEmail(sale!.id)]);
-  // This till's cash drawer printer is the receipt printer's own assignment, still in place.
   expect((await jobs()).filter(({ kind }) => kind === "document")).toEqual(
     before.filter(({ kind }) => kind === "document"),
   );

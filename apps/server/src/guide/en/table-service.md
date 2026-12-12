@@ -191,8 +191,9 @@ has refused the address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
-not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
-or send the email before closing; otherwise it prints if the device gets one within a day. You close the table separately.
+not printed by the next day, print it from the sale. A device that cannot print receipts takes a
+payment only when the receipt or invoice goes by email, a full invoice goes to an A4 printer, or the
+bill already has its receipt. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Find a bill** and choose **Print again**.
 

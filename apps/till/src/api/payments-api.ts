@@ -648,7 +648,8 @@ export class PaymentsApi extends KitchenApi {
     );
   }
   /** How a payment would split between the bill, change and tip, writing nothing →
-   * `POST /api/working-orders/:id/payments/preview`. Refuses as the payment would. */
+   * `POST /api/working-orders/:id/payments/preview`. Refuses as the payment would, but for
+   * `receipt.printer_required`. */
   previewBillPayment(
     billId: string,
     ask: BillPaymentAsk,
@@ -677,7 +678,8 @@ export class PaymentsApi extends KitchenApi {
     return this.#request(`/api/working-orders/${billId}/payments`, "POST", request, options.signal);
   }
   /** What paying for the chosen items would take, leaving nothing behind →
-   * `POST /api/working-orders/:id/item-payments/preview`. Refuses as the payment would. */
+   * `POST /api/working-orders/:id/item-payments/preview`. Refuses as the payment would, but for
+   * `receipt.printer_required`. */
   previewItemPayment(
     billId: string,
     ask: ItemPaymentAsk,

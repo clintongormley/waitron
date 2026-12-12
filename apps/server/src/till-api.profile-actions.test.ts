@@ -728,8 +728,20 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["print-receipt"],
     basis:
-      'Only when the bill needs paper: a full invoice staged for A4 or email prints nothing and is not refused; meal-end-api.test.ts: "refuses a till whose profile may not print receipts, issuing nothing, when the bill needs paper" and "issues a full invoice staged for email on a till whose profile may not print receipts"',
+      'Only when the bill needs paper: a full invoice staged for A4, or any bill staged for email, queues no receipt and is not refused; meal-end-api.test.ts: "refuses a till whose profile may not print receipts, issuing nothing, when the bill needs paper" and "issues a full invoice staged for email on a till whose profile may not print receipts"',
     routes: ["POST /api/parties/:id/end-meal"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["print-receipt"],
+    basis:
+      'Only when the receipt or invoice is not set to go by email nor, except for the full-invoice route, to an A4 printer: refused as receipt.printer_required, not as the action, on a device that may not print receipts or has no receipt printer; receipt-way.test.ts: "refuses a device whose profile may not print receipts"; receipt-way-callers.test.ts: its refusal case for each route',
+    routes: [
+      "POST /api/working-orders/:id/payments",
+      "POST /api/working-orders/:id/item-payments",
+      "POST /api/working-orders/:id/close-deferred",
+      "POST /api/transactions/:saleId/full-invoice",
+    ],
   },
   {
     proof: "device cookie (source)",

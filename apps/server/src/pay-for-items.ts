@@ -716,7 +716,8 @@ class PreviewUndone {}
 /**
  * What paying for the chosen items would take: the payment's own steps, run on the bill as it is
  * now and then undone whole, so the figure is the one the payment charges and each refusal is its
- * own. A printed bill is reopened ({@link reopenIfPrinted}), the items move to a new bill
+ * own. It does not make the payment's check that the receipt can be printed or emailed
+ * (`requireReceiptWay`). A printed bill is reopened ({@link reopenIfPrinted}), the items move to a new bill
  * ({@link moveItemsToNewBill}, holding the source's invoice for a reader card), and the new bill
  * meets the payment's checks; a discount that would not hold is named as the row the till shows,
  * on the bill it asked about.

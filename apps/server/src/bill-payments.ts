@@ -172,8 +172,8 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
 }
 
 /** Design §3.6: what a payment of the bill would be, writing nothing, through the payment's checks
- * from its trading check to its covering checks, but for the own-receipt check its ask does not
- * carry, in the payment's order. */
+ * from its trading check to its covering checks, in the payment's order, but for two: the
+ * own-receipt check, which its ask does not carry, and {@link requireReceiptWay}. */
 export async function previewBillPayment(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,

@@ -14,9 +14,10 @@ import "./errors.js";
 
 /**
  * Refuses `receipt.printer_required` unless a receipt or invoice `cfg`'s device issues as `staged`
- * is emailed, goes to an A4 printer, or prints on a receipt printer the device may use. A
- * switched-off receipt printer counts, as the original waits for it; a switched-off A4 one does not,
- * as an invoice sent there is only recorded as undelivered (`reserveInvoiceDelivery`).
+ * is emailed, goes to an A4 printer, or prints on a receipt printer the device may use. The device's
+ * own receipt printer counts while switched off: the original prints if it is switched on within a
+ * day. A switched-off A4 one does not, as an invoice sent there is only recorded as undelivered
+ * (`reserveInvoiceDelivery`).
  */
 export async function requireReceiptWay(
   tx: Transaction,
