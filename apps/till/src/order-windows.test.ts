@@ -43,8 +43,9 @@ async function openInTender(screen: string): Promise<WtDialog> {
 }
 
 it("leaves out a window the Counter's payment draws, and keeps one a table's order's payment draws", async () => {
-  await openInTender("till-counter-screen");
+  const counterPay = await openInTender("till-counter-screen");
   const overOrder = await openInTender("till-table-order-screen");
 
   expect(orderWindows()).toEqual([overOrder]);
+  expect(shown).toEqual([counterPay, overOrder]);
 });
