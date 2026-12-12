@@ -16,7 +16,10 @@ import { catalanServers, valencianServers } from "../apps/dashboard/src/i18n/str
 import {
   RESTRICTED_DOWNLOAD_WORDS,
   RESTRICTED_MAIN_BOX_WORDS,
+  STANDING_DOWN_PAGE_WORDS,
 } from "../apps/server/src/i18n/restricted-page.js";
+import { REMOVED_SPARE_WORDS } from "../apps/server/src/i18n/removed-spare.js";
+import { SPARE_WORDS } from "../apps/server/src/i18n/spare.js";
 import {
   BUCKET_WAIT_WORDS,
   REPLACED_PAGE_WORDS,
@@ -1836,6 +1839,9 @@ function startupText(locale: string): Strings {
     ...textLeaves("replaced", wording(REPLACED_PAGE_WORDS)),
     ...textLeaves("download", wording(RESTRICTED_DOWNLOAD_WORDS)),
     ...textLeaves("successor", wording(RESTRICTED_MAIN_BOX_WORDS)),
+    ...textLeaves("standingDown", wording(STANDING_DOWN_PAGE_WORDS)),
+    ...textLeaves("spare", wording(SPARE_WORDS)),
+    ...textLeaves("removedSpare", wording(REMOVED_SPARE_WORDS)),
   ]);
 }
 
@@ -1867,6 +1873,46 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
       ...regionalDashboardCatalogues[locale],
     };
     expect(startupText(locale)["download.passkeyAction"]).toBe(dashboard["login.with_passkey"]);
+  },
+);
+
+it.each([
+  ["ca-ES", catalanServers],
+  ["ca-ES-valencia", valencianServers],
+] as const)(
+  "uses the same %s removed-spare labels in the public page and Setup",
+  (locale, dashboard) => {
+    const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
+    const text = startupText(locale);
+    const startAgain = setup["connect.start_again"];
+    expect(text["removedSpare.title"]).toBe(setup["done.joining.ended_heading"]);
+    expect(text["removedSpare.notice"]).toBe(setup["done.joining.ended_status"]);
+    expect(text["removedSpare.notice"]).toContain(`«${dashboard["servers.remove"]}»`);
+    expect(text["removedSpare.servers"]).toBe(setup["done.joining.ended_help"]);
+    expect(text["removedSpare.startAgain"]).toBe(startAgain);
+    expect(text["removedSpare.confirmHeading"]).toBe("Vols tornar a començar?");
+    expect(text["removedSpare.stop"]).toBe(dashboard["servers.handover_stop"]);
+    expect(text["removedSpare.stopHelp"]).toMatch(new RegExp(`^«${text["removedSpare.stop"]}» `));
+  },
+);
+
+it("states why Start again is unavailable without instructions", () => {
+  expect(startupText("en-GB")["removedSpare.unavailable"]).toBe(
+    "Nothing changed. Start again here is only for a removed box before its first copy arrives.",
+  );
+  expect(startupText("es-ES")["removedSpare.unavailable"]).toBe(
+    "No ha cambiado nada. Aquí solo puedes empezar de nuevo si el servidor fue retirado antes de recibir su primera copia.",
+  );
+});
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia"] as const)(
+  "translates each public handover message for %s",
+  (locale) => {
+    const localized = startupText(locale);
+    for (const [key, english] of Object.entries(startupText("en-GB"))) {
+      if (/^(standingDown|spare|removedSpare)\./.test(key))
+        expect(localized[key]?.trim(), key).not.toBe(english.trim());
+    }
   },
 );
 

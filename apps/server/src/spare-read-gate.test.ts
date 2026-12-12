@@ -1,7 +1,7 @@
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { escapeHtml } from "./html-page.js";
 import { Hono } from "hono";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { spareReadGate } from "./spare-read-gate.js";
 import { formatDuration } from "@waitron/shared";
 import { SPARE_WORDS } from "./i18n/spare.js";
@@ -9,6 +9,17 @@ import type { MainSilenceState } from "./main-silence-watch.js";
 import { readOnlyGate } from "./read-only-gate.js";
 import { isReadOnlyExempt } from "./read-only-exemptions.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
+
+const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) =>
+      previewLocales.find((locale) => locale === args[0]) ?? actual.resolveLoginLocale(...args),
+  };
+});
 
 const NOW = 1_800_000_000_000;
 const ANSWERING: MainSilenceState = { silentSinceMs: null, reached: true, silent: false };
@@ -180,6 +191,24 @@ it("serves the handover page and its built assets while private reads remain clo
 const VENUE = "https://waitron.local";
 const OWN = "https://box-bbbb.waitron.local";
 
+it.each(previewLocales)(
+  "answers in %s when the main box is back or a spare refuses an API read",
+  async (locale) => {
+    const app = fixture();
+    const headers = { "Accept-Language": locale };
+    const page = await app.request(`${VENUE}/servers`, { headers });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(`<html lang="${locale}">`);
+    expect(html).toContain(escapeHtml(SPARE_WORDS[locale].mainBack));
+    const refusal = await app.request(`${OWN}/api/box/status`, { headers });
+    expect(refusal.status).toBe(403);
+    expect(await refusal.json()).toEqual({
+      error: { code: "node.spare", params: {}, message: SPARE_WORDS[locale].refusal },
+    });
+  },
+);
+
 it("at the venue's name a silent main server's spare sends pages to the switch page", async () => {
   const app = fixture(SILENT);
   for (const [path, destination] of [
@@ -236,9 +265,14 @@ it.each([
   }
 });
 
-it.each(["en-GB", "es-ES"] as const)(
+it.each([
+  ["en-GB", /\b1\s+minute\b/],
+  ["es-ES", /\b1\s+minuto\b/],
+  ["ca-ES", /\b1\s+minut\b/],
+  ["ca-ES-valencia", /\b1\s+minut\b/],
+] as const)(
   "the closed page says for how long a silent main server has not answered and links to the switch: %s",
-  async (locale) => {
+  async (locale, minute) => {
     const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
     for (const path of ["/", "/devices", "/servers", "/pos/tabs/counter"]) {
       const body = await (
@@ -247,6 +281,7 @@ it.each(["en-GB", "es-ES"] as const)(
       expect(body).toContain(
         SPARE_WORDS[locale].mainSilent.replace("{duration}", () => formatDuration(65_000, locale)),
       );
+      expect(body).toMatch(minute);
       expect(body).toContain(`<a href="/handover/emergency">${SPARE_WORDS[locale].openSwitch}</a>`);
       expect(body).not.toContain(SPARE_WORDS[locale].mainUnreached);
       expect(body).not.toContain(SPARE_WORDS[locale].mainBack);
