@@ -300,7 +300,7 @@ export async function showView(
  * side by side. */
 export function shownView(el: TillTableOrderScreen): "menu" | "order" | undefined {
   const root = el.shadowRoot!;
-  if (root.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
+  if (root.querySelector("[data-menu-sheet]:not([hidden])")?.checkVisibility()) return "menu";
   if (!el.wide && root.querySelector("[data-selection-foot]")?.checkVisibility()) return "order";
   const menu = root.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
   return menu?.checkVisibility() === true ? "order" : undefined;
