@@ -234,6 +234,22 @@ it.each([
   await expect(f.marker()).rejects.toMatchObject({ code: "ENOENT" });
 });
 
+it("keeps production backup-file restore available after opening Cloud recovery", async () => {
+  const f = await fixture(undefined, "production");
+  const started = { ...f.saved, pointId: undefined, snapshotVerification: undefined };
+  const path = join(f.stateDir, "cloud/recovery.json");
+  await writeFile(path, JSON.stringify(started));
+  await stageRestoreRequest(f.stateDir, {
+    artifact: f.request.artifact,
+    recoveryKey: f.request.recoveryKey,
+    environment: "production",
+  });
+  const restore = vi.fn<(deps: RestoreFileDeps) => Promise<void>>(async () => {});
+  expect(await runStagedRestore(f.deps, restore)).toBe(true);
+  expect(restore).toHaveBeenCalledWith(expect.objectContaining({ environment: "production" }));
+  expect(await readFile(path, "utf8")).toBe(JSON.stringify(started));
+});
+
 it("matching v2 stages the complete descriptor and fresh request key", async () => {
   const f = await fixture();
   await stageRestoreRequest(f.stateDir, f.request);

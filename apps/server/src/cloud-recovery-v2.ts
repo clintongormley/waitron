@@ -160,6 +160,14 @@ export async function readSnapshotRecoveryBinding(
   }
   const state = await readCloudRecoveryState(stateDir);
   if (state?.version !== 2 && input.snapshotVerification === undefined) return undefined;
+  // An unselected production request has no snapshot authority to carry into a file restore.
+  if (
+    state?.environment === "production" &&
+    state.pointId === undefined &&
+    input.snapshotVerification === undefined &&
+    input.managedCloud === undefined
+  )
+    return undefined;
   if (state?.version !== 2 || !input.snapshotVerification || !input.managedCloud)
     cloudRecoveryUnavailable();
   if (!record(input.managedCloud)) cloudRecoveryUnavailable();
