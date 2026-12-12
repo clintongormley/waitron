@@ -428,6 +428,8 @@ describe("Table and bill actions", () => {
       const finish = sheet!.querySelector<HTMLElement>("[data-finish-table]")!;
       expect(sheet!.lastElementChild).toBe(finish);
       expect(finish.previousElementSibling?.tagName).not.toBe("HR");
+      const lastRow = finish.previousElementSibling!.lastElementChild!;
+      expect(getComputedStyle(lastRow).borderBlockEndWidth).toBe("0px");
       const finished = capture(el, "finish-table");
       await userEvent.click(finish);
       expect(finished).toEqual([{}]);

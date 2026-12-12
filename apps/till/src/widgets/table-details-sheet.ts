@@ -446,7 +446,7 @@ export class TillTableDetailsSheet extends LitElement {
       }
       ${party === null ? nothing : this.#partyActions(table, party, choose, offeredToday.includes("join-with"))}
       ${todayActions}
-      ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
+      ${party === null ? nothing : html`<div class="table-menu-finish" data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
     </wt-row-actions>`;
   }
 }

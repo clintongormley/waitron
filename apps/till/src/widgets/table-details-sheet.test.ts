@@ -98,6 +98,18 @@ describe("till-table-details-sheet", () => {
     },
   );
 
+  it("ends the occupied Floor table's actions without a divider above Finish table", async () => {
+    const el = await mount({
+      table: table({ ...seated, party: party() }),
+      primary: { label: "floor.menu_open", run: () => undefined },
+      actions: true,
+    });
+    const finish = find(el, "[data-finish-table]")!;
+    await expect.poll(() => finish.checkVisibility()).toBe(true);
+    expect(getComputedStyle(find(el, '[data-action="join"]')!).borderBlockEndWidth).toBe("0px");
+    expect(getComputedStyle(find(el, '[data-action="move"]')!).borderBlockEndWidth).toBe("1px");
+  });
+
   it("puts the occupied Floor table menu against the bottom at till width", async () => {
     await page.viewport(1180, 900);
     try {

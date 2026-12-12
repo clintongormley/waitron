@@ -221,6 +221,11 @@ export const floorTableMenuStyles = css`
   .table-warning-bands {
     margin-block-end: var(--wt-space-2);
   }
+  :is(.floor-table-menu, .party-menu)
+    :has(+ :is([data-finish-table], .table-menu-finish))
+    > :last-child:is([data-row-choice], wt-menu-row) {
+    --wt-sheet-row-divider-width: 0px;
+  }
   :is(.floor-table-menu, .party-menu) [data-finish-table] {
     display: block;
     inline-size: auto;
