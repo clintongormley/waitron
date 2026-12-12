@@ -12,8 +12,8 @@ const record = [
 export const QUERY_DEPENDENCIES = {
   lookups: ["persons"],
   queue: record,
-  day: record,
+  day: [...record, "shifts", "roster_versions"],
   hours: [...record, "pay_period_settings", "settings.workforce", "taxpayer"],
   ownInbox: [...record, "pay_period_settings"],
-  ownDay: [...record, "pay_period_settings"],
+  ownDay: [...record, "pay_period_settings", "shifts", "roster_versions"],
 } as const;

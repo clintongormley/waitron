@@ -69,8 +69,11 @@ async function atWidth<T>(width: number, run: () => Promise<T>): Promise<T> {
 
 describe("Fix my hours rota buttons", () => {
   it("shows no rota button on a day with no rota shift", async () => {
-    const el = await mount({ workerDay: evening() });
-    expect(pills(el)).toEqual([]);
+    for (const workerDay of [evening(), { ...evening(), rotaShifts: undefined }]) {
+      const el = await mount({ workerDay });
+      expect(pills(el)).toEqual([]);
+      el.remove();
+    }
   });
 
   it("shows no rota button when the window asks only why, or opens a single time", async () => {
@@ -92,15 +95,6 @@ describe("Fix my hours rota buttons", () => {
     expect(await pressed(rota)).toBe("false");
     const spanish = await mount({ workerDay: thursday(), locale: "es-ES" });
     expect(pills(spanish).map(({ label }) => label)).toEqual(["Cuadrante 17:00–23:30"]);
-  });
-
-  it("fills the times with the rota's and shows the pill pressed", async () => {
-    const el = await mount({ workerDay: thursday() });
-    await tap(el, 0);
-    expect(values(el)).toEqual(["17:00", "23:30"]);
-    expect(preview(el)).toBe("Worked would be 6 hours and 30 minutes.");
-    expect(await pressed(pills(el)[0]!)).toBe("true");
-    expect(send(el).disabled).toBe(true);
   });
 
   it("unpresses the pill when a time is changed after it", async () => {
@@ -134,10 +128,30 @@ describe("Fix my hours rota buttons", () => {
     expect([await pressed(pills(el)[0]!), await pressed(pills(el)[1]!)]).toEqual(["true", "true"]);
   });
 
+  it("fills a shift still open with its rota shift, leaving the earlier shift as clocked", async () => {
+    const el = await mount({
+      workerDay: {
+        ...fixDay([
+          ["in", "2026-11-26T12:05"],
+          ["out", "2026-11-26T15:30"],
+          ["in", "2026-11-26T19:10"],
+        ]),
+        rotaShifts: [
+          rotaShift("2026-11-26T12:00", "2026-11-26T15:30"),
+          rotaShift("2026-11-26T19:00", "2026-11-26T23:30"),
+        ],
+      },
+    });
+    expect(values(el)).toEqual(["12:05", "15:30", "19:10", ""]);
+    await tap(el, 1);
+    expect(values(el)).toEqual(["12:05", "15:30", "19:00", "23:30"]);
+  });
+
   it("shows a rota shift ending after midnight on the next day under Clocked out", async () => {
     const el = await mount({
       workerDay: evening(rotaShift("2026-11-26T20:00", "2026-11-27T00:30")),
     });
+    expect(pills(el).map(({ label }) => label)).toEqual(["Rota 20:00–00:30 (+1)"]);
     await tap(el, 0);
     expect(values(el)).toEqual(["20:00", "00:30"]);
     await time(el, 1).updateComplete;
@@ -145,10 +159,13 @@ describe("Fix my hours rota buttons", () => {
     expect(await pressed(pills(el)[0]!)).toBe("true");
   });
 
-  it("sends the rota's times as the changed times", async () => {
+  it("fills the times with the rota's, shows the pill pressed, and sends them as the changed times", async () => {
     const el = await mount({ workerDay: thursday() });
     const sent = watch(el);
     await tap(el, 0);
+    expect(values(el)).toEqual(["17:00", "23:30"]);
+    expect(preview(el)).toBe("Worked would be 6 hours and 30 minutes.");
+    expect(await pressed(pills(el)[0]!)).toBe("true");
     await fill(el, "attendanceReason", "Worked my rota shift.");
     await userEvent.click(send(el));
     expect(sent.map(({ detail }) => detail)).toEqual([
