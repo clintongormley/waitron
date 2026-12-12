@@ -1,5 +1,4 @@
 import "./errors.js";
-import { eq } from "drizzle-orm";
 import { recordReplacement } from "@waitron/core";
 import { readLiveSeriesIdTx, withRecoverableWrite, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -8,7 +7,6 @@ import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from
 import { applyCorrectiveInvoice } from "./record-remedy-corrective.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
 import { only, requestCaseRegistroId, text } from "./record-remedy-request.js";
-import { verifactuRecords } from "./schema/verifactu-records.js";
 import { FISCAL_SLOT, makeVerifactuBackend } from "./slot.js";
 
 function operationDateInvalid(): never {
@@ -66,9 +64,8 @@ export async function applyReplacementInvoiceRequest(
         (target.tipoFactura === "F2" ||
           (target.tipoFactura === "F1" && enabledRemedies.has(FULL_INVOICE_REPLACEMENT))),
       ...(delivery !== undefined && {
-        async afterIssue(tx, { saleId, personId, target }) {
-          if (target.tipoFactura !== "F1") return;
-          await withRecoverableWrite(
+        afterIssue: (tx, { saleId, personId, target }) =>
+          withRecoverableWrite(
             tx,
             () => delivery.sendReplacement(tx, { saleId, replacedSaleId: target.saleId, personId }),
             (error) =>
@@ -76,8 +73,7 @@ export async function applyReplacementInvoiceRequest(
                 saleId,
                 errorCode: codeOf(error),
               }),
-          );
-        },
+          ),
       }),
       async issue(tx, { correctsSaleId, target, clock }) {
         const now = clock.now();
@@ -114,23 +110,16 @@ export async function applyReplacementInvoiceRequest(
     },
   });
   if (delivery === undefined) return { ...result, sent: null };
-  const [original] = await tx
-    .select({ tipoFactura: verifactuRecords.tipoFactura })
-    .from(verifactuRecords)
-    .where(eq(verifactuRecords.id, registroId));
-  const sent =
-    original?.tipoFactura === "F1"
-      ? await withRecoverableWrite(
-          tx,
-          () => delivery.replacementSent(tx, result.saleId),
-          (error) => {
-            log("warn", "fiscal.replacement_sent_unread", {
-              saleId: result.saleId,
-              errorCode: codeOf(error),
-            });
-            return null;
-          },
-        )
-      : null;
+  const sent = await withRecoverableWrite(
+    tx,
+    () => delivery.replacementSent(tx, result.saleId),
+    (error) => {
+      log("warn", "fiscal.replacement_sent_unread", {
+        saleId: result.saleId,
+        errorCode: codeOf(error),
+      });
+      return null;
+    },
+  );
   return { ...result, sent };
 }

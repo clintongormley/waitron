@@ -333,10 +333,10 @@ it("names the undelivered full invoice, and says how to hand an unclaimed one to
 it("names an invoice correction and distinguishes a possible print from the next waiting print", () => {
   const params = { invoice: "R1A/3", corrective: true };
   expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
-    "Invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
+    "Invoice correction R1A/3 has not reached its customer: it has not been emailed or printed.",
   );
   expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
-    "La corrección de factura R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    "La corrección de factura R1A/3 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
   );
   const held = { ...params, printer: "Back office", hold: "paper_out" };
   for (const code of ["invoice_delivery.uncertain_held", "invoice_delivery.queued_behind_hold"]) {
@@ -366,8 +366,8 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
   const corrections = [
     [
       "invoice_delivery.failed",
-      "Invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
-      "La corrección de factura R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+      "Invoice correction R1A/3 has not reached its customer: it has not been emailed or printed.",
+      "La corrección de factura R1A/3 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
     ],
     [
       "invoice_delivery.uncertain",
@@ -398,8 +398,8 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
   const cancellations = [
     [
       "invoice_delivery.failed",
-      "Cancellation invoice R1A/3 has not reached its customer: the last attempt to send or print it failed.",
-      "La factura de anulación R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+      "Cancellation invoice R1A/3 has not reached its customer: it has not been emailed or printed.",
+      "La factura de anulación R1A/3 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
     ],
     [
       "invoice_delivery.uncertain",
@@ -430,8 +430,8 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
   const replacements = [
     [
       "invoice_delivery.failed",
-      "Replacement invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
-      "La corrección de factura por sustitución R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+      "Replacement invoice correction R1A/3 has not reached its customer: it has not been emailed or printed.",
+      "La corrección de factura por sustitución R1A/3 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
     ],
     [
       "invoice_delivery.uncertain",
@@ -479,6 +479,66 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
       expect(alertMessage(code, { ...params, cancellation: true }, "en")).toBe(en);
       expect(alertMessage(code, { ...params, cancellation: true }, "es")).toBe(es);
     },
+  );
+});
+
+it.each([
+  [
+    "invoice_delivery.failed",
+    "receipt",
+    {
+      en: "Receipt T1/4 has not reached its customer: it has not been emailed or printed.",
+      es: "El ticket T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+      "ca-ES":
+        "El tiquet T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+      "ca-ES-valencia":
+        "El tiquet T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+    },
+  ],
+  [
+    "invoice_delivery.failed",
+    "correctiveReceipt",
+    {
+      en: "Corrective receipt T1/4 has not reached its customer: it has not been emailed or printed.",
+      es: "El ticket rectificativo T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+      "ca-ES":
+        "El tiquet rectificatiu T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+      "ca-ES-valencia":
+        "El tiquet rectificatiu T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+    },
+  ],
+  [
+    "invoice_delivery.uncertain",
+    "receipt",
+    {
+      en: "Receipt T1/4 may not have reached its customer.",
+      es: "Puede que el ticket T1/4 no haya llegado a su cliente.",
+      "ca-ES": "Pot ser que el tiquet T1/4 no hagi arribat al client.",
+      "ca-ES-valencia": "Pot ser que el tiquet T1/4 no haja arribat al client.",
+    },
+  ],
+  [
+    "invoice_delivery.uncertain",
+    "correctiveReceipt",
+    {
+      en: "Corrective receipt T1/4 may not have reached its customer.",
+      es: "Puede que el ticket rectificativo T1/4 no haya llegado a su cliente.",
+      "ca-ES": "Pot ser que el tiquet rectificatiu T1/4 no hagi arribat al client.",
+      "ca-ES-valencia": "Pot ser que el tiquet rectificatiu T1/4 no haja arribat al client.",
+    },
+  ],
+] as const)("words %s for a %s as one, in every language", (code, variant, words) => {
+  for (const [locale, text] of Object.entries(words))
+    expect(alertMessage(code, { invoice: "T1/4", [variant]: true }, locale), locale).toBe(text);
+});
+
+it("words the failed delivery of a full invoice", () => {
+  const params = { invoice: "F1A/7" };
+  expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
+    "Full invoice F1A/7 has not reached its customer: it has not been emailed or printed.",
+  );
+  expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
+    "La factura completa F1A/7 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
   );
 });
 

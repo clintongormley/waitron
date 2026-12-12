@@ -45,6 +45,7 @@ import {
   createServiceZone,
   setProfileServiceAccess,
 } from "@waitron/venue-service";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import { createTable } from "./testing/live-table.js";
@@ -798,6 +799,54 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(again.json).toMatchObject({ code: "sale.reissue_not_admitted" });
     expect(deliveries()).toHaveLength(2);
     expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([]);
+  });
+
+  /** What the dashboard's undelivered-invoice alert says of `saleId`, if it lists it. */
+  const alertOf = async (saleId: string) =>
+    (
+      await withTransaction(venue.db, (tx) =>
+        invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({
+          tx,
+          now: new Date(),
+        }),
+      )
+    ).find(({ key }) => key === `invoice_delivery.undelivered:${saleId}`);
+
+  it("stops listing a receipt whose email failed once it is made a full invoice", async () => {
+    const { saleId } = await receipt();
+    await fixture.markDelivered(
+      venue,
+      saleId,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    expect(await alertOf(saleId)).toMatchObject({ params: { receipt: true } });
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await alertOf(saleId)).toBeUndefined();
+  });
+
+  it("lists the credit on the dashboard as a corrective receipt, linking nowhere, once its email fails", async () => {
+    const answer = await write(
+      (await receipt()).saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailingApp(),
+    );
+    const { creditSaleId } = answer.json as Record<string, string>;
+    expect(await alertOf(creditSaleId!)).toBeUndefined();
+
+    venue.db.run(sql`update invoice_deliveries
+      set status = 'failed', failure_code = 'transport_failed', reported_at = created_at
+      where sale_id = ${creditSaleId}`);
+    expect(await alertOf(creditSaleId!)).toEqual({
+      key: `invoice_delivery.undelivered:${creditSaleId}`,
+      code: "invoice_delivery.failed",
+      params: { invoice: expect.stringMatching(/\S/), correctiveReceipt: true },
+      severity: "error",
+      since: expect.any(String),
+    });
   });
 
   it("keeps the full invoice's email queued and answered when only the credit's email cannot be reserved", async () => {
