@@ -596,7 +596,10 @@ describe("till-station-queue", () => {
       });
       const item = el.shadowRoot!.querySelector('[data-column="queued"] [data-item="ti-c"]')!;
       expect(item.textContent).toContain("1 × Chuletón");
-      expect(item.querySelector("[data-note]")!.textContent).toContain("sin sal");
+      const note = item.querySelector("[data-note]")!;
+      expect(note.textContent).toContain("sin sal");
+      expect(note.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(getComputedStyle(note).fontSize).toBe("19px");
     });
 
     it("an EMPTY note renders no customisation row (an empty string is not a note)", async () => {

@@ -170,8 +170,8 @@ export const kitchenBoardStyles = css`
 
   [data-note] > svg {
     flex: none;
-    width: 1em;
-    height: 1em;
+    width: var(--wt-font-size-kitchen-detail);
+    height: var(--wt-font-size-kitchen-detail);
   }
 
   [data-note] > span {

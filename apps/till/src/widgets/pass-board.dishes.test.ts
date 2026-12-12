@@ -528,6 +528,36 @@ describe("A773 pass board widget: dishes", () => {
     expect(box("own")).toEqual(["rgb(4, 5, 6)", "rgb(4, 5, 6)", "rgb(4, 5, 6)"]);
   });
 
+  it("keeps notes and option answers muted on dishes shown for reference", async () => {
+    const details = {
+      note: "Sauce on the side",
+      optionSnapshots: [
+        {
+          listName: { en: "Cooking" },
+          listCustomerName: { en: "Cooking" },
+          listKitchenName: "Cooking",
+          labelName: { en: "Rare" },
+          labelCustomerName: { en: "Rare" },
+          labelKitchenName: "Rare",
+        },
+      ],
+    };
+    const el = await inProgress([
+      passItem({ id: "reference", stationName: "Bar", informational: true, ...details }),
+      passItem({ id: "own", ...details }),
+    ]);
+    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    for (const selector of ["[data-note]", ".modifier-answer"]) {
+      expect
+        .soft(getComputedStyle(itemOf(el, "reference").querySelector(selector)!).color)
+        .toBe("rgb(1, 2, 3)");
+      expect
+        .soft(getComputedStyle(itemOf(el, "own").querySelector(selector)!).color)
+        .toBe("rgb(4, 5, 6)");
+    }
+  });
+
   it("marks a forgotten dish in view by its age on the board's clock, dimmed or not, never by the server's band", async () => {
     const el = await inProgress([
       passItem({ id: "own", queuedAt: minutesAgo(20), band: "fresh" }),

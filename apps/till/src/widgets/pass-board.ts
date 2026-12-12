@@ -222,6 +222,10 @@ export class TillPassBoard extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
+      .item.dimmed :is(.item-note, .modifier-answer) {
+        color: var(--wt-color-text-muted);
+      }
+
       .item.dimmed.held {
         border-style: dashed;
         border-left-style: solid;
