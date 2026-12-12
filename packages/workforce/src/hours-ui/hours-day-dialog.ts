@@ -85,6 +85,7 @@ export class HoursDayDialog extends LitElement {
         padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2)
           calc(var(--wt-space-4) + var(--wt-space-1));
         line-height: 1.45;
+        align-items: baseline;
         border-block-start: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
       }
@@ -109,13 +110,14 @@ export class HoursDayDialog extends LitElement {
         color: inherit;
       }
       .time-row time {
-        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+        font-size: var(--wt-menu-row-label-size);
       }
       :host([dashboard]) .time-row time {
         font-size: inherit;
       }
       .time-row small {
         margin-block-start: calc(var(--wt-space-1) / 2);
+        text-wrap: pretty;
       }
       :host([dashboard]) .time-row small {
         margin-block-start: 0;
@@ -504,7 +506,7 @@ export class HoursDayDialog extends LitElement {
                 <wt-top-bar
                   data-close
                   .heading=${title}
-                  .backLabel=${this.#t("hours.mine")}
+                  .backLabel=${this.#t("hours.day_back")}
                   .backDisabled=${this.busy}
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>

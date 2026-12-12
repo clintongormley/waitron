@@ -715,3 +715,29 @@ it("lets the dashboard's day run wider than the till's column at 1024", async ()
     expect(body.width).toBeGreaterThan(576);
   });
 });
+
+it("sets the till's row label on the same line as its larger time", async () => {
+  await at(390, 844, async () => {
+    const { el } = await mount({ view: twoRows() });
+    const row = el.shadowRoot!.querySelector("[data-effective]")!;
+    const textBottom = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().bottom;
+    };
+    const label = textBottom(row.querySelector("dt")!);
+    const time = textBottom(row.querySelector("dd time")!);
+    expect(Math.abs(label - time)).toBeLessThanOrEqual(1);
+  });
+});
+
+it.each([
+  ["en", "My hours"],
+  ["es-ES", "Mis horas"],
+  ["ca-ES", "Enrere"],
+  ["ca-ES-valencia", "Arrere"],
+])("labels the till day's Back in %s as %s", async (locale, label) => {
+  const { el } = await mount({ view: twoRows(), locale });
+  const bar = el.shadowRoot!.querySelector("wt-top-bar") as HTMLElement & { backLabel: string };
+  expect(bar.backLabel).toBe(label);
+});
