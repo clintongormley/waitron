@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { alertMessage, hasAlertMessage } from "./alerts.js";
 import { codeMessage } from "./codes.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "./alert-messages.js";
-import { formatRecentMinute } from "@waitron/shared";
+import { formatAbsoluteDate, formatRecentMinute } from "@waitron/shared";
 import { t } from "./t.js";
 
 it.each([
@@ -1036,6 +1036,12 @@ describe("the box's clock set before the earliest date", () => {
       expect(text).toContain(administrator);
     },
   );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)("names the Box status page in %s", (locale) => {
+    expect(
+      alertMessage("clock.unusable", { clockAt: "2024-10-27T09:00:00.000Z" }, locale),
+    ).toContain(t("nav.box_status", locale));
+  });
 });
 
 describe("the box's clock was stepped", () => {
@@ -1102,6 +1108,25 @@ describe("the box's clock was stepped", () => {
     );
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names the till and staff member with both clock times in %s",
+    (locale) => {
+      const params = { ...base, person: "Ana", device: "Bar 1", byStaff: true };
+      const correction = alertMessage("clock.corrected", params, locale);
+      expect(correction).toContain(params.person);
+      expect(correction).toContain(params.device);
+      expect(correction).toContain(at(before, locale));
+      expect(correction).toContain(at(after, locale));
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names Ana directly as the person who set the clock from her device in %s",
+    (locale) => {
+      expect(alertMessage("clock.corrected", { ...base, person: "Ana" }, locale)).toMatch(/^Ana /);
+    },
+  );
+
   it("names the administrator whose device set it", () => {
     const { english, spanish } = both({ ...base, source: "admin", person: "Luis", byAdmin: true });
     expect(english).toBe(
@@ -1147,7 +1172,11 @@ describe("the box's clock was stepped", () => {
   });
 
   it("words a direction it does not know neutrally", () => {
-    expect(ALERT_WORDS["clock_step_direction"]!.otherwise).toEqual({ en: "moved", es: "cambiado" });
+    expect(ALERT_WORDS["clock_step_direction"]!.otherwise).toEqual({
+      en: "moved",
+      es: "cambiado",
+      "ca-ES": "ajustat",
+    });
     expect(both({ ...base, direction: "sideways" }).english).toContain(
       ": moved 2 days and 3 hours (before:",
     );
@@ -1300,6 +1329,37 @@ describe("the box waiting for its start's time", () => {
     );
   });
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "distinguishes why payments wait and when the time service is silent in %s",
+  (locale) => {
+    const reasons = ALERT_WORDS.clock_unconfirmed!;
+    const supplements = ALERT_WORDS.clock_unconfirmed_host_silent!;
+    const startSupplement = supplements.otherwise[locale] ?? supplements.otherwise["ca-ES"];
+    const laterSupplement =
+      supplements.words.clock_jumped![locale] ?? supplements.words.clock_jumped!["ca-ES"];
+    const refusedOn = "2026-11-02";
+    const date = formatAbsoluteDate(refusedOn, locale);
+    const text = (cause: string, hostSilent: boolean) =>
+      alertMessage("clock.unconfirmed", { cause, hostSilent, agreed: 1, refusedOn }, locale);
+
+    expect(text("start", true)).not.toBe(
+      alertMessage("clock.unconfirmed", { agreed: 1, hostSilent: true }, "en"),
+    );
+    expect(startSupplement).not.toBe(laterSupplement);
+    expect(text("start", false)).not.toBe(text("clock_jumped", false));
+    for (const cause of ["start", "clock_jumped", "future_date_refused", "identity_change"]) {
+      const words = reasons.words[cause] ?? reasons.otherwise;
+      const lead = (words[locale] ?? words["ca-ES"])
+        ?.replace("{agreed}", "1")
+        .replace("{refusedOn:date}", date);
+      expect(text(cause, false)).toBe(lead);
+      expect(text(cause, true)).toBe(
+        `${lead} ${cause === "start" ? startSupplement : laterSupplement}`,
+      );
+    }
+  },
+);
 
 it.each(["en", "es"])("explains affiliate rejection and refund uncertainty in %s", (locale) => {
   expect(hasAlertMessage("payment.affiliate_rejected")).toBe(true);

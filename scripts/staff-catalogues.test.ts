@@ -1023,6 +1023,10 @@ const topics: {
     ...dashboardAlertTopic(/^(backup|start|storage|restore)\./),
   },
   {
+    name: "Catalan and Valencian Dashboard clock alerts",
+    ...dashboardAlertTopic(/^clock\./),
+  },
+  {
     name: "Catalan and Valencian Dashboard kitchen alerts",
     ...dashboardAlertTopic(/^(station|kitchen_screen|route)\./),
   },
@@ -1587,6 +1591,37 @@ it("uses Valencian wording in the Returned invoices tracking note and chain posi
   expect(words["returned_invoices.tracking"]).toContain("ja estan en una còpia");
   expect(words["returned_invoices.position"]).toBe("Posició en la cadena: {sequence}");
 });
+
+it.each([
+  ["ca-ES", "El servidor espera que es connectin caixes o dispositius de mà"],
+  ["ca-ES-valencia", "El servidor espera que es connecten caixes o dispositius de mà"],
+] as const)("names the box and handhelds in the clock wait in %s", (locale, sentence) => {
+  const reason = ALERT_WORDS.clock_unconfirmed!;
+  expect(reason.otherwise[locale]).toContain(sentence);
+  expect(reason.words.clock_jumped![locale]).toContain(sentence);
+});
+
+it("uses the Till's Valencian time service wording in the clock alert", () => {
+  const words = ALERT_WORDS.clock_sync_off!.words.off!;
+  expect(words["ca-ES-valencia"] ?? words["ca-ES"]).toContain("servici d’hora");
+});
+
+it.each([
+  ["ca-ES", "ha canviat de cop", "cada cop que s’engega"],
+  ["ca-ES-valencia", "ha canviat de colp", "cada vegada que arranca"],
+] as const)(
+  "keeps clock jumps and repeated startup waits distinct in %s",
+  (locale, jump, repeats) => {
+    const reasons = ALERT_WORDS.clock_unconfirmed!;
+    const supplements = ALERT_WORDS.clock_unconfirmed_host_silent!;
+    expect(reasons.words.clock_jumped![locale]).toContain(jump);
+    expect(reasons.otherwise[locale]).not.toContain(jump);
+    expect(supplements.otherwise[locale]).toContain(repeats);
+    for (const supplement of Object.values(supplements.words)) {
+      expect(supplement[locale]).not.toContain(repeats);
+    }
+  },
+);
 
 function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   return localizedCodeText(

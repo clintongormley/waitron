@@ -1,3 +1,4 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
   alertMessage,
@@ -279,11 +280,13 @@ describe("a minute placeholder", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"])("keeps English minute labels for %s", (locale) => {
-    vi.setSystemTime(new Date(2025, 2, 14, 12));
+  it.each(["ca-ES", "ca-ES-valencia"])("uses the shared minute labels for %s", (locale) => {
+    const now = new Date(2025, 2, 14, 12);
+    vi.setSystemTime(now);
     try {
       const when = new Date(2025, 2, 14, 9, 12, 40).toISOString();
-      expect(alertMessage("test.minute", { when }, locale)).toBe("At Today\u00a009:12.");
+      const minute = formatRecentMinute(when, locale, { now }).replaceAll(" ", "\u00a0");
+      expect(alertMessage("test.minute", { when }, locale)).toBe(`At ${minute}.`);
     } finally {
       vi.useRealTimers();
     }
