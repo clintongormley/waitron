@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { TIME_RANGE_SEPARATOR } from "@waitron/shared";
+import { formatTimeRange } from "@waitron/shared";
 import type { AttendanceDayView } from "../attendance-contract.js";
 import type { FixRow } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
@@ -31,7 +31,18 @@ const minutes = ({ date, time }: WallTime) => Date.parse(`${date}T${time}:00Z`) 
 const distance = (row: FixRow, rota: WallTime) =>
   row.time ? Math.abs(minutes(row) - minutes(rota)) : 0;
 
-/** One button per rota shift, filling the clocked-in pair whose opened times are nearest it. */
+/** The first of the items with the smallest distance. */
+const closest = <T>(items: T[], away: (item: T) => number) =>
+  items.reduce<T | undefined>(
+    (best, item) => (best === undefined || away(item) < away(best) ? item : best),
+    undefined,
+  );
+
+/**
+ * A button per rota shift, filling the clocked-in pair whose opened times are nearest it. A pair
+ * with a time in it belongs to its closest rota shift, so any other rota shift nearest it has no
+ * button.
+ */
 export function rotaButtons(
   day: Pick<AttendanceDayView, "date" | "rotaShifts">,
   opened: FixRow[],
@@ -41,26 +52,24 @@ export function rotaButtons(
     const out = opened.findIndex(({ kind, shift }) => kind === "out" && shift === row.shift);
     return out < 0 ? [] : [{ in: index, out }];
   });
-  return (day.rotaShifts ?? []).flatMap((shift) => {
-    const starts = wall(shift.startsAt, shift.startsOffsetMinutes);
-    const ends = wall(shift.endsAt, shift.endsOffsetMinutes);
-    const away = (pair: (typeof pairs)[number]) =>
-      distance(opened[pair.in]!, starts) + distance(opened[pair.out]!, ends);
-    const nearest = pairs.reduce<(typeof pairs)[number] | undefined>(
-      (best, pair) => (!best || away(pair) < away(best) ? pair : best),
-      undefined,
-    );
+  const label = (at: string, offset: number) =>
+    shortAttendanceLabel(storedAttendanceTime(at, offset), day.date);
+  const rotas = (day.rotaShifts ?? []).map((shift) => ({
+    range: formatTimeRange(
+      label(shift.startsAt, shift.startsOffsetMinutes),
+      label(shift.endsAt, shift.endsOffsetMinutes),
+    ),
+    starts: wall(shift.startsAt, shift.startsOffsetMinutes),
+    ends: wall(shift.endsAt, shift.endsOffsetMinutes),
+  }));
+  const away = (pair: (typeof pairs)[number], rota: (typeof rotas)[number]) =>
+    distance(opened[pair.in]!, rota.starts) + distance(opened[pair.out]!, rota.ends);
+  return rotas.flatMap((rota) => {
+    const nearest = closest(pairs, (pair) => away(pair, rota));
     if (!nearest) return [];
-    const label = (at: string, offset: number) =>
-      shortAttendanceLabel(storedAttendanceTime(at, offset), day.date);
-    return [
-      {
-        range: `${label(shift.startsAt, shift.startsOffsetMinutes)}${TIME_RANGE_SEPARATOR}${label(shift.endsAt, shift.endsOffsetMinutes)}`,
-        ...nearest,
-        starts,
-        ends,
-      },
-    ];
+    const recorded = opened[nearest.in]!.time || opened[nearest.out]!.time;
+    if (recorded && closest(rotas, (other) => away(nearest, other)) !== rota) return [];
+    return [{ ...rota, ...nearest }];
   });
 }
 
@@ -95,5 +104,8 @@ export const rotaPillStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-2);
+  }
+  .rota wt-choice-tile::part(label) {
+    font-variant-numeric: tabular-nums;
   }
 `;

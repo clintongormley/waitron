@@ -27,6 +27,56 @@ describe("Fix my hours rota buttons", () => {
     expect(rotaButtons(day, rows).map(({ in: start, out }) => [start, out])).toEqual([[0, 1]]);
   });
 
+  it("leaves out a rota shift whose nearest recorded shift is closer to another", () => {
+    const { day, rows } = opened(
+      [
+        ["in", "2026-11-26T19:10"],
+        ["out", "2026-11-26T21:20"],
+      ],
+      rotaShift("2026-11-26T12:00", "2026-11-26T15:30"),
+      rotaShift("2026-11-26T19:00", "2026-11-26T23:30"),
+    );
+    expect(rotaButtons(day, rows).map(({ range }) => range)).toEqual(["19:00–23:30"]);
+  });
+
+  it("keeps every rota shift's button on a day with no times, each filling the empty shift", () => {
+    const { day, rows } = opened(
+      [],
+      rotaShift("2026-11-26T12:00", "2026-11-26T15:30"),
+      rotaShift("2026-11-26T19:00", "2026-11-26T23:30"),
+    );
+    expect(rotaButtons(day, rows).map(({ range, in: start, out }) => [range, start, out])).toEqual([
+      ["12:00–15:30", 0, 1],
+      ["19:00–23:30", 0, 1],
+    ]);
+  });
+
+  it("gives a recorded shift as near to two rota shifts to the earlier one", () => {
+    const { day, rows } = opened(
+      [
+        ["in", "2026-11-26T14:00"],
+        ["out", "2026-11-26T18:00"],
+      ],
+      rotaShift("2026-11-26T12:00", "2026-11-26T16:00"),
+      rotaShift("2026-11-26T16:00", "2026-11-26T20:00"),
+    );
+    expect(rotaButtons(day, rows).map(({ range }) => range)).toEqual(["12:00–16:00"]);
+  });
+
+  it("leaves out a rota shift not worked when the other was worked in two parts", () => {
+    const { day, rows } = opened(
+      [
+        ["in", "2026-11-26T12:00"],
+        ["out", "2026-11-26T13:30"],
+        ["in", "2026-11-26T14:00"],
+        ["out", "2026-11-26T15:30"],
+      ],
+      rotaShift("2026-11-26T12:00", "2026-11-26T15:30"),
+      rotaShift("2026-11-26T19:00", "2026-11-26T23:30"),
+    );
+    expect(rotaButtons(day, rows).map(({ range }) => range)).toEqual(["12:00–15:30"]);
+  });
+
   it("is not pressed when the pair has the rota's times on another date", () => {
     const { day, rows } = opened(
       [

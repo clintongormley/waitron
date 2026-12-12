@@ -97,6 +97,14 @@ describe("Fix my hours rota buttons", () => {
     expect(pills(spanish).map(({ label }) => label)).toEqual(["Cuadrante 17:00–23:30"]);
   });
 
+  it("draws the pill's times with fixed-width digits", async () => {
+    const el = await mount({ workerDay: thursday() });
+    const [pill] = pills(el);
+    await pill!.updateComplete;
+    const label = pill!.shadowRoot!.querySelector('[part="label"]')!;
+    expect(getComputedStyle(label).fontVariantNumeric).toBe("tabular-nums");
+  });
+
   it("unpresses the pill when a time is changed after it", async () => {
     const el = await mount({ workerDay: thursday() });
     await tap(el, 0);
