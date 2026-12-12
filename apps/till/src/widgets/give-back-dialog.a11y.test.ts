@@ -345,6 +345,27 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await expectNoA11yViolations(el);
   });
 
+  it("has no violations on a refund that ended with a refusal after part went back", async () => {
+    const api = fakeGiveBackApi();
+    api.giveBack
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockImplementationOnce(async (_saleId, body) => ({
+        ...completedFor(body),
+        parts: [
+          { kind: "refund", amount: "2.00", state: "completed", refundId: "refund-1" },
+          { kind: "correction", amount: "3.00", state: "failed" },
+        ],
+        refusal: { code: "give_back.refund_failed", params: {} },
+      }));
+    await expect(new GiveBackSession(SCOPE, api).submit("s1", ask)).rejects.toThrow();
+    const { el, host } = await mount(api);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-send-again]")!.click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-foot-button-bar wt-form-actions")).not.toBeNull(),
+    );
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations on a give-back still under way, with money back waiting and its steps", async () => {
     const { el, host } = await mount(
       fakeGiveBackApi({ ...VIEW, underWay: { ...UNDER_WAY, pending: "1.00" } }),
@@ -367,8 +388,9 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
       const { el, host } = await mount(
         fakeGiveBackApi({ ...VIEW, underWay: { ...UNDER_WAY, state: "filed", left } }),
       );
-      const view = el.shadowRoot!.querySelector("till-give-back-under-way")!;
-      await vi.waitFor(() => expect(view.shadowRoot!.querySelector("[data-done]")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-find-bill]")).not.toBeNull(),
+      );
       await expectNoA11yViolations(host);
     },
   );

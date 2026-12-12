@@ -6,11 +6,14 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { refusalOf } from "../state/bill-payment.js";
 import { recoveryLinkOf, refusalWords } from "./give-back-steps.js";
 
+/** Says that the receipt is being read, or why it could not be. */
 export function refundReadNotice(
-  refusal: ReturnType<typeof refusalOf>,
+  refusal: ReturnType<typeof refusalOf> | null,
   fullInvoice: boolean,
   readAgain: () => void,
 ) {
+  if (refusal === null)
+    return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;
   const noAnswer = refusal.code === "network";
   const message =
     refusal.code === "sale.not_found"

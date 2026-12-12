@@ -1,8 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney, negateDecimal, sumDecimals } from "@waitron/shared";
+import { decimal, negateDecimal } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import "@waitron/ui/src/components/wt-amount-block.js";
-import { largeSuccessMark } from "@waitron/ui/src/success-mark.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
 import { documentWent } from "../state/document-went.js";
@@ -18,7 +16,6 @@ import type {
   GiveBackWay,
   SentCorrective,
 } from "../api/give-back-types.js";
-import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { TenderRefundView } from "../api/tender-refund-types.js";
 import {
   PROVES_NOTHING,
@@ -42,6 +39,25 @@ import {
 } from "../state/tender-refund.js";
 
 import { cashPayoutRefusal } from "./refund-payout.js";
+import {
+  backToReceipt,
+  cashToHandOver,
+  endedFoot,
+  money,
+  positive,
+  refundResult,
+  refundedHeading,
+  refundedLines,
+  resultTitle,
+  sumOf,
+  type EarlierPress,
+  type GivenBack,
+  type RefundEnding,
+  type RefundFoot,
+} from "./give-back-result.js";
+import type { UnderWayNow } from "./give-back-under-way.js";
+
+export { money } from "./give-back-result.js";
 
 export type Override = OverrideConfirmDetail;
 /** One send: the rights an approver must hold before it goes, the rights to ask for if the write
@@ -53,6 +69,8 @@ export interface Sending {
   needs: GiveBackRight[];
   way: string;
   check?: true;
+  /** What earlier sends of the same refund gave back, when this one sends its rest. */
+  before?: GivenBack[];
 }
 /** What the window shows once a send is answered, and a send that follows it. */
 export interface Sent {
@@ -135,19 +153,23 @@ export type Step =
       ids: GiveBackSubmissionIds | null;
       /** Why Send again sent nothing or was refused, in place of `refusal`'s words. */
       said?: string;
+      before?: GivenBack[];
     }
   | {
       kind: "done";
       outcome: GiveBackOutcome;
       way: string;
+      /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
+      refused?: { code: string };
+      /** The last Check again found no answer from the card company. */
+      unanswered?: true;
+      before?: GivenBack[];
       /** The first receipt printer read once drawn; a later read leaves what was said. */
       printer?: RoleEquipment;
     };
 
-export const money = (value: string) => formatMoney(value, currentLocale());
-const sumOf = (amounts: readonly string[]) => sumDecimals(amounts.map((amount) => decimal(amount)));
-const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
+type Done = Extract<Step, { kind: "done" }>;
 
 type Refused = { code: string; params?: object | null } | null;
 /** The recovery a refusal or a wait reason points to, read from the answer or from its params. */
@@ -173,45 +195,50 @@ export function terminalStep(
     needs: readonly GiveBackRight[];
   },
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
-) {
+): { body: TemplateResult; footer: RefundFoot } {
   const total = money(sumOf(ask.expected.map((part) => part.amount)));
   const missing = state.attempted && !state.confirmed;
-  return html`<div class="body-step" data-terminal>
-      <p class="heading">${t("give_back.terminal_heading")}</p>
-      <p class="total">${total}</p>
-      <p>${t("give_back.terminal_explain").replace("{amount}", () => total)}</p>
-      <wt-switch
-        name="terminal-done"
-        .label=${`${t("give_back.terminal_done").replace("{amount}", () => total)} *`}
-        .checked=${state.confirmed}
-        .disabled=${state.sending}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-          event.stopPropagation();
-          on.confirm(event.detail.checked);
-        }}
-      ></wt-switch>
-      ${
-        missing
-          ? html`<p class="error" data-terminal-error role="alert">
-              ${t("give_back.terminal_required")}
-            </p>`
-          : nothing
-      }
-      ${state.needs.length > 0 ? html`<p class="muted">${t("give_back.terminal_pin")}</p>` : nothing}
-    </div>
-    <wt-form-actions
-      ><wt-button slot="cancel" variant="secondary" data-terminal-back @click=${on.back}
-        >${t("action.back")}</wt-button
-      >
-      <wt-button
+  const body = html`<div class="body-step" data-terminal>
+    <p class="heading">${t("give_back.terminal_heading")}</p>
+    <p class="total">${total}</p>
+    <p>${t("give_back.terminal_explain").replace("{amount}", () => total)}</p>
+    <wt-switch
+      name="terminal-done"
+      .label=${`${t("give_back.terminal_done").replace("{amount}", () => total)} *`}
+      .checked=${state.confirmed}
+      .disabled=${state.sending}
+      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+        event.stopPropagation();
+        on.confirm(event.detail.checked);
+      }}
+    ></wt-switch>
+    ${
+      missing
+        ? html`<p class="error" data-terminal-error role="alert">
+            ${t("give_back.terminal_required")}
+          </p>`
+        : nothing
+    }
+    ${state.needs.length > 0 ? html`<p class="muted">${t("give_back.terminal_pin")}</p>` : nothing}
+  </div>`;
+  return {
+    body,
+    footer: {
+      main: html`<wt-button
         variant="primary"
         data-record
         .loading=${state.sending}
         .disabled=${state.sending || missing}
         @click=${on.record}
         >${t("give_back.terminal_record")}</wt-button
-      >
-    </wt-form-actions>`;
+      >`,
+      others: [
+        html`<wt-button variant="secondary" data-terminal-back @click=${on.back}
+          >${t("action.back")}</wt-button
+        >`,
+      ],
+    },
+  };
 }
 
 export const refundCardDigits = (last4: string | null | undefined): string =>
@@ -311,30 +338,14 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   positive(completedTotal(outcome)) &&
   outcome.parts.every((part) => part.state === "completed");
 
-function resultHeading(outcome: GiveBackOutcome): StringKey {
-  if (fullyRefunded(outcome)) return "give_back.refunded";
-  if (waitsForCard(outcome) || outcome.parts.some((part) => part.state === "pending"))
-    return "give_back.result_waiting";
-  return positive(completedTotal(outcome)) ? "give_back.result_partial" : "give_back.result_failed";
-}
-
-/** What a filed correction is titled, as `resultHeading` titles a press: "Refunded", over the mark,
- * only when none of its money was left. */
-export const correctionResult = (correction: InvoiceCorrectionView | undefined) =>
-  correction?.state !== "filed"
-    ? undefined
-    : positive(correction.left)
-      ? "give_back.result_partial"
-      : "give_back.refunded";
-
-/** The window's title once a step has an outcome, or once the under-way correction `shown` is filed. */
+/** The window's title once a press is answered, or as the under-way view, when shown, says. */
 export function panelResult(
   step: Step | null,
   underWay: boolean,
-  shown: InvoiceCorrectionView | undefined,
+  now: UnderWayNow,
 ): StringKey | undefined {
-  if (underWay) return correctionResult(shown);
-  return step?.kind === "done" ? resultHeading(step.outcome) : undefined;
+  if (underWay) return now.title;
+  return step?.kind === "done" ? pressTitle(step).title : undefined;
 }
 
 /** What a device that may not print receipts has to print a receipt on. */
@@ -362,117 +373,156 @@ export const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined)
     "original",
   );
 
-/** What a press gave back and how, or null when nothing went back. */
-function backLine(
-  { outcome, way: wayId }: Extract<Step, { kind: "done" }>,
+/** What a press gave back and how, after what earlier sends of the same refund gave. */
+export function givenBack(
+  { outcome, way: wayId, before = [] }: Done,
   way: GiveBackWay | undefined,
-): string | null {
-  const total = completedTotal(outcome);
-  if (!positive(total)) return null;
-  const card = refundCardDigits(way?.last4);
-  return wayId === "cash"
-    ? t("give_back.done_cash").replace("{amount}", () => money(total))
-    : way?.manual
-      ? t("give_back.done_terminal").replace("{amount}", () => money(total))
-      : fullyRefunded(outcome) && card
-        ? fill(t("give_back.refunded_card"), { amount: money(total), card })
-        : cardBack(money(total), card);
+): GivenBack[] {
+  const amount = completedTotal(outcome);
+  if (!positive(amount)) return before;
+  return [
+    ...before,
+    {
+      amount,
+      way: wayId === "cash" ? "cash" : way?.manual ? "terminal" : "card",
+      card: wayId === "cash" || way?.manual ? "" : refundCardDigits(way?.last4),
+    },
+  ];
 }
 
-/** What went back, what waits, and why anything did not, from the write's answer. Of a receipt's own
- * corrective (an R5), says why this device cannot print it, once its receipt printer is known. A full
- * invoice's, including a receipt's correction filed against the full invoice it was made into, says it
- * is in Find a bill unless the box is sending or has sent its corrective invoice. */
-function outcomeLines(
-  step: Extract<Step, { kind: "done" }>,
-  way: GiveBackWay | undefined,
-  underWay: boolean,
-  fullInvoice: boolean,
-) {
-  const { outcome, notice, printer } = step;
-  const amounts = (state: string, kinds: readonly string[]) =>
-    sumOf(
-      outcome.parts
-        .filter((part) => part.state === state && kinds.includes(part.kind))
-        .map((part) => part.amount),
-    );
-  const back = backLine(step, way);
-  const complete = fullyRefunded(outcome);
-  // An open correction's money is not with the card company: only refunds wait for it.
-  const pending = amounts("pending", ["refund", "extra"]);
-  const lines = back === null ? [] : [back];
+function pressTitle({ outcome, before = [] }: Done) {
+  return resultTitle({
+    back: before.length > 0 || positive(completedTotal(outcome)),
+    waiting: waitsForCard(outcome) || positive(atCard(outcome)),
+    left: !fullyRefunded(outcome),
+  });
+}
+
+// An open correction's money is not with the card company: only refunds wait for it.
+const atCard = ({ parts }: GiveBackOutcome) =>
+  sumOf(
+    parts
+      .filter((part) => part.state === "pending" && part.kind !== "correction")
+      .map((part) => part.amount),
+  );
+const restAmount = ({ rest }: GiveBackOutcome) =>
+  rest === null ? "0.00" : sumOf([rest.amount, rest.extra]);
+const pendingText = (amount: string) => fill(t("give_back.pending"), { amount: money(amount) });
+
+/** Why a press, or a Check again on it, did not give everything back, for the foot's red line. */
+function pressRefusal({ outcome, notice, refused }: Done): Pick<RefundFoot, "error" | "recovery"> {
+  const { refusal } = outcome;
+  const said =
+    refusal === null
+      ? null
+      : (recoveryText(refusal) ?? codeMessage(refusal.code, currentLocale(), refusal.params));
+  return {
+    error: [
+      said,
+      said !== null && outcome.refusalReason === "provider_balance_unavailable"
+        ? t("refund.provider_balance_unavailable")
+        : null,
+      notice,
+    ]
+      .filter((line) => line !== null)
+      .join(" "),
+    recovery: recoveryLinkOf(refusal ?? refused ?? null),
+  };
+}
+
+/** Where a press's filed corrections went. Of a receipt's own corrective (an R5), says why this
+ * device cannot print it, once its receipt printer is known. A full invoice's, including a receipt's
+ * correction filed against the full invoice it was made into, says it is in Find a bill unless the
+ * box is sending or has sent its corrective invoice. */
+function correctionLines({ outcome, printer }: Done, fullInvoice: boolean) {
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
+  if (corrected.length === 0) return [];
   // An answer carries `corrective` only for a filed full invoice's corrective (`SentCorrective`),
   // which a receipt made a full invoice gets although staff opened the receipt.
   const filedInvoice = fullInvoice || corrected.some((part) => part.corrective !== undefined);
   const cancelled = corrected.every((part) => part.cancellation === true);
-  if (corrected.length > 0)
-    lines.push(
-      ...corrected.flatMap(({ corrective, cancellation }) =>
-        corrective === undefined
-          ? []
-          : [
-              fill(
-                t(cancellation ? "give_back.cancellation_number" : "give_back.corrective_number"),
-                {
-                  number: corrective.invoiceNumber,
-                },
-              ),
-            ],
-      ),
-      ...correctiveLines(
-        corrected.map((part) => part.corrective),
-        filedInvoice
-          ? cancelled
-            ? "give_back.print_later_cancellation_invoice"
-            : "give_back.print_later_invoice"
-          : null,
-      ),
-    );
-  if (positive(pending))
-    lines.push(t("give_back.pending").replace("{amount}", () => money(pending)));
-  if (outcome.rest !== null && outcome.refusal === null)
-    lines.push(
-      t(restReady(outcome) ? "give_back.rest_ready" : "give_back.rest").replace("{amount}", () =>
-        money(sumOf([outcome.rest!.amount, outcome.rest!.extra])),
-      ),
-    );
-  if (outcome.refusal !== null) {
-    const said =
-      recoveryText(outcome.refusal) ??
-      codeMessage(outcome.refusal.code, currentLocale(), outcome.refusal.params);
-    lines.push(
-      outcome.refusalReason === "provider_balance_unavailable"
-        ? `${said} ${t("refund.provider_balance_unavailable")}`
-        : said,
-    );
-  }
-  if (notice !== null) lines.push(notice);
-  const [lead, ...details] = lines;
-  return html`<div
-    class="body-step"
-    data-outcome
-    ?data-completed=${complete}
-    role="status"
-    tabindex="-1"
-  >
-    ${
-      outcome.underWay === null || underWay
-        ? nothing
-        : html`<p class="heading" data-under-way>${t("give_back.under_way")}</p>`
-    }
-    ${
-      complete
-        ? html`${largeSuccessMark} <wt-amount-block>${lead}</wt-amount-block>`
-        : lead === undefined
-          ? nothing
-          : html`<p>${lead}</p>`
-    }
-    ${details.map((line) => html`<p>${line}</p>`)}
-    ${corrected.length > 0 && !filedInvoice ? correctiveReceiptNote(printer) : nothing}
-  </div>`;
+  return [
+    ...corrected.flatMap(({ corrective, cancellation }) =>
+      corrective === undefined
+        ? []
+        : [
+            fill(
+              t(cancellation ? "give_back.cancellation_number" : "give_back.corrective_number"),
+              {
+                number: corrective.invoiceNumber,
+              },
+            ),
+          ],
+    ),
+    ...correctiveLines(
+      corrected.map((part) => part.corrective),
+      filedInvoice
+        ? cancelled
+          ? "give_back.print_later_cancellation_invoice"
+          : "give_back.print_later_invoice"
+        : null,
+    ),
+    ...(filedInvoice ? [] : [correctiveReceiptNote(printer)]),
+  ];
+}
+
+/** How a press ended, for the result layout. */
+function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: boolean): RefundEnding {
+  const { outcome } = step;
+  const title = pressTitle(step);
+  const given = givenBack(step, way);
+  const waiting = title.title === "give_back.result_waiting";
+  const pending = atCard(outcome);
+  const rest = restAmount(outcome);
+  return {
+    ...title,
+    heading: waiting
+      ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
+      : refundedHeading(given),
+    now: positive(completedTotal(outcome)) ? cashToHandOver(given.at(-1)) : [],
+    details: [
+      ...refundedLines(waiting ? given : given.slice(0, -1)),
+      ...(outcome.underWay === null
+        ? []
+        : [html`<p data-under-way>${t("give_back.under_way")}</p>`]),
+      ...(positive(pending)
+        ? [step.unanswered ? t("give_back.pending_unanswered") : pendingText(pending)]
+        : []),
+      ...(outcome.rest === null || restReady(outcome)
+        ? []
+        : [fill(t("give_back.rest"), { amount: money(rest) })]),
+      ...correctionLines(step, fullInvoice),
+    ],
+  };
+}
+
+/** What a press did before the correction it left under way, above that correction's view. */
+function beforeUnderWay(step: Done, way: GiveBackWay | undefined) {
+  const { outcome, before = [], way: wayId } = step;
+  const total = completedTotal(outcome);
+  const pending = atCard(outcome);
+  const { error } = pressRefusal(step);
+  const lines = [
+    ...refundedLines(before),
+    ...(!positive(total)
+      ? []
+      : [
+          wayId === "cash"
+            ? fill(t("give_back.done_cash"), { amount: money(total) })
+            : way?.manual
+              ? fill(t("give_back.done_terminal"), { amount: money(total) })
+              : cardBack(money(total), refundCardDigits(way?.last4)),
+        ]),
+    ...(positive(pending) ? [pendingText(pending)] : []),
+    ...(error ? [error] : []),
+  ];
+  return lines.length === 0
+    ? nothing
+    : html`<div class="body-step" data-outcome role="status" tabindex="-1">
+        ${lines.map((line) => html`<p>${line}</p>`)}
+      </div>`;
 }
 
 /** A press whose answer was lost: sending it again reuses its ids, so nothing goes back twice. */
@@ -480,30 +530,32 @@ export function lostStep(
   step: Extract<Step, { kind: "lost" }>,
   sending: boolean,
   on: { close: () => void; resend: () => void },
-) {
+): { body: TemplateResult; footer: RefundFoot } {
   const said =
     step.said ??
     (step.refusal === null
       ? t("give_back.lost")
       : (recoveryText(step.refusal) ??
         codeMessage(step.refusal.code, currentLocale(), step.refusal.params)));
-  return html`<p data-lost role="status">${said}</p>
-    <wt-form-actions
-      >${recoveryLinkOf(step.refusal)}<wt-button
-        slot="cancel"
-        variant="secondary"
-        data-close
-        @click=${on.close}
-        >${t("action.cancel")}</wt-button
-      ><wt-button
+  return {
+    body: html`<p data-lost role="status">${said}</p>`,
+    footer: {
+      recovery: recoveryLinkOf(step.refusal),
+      main: html`<wt-button
         variant="primary"
         data-send-again
         .loading=${sending}
         .disabled=${sending}
         @click=${on.resend}
         >${t("give_back.send_again")}</wt-button
-      ></wt-form-actions
-    >`;
+      >`,
+      others: [
+        html`<wt-button variant="secondary" data-close @click=${on.close}
+          >${t("action.cancel")}</wt-button
+        >`,
+      ],
+    },
+  };
 }
 
 /** A rest no card refund waits for any more: it goes when staff press for it. */
@@ -517,57 +569,47 @@ export const waitsForCard = (outcome: GiveBackOutcome) =>
   (outcome.rest !== null ||
     outcome.parts.some((part) => part.state === "pending" && part.kind !== "correction"));
 
-/** The outcome, with Check again while a card refund waits for the card company, or followed by
- * the under-way view, which brings its own steps. Once the correction `shown` there has ended, that
- * view says what went back in the outcome's place. */
+/** How the press ended, or the under-way view after what else the press did. That view brings its
+ * own steps and, once its correction has `ended`, how the whole refund did. */
 export function doneStep(
-  step: Extract<Step, { kind: "done" }>,
+  step: Done,
   way: GiveBackWay | undefined,
   sending: boolean,
   on: { close: () => void; findBill: () => void; checkAgain: () => void },
-  underWay?: (earlier: string | null) => TemplateResult,
-  shown?: InvoiceCorrectionView,
+  underWay: ((earlier: EarlierPress) => TemplateResult) | undefined,
+  ended: boolean,
   fullInvoice = false,
   receiptPrinter?: RoleEquipment,
-) {
+): { body: TemplateResult; footer?: RefundFoot } {
   step.printer ??= receiptPrinter;
-  const body = outcomeLines(step, way, underWay !== undefined, fullInvoice);
+  const { outcome } = step;
   if (underWay !== undefined) {
-    const ended = shown !== undefined && shown.state !== "open";
-    return { body: html`${ended ? nothing : body}${underWay(backLine(step, way))}` };
-  }
-  if (fullyRefunded(step.outcome))
+    const others = outcome.parts.filter((part) => part.kind !== "correction");
     return {
-      body,
-      footer: html`<wt-button variant="primary" data-close @click=${on.close}
-          >${t("give_back.back_receipt")}</wt-button
-        ><wt-button variant="secondary" data-find-bill @click=${on.findBill}>
-          ${t("find_bill.title")}
-        </wt-button>`,
+      body: html`${ended ? nothing : beforeUnderWay(step, way)}${underWay({
+        given: givenBack(step, way),
+        short: others.some((part) => part.state !== "completed"),
+        foot: pressRefusal(step),
+      })}`,
     };
-  const waits = waitsForCard(step.outcome);
+  }
+  const body = refundResult(pressEnding(step, way, fullInvoice));
+  const said = pressRefusal(step);
+  if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {
     body,
-    footer: html` <wt-form-actions
-      >${recoveryLinkOf(step.outcome.refusal)}<wt-button
-        slot="cancel"
-        variant=${waits ? "secondary" : "primary"}
-        data-close
-        @click=${on.close}
-        >${t("give_back.done")}</wt-button
-      >${
-        waits
-          ? html`<wt-button
-              variant="primary"
-              data-check-again
-              .loading=${sending}
-              .disabled=${sending}
-              @click=${on.checkAgain}
-              >${t(restReady(step.outcome) ? "give_back.send_rest" : "give_back.check_again")}</wt-button
-            >`
-          : nothing
-      }</wt-form-actions
-    >`,
+    footer: {
+      ...said,
+      main: html`<wt-button
+        variant="primary"
+        data-check-again
+        .loading=${sending}
+        .disabled=${sending}
+        @click=${on.checkAgain}
+        >${t(restReady(outcome) ? "give_back.send_rest" : "give_back.check_again")}</wt-button
+      >`,
+      others: [backToReceipt(on.close, "secondary", { disabled: sending })],
+    },
   };
 }
 
@@ -576,19 +618,17 @@ const balanceReason = (reason: TenderRefundView["refusalReason"]) =>
 
 /** The outcome once Check again asked about the card refund it waits for: still waiting, failed (the
  * rest is dropped), or through. */
-export function afterCheck(
-  step: Extract<Step, { kind: "done" }>,
-  check: RestCheck,
-): Extract<Step, { kind: "done" }> {
-  const { outcome } = step;
+export function afterCheck(asked: Done, check: RestCheck): Done {
+  const { outcome } = asked;
   const { state } = check;
-  if (state === "pending") return { ...step, notice: t("give_back.still_waiting") };
+  const step: Done = { ...asked, notice: null, refused: undefined, unanswered: undefined };
+  if (state === "pending") return { ...step, unanswered: true };
   const parts = outcome.parts.map((part) =>
     part.state === "pending" && part.kind !== "correction"
       ? { ...part, state: state === "failed" ? ("failed" as const) : ("completed" as const) }
       : part,
   );
-  if (state === "completed") return { ...step, notice: null, outcome: { ...outcome, parts } };
+  if (state === "completed") return { ...step, outcome: { ...outcome, parts } };
   return {
     ...step,
     notice: [
@@ -673,14 +713,17 @@ const ownPress = (saved: GiveBackSent | null | undefined, ids: GiveBackSubmissio
 /** A press whose answer is not known: `saved`, the press this device holds, else the one sent
  * with `ids`. */
 export const lostAfter = (
-  sending: Pick<Sending, "way" | "needs">,
+  sending: Pick<Sending, "way" | "needs" | "before">,
   saved: GiveBackSent | null | undefined,
   ids: GiveBackSubmissionIds | null = null,
 ): Extract<Step, { kind: "lost" }> => {
   const own = ownPress(saved, ids);
-  return own === null
-    ? { kind: "lost", way: sending.way, needs: sending.needs, refusal: null, ids }
-    : lostFor(own);
+  return {
+    ...(own === null
+      ? { kind: "lost", way: sending.way, needs: sending.needs, refusal: null, ids }
+      : lostFor(own)),
+    before: sending.before,
+  };
 };
 
 /** A Send again refused where neither the form nor the choice is drawn to say so. While the press
@@ -699,7 +742,8 @@ export function resendRefused(
   return {
     kind: "done",
     way: step.way,
-    notice: changed || code === "sif.allocation_invalid" ? t("give_back.nothing_given") : null,
+    before: step.before,
+    notice: null,
     outcome: {
       parts: [],
       refusal: changed ? null : { code, params: { ...refusal } },

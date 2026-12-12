@@ -2,8 +2,6 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, negateDecimal, sumDecimals } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import { largeSuccessMark } from "@waitron/ui/src/success-mark.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -15,7 +13,6 @@ import {
   APPROVER_OR_RIGHT_REFUSALS,
   NEEDS_APPROVER,
   askedAgainText,
-  correctionResult,
   correctiveReceiptNote,
   holdingReload,
   readApprovers,
@@ -26,6 +23,16 @@ import {
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
+import {
+  correctionEnding,
+  endedFoot,
+  positive,
+  refundResult,
+  sumOf,
+  type EarlierPress,
+  type RefundEnding,
+  type RefundFoot,
+} from "./give-back-result.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -58,11 +65,14 @@ export type GiveBackUnderWayApi = Pick<
 
 type Override = { personId: string; pin: string };
 type Step = () => Promise<void>;
-/** The detail of `give-back-busy`, which always carries `correction`; the window has none before it. */
+/** The detail of `give-back-busy`, which always carries `correction` and `foot`; the window has
+ * neither before it. `title` is set once the correction has ended. */
 export interface UnderWayNow {
   busy: boolean;
   held: boolean;
   correction?: InvoiceCorrectionView;
+  title?: StringKey;
+  foot?: RefundFoot;
 }
 interface Retry {
   step: Step;
@@ -88,7 +98,6 @@ const REREAD_AFTER = new Set([
   "invoice_correction.nothing_back",
   ...FILING_REFUSALS,
 ]);
-const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 const least = (a: string, b: string) => (compareDecimal(decimal(a), decimal(b)) < 0 ? a : b);
 
 /**
@@ -126,7 +135,8 @@ function cashNow(tenders: readonly RefundableTender[]): {
 /** A give-back still under way (D12): what is back, what is left, and the steps that finish it.
  * Closing the window it sits in ends nothing. `give-back-busy` says when a step starts and ends,
  * so the window is not closed before a step's answer is shown; as `held`, whether a step is out or
- * staff have its answer to read; and the `correction` shown, each time it changes. */
+ * staff have its answer to read; the `correction` shown, and the buttons the window pins in its
+ * foot for it, each time they change. */
 @customElement("till-give-back-under-way")
 export class TillGiveBackUnderWay extends LitElement {
   static override styles = [baseStyles, giveBackStyles];
@@ -135,8 +145,8 @@ export class TillGiveBackUnderWay extends LitElement {
   @property({ type: Boolean }) fullInvoice = false;
   @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) correction!: InvoiceCorrectionView;
-  /** What the press that left this correction under way gave back besides, said once it ends. */
-  @property({ attribute: false }) earlier: string | null = null;
+  /** What the press that left this correction under way did besides, said once it ends. */
+  @property({ attribute: false }) earlier: EarlierPress | null = null;
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
@@ -144,6 +154,7 @@ export class TillGiveBackUnderWay extends LitElement {
    * PIN, so this only words the steps. */
   @property({ attribute: false }) permissions: readonly string[] = [];
   @property({ attribute: false }) close!: () => void;
+  @property({ attribute: false }) findBill!: () => void;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
   /** The correction as last read or changed here. The window sets `correction` again each time it
    * draws, so only a different one replaces this. */
@@ -154,6 +165,10 @@ export class TillGiveBackUnderWay extends LitElement {
   /** The refusal `message` says, when it points to a recovery page. */
   @state() private refused: { code: string } | null = null;
   @state() private cashGiven: string | null = null;
+  /** What this window's cash presses gave back together. */
+  #cashTotal = "0.00";
+  /** A card gave money back after the last cash, so no cash is left to hand over. */
+  #cashHandedOver = false;
   @state() private approvers: StaffMember[] | null = null;
   @state() private pinError: ApproverRefusal | null = null;
   @state() private terminal: Terminal | null = null;
@@ -175,6 +190,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #filedHere: string | null = null;
   #printerAtFiling?: RoleEquipment;
   #focused = false;
+  #resultFocused = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -202,15 +218,29 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   override updated(changed: PropertyValues): void {
     const held = this.#held();
-    if (changed.has("busy") || changed.has("current") || held !== this.#lastHeld) {
+    if (
+      ["busy", "current", "message", "refused", "terminal"].some((key) => changed.has(key)) ||
+      held !== this.#lastHeld
+    ) {
       this.#lastHeld = held;
+      const ended = this.current.state !== "open";
       this.dispatchEvent(
         new CustomEvent<UnderWayNow>("give-back-busy", {
-          detail: { busy: this.busy, held, correction: this.current },
+          detail: {
+            busy: this.busy,
+            held,
+            correction: this.current,
+            ...(ended && { title: this.#ending(this.current).title }),
+            foot: this.#foot(),
+          },
           bubbles: true,
           composed: true,
         }),
       );
+    }
+    if (this.current.state !== "open" && !this.#resultFocused) {
+      this.#resultFocused = true;
+      this.shadowRoot!.querySelector<HTMLElement>("[data-outcome]")!.focus();
     }
     if (this.#focused) return;
     const first = this.shadowRoot!.querySelector<LitElement>("[data-choice]");
@@ -419,6 +449,8 @@ export class TillGiveBackUnderWay extends LitElement {
         this.#override,
       );
       this.cashGiven = amount;
+      this.#cashTotal = sumOf([this.#cashTotal, amount]);
+      this.#cashHandedOver = false;
       this.#answered(given.correction);
       if (given.correction.state === "open") await this.#readTenders();
     };
@@ -487,6 +519,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.lostCard = this.#lostCard();
     this.terminal = null;
     this.cardAnswered = true;
+    if (result.state === "completed") this.#cashHandedOver = true;
     if (result.state !== "pending") {
       this.#outcomes.set(result.id, result);
       this.#asked = true;
@@ -674,46 +707,51 @@ export class TillGiveBackUnderWay extends LitElement {
         ? this.#choice(
             "cancel",
             t("give_back.uw_cancel"),
-            t(this.earlier === null ? "give_back.uw_cancel_hint" : "give_back.uw_cancel_rest_hint"),
+            t(
+              this.#nothingEarlier() ? "give_back.uw_cancel_hint" : "give_back.uw_cancel_rest_hint",
+            ),
             end(null),
           )
         : nothing
     }`;
   }
-  #ended(correction: InvoiceCorrectionView) {
-    const said =
-      correction.state === "discarded"
-        ? t(this.earlier === null ? "give_back.uw_cancelled" : "give_back.uw_rest_cancelled")
-        : t(
-            correction.state === "closed" ? "give_back.uw_closed" : "give_back.uw_finished",
-          ).replace("{amount}", () => this.#money(correction.moneyBack));
-    const cash =
-      this.cashGiven === null
-        ? ""
-        : ` ${t("give_back.uw_cash_given").replace("{amount}", () => this.#money(this.cashGiven!))}`;
-    const corrective =
-      correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective);
+  #nothingEarlier(): boolean {
+    return (this.earlier?.given.length ?? 0) === 0;
+  }
+  #ending(correction: InvoiceCorrectionView): RefundEnding {
     const receiptsOwn =
       this.#filedHere === correction.id && correction.corrective === undefined && !this.fullInvoice;
     if (receiptsOwn) this.#printerAtFiling ??= this.receiptPrinter;
-    const filed = correction.state === "filed";
-    return html`<div class="body-step" data-outcome ?data-completed=${filed} role="status">
-        ${correctionResult(correction) === "give_back.refunded" ? largeSuccessMark : nothing}
-        ${this.earlier === null ? nothing : html`<p>${this.earlier}</p>`}
-        <p>${said}${cash}</p>
-        ${corrective.map((line) => html`<p>${line}</p>`)}
-        ${receiptsOwn ? correctiveReceiptNote(this.#printerAtFiling) : nothing}
-      </div>
-      <wt-form-actions
-        ><wt-button
-          variant="primary"
-          data-done
-          .loading=${this.busy}
-          .disabled=${this.busy}
-          @click=${() => this.close()}
-          >${t("give_back.done")}</wt-button
-        ></wt-form-actions
-      >`;
+    return correctionEnding(
+      correction,
+      this.earlier,
+      { all: this.#cashTotal, last: this.#cashHandedOver ? null : this.cashGiven },
+      [
+        ...(correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective)),
+        ...(receiptsOwn ? [correctiveReceiptNote(this.#printerAtFiling)] : []),
+      ],
+    );
+  }
+  /** The buttons the window pins in its foot for what this view shows. */
+  #foot(): RefundFoot {
+    if (this.terminal !== null) return this.#terminalStep(this.terminal).footer;
+    if (this.current.state !== "open")
+      return endedFoot(
+        { close: () => this.close(), findBill: () => this.findBill() },
+        this.earlier?.short ? this.earlier.foot : {},
+        this.busy,
+      );
+    return {
+      error: this.message,
+      recovery: this.message === "" ? nothing : recoveryLinkOf(this.refused),
+      main: html`<wt-button
+        variant="secondary"
+        data-close
+        .disabled=${this.busy}
+        @click=${() => this.close()}
+        >${t("give_back.uw_close")}</wt-button
+      >`,
+    };
   }
   /** The outcomes had here of refunds `correction`, read before them, shows waiting. */
   #outcomesSince(correction: InvoiceCorrectionView): TenderRefundView[] {
@@ -787,38 +825,31 @@ export class TillGiveBackUnderWay extends LitElement {
             ? this.#cards().map((row) => this.#cardChoice(row, left))
             : nothing
       }
-      ${this.#endChoices(correction)}
-      <wt-form-actions .error=${this.message}
-        >${this.message === "" ? nothing : recoveryLinkOf(this.refused)}<wt-button
-          slot="cancel"
-          variant="secondary"
-          data-close
-          .disabled=${this.busy}
-          @click=${() => this.close()}
-          >${t("give_back.uw_close")}</wt-button
-        ></wt-form-actions
-      >`;
+      ${this.#endChoices(correction)}`;
   }
   #terminalNeeds(): GiveBackRight[] {
     return this.permissions.includes("sale.refund") ? [] : ["sale.refund"];
   }
-  #body() {
-    const step = this.terminal;
-    if (step !== null)
-      return terminalStep(
-        { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
-        { ...step, sending: this.busy, needs: this.#terminalNeeds() },
-        {
-          confirm: (confirmed) => {
-            this.terminal = { ...step, confirmed };
-          },
-          back: () => {
-            this.terminal = null;
-          },
-          record: () => void this.#record(step),
+  #terminalStep(step: Terminal) {
+    return terminalStep(
+      { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
+      { ...step, sending: this.busy, needs: this.#terminalNeeds() },
+      {
+        confirm: (confirmed) => {
+          this.terminal = { ...step, confirmed };
         },
-      );
-    return this.current.state === "open" ? this.#open(this.current) : this.#ended(this.current);
+        back: () => {
+          this.terminal = null;
+        },
+        record: () => void this.#record(step),
+      },
+    );
+  }
+  #body() {
+    if (this.terminal !== null) return this.#terminalStep(this.terminal).body;
+    return this.current.state === "open"
+      ? this.#open(this.current)
+      : refundResult(this.#ending(this.current));
   }
   override render() {
     return html`<div class="body-step" data-under-way>${this.#body()}</div>

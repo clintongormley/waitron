@@ -1,0 +1,265 @@
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import {
+  compareDecimal,
+  decimal,
+  formatMoney,
+  subtractDecimal,
+  sumDecimals,
+} from "@waitron/shared";
+import "@waitron/ui/src/components/wt-amount-block.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
+import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { mainLast } from "./sideways-foot.js";
+
+export const money = (value: string) => formatMoney(value, currentLocale());
+export const sumOf = (amounts: readonly string[]) =>
+  sumDecimals(amounts.map((amount) => decimal(amount)));
+export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
+
+/** Money one step gave back, and how; `way` is null when the box's answer does not say. */
+export interface GivenBack {
+  amount: string;
+  way: "cash" | "terminal" | "card" | null;
+  /** The card's last digits as `refundCardDigits` words them, "" when not known. */
+  card?: string;
+}
+
+/** The buttons a step pins in the window's foot, and the red line above them. */
+export interface RefundFoot {
+  error?: string;
+  recovery?: TemplateResult | symbol;
+  main: TemplateResult;
+  others?: TemplateResult[];
+}
+
+/** How a refund ended: the window's title and mark, and what the result says. */
+export interface RefundEnding extends ResultTitle {
+  heading: string;
+  /** Detail lines in the normal text colour, then the muted ones. */
+  now: string[];
+  details: (string | TemplateResult | symbol)[];
+}
+
+interface ResultTitle {
+  title: StringKey;
+  /** Whether the success mark is drawn: all the money went back and the refund is recorded. */
+  mark: boolean;
+}
+
+/** The one rule for an ending's title and its mark. */
+export function resultTitle(ending: {
+  /** Some money went back. */
+  back: boolean;
+  /** Some money waits for the card company, or for staff to send it. */
+  waiting?: boolean;
+  /** Some money did not go back. */
+  left: boolean;
+  unrecorded?: boolean;
+  cancelled?: boolean;
+}): ResultTitle {
+  const { back, waiting, left, unrecorded, cancelled } = ending;
+  if (waiting) return { title: "give_back.result_waiting", mark: false };
+  if (!back)
+    return {
+      title: cancelled ? "give_back.result_cancelled" : "give_back.result_failed",
+      mark: false,
+    };
+  if (left) return { title: "give_back.result_partial", mark: false };
+  return { title: "give_back.refunded", mark: !unrecorded };
+}
+
+const WAYS = {
+  cash: "give_back.refunded_cash",
+  terminal: "give_back.refunded_terminal",
+  card: "give_back.refunded_card_any",
+} as const satisfies Record<string, StringKey>;
+
+const refundedText = ({ amount, way, card }: GivenBack): string =>
+  way === "card" && card
+    ? fill(t("give_back.refunded_card"), { amount: money(amount), card })
+    : fill(t(way === null ? "give_back.refunded_any" : WAYS[way]), { amount: money(amount) });
+
+const sameWay = (a: GivenBack, b: GivenBack) =>
+  a.way === b.way && (a.card ?? "") === (b.card ?? "");
+
+/** One line for each way money went back. */
+export function refundedLines(parts: readonly GivenBack[]): string[] {
+  const ways: GivenBack[] = [];
+  for (const part of parts) {
+    const same = ways.find((way) => sameWay(way, part));
+    if (same) same.amount = sumOf([same.amount, part.amount]);
+    else ways.push({ ...part });
+  }
+  return ways.map(refundedText);
+}
+
+/** The total of every step, naming how it went back when all went the same way. */
+export function refundedHeading(parts: readonly GivenBack[]): string {
+  if (parts.length === 0) return t("give_back.nothing_refunded");
+  const amount = sumOf(parts.map((part) => part.amount));
+  const [first] = parts;
+  return refundedText(
+    parts.every((part) => sameWay(part, first!)) ? { ...first!, amount } : { amount, way: null },
+  );
+}
+
+/** Tells staff to hand over `last`'s money when it is cash: an earlier step's was handed over then. */
+export const cashToHandOver = (last: GivenBack | undefined): string[] =>
+  last?.way === "cash" ? [fill(t("give_back.uw_cash_given"), { amount: money(last.amount) })] : [];
+
+/** What the press that left a correction under way did besides it. */
+export interface EarlierPress {
+  given: GivenBack[];
+  /** Some of it did not go back, with why on the red line. */
+  short: boolean;
+  foot: Pick<RefundFoot, "error" | "recovery">;
+}
+
+/** How a correction under way ended. `cash` is what this window's cash presses gave of it: all of
+ * them together, and the last when no other payment gave money back after it. */
+export function correctionEnding(
+  correction: InvoiceCorrectionView,
+  earlier: EarlierPress | null,
+  cash: { all: string; last: string | null },
+  details: RefundEnding["details"],
+): RefundEnding {
+  const { moneyBack, left, state } = correction;
+  const cancelled = state === "discarded";
+  const here: GivenBack[] = [];
+  if (!cancelled) {
+    const way = compareDecimal(decimal(cash.all), decimal(moneyBack)) === 0 ? "cash" : null;
+    if (cash.last === null) here.push({ amount: moneyBack, way });
+    else {
+      const rest = subtractDecimal(decimal(moneyBack), decimal(cash.last));
+      if (positive(rest)) here.push({ amount: rest, way });
+      here.push({ amount: cash.last, way: "cash" });
+    }
+  }
+  const given = [...(earlier?.given ?? []), ...here];
+  const unrecorded = state === "closed";
+  return {
+    ...resultTitle({
+      back: given.length > 0,
+      left: cancelled || positive(left) || earlier?.short === true,
+      unrecorded,
+      cancelled,
+    }),
+    heading: refundedHeading(given),
+    now: [
+      ...(cancelled || cash.last === null ? [] : cashToHandOver(here.at(-1))),
+      ...(unrecorded ? [t("give_back.not_recorded")] : []),
+    ],
+    details: [
+      ...refundedLines(given.slice(0, -1)),
+      ...(cancelled && given.length > 0 ? [t("give_back.uw_rest_cancelled")] : []),
+      ...details,
+    ],
+  };
+}
+
+/** The result every way a refund ends draws in the window's body. */
+export const refundResult = ({ mark, heading, now, details }: RefundEnding) =>
+  html`<div class="refund-result" data-outcome ?data-completed=${mark} role="status" tabindex="-1">
+    ${mark ? largeSuccessMark : nothing}
+    <wt-amount-block
+      >${heading}
+      <div slot="breakdown">
+        ${now.map((line) => html`<p class="now">${line}</p>`)}
+        ${details.map((line) => (typeof line === "string" ? html`<p>${line}</p>` : line))}
+      </div>
+    </wt-amount-block>
+  </div>`;
+
+export const backToReceipt = (
+  close: () => void,
+  variant: "primary" | "secondary",
+  { loading = false, disabled = false } = {},
+) =>
+  html`<wt-button
+    variant=${variant}
+    data-close
+    .loading=${loading}
+    .disabled=${disabled}
+    @click=${close}
+    >${t("give_back.back_receipt")}</wt-button
+  >`;
+
+/** The foot of an ending with nothing left to do. */
+export const endedFoot = (
+  on: { close: () => void; findBill: () => void },
+  said: Pick<RefundFoot, "error" | "recovery"> = {},
+  busy = false,
+): RefundFoot => ({
+  ...said,
+  main: backToReceipt(on.close, "primary", { loading: busy, disabled: busy }),
+  others: [
+    html`<wt-button variant="secondary" data-find-bill .disabled=${busy} @click=${on.findBill}
+      >${t("find_bill.title")}</wt-button
+    >`,
+  ],
+});
+
+/** What goes in the window's `wt-foot-button-bar`. */
+export const refundFoot = (
+  { error = "", recovery = nothing, main, others = [] }: RefundFoot,
+  sideways: boolean,
+) =>
+  html`${
+    error === "" && recovery === nothing
+      ? nothing
+      : html`<wt-form-actions slot="message" .error=${error}>${recovery}</wt-form-actions>`
+  }${mainLast(sideways, main, ...others)}`;
+
+export const refundResultStyles = css`
+  ${largeSuccessMarkStyles}
+
+  .refund-result {
+    padding-block-start: var(--wt-space-4);
+    text-align: center;
+  }
+
+  .refund-result:focus {
+    outline: none;
+  }
+
+  .refund-result .large-success-mark {
+    margin-inline: auto;
+  }
+
+  .refund-result > wt-amount-block:first-child {
+    padding-block-start: 0;
+  }
+
+  .refund-result > wt-amount-block::part(amount) {
+    font-size: calc((var(--wt-font-size-payment-amount) + var(--wt-font-size-lg)) / 2);
+    text-wrap: balance;
+  }
+
+  .refund-result [slot="breakdown"] {
+    display: grid;
+    gap: var(--wt-space-3);
+    padding-block-start: var(--wt-space-3);
+    text-wrap: balance;
+  }
+
+  .refund-result .now {
+    color: var(--wt-color-text);
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .refund-result {
+      margin-block-start: calc(-1 * var(--wt-space-2));
+      padding-block-start: 0;
+    }
+
+    .refund-result .large-success-mark {
+      inline-size: var(--wt-tap-min);
+      block-size: var(--wt-tap-min);
+    }
+  }
+`;

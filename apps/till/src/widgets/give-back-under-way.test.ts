@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
+import { render } from "lit";
 import { deferred } from "../../test/clock-app.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { formatMoney } from "@waitron/shared";
@@ -23,6 +24,7 @@ import type { RoleEquipment } from "../api/device-session-api.js";
 import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 import "./give-back-under-way.js";
 import type { TillGiveBackUnderWay, UnderWayNow } from "./give-back-under-way.js";
+import { refundFoot } from "./give-back-result.js";
 
 const OPEN: InvoiceCorrectionView = {
   id: "correction-1",
@@ -111,8 +113,25 @@ function fakeApi() {
 }
 type Api = ReturnType<typeof fakeApi>;
 
-beforeEach(() => setLocale("en"));
+/** The foot of the window each view sits in, drawn from what the view last told that window. */
+const feet = new WeakMap<EventTarget, HTMLElement>();
+const drawFoot = (event: Event) => {
+  const view = event.target!;
+  const foot = feet.get(view) ?? document.createElement("div");
+  feet.set(view, foot);
+  document.body.append(foot);
+  render(refundFoot((event as CustomEvent<UnderWayNow>).detail.foot!, false), foot);
+};
+const foot = (el: TillGiveBackUnderWay) => feet.get(el)!;
+
+beforeEach(() => {
+  setLocale("en");
+  document.addEventListener("give-back-busy", drawFoot);
+});
 afterEach(() => {
+  document.removeEventListener("give-back-busy", drawFoot);
+  for (const button of document.querySelectorAll("body > div > [data-close]"))
+    button.parentElement!.remove();
   cleanupWidgets();
   setLocale("en");
   localStorage.clear();
@@ -159,7 +178,7 @@ const busyAndHeld = (event: Event) => {
   return { busy, held };
 };
 const root = (el: TillGiveBackUnderWay) => el.shadowRoot!;
-const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+const text = (node: Node | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const press = (el: TillGiveBackUnderWay, name: string) =>
   root(el).querySelector<HTMLElement>(`[data-choice=${name}]`)!.click();
 const shown = (el: TillGiveBackUnderWay, name: string) =>
@@ -169,7 +188,7 @@ const hint = (el: TillGiveBackUnderWay, name: string) =>
 /** No step is being sent: the view's buttons are enabled again. */
 const idle = (el: TillGiveBackUnderWay) =>
   !root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-choice=check]")!.disabled;
-const bottom = (el: TillGiveBackUnderWay) => root(el).querySelector("wt-form-actions")!.error;
+const bottom = (el: TillGiveBackUnderWay) => foot(el).querySelector("wt-form-actions")?.error ?? "";
 const outcome = (el: TillGiveBackUnderWay) => text(root(el).querySelector("[data-outcome]"));
 const pinDialog = async (el: TillGiveBackUnderWay) => {
   await vi.waitFor(() =>
@@ -299,7 +318,7 @@ describe("ending it", () => {
 
     press(el, "stop");
     await vi.waitFor(() =>
-      expect(outcome(el)).toBe(t("give_back.uw_finished").replace("{amount}", "€2.00")),
+      expect(outcome(el)).toBe(t("give_back.refunded_any").replace("{amount}", "€2.00")),
     );
     expect(api.fileInvoiceCorrection).toHaveBeenCalledExactlyOnceWith("correction-1", {
       expectedSplit: SPLIT,
@@ -323,8 +342,8 @@ describe("ending it", () => {
 
     press(el, "finish");
     await vi.waitFor(() => expect(api.fileInvoiceCorrection).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(root(el).querySelector("[data-done]")).not.toBeNull());
-    root(el).querySelector<HTMLElement>("[data-done]")!.click();
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-find-bill]")).not.toBeNull());
+    foot(el).querySelector<HTMLElement>("[data-close]")!.click();
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -362,7 +381,9 @@ describe("ending it", () => {
     expect(hint(el, "finish")).toBe(t("give_back.uw_stop_hint").replace("{amount}", "€2.00"));
     press(el, "finish");
     await vi.waitFor(() =>
-      expect(outcome(el)).toBe(t("give_back.uw_closed").replace("{amount}", "€2.00")),
+      expect(outcome(el)).toBe(
+        `${t("give_back.refunded_any").replace("{amount}", "€2.00")} ${t("give_back.not_recorded")}`,
+      ),
     );
     expect(api.closeInvoiceCorrection).toHaveBeenCalledExactlyOnceWith("correction-1", {});
     expect(api.fileInvoiceCorrection).not.toHaveBeenCalled();
@@ -379,7 +400,7 @@ describe("ending it", () => {
     const { el } = await mount(OPEN, api);
     press(el, "cash");
     await vi.waitFor(() => expect(bottom(el)).toBe(t("recovery.issuance_stopped")));
-    const link = root(el).querySelector("wt-form-actions [data-recovery]")!;
+    const link = foot(el).querySelector("wt-form-actions [data-recovery]")!;
     expect(link.getAttribute("href")).toBe("/recovery/fiscal-conflict");
 
     press(el, "check");
@@ -486,7 +507,7 @@ describe("ending it", () => {
     expect(hint(el, "cancel")).toBe(t("give_back.uw_cancel_hint"));
 
     press(el, "cancel");
-    await vi.waitFor(() => expect(outcome(el)).toBe(t("give_back.uw_cancelled")));
+    await vi.waitFor(() => expect(outcome(el)).toBe(t("give_back.nothing_refunded")));
     expect(api.closeInvoiceCorrection).toHaveBeenCalledExactlyOnceWith("correction-1", {});
 
     const waiting = await mount({ ...OPEN, pending: "1.00", left: "5.05" });
@@ -965,17 +986,18 @@ describe("a card", () => {
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
-    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-record]")!.click();
     await el.updateComplete;
     expect(root(el).querySelector("[data-terminal-error]")).not.toBeNull();
-    expect(root(el).querySelector("[data-record]")!.closest("wt-form-actions")!.error).toBe("");
+    expect(foot(el).querySelector("[data-record]")).not.toBeNull();
+    expect(bottom(el)).toBe("");
     expect(api.listApprovers).not.toHaveBeenCalled();
 
     root(el)
       .querySelector("wt-switch[name=terminal-done]")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
     await el.updateComplete;
-    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-record]")!.click();
     const pin = await pinDialog(el);
     expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
       signal: expect.any(AbortSignal),
@@ -1028,7 +1050,7 @@ describe("a card", () => {
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
-    root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
     await el.updateComplete;
     expect(shown(el, "card")).toBe(true);
     expect(api.refundTransaction).not.toHaveBeenCalled();
@@ -1296,7 +1318,7 @@ async function recordOnTerminal(el: TillGiveBackUnderWay) {
     .querySelector("wt-switch[name=terminal-done]")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
   await el.updateComplete;
-  root(el).querySelector<HTMLElement>("[data-record]")!.click();
+  foot(el).querySelector<HTMLElement>("[data-record]")!.click();
 }
 const JOURNAL_KEY = `waitron.tender-refund:${JSON.stringify(["device-1", "staff-1"])}:${JSON.stringify("sale-1")}`;
 
@@ -2363,7 +2385,7 @@ describe("what holds back the full-disk screen", () => {
 
 it("closing ends nothing by itself", async () => {
   const { el, api, close } = await mount();
-  root(el).querySelector<HTMLElement>("[data-close]")!.click();
+  foot(el).querySelector<HTMLElement>("[data-close]")!.click();
   expect(close).toHaveBeenCalledOnce();
   expect(api.closeInvoiceCorrection).not.toHaveBeenCalled();
   expect(api.fileInvoiceCorrection).not.toHaveBeenCalled();
@@ -2388,7 +2410,12 @@ it("words its steps in Spanish from the Spanish strings", async () => {
 describe("the end screen says how the corrective full invoice went", () => {
   const ALL_BACK = { ...OPEN, moneyBack: "6.05", left: "0.00" };
   const lines = (el: TillGiveBackUnderWay) =>
-    [...root(el).querySelectorAll("[data-outcome] p")].map((node) => text(node));
+    [
+      [...root(el).querySelector("wt-amount-block")!.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+      )!,
+      ...root(el).querySelectorAll("[data-outcome] p"),
+    ].map((node) => text(node));
   /** Finish on a correction whose money is all back, the box answering `corrective`. */
   async function finished(corrective?: SentCorrective) {
     const api = fakeApi();
@@ -2419,7 +2446,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     return el;
   }
-  const finishedWords = () => t("give_back.uw_finished").replace("{amount}", "€6.05");
+  const finishedWords = () => t("give_back.refunded_any").replace("{amount}", "€6.05");
 
   it("after Finish, says it is printing, for whom and its own amount", async () => {
     const el = await finished(sentCorrective({ medium: "a4", printerName: "Office" }));
@@ -2662,7 +2689,7 @@ describe("the end screen says when this device cannot print a receipt correction
     await el.updateComplete;
     return el;
   }
-  const finishedWords = () => t("give_back.uw_finished").replace("{amount}", "€6.05");
+  const finishedWords = () => t("give_back.refunded_any").replace("{amount}", "€6.05");
 
   it("says no receipt printer is assigned to this device", async () => {
     const el = await finished(UNASSIGNED);
@@ -2683,7 +2710,7 @@ describe("the end screen says when this device cannot print a receipt correction
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     const cash = t("give_back.uw_cash_given").replace("{amount}", "€6.05");
     expect(outcome(el)).toBe(
-      `${finishedWords()} ${cash} No receipt printer is assigned to this device.`,
+      `${t("give_back.refunded_cash").replace("{amount}", "€6.05")} ${cash} No receipt printer is assigned to this device.`,
     );
   });
 
@@ -2735,7 +2762,7 @@ describe("the end screen says when this device cannot print a receipt correction
       receiptPrinter: UNASSIGNED,
     });
     press(cancelled.el, "cancel");
-    await vi.waitFor(() => expect(outcome(cancelled.el)).toBe(t("give_back.uw_cancelled")));
+    await vi.waitFor(() => expect(outcome(cancelled.el)).toBe(t("give_back.nothing_refunded")));
     cleanupWidgets();
     localStorage.clear();
     const api = fakeApi();
@@ -2751,7 +2778,9 @@ describe("the end screen says when this device cannot print a receipt correction
     });
     press(closes.el, "finish");
     await vi.waitFor(() =>
-      expect(outcome(closes.el)).toBe(t("give_back.uw_closed").replace("{amount}", "€2.00")),
+      expect(outcome(closes.el)).toBe(
+        `${t("give_back.refunded_any").replace("{amount}", "€2.00")} ${t("give_back.not_recorded")}`,
+      ),
     );
   });
 
@@ -2852,7 +2881,7 @@ describe("a deposit's card the ticket took off", () => {
       .querySelector("wt-switch[name=terminal-done]")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
     await el.updateComplete;
-    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-record]")!.click();
     signIn(await pinDialog(el));
     await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledTimes(2));
     expect(api.refundTransaction.mock.calls[1]).toEqual([

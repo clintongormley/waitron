@@ -26433,7 +26433,7 @@ describe("A737 post-invoice refund integration", () => {
       await inner().updateComplete;
 
       expect(inner().shadowRoot!.querySelector("[data-outcome]")?.textContent ?? "").toContain(
-        t("give_back.uw_finished").replace("{amount}", formatMoney("6.00", currentLocale())),
+        t("give_back.refunded_any").replace("{amount}", formatMoney("6.00", currentLocale())),
       );
       expect(finish()).toBeNull();
     });

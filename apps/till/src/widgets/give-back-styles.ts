@@ -1,10 +1,11 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import { cashPayoutStyles } from "./refund-payout.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { helpAnchorStyles } from "./help-badge.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { refundResultStyles } from "./give-back-result.js";
 
 export { typedAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -61,21 +62,7 @@ export const giveBackStyles = css`
     gap: var(--wt-space-1);
   }
 
-  [data-outcome][data-completed] {
-    text-align: center;
-  }
-
-  ${largeSuccessMarkStyles}
-  .large-success-mark {
-    inline-size: calc(var(--wt-tap-min) + var(--wt-space-5));
-    block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
-    margin-inline: auto;
-  }
-
-  .large-success-mark wt-icon {
-    inline-size: var(--wt-space-5);
-    block-size: var(--wt-space-5);
-  }
+  ${refundResultStyles}
 `;
 
 export const giveBackDialogStyles = css`
@@ -159,16 +146,6 @@ export const giveBackDialogStyles = css`
     outline: none;
   }
 
-  [data-outcome][data-completed] > p {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
-    text-wrap: balance;
-  }
-
-  wt-amount-block::part(amount) {
-    font-size: calc((var(--wt-font-size-payment-amount) + var(--wt-font-size-lg)) / 2);
-  }
-
   .lines > wt-dish-pick-row::part(portion) {
     box-sizing: content-box;
     min-block-size: var(--wt-tap-min);
@@ -193,6 +170,16 @@ export const giveBackDialogStyles = css`
 
     wt-dish-pick-row::part(portion) {
       padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+    }
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    wt-foot-button-bar[layout="row"] {
+      --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    }
+
+    wt-foot-button-bar[layout="row"] wt-button {
+      flex: 1 1 0;
     }
   }
 
