@@ -1913,8 +1913,23 @@ it("browser Back over Choose zones on the floor asks, keeps its step on Keep, an
     dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="room"]')!
       .checked,
   ).toBe(true);
+  const startingAtClose: boolean[] = [];
+  dialog.addEventListener(
+    "close-device-zones",
+    () =>
+      startingAtClose.push(
+        ...["bar", "room"].map(
+          (zone) =>
+            dialog.shadowRoot!.querySelector<HTMLInputElement>(
+              `input[name="starting-zone"][value="${zone}"]`,
+            )!.checked,
+        ),
+      ),
+    { once: true },
+  );
   history.back();
   await chooseUnsaved(el, "discard");
+  await vi.waitFor(() => expect(startingAtClose).toEqual([true, false]));
   await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor"));
   await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
   expect(navigationGuardFor(window)!.position.index).toBe(floorIndex);
