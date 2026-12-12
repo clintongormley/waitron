@@ -1799,6 +1799,10 @@ speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Draw options
 before the note, other-station references, Contains and the warning. Align these with the name
 and indent the extras beneath them.
 
+Use `kitchenDishName` to align the quantities and names within each card. Ordinary dish rows let a
+word break if it cannot fit beside the quantity column. Below 300 px of card width, the quantity
+runs into the name with no line break at the space between them.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`

@@ -103,6 +103,7 @@ export const kitchenBoardStyles = css`
 
   .item,
   .line {
+    grid-template-columns: max-content minmax(0, 1fr);
     padding: var(--wt-space-2) var(--card-inset);
     border: 0;
     background: transparent;
@@ -161,7 +162,10 @@ export const kitchenBoardStyles = css`
 
   @container kitchen-ticket (inline-size < 300px) {
     .item,
-    .line,
+    .line {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .line-copy {
       grid-template-columns: minmax(min-content, 1fr);
     }
@@ -178,6 +182,10 @@ export const kitchenBoardStyles = css`
     .row-qty {
       max-inline-size: none;
       padding-inline-end: 0;
+    }
+
+    .dish-gap {
+      white-space: pre;
     }
 
     .row-sizer {
@@ -503,7 +511,9 @@ export function kitchenDishName(
   prefix: string,
 ): TemplateResult {
   return html`<span class="${prefix}-name"
-    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"> ${dish.name}</span></span
+    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"
+      ><span class="dish-gap"> </span>${dish.name}</span
+    ></span
   >`;
 }
 

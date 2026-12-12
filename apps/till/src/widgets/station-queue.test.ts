@@ -5162,6 +5162,50 @@ describe("A803 portion grouping: the station queue", () => {
     ]);
   });
 
+  it.each(["preparing", "ready"] as const)(
+    "keeps the name column aligned for a %s HAMBURGUESAS row on a weighed tablet card",
+    async (state) => {
+      await pageAt(1024, 844);
+      const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [
+          order([
+            portion("weighed", {
+              name: "Fish",
+              quantity: "0.375",
+              unitName: { "en-GB": "kilograms" },
+              unitPrecision: 3,
+              soldInEach: false,
+              state: "preparing",
+            }),
+            portion("long", { name: "HAMBURGUESAS", state }),
+          ]),
+        ],
+        stationId: "st-1",
+        columns: {
+          order: [...STATION_COLUMNS.order],
+          hidden: [...STATION_COLUMNS.hidden, "overview"],
+          collapsed: [],
+        },
+      });
+      host.style.paddingInline = "var(--wt-space-4)";
+      el.requestUpdate();
+      await el.updateComplete;
+      const row = el.shadowRoot!.querySelector('[data-item="long"]')!;
+      const name = row.querySelector(".dish-name")!;
+      const rects = textRects(name);
+      expect(rects[0]!.left).toBe(
+        textRects(el.shadowRoot!.querySelector('[data-item="weighed"] .dish-name')!)[0]!.left,
+      );
+      if (state === "ready") {
+        const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+        expect(undo.top).toBeGreaterThanOrEqual(rects.at(-1)!.bottom);
+      } else {
+        const card = row.closest("[data-card]")!.getBoundingClientRect();
+        expect(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(card.right);
+      }
+    },
+  );
+
   it.each([
     { name: "MERLUZA", weighed: true },
     { name: "CROQUETTES", weighed: false },
@@ -5201,6 +5245,37 @@ describe("A803 portion grouping: the station queue", () => {
       Number.parseFloat(getComputedStyle(label).lineHeight),
       0,
     );
+  });
+
+  it("keeps 2 × and HAKE on the same line beside an Undo button on a narrow tablet card", async () => {
+    await pageAt(1024, 844);
+    const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion("cooking", {
+            name: "Octopus",
+            quantity: "0.375",
+            unitName: { "en-GB": "kg" },
+            soldInEach: false,
+            state: "preparing",
+          }),
+          portion("hake", { name: "HAKE", quantity: "2.000", state: "ready" }),
+        ]),
+      ],
+      columns: STATION_COLUMNS,
+      stationId: "st-1",
+    });
+    host.style.paddingInline = "var(--wt-space-4)";
+    el.requestUpdate();
+    await el.updateComplete;
+    const row = el.shadowRoot!.querySelector('[data-item="hake"]')!;
+    const name = row.querySelector(".line-name")!;
+    const [count] = textRects(name.querySelector(".row-qty")!);
+    const dishText = name.querySelector(".dish-name")!.lastChild!;
+    const [dish] = textRects(dishText);
+    expect(name.textContent).toBe("2 × HAKE");
+    expect(dish!.top).toBe(count!.top);
+    expect(dish!.left).toBeGreaterThan(count!.right);
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {
