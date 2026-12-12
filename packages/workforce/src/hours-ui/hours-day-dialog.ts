@@ -99,6 +99,9 @@ export class HoursDayDialog extends LitElement {
       small {
         display: block;
       }
+      .time-row small {
+        font-size: var(--wt-font-size-md);
+      }
       time {
         font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;

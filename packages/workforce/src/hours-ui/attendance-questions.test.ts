@@ -50,6 +50,23 @@ describe("attendance questions before work", () => {
       1.45 * parseFloat(sentenceStyle.fontSize),
       0,
     );
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(getComputedStyle(card).padding).toBe("20px");
+    const title = el.shadowRoot!.querySelector("h1")!;
+    expect(getComputedStyle(title).fontSize).toBe("22px");
+    expect(getComputedStyle(title).fontWeight).toBe("700");
+    expect(card.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBeCloseTo(
+      20,
+      0,
+    );
+    const sentenceBox = time.closest("p")!.getBoundingClientRect();
+    const actions = card.querySelector(".actions")!;
+    expect(actions.getBoundingClientRect().top - sentenceBox.bottom).toBeCloseTo(20, 0);
+    expect(getComputedStyle(actions).rowGap).toBe("10px");
+    expect(sentenceBox.top - card.querySelector("h2")!.getBoundingClientRect().bottom).toBeCloseTo(
+      14,
+      0,
+    );
     expect(el.shadowRoot!.textContent).not.toMatch(/unconfirmed/i);
   });
 

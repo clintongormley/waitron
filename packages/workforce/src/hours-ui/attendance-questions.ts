@@ -30,7 +30,13 @@ export class AttendanceQuestions extends LitElement {
       main {
         flex: 1;
         overflow: auto;
-        padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-5);
+        padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2)
+          calc(var(--wt-space-4) + var(--wt-space-1)) var(--wt-space-5);
+      }
+      @media (min-width: 800px) {
+        main {
+          padding-inline: var(--wt-space-5);
+        }
       }
       :host([in-dialog]) {
         display: block;
@@ -44,6 +50,7 @@ export class AttendanceQuestions extends LitElement {
       header {
         display: grid;
         gap: var(--wt-space-1);
+        margin-block-end: var(--wt-space-2);
       }
       h1,
       h2,
@@ -52,7 +59,8 @@ export class AttendanceQuestions extends LitElement {
         overflow-wrap: anywhere;
       }
       h1 {
-        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
+        font-size: var(--wt-font-size-xl);
+        font-weight: calc(var(--wt-font-weight-bold) + 100);
       }
       h2 {
         color: var(--wt-color-text-muted);
@@ -62,8 +70,8 @@ export class AttendanceQuestions extends LitElement {
       }
       article {
         display: grid;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-4);
+        gap: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+        padding: calc(var(--wt-space-4) + var(--wt-space-1));
         border: 1px solid var(--wt-color-border);
         border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
         background: var(--wt-color-surface);
@@ -94,7 +102,8 @@ export class AttendanceQuestions extends LitElement {
       }
       .actions {
         display: grid;
-        gap: var(--wt-space-2);
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        margin-block-start: calc(var(--wt-space-1) * 1.5);
         --wt-tap-min: calc(var(--wt-field-height) - var(--wt-space-1));
         --wt-action-font-size: var(--wt-menu-row-label-size);
       }

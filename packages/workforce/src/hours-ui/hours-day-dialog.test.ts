@@ -81,6 +81,9 @@ describe("chosen-day attendance detail", () => {
         note.textContent!.trim(),
       );
     expect(notes()).toEqual(["Added by Waitron"]);
+    expect(getComputedStyle(el.shadowRoot!.querySelector("[data-effective] small")!).fontSize).toBe(
+      "14px",
+    );
     const next = hoursDay();
     next.record.entries[0]!.confirmedByWorker = true;
     el.view = next;
