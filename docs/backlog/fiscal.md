@@ -1289,6 +1289,10 @@ default. The owner landed #3876 on 2026-11-20 ("land it"), whose description lis
 change. `copyBillDishes` (`apps/server/src/split-after-print.ts`) lists the tables keyed to a dish
 line by hand; nothing checks it.
 
+_2026-12-11 (A2011 part 2): the owner's rule ("any time we issue any type of receipt or invoice we
+must either print it or email it, by law") replaces D2: a receipt's credit note now prints on the
+till that reopens the bill, when that till may print receipts and its receipt printer resolves._
+
 _2026-11-25: the owner's answers of 24 November replace D1 and D3 (A1515 piece 1, pull request 4,
 [plan](../superpowers/plans/2026-11-24-a1515-1-pay-for-items-new-bill.md)). D1: **Reopen bill**
 asks nobody for a PIN; the credit note names the signed-in person, backed by the reopened bill it

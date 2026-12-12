@@ -542,9 +542,15 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
-    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    actions: [
+      "take-orders",
+      "take-cash",
+      "integrated-card-payment",
+      "hand-keyed-card-payment",
+      "print-receipt",
+    ],
     basis:
-      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false; take-orders to name a table or the counter for the reopened bill. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing", "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing", "refuses Reopen naming a table on a till without take-orders, filing nothing" and "refuses Reopen naming the counter on a till without take-orders, filing nothing"',
+      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false; take-orders to name a table or the counter for the reopened bill. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing", "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing", "refuses Reopen naming a table on a till without take-orders, filing nothing" and "refuses Reopen naming the counter on a till without take-orders, filing nothing". print-receipt never refuses: the credit of the bill\'s receipt is queued only when the profile allows print-receipt; split-after-print.test.ts: "files the credit but prints nothing on a till that may not print receipts"',
     routes: ["POST /api/working-orders/:id/split-after-print"],
   },
   {

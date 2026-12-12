@@ -1168,6 +1168,7 @@ nueva**.
 
 Si después los clientes quieren pagar por separado, abre **⋮** y elige **Reabrir cuenta**. Esto
 anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.md#move-dishes).
+Si este dispositivo puede imprimir tickets, se imprime un ticket de anulación: entrégalo al cliente.
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
 antes de volver a imprimirla. En una factura completa, la factura se anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al

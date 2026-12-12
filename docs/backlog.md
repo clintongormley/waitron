@@ -148,9 +148,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   receipts is neither printed nor emailed, unless a background pass files it for a sale that was
   emailed, on a box that can send email (`apps/server/src/invoice-correction-api.test.ts`, "prints
   nothing on a till that cannot print receipts"); another, the end-of-day close issues a bill it
-  does not print (`issueBillAtClose`, `apps/server/src/close-of-day.ts`); a third, Make a full
-  invoice's credit whose email finally fails raises no alert, because `invoice_delivery.failed`
-  admits only documents naming a customer, and its wording for a receipt's credit is not decided.
+  does not print (`issueBillAtClose`, `apps/server/src/close-of-day.ts`); a third, a
+  receipt's corrective whose email finally fails raises no alert (Make a full invoice's credit, or
+  one the background check files, an advance's credit included), because `invoice_delivery.failed`
+  admits only documents naming a customer, and its wording for a receipt's corrective is not decided.
   Trace every issuing path and close each gap. Left open by A2011 parts 1 and 2.
 
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the
