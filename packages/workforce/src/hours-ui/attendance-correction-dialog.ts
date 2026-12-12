@@ -35,7 +35,14 @@ import {
   type ManagerDay,
 } from "./hours-day-editor.js";
 import { fixMyHoursFields, fixMyHoursStyles, WIDE_SCREEN } from "./fix-my-hours-fields.js";
-import { canSendFix, changedTimes, fixMyHoursRows, withShiftDates } from "./fix-my-hours-rows.js";
+import {
+  canSendFix,
+  changedTimes,
+  clockOutsPastNextShift,
+  fixMyHoursDay,
+  fixMyHoursRows,
+  withShiftDates,
+} from "./fix-my-hours-rows.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import {
@@ -104,6 +111,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   #baseline?: Draft;
   #opened = false;
   #zone = "UTC";
+  #fixView?: { source: AttendanceDayView; view: AttendanceDayView };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
     (!this.#leave ||
@@ -133,7 +141,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       return;
     }
     if (!this.#opened) {
-      const day = this.workerDay;
+      const day = this.#fixDay();
       this.#opened = true;
       this.#zone = this.timeZone;
       this.draft = {
@@ -226,7 +234,10 @@ export class AttendanceCorrectionDialog extends LitElement {
     return result;
   }
   #fixDay(): AttendanceDayView | undefined {
-    return this.reasonOnly ? undefined : this.workerDay;
+    const source = this.reasonOnly ? undefined : this.workerDay;
+    if (!source) return undefined;
+    if (this.#fixView?.source !== source) this.#fixView = { source, view: fixMyHoursDay(source) };
+    return this.#fixView.view;
   }
   #shifts(): Map<number, number[]> {
     const shifts = new Map<number, number[]>();
@@ -331,6 +342,9 @@ export class AttendanceCorrectionDialog extends LitElement {
           row.time === order ? this.#t("hours.shift_time_order") : row.time || row.date,
           "",
         ];
+      if (changes)
+        for (const index of clockOutsPastNextShift(fixDay, this.draft.rows, changes))
+          rows[index]!.time ||= this.#t("hours.before_next_shift");
     } else if (changes?.length === 2 && Date.parse(changes[1]!.at) <= Date.parse(changes[0]!.at)) {
       rows[1]!.time = this.#t("attendance.time_order");
     }
@@ -390,7 +404,11 @@ export class AttendanceCorrectionDialog extends LitElement {
         const fixDay = this.#fixDay();
         if (fixDay) {
           rows = withShiftDates(rows, fixDay.date);
-          rows.forEach((candidate, i) => this.#selectOffset(candidate, this.draft.rows[i]));
+          rows.forEach((candidate, i) => {
+            const before = this.draft.rows[i]!;
+            if (candidate.date !== before.date || candidate.time !== before.time)
+              this.#selectOffset(candidate, before);
+          });
         } else this.#selectOffset(row, this.managerDay ? this.draft.rows[index] : undefined);
       }
       this.draft = { ...this.draft, rows };

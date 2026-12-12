@@ -3,7 +3,9 @@ import { fixDay } from "../../test/fix-my-hours-fixtures.js";
 import {
   canSendFix,
   changedTimes,
+  clockOutsPastNextShift,
   dayHoldsQuestion,
+  fixMyHoursDay,
   fixMyHoursRows,
   isSkipped,
   withShiftDates,
@@ -179,6 +181,63 @@ describe("Fix my hours rows", () => {
     expect(canSendFix(changed, opened, "Left after closing the bar.")).toBe(true);
     const offset = opened.map((row, index) => (index ? { ...row, offset: "120" } : row));
     expect(canSendFix(offset, opened, "Repeated hour")).toBe(true);
+  });
+
+  it("adds an open shift's later times, which its read supplies apart, to the day, each at its latest version", () => {
+    const day = fixDay([["in", "2026-11-26T20:00"]]);
+    expect(fixMyHoursDay(day)).toBe(day);
+    const later = fixDay([
+      ["break_start", "2026-11-27T00:30"],
+      ["break_end", "2026-11-27T01:00", true],
+    ]).record.entries.map(({ entry }) => entry);
+    const moved = {
+      ...later[0]!,
+      entryId: "moved",
+      entryKind: "correction" as const,
+      correctsEntryId: later[0]!.entryId,
+      correctionStatus: "approved" as const,
+      eventAt: "2026-11-26T23:45:00.000Z",
+      recordedByPersonId: "manager-1",
+      extension: { ...later[0]!.extension!, authorKind: "manager" as const },
+    };
+    day.clockOutPreviewEntries = [...later, moved];
+    const merged = fixMyHoursDay(day);
+    expect(
+      merged.record.entries.map(({ entry, author, effective }) => [
+        entry.entryId,
+        author,
+        effective,
+      ]),
+    ).toEqual([
+      ["in-0", { kind: "worker", personId: null }, true],
+      ["break_start-0", { kind: "worker", personId: day.personId }, false],
+      ["break_end-1", { kind: "automatic", personId: null }, true],
+      ["moved", { kind: "manager", personId: "manager-1" }, true],
+    ]);
+    expect(shown(fixMyHoursRows(merged, ["out"]))).toEqual([
+      ["in", "2026-11-26", "20:00", false],
+      ["break_start", "2026-11-27", "00:45", false],
+      ["break_end", "2026-11-27", "01:00", false],
+      ["out", "2026-11-26", "", false],
+    ]);
+  });
+
+  it("finds the clock-outs at or after the next shift's clock-in, passing over an empty optional one", () => {
+    const day = fixDay([
+      ["in", "2026-11-26T17:00"],
+      ["out", "2026-11-26T21:00"],
+      ["in", "2026-11-26T22:00"],
+    ]);
+    const rows = fixMyHoursRows(day, []);
+    const changes = rows
+      .filter((row) => !isSkipped(row))
+      .map(({ original }) => structuredClone(original));
+    changes[1] = { ...changes[1]!, at: "2026-11-27T03:30:00.000Z" };
+    expect(clockOutsPastNextShift(day, rows, changes)).toEqual([]);
+    day.nextClockIn = { at: "2026-11-27T03:30:00.000Z", offsetMinutes: 60 };
+    expect(clockOutsPastNextShift(day, rows, changes)).toEqual([1]);
+    changes[1] = { ...changes[1]!, at: "2026-11-27T03:29:00.000Z" };
+    expect(clockOutsPastNextShift(day, rows, changes)).toEqual([]);
   });
 
   it("knows whether the window for the day shows the question's own time", () => {

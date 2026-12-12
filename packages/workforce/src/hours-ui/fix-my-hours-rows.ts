@@ -20,6 +20,38 @@ const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
   ...(optional && { optional }),
 });
 
+/** The day with the later times of its still-open shift, which its read supplies separately. */
+export function fixMyHoursDay(day: AttendanceDayView): AttendanceDayView {
+  const later = day.clockOutPreviewEntries ?? [];
+  if (!later.length) return day;
+  const effective = new Set(
+    effectiveClockEntries([...day.record.entries.map(({ entry }) => entry), ...later]).map(
+      ({ entryId }) => entryId,
+    ),
+  );
+  const entries = later.map((entry) => ({
+    entry,
+    author:
+      entry.extension?.authorKind === "automatic"
+        ? { kind: "automatic" as const, personId: null }
+        : {
+            kind:
+              entry.extension?.authorKind === "manager"
+                ? ("manager" as const)
+                : ("worker" as const),
+            personId: entry.recordedByPersonId ?? day.personId,
+          },
+    effective: effective.has(entry.entryId),
+    confirmed: true,
+    confirmedByWorker: false,
+    selfApproved: entry.extension?.selfApproved ?? false,
+    corrected: false,
+    disputed: entry.correctionStatus === "disputed",
+    closedPeriodIds: [],
+  }));
+  return { ...day, record: { ...day.record, entries: [...day.record.entries, ...entries] } };
+}
+
 function nextDate(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
@@ -98,6 +130,23 @@ export function changedTimes(rows: FixRow[], resolved: AttendanceChange[]): Atte
     return (
       "missingKind" in target || at !== original.at || offsetMinutes !== original.offsetMinutes
     );
+  });
+}
+
+/** The indices of the clock-outs at or after the next shift's clock-in. `changes` holds one
+ * change for each row that is not skipped, in row order. */
+export function clockOutsPastNextShift(
+  day: AttendanceDayView,
+  rows: FixRow[],
+  changes: AttendanceChange[],
+): number[] {
+  if (!day.nextClockIn) return [];
+  const next = Date.parse(day.nextClockIn.at);
+  const remaining = [...changes];
+  return rows.flatMap((row, index) => {
+    if (isSkipped(row)) return [];
+    const { at } = remaining.shift()!;
+    return row.kind === "out" && Date.parse(at) >= next ? [index] : [];
   });
 }
 

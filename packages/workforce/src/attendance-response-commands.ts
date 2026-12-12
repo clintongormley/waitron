@@ -26,7 +26,8 @@ import {
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
 import { isRecordDate } from "./record-dates.js";
-import { attendanceEditDateInRange } from "./attendance-day-edit.js";
+import { attendanceEditDateInRange, effectiveClockEntries } from "./attendance-day-edit.js";
+import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
 import {
@@ -251,14 +252,15 @@ export async function executeAttendanceCommand(
     const end = next.toISOString().slice(0, 10);
     if (!isRecordDate(end)) invalid("date");
     nextDate = end;
-    const rows = recordInPeriod(projectTimeRecord(await readRecordedEntries(tx, { personId })), {
-      start: date,
-      end,
-    }).entries;
-    reviewedEntries = rows
-      .filter((row) => row.effective)
-      .map((row) => row.entry.entryId)
-      .sort();
+    const recorded = await readRecordedEntries(tx, { personId });
+    const rows = recordInPeriod(projectTimeRecord(recorded), { start: date, end }).entries;
+    const effective = new Set(effectiveClockEntries(recorded).map(({ entryId }) => entryId));
+    reviewedEntries = [
+      ...rows.filter((row) => row.effective).map((row) => row.entry.entryId),
+      ...openShiftEntriesAfterDay(recorded, date, new Set(rows.map((row) => row.entry.entryId)))
+        .map(({ entryId }) => entryId)
+        .filter((entryId) => effective.has(entryId)),
+    ].sort();
     if (payload.action === "propose" && payload.replaces !== undefined) {
       const replaced = await findItem(tx, payload.replaces, false);
       const first = replaced.changes[0]!;

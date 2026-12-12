@@ -224,6 +224,105 @@ describe("Fix my hours window", () => {
     ]);
   });
 
+  it("shows an open overnight shift's after-midnight break, counts it, and sends its change by its own entry", async () => {
+    const day = fixDay([["in", "2026-11-26T20:00"]]);
+    day.clockOutPreviewEntries = fixDay([
+      ["break_start", "2026-11-27T00:30"],
+      ["break_end", "2026-11-27T01:00"],
+    ]).record.entries.map(({ entry }) => entry);
+    const el = await mount({ workerDay: day, missingKinds: ["out"] });
+    expect(times(el).map(({ label, value }) => [label, value])).toEqual([
+      ["Clocked in", "20:00"],
+      ["Break start", "00:30"],
+      ["Break end", "01:00"],
+      ["Clocked out", ""],
+    ]);
+    await fill(el, "attendanceTime3", "02:00");
+    expect(root(el).querySelector(".preview")!.textContent).toBe(
+      "Worked would be 5 hours and 30 minutes.",
+    );
+    const sent = watch(el);
+    await fill(el, "attendanceTime1", "00:40");
+    await fill(el, "attendanceReason", "Forgot to clock out.");
+    await userEvent.click(send(el));
+    expect(sent.map(({ detail }) => detail)).toEqual([
+      {
+        date: "2026-11-26",
+        reason: "Forgot to clock out.",
+        changes: [
+          {
+            target: { entryId: "break_start-0" },
+            at: "2026-11-26T23:40:00.000Z",
+            offsetMinutes: 60,
+          },
+          { target: { missingKind: "out" }, at: "2026-11-27T01:00:00.000Z", offsetMinutes: 60 },
+        ],
+      },
+    ]);
+  });
+
+  it("keeps the other occurrence of a repeated hour chosen on one time while another time is edited", async () => {
+    const day = fixDay(
+      [
+        ["in", "2026-10-24T22:00"],
+        ["break_start", "2026-10-25T02:10"],
+        ["break_end", "2026-10-25T02:40"],
+        ["out", "2026-10-25T04:00"],
+      ],
+      "2026-10-24",
+    );
+    const [clockIn, breakStart] = day.record.entries;
+    for (const [row, at] of [
+      [clockIn!, "2026-10-24T20:00:00.000Z"],
+      [breakStart!, "2026-10-25T00:10:00.000Z"],
+    ] as const)
+      Object.assign(row.entry, { eventAt: at, recordedAt: at, offsetMinutes: 120 });
+    const el = await mount({ workerDay: day });
+    const chooser = root(el).querySelector('[name="attendanceOffset1"]') as HTMLElement & {
+      value: string;
+    };
+    expect(chooser.value).toBe("120");
+    await userEvent.click(chooser.shadowRoot!.querySelector<HTMLElement>("button.trigger")!);
+    await userEvent.click(
+      [...chooser.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].find((option) =>
+        option.textContent!.includes("+01:00"),
+      )!,
+    );
+    await el.updateComplete;
+    await fill(el, "attendanceTime3", "04:30");
+    expect(chooser.value).toBe("60");
+    const sent = watch(el);
+    await fill(el, "attendanceReason", "Break after the clocks went back");
+    await userEvent.click(send(el));
+    expect(sent.map(({ detail }) => detail.changes)).toEqual([
+      [
+        { target: { entryId: "break_start-1" }, at: "2026-10-25T01:10:00.000Z", offsetMinutes: 60 },
+        { target: { entryId: "out-3" }, at: "2026-10-25T03:30:00.000Z", offsetMinutes: 60 },
+      ],
+    ]);
+  });
+
+  it("refuses a clock-out typed past the next shift's clock-in, beside the clock-out", async () => {
+    const el = await mount({
+      workerDay: { ...evening(), nextClockIn: { at: "2026-11-27T03:30:00Z", offsetMinutes: 60 } },
+    });
+    const sent = watch(el);
+    await fill(el, "attendanceTime1", "05:30");
+    await fill(el, "attendanceReason", "Stayed for the delivery");
+    await userEvent.click(send(el));
+    expect(sent).toEqual([]);
+    expect(times(el).map(({ error }) => error)).toEqual([
+      "",
+      "The clock-out must be before the next clock-in.",
+    ]);
+    await fill(el, "attendanceTime1", "04:20");
+    expect(times(el)[1]!.error).toBe("");
+    await userEvent.click(send(el));
+    expect(sent.map(({ detail }) => detail.changes)).toEqual([
+      [{ target: { entryId: "out-1" }, at: "2026-11-27T03:20:00.000Z", offsetMinutes: 60 }],
+    ]);
+  });
+
   it("draws the day line, the next-day line and the Worked line at the frames' 14 px", async () => {
     const el = await mount({ workerDay: evening() });
     await fill(el, "attendanceTime1", "00:30");

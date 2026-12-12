@@ -329,3 +329,23 @@ it("end-of-day does not ask again once a whole-day request filling the missing c
   await f.process({ facts: [] });
   expect(await pendingQuestions()).toEqual([]);
 });
+
+it("a whole-day request moves an open overnight shift's after-midnight break, which the day read supplies, and fills its clock-out", async () => {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T20:00:00Z")));
+  await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-06T00:30:00Z")));
+  await f.run((tx) => f.backend.breakEnd(tx, f.event("2026-01-06T01:00:00Z")));
+  const view = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-05" }),
+  );
+  const breakStart = view.clockOutPreviewEntries!.find((e) => e.entryKind === "break_start")!;
+  const { commandId } = await send(
+    wholeDay([
+      { target: { entryId: breakStart.entryId }, at: at("00:40", "2026-01-06"), offsetMinutes: 0 },
+      missing("out", "02:00", "2026-01-06"),
+    ]),
+  );
+  await send({ action: "approve", itemId: commandId }, f.manager);
+  expect(await sessions()).toEqual([
+    { startedAt: at("20:00"), endedAt: at("02:00", "2026-01-06"), breakMinutes: 20 },
+  ]);
+});
