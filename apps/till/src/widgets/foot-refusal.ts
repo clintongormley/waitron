@@ -2,6 +2,7 @@ import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { setFootMessageDrawing } from "@waitron/ui/src/components/wt-form-actions.js";
+import { composedContains } from "@waitron/ui/src/tabbable.js";
 import {
   holds,
   nextStepIn,
@@ -33,25 +34,30 @@ function windowOf(box: Element): Element {
   return (row.getRootNode() as ShadowRoot).host ?? row;
 }
 
-/** A window's steps where they stand above its foot rather than in it, marked
- * `data-refusal-steps`. A step sheet's are its own content, outside the dialog it draws. */
-function stepsOf(window: Element): HTMLElement | undefined {
+/** Where `box`'s `window` can hold a next step above its foot, marked `data-refusal-steps`: what the
+ * window is given to show, and what is drawn beside the row under the box. */
+function stepPlaces(box: Element, window: Element): ParentNode[] {
   const { host } = window.getRootNode() as ShadowRoot;
-  const holder = host?.localName === "wt-step-sheet" ? host : window;
-  for (const each of everyElement(holder))
-    if (each instanceof HTMLElement && each.hasAttribute("data-refusal-steps")) return each;
-  return undefined;
+  const row = (box.getRootNode() as ShadowRoot).host?.getRootNode();
+  return [
+    host?.localName === "wt-step-sheet" ? host : window,
+    ...(row instanceof ShadowRoot && composedContains(window, row.host) ? [row] : []),
+  ];
 }
 
-/** A press that tries again — the window's main button, or a greyed one that still answers taps —
- * brings a closed box back. */
-function retries(event: Event): boolean {
-  const button = event
-    .composedPath()
-    .find((node): node is Element => node instanceof Element && node.localName === "wt-button");
+/** A press in `window` itself, not in one nested in it, that tries again — its main button, a step
+ * above its foot, or a greyed button that still answers taps — brings a closed box back. */
+function retries(event: Event, window: Element): boolean {
+  const path = event.composedPath().filter((node) => node instanceof Element);
+  const at = path.findIndex((node) => node.localName === "wt-button");
+  const button = path[at];
   if (button === undefined) return false;
-  const variant = button.getAttribute("variant");
-  return button.hasAttribute("unavailable") || variant === "primary" || variant === "danger";
+  const within = path.slice(at, path.indexOf(window));
+  if (within.some((node) => node.localName === "wt-dialog")) return false;
+  return (
+    button.matches("[unavailable], [variant=primary], [variant=danger]") ||
+    within.some((node) => node.hasAttribute("data-refusal-steps"))
+  );
 }
 
 /** Every element under `root`, through every shadow root. */
@@ -88,15 +94,16 @@ function shownIn(window: Element): Shown {
     const created: Shown = { boxes: new Set() };
     shown = created;
     windows.set(window, created);
-    window.addEventListener(
-      "click",
-      (event) => {
-        if (created.closed === undefined || !retries(event)) return;
-        created.closed = undefined;
-        for (const box of created.boxes) box.requestUpdate();
-      },
-      { capture: true },
-    );
+    const reopen = () => {
+      if (created.closed === undefined) return;
+      created.closed = undefined;
+      for (const box of created.boxes) box.requestUpdate();
+    };
+    window.addEventListener("click", (event) => retries(event, window) && reopen(), {
+      capture: true,
+    });
+    if (window.localName === "wt-dialog")
+      new MutationObserver(reopen).observe(window, { attributeFilter: ["open"] });
     const recheck = () => requestAnimationFrame(() => created.boxes.forEach((box) => box.place()));
     for (const type of ["input", "change", "click"]) window.addEventListener(type, recheck);
   }
@@ -136,6 +143,8 @@ export class TillFootRefusal extends LitElement {
 
   /** The box leaves room under these to float in. */
   #steps: HTMLElement | undefined;
+  #stepPlaces: ParentNode[] = [];
+  readonly #drawn = new MutationObserver(() => this.#findSteps());
   /** The box's height and words, and the steps' height, when the next step was last scrolled clear. */
   #revealed = "";
 
@@ -162,10 +171,30 @@ export class TillFootRefusal extends LitElement {
       target?.addEventListener("scroll", this.#placeLater, listening);
     globalThis.addEventListener("resize", this.#placeLater, listening);
     this.#resized.observe(window);
-    this.#steps = stepsOf(window);
-    if (this.#steps === undefined) return;
+    this.#stepPlaces = stepPlaces(this, window);
+    for (const place of this.#stepPlaces)
+      this.#drawn.observe(place, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ["data-refusal-steps"],
+      });
+    this.#findSteps();
+  }
+
+  #findSteps(): void {
+    const steps = this.#stepPlaces
+      .map((place) => place.querySelector<HTMLElement>("[data-refusal-steps]"))
+      .find((found) => found !== null);
+    if (steps === this.#steps) return;
+    if (this.#steps !== undefined) {
+      this.#resized.unobserve(this.#steps);
+      this.#steps.style.marginBlockEnd = "";
+    }
+    this.#steps = steps;
+    this.#revealed = "";
+    if (steps === undefined) return;
     this.#resized.observe(this);
-    this.#resized.observe(this.#steps);
+    this.#resized.observe(steps);
   }
 
   override disconnectedCallback(): void {
@@ -173,7 +202,9 @@ export class TillFootRefusal extends LitElement {
     this.#words.disconnect();
     this.#moves?.abort();
     this.#resized.disconnect();
+    this.#drawn.disconnect();
     this.#leaveRoom();
+    this.#steps = undefined;
     const shown = this.#shown!;
     shown.boxes.delete(this);
     // The window's next step draws its own box a little later; the words are gone only if no box
@@ -192,8 +223,10 @@ export class TillFootRefusal extends LitElement {
     const over =
       banner != null &&
       this.#said === t("form.fix_fields") &&
-      [...fieldErrors(windowOf(this))].some((error) =>
-        overlaps(banner.getBoundingClientRect(), error.getBoundingClientRect()),
+      [...fieldErrors(windowOf(this))].some(
+        (error) =>
+          error.checkVisibility({ visibilityProperty: true }) &&
+          overlaps(banner.getBoundingClientRect(), error.getBoundingClientRect()),
       );
     this.toggleAttribute("data-over-field", over);
     this.#clearSteps();
@@ -245,12 +278,15 @@ export class TillFootRefusal extends LitElement {
     for (const box of shown.boxes) box.requestUpdate();
   };
 
+  /** The window itself, or for a row on a page the row: neither answers a second press. */
+  readonly #resting = (): Element =>
+    windowOf(this).shadowRoot?.querySelector("dialog") ?? (this.getRootNode() as ShadowRoot).host;
+
   override render() {
     return html`<div data-refusal-stack>
       ${refusalBox(
         { said: html`<slot></slot>`, close: this.closable ? this.#close : undefined },
-        this.holds,
-        "none",
+        { held: this.holds, role: "none", resting: this.#resting },
       )}
     </div>`;
   }

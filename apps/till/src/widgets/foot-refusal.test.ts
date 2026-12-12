@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { html, render } from "lit";
+import { html, LitElement, render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -272,6 +273,74 @@ describe("in Pay", () => {
   });
 });
 
+describe("in View payments", () => {
+  const mountPayments = async () => {
+    const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+      paymentsOnly: true,
+      billName: "Bill 1",
+      refusal: { code: "refund_ack.load_failed", text: t("refund_ack.load_failed") },
+      balance: {
+        workingOrderId: "wo-4",
+        revision: 0,
+        status: "open",
+        total: "80.52",
+        received: "0.00",
+        reserved: "0.00",
+        outstanding: "80.52",
+        tips: "0.00",
+        payments: [
+          {
+            id: "pay-1",
+            submissionId: "s-1",
+            kind: "contribution",
+            shareOf: null,
+            method: "cash",
+            entry: null,
+            applied: "50.00",
+            tip: "0.00",
+            tendered: "50.00",
+            change: "0.00",
+            state: "received",
+            createdAt: "2026-10-16T12:40:00Z",
+            receivedAt: "2026-10-16T12:40:00Z",
+            refunds: [
+              {
+                id: "r-1",
+                paymentId: "pay-1",
+                submissionId: "rs-1",
+                appliedAmount: "50.00",
+                tipAmount: "0.00",
+                reason: "Charged twice",
+                state: "completed",
+                createdAt: "2026-10-16T12:50:00Z",
+                completedAt: "2026-10-16T12:50:00Z",
+              },
+            ],
+          },
+        ],
+      },
+    });
+    return el;
+  };
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)(
+    "at %i×%i keeps the acknowledgment that could not be opened clear of the box",
+    async (width, height) => {
+      await viewport(width, height);
+      const el = await mountPayments();
+      const box = await shownBox(el);
+      await frames(20);
+      const again = find(el, "[data-payment-refund-ack]");
+      expect(
+        box.getBoundingClientRect().top - again.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(15.5);
+    },
+  );
+});
+
 describe("in Cash", () => {
   it.each([
     [390, 844],
@@ -524,6 +593,18 @@ describe("in the approval window", () => {
 
 // Any window: ✕ is the box's, never the window's.
 
+customElements.define(
+  "test-page-row",
+  class extends LitElement {
+    override render() {
+      return html`<p>Body</p>
+        <wt-form-actions .error=${"Refused."}>
+          <wt-button variant="primary">Send</wt-button>
+        </wt-form-actions>`;
+    }
+  },
+);
+
 async function mountWindow(checksSource: boolean, error = "Refused.", tokens = false) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -580,12 +661,180 @@ describe("in any window", () => {
     await shownBox(host);
   });
 
+  it("leaves it closed on a press of the main button of a window nested in this one", async () => {
+    const { host, dialog } = await mountWindow(true);
+    await close(await shownBox(host));
+    const nested = document.createElement("div");
+    dialog.append(nested);
+    render(
+      html`<wt-dialog open heading="Nested">
+        <wt-form-actions slot="footer">
+          <wt-button variant="primary" data-nested-main>Save</wt-button>
+        </wt-form-actions>
+      </wt-dialog>`,
+      nested,
+    );
+    await frames();
+    nested.querySelector<HTMLElement>("[data-nested-main]")!.click();
+    await frames(6);
+    expect(noBox(host)).toBe(true);
+    host.querySelector<HTMLElement>("[data-main]")!.click();
+    await shownBox(host);
+  });
+
+  it("is back when the window is opened again with the same refusal", async () => {
+    const { host, dialog } = await mountWindow(true);
+    await close(await shownBox(host));
+    dialog.open = false;
+    await dialog.updateComplete;
+    dialog.open = true;
+    await dialog.updateComplete;
+    await shownBox(host);
+  });
+
+  it.each(["{Enter}", "[Space]"])("keeps focus in the window when %s presses ✕", async (key) => {
+    await viewport(740, 360);
+    const { host, dialog } = await mountWindow(true, "Refused.", true);
+    const tall = document.createElement("div");
+    tall.style.height = "600px";
+    dialog.append(tall);
+    const box = await shownBox(host);
+    const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    body.scrollTop = 100;
+    const presses = vi.fn();
+    for (const button of host.querySelectorAll("wt-button"))
+      button.addEventListener("click", presses);
+    const cross = deepAll<HTMLElement>(closeButton(box)!.shadowRoot!, "button")[0]!;
+    while (deepActiveElement() !== cross) await userEvent.keyboard("{Tab}");
+    const shot = () => [...host.querySelectorAll("wt-button, p")].map(rect);
+    const before = shot();
+    await userEvent.keyboard(key);
+    await frames(6);
+    expect(noBox(host)).toBe(true);
+    expect(deepActiveElement()).toBe(panel(dialog));
+    expect(shot()).toEqual(before);
+    await userEvent.keyboard(key);
+    expect(presses).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+    await userEvent.keyboard("{Tab}");
+    expect(composedContains(dialog, deepActiveElement())).toBe(true);
+  });
+
+  it("moves focus into no field when a tap presses ✕", async () => {
+    const { host, dialog } = await mountWindow(true);
+    const field = document.createElement("input");
+    dialog.prepend(field);
+    const box = await shownBox(host);
+    field.focus();
+    const focused = vi.fn();
+    field.addEventListener("focus", focused);
+    await userEvent.click(deepAll<HTMLElement>(closeButton(box)!.shadowRoot!, "button")[0]!);
+    await frames(6);
+    expect(noBox(host)).toBe(true);
+    expect(focused).not.toHaveBeenCalled();
+    expect(deepActiveElement()).not.toBe(field);
+  });
+
+  it("keeps focus by the buttons of a row on a page when Enter presses ✕", async () => {
+    const { el: page } = await mountWidget<HTMLElement>("test-page-row", {});
+    const box = await shownBox(page);
+    const cross = deepAll<HTMLElement>(closeButton(box)!.shadowRoot!, "button")[0]!;
+    cross.focus();
+    await userEvent.keyboard("{Enter}");
+    await frames(6);
+    expect(noBox(page)).toBe(true);
+    const row = page.shadowRoot!.querySelector("wt-form-actions");
+    expect(deepActiveElement()).toBe(row);
+    await userEvent.keyboard("{Tab}");
+    expect(composedContains(row!, deepActiveElement())).toBe(true);
+  });
+
   it("does not bring it back on another button", async () => {
     const { host } = await mountWindow(true);
     await close(await shownBox(host));
     host.querySelector<HTMLElement>('[slot="cancel"]')!.click();
     await frames();
     expect(noBox(host)).toBe(true);
+  });
+});
+
+const step = (words: string) => {
+  const made = document.createElement("div");
+  made.toggleAttribute("data-refusal-steps", true);
+  render(html`<wt-button>${words}</wt-button>`, made);
+  return made;
+};
+
+describe("a next step drawn while the box already shows", () => {
+  const clearOfBox = (box: Element, held: Element) =>
+    box.getBoundingClientRect().top - held.getBoundingClientRect().bottom;
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)("at %i×%i is left clear of the box", async (width, height) => {
+    await viewport(width, height);
+    const { host, dialog } = await mountWindow(true, "Refused.", true);
+    const box = await shownBox(host);
+    const late = step("Try again");
+    dialog.append(late);
+    await frames(20);
+    expect(clearOfBox(box, late)).toBeGreaterThanOrEqual(15.5);
+    expect(pressable(late.firstElementChild!)).toBe(true);
+  });
+
+  it("is left clear of the box once what holds it is replaced, and the old one gives its room back", async () => {
+    await viewport(390, 844);
+    const { host, dialog } = await mountWindow(true, "Refused.", true);
+    const first = step("Try again");
+    dialog.append(first);
+    const box = await shownBox(host);
+    await frames(20);
+    expect(clearOfBox(box, first)).toBeGreaterThanOrEqual(15.5);
+    const second = step("Try again");
+    first.replaceWith(second);
+    await frames(20);
+    expect(clearOfBox(box, second)).toBeGreaterThanOrEqual(15.5);
+    expect(first.style.marginBlockEnd).toBe("");
+    second.style.height = "90px";
+    await frames(20);
+    expect(clearOfBox(box, second)).toBeGreaterThanOrEqual(15.5);
+  });
+
+  it("gives its room back once it is the next step no longer", async () => {
+    await viewport(390, 844);
+    const { host, dialog } = await mountWindow(true, "Refused.", true);
+    const held = step("Try again");
+    dialog.append(held);
+    await shownBox(host);
+    await frames(20);
+    expect(held.style.marginBlockEnd).not.toBe("");
+    held.removeAttribute("data-refusal-steps");
+    await frames(20);
+    expect(held.style.marginBlockEnd).toBe("");
+  });
+
+  it("looks for no step while the window's content scrolls", async () => {
+    await viewport(390, 844);
+    const { host, dialog } = await mountWindow(true, "Refused.", true);
+    const tall = document.createElement("div");
+    tall.style.height = "2000px";
+    dialog.append(tall, step("Try again"));
+    await shownBox(host);
+    await frames(20);
+    const looked = vi.spyOn(dialog, "querySelector");
+    dialog.shadowRoot!.querySelector(".body")!.scrollTop = 40;
+    await frames(6);
+    expect(looked).not.toHaveBeenCalled();
+  });
+
+  it("brings a closed box back when it is pressed", async () => {
+    const { host, dialog } = await mountWindow(true);
+    const held = step("Try again");
+    dialog.append(held);
+    await close(await shownBox(host));
+    held.querySelector<HTMLElement>("wt-button")!.click();
+    await shownBox(host);
   });
 });
 
@@ -866,6 +1115,20 @@ describe("a form's summary, once the window moves under it", () => {
     await frames(4);
     expect(seen(box)).toBe(true);
   });
+
+  it.each(["visibility: hidden", "display: none"])(
+    "stays over a field's error that is not seen (%s)",
+    async (style) => {
+      await viewport(390, 844);
+      const { box, scrollUnder } = await mountForm(2000, 2000);
+      (box.getRootNode() as ShadowRoot).host
+        .querySelector<HTMLElement>("#price-error")!
+        .setAttribute("style", style);
+      scrollUnder();
+      await frames(4);
+      expect(seen(box)).toBe(true);
+    },
+  );
 
   it("stops listening once it leaves the window", async () => {
     await viewport(390, 844);
