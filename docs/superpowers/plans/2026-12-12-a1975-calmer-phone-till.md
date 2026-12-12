@@ -433,7 +433,7 @@ dashboard reads the same setting, and the type scale is the till's.
 
 | Reader | What it draws | Size on the till |
 | --- | --- | --- |
-| `packages/ui/src/components/wt-menu-row.ts:45`; `floor-menu-layers.ts:33`, `:69`; `floor-key.ts:85` | Menu rows, the Key's rows | 14 |
+| `packages/ui/src/components/wt-menu-row.ts:45`; `floor-menu-layers.ts:33`, `:69` | Menu rows (not the Key's rows, which set their own size since A1974 PR 2) | 14 |
 | `table-bill-controls.ts:294`, `:316` | The rows that choose a bill | 14 |
 | `packages/ui/src/components/wt-answer-row.ts:61`; `wt-choice-tile.ts:78` | A sheet's answers; a receipt's row choices | 14 |
 | `packages/ui/src/components/wt-step-sheet.ts:261` | A sheet's question | 14 |

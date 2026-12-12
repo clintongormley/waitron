@@ -651,7 +651,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Floor list:** drop the "OTHER JOBS" heading when nothing is above it
   (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
   1 item" to a few words. An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
-  21:50, "No, keep how long ago").
+  21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
