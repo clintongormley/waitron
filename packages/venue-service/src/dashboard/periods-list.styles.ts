@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
+import { phoneDepartmentBandStyles } from "./phone-department-band.styles.js";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
 
 const swatchColours = unsafeCSS(
@@ -171,14 +172,7 @@ export const periodsListStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
   ${chipTints}
-  wt-data-table[phone-rows]::part(department-cell) {
-    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
-    line-height: 1.4;
-    padding-block: var(--wt-space-2);
-  }
-  wt-data-table[phone-rows]::part(tree-cell) {
-    padding-inline-start: 0;
-  }
+  ${phoneDepartmentBandStyles}
   wt-data-table::part(phone-name) {
     display: inline-flex;
     align-items: baseline;

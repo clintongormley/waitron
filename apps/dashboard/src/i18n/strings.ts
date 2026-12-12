@@ -35,7 +35,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.
 import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
   "access_roles.job_roles":
-    "Job roles put people on the rota and on devices; they grant no permissions.",
+    "Staff roles put people on the rota and on devices; they grant no permissions.",
   "permission.payments.providers.manage.help":
     "Turn a card provider on or off on Modules. To open Modules, you also need Manage devices and printers; that permission covers connecting and disconnecting providers.",
   "permission.payment.take.help":
@@ -5418,7 +5418,7 @@ export type StringKey = keyof typeof en;
 // Not Partial: an untranslated key fails typecheck rather than falling through to English.
 export const es: Record<StringKey, string> = {
   "access_roles.job_roles":
-    "Los puestos ponen a las personas en el cuadrante y en los dispositivos; no dan permisos.",
+    "Los roles de personal ponen a las personas en el cuadrante y en los dispositivos; no dan permisos.",
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveedor de tarjetas en Módulos. Para abrir Módulos también necesitas Gestionar dispositivos e impresoras; ese permiso permite conectar y desconectar proveedores.",
   "permission.payment.take.help":

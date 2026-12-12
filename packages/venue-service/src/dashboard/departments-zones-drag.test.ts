@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -9,6 +9,20 @@ afterEach(() => {
   cleanup();
   setLocale("en");
 });
+async function viewport(width: number) {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(width, 900);
+  expect(window.innerWidth).toBe(width);
+  onTestFinished(() => page.viewport(...previous));
+}
+/** A wide table whose rows run past the edge of its box. */
+async function overflowingTable() {
+  await viewport(800);
+  const mounted = await setup();
+  expect(mounted.table.hasAttribute("phone-rows")).toBe(false);
+  mounted.table.shadowRoot!.querySelector("table")!.style.minWidth = "900px";
+  return mounted;
+}
 async function setup(write?: () => Promise<void>) {
   setLocale("en");
   const el = (await mount(
@@ -55,7 +69,7 @@ function pointer(
   );
 }
 it("a grip drag copies the zone name, leaves a source box and writes one move", async () => {
-  const { el, table, writes, grip } = await setup();
+  const { el, table, writes, grip } = await overflowingTable();
   const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
   const source = grip.closest("tr")!;
   const sourceHeight = source.getBoundingClientRect().height;
@@ -86,7 +100,7 @@ it("a grip drag copies the zone name, leaves a source box and writes one move", 
   expect(table.shadowRoot!.querySelector('[part~="dragging"]')).toBeNull();
 });
 it("keeps the zone copy at the visible table edge after scrolling sideways", async () => {
-  const { el, table, grip } = await setup();
+  const { el, table, grip } = await overflowingTable();
   const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
   scroll.scrollLeft = 36;
   expect(scroll.scrollLeft).toBe(36);
@@ -175,12 +189,10 @@ it("another pointer cannot move, release or cancel the active zone drag", async 
 it.each(["Enter", " "])(
   "keyboard drop with %j at its original position cancels without writing",
   async (drop) => {
-    const { el, table, writes } = await setup();
-    el.style.width = "300px";
+    const { el, table, writes } = await overflowingTable();
     el.model = { ...el.model!, departments: [el.model!.departments[0]!] };
     await el.updateComplete;
     await table.updateComplete;
-    await expect.poll(() => table.hasAttribute("narrow")).toBe(true);
     const grip = table.shadowRoot!.querySelector<HTMLElement>('[data-test="zone-grip-z1"]')!;
     grip.focus();
     await userEvent.keyboard("{Enter}");
@@ -495,5 +507,25 @@ it("keyboard can place a zone in the empty department before its own", async () 
     .poll(() => writes)
     .toEqual([
       ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d4", beforeZoneId: null }],
+    ]);
+});
+
+it.each(["pointer", "keyboard"])("a %s move on a phone writes the same request", async (kind) => {
+  await viewport(390);
+  const { table, writes, grip } = await setup();
+  expect(table.hasAttribute("phone-rows")).toBe(true);
+  if (kind === "pointer") {
+    const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+    pointer(grip, "pointerdown", point(grip));
+    pointer(document, "pointermove", point(target));
+    pointer(document, "pointerup", point(target));
+  } else {
+    grip.focus();
+    await userEvent.keyboard(" {ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
+  }
+  await expect
+    .poll(() => writes)
+    .toEqual([
+      ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
     ]);
 });

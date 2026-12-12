@@ -55,6 +55,9 @@ What was found, each checked in the source:
 6. **On a phone the table keeps all its columns and scrolls sideways**, as the shared table does
    today. The mock-up hid the payment column at phone width; that is not built, because hiding a
    column would be a new behaviour for the shared table.
+   **Replaced on 2026-12-12:** a phone shows one row per department and zone, with its settings
+   under the name. See the
+   [phone rows plan](../plans/2026-12-12-n-a1920-departments-and-zones-phone.md).
 
 ## 3. The approved look
 

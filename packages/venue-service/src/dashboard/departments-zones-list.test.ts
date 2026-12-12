@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import { VenueServiceApi, type FloorZone, type VenueServiceView } from "./client.js";
@@ -17,6 +17,13 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
 });
+/** Wide enough for the table's columns, which a phone row replaces. */
+async function wideSetup() {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(1280, 900);
+  onTestFinished(() => page.viewport(...previous));
+  return setup();
+}
 async function setup(request?: DashboardRequest) {
   const el = (await mount(
     "<departments-list></departments-list>",
@@ -64,7 +71,7 @@ function policyCells(table: Element) {
   );
 }
 it("shows explicit equal zone choices and shows a dash for inheritance and leaves inapplicable payment blank", async () => {
-  const { table } = await setup();
+  const { table } = await wideSetup();
   expect(policyCells(table)).toEqual({
     "department:d1": ["Table service", "Paid before preparation"],
     "zone:z1": ["Counter service", "—"],
@@ -77,14 +84,14 @@ it("shows explicit equal zone choices and shows a dash for inheritance and leave
     expect(getComputedStyle(policy).fontStyle).toBe("normal");
 });
 it("paints the drag grip in the same muted colour as an inherited setting", async () => {
-  const { table } = await setup();
+  const { table } = await wideSetup();
   const row = table.shadowRoot!.querySelector('[data-row-key="zone:z1"]')!;
   const grip = row.querySelector('wt-icon[name="grip"]')!;
   const inherited = row.querySelector('[part="inherited"]')!;
   expect(getComputedStyle(grip).color).toBe(getComputedStyle(inherited).color);
 });
 it("shows a counter-service zone's own timing, and leaves a table-service department's blank once no zone uses counter service", async () => {
-  const { el, table } = await setup();
+  const { el, table } = await wideSetup();
   const zones = el.model!.salePolicies.zones;
   el.model = {
     ...el.model!,
@@ -264,7 +271,7 @@ it("orders the columns as drawn, ignoring an older table's stored order and a st
     JSON.stringify(["also", "orderStart", "paidWhen"]),
   );
   localStorage.setItem("waitron.venue.departments-zones:columns", JSON.stringify({ also: true }));
-  const { table } = await setup();
+  const { table } = await wideSetup();
   expect(
     [...table.shadowRoot!.querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
       th.innerText.trim(),
@@ -275,7 +282,7 @@ it("orders the columns as drawn, ignoring an older table's stored order and a st
 
 it("has no Also edit column in Spanish either", async () => {
   setLocale("es");
-  const { table } = await setup();
+  const { table } = await wideSetup();
   expect(table.columns.map(({ label }) => label)).toEqual([
     VENUE_SERVICE_STRINGS.es["venue.list_name"],
     VENUE_SERVICE_STRINGS.es["venue.list_service"],
