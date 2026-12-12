@@ -382,9 +382,9 @@ A508. Show the owner, on the running till:
     57.3 and 28.7 px). No table is under 28 px, so every name shows, but Terrace's tables are under
     the 36 px a cue needs, so there a table's state is its colour, its outline and its spoken words.
     Default: as built; measuring the owner's real floor once it is drawn is A937.
-  - **Waiting's cue.** Review “Food on its way” and the elapsed minutes on the running floor.
+  - **The cue for food on its way.** Review “Food on its way” and the elapsed minutes on the running floor.
   - **An outline on a filled table has a thin line of the background colour inside it**, which the
-    pictures do not draw: without it a Waiting outline on a Bill requested table is all but
+    pictures do not draw: without it a Late outline on a Bill requested table is all but
     invisible in light (1.01:1). Default: the line.
   - **Two tables §4 has no row for:** a counter delivery waiting at a table no party holds is solid
     seated blue with the service-step icon and "2 to deliver"; a table that needs moving is dashed
@@ -413,10 +413,10 @@ A508. Show the owner, on the running till:
   - **Needs clearing's dashes, and its zone tab's bar, are the darker warning amber**, not the
     clearing amber the pictures draw, which in light reads 2.03:1 on the map and 1.55:1 on the tab,
     under the 3:1 a mark needs. Default: the warning amber.
-  - **On the map, Time to fire over a waiting order draws no Waiting outline**, as on the card, so
-    one table never shows two amber marks — though on the map Time to fire is a fill and an outside
-    ring, not an outline, so the owner's "beneath a higher state that draws none" could be read the
-    other way. Default: as the card.
+  - **On the map, Time to fire over food on its way draws no Food on its way outline**, as on the
+    card — though on the map Time to fire is a fill and an outside ring, not an outline, so the
+    owner's "beneath a higher state that draws none" could be read the other way. Default: as the
+    card.
   - **A zone tab's Ready words use the largest count at one table, while its delivery words add up
     the zone**: two Terrace tables with 2 and 3 dishes ready read "Terrace, 3 ready". Adding the
     ready counts up would count a merged party twice, since each of its tables carries the party's
@@ -1071,7 +1071,7 @@ precedence and each state's look are in
 
 ### `timingBand` counts only fired dishes (A757 Q17, owner 2026-10-17; built by A757 slice 3)
 
-A held dish does not make a card, a map table or the order screen's pin Waiting, Overdue or
+A held dish does not make a card, a map table or the order screen's pin Food on its way, Late or
 Forgotten, however long it is held; sending or releasing it restarts its age.
 
 ### Counter cleanup choices (A738, owner amendments 2026-10-16 to 2026-10-19)

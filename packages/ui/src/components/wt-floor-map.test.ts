@@ -696,7 +696,7 @@ describe("the whole table shows its state", () => {
     });
   });
 
-  it("draws Overdue's outline thick and Waiting's thin, each over a surface line", async () => {
+  it("draws Late's outline thick and Food on its way's thin, each over a surface line", async () => {
     const el = await map(
       [
         t("o", "O", {}, { fill: "bill", outline: "overdue" }),

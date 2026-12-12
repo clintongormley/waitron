@@ -1357,9 +1357,7 @@ If you cover several rooms, choose **All zones** in the zone menu. Collect jobs 
 prep station across rooms, starting with the station whose food has waited longest. On a wide
 screen, you can tap a room's map to open that room. Tap a table's job to open the table, then return
 to **Tables** to pick up where you left off.
-On a till that serves Counter, tap a ready Counter row to open its queue. When you’re looking at one
-room, tap the job at the top of the jobs column, or above the bottom bar on a narrow screen, to go
-to the zone that needs you next.
+On a till that serves Counter, tap a ready Counter row to open its queue.
 
 On a narrow screen, tap **List** or **Map** at the bottom to change the view. The device keeps
 your choice for each zone. A zone you have not switched opens as a map when tables are placed on

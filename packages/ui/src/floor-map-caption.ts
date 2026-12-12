@@ -40,7 +40,7 @@ export const captionStyles = css`
     line-height: 1.2;
   }
 
-  /* Clear, left and right, of the thickest outline drawn inside the shape: Overdue's. */
+  /* Clear, left and right, of the thickest outline drawn inside the shape: Late's. */
   [part="table"]:has(> [part="shape"][data-outline]) > [part="name"],
   [part="table"]:has(> [part="shape"][data-outline])
     > [part="caption"]:is(:not([data-job]), [data-short-inset]) {

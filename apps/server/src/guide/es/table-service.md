@@ -1443,8 +1443,7 @@ agrupan por estación de preparación en todas las salas, empezando por la estac
 llevan esperando. En una pantalla ancha, toca el mapa de una sala para abrirla. Toca una tarea de
 una mesa para abrir la mesa y vuelve a **Mesas** para seguir donde lo dejaste.
 Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
-su cola. Cuando veas una sola sala, toca la tarea que aparece al principio de la columna de tareas,
-o encima de la barra inferior en una pantalla estrecha, para ir a la zona que necesita tu atención.
+su cola.
 
 En una pantalla estrecha, toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo
 guarda tu elección para cada zona. Una zona que no has cambiado se abre como mapa cuando tiene

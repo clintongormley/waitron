@@ -196,7 +196,7 @@ it.each([
   expect(catalogues[locale]?.["menu.search"]).toBe(label);
 });
 
-describe("the floor's held chip, the Waiting chip's own word, and no retenido in the catalogue", () => {
+describe("the floor's held chip, the Food on its way chip's own words, and no retenido in the catalogue", () => {
   // Owner decision (2026-10-20): held dishes are «en espera» everywhere. Weaker than its name:
   // only the catalogue in strings.ts is read, not codes.ts or the dashboard.
   it("has no Spanish catalogue string that says retenido", () => {

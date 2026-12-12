@@ -555,7 +555,7 @@ describe("mapLook", () => {
     });
   });
 
-  it("an overdue table with a bill request is purple with the red outline", () => {
+  it("an overdue table with a bill request is purple with the overdue outline", () => {
     expect(look([table({ signals: [wait("overdue"), bill] })])).toEqual({
       fill: "bill",
       outline: "overdue",

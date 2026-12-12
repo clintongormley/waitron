@@ -204,7 +204,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
   }
 }
 
-/** A kind's cue on the map; a zone's tab shows its icon. */
+/** A kind's cue on the map. */
 export function kindCue(
   kind: MapKind,
   members: readonly TableState[],
@@ -518,7 +518,7 @@ export function pinLook(rows: readonly TableState[], now: number): PinLook {
   return { top, fill, icon: cue?.icon ?? null, text };
 }
 
-/** The kinds a zone's tab shows while another zone is on screen: every kind above Held. */
+/** The kinds a zone's dot can show: every kind above Held. */
 export const TAB_KINDS: ReadonlySet<MapKind> = new Set(
   MAP_PRECEDENCE.slice(0, MAP_PRECEDENCE.indexOf("held")),
 );
