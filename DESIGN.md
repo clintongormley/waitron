@@ -407,7 +407,7 @@ be found is solid teal from the start.
   then floats small at the top left. Product descriptions start at two lines and grow with the
   text in browsers that support CSS field sizing.
 - **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal.
-  An invalid field shows the focus ring when focused by keyboard.
+  An invalid field also shows the focus ring when focused by keyboard (Patterns, "Focus ring").
 - **Error:** a red bottom line and a message under each invalid field. In a long form, also show
   one line above the buttons saying what failed, such as “2 fields are not valid.”
 - **Placeholder and hints:** muted ink, upright.
@@ -946,6 +946,14 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line).
+
+### Focus ring
+
+- **Use:** one ring on every screen, `--wt-focus-ring`: 2px of Waitron Teal, Sky on dark screens. It shows where the keyboard is: after Tab, an arrow or another navigation key, or when Enter or Space presses a control. A tap or click clears it, and typing in a field afterwards does not bring it back.
+- **Fields:** a field shows focus by its own line or border (Inputs / Fields), however it was reached; a table's search box has no second ring round it.
+- **Marks that are not focus:** an outline that says something is selected, in error or refused stays after a tap or click; one drawn like the ring uses `--wt-state-outline`.
+- **Till keypad:** on a touch screen a tapped key keeps its resting border; under a mouse the border turns teal.
+- **Owner decision:** no ring after a tap, 11 Dec 2026 12:16, "dropping the focus ring here should apply everywhere" (A2001, #5787); the keypad, 12 Dec 2026 10:41, "Remove the key's edge first" (`~/waitron-campaign-shared/desk/done/20261211-2233-e-a2001-focus.md`); the marks that stay, the watcher, 11 Dec 2026 19:57.
 
 ### PIN and approval steps (till)
 
