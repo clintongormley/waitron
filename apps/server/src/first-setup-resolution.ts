@@ -1,6 +1,13 @@
-import { FIRST_SETUP_FILE, VENUE_FILE, VENUE_WAL_FILE } from "@waitron/store";
+import {
+  FIRST_SETUP_FILE,
+  TRADING_ENV_FILE,
+  VENUE_FILE,
+  VENUE_WAL_FILE,
+  parseEnvFile,
+} from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
-import { AppError } from "@waitron/shared";
+import { AppError, readVariable } from "@waitron/shared";
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   readFirstSetupRecoveryDeliverySnapshot,
@@ -209,6 +216,7 @@ export function markerRefusal(error: unknown): unknown {
  * (owner, 2026-11-08 13:38). Start again tests it as it tests `consumption-intent`.
  */
 const CUT_OFF_STATUSES: readonly string[] = ["activation-started", "uncertain"];
+const EMPTY_FILE_DIGEST = createHash("sha256").digest("hex");
 export function createFirstSetupResolutionActions(
   options: FirstSetupRoots & {
     host: Pick<FirstFiscalHost, "resolution" | "owner" | "store" | "coordinator"> & {
@@ -346,7 +354,26 @@ export function createFirstSetupResolutionActions(
     }
     if (inspection.artifacts.some((artifact) => artifact.name.startsWith("outside-")))
       unavailable("may-have-filed");
-    const heldOption = held ? { held: true as const } : {};
+    const tradingSettings = snapshot.originals.find(
+      (file) => file.name === `state/${TRADING_ENV_FILE}`,
+    )?.bytes;
+    // Publication saves trading settings before setup can admit trading.
+    const interruptedPublication =
+      missing &&
+      (state.status === "committed" || state.status === "publication") &&
+      tradingSettings != null &&
+      readVariable(parseEnvFile(tradingSettings.toString("utf8")), "WAITRON_NODE_ID") ===
+        state.frozen.nodeId;
+    if (interruptedPublication) {
+      const wal = snapshot.inspection.artifacts.find((file) => file.name === VENUE_WAL_FILE);
+      if (wal?.status !== "missing" && wal?.digest !== EMPTY_FILE_DIGEST)
+        throw new AppError(
+          "setup.not_ready",
+          { cause: "unexpected" },
+          { reason: `${VENUE_WAL_FILE} was not verified empty or missing` },
+        );
+    }
+    const heldOption = held || interruptedPublication ? { held: true as const } : {};
     // Before the read, which may copy the whole database: a refusal here costs nothing.
     const box = await assertStartAgainAllowedOnDisk(roots, {
       ...heldOption,

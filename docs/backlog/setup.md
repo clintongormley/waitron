@@ -535,6 +535,8 @@ the start (`setup.workspace_unsupported`), and the page asks for Waitron to be r
   cannot check whether anything was filed or sold, shows what the attempt's own record says it
   reached, and Start again goes ahead only once the person confirms nothing was; each confirmation
   is kept as a small record in `first-setup-start-again-confirmations/` in the state folder.
+  A2028 (2026-12-12) applies this warning to an interrupted publication with matching trading
+  settings and a missing database. See [the cases and limits](self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
 - **Q2:** one note per box, whatever the tax number or environment.
 - **Q3:** nothing deletes the note in normal operation (a read, a start, Start again, a restore or
   the in-app reset); a reinstall from the USB stick should keep it (a proposed change to B3's

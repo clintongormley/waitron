@@ -316,9 +316,9 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 and A1161 list what still refuses.
   [Audit](backlog/self-service-refusals.md#setup-state).
 
-- **A1159: some setup databases the box cannot read still refuse Start again.** A damaged one is
-  deleted since A1131bc slice 2; one it may not open, one beside a journal, and a damaged `node.db`
-  still refuse. Left open by A1099.
+- **A1159: some setup databases the box cannot read still refuse Start again.** Unreadable,
+  oversized and rollback-journal cases, a damaged node database, and missing databases with
+  uncertain setup evidence still refuse.
   [Audit](backlog/self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
 
 - **A1161: with the database present, a public record or documents file still dead-ends Start

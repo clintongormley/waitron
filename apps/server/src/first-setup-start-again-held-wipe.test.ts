@@ -7,6 +7,7 @@ import {
   hourAfterWipe,
   seedResolutionRecord,
   exists,
+  venueDb,
   type Held,
 } from "../test/start-again-held-fixture.js";
 import {
@@ -20,7 +21,7 @@ import { Socket } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
-import { access, rm, rmdir, unlink } from "node:fs/promises";
+import { access, rmdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import {
@@ -75,23 +76,66 @@ it("a held setup database, when the box knows no modules, refuses the summary an
   expect(holdingsRead.calls).toBe(0);
 });
 
-it("a held setup database, its venue.db missing and trading settings saved, refuses the summary and Start again setup.not_ready for state/trading.env, and nothing changes", async () => {
-  const f = await heldSetup({ tradingSettings: true });
-  for (const name of ["venue.db", "venue.db-wal", "venue.db-shm"])
-    await rm(join(f.roots.venueDir, name), { force: true });
-  const { ids, actions } = await withoutSignIn(f);
-  const refusal = { code: "setup.not_ready", reason: "refused artifact: state/trading.env" };
-  await expectStartAgainRefused(f, () => actions.startAgainSummary(ids).then(() => {}), refusal);
-  await expectStartAgainRefused(
-    f,
-    () =>
-      actions.startAgainFirstSetup({
-        ...ids,
-        confirmMissingDatabase: { nothingFiledOrSold: true, shown: { reached: "fiscal-finished" } },
-      }),
-    refusal,
-  );
+it("a committed setup with saved trading settings and an empty write-ahead log can start again after losing its database", async () => {
+  const f = await missingHeldDatabase({ tradingSettings: true });
+  await writeFile(`${venueDb(f)}-wal`, "");
+  await startAgainMissing(f);
+  await expectStartAgainDeleted(f.roots);
+  await expect(access(join(f.roots.stateDir, "trading.env"))).rejects.toMatchObject({
+    code: "ENOENT",
+  });
 });
+
+it("a held setup with its database, trading settings and a nonempty write-ahead log can still start again", async () => {
+  const f = await heldSetup({ tradingSettings: true, crash: { walBytes: 8000 } });
+  const { ids, actions } = await withoutSignIn(f);
+  await expect(actions.startAgainSummary(ids)).resolves.toEqual({ reached: "fiscal-finished" });
+  await expect(actions.startAgainFirstSetup(ids)).resolves.toBeUndefined();
+  await expectStartAgainDeleted(f.roots);
+});
+
+it.each(["mismatched node", "remaining write-ahead log"] as const)(
+  "a committed setup with a missing database and %s refuses Start again and keeps its files",
+  async (leftover) => {
+    const f =
+      leftover === "mismatched node"
+        ? await missingHeldDatabase({ tradingSettings: true })
+        : await heldSetup({ tradingSettings: true, crash: { walBytes: 8000, invoices: 1 } });
+    if (leftover === "mismatched node")
+      await writeFile(
+        join(f.roots.stateDir, "trading.env"),
+        "WAITRON_NODE_ID=11111111-1111-4111-8111-111111111111\n",
+      );
+    else await unlink(venueDb(f));
+    const { ids, actions } = await withoutSignIn(f);
+    const refusal = {
+      code: "setup.not_ready",
+      params: { cause: "unexpected" },
+      reason: expect.stringContaining(
+        leftover === "mismatched node" ? "state/trading.env" : "venue.db-wal",
+      ),
+    };
+    await expectStartAgainRefused(
+      f,
+      async () => {
+        await actions.startAgainSummary(ids);
+      },
+      refusal,
+    );
+    await expectStartAgainRefused(
+      f,
+      () =>
+        actions.startAgainFirstSetup({
+          ...ids,
+          confirmMissingDatabase: {
+            nothingFiledOrSold: true,
+            shown: { reached: "fiscal-finished" },
+          },
+        }),
+      refusal,
+    );
+  },
+);
 
 it("with the setup database missing and a hot journal left where it was, Start again's wipe leaves no journal", async () => {
   const f = await missingHeldDatabase();

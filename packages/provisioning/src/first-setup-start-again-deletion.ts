@@ -87,9 +87,9 @@ async function refusedNames(root: Root, stateDir: string): Promise<readonly stri
 }
 
 /**
- * `held`: the setup database holds what activation wrote, so the `HELD_ONLY` files activation
- * writes after its commit are deleted with it rather than refused. `nodeId`: the attempt's node;
- * without it, no node.db row counts as the attempt's.
+ * The caller can set `held` after checking the setup's database or its interrupted publication
+ * settings. The disk check otherwise refuses `HELD_ONLY` files. `nodeId` identifies the attempt's
+ * node. Without it, no node.db row counts as the attempt's.
  */
 type Options = { held?: true; nodeId?: string };
 const HELD_ONLY = [TRADING_ENV_FILE] as const;
