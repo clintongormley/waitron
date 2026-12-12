@@ -11,7 +11,7 @@ import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { en, es } from "../i18n/strings.js";
+import { en, es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import type { CopiedBillsList } from "../widgets/copied-bills-list.js";
 import { HandoverIntervalsScreen } from "./handover-intervals-screen.js";
 
@@ -409,7 +409,14 @@ it.each([
   ["R1", "en-GB", "Corrective invoice"],
   ["R5", "es-ES", es["returned_invoices.kind_correction_receipt"]],
   ["R4", "es-ES", es["returned_invoices.kind_correction"]],
-] as const)("names a returned %s in %s", async (kind, locale, named) => {
+  ["R5", "ca-ES", regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"], "earlier-ca"],
+  [
+    "R5",
+    "ca-ES-valencia",
+    regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"],
+    "earlier-va",
+  ],
+] as const)("names a returned %s in %s", async (kind, locale, named, correctsRecordId?: string) => {
   setLocale(locale);
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
@@ -417,7 +424,9 @@ it.each([
       listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: async () => ({
         ...invoicePage,
-        rows: [{ ...invoice, kind, category: "correction" }],
+        rows: [
+          { ...invoice, kind, category: "correction", correctsRecordId: correctsRecordId ?? null },
+        ],
         total: 1,
       }),
     } as unknown as DashboardApi,
@@ -425,11 +434,35 @@ it.each([
   const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
   await vi.waitFor(() => expect(table().rows).toHaveLength(1));
   await table().updateComplete;
-  const cell = [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
-    value.textContent!.includes("A/42"),
-  )!;
-  expect(cell.textContent).toContain(named);
-  expect(cell.textContent).toContain(kind);
+  const invoiceText =
+    [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
+      value.textContent?.includes(invoice.invoiceNumber),
+    )?.textContent ?? "";
+  expect(invoiceText).toContain(invoice.invoiceNumber);
+  expect(invoiceText).toContain(named);
+  expect(invoiceText).toContain(kind);
+  if (locale === "ca-ES" || locale === "ca-ES-valencia") {
+    const words: Partial<Record<StringKey, string>> = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    const searchLabel = tableSearchInput(table().shadowRoot!).placeholder;
+    expect(searchLabel).not.toBe(en["returned_invoices.search"]);
+    expect(searchLabel).toBe(words["returned_invoices.search"]);
+    expect(el.shadowRoot!.querySelector("section.returned-invoices p")?.textContent).toBe(
+      words["returned_invoices.tracking"],
+    );
+    expect(table().shadowRoot!.textContent).toContain(
+      words["returned_invoices.position"]!.replace("{sequence}", String(invoice.sequence)),
+    );
+    expect(table().getAttribute("aria-label")).toBe(words["returned_invoices.title"]);
+    expect(table().columns.find(({ key }) => key === "source")?.label).toBe(
+      words["handover_intervals.source"],
+    );
+    expect(table().shadowRoot!.textContent).toContain(
+      words["returned_invoices.corrects"]!.replace("{id}", correctsRecordId!),
+    );
+  }
 });
 
 it("lists the bills from before a switch or restore after Returned invoices, passing on whether the session may export", async () => {
