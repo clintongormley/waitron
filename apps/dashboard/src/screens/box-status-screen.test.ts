@@ -13,7 +13,7 @@ import { formatRecentMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget, timesAcrossLines } from "../widgets/test-helpers.js";
 import { goToLabel } from "../widgets/alert-format.js";
 import { guideHref } from "../help-guide.js";
@@ -2131,6 +2131,33 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(confirmButton(el)!.hasAttribute("disabled")).toBe(false);
     });
 
+    it.each(["ca-ES", "ca-ES-valencia"] as const)(
+      "shows the clock wait and its confirmation refusal in %s",
+      async (locale) => {
+        setLocale(locale);
+        const words = {
+          ...regionalDashboardCatalogues["ca-ES"],
+          ...regionalDashboardCatalogues[locale],
+        } as Partial<Record<string, string>>;
+        const el = await mountClock(
+          waitingApi(WAITING_CLOCK, { clockConfirm: vi.fn().mockRejectedValue(REFUSED("stale")) }),
+        );
+        expect(text(q(el, "h1"))).toBe(words["nav.box_status"]);
+        expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
+          words["box_status.clock.waiting"]!.replace("{agreed}", "1").replace(
+            "{boxAt}",
+            formatAbsoluteTime(BOX_AT, locale),
+          ),
+        );
+        await userEvent.click(confirmButton(el)!);
+        await flush(el);
+        const refusal = q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]");
+        expect(refusal!.getAttribute("role")).toBe("alert");
+        expect(text(refusal)).toBe(words["box_status.clock.confirm_refused_stale"]);
+        expect(confirmButton(el)!.hasAttribute("disabled")).toBe(false);
+      },
+    );
+
     it.each([
       ["en", "/help/en/box-status#clock-waiting"],
       ["es", "/help/es/box-status#clock-waiting"],
@@ -2577,6 +2604,20 @@ describe("dashboard-box-status-screen's restart of the box", () => {
     expect(text(q(el, "[data-test=box-restart]"))).toBe(es["box_status.restart.title"]);
     expect(text(q(el, "[data-test=box-restart-what]"))).toBe(es["box_status.restart.what"]);
     expect(text(q(el, "[data-test=box-restart-confirm]"))).toBe(es["box_status.restart.confirm"]);
+  });
+
+  it.each([
+    ["ca-ES", "Atura"],
+    ["ca-ES-valencia", "Para"],
+  ] as const)("shows the restart choices in %s", async (locale, stop) => {
+    setLocale(locale);
+    const el = await mountRestart(restartApi());
+    await openConfirm(el);
+    expect(dialog(el).getAttribute("heading")).toBe("Vols reiniciar el servidor?");
+    expect(buttons(el)).toEqual([
+      ["box-restart-stop", "secondary", stop],
+      ["box-restart-confirm", "primary", "Reinicia"],
+    ]);
   });
 });
 

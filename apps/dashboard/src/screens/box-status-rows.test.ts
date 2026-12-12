@@ -191,6 +191,24 @@ describe("boxStatusRows", () => {
     });
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "introduces the full tax-agency comparison date in %s",
+    (locale) => {
+      setLocale(locale);
+      const health = quietHealth();
+      for (const [driftSeconds, day] of [
+        [-90, 1],
+        [-2, 11],
+        [90, 22],
+      ] as const) {
+        const measuredAt = `2026-10-${String(day).padStart(2, "0")}T12:03:00.000Z`;
+        health.clock.authority = { state: "ok", driftSeconds, measuredAt };
+        const clock = row(boxStatusRows(health, []).rows, "clock");
+        expect(clock.details[0]).toContain(` el dia ${day}\u00a0`);
+      }
+    },
+  );
+
   it("stops Sales and Disk on a full disk, both worded as the disk", () => {
     const { rows } = boxStatusRows(quietHealth({ notices: [DISK_FULL] }), []);
     expect(row(rows, "sales")).toMatchObject({

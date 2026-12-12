@@ -664,6 +664,64 @@ it("fill inserts each value as written, never reading it as a pattern or a place
   expect(fill("floor_plan_editor.name_range", { first: "X" })).toBe("X to {last}");
 });
 
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "uses visible Dashboard labels in %s Box status guidance",
+  (locale) => {
+    const check = t("box_status.clock.admin.open", locale);
+    expect(t("box_status.clock.confirm_help", locale)).toContain(`«${check}»`);
+    expect(t("box_status.clock.confirm_help_host_silent", locale)).toContain(`«${check}»`);
+    expect(t("box_status.sales.clock_waiting", locale)).toContain(
+      `«${t("box_status.part.clock", locale)}»`,
+    );
+    expect(t("box_status.clock.admin.sign_in_hint", locale)).toContain(
+      `«${t("permission.node.manage", locale)}»`,
+    );
+    expect(t("box_status.fillers", locale)).toContain(`«${t("nav.backup", locale)}»`);
+    expect(codeMessage("fiscal.awaiting_certificate", locale)).toBe(
+      t("box_status.retry_awaiting_certificate", locale),
+    );
+  },
+);
+
+it.each([
+  ["ca-ES", "servei d’hora encara corregeixi"],
+  ["ca-ES-valencia", "servici d’hora encara corregisca"],
+])("explains how the clock can still recover without a manual change in %s", (locale, words) => {
+  expect(t("box_status.clock.admin.set.refused.host_unavailable", locale)).toContain(words);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "ties the continued payments pause to the clocks disagreeing in %s",
+  (locale) => {
+    expect(t("box_status.clock.confirm_help_host_silent", locale)).toMatch(
+      /Si no coincid(?:eix|ix)en, [^.]+, de manera que els cobraments continuen en espera\.$/,
+    );
+  },
+);
+
+it.each([
+  ["box_status.clock.admin.sign_in_hint", "Per a confirmar o corregir"],
+  ["box_status.clock.admin.set.sign_in_again", "per a continuar"],
+  ["box_status.free_nothing", "per a alliberar"],
+  ["box_status.clock.confirm_help_host_silent", "per a comparar-les"],
+] as const)("uses Valencian purpose wording for %s", (key, words) => {
+  expect(t(key, "ca-ES-valencia")).toContain(words);
+});
+
+it.each([
+  ["ca-ES", "ha fet un salt"],
+  ["ca-ES-valencia", "ha fet un bot"],
+])("gives each waiting reason its own explanation in %s", (locale, jump) => {
+  const start = t("box_status.clock.waiting", locale);
+  expect(start).toContain("({agreed} de 2 fins ara)");
+  expect(start).not.toContain(jump);
+  expect(t("box_status.clock.waiting_jumped", locale)).toContain(jump);
+  expect(t("box_status.clock.waiting_future_date", locale)).toContain("venda amb data futura");
+  expect(t("box_status.clock.waiting_identity_change", locale)).toContain(
+    "instal·lació fiscal nova",
+  );
+});
+
 it("words every part of the Box status page in both languages, with the same placeholders", () => {
   const keys = Object.keys(en).filter((key) => key.startsWith("box_status."));
   const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
