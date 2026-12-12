@@ -7954,8 +7954,7 @@ export class TillApp extends LitElement {
         this.lateSendApproval = { ...open, busy: false, error: pinError };
       else {
         this.lateSendApproval = null;
-        const { code } = pinError;
-        this.errorKey = pinRefusalKey(code) ?? { code };
+        this.errorKey = pinRefusalKey(pinError.code) ?? { code: pinError.code };
       }
       return;
     }
