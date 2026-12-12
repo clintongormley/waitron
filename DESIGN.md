@@ -1025,13 +1025,27 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`); on 5 Dec `s4a`'s muted "… was paid as No. 42."
   line went: the order shows only its rows and total (desk `done/20261205-0506-h-o10d-till-rounds.md`).
   Later words win: `s4a`'s order screen is the Counter entry's (`c2`, `c3`).
-- **After payment (Find a bill, receipt, refund, change how paid):** `till/` `be`, `bf`, `bg`,
-  `bh`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
+- **After payment (Find a bill, receipt):** `till/` `be`, and `bf` with the actions of
+  `mockups/2026-12-08-one-refund-window/` `7-receipt`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
   a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
   are found with a filter. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md`
   §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026, the owner's words: "it
   should be one results table, that allows you to filter on overpaid bills should you so choose"
   (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-find-bill-rows.md`). Set aside: `6a-find-bill-*`'s Overpaid group.
+- **Refunds (reopen a closed bill, the refund window, View payments, move a payment):**
+  `mockups/2026-12-08-one-refund-window/` `1-closed` to `8-closed-underpaid`. Spec:
+  `2026-12-08-one-refund-window-design.md` §4. Approved 8 Dec, the owner's words: "looks good" (the
+  spec's Drawings note). Later words win: receipt numbers and quantities follow Formats, not the
+  frames ("T-0412", "1 Croquetas"; its `NOTES.md`). Set aside: `till/` `bg`; `till/` `bh`, Change how
+  it was paid ("Drop it", owner, 8 Dec 15:49, desk `done/20261208-1523-o-change-how-paid.md`).
+- **Booking payments (recorded on the dashboard before the day, taken off the bill on the till):**
+  `mockups/2026-12-07-booking-payments/index.html` `B1` to `B4-receipt` (dashboard) and `T1` to
+  `T6-unsent` (till), with their `-es` frames; pictures in
+  `~/waitron-campaign-l/receipts/adviser-advances/piece4-drawing/`. Plan:
+  `docs/superpowers/plans/2026-12-05-adviser-advances-piece4.md`. Approved 7 Dec 18:06 (desk
+  `done/20261207-1745-l-advances-piece4-frames.md`). Later words win, same answer: the date uses the
+  browser's own box, the till says «Aplicar», no "Invoice" label sits over Receipt / Full invoice,
+  Pay is teal when nothing is unsent, and `B2b`'s refusal names €3,000.00.
 - **Find a bill's collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen
   bill):** `mockups/2026-12-07-a1914-reopen-left-unpaid/` R1, R1-es, R6, with R2, R1b and the
   Counter row `R2-counter-390-light` (pictures in `~/waitron-campaign-l/receipts/a1914/drawing/`).
@@ -1057,7 +1071,7 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   and R6; options A and C's other frames.
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12. Approved 2 Dec. Not `7-sales`, which the
-  owner asked to change.
+  owner asked to change. Set aside: `2-refund`, for `4-refund` in the Refunds entry.
 - **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
   `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
   §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov).
