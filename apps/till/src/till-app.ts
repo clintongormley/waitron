@@ -243,7 +243,6 @@ import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import {
   CounterRound,
-  askCounterDeadEnds,
   counterOrderOffers,
   counterSaleLines,
   hasCounterAdditions,
@@ -4018,7 +4017,7 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A custom line keeps its station, as in {@link #askCounterDeadEnds}. */
+  /** A custom line keeps its station, as in TillCounterPlacement.askCounterDeadEnds. */
   #clearUnlistedCounterStations(): void {
     if (!this.#stationsLoaded) return;
     const available = new Set(this.stations.map((station) => station.id));
@@ -4351,7 +4350,7 @@ export class TillApp extends LitElement {
       );
     if (
       recheck &&
-      (await this.#askCounterDeadEnds("pay", true, inactiveChoice)) &&
+      (await this.#counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
       session === this.#operatorSession
     )
       await this.#onConfirmPayment(event, true, lateSend, form, closedZoneId);
@@ -4629,7 +4628,7 @@ export class TillApp extends LitElement {
       );
     if (
       recheck &&
-      (await this.#askCounterDeadEnds("pay", true, inactiveChoice)) &&
+      (await this.#counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
       session === this.#operatorSession
     )
       await this.#collectCard(event, true, lateSend, closedZoneId);
@@ -4692,19 +4691,6 @@ export class TillApp extends LitElement {
     resolve?.(decision);
   }
 
-  #askCounterDeadEnds(
-    step: "pay" | "place" | "edit",
-    proceedWithoutAnswer = true,
-    clearInactiveChoices = false,
-  ) {
-    return askCounterDeadEnds(this.api, this.#store, this.counterServiceZoneId, {
-      step,
-      proceedWithoutAnswer,
-      clearInactiveChoices,
-      open: this.#openDeadEnds.bind(this),
-    });
-  }
-
   #askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
     return askStoredDeadEnds(this.#openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
   }
@@ -4741,9 +4727,10 @@ export class TillApp extends LitElement {
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
     const asks = asksCustomItemPin(this.#store, this.permissions);
-    void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
-      .then((approved) => approved && customRates.basketRatesChosen(this.#store, this.#rates.ask))
-      .then((rated) => rated && this.#askCounterDeadEnds("pay"))
+    void this.#counterPlacement
+      .checkBeforeTender(
+        asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true),
+      )
       .then(resolve);
   }
 
@@ -4912,7 +4899,8 @@ export class TillApp extends LitElement {
     refuseOverLimit: (saving) => this.#refuseOverLimit(saving),
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#askLateSendAtCounter(...args),
-    askCounterDeadEnds: (...args) => this.#askCounterDeadEnds(...args),
+    counterZone: () => this.counterServiceZoneId,
+    openDeadEnds: this.#openDeadEnds.bind(this),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
     saveUnsavedReceiptLanguage: (id) => this.#receiptLanguage.saveUnsavedChoice(id),
@@ -10235,7 +10223,11 @@ export class TillApp extends LitElement {
     if (refused) {
       if (
         deadEnd !== undefined &&
-        (await this.#askCounterDeadEnds("place", false, deadEnd === "route.station_inactive"))
+        (await this.#counterPlacement.askCounterDeadEnds(
+          "place",
+          false,
+          deadEnd === "route.station_inactive",
+        ))
       ) {
         this.errorKey = undefined;
         await this.#onCounterBillPay(event, true, lateSend, closedZoneId);

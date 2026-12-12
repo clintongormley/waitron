@@ -1401,10 +1401,11 @@ describe("a custom item's approval at Pay", () => {
       const rates = () => el.shadowRoot!.querySelector("till-custom-item-rates-dialog");
       expect(approval(counter())).not.toBeNull();
       expect(rates()).toBeNull();
+      expect(noDeadEnds).not.toHaveBeenCalled();
       await enterPin(el, approval(counter())!, "m-2", "5678");
       expect(approval(counter())).toBeNull();
       expect(rates()).not.toBeNull();
-      expect(noDeadEnds).not.toHaveBeenCalled();
+      expect(noDeadEnds).toHaveBeenCalledOnce();
       expect(answers).toEqual([]);
     });
 

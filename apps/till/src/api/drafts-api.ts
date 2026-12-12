@@ -88,6 +88,11 @@ export type FreshDraftLineInput = Omit<
 
 export type DraftLineInput = FreshDraftLineInput;
 
+export interface SaleDeadEndAnswer extends DeadEndAnswer {
+  needsPreparation: boolean;
+  numbered: boolean;
+}
+
 export interface DeadEndAnswer {
   sends: boolean;
   deadEnds: {
@@ -373,7 +378,7 @@ export class DraftsApi extends PaymentsApi {
         })
       | (SaleLine & { workingOrderLineId?: string })[],
     workingOrderId?: string,
-  ): Promise<DeadEndAnswer> {
+  ): Promise<SaleDeadEndAnswer> {
     return this.#request(
       "/api/dead-ends/sale",
       "POST",
