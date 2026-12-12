@@ -37,7 +37,6 @@ import {
   dashboardSessions,
   loginWithPin,
   ensureBuiltInRoles,
-  issueAccountAction,
   defaultPermissionsFor,
   persons,
   webauthnCredentials,
@@ -977,6 +976,17 @@ describe("Management API staff + session routes", () => {
       purpose: "invitation",
     });
     expect(inspected.headers.get("set-cookie")).toBeNull();
+    for (const purpose of ["password_reset", "promotion"]) {
+      const refused = await app.request("/management-api/account-actions/inspect", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, purpose }),
+      });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({
+        error: { code: "account_action.invalid", params: {} },
+      });
+    }
 
     const completed = await app.request("/management-api/account-actions/complete", {
       method: "POST",
@@ -2092,37 +2102,6 @@ describe("Management API — Google sign-in edges, credential checks and staff l
     }
     await app.flushMail();
     expect(sent).toEqual([]);
-  });
-
-  it("inspects a legacy password-reset token and refuses an unknown purpose", async () => {
-    const { staffId } = await setupVenue();
-    const app = mountApp();
-    const { token } = await withTransaction(suite.db, (tx) =>
-      issueAccountAction(tx, { personId: staffId, purpose: "password_reset" }),
-    );
-    const inspect = (purpose: string) =>
-      app.request("/management-api/account-actions/inspect", {
-        method: "POST",
-        headers: json,
-        body: JSON.stringify({ token, purpose }),
-      });
-    const good = await inspect("password_reset");
-    expect(good.status).toBe(200);
-    expect(await good.json()).toEqual({ email: STAFF_EMAIL, purpose: "password_reset" });
-    const bogus = await inspect("promotion");
-    expect(bogus.status).toBe(400);
-    expect(await bogus.json()).toEqual({ error: { code: "account_action.invalid", params: {} } });
-    const completed = await app.request("/management-api/account-actions/complete", {
-      method: "POST",
-      headers: json,
-      body: JSON.stringify({
-        token,
-        purpose: "password_reset",
-        password: "a replacement password",
-      }),
-    });
-    expect(completed.status).toBe(200);
-    expect(await completed.json()).toEqual({ personId: staffId, authenticated: false });
   });
 
   it("refuses an invitation whose telephone is neither text nor null, creating nobody", async () => {

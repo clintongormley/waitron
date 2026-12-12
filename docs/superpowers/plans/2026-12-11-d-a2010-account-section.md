@@ -25,8 +25,8 @@ Leave A1089, Users’ reset commands and the dashboard-only data copy as specifi
 PIN recovery code (4) and invitation code (5). Hold each mail cutover until its D717 support ships.
 Until then a box using Cloud keeps today’s Users Reset PIN and reset and invitation links. Forgot
 PIN stays unavailable. Prove SMTP and Cloud delivery and on-box redemption before each switch.
-Keep links already sent usable until expiry or replacement while the venue keeps their proofs.
-Cut 2 rebuilds the preproduction baseline. Resetting a venue discards its old proofs.
+Cut 2 rebuilds the preproduction baseline and removes password-reset links. Invitation links stay
+available until the invitation code cut.
 
 1. **Manager PIN** (190 code / 155 test lines). `till-shell-menus.ts`, `till-session-routes.ts` and
    Identity `staff.ts` use the Reset PIN authority rule with the current till actor, for both list and

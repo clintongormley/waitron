@@ -70,6 +70,9 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
       Promise.resolve({ email: "new@example.test", purpose }),
     ),
     completeAccountAction: vi.fn().mockResolvedValue({ personId: "p1", authenticated: true }),
+    completePasswordResetByCode: vi
+      .fn()
+      .mockResolvedValue({ personId: "p1", authenticated: false }),
     passkeyAuthOptions: vi
       .fn()
       .mockResolvedValue({ challengeHandle: "h1", options: { challenge: "AQID" } }),
@@ -124,6 +127,17 @@ async function openPasskey(el: LoginScreen, email = "owner@x.com"): Promise<void
 async function openPassword(el: LoginScreen, email = "owner@x.com"): Promise<void> {
   Object.assign(el as unknown as Record<string, string>, { email, step: "password" });
   await el.updateComplete;
+}
+
+async function saveResetPassword(el: LoginScreen, email: string, password: string): Promise<void> {
+  await openPassword(el, email);
+  click(el, "reset-by-email");
+  await flush(el);
+  input(el, "reset-code", "123456");
+  input(el, "new-password", password);
+  input(el, "repeat-password", password);
+  click(el, "save-reset-password");
+  await flush(el);
 }
 
 async function openGoogle(el: LoginScreen, email = "owner@x.com"): Promise<void> {
@@ -261,11 +275,18 @@ describe("login-screen", () => {
     expect(localStorage.getItem("waitron-login-preference")).toBeNull();
   });
 
-  it("uses the reset heading for a password reset link", async () => {
-    history.replaceState(null, "", "/account?token=reset&purpose=password_reset");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+  it("opens sign-in for a retired reset link without using its email or token", async () => {
+    history.replaceState(
+      null,
+      "",
+      "/account?token=reset&purpose=password_reset#email=old%40example.test",
+    );
+    const api = stubApi();
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(t("account.reset_title"));
+    expect(api.inspectAccountAction).not.toHaveBeenCalled();
+    expect(field(el, "email").value).toBe("");
+    expect(el.shadowRoot!.querySelector("[data-test=complete-account]")).toBeNull();
   });
 
   it("clears enrollment errors and returns to password entry after Skip", async () => {
@@ -489,19 +510,14 @@ describe("login-screen", () => {
   });
 
   it("offers passkey setup after reset only once password and second factor succeed", async () => {
-    history.replaceState(null, "", "/account?token=reset&purpose=password_reset");
     const api = stubApi({
-      completeAccountAction: vi.fn().mockResolvedValue({ personId: "p1", authenticated: false }),
       login: vi
         .fn()
         .mockRejectedValueOnce({ code: "totp.required" })
         .mockResolvedValue({ personId: "p1" }),
     });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await flush(el);
-    input(el, "new-password", "replacement password");
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!.click();
-    await flush(el);
+    await saveResetPassword(el, "new@example.test", "replacement password");
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBeNull();
     await continueWithEmail(el, "new@example.test");
     input(el, "password", "replacement password");
@@ -873,21 +889,16 @@ describe("login-screen", () => {
   });
 
   it("finishes password recovery at login without creating a session", async () => {
-    const api = stubApi({
-      completeAccountAction: vi.fn().mockResolvedValue({ personId: "p1", authenticated: false }),
-    });
-    history.replaceState(
-      null,
-      "",
-      "/account?token=token-1&purpose=password_reset#email=new%40example.test",
-    );
+    const api = stubApi();
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await flush(el);
-    (el as unknown as { password: string }).password = "a replacement password";
     const events: Event[] = [];
     el.addEventListener("logged-in", (event) => events.push(event));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=complete-account]")!.click();
-    await flush(el);
+    await saveResetPassword(el, "new@example.test", "a replacement password");
+    expect(api.completePasswordResetByCode).toHaveBeenCalledWith({
+      email: "new@example.test",
+      code: "123456",
+      password: "a replacement password",
+    });
     expect(events).toHaveLength(0);
     expect(el.shadowRoot!.textContent).toContain(codeMessage("password.reset_complete"));
     expect(
@@ -923,34 +934,31 @@ describe("login-screen", () => {
     );
   });
 
-  it.each(["invitation", "password_reset"])(
-    "offers generic recovery for an expired %s link",
-    async (purpose) => {
-      setLocale("en-GB");
-      const api = stubApi({
-        inspectAccountAction: vi.fn().mockRejectedValue({ code: "account_action.invalid" }),
-      });
-      history.replaceState(
-        null,
-        "",
-        `/account?token=expired&purpose=${purpose}#email=pending%40example.test`,
-      );
-      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-      await flush(el);
+  it("offers generic recovery for an expired invitation link", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      inspectAccountAction: vi.fn().mockRejectedValue({ code: "account_action.invalid" }),
+    });
+    history.replaceState(
+      null,
+      "",
+      "/account?token=expired&purpose=invitation#email=pending%40example.test",
+    );
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    await flush(el);
 
-      expect(el.shadowRoot!.querySelector("[data-test=resend-account-link]")).not.toBeNull();
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=resend-account-link]")!.click();
-      await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=resend-account-link]")).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=resend-account-link]")!.click();
+    await flush(el);
 
-      expect(api.requestPasswordReset).toHaveBeenCalledWith("pending@example.test");
-      expect(field(el, "reset-code")).toBeTruthy();
-      const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
-      expect(notice).toContain("pending@example.test");
-      expect(notice).toContain(
-        "Type the code from it, then choose a password. If it is an invitation, open its link.",
-      );
-    },
-  );
+    expect(api.requestPasswordReset).toHaveBeenCalledWith("pending@example.test");
+    expect(field(el, "reset-code")).toBeTruthy();
+    const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
+    expect(notice).toContain("pending@example.test");
+    expect(notice).toContain(
+      "Type the code from it, then choose a password. If it is an invitation, open its link.",
+    );
+  });
 
   it("cancels account setup and returns to a blank email form", async () => {
     history.replaceState(
@@ -3631,8 +3639,8 @@ describe("login-screen: the sign-in card", () => {
     return el;
   }
 
-  async function openAccountAction(purpose: "invitation" | "password_reset" = "invitation") {
-    history.replaceState(null, "", `/account?token=setup&purpose=${purpose}`);
+  async function openInvitation() {
+    history.replaceState(null, "", "/account?token=setup&purpose=invitation");
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
     await flush(el);
     return el;
@@ -3663,8 +3671,7 @@ describe("login-screen: the sign-in card", () => {
     ["code", openFactor],
     ["Check your email", openResetSent],
     ["passkey offer", async () => (await mountPasskeyOffer()).el],
-    ["account setup", () => openAccountAction("invitation")],
-    ["password reset", () => openAccountAction("password_reset")],
+    ["account setup", openInvitation],
   ];
 
   it.each(steps)(
@@ -3736,19 +3743,12 @@ describe("login-screen: the sign-in card", () => {
   it.each(themes)(
     "draws the password-reset-complete notice as plain text, not as an error (%s theme)",
     async (theme) => {
-      const api = stubApi({
-        completeAccountAction: vi.fn().mockResolvedValue({ personId: "p1", authenticated: false }),
-      });
-      history.replaceState(
-        null,
-        "",
-        "/account?token=token-1&purpose=password_reset#email=new%40example.test",
+      const { el } = await mountWidget<LoginScreen>(
+        "dashboard-login-screen",
+        { api: stubApi() },
+        theme,
       );
-      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api }, theme);
-      await flush(el);
-      (el as unknown as { password: string }).password = "a replacement password";
-      click(el, "complete-account");
-      await flush(el);
+      await saveResetPassword(el, "new@example.test", "a replacement password");
       const notice = card(el).querySelector<HTMLElement>(".notice")!;
       expect(notice.textContent!.trim()).toBe(codeMessage("password.reset_complete"));
       expect(notice.dataset.tone).toBeUndefined();
@@ -4614,19 +4614,16 @@ describe("login-screen: chosen email", () => {
     expect(named[0]!.value).toBe("bea@x.com");
   });
 
-  it.each(["invitation", "password_reset"])(
-    "shows the %s page's address in the account box without a Change action",
-    async (purpose) => {
-      history.replaceState(null, "", `/account?token=token-1&purpose=${purpose}`);
-      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-      await flush(el);
-      await expect.element(page.getByText("new@example.test", { exact: true })).toBeVisible();
-      await expect
-        .element(page.getByRole("textbox", { name: t("login.email") }))
-        .not.toBeInTheDocument();
-      expect(el.shadowRoot!.querySelector("[data-test=change-account]")).toBeNull();
-    },
-  );
+  it("shows the invitation's address in the account box without a Change action", async () => {
+    history.replaceState(null, "", "/account?token=token-1&purpose=invitation");
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    await flush(el);
+    await expect.element(page.getByText("new@example.test", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("textbox", { name: t("login.email") }))
+      .not.toBeInTheDocument();
+    expect(el.shadowRoot!.querySelector("[data-test=change-account]")).toBeNull();
+  });
 });
 
 it("account-link cancellation preserves the accepted history index and publishes the login address", async () => {

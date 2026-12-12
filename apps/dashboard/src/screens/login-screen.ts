@@ -79,11 +79,9 @@ const FAILURE_NOTICES: ReadonlySet<string> = new Set([
 const PASSKEY_CHALLENGE_LIFETIME_MS = 5 * 60_000;
 const PASSKEY_RENEWAL_MS = PASSKEY_CHALLENGE_LIFETIME_MS - 60_000;
 
-type AccountActionPurpose = "invitation" | "password_reset";
-
-function actionPurposeFromUrl(): AccountActionPurpose | null {
-  const purpose = new URLSearchParams(window.location.search).get("purpose");
-  return purpose === "invitation" || purpose === "password_reset" ? purpose : null;
+function invitationTokenFromUrl(): string | null {
+  const query = new URLSearchParams(window.location.search);
+  return query.get("purpose") === "invitation" ? query.get("token") : null;
 }
 
 function actionEmailFromUrl(): string {
@@ -289,11 +287,11 @@ export class LoginScreen extends LitElement {
   /** Holds back the passkey autofill and Google reads while the person may prove already signed in. */
   @property({ attribute: false }) checkingSession = false;
   @property({ attribute: false }) reload: () => void = () => location.reload();
-  private readonly rememberedLogin = new URLSearchParams(window.location.search).has("token")
-    ? null
-    : readLoginPreference();
+  @state() private token = invitationTokenFromUrl();
+  private readonly rememberedLogin = this.token === null ? readLoginPreference() : null;
   @state() private busy = false;
-  @state() private email = actionEmailFromUrl() || this.rememberedLogin?.email || "";
+  @state() private email =
+    (this.token === null ? this.rememberedLogin?.email : actionEmailFromUrl()) ?? "";
   @state() private password = "";
   @state() private resetCode = "";
   @state() private repeatPassword = "";
@@ -308,8 +306,6 @@ export class LoginScreen extends LitElement {
   private completedLogin: CompletedLogin | null = null;
   @state() private passkeyFactorRequired = false;
   @state() private rememberEmail = this.rememberedLogin?.persistent ?? false;
-  @state() private token: string | null = new URLSearchParams(window.location.search).get("token");
-  @state() private actionPurpose: AccountActionPurpose | null = actionPurposeFromUrl();
   @state() private actionValidated = false;
   private readonly resetDeadlines = new Map<string, number>();
   readonly #resetClock = new TickingClock(
@@ -383,7 +379,6 @@ export class LoginScreen extends LitElement {
     )
       return;
     this.token = null;
-    this.actionPurpose = null;
     this.actionValidated = false;
     this.#resetLoginForm();
   };
@@ -399,7 +394,7 @@ export class LoginScreen extends LitElement {
     document.addEventListener("visibilitychange", this.#onPasskeyWake);
     window.addEventListener("focus", this.#onPasskeyWake);
     if (this.noticeCode === "node.reset") return;
-    if (this.token !== null && this.actionPurpose !== null) void this.#inspectAccountAction();
+    if (this.token !== null) void this.#inspectAccountAction();
     else if (this.rememberedLogin !== null && this.step === "password")
       this.#focusField("password");
     if (!this.checkingSession) this.#prepareWaysToSignIn();
@@ -485,9 +480,7 @@ export class LoginScreen extends LitElement {
   #shownFields(): Set<string> {
     if (this.token !== null) {
       if (!this.actionValidated) return new Set();
-      return new Set(
-        this.actionPurpose === "invitation" ? ["new-password", "new-pin"] : ["new-password"],
-      );
+      return new Set(["new-password", "new-pin"]);
     }
     switch (this.step) {
       case "email":
@@ -512,10 +505,8 @@ export class LoginScreen extends LitElement {
       if (!this.actionValidated) return errors;
       if (this.password === "") errors["new-password"] = t("form.password_required");
       else if (this.password.length < 8) errors["new-password"] = codeMessage("password.too_short");
-      if (this.actionPurpose === "invitation") {
-        if (this.pin === "") errors["new-pin"] = t("form.pin_required");
-        else if (this.pin.length < 4) errors["new-pin"] = codeMessage("pin.too_short");
-      }
+      if (this.pin === "") errors["new-pin"] = t("form.pin_required");
+      else if (this.pin.length < 4) errors["new-pin"] = codeMessage("pin.too_short");
       return errors;
     }
     if (this.step === "email") {
@@ -674,11 +665,9 @@ export class LoginScreen extends LitElement {
 
   async #cancelAccountAction(): Promise<void> {
     const token = this.token;
-    const purpose = this.actionPurpose;
     const reset = () => {
-      if (!this.isConnected || this.token !== token || this.actionPurpose !== purpose) return;
+      if (!this.isConnected || this.token !== token) return;
       this.token = null;
-      this.actionPurpose = null;
       this.actionValidated = false;
       this.#resetLoginForm();
     };
@@ -697,15 +686,14 @@ export class LoginScreen extends LitElement {
   }
 
   async #inspectAccountAction(): Promise<void> {
-    if (this.busy || this.actionPurpose === null || this.token === null) return;
+    if (this.busy || this.token === null) return;
     const generation = this.#generation;
     this.busy = true;
     this.errorKey = null;
     try {
-      const inspection = await this.api.inspectAccountAction(this.token, this.actionPurpose);
+      const inspection = await this.api.inspectAccountAction(this.token, "invitation");
       if (!this.#current(generation)) return;
       this.email = inspection.email;
-      this.actionPurpose = inspection.purpose;
       this.actionValidated = true;
       this.#focusField("new-password");
     } catch (error) {
@@ -821,11 +809,6 @@ export class LoginScreen extends LitElement {
   async #completeAccount(): Promise<void> {
     const resetByCode = this.step === "reset-sent" && this.token === null;
     if (this.busy || (!resetByCode && (!this.actionValidated || this.token === null))) return;
-    const purpose = resetByCode ? "password_reset" : this.actionPurpose;
-    if (purpose === null) {
-      this.errorKey = "account_action.invalid";
-      return;
-    }
     this.errorKey = null;
     this.refusalField = null;
     if (!this.#check()) return;
@@ -842,9 +825,9 @@ export class LoginScreen extends LitElement {
           })
         : await this.api.completeAccountAction(
             this.token!,
-            purpose,
+            "invitation",
             submittedPassword,
-            ...(purpose === "invitation" ? [this.pin] : []),
+            this.pin,
           );
       if (!this.#current(generation)) return;
       this.busy = false;
@@ -856,7 +839,7 @@ export class LoginScreen extends LitElement {
         this.password = submittedPassword;
         this.#offerPasskey({
           personId: out.personId,
-          accountSetup: purpose === "invitation",
+          accountSetup: !resetByCode,
           loginMethod: "password",
           rememberEmail: false,
         });
@@ -1319,9 +1302,7 @@ export class LoginScreen extends LitElement {
     if (this.token !== null) {
       return html`
         <div class="screen">
-          <h1>
-            ${this.actionPurpose === "password_reset" ? t("account.reset_title") : t("account.setup_title")}
-          </h1>
+          <h1>${t("account.setup_title")}</h1>
           ${this.actionValidated ? this.#renderLoginContext(false) : nothing}
           ${autofillUsername(this.email, "login")}
           ${
@@ -1365,26 +1346,20 @@ export class LoginScreen extends LitElement {
                     @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPasswordChange(e)}
                   >
                   </wt-input>
-                  ${
-                    this.actionPurpose === "invitation"
-                      ? html`
-                          <wt-input
-                            class="field"
-                            name="new-pin"
-                            autocomplete="off"
-                            required
-                            label=${t("account.new_pin")}
-                            type="password"
-                            .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_new_pin"), hide: t("account.hide_new_pin") }}
-                            error=${fieldError("new-pin")}
-                            .value=${this.pin}
-                            @keydown=${(e: KeyboardEvent) => this.#submitAccountOnEnter(e)}
-                            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPinChange(e)}
-                          >
-                          </wt-input>
-                        `
-                      : nothing
-                  }
+                  <wt-input
+                    class="field"
+                    name="new-pin"
+                    autocomplete="off"
+                    required
+                    label=${t("account.new_pin")}
+                    type="password"
+                    .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_new_pin"), hide: t("account.hide_new_pin") }}
+                    error=${fieldError("new-pin")}
+                    .value=${this.pin}
+                    @keydown=${(e: KeyboardEvent) => this.#submitAccountOnEnter(e)}
+                    @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPinChange(e)}
+                  >
+                  </wt-input>
                   <wt-form-actions .error=${form.bottom}>
                     <wt-button
                       slot="cancel"

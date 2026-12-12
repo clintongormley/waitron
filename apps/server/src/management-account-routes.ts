@@ -152,17 +152,13 @@ export function mountManagementAccountRoutes(
         purpose?: unknown;
       }>(c);
       completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
-      if (
-        typeof body.token !== "string" ||
-        (body.purpose !== "invitation" && body.purpose !== "password_reset")
-      ) {
+      if (typeof body.token !== "string" || body.purpose !== "invitation") {
         throw new AppError("account_action.invalid", {});
       }
-      const purpose = body.purpose;
       const inspection = await withTransaction(deps.db, async (tx) => {
         return inspectAccountAction(tx, {
           token: body.token as string,
-          purpose,
+          purpose: "invitation",
         });
       });
       return c.json(inspection);
@@ -204,22 +200,16 @@ export function mountManagementAccountRoutes(
       completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
       if (
         typeof body.token !== "string" ||
-        (body.purpose !== "invitation" && body.purpose !== "password_reset") ||
+        body.purpose !== "invitation" ||
         typeof body.password !== "string" ||
-        (body.purpose === "invitation" && typeof body.pin !== "string")
+        typeof body.pin !== "string"
       ) {
         throw new AppError("account_action.invalid", {});
       }
-      const purpose: "invitation" | "password_reset" = body.purpose;
-      const password = body.password;
-      const completion = await withTransaction(deps.db, async (tx) => {
-        const common = {
-          purpose,
-          password,
-          ...(purpose === "invitation" ? { pin: body.pin as string } : {}),
-        };
-        return completeAccountAction(tx, { ...common, token: body.token as string });
-      });
+      const { token, password, pin } = body;
+      const completion = await withTransaction(deps.db, (tx) =>
+        completeAccountAction(tx, { purpose: "invitation", token, password, pin }),
+      );
       if (completion.session === null) clearManagementCookie(c);
       else setManagementCookie(c, completion.session.token, secureCookie(c));
       return c.json({ personId: completion.personId, authenticated: completion.session !== null });
