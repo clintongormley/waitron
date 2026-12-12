@@ -1,15 +1,90 @@
 import { leaveCoordinatorFor, navigationGuardFor, type NavigationLeave } from "@waitron/ui";
 import type { LitElement } from "lit";
 import {
+  beforeDuplicateSteps,
   isPayChild,
   isRefundPhase,
   opensOverPay,
   payChildOpensFrom,
   type PayChildStep,
+  type PayParent,
   type PayPhase,
   type PayStep,
+  type Position,
   type Step,
 } from "./till-history-steps.js";
+import type { TillNavigationScreen } from "./till-navigation.js";
+
+/** The entry Back from Pay's `step` returns to: its parent, or the entry before a retired parent's
+ * copies. */
+export function payParentIndex(steps: ReadonlyMap<number, Step>, step: Step): number {
+  return step.retiredParent === undefined
+    ? step.parent
+    : beforeDuplicateSteps(steps, step.retiredParent, step);
+}
+
+export function payChildParent(
+  steps: ReadonlyMap<number, Step>,
+  pay: PayStep,
+  index = pay.index,
+): PayParent | undefined {
+  const step = steps.get(index);
+  if (step?.epoch !== pay.epoch) return;
+  const parentIndex = payParentIndex(steps, step);
+  const parent = steps.get(parentIndex);
+  if (parent?.epoch === pay.epoch && parent.payment !== undefined)
+    return [parentIndex, parent.payment];
+}
+
+export function isDirectRefund(steps: ReadonlyMap<number, Step>, pay: PayStep): boolean {
+  if (!isRefundPhase(pay.phase)) return false;
+  const index = pay.phase === "refund-approval" ? payChildParent(steps, pay)?.[0] : pay.index;
+  const step = index === undefined ? undefined : steps.get(index);
+  return step !== undefined && payParentIndex(steps, step) === pay.parent;
+}
+
+export function* payAncestors(
+  steps: ReadonlyMap<number, Step>,
+  pay: PayStep,
+): IterableIterator<PayParent> {
+  for (
+    let parent = payChildParent(steps, pay);
+    parent;
+    parent = payChildParent(steps, pay, parent[0])
+  )
+    yield parent;
+}
+
+/** Whether skipping back from Pay at `phase` to the step showing `target` passes the leave check
+ * unasked. */
+export function leavesRetiredPay(
+  host: LitElement,
+  phase: PayPhase,
+  target: PayPhase | undefined,
+): boolean {
+  return (
+    phase === "refund" ||
+    phase === "items" ||
+    (phase === "items-review" && target === "items") ||
+    (phase === "share" && target === "split") ||
+    (phase === "cash" &&
+      host.renderRoot.querySelector("till-bill-pay-dialog")?.payChildNeedsLeave("cash") === false)
+  );
+}
+
+/** Whether `position` shows Pay's step `pay`: itself, or a window's step above it whose page is
+ * Pay's entry or an entry below it, which a Forward rewrote from closed windows' steps into copies
+ * of Pay; `route` is the address's route without its window count. */
+export function showsPay(
+  pay: PayStep | undefined,
+  position: Position | undefined,
+  shown: number,
+  route: string,
+): pay is PayStep {
+  if (pay?.epoch !== position?.epoch || pay?.route !== route || !position) return false;
+  const page = position.index - shown;
+  return pay.index === page || (page < pay.index && pay.index < position.index);
+}
 
 /** Whether the entry the browser now shows is a move between Pay's own screens, from the accepted
  * entry at `href`, which Pay's leave check does not ask about. */
@@ -122,4 +197,15 @@ export function payChildAllowed(
   )
     return false;
   return payChildOpensFrom(phase, from, refundFromOtherPhase);
+}
+
+/** Closes Pay's child step `phase`, which Back has left. */
+export function leavePayChild(
+  screen: Pick<TillNavigationScreen, "closeRefundFromHistory" | "closeRefundApprovalFromHistory">,
+  dialog: HTMLElementTagNameMap["till-bill-pay-dialog"] | null,
+  phase: PayChildStep,
+): void {
+  if (phase === "refund") screen.closeRefundFromHistory();
+  else if (phase === "refund-approval") screen.closeRefundApprovalFromHistory();
+  else dialog?.leavePayChild(phase);
 }

@@ -335,8 +335,8 @@ export async function staffNoticeIn(shell: Element): Promise<TillNoticeStrip> {
 
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
 export function cleanupWidgets(): void {
-  cleanedUp = movesUnderWay > 0;
   for (const host of mounted.splice(0)) host.remove();
+  cleanedUp = movesUnderWay > 0;
   history.replaceState(originalHistoryState, "", originalUrl);
   document.body.style.background = "";
   document.documentElement.style.background = "";

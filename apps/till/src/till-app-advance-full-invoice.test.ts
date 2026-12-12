@@ -242,22 +242,23 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
 
-  it("the browser's Back while the screen holds typed details keeps the screen, and its own Back asks about them", async () => {
+  it("the browser's Back while the screen holds typed details asks about them, and Keep keeps the screen over Pay's review", async () => {
     const el = await separateChosen(fullInvoiceBill);
     const form = await openScreen(el, "[data-change-invoice]");
     await fill(form, SPANISH_CUSTOMER);
     history.back();
-    await expect
-      .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
-      .not.toBeNull();
+    const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes");
+    await expect.poll(question).toHaveProperty("open", true);
+    expect(invoiceScreen(el)).toBe(form);
+    expect(inDialog(el, "[data-quiet-pay]")).not.toBeNull();
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toBeNull();
+    await userEvent.click(
+      question()!.shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!,
+    );
+    await expect.poll(() => question()?.open ?? false).toBe(false);
     await flush(el);
     expect(invoiceScreen(el)).toBe(form);
-    invoiceBack(form).click();
-    await flush(el);
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes"))
-      .toHaveProperty("open", true);
-    expect(invoiceScreen(el)).toBe(form);
+    expect(inDialog(el, "[data-quiet-pay]")).not.toBeNull();
   });
 
   it("on a device that takes no orders, the choice names a receipt and Separate receipt keeps the bill's choice: no payer's line, and the payment sends no invoice", async () => {

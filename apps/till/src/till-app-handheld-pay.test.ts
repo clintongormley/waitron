@@ -474,7 +474,7 @@ describe("till-app: paying a table from a handheld", () => {
   );
 
   it.each(["share", "items"] as const)(
-    "browser Forward from the receipt to a left %s asks before dropping a typed email address",
+    "browser Back over the receipt's email form, after leaving a %s, asks before dropping a typed email address",
     async (way) => {
       const { el } = await mountApp(
         onPhone({
@@ -529,10 +529,18 @@ describe("till-app: paying a table from a handheld", () => {
         value: "guest@example.com",
       });
       await flush(el);
+      const emailStep = `${billPath}/payment/receipt/window/1`;
+      await expect.poll(() => location.pathname).toBe(emailStep);
 
-      history.forward();
-      await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
-      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt`);
+      history.back();
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await expect.poll(() => question.open).toBe(true);
+      expect(receipt.isConnected).toBe(true);
+      expect(form()).not.toBeNull();
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+      await expect
+        .poll(() => [navigationGuardFor(window)!.hasPendingNavigation, location.pathname])
+        .toEqual([false, emailStep]);
       expect(receipt.isConnected).toBe(true);
       expect(form()).not.toBeNull();
     },
@@ -1055,6 +1063,7 @@ describe("till-app: paying a table from a handheld", () => {
     await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
     await expect.poll(() => dialog(el)?.busy).toBe(false);
     await press(el, "[data-other-card-declined]");
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="share"]')).not.toBeNull();
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);

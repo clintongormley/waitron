@@ -1650,6 +1650,7 @@ mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves prime
 **Dividir a partes iguales**, o a los platos elegidos en **Artículos**, y desde **Dejar propina**, a la cuenta del cliente.
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
+Con una ventana abierta sobre **Cobrar**, como el idioma del ticket o los datos de factura, Atrás la cierra y te deja en **Cobrar**.
 En un punto de venta que toma pedidos, elige **Factura completa en su lugar** debajo de las opciones de cobro ([Emitir una factura completa](table-service.md#full-invoice)).
 Cuando cobras algunos platos con **Artículos**, llevan una factura completa para el cliente de
 la cuenta si ya se imprimió una factura completa o si la cuenta reabierta tiene factura completa.

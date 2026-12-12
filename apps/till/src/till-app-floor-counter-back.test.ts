@@ -16,7 +16,9 @@ import {
   openDialogs,
   openPopovers,
   pressBack,
+  pushedPaths,
   settledAt,
+  trackHistory,
   whileStepRemoval,
 } from "../test/window-back.js";
 import {
@@ -109,29 +111,16 @@ async function openReport(el: TillApp): Promise<void> {
   await flush(el, 6);
 }
 
-/** Tracks the entries the till adds or rewrites from now on. */
-function trackHistory(): { pushed: () => string[]; replaced: () => string[] } {
-  const push = vi.spyOn(history, "pushState");
-  const replace = vi.spyOn(history, "replaceState");
-  onTestFinished(() => {
-    push.mockRestore();
-    replace.mockRestore();
-  });
-  const urls = (spy: typeof push) =>
-    spy.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname);
-  return { pushed: () => urls(push), replaced: () => urls(replace) };
-}
-
 describe.each(["floor", "counter"] as const)(
   "till-app: Back on a phone's %s with a window open",
   (tab) => {
     it("closes the window and stays on the screen at its own address; the next Back does what it did before", async () => {
       const { el, before } = await onPhone(tab);
       const shown = await settled();
-      const history = trackHistory();
+      const { push } = trackHistory();
       await openReport(el);
       await expect.poll(() => location.pathname).toBe(`${shown.pathname}/window/1`);
-      expect(history.pushed()).toEqual([`${shown.pathname}/window/1`]);
+      expect(pushedPaths(push)).toEqual([`${shown.pathname}/window/1`]);
 
       await pressBack(el);
 
@@ -271,14 +260,14 @@ describe("till-app: a phone's floor window step reached without its window", () 
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp({}, undefined, "light", true);
-    const tracked = trackHistory();
+    const { push } = trackHistory();
     await flush(el);
     await signIn(el);
     await expect.poll(() => floor(el)).not.toBeNull();
 
     expect(await settled()).toEqual({ index: 0, pathname: "/pos/tabs/floor" });
     expect(openDialogs()).toEqual([]);
-    expect(tracked.pushed().filter((url) => url.includes("/window/"))).toEqual([]);
+    expect(pushedPaths(push).filter((url) => url.includes("/window/"))).toEqual([]);
   });
 });
 
@@ -348,11 +337,11 @@ describe("till-app: the till's own moves from a phone's floor with a window", ()
     const { el } = await onPhone("floor");
     emit(shell(el), "find-bill");
     await expect.poll(() => location.pathname).toContain("/find-bill");
-    const tracked = trackHistory();
+    const { push } = trackHistory();
 
     await openReport(el);
 
-    expect(tracked.pushed()).toEqual([]);
+    expect(pushedPaths(push)).toEqual([]);
     expect(location.pathname).not.toContain("/window/");
   });
 });
