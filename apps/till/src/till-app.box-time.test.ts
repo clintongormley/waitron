@@ -1,7 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DeviceEquipmentRead, StaffNotice } from "./api/device-session-api.js";
 import type { TillApp } from "./till-app.js";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { currentLocale, setLocale } from "./i18n/t.js";
+import { es } from "./i18n/strings.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  expectActionsStacked,
+  pageAt,
+  resetPage,
+  usePhoneFont,
+} from "./widgets/test-helpers.js";
 import { emit, mountEquipmentApp, signIn } from "../test/equipment-app.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 
@@ -54,7 +63,7 @@ async function mounted(first: DeviceEquipmentRead) {
   await signIn(el);
   await vi.waitFor(() => expect(strip(el)?.notices).toEqual([UNUSABLE]));
   await settle(el);
-  return { el, getDeviceEquipment, boxClockConfirm };
+  return { el, getDeviceEquipment, boxClockChallenge, boxClockConfirm };
 }
 
 describe("the till's Check the time", () => {
@@ -108,4 +117,124 @@ describe("the till's Check the time", () => {
     await settle(el);
     expect(dialog(el)).toBeNull();
   });
+});
+
+describe("Check the time's buttons, in Spanish", () => {
+  const locale = currentLocale();
+  afterEach(() => {
+    cleanupWidgets();
+    setLocale(locale);
+  });
+
+  const agrees = () => Promise.resolve({ challengeId: "c1", boxAt: new Date().toISOString() });
+  const differs = () => Promise.resolve({ challengeId: "c1", boxAt: "2001-01-02T03:04:00.000Z" });
+  const refusing = (reason: string) => () => Promise.reject({ code: "clock.set_refused", reason });
+  const never = () => new Promise(() => {});
+
+  /** The dialog at `width` after the box's answers and the presses that reach a step. */
+  async function stepAt(
+    width: number,
+    challenge: () => Promise<unknown>,
+    presses: readonly string[],
+    confirm?: () => Promise<unknown>,
+  ): Promise<Element> {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    const { el, boxClockChallenge, boxClockConfirm } = await mounted(read([MARKER, UNUSABLE]));
+    setLocale("es-ES");
+    boxClockChallenge.mockImplementation(challenge);
+    if (confirm !== undefined) boxClockConfirm.mockImplementation(confirm);
+    strip(el)!.dispatchEvent(new CustomEvent("till-check-time", { bubbles: true, composed: true }));
+    await settle(el);
+    const opened = dialog(el)!;
+    for (const name of presses) {
+      opened.shadowRoot!.querySelector<HTMLElement>(`[data-box-time="${name}"]`)!.click();
+      await settle(el);
+    }
+    await pageAt(width, 844);
+    return opened.shadowRoot!.querySelector("wt-form-actions")!;
+  }
+
+  it.each([
+    ["waits for the box's time", [es["box_time.close"]], never, []],
+    [
+      "asks whether the time is right",
+      [es["box_time.close"], es["box_time.no"], es["box_time.yes"]],
+      agrees,
+      [],
+    ],
+    [
+      "asks which time is right",
+      [
+        es["box_time.close"],
+        es["box_time.server"],
+        es["box_time.device"],
+        es["box_time.both_wrong"],
+      ],
+      differs,
+      [],
+    ],
+    ["asks to correct this device", [es["box_time.close"]], differs, ["both-wrong"]],
+    ["says the time is confirmed", [es["box_time.close"]], agrees, ["yes"]],
+    [
+      "offers a new check after a refusal",
+      [es["box_time.close"], es["box_time.check_again"]],
+      agrees,
+      ["yes"],
+      refusing("stale"),
+    ],
+    [
+      "offers the administrator's sign-in after a refusal",
+      [es["box_time.close"], es["box_time.admin"]],
+      agrees,
+      ["yes"],
+      refusing("not_start_up"),
+    ],
+  ] as const)(
+    "at 390 px are stacked, Close at the top, when it %s",
+    async (_step, labels, challenge, presses, confirm?) => {
+      const row = await stepAt(390, challenge, presses, confirm);
+      await vi.waitFor(() => expectActionsStacked(row, labels), 5_000);
+    },
+  );
+
+  it.each([
+    [
+      "asks whether the time is right",
+      [es["box_time.close"], es["box_time.no"], es["box_time.yes"]],
+      agrees,
+      [],
+    ],
+    [
+      "asks which time is right",
+      [
+        es["box_time.close"],
+        es["box_time.server"],
+        es["box_time.device"],
+        es["box_time.both_wrong"],
+      ],
+      differs,
+      [],
+    ],
+    [
+      "offers a new check after a refusal",
+      [es["box_time.close"], es["box_time.check_again"]],
+      agrees,
+      ["yes"],
+      refusing("stale"),
+    ],
+    [
+      "offers the administrator's sign-in after a refusal",
+      [es["box_time.close"], es["box_time.admin"]],
+      agrees,
+      ["yes"],
+      refusing("not_start_up"),
+    ],
+  ] as const)(
+    "at 1024 px are side by side when it %s",
+    async (_step, labels, challenge, presses, confirm?) => {
+      const row = await stepAt(1024, challenge, presses, confirm);
+      await vi.waitFor(() => expectActionsSideBySide(row, labels), 5_000);
+    },
+  );
 });

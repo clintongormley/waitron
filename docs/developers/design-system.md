@@ -2097,7 +2097,8 @@ Dashboard's in-place sign-in excepts a `handOver`'s `draft`); its descendants ar
 affected owner invalidates an unanswered question.
 
 The controller renders one `wt-unsaved-changes` per application, supplying `heading`, `message`,
-`keepLabel` and `discardLabel` from that application's translations. It emits `wt-unsaved-choice`
+`keepLabel` and `discardLabel` from that application's translations. `render(copy, true)` stacks its
+buttons, Keep above Discard, as the till does on a phone. It emits `wt-unsaved-choice`
 with `detail: { decision: "keep" | "discard" }`. Escape chooses Keep. Closing its `open` property
 for an aborted request emits no choice.
 Keep the original editor mounted until the coordinator approves leaving, so Keep restores focus

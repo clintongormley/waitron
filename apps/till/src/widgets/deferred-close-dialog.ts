@@ -2,8 +2,9 @@ import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, MediaQueryController, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { currentLocale, t } from "../i18n/t.js";
 
@@ -64,6 +65,8 @@ export class TillDeferredCloseDialog extends LitElement {
       }
     `,
   ];
+
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
 
   @property({ attribute: false }) panelInset = 0;
 
@@ -147,7 +150,7 @@ export class TillDeferredCloseDialog extends LitElement {
           )}
         </p>
       </div>
-      <wt-form-actions slot="footer" .error=${this.refusal}>
+      <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.refusal}>
         <wt-button
           slot="cancel"
           variant="secondary"

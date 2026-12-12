@@ -117,3 +117,31 @@ test("orders Keep then Discard for keyboard users and draws its inherited tokens
   );
   expect(getComputedStyle(modal.shadowRoot!.querySelector(".body")!).paddingTop).toBe("9px");
 });
+
+test.each([
+  ["side by side unless asked to stack them", false],
+  ["stacked, Keep above Discard, when asked", true],
+])("at phone width its buttons are %s", async (_look, stacked) => {
+  await page.viewport(390, 844);
+  const el = await confirmation();
+  if (stacked) {
+    el.stacked = true;
+    await el.updateComplete;
+  }
+  const row = el.shadowRoot!.querySelector("wt-form-actions")!;
+  await row.updateComplete;
+  const edge = row.getBoundingClientRect();
+  const [keep, discard] = ["keep", "discard"].map((choice) =>
+    row.querySelector(`[data-choice="${choice}"]`)!.getBoundingClientRect(),
+  ) as [DOMRect, DOMRect];
+  if (stacked) {
+    expect(keep.width).toBeCloseTo(edge.width, 0);
+    expect(discard.width).toBeCloseTo(edge.width, 0);
+    expect(discard.top).toBeGreaterThanOrEqual(keep.bottom);
+  } else {
+    expect(discard.top).toBeCloseTo(keep.top, 0);
+    expect(discard.left).toBeGreaterThan(keep.right);
+    expect(keep.left).toBeCloseTo(edge.left, 0);
+    expect(discard.right).toBeCloseTo(edge.right, 0);
+  }
+});

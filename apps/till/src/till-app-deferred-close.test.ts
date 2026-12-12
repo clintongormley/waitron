@@ -2,8 +2,18 @@ import { invoiceScreen } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget, panelBackButton } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  expectActionsStacked,
+  mountWidget,
+  pageAt,
+  panelBackButton,
+  resetPage,
+  usePhoneFont,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { es } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
 import { billUnsentText } from "./state/bill-unsent.js";
 import {
@@ -145,6 +155,26 @@ function addWater(el: TillApp): void {
     "1",
   );
 }
+
+it.each([
+  [390, "stacked, Cancel above", expectActionsStacked],
+  [1024, "side by side", expectActionsSideBySide],
+] as const)(
+  "at %i px the closing question's buttons are %s, in Spanish",
+  async (width, _look, expectActions) => {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    const { el } = await mountWidget<TillApp>("till-app", { api: deferredApi() });
+    const window = await openClosing(el);
+    setLocale("es");
+    await pageAt(width, 844);
+    const row = window.shadowRoot!.querySelector("wt-form-actions")!;
+    await vi.waitFor(
+      () => expectActions(row, [es["action.cancel"], es["deferred_close.issue_and_close"]]),
+      5_000,
+    );
+  },
+);
 
 it("closes the bill and opens the documents window for its receipt", async () => {
   const api = deferredApi();

@@ -1,7 +1,16 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectActionsSideBySide,
+  expectActionsStacked,
+  openTillMore,
+  pageAt,
+  resetPage,
+  usePhoneFont,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { es } from "./i18n/strings.js";
 import { clockApp, clockState, signIn, working } from "../test/clock-app.js";
 import type { TillApp } from "./till-app.js";
 const locale = currentLocale();
@@ -72,3 +81,21 @@ it("locale changes preserve the existing correction draft while the Hours screen
   expect(f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")).toBe(f.editor);
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
 });
+it.each([
+  [390, "stacked, Keep editing above", expectActionsStacked],
+  [1024, "side by side", expectActionsSideBySide],
+] as const)(
+  "at %i px the unsaved-changes question's buttons are %s, in Spanish",
+  async (width, _look, expectActions) => {
+    onTestFinished(resetPage);
+    await usePhoneFont();
+    const f = await edit();
+    setLocale("es-ES");
+    await userEvent.keyboard("{Escape}");
+    const q = await warning(f.el);
+    expect(q.open).toBe(true);
+    await pageAt(width, 844);
+    const row = q.shadowRoot!.querySelector("wt-form-actions")!;
+    await vi.waitFor(() => expectActions(row, [es["unsaved.keep"], es["unsaved.discard"]]), 5_000);
+  },
+);

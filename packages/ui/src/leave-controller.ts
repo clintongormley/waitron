@@ -78,7 +78,7 @@ export class LeaveController implements ReactiveController {
     (event as CustomEvent<CoordinatorRequest>).detail.accept(this.coordinator);
   };
 
-  render(copy: LeaveCopy) {
+  render(copy: LeaveCopy, stacked = false) {
     const question = this.question;
     const choose = (event: CustomEvent<{ decision: LeaveDecision }>): void => {
       event.stopPropagation();
@@ -90,6 +90,7 @@ export class LeaveController implements ReactiveController {
       .message=${copy.message}
       .keepLabel=${copy.keepLabel}
       .discardLabel=${copy.discardLabel}
+      .stacked=${stacked}
       @wt-unsaved-choice=${choose}
     ></wt-unsaved-changes>`;
   }
