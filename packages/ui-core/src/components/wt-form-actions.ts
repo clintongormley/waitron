@@ -309,7 +309,7 @@ export class WtFormActions extends LitElement {
     `,
   ];
 
-  /** The form's one message about a failed submission, shown on its own line above the actions. */
+  /** The form's one message about a failed submission, shown above the actions. */
   @property() error: string | TemplateResult = "";
 
   /** One action a row, each the row's full width, in the order they sit side by side: for a narrow
