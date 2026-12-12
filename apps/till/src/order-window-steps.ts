@@ -116,8 +116,8 @@ export class OrderWindowSteps implements ReactiveController {
     return true;
   }
 
-  /** On Back or Forward: steps whose windows are not open are rewritten,
-   * never reopened. */
+  /** On Back or Forward: steps whose windows are not open are rewritten, never reopened; with none
+   * open, even before the page being restored takes steps. */
   traversed(): void {
     const open = orderWindows().length;
     if ((open === 0 || this.steps.takesWindowSteps()) && open < this.steps.shown())

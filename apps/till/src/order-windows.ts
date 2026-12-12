@@ -37,13 +37,14 @@ function insidePay(each: Element): boolean {
   return false;
 }
 
-/** The open windows, the earliest opened first, leaving out what Pay draws. */
+/** The open windows, the earliest opened first, leaving out what Pay or the Counter's own payment
+ * draws. */
 function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** The windows, sheets and action menus open over the order, the earliest opened first, leaving
- * out Pay and what it draws. */
+/** The windows, sheets and action menus open over the page shown, the earliest opened first,
+ * leaving out what Pay or the Counter's own payment draws. */
 export function orderWindows(): OrderWindow[] {
   return openOutsidePay().map(closerOf).filter(isOrderWindow);
 }
@@ -59,7 +60,7 @@ export function latestWindow(): OrderWindow | undefined {
 
 const windowStep = /\/window\/\d+$/;
 
-/** Whether a Forward being decided reaches a window's step over the order shown: no window opens
+/** Whether a Forward being decided reaches a window's step over the page shown: no window opens
  * there, so nothing on screen changes. */
 export function forwardOntoOwnWindowStep(): boolean {
   const guard = navigationGuardFor(window);

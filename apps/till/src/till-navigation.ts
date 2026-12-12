@@ -709,18 +709,18 @@ export class TillNavigation {
     return collect === null && phase === null && shown === null ? (view ?? "") : JSON.stringify(at);
   }
 
-  /** A window's step is the order's, so the till's own moves skip it, unless this history did not
-   * record the order's. A rewritten one records that Back skips its copy. */
+  /** A window's step is the page's beneath it, so the till's own moves skip it, unless this history
+   * did not record the page's. A rewritten one records that Back skips its copy. */
   #writeWindowStep(count: number, replace: boolean): void {
-    const order =
+    const page =
       this.#step() ??
       (this.tableAddress() ? undefined : pageStep(this.#steps, this.#position(), this.#route()));
     this.#writeStep(
       { [windowKey]: count === 0 ? null : String(count) },
       replace,
-      order && (order.opening ?? order.parent),
+      page && (page.opening ?? page.parent),
       true,
-      order ? { retiredParent: replace ? order.parent : undefined } : false,
+      page ? { retiredParent: replace ? page.parent : undefined } : false,
     );
   }
 

@@ -142,6 +142,9 @@ Owner scope: **all UI**. Landed as #249. Plan: UI navigation and controls.
   2026-12-02: the [current till navigation contract](superpowers/specs/2026-12-01-a1761-pos-device-design.md)
   gives table Pay, Split equally and the guest's share their own steps.
   2026-12-11 (A1984): every window over a table's order, Options included, takes its own step.
+  2026-12-12 (A2014): windows on the floor and the Counter too; windows inside Pay and the Counter's
+  own payment, windows inside a destination such as Find a bill or Hours, the Counter's phone menu
+  and the floor basket still take none.
 - Remember vegan, vegetarian, no-meat and no-fish filters throughout the login, shared by counter and
   table ordering. New and parked orders retain the selection; a new login clears it. Filter changes
   add no browser history entries and leave the basket intact.
