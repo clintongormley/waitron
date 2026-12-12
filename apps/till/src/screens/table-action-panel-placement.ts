@@ -40,8 +40,8 @@ export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
  * the column's own line and above what is under the screen, and keeps a step's wide panel below the column's top. */
 export const orderSheetPlacement = ({ start, end, top, bottom = 0 }: OrderSheetInsets) => ({
   "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
-  "--sheet-veil-line": start > 0 ? "var(--wt-field-line-width)" : "0px",
-  "--sheet-veil-foot": `${bottom}px`,
+  "--wt-step-sheet-veil-line": start > 0 ? "var(--wt-field-line-width)" : "0px",
+  "--wt-step-sheet-veil-foot": `${bottom}px`,
   ...(top === undefined ? {} : { "--wt-step-sheet-panel-top": `${top}px` }),
 });
 

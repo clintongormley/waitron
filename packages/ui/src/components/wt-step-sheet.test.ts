@@ -3265,7 +3265,7 @@ it("draws a docked wide panel's shadow above it, as every sheet from the bottom 
 
 it("starts the frost past the line the sheet's column opens with", async () => {
   const el = await openSheet(
-    'style="--wt-row-actions-sheet-inline-inset: 300px 0px; --sheet-veil-line: 1px"',
+    'style="--wt-row-actions-sheet-inline-inset: 300px 0px; --wt-step-sheet-veil-line: 1px"',
   );
   expect(veil(el).left).toBe("300px");
   expect(veil(el).marginLeft).toBe("1px");

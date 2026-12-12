@@ -1,4 +1,5 @@
 import { css, html, type ReactiveController, type ReactiveElement } from "lit";
+import { veilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import type { TillMenuSwitcher } from "./menu-switcher.js";
 
@@ -9,21 +10,13 @@ export const menuCoverStyles = css`
     position: absolute;
     z-index: 3;
     margin-block-start: calc(var(--wt-space-1) * 1.5);
-    background: var(--wt-color-veil);
-    backdrop-filter: blur(var(--wt-blur-veil));
+    ${veilStyles}
   }
 
   /* Marked where MenuCover's swipe scrolls the menu; unmarked, the browser takes the swipe for its
      own scroll of the boxes around the cover. Read when the finger lands. */
   .menu-cover[data-cover-scrolls-menu] {
     touch-action: none;
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    .menu-cover {
-      background: var(--wt-color-veil-solid);
-      backdrop-filter: none;
-    }
   }
 
   /* MenuCover scrolls what lies under it. */

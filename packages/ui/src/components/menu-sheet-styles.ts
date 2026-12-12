@@ -11,14 +11,19 @@ const fadeInStyles = css`
   }
 `;
 
-/** The frost a sheet draws over what is behind it, fading in. */
-export const sheetVeilStyles = css`
+/** The look of the frost alone, without a fade. */
+export const veilStyles = css`
   background: var(--wt-color-veil);
   backdrop-filter: blur(var(--wt-blur-veil));
   @media (prefers-reduced-transparency: reduce) {
     background: var(--wt-color-veil-solid);
     backdrop-filter: none;
   }
+`;
+
+/** The frost a sheet draws over what is behind it, fading in. */
+export const sheetVeilStyles = css`
+  ${veilStyles}
   @media (prefers-reduced-motion: no-preference) {
     ${fadeInStyles}
   }
@@ -60,8 +65,8 @@ export const sheetLayerStyles = css`
     z-index: -1;
     inset-block: 0;
     inset-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
-    margin-inline-start: var(--sheet-veil-line, 0px);
-    margin-block-end: var(--sheet-veil-foot, 0px);
+    margin-inline-start: var(--wt-step-sheet-veil-line);
+    margin-block-end: var(--wt-step-sheet-veil-foot);
     ${sheetVeilStyles}
   }
   &[data-in-place]::before {
@@ -216,8 +221,8 @@ export const stepSheetRules = css`
     ${sheetBackdropStyles}
     padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
     border: 0 solid transparent;
-    border-inline-start-width: var(--sheet-veil-line, 0px);
-    border-block-end-width: var(--sheet-veil-foot, 0px);
+    border-inline-start-width: var(--wt-step-sheet-veil-line);
+    border-block-end-width: var(--wt-step-sheet-veil-foot);
   }
   :host(:is([data-centered], [data-form-wide])) wt-dialog::part(dialog) {
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
