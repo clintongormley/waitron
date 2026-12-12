@@ -243,6 +243,7 @@ import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import {
   CounterRound,
   askCounterDeadEnds,
+  type CounterCheck,
   counterOrderOffers,
   counterSaleLines,
   hasCounterAdditions,
@@ -4695,11 +4696,13 @@ export class TillApp extends LitElement {
     step: "pay" | "place" | "edit",
     proceedWithoutAnswer = true,
     clearInactiveChoices = false,
+    check?: (questions: CounterCheck) => Promise<boolean>,
   ) {
     return askCounterDeadEnds(this.api, this.#store, this.counterServiceZoneId, {
       step,
       proceedWithoutAnswer,
       clearInactiveChoices,
+      check,
       open: this.#openDeadEnds.bind(this),
     });
   }

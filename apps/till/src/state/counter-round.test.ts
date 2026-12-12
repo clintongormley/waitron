@@ -144,3 +144,87 @@ it("answers an order's lines at their revision, and none once the order is paid"
   read.mockResolvedValueOnce({ ...answer, settled: true });
   expect(await readCounterLines(api, "order")).toBeNull();
 });
+
+it.each([
+  { needsPreparation: true, numbered: false, label: undefined, askName: true },
+  { needsPreparation: true, numbered: false, label: "Pat", askName: false },
+  { needsPreparation: true, numbered: true, label: undefined, askName: false },
+  { needsPreparation: false, numbered: false, label: undefined, askName: false },
+])(
+  "checks collection before station choices for $needsPreparation / $numbered / $label",
+  async ({ needsPreparation, numbered, label, askName }) => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("order", [bread, soup], label);
+    const api = new TillApi();
+    vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue({
+      ...unavailable(["0", "Soup"]),
+      needsPreparation,
+      numbered,
+    });
+    const open = vi.fn(async () => null);
+    const check = vi.fn(async () => false);
+    expect(
+      await askCounterDeadEnds(api, store, "counter", {
+        step: "edit",
+        proceedWithoutAnswer: true,
+        clearInactiveChoices: false,
+        open,
+        check,
+      }),
+    ).toBe(false);
+    expect(check).toHaveBeenCalledExactlyOnceWith({
+      askName,
+      numbered,
+      needsPreparation,
+      marked: [],
+    });
+    expect(open).not.toHaveBeenCalled();
+  },
+);
+
+it("still asks about marked dishes without asking for a name when the preview times out", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const store = new WorkingOrderStore();
+    const lateSoup = { ...soup, endedPeriod: { menuId: "lunch", periodName: "Lunch" } };
+    store.loadFrom("order", [bread, lateSoup]);
+    const api = new TillApi();
+    vi.spyOn(api, "askSaleDeadEnds").mockReturnValue(new Promise(() => {}));
+    const check = vi.fn(async () => false);
+    const result = askCounterDeadEnds(api, store, "counter", {
+      step: "pay",
+      proceedWithoutAnswer: true,
+      clearInactiveChoices: false,
+      open: async () => null,
+      check,
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await result).toBe(false);
+    expect(check).toHaveBeenCalledExactlyOnceWith({
+      askName: false,
+      numbered: false,
+      needsPreparation: false,
+      marked: [lateSoup],
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("stops Pay if the same order was reopened during the read", async () => {
+  const store = new WorkingOrderStore();
+  store.loadFrom("order", [soup]);
+  const api = new TillApi();
+  vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue(unavailable());
+  const check = vi.fn(async () => true);
+  const paying = askCounterDeadEnds(api, store, "counter", {
+    step: "pay",
+    proceedWithoutAnswer: true,
+    clearInactiveChoices: false,
+    open: async () => null,
+    check,
+  });
+  store.loadFrom("order", [pie]);
+  expect(await paying).toBe(false);
+  expect(check).not.toHaveBeenCalled();
+});
