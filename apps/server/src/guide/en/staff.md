@@ -101,8 +101,8 @@ On the till, open **More** and choose your name. In **You**, you can open your h
 change your PIN, choose your language, or update your phone number. When you change your PIN, the
 till returns to sign-in. Use your new PIN there.
 
-Open **Account settings** from the account menu to change your own email, password, PIN,
-passkeys or two-factor settings.
+On the dashboard, open **Account settings** from the account menu to change your own email,
+password, PIN, passkeys or two-factor settings.
 
 These changes use the same 15-minute confirmation as other protected actions. If you use an
 authenticator, enter its current code for each sign-in change; a recovery code cannot replace it.

@@ -98,6 +98,12 @@ export class TillAccountVisit extends LitElement {
       .floor-clock-actions {
         padding: 0;
       }
+      .account-group {
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-surface);
+        overflow: clip;
+      }
       .visit-clock,
       .floor-clock-actions wt-button {
         --wt-tap-min: var(--wt-menu-row-height);

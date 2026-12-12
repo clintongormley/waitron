@@ -419,6 +419,15 @@ it.each(["en-GB", "es-ES"] as const)(
         clockAvailable: true,
         affordances: ["schedule"],
         checkTimesCount: 2,
+        clockState: {
+          personId: "ana",
+          businessDay: "2026-10-14",
+          state: "working",
+          lastEntryId: "entry",
+          firstClockIn: false,
+          shiftStart: null,
+          breakStart: null,
+        },
       });
       const more = await openTillMore(el);
       expect(more.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
@@ -429,8 +438,8 @@ it.each(["en-GB", "es-ES"] as const)(
       const time = more.querySelector<HTMLElement>('[data-floor-layer-link="you"]')!;
       expect(time).toBeInstanceOf(HTMLButtonElement);
       await expect
-        .element(page.elementLocator(time))
-        .toHaveAccessibleName(`Ana 2 ${t("hours.mine")}`);
+        .element(page.elementLocator(time), { timeout: 1_000 })
+        .toHaveAccessibleName(`Ana, ${t("clock.working")}, ${t("hours.mine")} 2`);
       const timeBadge = time.querySelector("wt-count-badge")!;
       expect([timeBadge.tone, timeBadge.count]).toEqual(["warning", 2]);
       await userEvent.click(time);

@@ -105,8 +105,8 @@ En el terminal, abre **Más** y elige tu nombre. En **Tú** puedes consultar tus
 cambiar el PIN, elegir tu idioma o actualizar tu teléfono. Cuando cambias el PIN, el terminal
 vuelve a la pantalla de inicio de sesión. Usa allí tu nuevo PIN.
 
-Abre **Configuración de la cuenta** desde el menú de cuenta para cambiar tu correo, contraseña,
-PIN, llaves de acceso o verificación en dos pasos.
+En el panel, abre **Configuración de la cuenta** desde el menú de cuenta para cambiar tu correo,
+contraseña, PIN, llaves de acceso o verificación en dos pasos.
 
 Estos cambios usan la misma confirmación de 15 minutos que las otras acciones protegidas. Si usas
 un autenticador, introduce su código actual para cada cambio de acceso; un código de recuperación

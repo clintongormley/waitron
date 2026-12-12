@@ -192,7 +192,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
             key: "you",
             label: t("floor.menu_you"),
             description: t("hours.mine"),
-            face: { name: shell.operatorName, content: operator },
+            face: operator,
             count: shell.clockAvailable ? shell.checkTimesCount : 0,
             rows: shell.ownAccount
               ? html`<till-signed-in-account
@@ -204,7 +204,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
               : rows,
           }
         : undefined,
-      operator: html`${shell.operatorName ? nothing : operator}${operatorActions(context)}${waiterFloatMenu(shell.waiterFloat)}`,
+      operator: html`${shell.operatorName ? nothing : operator.content}${operatorActions(context)}${waiterFloatMenu(shell.waiterFloat)}`,
       bills: [findBill, drawerItem(context, "cash"), drawerItem(context, "close")],
       transfer: (hasOtherActions) =>
         floorTransferRow(shell, () => emit("open-transfers"), hasOtherActions),

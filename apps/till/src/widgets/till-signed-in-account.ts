@@ -1,14 +1,21 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { TillApi } from "../api/client.js";
-import { currentLocale } from "../i18n/t.js";
-import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { currentLocale, t } from "../i18n/t.js";
+import {
+  failedTillRead,
+  watchFirstRead,
+  type FirstReadStage,
+  type FailedReadView,
+} from "../state/first-read.js";
 import {
   accountGroupStyles,
   accountSettingsRows,
   type OwnAccountSetting,
 } from "../screens/till-own-account-editor.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+import { trackDialog } from "./track-dialog.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 
 export interface SignedInAccount {
   api: TillApi;
@@ -24,11 +31,34 @@ export const signedInAccountStyles = [
   css`
     till-signed-in-account {
       display: grid;
-      gap: var(--wt-space-3);
+      gap: var(--wt-space-4);
     }
-    .account-email {
+    till-signed-in-account .account-group {
+      position: relative;
+      border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    till-signed-in-account .account-group > wt-menu-row:not([divider]),
+    till-signed-in-account .account-group > button[data-my-hours]:last-child {
+      --wt-sheet-row-divider-width: 0px;
+      --wt-menu-row-outer-divider: 0px;
+    }
+    till-signed-in-account .account-email {
+      min-block-size: 1lh;
       color: var(--wt-color-text-muted);
       overflow-wrap: anywhere;
+    }
+    till-signed-in-account wt-placeholder {
+      inline-size: 7em;
+      block-size: 0.75em;
+    }
+    .account-email wt-placeholder {
+      margin-block-start: 0.25em;
+      inline-size: min(10em, 100%);
+    }
+    .account-phone-placeholder {
+      position: absolute;
+      inset-inline-end: var(--wt-menu-row-padding-end, var(--wt-space-4));
+      inset-block-end: calc((var(--wt-menu-row-height) - 0.75em) / 2);
     }
   `,
 ];
@@ -41,7 +71,9 @@ class TillSignedInAccount extends LitElement {
   @property({ attribute: false }) openPin!: () => void;
   @state() private details?: { email: string | null; telephone: string | null };
   @state() private failure?: FailedReadView;
+  @state() private readStage?: FirstReadStage;
   @state() private setting?: Exclude<OwnAccountSetting, "pin">;
+  #stopReadNotice?: () => void;
 
   override createRenderRoot() {
     return this;
@@ -52,50 +84,88 @@ class TillSignedInAccount extends LitElement {
     void this.#load();
   }
 
+  override disconnectedCallback(): void {
+    this.#stopReadNotice?.();
+    this.#stopReadNotice = undefined;
+    super.disconnectedCallback();
+  }
+
   async #load(): Promise<void> {
     const { api, personId } = this.account;
     this.details = this.failure = undefined;
+    this.readStage = undefined;
+    const stop = watchFirstRead((stage) => (this.readStage = stage));
+    this.#stopReadNotice = stop;
     try {
       const { visit, email, telephone, personId: answered } = await api.resume(personId);
-      if (!this.isConnected) return;
+      if (this.#stopReadNotice !== stop) return;
       if (visit || answered !== personId || email === undefined || telephone === undefined)
         this.failure = { failed: "visit.details_failed" };
       else this.details = { email, telephone };
     } catch (error) {
-      if (this.isConnected) this.failure = failedTillRead(error, "visit.details_failed");
+      if (this.#stopReadNotice === stop)
+        this.failure = failedTillRead(error, "visit.details_failed");
+    } finally {
+      stop();
+      if (this.#stopReadNotice === stop) {
+        this.#stopReadNotice = undefined;
+        this.readStage = undefined;
+      }
     }
   }
 
   #close = () => (this.setting = undefined);
 
+  #onDialogKey(event: KeyboardEvent): void {
+    if (event.key === "Escape" || event.key === "Tab") event.stopPropagation();
+  }
+
   override render() {
+    const placeholder = this.readStage !== undefined;
+    const notice = this.failure ?? (this.readStage === "placeholder" ? undefined : this.readStage);
     return html` <div class="floor-operator">
         <wt-initials .name=${this.displayName} .locale=${currentLocale()}></wt-initials>
         <div>
           <div class="floor-operator-name">${this.displayName}</div>
-          ${this.details?.email ? html`<div class="account-email">${this.details.email}</div>` : nothing}
+          <div class="account-email">
+            ${this.details?.email ?? (placeholder ? html`<wt-placeholder></wt-placeholder>` : nothing)}
+          </div>
         </div>
       </div>
-      ${this.failure ? html`<div data-keep-open>${firstReadNotice(this.failure, () => void this.#load(), true)}</div>` : nothing}
+      ${notice ? html`<div data-keep-open>${firstReadNotice(notice, this.failure ? () => void this.#load() : undefined, true)}</div>` : nothing}
       ${this.rows}
-      ${accountSettingsRows((setting) => {
-        if (setting === "pin") this.openPin();
-        else this.setting = setting;
-      }, this.details?.telephone)}
-      ${
-        this.setting
-          ? html`<till-own-account-editor
-              signedIn
-              .api=${this.account.api}
-              .view=${this.setting}
-              .telephone=${this.details?.telephone ?? null}
-              .done=${this.#close}
-              .phoneSaved=${(telephone: string | null) => {
-                if (this.details) this.details = { ...this.details, telephone };
-              }}
-            ></till-own-account-editor>`
-          : nothing
-      }`;
+      ${accountSettingsRows(
+        (setting) => {
+          if (setting === "pin") this.openPin();
+          else this.setting = setting;
+        },
+        this.details?.telephone,
+        placeholder,
+      )}
+      <wt-dialog
+        ${trackDialog()}
+        full-screen
+        data-keep-open
+        .open=${this.setting !== undefined}
+        .ariaLabel=${t(this.setting === "language" ? "shell.language" : "visit.phone")}
+        @wt-close=${this.#close}
+        @keydown=${this.#onDialogKey}
+      >
+        ${
+          this.setting
+            ? html`<till-own-account-editor
+                signedIn
+                .api=${this.account.api}
+                .view=${this.setting}
+                .telephone=${this.details?.telephone ?? null}
+                .done=${this.#close}
+                .phoneSaved=${(telephone: string | null) => {
+                  if (this.details) this.details = { ...this.details, telephone };
+                }}
+              ></till-own-account-editor>`
+            : nothing
+        }
+      </wt-dialog>`;
   }
 }
 

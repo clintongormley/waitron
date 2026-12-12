@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 import { leaveCoordinatorFor } from "@waitron/ui";
 import { clockApp, clockState, signIn, working } from "../test/clock-app.js";
@@ -32,8 +32,13 @@ it.each([
     await change.click();
     await page.getByRole("button", { name: reply, exact: true }).click({ timeout: 1_000 });
     const pin = page.getByRole("heading", { name: t("visit.current_pin") });
-    if (pinOpened) await expect.element(pin, { timeout: 1_000 }).toBeVisible();
-    else await expect.element(pin).not.toBeInTheDocument();
+    if (pinOpened) {
+      await expect.element(pin, { timeout: 1_000 }).toBeVisible();
+      await page.getByText(t("action.back"), { exact: true }).click({ timeout: 1_000 });
+      await vi.waitFor(() => expect(change.query()?.matches(":focus")).toBe(true), {
+        timeout: 1_000,
+      });
+    } else await expect.element(pin).not.toBeInTheDocument();
     expect(draft).toBe(draftLeft);
     expect(el.shadowRoot!.querySelector("till-lock-screen")).toBeNull();
   },

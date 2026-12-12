@@ -168,6 +168,24 @@ export class TillShell extends LitElement {
   @property() operatorName = "";
   @property({ attribute: false }) ownAccount?: SignedInAccount;
   @state() private pinAccount?: SignedInAccount;
+
+  #closePin = async (): Promise<void> => {
+    const account = this.pinAccount;
+    this.pinAccount = undefined;
+    await this.updateComplete;
+    if (!this.isConnected || account?.session !== this.ownAccount?.session) return;
+    const layers = this.renderRoot
+      .querySelector("wt-row-actions.floor-menu")
+      ?.querySelector("till-floor-menu-layers");
+    await layers?.openLayer("you");
+    const panel = layers?.querySelector("till-signed-in-account");
+    await panel?.updateComplete;
+    const row = panel?.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      'wt-menu-row[data-account-setting="pin"]',
+    );
+    await row?.updateComplete;
+    row?.shadowRoot?.querySelector("button")?.focus();
+  };
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
   readonly #clock = new TickingClock(this, undefined, () => {
@@ -530,7 +548,7 @@ export class TillShell extends LitElement {
               signedIn
               .api=${pin.api}
               .view=${"pin"}
-              .done=${() => (this.pinAccount = undefined)}
+              .done=${this.#closePin}
               .pinChanged=${pin.pinChanged}
             ></till-own-account-editor>`
           : nothing

@@ -21,11 +21,6 @@ export type OwnAccountSetting = "pin" | "language" | "phone";
 const pinPrompts = ["visit.current_pin", "visit.new_pin", "visit.repeat_pin"] as const;
 
 export const accountGroupStyles = css`
-  .account-group {
-    box-shadow: inset 0 0 0 var(--wt-field-line-width) var(--wt-color-border);
-    border-radius: var(--wt-radius-lg);
-    background: var(--wt-color-surface);
-  }
   .account-group button[data-my-hours]:focus-visible {
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
@@ -42,6 +37,7 @@ export function accountTimeRows(
 
 function row(
   label: StringKey,
+  setting: OwnAccountSetting,
   press: () => void,
   { value = "", divider = false, disabled = false } = {},
 ) {
@@ -52,6 +48,7 @@ function row(
     ?divider=${divider}
     .label=${t(label)}
     .value=${value}
+    data-account-setting=${setting}
     data-keep-open
     @click=${press}
   ></wt-menu-row>`;
@@ -60,16 +57,18 @@ function row(
 export function accountSettingsRows(
   open: (view: OwnAccountSetting) => void,
   telephone: string | null | undefined,
+  showPhonePlaceholder = false,
 ) {
   const language =
     SUPPORTED_LOCALES.find(({ code }) => code === currentLocale())?.label ?? currentLocale();
   return html`<div class="account-group">
-    ${row("visit.change_pin", () => open("pin"), { divider: true })}
-    ${row("shell.language", () => open("language"), { value: language, divider: true })}
-    ${row("visit.phone", () => open("phone"), {
+    ${row("visit.change_pin", "pin", () => open("pin"), { divider: true })}
+    ${row("shell.language", "language", () => open("language"), { value: language, divider: true })}
+    ${row("visit.phone", "phone", () => open("phone"), {
       value: telephone ?? "",
       disabled: telephone === undefined,
     })}
+    ${showPhonePlaceholder ? html`<wt-placeholder class="account-phone-placeholder"></wt-placeholder>` : nothing}
   </div>`;
 }
 
@@ -233,24 +232,18 @@ export class TillOwnAccountEditor extends LitElement {
       ></wt-top-bar>
       <div class=${pin ? "editor pin" : "editor"}>${content}</div>
     </wt-full-screen-panel>`;
-    return this.signedIn
+    return this.signedIn && pin
       ? html`<wt-dialog
           ${trackDialog()}
           full-screen
-          data-keep-open
           .open=${true}
-          .ariaLabel=${heading || t("visit.change_pin")}
-          .beforeClose=${pin ? this.#beforePinClose : undefined}
+          .ariaLabel=${t("visit.change_pin")}
+          .beforeClose=${this.#beforePinClose}
           @wt-close=${this.done}
-          @keydown=${this.#onDialogKey}
           >${panel}</wt-dialog
         >`
       : panel;
   }
-
-  #onDialogKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape" || event.key === "Tab") event.stopPropagation();
-  };
 
   #beforePinClose = async (): Promise<boolean> => {
     this.#backFromPin();

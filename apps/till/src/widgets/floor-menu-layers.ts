@@ -53,6 +53,10 @@ export const floorMenuLayerStyles = css`
     flex: 1;
     padding-inline: 0;
   }
+  [data-floor-layer-link="you"]:has(~ .floor-clock-actions) {
+    border-block-end: 0;
+    margin-block-end: var(--wt-space-1);
+  }
   [data-floor-layer-copy] small {
     display: block;
     color: var(--wt-color-text-muted);
@@ -159,6 +163,11 @@ class TillFloorMenuLayers extends LitElement {
     if (this.layer === key) this.querySelector<HTMLElement>(focus)?.focus();
   }
 
+  openLayer(key: string): Promise<void> {
+    this.#popup?.show();
+    return this.#show(key, "[data-floor-layer-back]");
+  }
+
   override willUpdate(): void {
     if (this.layer && !this.layers.some(({ key }) => key === this.layer))
       void this.#show("", '[aria-checked="true"]');
@@ -180,7 +189,7 @@ class TillFloorMenuLayers extends LitElement {
       data-row-choice
       data-keep-open
       data-floor-layer-link=${key}
-      aria-label=${count > 0 ? `${face?.name ?? label} ${count} ${description}` : nothing}
+      aria-label=${count > 0 && face ? `${face.name}, ${description} ${count}` : nothing}
       @click=${() => void this.#show(key, "[data-floor-layer-back]")}
     >
       ${face?.content ?? html`<span data-floor-layer-copy>${label}<small>${description}</small></span>`}
@@ -212,6 +221,12 @@ class TillFloorMenuLayers extends LitElement {
             >
           </div>
           ${active.rows}`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-floor-menu-layers": TillFloorMenuLayers;
   }
 }
 

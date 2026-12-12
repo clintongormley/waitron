@@ -38,6 +38,33 @@ const account = {
   telephone: "+34600111222",
 };
 
+it("shows the timed contact placeholders and slow-read message in You", async () => {
+  const pending = deferred<ResumedSession>();
+  const f = await clockApp({
+    state: clockState("working", "in"),
+    api: { resume: () => pending.promise },
+  });
+  await signIn(f.el);
+  await working(f.el);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const menu = await openYou(f.el);
+    expect(menu.querySelectorAll("till-signed-in-account wt-placeholder")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(menu.querySelectorAll("till-signed-in-account wt-placeholder")).toHaveLength(2);
+    const waiting = page.getByText("Still waiting for the box…", { exact: true });
+    expect(waiting.query()).toBeNull();
+    await vi.advanceTimersByTimeAsync(4_700);
+    await expect.element(waiting, { timeout: 1_000 }).toBeVisible();
+    pending.resolve(account);
+    await expect.element(page.getByText(account.email), { timeout: 1_000 }).toBeVisible();
+    expect(waiting.query()).toBeNull();
+    expect(menu.querySelectorAll("till-signed-in-account wt-placeholder")).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps details hidden on a refusal and loads them after Try again", async () => {
   const resume = vi
     .fn()
@@ -101,8 +128,42 @@ it("saves the signed-in person's phone and shows the returned number in You", as
   await page.getByRole("button", { name: t("visit.phone"), exact: true }).click();
   await page.getByRole("textbox", { name: t("visit.phone") }).fill("612 345 678");
   await page.getByRole("button", { name: t("visit.save"), exact: true }).click();
-  await expect.element(page.getByRole("button", { name: /Phone.*612 345 678/ })).toBeVisible();
+  const updated = page.getByRole("button", { name: /Phone.*612 345 678/ });
+  await vi.waitFor(() => expect(updated.query()?.matches(":focus")).toBe(true), { timeout: 1_000 });
   expect(putTelephone).toHaveBeenCalledExactlyOnceWith("612 345 678");
+});
+
+it.each([
+  ["visit.change_pin", "Back"],
+  ["visit.change_pin", "Escape"],
+  ["shell.language", "Back"],
+  ["shell.language", "Escape"],
+  ["visit.phone", "Back"],
+  ["visit.phone", "Escape"],
+] as const)("returns focus to %s in You after %s", async (setting, leave) => {
+  const f = await clockApp({
+    state: clockState("working", "in"),
+    api: { resume: async () => account },
+  });
+  await signIn(f.el);
+  await working(f.el);
+  await openYou(f.el);
+  await expect.element(page.getByText(account.email), { timeout: 1_000 }).toBeVisible();
+  const row = page.getByRole("button", { name: new RegExp(`^${t(setting)}`) });
+  await row.click();
+  const back = page.getByText(t("action.back"), { exact: true });
+  await expect.element(back, { timeout: 1_000 }).toBeVisible();
+  if (leave === "Back") await back.click();
+  else await userEvent.keyboard("{Escape}");
+  const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+  const menu = shell.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
+  await vi.waitFor(
+    () => {
+      expect(menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open")).toBe(true);
+      expect(row.query()?.matches(":focus")).toBe(true);
+    },
+    { timeout: 1_000 },
+  );
 });
 
 it("returns to sign-in with PIN changed after changing a signed-in person's PIN", async () => {
