@@ -120,7 +120,15 @@ async function installedSignInFixture(setup = false, provisional = false, public
   };
   return {
     ...f,
-    client: (configured = true) => createCloudConnection(configured ? options : f.options),
+    client: (configured = true, offerPublicDemo = publicDemo) =>
+      createCloudConnection(
+        configured
+          ? {
+              ...options,
+              signIn: { ...options.signIn, publicDemo: offerPublicDemo },
+            }
+          : f.options,
+      ),
     binding: { tab: randomUUID(), session: randomUUID() },
     nodeId,
     restartAsPublished: (demo = false) => {
@@ -199,6 +207,38 @@ it("persists the fresh Demo signing key before Start and reuses it after cancell
   }
 });
 
+it("keeps the public Demo offer and the configured setup offer bound to their own keys", async () => {
+  for (const publicDemo of [false, true]) {
+    const f = await installedSignInFixture(true, false, publicDemo);
+    try {
+      if (publicDemo)
+        await f
+          .client()
+          .startSignIn(
+            { ...f.binding, kind: "setup", setupIntent: "demo" },
+            f.authorize,
+            () => publicDemoAdmin,
+          );
+      const path = join(f.stateDir, "cloud/connection.json");
+      const saved = await readFile(path, "utf8");
+      expect(await f.client().setupSignInAvailable()).toBe(true);
+      const other = f.client(true, !publicDemo);
+      expect(await other.setupSignInAvailable()).toBe(false);
+      await expect(
+        other.startSignIn(
+          { ...f.binding, kind: "setup", ...(publicDemo ? {} : { setupIntent: "demo" }) },
+          f.authorize,
+          () => publicDemoAdmin,
+        ),
+      ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+      expect(await readFile(path, "utf8")).toBe(saved);
+      expect(f.requests).toHaveLength(publicDemo ? 1 : 0);
+    } finally {
+      await f.close();
+    }
+  }
+});
+
 it("keeps ordinary Cloud pairing available if another setup mode follows Demo", async () => {
   const f = await installedSignInFixture(true, false, true);
   try {
@@ -246,6 +286,13 @@ it("leaves a fresh Demo key absent until setup admission and administrator valid
         throw new AppError("setup.request_invalid", { field: "admin.email" });
       }),
     ).rejects.toMatchObject({ code: "setup.request_invalid" });
+    await expect(
+      client.startSignIn(
+        { ...binding, setupIntent: undefined },
+        f.authorize,
+        () => publicDemoAdmin,
+      ),
+    ).rejects.toMatchObject({ code: "cloud.not_configured" });
     await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
     expect(f.requests).toEqual([]);
   } finally {

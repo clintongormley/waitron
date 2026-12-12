@@ -234,11 +234,17 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       expect(await refused.json()).toMatchObject({ error: { code: "setup.mode_not_allowed" } });
       expect(startSignIn).toHaveBeenCalledTimes(2);
       const demoOnly = new Hono();
-      mountSetup(
-        demoOnly,
-        { ...deps, cloudSignIn: { ...deps.cloudSignIn!, demoOnly: true } },
-        noopLog,
+      const demoDeps = { ...deps, cloudSignIn: { ...deps.cloudSignIn!, demoOnly: true } };
+      mountSetup(demoOnly, demoDeps, noopLog);
+      const usbDemo = new Hono();
+      mountSetup(usbDemo, { ...demoDeps, installationOrigin: "usb" }, noopLog);
+      const usbOffer = await usbDemo.request(
+        "https://box.test/setup-api/status",
+        {},
+        { incoming: { socket } },
       );
+      expect(await usbOffer.json()).not.toHaveProperty("demoCloudSignInAvailable");
+      expect((await post("start", { tab, setupIntent: "demo" }, origin, usbDemo)).status).toBe(404);
       const demoStatus = await demoOnly.request(
         "https://box.test/setup-api/status",
         {},
