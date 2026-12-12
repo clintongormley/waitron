@@ -268,6 +268,18 @@ describe("adding a custom item at the Counter", () => {
     expect(counter().store.lines).toHaveLength(1);
   });
 
+  it("draws its buttons 52 px tall with 16 px labels, as a full-screen panel's are", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    for (const name of ["cancel", "add"]) {
+      const button = dialog
+        .shadowRoot!.querySelector(`[data-custom-${name}]`)!
+        .shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(button).fontSize, name).toBe("16px");
+      expect(button.getBoundingClientRect().height, name).toBe(52);
+    }
+  });
+
   it("Cancel closes the window and adds nothing", async () => {
     const { el, counter } = await counterApp();
     const dialog = await openWindow(el, counter());

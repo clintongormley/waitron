@@ -1083,3 +1083,28 @@ test("a row whose container shows its message draws none itself", async () => {
   expect(drawnBoxes(el)).toHaveLength(0);
   expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
 });
+
+test("sizes its buttons, a link apart, only where an ancestor asks", async () => {
+  const el = await mount(
+    `<wt-form-actions>
+      <wt-button slot="start">Reset</wt-button>
+      <wt-button slot="cancel">Cancel</wt-button>
+      <wt-button slot="secondary" variant="link">More</wt-button>
+      <wt-button variant="primary">Save</wt-button>
+    </wt-form-actions>`,
+  );
+  const looks = () =>
+    [...el.querySelectorAll("wt-button")].map((button) => {
+      const inner = button.shadowRoot!.querySelector("button")!;
+      return [inner.getBoundingClientRect().height, getComputedStyle(inner).fontSize];
+    });
+  host.style.setProperty("--wt-tap-min", "47px");
+  host.style.setProperty("--wt-action-font-size", "13px");
+  const inherited = [47, "13px"];
+  expect(looks()).toEqual([inherited, inherited, inherited, inherited]);
+
+  host.style.setProperty("--wt-form-actions-button-height", "60px");
+  host.style.setProperty("--wt-form-actions-button-font-size", "17px");
+  const asked = [60, "17px"];
+  expect(looks()).toEqual([asked, asked, inherited, asked]);
+});
