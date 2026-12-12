@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "../base-styles.js";
+import { dangerPanelIcon } from "../danger-panel.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import { HelpModeController } from "../help-mode.js";
 import { popupIndex } from "../popup-helpers.js";
@@ -12,8 +13,7 @@ import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 export interface TabItem {
   key: string;
   label: string;
-  /** Draws the tab in the primary colour with a "*" after its label; the text is what the star
-   * means, and the tab is named "label, text". */
+  /** Shows a warning triangle and a danger-coloured label. The tab is named "label, reason". */
   marked?: string;
   /** A help-mode badge after the tab's label; `label` is the badge's whole accessible name. */
   help?: { text: string; label: string; guideHref?: string; guideLabel?: string };
@@ -152,7 +152,16 @@ export class WtTabs extends LitElement {
         }
       }
       button.marked {
-        color: var(--wt-color-primary-text);
+        color: var(--wt-color-danger);
+      }
+      .mark {
+        display: inline-flex;
+        margin-inline-start: var(--wt-space-1);
+        vertical-align: middle;
+      }
+      .mark svg {
+        inline-size: 1em;
+        block-size: 1em;
       }
       button:hover {
         background: var(--wt-color-surface);
@@ -476,7 +485,9 @@ export class WtTabs extends LitElement {
                 <span class="label"
                   ><span class=${item.help ? "tab-label" : nothing}>${item.label}</span
                   ><span class="bold-copy" aria-hidden="true">${item.label}</span></span
-                >${item.marked ? html`<span class="mark" aria-hidden="true">*</span>` : nothing}
+                >${item.marked
+                  ? html`<span class="mark">${dangerPanelIcon("warning")}</span>`
+                  : nothing}
               </button>`,
           )}
         </div>

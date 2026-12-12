@@ -1622,7 +1622,7 @@ so the app can show the guide its own way, as `till-shell` does
 `guide-href` and `guide-label` on `wt-menu-row`.
 
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
-`guideHref` and `guideLabel`. The badge sits after the label and any error star. Its reserved space
+`guideHref` and `guideLabel`. The badge sits after the label and any warning triangle. Its reserved space
 keeps it clear of the next tab. The underline keeps the usual padding on both sides of its label.
 The tabs stay in place when Help mode is toggled. The badge stays outside the `tablist`, which owns only tabs.
 Opening the badge or following its guide link keeps the selected tab.
@@ -2478,8 +2478,9 @@ even when its preview updates as you type.
 ### Tabbed management pages
 
 When a management page separates concerns into selectable panels, use `wt-tabs`, with a stable,
-unique, nonempty key, a localized label and a matching named slot for each tab. An item's `marked`
-holds the words for a state that tab resolves: the tab is named "<label>, <marked>".
+unique, nonempty key, a localized label and a matching named slot for each tab. Set `marked` to the
+localized reason when a tab contains an invalid setting. The label and warning triangle use the
+danger colour, and a screen reader announces the label followed by the reason.
 
 A `wt-tabs` inside another strip's panel sends a `wt-tab-change` that bubbles out to the outer
 strip's listener, carrying the inner strip's key; the outer listener needs an
