@@ -391,8 +391,9 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 ## Imprimir desde Pedidos del panel {#dashboard-documents}
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. El
-aviso de una corrección de factura no tiene botón: cuando dice que la factura no ha llegado a su
-cliente, ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo.
+aviso de una corrección de factura o de una factura de anulación no tiene botón: cuando dice que la
+factura no ha llegado a su cliente, ábrela en **Buscar cuenta** en una caja para imprimirla o
+enviarla por correo.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o

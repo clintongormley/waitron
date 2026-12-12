@@ -54,6 +54,7 @@ import {
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
+import { cancellingIds } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
 import type { AwaitingCertStatus } from "./pass.js";
 import type { SealedStateStatus } from "./sealed-state.js";
@@ -741,8 +742,8 @@ export async function readUndeliveredInvoices(
   });
 }
 
-/** The alert names the invoice number and its Orders destination, or for a corrective that it is
- * one, without including customer details. */
+/** The alert names the invoice number and its Orders destination, or for a corrective whether it
+ * is a cancellation or a correction, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
   testPages: Pick<PageTestPages, "holdOn">;
 }): AlertSource {
@@ -751,13 +752,20 @@ export function invoiceDeliveryAlertSource(deps: {
     permission: "report.view",
     async read({ tx, now }): Promise<readonly OngoingAlert[]> {
       const alerts: OngoingAlert[] = [];
-      for (const { sale, found } of await readUndeliveredInvoices(tx, now, deps.testPages)) {
+      const undelivered = await readUndeliveredInvoices(tx, now, deps.testPages);
+      const cancelling = await cancellingIds(
+        tx,
+        undelivered.filter(({ sale }) => sale.correctsSaleId !== null).map(({ sale }) => sale.id),
+      );
+      for (const { sale, found } of undelivered) {
         const invoice = formatInvoiceNumber(sale.code, sale.number);
         // A corrective has no order of its own, so its alert names no screen.
         const corrective = sale.correctsSaleId !== null;
-        const params = corrective
-          ? { invoice, corrective: true }
-          : { invoice, orderId: sale.workingOrderId ?? sale.id };
+        const params = !corrective
+          ? { invoice, orderId: sale.workingOrderId ?? sale.id }
+          : cancelling.has(sale.id)
+            ? { invoice, cancellation: true }
+            : { invoice, corrective: true };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
           severity: "error",
