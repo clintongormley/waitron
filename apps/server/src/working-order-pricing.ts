@@ -270,8 +270,9 @@ export const ON_SENT_DISH = Symbol("onSentDish");
  */
 export const STORED_RISE = Symbol("storedRise");
 export const STORED_DEPARTMENT = Symbol("storedDepartment");
-// Answers an edit has already settled: symbols, so no JSON body can set them.
+// Routing a saved line must not require its menu to be running now.
 export const STORED_ROUTE = Symbol("storedRoute");
+// Answers an edit has already settled: symbols, so no JSON body can set them.
 export const FROZEN_OPTIONS = Symbol("frozenOptions");
 export const FROZEN_EXTRAS = Symbol("frozenExtras");
 export const STORED_SET_MENU_OFFER = Symbol("storedSetMenuOffer");

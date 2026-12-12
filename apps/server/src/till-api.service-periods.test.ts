@@ -2245,6 +2245,46 @@ describe("a dish whose period ended earlier today", () => {
       );
     });
 
+    it("keeps the Lunch route for Butter when the parked Toast needs no preparation at Pay", async () => {
+      at(mondayAt("13:50"));
+      const v = await mealVenue();
+      const { extraId, listId } = await butterOnMiddayToast(v);
+      const periodId = await lunchId(v);
+      await withTransaction(suite.db, async (tx) => {
+        const stationId = (await createStation(tx, { name: "Bar" })).id;
+        await setRoutingCell(
+          tx,
+          { row: { kind: "all" }, zoneId: v.diningZone },
+          { kind: "station", stationId },
+          [{ periodId, target: { kind: "no_preparation" } }],
+        );
+      });
+      const line = {
+        menuItemId: v.toast.midday,
+        quantity: "1",
+        extras: [{ listId, picks: [{ productId: extraId, quantity: 1 }] }],
+      };
+      const held = await parkWith(v, v.toast.midday, { lines: [line] });
+      expect(held.status).toBe(200);
+      const [dish] = await suite.db
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, held.id),
+            sql`${workingOrderLines.parentLineId} is null`,
+          ),
+        );
+      at(mondayAt("14:05"));
+      expect(
+        await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+          step: "pay",
+          workingOrderId: held.id,
+          lines: [{ ...line, workingOrderLineId: dish!.id }],
+        }),
+      ).toMatchObject({ status: 200, body: { sends: true, needsPreparation: false } });
+    });
+
     it.each([false, true])(
       "checks a parked lunch at Pay with prior agreement: %s",
       async (agreed) => {
@@ -2264,7 +2304,10 @@ describe("a dish whose period ended earlier today", () => {
           await sendAsTill(v, "POST", "/api/dead-ends/sale", {
             step: "pay",
             workingOrderId: id,
-            lines: [{ workingOrderLineId: lineId, menuItemId: v.toast.midday, quantity: "1" }],
+            lines: [
+              { workingOrderLineId: lineId, menuItemId: v.toast.midday, quantity: "1" },
+              ...(!agreed ? [{ menuItemId: v.toast.midday, quantity: "1" }] : []),
+            ],
           }),
         ).toMatchObject({ status: 200, body: { sends: true, needsPreparation: !agreed } });
       },

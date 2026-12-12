@@ -240,7 +240,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               : lines.length > 0;
         const remaining = new Set(unsent?.map((row) => row.id));
         const excluded = new Set<string>();
-        const agreed = new Map<string, LateRoute>();
+        const savedRoutes = new Map<string, SavedRoute>();
         const storedCustom = new Map<
           string,
           { name: string; productId: string; makeAt: string | null }
@@ -255,6 +255,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               customItemKey: products.customItemKey,
               lateStationId: workingOrderLines.lateStationId,
               latePeriodId: workingOrderLines.latePeriodId,
+              offerDepartmentId: workingOrderLines.offerDepartmentId,
               role: workingOrderLines.setMenuRole,
             })
             .from(workingOrderLines)
@@ -268,7 +269,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                 makeAt: row.makeAt,
               });
             if (row.role === "set_menu" || !remaining.has(row.id)) excluded.add(row.id);
-            if (row.latePeriodId !== null || row.lateStationId !== null) agreed.set(row.id, row);
+            savedRoutes.set(row.id, row);
           }
         }
         const active = lines.flatMap((line, index) =>
@@ -303,17 +304,19 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const routing = routingOnce(tx, at);
         if (
           sends &&
-          body.step !== "pay" &&
           order &&
           unsent &&
           menuActive.some(({ line }) => line.workingOrderLineId !== undefined)
         ) {
           const pending = await judgeLateUnsent(tx, order.id, unsent, routing);
-          for (const dish of pending?.late ?? [])
-            agreed.set(dish.lineId, {
-              latePeriodId: dish.periodId,
-              lateStationId: dish.stationId ?? null,
-            });
+          for (const dish of pending?.late ?? []) {
+            if (body.step === "pay" && !dish.noPreparation) continue;
+            const saved = savedRoutes.get(dish.lineId);
+            if (saved) {
+              saved.latePeriodId = dish.periodId;
+              saved.lateStationId = dish.stationId ?? null;
+            }
+          }
         }
         const priced =
           sends && menuActive.length > 0
@@ -339,15 +342,15 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];
         const asked: DeadEndLine[] = [];
-        const byParent = new Map<string, LateRoute>();
+        const byParent = new Map<string, SavedRoute>();
         if (sends) {
           let menuIndex = 0;
           for (const { line, key } of active) {
             const makeAt = line.makeAt ?? null;
             if (!isCustom(line)) {
               const parent = parents[menuIndex++]!;
-              const mark = line.workingOrderLineId && agreed.get(line.workingOrderLineId);
-              if (mark) byParent.set(parent.id!, mark);
+              const saved = line.workingOrderLineId && savedRoutes.get(line.workingOrderLineId);
+              if (saved) byParent.set(parent.id!, saved);
               asked.push({
                 key,
                 productId: parent.productId!,
@@ -412,7 +415,11 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
   );
 }
 
-type LateRoute = { lateStationId: string | null; latePeriodId: string | null };
+type SavedRoute = {
+  offerDepartmentId: string | null;
+  lateStationId: string | null;
+  latePeriodId: string | null;
+};
 
 async function needsPreparation(
   resolver: MakerResolver,
@@ -421,7 +428,7 @@ async function needsPreparation(
   here: ReadonlySet<string>,
   priced: Awaited<ReturnType<typeof priceOrderLines>> | null,
   asked: readonly DeadEndLine[],
-  byParent: ReadonlyMap<string, LateRoute>,
+  byParent: ReadonlyMap<string, SavedRoute>,
 ): Promise<boolean> {
   const stations = await resolver.stations();
   for (const line of asked) {
@@ -448,7 +455,7 @@ async function needsPreparation(
       latePeriodId: saved?.latePeriodId ?? late?.periodId ?? null,
       lateStationId: saved?.lateStationId ?? late?.stationId ?? null,
       menuId: (setMenuOffer?.offer ?? offers.get(menuItemId))?.menuId ?? null,
-      offerDepartmentId: departmentId,
+      offerDepartmentId: saved ? saved.offerDepartmentId : departmentId,
       makeAtStationId: row.makeAtStationId ?? null,
     };
   });
