@@ -30,7 +30,7 @@ it.each([
   [
     "en-GB",
     "Give cash refunds",
-    "Cash back for a card payment, cash refunds of a payment taken on an earlier day, and refunds keyed on the separate card terminal.",
+    "Cash refunds of a card payment or of a payment taken on an earlier day, and refunds keyed on the separate card terminal.",
   ],
   [
     "es-ES",

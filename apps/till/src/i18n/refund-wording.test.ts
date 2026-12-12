@@ -120,7 +120,7 @@ describe("Give money back replaces the two old buttons in the till's words", () 
       "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
     );
     expect(helpEs["help.give_money_back"]).toBe(
-      "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
+      "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
     );
   });
 });
@@ -131,6 +131,9 @@ describe("Refund names the receipt's action in English", () => {
     ["give_back.submit", "Refund {amount}"],
     ["give_back.submit_any", "Refund"],
     ["give_back.under_way", "Refund under way"],
+    ["give_back.how", "Refund method"],
+    ["give_back.back_to", "Refund to"],
+    ["refund_payout.card", "To the card"],
     ["find_page.corrections", "Refunds under way"],
     ["give_back.done_card_any", "{amount} is refunded to the card."],
     ["bill_pay.given_back", "Refunded: {amount}"],
@@ -152,9 +155,9 @@ describe("Refund names the receipt's action in English", () => {
     );
   });
 
-  it("leaves no English string naming Give money back", () => {
+  it("leaves no English string saying money goes back", () => {
     const old =
-      /give (money |the money |the extra |the rest )?back|money back|given back|goes back (to (the )?card|in cash)/i;
+      /give (money |the money |the extra |the rest )?back|money back|given back|goes back|back to the card|^back to$/i;
     expect(Object.entries(en).filter(([, text]) => old.test(text))).toEqual([]);
     const codes: [string, string, string][] = [];
     pairs(CODE_TABLES, "codes", codes);
@@ -169,6 +172,8 @@ describe("Devolución names the receipt's action in Spanish", () => {
     ["give_back.submit", "Devolver {amount}"],
     ["give_back.submit_any", "Devolver"],
     ["give_back.under_way", "Devolución en curso"],
+    ["give_back.how", "Método de devolución"],
+    ["give_back.back_to", "Devolver a"],
     ["find_page.corrections", "Devoluciones en curso"],
     ["find_page.refund", "Devolución"],
     ["bill_pay.refunded", "Devuelto: {amount}"],

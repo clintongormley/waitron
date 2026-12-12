@@ -661,7 +661,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": `Les dades del proveïdor sobre una devolució de {amount:money} contradiuen una devolució que Waitron ja té registrada. Comprova el pagament i la devolució al tauler del proveïdor abans de resoldre el cas.${MORE_CA}`,
   },
   "payment.refund_outcome_conflict": {
-    en: `The card provider shows a refund of {amount:money} as made, which Waitron had already recorded as not made. Waitron has changed nothing: the money went back to the payer, so check the bill's payments against the provider's own dashboard.${MORE_EN}`,
+    en: `The card provider shows a refund of {amount:money} as made, which Waitron had already recorded as not made. Waitron has changed nothing: the money was refunded to the payer, so check the bill's payments against the provider's own dashboard.${MORE_EN}`,
     es: `El proveedor de pagos muestra como hecha una devolución de {amount:money} que Waitron ya había registrado como no hecha. Waitron no ha cambiado nada: el dinero se devolvió al cliente, así que revisa los pagos de la cuenta en el panel del proveedor.${MORE_ES}`,
     "ca-ES": `El proveïdor indica que s’ha fet una devolució de {amount:money} que Waitron ja havia registrat com a no feta. Waitron no ha canviat res. Els diners s’han retornat a qui va pagar. Compara els pagaments del compte amb els del tauler del proveïdor.${MORE_CA}`,
   },

@@ -28,7 +28,7 @@ const SHARED_RECEIPT_LABELS = {
     tip: "Tip",
     charged: "Charged",
     refund: "Refund",
-    givenBackInCash: "Given back in cash",
+    givenBackInCash: "Refunded in cash",
     discount: "Discount",
     reduction: "Reduction",
     vatIncluded: "VAT included",

@@ -497,7 +497,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Bring the venue's Other card machines picker to ordinary Counter payments and Find a bill.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card needs Give cash refunds. The till asks a
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** A cash refund of a card payment needs Give cash refunds. The till asks a
   holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
   refund windows, including an open correction.
   Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
