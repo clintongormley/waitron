@@ -2422,7 +2422,11 @@ describe("till-app: comping a stored counter order", () => {
     expect(banner(el)).toBeNull();
   });
 
-  for (const language of ["en", "es"] as const)
+  const regionalLostReply = {
+    "ca-ES": "El servidor no ha respost. Pot ser que l’estació ja tingui la comanda.",
+    "ca-ES-valencia": "El servidor no ha respost. Pot ser que l’estació ja tinga la comanda.",
+  } as const;
+  for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const)
     for (const theme of ["light", "dark"] as const)
       for (const width of [390, 1280])
         it(`shows the lost-reply retry and placed result in ${language}/${theme}/${width}`, async () => {
@@ -2451,11 +2455,14 @@ describe("till-app: comping a stored counter order", () => {
                 .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
             expect(send().disabled).toBe(false);
             await userEvent.click(send());
-            await vi.waitFor(() =>
-              expect(banner(el)?.textContent).toContain(t("place.unconfirmed")),
-            );
+            const lostReply =
+              language === "en" || language === "es"
+                ? t("place.unconfirmed", language)
+                : regionalLostReply[language];
+            await vi.waitFor(() => expect(banner(el)?.textContent).toContain(lostReply));
             await flush(el);
-            expect(el.shadowRoot!.textContent).toContain(t("place.unconfirmed", language));
+            expect(el.shadowRoot!.textContent).toContain(lostReply);
+            expect(send().disabled).toBe(false);
             await page.screenshot({
               path: `__screenshots__/a983-place-replay/lost-${language}-${theme}-${width}.png`,
             });

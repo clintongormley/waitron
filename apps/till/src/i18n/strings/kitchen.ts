@@ -49,6 +49,38 @@ export const catalanKitchen = {
   "pass.station_closed_extra":
     "{station} està tancada: «Envia ara» l’envia igualment a aquesta estació",
   "pass.waiting_for_pass": "Pendent del passe",
+  "place.error": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  "place.refused":
+    "El punt de venda no ha pogut completar la comanda perquè no ha pogut desar el registre de facturació per a Hisenda. No s’ha registrat cap factura.",
+  "place.unconfirmed":
+    "El servidor no ha respost. Pot ser que l’estació ja tingui la comanda. La mateixa sol·licitud només envia la comanda una vegada.",
+  "refresh.both": "No s’han pogut actualitzar les llistes de comandes.",
+  "refresh.both_after_bill_move":
+    "S’ha mogut el compte, però no s’han pogut actualitzar les llistes de comandes.",
+  "refresh.both_after_dishes_move":
+    "S’han mogut els plats, però no s’han pogut actualitzar les llistes de comandes.",
+  "refresh.both_after_hand_over":
+    "S’ha lliurat la comanda, però no s’han pogut actualitzar les llistes de comandes.",
+  "refresh.both_after_park":
+    "S’ha aparcat la comanda, però no s’han pogut actualitzar les llistes de comandes.",
+  "refresh.both_after_place":
+    "S’ha enviat la comanda, però no s’han pogut actualitzar les llistes de comandes.",
+  "refresh.both_after_sale":
+    "S’ha registrat la venda, però no s’han pogut actualitzar les llistes de comandes.",
+  "refresh.held_after_park":
+    "S’ha aparcat la comanda, però no s’ha pogut actualitzar la llista de comandes aparcades.",
+  "refresh.retry_in": "Es tornarà a provar d’aquí a {n} segons.",
+  "refresh.retry_in_one": "Es tornarà a provar d’aquí a 1 segon.",
+  "refresh.retrying": "S’està tornant a provar…",
+  "refresh.waiting": "No s’ha pogut actualitzar la llista de comandes pendents.",
+  "refresh.waiting_after_hand_over":
+    "S’ha lliurat la comanda, però no s’ha pogut actualitzar la llista de comandes pendents.",
+  "refresh.waiting_after_move":
+    "S’han mogut els plats, però no s’ha pogut actualitzar la llista de comandes pendents.",
+  "refresh.waiting_after_place":
+    "S’ha enviat la comanda, però no s’ha pogut actualitzar la llista de comandes pendents.",
+  "refresh.waiting_after_sale":
+    "S’ha registrat la venda, però no s’ha pogut actualitzar la llista de comandes pendents.",
   "station.acknowledge_error": "No s’ha pogut treure l’avís.",
   "station.advance": "Avança",
   "station.after_period": "Després de les últimes comandes — acordat",
@@ -154,6 +186,12 @@ export const valencianKitchen = {
   "pass.station_closed_dish": "{station} està tancada per hui: este plat no es pot enviar",
   "pass.station_closed_extra":
     "{station} està tancada: «Envia ara» l’envia igualment a esta estació",
+  "place.refused":
+    "El punt de venda no ha pogut completar la comanda perquè no ha pogut guardar el registre de facturació per a Hisenda. No s’ha registrat cap factura.",
+  "place.unconfirmed":
+    "El servidor no ha respost. Pot ser que l’estació ja tinga la comanda. La mateixa sol·licitud només envia la comanda una vegada.",
+  "refresh.retry_in": "Es tornarà a provar d’ací a {n} segons.",
+  "refresh.retry_in_one": "Es tornarà a provar d’ací a 1 segon.",
   "station.acknowledge_error": "No s’ha pogut llevar l’avís.",
   "station.columns_kept": "Triades en este dispositiu",
   "station.crossref_for": "per a {name} en {station}",

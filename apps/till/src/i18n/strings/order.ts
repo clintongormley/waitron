@@ -40,6 +40,17 @@ export const catalanOrderEntry = {
   "basket_refresh.title": "La carta ha canviat",
   "basket_refresh.unavailable": "{name} no està disponible",
   "basket_refresh.unit_changed": "{name}: la quantitat ja no s’ajusta a la unitat",
+  "bill.received_exceeds_total_excess":
+    "Moure aquests plats deixaria el total del compte {amount} per sota de l’import que ja s’ha pagat.",
+  "bill.received_exceeds_total_line_excess":
+    "Aquest canvi deixaria el total del compte {amount} per sota de l’import que ja s’ha pagat.",
+  "bill.received_exceeds_total_merge_excess":
+    "Unir els comptes deixaria el total {amount} per sota de l’import que ja s’ha pagat.",
+  "bill.received_exceeds_total_send_excess":
+    "Enviar aquests plats deixaria el total del compte {amount} per sota de l’import que ja s’ha pagat.",
+  "bill.refund_excess": "Retorna {amount}",
+  "bill.refund_excess_bill_gone":
+    "{bill} ja no és en aquesta taula o ja s’ha pagat. Aquí no hi ha cap import per retornar.",
   "counter.floor_back": "Torna al taulell",
   "counter.floor_new": "Comanda nova",
   "counter.floor_not_paid": "sense pagar",
@@ -604,6 +615,16 @@ export const valencianOrderEntry = {
     "Ara no estan disponibles. Es queden en la comanda sense enviar-se.",
   "basket_refresh.extra_removed": "{name} ja no s’oferix amb este plat",
   "basket_refresh.removed": "{name} ja no està en esta carta",
+  "bill.received_exceeds_total_excess":
+    "Moure estos plats deixaria el total del compte {amount} per davall de l’import que ja s’ha pagat.",
+  "bill.received_exceeds_total_line_excess":
+    "Este canvi deixaria el total del compte {amount} per davall de l’import que ja s’ha pagat.",
+  "bill.received_exceeds_total_merge_excess":
+    "Unir els comptes deixaria el total {amount} per davall de l’import que ja s’ha pagat.",
+  "bill.received_exceeds_total_send_excess":
+    "Enviar estos plats deixaria el total del compte {amount} per davall de l’import que ja s’ha pagat.",
+  "bill.refund_excess_bill_gone":
+    "{bill} ja no està en esta taula o ja s’ha pagat. Ací no hi ha cap import per a retornar.",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
   "custom_item.approval_prompt":

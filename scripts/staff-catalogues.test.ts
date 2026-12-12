@@ -197,7 +197,7 @@ const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
 function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^refresh\.held(_after_move)?$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.(choose|hold)|counter\.floor_(new|parked_heading|preparing)|equipment\.none|inherit\.value)$/.test(
+      /^(held|order|order_counts|menu|basket|basket_refresh|modifier|set_menu|table|line|move_station|dead_end)\.|^action\.(add|remove|send|pay_and_send|increase|decrease|remove_named)$|^find_page\.order_number$|^(service\.(open(_until)?|printer_(unknown|none|unavailable))|counter\.floor_(back|not_paid)|form\.(required|combobox_(search|no_results)))$|^(dining|kitchen_note|last_orders|custom_item)\.|^(action\.(choose|hold)|counter\.floor_(new|parked_heading|preparing)|equipment\.none|inherit\.value)$/.test(
         key,
       ),
     ),
@@ -262,7 +262,7 @@ function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
 function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^(action\.new_sale|receipt\.error|refresh\.held_after_sale|refund\.provider_balance_unavailable|reprint\.error)$/.test(
+      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^(action\.new_sale|receipt\.error|refund\.provider_balance_unavailable|reprint\.error)$/.test(
         key,
       ),
     ),
@@ -311,6 +311,22 @@ const tillPayCodeKeys = [
 const tillPayCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     tillPayCodeKeys.some((rule) => rule.test(code)),
+  ),
+);
+
+function tillCounterChanges(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^refresh\.|^place\.(error|refused|unconfirmed)$|^bill\.(received_exceeds_total_(?:(?:line|send|merge)_)?excess|refund_excess(?:_bill_gone)?)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillCounterChangeCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(working_order\.not_settled|bill\.received_exceeds_total)$/.test(code),
   ),
 );
 
@@ -742,6 +758,18 @@ const topics: {
     english: localizedCodeText(tillCodeTables.CASH_TAKES, "en"),
     base: localizedCodeText(tillCodeTables.CASH_TAKES, "ca-ES"),
     overrides: localizedCodeText(tillCodeTables.CASH_TAKES, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till Counter refresh, Send and excess",
+    english: tillCounterChanges(tillEnglish),
+    base: tillCounterChanges(tillCatalogues["ca-ES"]),
+    overrides: tillCounterChanges(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till Counter refusals",
+    english: localizedCodeText(tillCounterChangeCodes, "en"),
+    base: localizedCodeText(tillCounterChangeCodes, "ca-ES"),
+    overrides: localizedCodeText(tillCounterChangeCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till Counter and kitchen",
