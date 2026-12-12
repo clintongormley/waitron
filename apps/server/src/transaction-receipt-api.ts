@@ -52,6 +52,7 @@ import { assertRequestDevice, mayDeliverInvoice, requireSession } from "./till-s
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
@@ -306,6 +307,7 @@ export function mountTransactionReceiptApi(
         return {
           ...(await tillReceiptPreview(tx, id, ticket, deps.cfg.practiceMode === true)),
           ...(takenOffBy === undefined ? {} : { takenOffBy }),
+          ...((await cancelsWhatItCorrects(tx, id)) ? { cancellation: true } : {}),
         };
       });
       return c.json(result);

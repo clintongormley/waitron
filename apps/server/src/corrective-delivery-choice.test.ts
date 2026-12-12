@@ -381,6 +381,26 @@ describe("the give-back preview shows where the corrective full invoice will go"
     expect(shown.json.corrective).toMatchObject({ customerName: "Harbour Foods Ltd" });
   });
 
+  it("marks the corrective a cancellation when the give-back takes the invoice to zero, and not when it leaves part of it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const part = await preview(saleId, ask("goodwill", "10.00"));
+    expect(part.status, JSON.stringify(part.json)).toBe(200);
+    expect(part.json.corrective).toBeDefined();
+    expect(part.json.corrective).not.toHaveProperty("cancellation");
+    const whole = await preview(saleId, ask("goodwill", "37.00"));
+    expect(whole.status, JSON.stringify(whole.json)).toBe(200);
+    expect(whole.json.corrective).toMatchObject({ cancellation: true });
+
+    const first = await give(saleId, await pressBody(saleId));
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const rest = await preview(saleId, ask("goodwill", "27.00"));
+    expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+    expect(rest.json.corrective).toMatchObject({ cancellation: true });
+    const less = await preview(saleId, ask("goodwill", "26.99"));
+    expect(less.status, JSON.stringify(less.json)).toBe(200);
+    expect(less.json.corrective).not.toHaveProperty("cancellation");
+  });
+
   it("shows nothing about a corrective full invoice on a simplified invoice", async () => {
     const billId = await tabWith(venue, "Steak");
     await fixture.payPart(venue, billId, { cash: "25.00" });

@@ -210,12 +210,20 @@ export const en = {
     "Invoice correction: printed on the receipt printer · {printer}",
   "give_back.corrective_emailed": "Invoice correction: emailed to {address}",
   "give_back.corrective_emailed_customer": "Invoice correction: emailed to the customer",
-  "give_back.corrective_not_sent": "Invoice correction: available in Find a bill. It was not sent.",
+  "give_back.corrective_not_sent": "Invoice correction: not sent; available in Find a bill",
   "give_back.corrective_change": "Change",
   "give_back.corrective_heading": "Invoice correction",
+  "give_back.cancellation_printed_a4": "Cancellation invoice: printed on A4 · {printer}",
+  "give_back.cancellation_printed_receipt": "Cancellation invoice: printed on the receipt printer",
+  "give_back.cancellation_printed_receipt_on":
+    "Cancellation invoice: printed on the receipt printer · {printer}",
+  "give_back.cancellation_emailed": "Cancellation invoice: emailed to {address}",
+  "give_back.cancellation_emailed_customer": "Cancellation invoice: emailed to the customer",
+  "give_back.cancellation_not_sent": "Cancellation invoice: not sent; available in Find a bill",
+  "give_back.cancellation_heading": "Cancellation invoice",
   "give_back.corrective_printer_invalid": "That printer is no longer available.",
   "give_back.corrective_email_unavailable": "Email cannot be sent now.",
-  "give_back.corrective_invalid": "The invoice correction cannot be sent this way.",
+  "give_back.corrective_invalid": "It cannot be sent this way.",
   "give_back.submit": "Refund {amount}",
   "give_back.submit_any": "Refund",
   "give_back.preview_failed":
@@ -250,6 +258,9 @@ export const en = {
   "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
   "give_back.print_later": "Receipt correction: available in Find a bill. It was not printed.",
   "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
+  "give_back.print_later_cancellation":
+    "Cancellation receipt: available in Find a bill. It was not printed.",
+  "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
     "The refund invoice is printing on the receipt printer, instead of A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -263,6 +274,20 @@ export const en = {
     "The refund invoice for {customer} ({amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
     "The refund invoice for {customer} ({amount}) has been emailed to {email}.",
+  "give_back.cancellation_printing_on_receipt_not_a4":
+    "The cancellation invoice is printing on the receipt printer, instead of A4.",
+  "give_back.cancellation_printed_on_receipt_not_a4":
+    "The cancellation invoice was printed on the receipt printer, instead of A4.",
+  "give_back.cancellation_done_printing":
+    "The cancellation invoice for {customer} ({amount}) is printing.",
+  "give_back.cancellation_done_printed":
+    "The cancellation invoice for {customer} ({amount}) has been printed.",
+  "give_back.cancellation_done_held":
+    "The cancellation invoice for {customer} ({amount}) is waiting at the office printer.",
+  "give_back.cancellation_done_emailing":
+    "The cancellation invoice for {customer} ({amount}) is being emailed to {email}.",
+  "give_back.cancellation_done_emailed":
+    "The cancellation invoice for {customer} ({amount}) has been emailed to {email}.",
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
@@ -281,6 +306,7 @@ export const en = {
   "give_back.result_partial": "Partly refunded",
   "give_back.back_receipt": "Back to the receipt",
   "give_back.corrective_number": "Refund invoice {number}",
+  "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_left": "{amount} left to refund.",
   "give_back.uw_cash": "Refund {amount} in cash",
@@ -385,7 +411,7 @@ export const en = {
     "New invoice: printed on the receipt printer · {printer}",
   "customer_change.invoice_emailed": "New invoice: emailed to {address}",
   "customer_change.invoice_emailed_customer": "New invoice: emailed to the customer",
-  "customer_change.invoice_not_sent": "New invoice: not sent; find it in Find a bill",
+  "customer_change.invoice_not_sent": "New invoice: not sent; available in Find a bill",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -673,6 +699,9 @@ export const en = {
   "invoice.corrective_not_delivered": "Invoice correction not delivered",
   "invoice.corrective_may_not_be_delivered": "Invoice correction may not have been delivered",
   "invoice.corrective_delivered": "Invoice correction delivered",
+  "invoice.cancellation_not_delivered": "Cancellation invoice not delivered",
+  "invoice.cancellation_may_not_be_delivered": "Cancellation invoice may not have been delivered",
+  "invoice.cancellation_delivered": "Cancellation invoice delivered",
   "invoice.confirm_handover": "I handed the original to the customer",
   "invoice.handover_confirmed": "Customer handover confirmed",
   "invoice.print_completed": "Printing completed.",
@@ -918,6 +947,8 @@ export const en = {
   "find_page.full-invoice": "Full invoice",
   "find_page.correction": "Receipt correction",
   "find_page.full-correction": "Invoice correction",
+  "find_page.cancellation": "Cancellation receipt",
+  "find_page.full-cancellation": "Cancellation invoice",
   "find_page.replacement": "Replacement receipt correction",
   "find_page.full-replacement": "Replacement invoice correction",
   "find_page.receipt-credit": "Credit of a receipt",
@@ -975,6 +1006,13 @@ export const en = {
   "find_page.issued_this-month": "Issued this month",
   "find_page.issued_custom": "Issued {range}",
   "find_page.issued_any": "Issued on any date",
+  "find_page.refunded_today": "Refunded today",
+  "find_page.refunded_yesterday": "Refunded yesterday",
+  "find_page.refunded_business-day": "Refunded this business day",
+  "find_page.refunded_last-7-days": "Refunded in the last 7 days",
+  "find_page.refunded_this-month": "Refunded this month",
+  "find_page.refunded_custom": "Refunded {range}",
+  "find_page.refunded_any": "Refunded on any date",
   "find_page.newest_first": "Newest first",
   "find_page.best_match": "Best match first",
   "find_page.amount_match": "Matching the amount",
@@ -3245,13 +3283,21 @@ export const es: Record<StringKey, string> = {
     "Corrección de factura: se imprime en la impresora de tickets · {printer}",
   "give_back.corrective_emailed": "Corrección de factura: se envía por correo a {address}",
   "give_back.corrective_emailed_customer": "Corrección de factura: se envía por correo al cliente",
-  "give_back.corrective_not_sent":
-    "Corrección de factura: está en Buscar cuenta. No se ha enviado.",
+  "give_back.corrective_not_sent": "Corrección de factura: no se envía; está en Buscar cuenta",
   "give_back.corrective_change": "Cambiar",
   "give_back.corrective_heading": "Corrección de factura",
+  "give_back.cancellation_printed_a4": "Factura de anulación: se imprime en A4 · {printer}",
+  "give_back.cancellation_printed_receipt":
+    "Factura de anulación: se imprime en la impresora de tickets",
+  "give_back.cancellation_printed_receipt_on":
+    "Factura de anulación: se imprime en la impresora de tickets · {printer}",
+  "give_back.cancellation_emailed": "Factura de anulación: se envía por correo a {address}",
+  "give_back.cancellation_emailed_customer": "Factura de anulación: se envía por correo al cliente",
+  "give_back.cancellation_not_sent": "Factura de anulación: no se envía; está en Buscar cuenta",
+  "give_back.cancellation_heading": "Factura de anulación",
   "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible.",
   "give_back.corrective_email_unavailable": "Ahora no se puede enviar por correo.",
-  "give_back.corrective_invalid": "La corrección de la factura no se puede enviar de esta forma.",
+  "give_back.corrective_invalid": "No se puede enviar de esta forma.",
   "give_back.submit": "Devolver {amount}",
   "give_back.submit_any": "Devolver",
   "give_back.preview_failed":
@@ -3285,6 +3331,9 @@ export const es: Record<StringKey, string> = {
   "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
   "give_back.print_later": "Corrección de ticket: está en Buscar cuenta. No se ha impreso.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
+  "give_back.print_later_cancellation":
+    "Ticket de anulación: está en Buscar cuenta. No se ha impreso.",
+  "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
     "La factura de la devolución se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -3299,6 +3348,20 @@ export const es: Record<StringKey, string> = {
     "Se está enviando por correo a {email} la factura de la devolución para {customer} ({amount}).",
   "give_back.corrective_done_emailed":
     "Se ha enviado por correo a {email} la factura de la devolución para {customer} ({amount}).",
+  "give_back.cancellation_printing_on_receipt_not_a4":
+    "La factura de anulación se está imprimiendo en la impresora de tickets en lugar de A4.",
+  "give_back.cancellation_printed_on_receipt_not_a4":
+    "La factura de anulación se ha impreso en la impresora de tickets en lugar de A4.",
+  "give_back.cancellation_done_printing":
+    "Se está imprimiendo la factura de anulación para {customer} ({amount}).",
+  "give_back.cancellation_done_printed":
+    "Se ha impreso la factura de anulación para {customer} ({amount}).",
+  "give_back.cancellation_done_held":
+    "La factura de anulación para {customer} ({amount}) está esperando en la impresora de oficina.",
+  "give_back.cancellation_done_emailing":
+    "Se está enviando por correo a {email} la factura de anulación para {customer} ({amount}).",
+  "give_back.cancellation_done_emailed":
+    "Se ha enviado por correo a {email} la factura de anulación para {customer} ({amount}).",
   "give_back.pending": "{amount} esperan la respuesta de la compañía de la tarjeta.",
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
@@ -3318,6 +3381,7 @@ export const es: Record<StringKey, string> = {
   "give_back.result_partial": "Devuelto en parte",
   "give_back.back_receipt": "Volver al ticket",
   "give_back.corrective_number": "Factura de la devolución {number}",
+  "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_cash": "Devolver {amount} en efectivo",
@@ -3717,6 +3781,10 @@ export const es: Record<StringKey, string> = {
   "invoice.corrective_may_not_be_delivered":
     "Puede que la corrección de la factura no se haya entregado",
   "invoice.corrective_delivered": "Corrección de factura entregada",
+  "invoice.cancellation_not_delivered": "Factura de anulación no entregada",
+  "invoice.cancellation_may_not_be_delivered":
+    "Puede que la factura de anulación no se haya entregado",
+  "invoice.cancellation_delivered": "Factura de anulación entregada",
   "invoice.confirm_handover": "He entregado el original al cliente",
   "invoice.handover_confirmed": "Entrega al cliente confirmada",
   "invoice.print_completed": "Impresión completada.",
@@ -3957,6 +4025,8 @@ export const es: Record<StringKey, string> = {
   "find_page.full-invoice": "Factura completa",
   "find_page.correction": "Corrección de ticket",
   "find_page.full-correction": "Corrección de factura",
+  "find_page.cancellation": "Ticket de anulación",
+  "find_page.full-cancellation": "Factura de anulación",
   "find_page.replacement": "Corrección de ticket por sustitución",
   "find_page.full-replacement": "Corrección de factura por sustitución",
   "find_page.receipt-credit": "Abono de un ticket",
@@ -4014,6 +4084,13 @@ export const es: Record<StringKey, string> = {
   "find_page.issued_this-month": "Emitidas este mes",
   "find_page.issued_custom": "Emitidas {range}",
   "find_page.issued_any": "Emitidas en cualquier fecha",
+  "find_page.refunded_today": "Devueltas hoy",
+  "find_page.refunded_yesterday": "Devueltas ayer",
+  "find_page.refunded_business-day": "Devueltas en este día de negocio",
+  "find_page.refunded_last-7-days": "Devueltas en los últimos 7 días",
+  "find_page.refunded_this-month": "Devueltas este mes",
+  "find_page.refunded_custom": "Devueltas {range}",
+  "find_page.refunded_any": "Devueltas en cualquier fecha",
   "find_page.newest_first": "Más recientes primero",
   "find_page.best_match": "Mejor coincidencia primero",
   "find_page.amount_match": "Coinciden con el importe",

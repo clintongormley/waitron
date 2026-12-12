@@ -373,12 +373,12 @@ quedes. Después pulsa **Imprimir en {printer}** o **Imprimir una copia en {prin
 pregunta el idioma cuando hay más de uno; cancelar, cambiar el documento o la impresora y **Atrás**
 no imprimen nada.
 
-Para una factura completa antigua sin cuenta, o una corrección de factura, ábrela en **Buscar cuenta** y
+Para una factura completa antigua sin cuenta, una corrección de factura o una factura de anulación, ábrela en **Buscar cuenta** y
 elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
-completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, o una factura completa hecha a partir de
-un ticket, también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
+completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, una factura de anulación o una factura completa hecha a partir de
+un ticket también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
-Una corrección de factura que no ha llegado a su cliente
+Una corrección de factura o factura de anulación que no ha llegado a su cliente
 también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
 falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
@@ -663,7 +663,7 @@ registrarla con su PIN. Consulta
 Después de **Cancelar y devolver**, o de **Cerrar mesa** con platos marcados, la ventana se abre en
 **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
 ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
-cubre el dinero que va en una corrección de factura, que necesita **Emitir tickets y facturas
+cubre el dinero que va en una corrección de factura o una factura de anulación, que necesita **Emitir tickets y facturas
 rectificativos**.
 Mantén la ventana abierta para aprovecharla: una que abras después desde el ticket no viene
 rellenada.
@@ -672,12 +672,12 @@ Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **C
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no
 puedes devolver dinero, un responsable o encargado aprueba la consulta con su PIN. Si la ventana dice
 que el servidor no respondió, elige **Enviar de nuevo**. **Comprobar de nuevo** y **Enviar de nuevo**
-nunca devuelven el mismo dinero dos veces. Una corrección de factura sale sola cuando se emite. La
+nunca devuelven el mismo dinero dos veces. Una corrección de factura o factura de anulación sale sola cuando se emite. La
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
 elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Entrega al cliente lo que se
-imprima. Una corrección de ticket o de
-factura que no se imprime sola se puede imprimir desde **Buscar cuenta**.
+imprima. Una corrección de ticket, corrección de factura, ticket de anulación o factura de
+anulación que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 
 Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
 en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
@@ -1185,7 +1185,7 @@ ofrece en una cuenta impresa que no ha recibido ningún pago.
 Recupera el ticket en papel, indica el motivo y confirma. Waitron anula el ticket y avisa a cocina
 para que pare los platos de la cuenta. Necesitas **Anular ventas**; si no lo tienes, elige a alguien
 que lo tenga y pídele que introduzca su PIN. En una factura completa, el cliente se queda el papel:
-una corrección de factura a su nombre la anula, y necesitas **Emitir tickets y facturas
+una factura de anulación a su nombre la anula, y necesitas **Emitir tickets y facturas
 rectificativos** en lugar de **Anular ventas**. Si algo de la cuenta se ha servido, la caja muestra esos
 platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
 

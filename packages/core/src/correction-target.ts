@@ -100,11 +100,16 @@ export async function earlierCorrectionTotalsOf(
 
 /**
  * What the correction target `targetId` stands at, in cents: its own stored total plus each
- * correction {@link earlierCorrectionTotalsOf} reads.
+ * correction {@link earlierCorrectionTotalsOf} reads, with `upTo` only those written no later than
+ * that sale.
  */
-export async function standsAtCents(tx: Transaction, targetId: SaleId): Promise<number> {
+export async function standsAtCents(
+  tx: Transaction,
+  targetId: SaleId,
+  upTo?: SaleId,
+): Promise<number> {
   const [own] = await tx.select({ total: sales.total }).from(sales).where(eq(sales.id, targetId));
-  return (await earlierCorrectionTotalsOf(tx, targetId)).reduce(
+  return (await earlierCorrectionTotalsOf(tx, targetId, upTo)).reduce(
     (sum, row) => sum + row.total,
     own!.total,
   );

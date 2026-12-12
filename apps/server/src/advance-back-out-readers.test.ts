@@ -475,7 +475,7 @@ describe("§1's example, €55.00 given back on the table's ticket", () => {
       takenOffBy: { saleId, invoiceNumber: await numberOf(saleId) },
       listed: [
         [await numberOf(advanceId), "sale", "22.00"],
-        [await numberOf(credit!.id), "correction", "-22.00"],
+        [await numberOf(credit!.id), "cancellation", "-22.00"],
       ],
     });
   });

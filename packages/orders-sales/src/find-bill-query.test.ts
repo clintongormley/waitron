@@ -139,6 +139,8 @@ describe("Find a bill query", () => {
       "full-invoice",
       "correction",
       "full-correction",
+      "cancellation",
+      "full-cancellation",
       "replacement",
       "full-replacement",
       "receipt-credit",

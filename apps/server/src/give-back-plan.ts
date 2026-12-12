@@ -24,6 +24,7 @@ import {
   type CorrectiveChoice,
   type CorrectiveDelivery,
 } from "./corrective-delivery.js";
+import { wouldCancel } from "./corrective-to-zero.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   readFacts,
@@ -90,8 +91,9 @@ export interface GiveBackPlan {
   /** The rights the give-back needs that the person lacks. */
   needs: NeededRight[];
   manual: boolean;
-  /** Present only when the give-back files a corrective full invoice: where it would go. */
-  corrective?: CorrectiveChoice;
+  /** Present only when the give-back files a corrective full invoice: where it would go, and
+   * `cancellation` when it would take the invoice to zero (`wouldCancel`). */
+  corrective?: CorrectiveChoice & { cancellation?: true };
 }
 
 const PURPOSES: readonly string[] = ["dishes", "goodwill", "extra"] satisfies GiveBackPurpose[];
@@ -252,7 +254,18 @@ export async function planGiveBack(
     ...plan,
     needs: rights.filter((right) => !holds(who.authority, right)),
     ...(filesFullCorrective && who.device !== null
-      ? { corrective: await readCorrectiveChoice(tx, deps, cfg, who.device, saleId) }
+      ? {
+          corrective: {
+            ...(await readCorrectiveChoice(tx, deps, cfg, who.device, saleId)),
+            ...((await wouldCancel(
+              tx,
+              saleId,
+              cents(plan.parts.find((part) => part.kind === "correction")!.amount),
+            ))
+              ? { cancellation: true as const }
+              : {}),
+          },
+        }
       : {}),
   };
 }

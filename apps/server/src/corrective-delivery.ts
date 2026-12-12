@@ -680,6 +680,8 @@ export interface SentCorrective {
    * default came from having gone on A4 when they pressed, and the send recorded when it was filed
    * queued it there. */
   printedOnReceiptNotA4: boolean;
+  /** Find a bill lists it as a cancellation (`cancelsWhatItCorrects`); set by `readFiledCorrective`. */
+  cancellation?: true;
 }
 
 /** The corrective `correctiveSaleId` that `correction` filed, when it is a full

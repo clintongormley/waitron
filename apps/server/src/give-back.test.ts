@@ -4207,3 +4207,37 @@ describe("POST …/give-back: a resend after the reason is renamed", () => {
       );
     });
 });
+
+describe("the give-back answer: a cancellation", () => {
+  const correctionPart = (answer: Awaited<ReturnType<typeof give>>) =>
+    (answer.json as { parts: Record<string, unknown>[] }).parts.find(
+      (part) => part.kind === "correction",
+    );
+
+  it("marks a correction that takes the receipt to zero, by what was written up to it, and not one that leaves money owing", async () => {
+    const saleId = await pay(await tab(["Water"]), [{ cash: "3.00" }]);
+    const part = await give(saleId, await giveBody(saleId, ask("goodwill", "1.00")));
+    expect(part.status, JSON.stringify(part.json)).toBe(200);
+    expect(correctionPart(part)).toMatchObject({ amount: "1.00", state: "completed" });
+    expect(correctionPart(part)).not.toHaveProperty("cancellation");
+
+    const rest = await give(saleId, await giveBody(saleId, ask("goodwill", "2.00")));
+    expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+    expect(correctionPart(rest)).toMatchObject({
+      amount: "2.00",
+      state: "completed",
+      cancellation: true,
+    });
+  });
+
+  it("marks a whole receipt given back on a card", async () => {
+    const saleId = await pay(await tab(["Water"]), [{ reader: "3.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const whole = await give(
+      saleId,
+      await giveBody(saleId, ask("goodwill", "3.00", { way: card })),
+    );
+    expect(whole.status, JSON.stringify(whole.json)).toBe(200);
+    expect(correctionPart(whole)).toMatchObject({ state: "completed", cancellation: true });
+  });
+});

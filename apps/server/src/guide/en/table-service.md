@@ -352,12 +352,12 @@ device carries the receipt printer, Waitron asks before you take it over. Then p
 {printer}** or **Print a copy on {printer}**. A copy asks for its language when more than one is
 available; cancelling, changing the document or printer, and **Back** print nothing.
 
-For an older full invoice with no bill, or an invoice correction, open it in **Find a bill** and choose
+For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Find a bill** and choose
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
-An invoice correction, or a full invoice made from a receipt, can also go by email from there: choose
+An invoice correction, a cancellation invoice or a full invoice made from a receipt can also go by email from there: choose
 **Send by email**, or **Send the email again** after a failed one, unless the mail server refused the
-address. An invoice correction that has not
+address. An invoice correction or cancellation invoice that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
@@ -629,16 +629,16 @@ with their PIN. See
 After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
 cancel's approval covers that money. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on an invoice
-correction, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one
+correction or a cancellation invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one
 opened later from the receipt is not filled in.
 
 When a card refund waits for the card company, choose **Check again** to ask it about that refund,
 and **Refund the rest** when the window offers it. If you cannot give refunds yourself, a
 supervisor or manager approves asking with their PIN. If the window says the box did not answer,
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. An
-invoice correction goes out by itself when it is filed. The window says where it goes: to send it
+invoice correction or cancellation invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction or invoice correction that does not print by itself can be printed
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
@@ -1116,8 +1116,8 @@ If the guests leave before anything is served, open **⋮** and choose **Nothing
 offered on a printed bill that has taken no payment. Get the paper receipt
 back from the guests, give a reason and confirm. Waitron cancels the receipt, and the kitchen is told
 to stop the bill's dishes. You need **Void sales** for this; if you do not have it, choose someone
-who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: an
-invoice correction to them cancels it, and you need **Issue corrective receipts and invoices**
+who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: a
+cancellation invoice to them cancels it, and you need **Issue corrective receipts and invoices**
 instead. If anything on the bill was served, the till lists those
 dishes instead: take payment, or use **Reopen bill** where it is offered.
 

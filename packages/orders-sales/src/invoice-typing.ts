@@ -9,7 +9,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { earlierCorrectionTotalsOf, formatInvoiceNumber, latestVersionOf } from "@waitron/core";
+import { formatInvoiceNumber, latestVersionOf, standsAtCents } from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 
@@ -202,16 +202,7 @@ async function takesToZero(
   sale: TypedSale,
   correctsSaleId: string,
 ): Promise<boolean> {
-  const [target] = await tx
-    .select({ total: sales.total })
-    .from(sales)
-    .where(eq(sales.id, correctsSaleId));
-  const earlier = await earlierCorrectionTotalsOf(
-    tx,
-    brandSaleId(correctsSaleId),
-    brandSaleId(sale.id),
-  );
-  return earlier.reduce((sum, row) => sum + row.total, target!.total) === 0;
+  return (await standsAtCents(tx, brandSaleId(correctsSaleId), brandSaleId(sale.id))) === 0;
 }
 
 /** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing;

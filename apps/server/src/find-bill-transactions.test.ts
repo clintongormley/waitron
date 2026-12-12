@@ -11,6 +11,7 @@ import {
   persons,
   readLiveSeriesIdTx,
   sales,
+  saleLines,
   saleSettlements,
   tenders,
   refunds,
@@ -43,6 +44,9 @@ import {
   seedReissuedReceipt,
 } from "./testing/reissued-receipt.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { advanceBills } from "./testing/advance-bills.js";
+import { creditToZero } from "./cancel-credit.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import {
   collect,
   credit,
@@ -1193,5 +1197,220 @@ describe("Find a bill after a receipt is made a full invoice", () => {
     expect(
       (await listIn(inNone)).rows.filter((r) => r.refundId === swap.beerRefund!.refundId),
     ).toEqual([]);
+  });
+});
+
+describe("Find a bill names a corrective leaving nothing owing a cancellation", () => {
+  const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+  const typeOf = async (saleId: string) =>
+    (await list()).rows.find((r) => r.transactionId === `sale:${saleId}`)?.type;
+  const later = (minute: number) => `2026-10-15T12:${String(minute).padStart(2, "0")}:00.000Z`;
+
+  it("types a whole credit of a receipt `cancellation` and a partial one `correction`", async () => {
+    const cancelled = await invoice();
+    const cancel = await invoice({ correctsSaleId: cancelled, total: -1210 });
+    const corrected = await invoice();
+    const partial = await invoice({ correctsSaleId: corrected, total: -1209 });
+    expect(await typeOf(cancel)).toBe("cancellation");
+    expect(await typeOf(partial)).toBe("correction");
+  });
+
+  it("keeps a partial correction `correction` and types the credit of what it left `cancellation`", async () => {
+    const receipt = await invoice();
+    const partial = await invoice({ correctsSaleId: receipt, total: -210, issuedAt: later(1) });
+    const rest = await invoice({ correctsSaleId: receipt, total: -1000, issuedAt: later(2) });
+    expect(await typeOf(partial)).toBe("correction");
+    expect(await typeOf(rest)).toBe("cancellation");
+  });
+
+  it("types a whole credit of a replacement `cancellation`, reading what the replacement stands at", async () => {
+    const original = await invoice();
+    const replacement = await invoice({
+      correctsSaleId: original,
+      replacesOriginal: true,
+      total: 300,
+    });
+    const cancel = await invoice({ correctsSaleId: replacement, total: -300 });
+    expect(await typeOf(cancel)).toBe("cancellation");
+  });
+
+  describe("a receipt that took a €5.00 advance off its €18.00 Tarta, stored at €13.00", () => {
+    const bills = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+    async function receiptTakingAnAdvanceOff() {
+      const billId = (await seatedWith(venue, "Tarta")).tabId;
+      await bills.advance(billId, "5.00");
+      await bills.payRest(billId, "13.00");
+      const receipt = brandSaleId(await bills.restId(billId));
+      const [stored] = await inTx(venue, (tx) =>
+        tx.select({ total: sales.total }).from(sales).where(eq(sales.id, receipt)),
+      );
+      expect(stored!.total).toBe(1300);
+      return { billId, receipt };
+    }
+
+    it("types the till's Cancel (creditToZero, reversing the advance's line too) `cancellation`", async () => {
+      const { receipt } = await receiptTakingAnAdvanceOff();
+      const cancel = await inTx(venue, async (tx) => {
+        const session = await loginWithPin(tx, {
+          deviceId: venue.deviceId,
+          personId: venue.adminId,
+          pin: "1234",
+        });
+        return creditToZero(
+          tx,
+          { backend: venue.backend, clock: venue.clock },
+          venue.cfg,
+          { id: receipt, total: 1300 },
+          { sessionId: session.id },
+          { reason: "other", personId: venue.adminId },
+        );
+      });
+      const lines = await inTx(venue, (tx) =>
+        tx
+          .select({ advanceRole: saleLines.advanceRole })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, cancel)),
+      );
+      expect(lines.map((l) => l.advanceRole)).toContain("deduction");
+      expect(await typeOf(cancel)).toBe("cancellation");
+    });
+
+    it("types a corrective of minus its stored €13.00 leaving the advance's line alone, as File now files it, `cancellation`", async () => {
+      const { billId, receipt } = await receiptTakingAnAdvanceOff();
+      await credit(venue, billId, "11.82", "-13.00");
+      const [cancel] = await inTx(venue, (tx) =>
+        tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, receipt)),
+      );
+      expect(await typeOf(cancel!.id)).toBe("cancellation");
+    });
+
+    it("types a corrective one cent short of its stored €13.00 `correction`", async () => {
+      const { billId, receipt } = await receiptTakingAnAdvanceOff();
+      await credit(venue, billId, "11.81", "-12.99");
+      const [partial] = await inTx(venue, (tx) =>
+        tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, receipt)),
+      );
+      expect(await typeOf(partial!.id)).toBe("correction");
+    });
+  });
+
+  it("types a whole credit of a full invoice `full-cancellation`, named for its customer", async () => {
+    const full = await invoice(customer);
+    const cancel = await invoice({ ...customer, correctsSaleId: full, total: -1210 });
+    const partial = await invoice({
+      ...customer,
+      correctsSaleId: await invoice(customer),
+      total: -1,
+    });
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.transactionId === `sale:${cancel}`)).toMatchObject({
+      type: "full-cancellation",
+      customerName: "Cliente SL",
+    });
+    expect(await typeOf(partial)).toBe("full-correction");
+  });
+
+  it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, on every kind of sale", async () => {
+    const receipt = await invoice();
+    const cancel = await invoice({ correctsSaleId: receipt, total: -1210 });
+    const partial = await invoice({ correctsSaleId: await invoice(), total: -1209 });
+    const fullCancel = await invoice({
+      ...customer,
+      correctsSaleId: await invoice(customer),
+      total: -1210,
+    });
+    const free = await invoice({ total: 0 });
+    const replacement = await invoice({ correctsSaleId: free, replacesOriginal: true, total: 0 });
+    const restated = await invoice({
+      correctsSaleId: await invoice(),
+      replacesOriginal: true,
+      total: 300,
+    });
+    const restatedPart = await invoice({ correctsSaleId: restated, total: -100 });
+    const restatedRest = await invoice({ correctsSaleId: restated, total: -200 });
+    const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
+    const creditReplacement = await invoice({
+      correctsSaleId: swap.credit.saleId,
+      replacesOriginal: true,
+      total: 0,
+    });
+    const ids = [
+      receipt,
+      cancel,
+      partial,
+      fullCancel,
+      free,
+      replacement,
+      restated,
+      restatedPart,
+      restatedRest,
+      swap.credit.saleId,
+      creditReplacement,
+    ];
+    const rows = (await list()).rows;
+    const named = ids.map((id) => {
+      const type = rows.find((r) => r.saleId === id)!.type;
+      return [type, type === "cancellation" || type === "full-cancellation"];
+    });
+    const read = await inTx(venue, async (tx) => {
+      const marks: boolean[] = [];
+      for (const id of ids) marks.push(await cancelsWhatItCorrects(tx, id));
+      return marks;
+    });
+    expect(ids.map((_id, index) => [named[index]![0], read[index]])).toEqual(named);
+    expect(named.filter(([, cancels]) => cancels)).toHaveLength(3);
+  });
+
+  it("asks for both cancellations with corrective, and each by its own type", async () => {
+    const cancel = await invoice({ correctsSaleId: await invoice(), total: -1210 });
+    const fullCancel = await invoice({
+      ...customer,
+      correctsSaleId: await invoice(customer),
+      total: -1210,
+    });
+    await invoice();
+    const kinds = async (type: string) => new Set((await list({ type })).rows.map((r) => r.saleId));
+    expect(await kinds("corrective")).toEqual(new Set([cancel, fullCancel]));
+    expect(await kinds("cancellation")).toEqual(new Set([cancel]));
+    expect(await kinds("full-cancellation")).toEqual(new Set([fullCancel]));
+  });
+
+  it("never attaches a bill's refund to a cancellation holding the bill's order (core never writes a corrective holding the bill's order, so this pins the exclusion only)", async () => {
+    const order = await parked(venue, "Tarta");
+    const receipt = await invoice();
+    const cancel = await invoice({
+      workingOrderId: order,
+      correctsSaleId: receipt,
+      issuedAt: later(30),
+      total: -1210,
+    });
+    const bp = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(billPayments).values({
+        id: bp,
+        workingOrderId: order,
+        submissionId: randomUUID(),
+        kind: "contribution",
+        method: "card",
+        tendered: null,
+        applied: 400,
+        tip: 0,
+        fingerprint: "cancellation",
+        requestedBy: venue.operatorId,
+        source: "device",
+        deviceId: venue.deviceId,
+        state: "received",
+        createdAt: AT,
+        receivedAt: AT,
+      }),
+    );
+    const refund = await returned(receipt, {
+      saleId: null,
+      tenderId: null,
+      billPaymentId: bp,
+      tipAmount: 0,
+    });
+    expect(await typeOf(cancel)).toBe("cancellation");
+    expect((await list()).rows.filter((r) => r.refundId === refund.id)).toEqual([]);
   });
 });

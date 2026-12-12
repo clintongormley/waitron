@@ -122,8 +122,9 @@ export interface GiveBackPreview {
   /** The rights the parts need that the person signed in lacks. */
   needs: GiveBackRight[];
   manual: boolean;
-  /** Present only when the give-back files a corrective full invoice. */
-  corrective?: CorrectiveChoice;
+  /** Present only when the give-back files a corrective full invoice: where it would go, and
+   * `cancellation` when it would take the invoice to zero. */
+  corrective?: CorrectiveChoice & { cancellation?: true };
 }
 
 /** The ids one press writes under, one per part it may write; a resend reuses them. */
@@ -166,6 +167,8 @@ export interface SentCorrective {
    * default came from having gone on A4 when they pressed, and the send recorded when it was filed
    * queued it there. */
   printedOnReceiptNotA4: boolean;
+  /** Find a bill lists it as a cancellation invoice. */
+  cancellation?: true;
 }
 
 export interface GiveBackOutcome {
@@ -176,6 +179,9 @@ export interface GiveBackOutcome {
     refundId?: string;
     correctionId?: string;
     corrective?: SentCorrective;
+    /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
+     * it as a cancellation receipt or invoice. */
+    cancellation?: true;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: Record<string, unknown> } | null;

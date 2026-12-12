@@ -223,6 +223,14 @@ const CORRECTIVE_WENT = {
   emailing: "give_back.corrective_done_emailing",
 } as const satisfies Record<string, StringKey>;
 
+const CANCELLATION_WENT = {
+  printed: "give_back.cancellation_done_printed",
+  printing: "give_back.cancellation_done_printing",
+  held: "give_back.cancellation_done_held",
+  emailed: "give_back.cancellation_done_emailed",
+  emailing: "give_back.cancellation_done_emailing",
+} as const satisfies Record<keyof typeof CORRECTIVE_WENT, StringKey>;
+
 /** Where the box's answer says a filed corrective full invoice went, followed for a held office
  * print by Find a bill's words for that hold when the answer names the printer; empty when it names
  * no way to tell: nothing sent, a send that failed or ended unknown, or an address this device is
@@ -231,7 +239,7 @@ function correctiveWent(corrective: SentCorrective | undefined): string[] {
   const went = documentWent(corrective?.delivery ?? null);
   const customer = corrective?.customerName ?? null;
   if (went === null || went.way === "failed" || customer === null) return [];
-  const line = t(CORRECTIVE_WENT[went.way])
+  const line = t((corrective!.cancellation ? CANCELLATION_WENT : CORRECTIVE_WENT)[went.way])
     .replace("{customer}", () => customer)
     .replace("{amount}", () => money(negateDecimal(decimal(corrective!.amount))))
     .replace("{email}", () => ("email" in went ? went.email : ""));
@@ -247,8 +255,15 @@ const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
 function onReceiptNotA4(corrective: SentCorrective | undefined): StringKey | null {
   const delivery = corrective?.delivery;
   if (corrective?.printedOnReceiptNotA4 !== true || delivery?.medium !== "receipt") return null;
-  if (delivery.status === "sent") return "give_back.printed_on_receipt_not_a4";
-  return goingOut(delivery) ? "give_back.printing_on_receipt_not_a4" : null;
+  const cancelled = corrective.cancellation === true;
+  if (delivery.status === "sent")
+    return cancelled
+      ? "give_back.cancellation_printed_on_receipt_not_a4"
+      : "give_back.printed_on_receipt_not_a4";
+  if (!goingOut(delivery)) return null;
+  return cancelled
+    ? "give_back.cancellation_printing_on_receipt_not_a4"
+    : "give_back.printing_on_receipt_not_a4";
 }
 
 /** What filed correctives' lines say on an end screen: that they are in Find a bill when none is going out
@@ -270,7 +285,12 @@ function correctiveLines(
 }
 
 export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
-  correctiveLines([corrective], "give_back.print_later_invoice");
+  correctiveLines(
+    [corrective],
+    corrective.cancellation
+      ? "give_back.print_later_cancellation_invoice"
+      : "give_back.print_later_invoice",
+  );
 
 const completedTotal = (outcome: GiveBackOutcome) =>
   sumOf(outcome.parts.filter((part) => part.state === "completed").map((part) => part.amount));
@@ -327,20 +347,32 @@ function outcomeLines(
   // An answer carries `corrective` only for a filed full invoice's corrective (`SentCorrective`),
   // which a receipt made a full invoice gets although staff opened the receipt.
   const filedInvoice = fullInvoice || corrected.some((part) => part.corrective !== undefined);
+  const cancelled = corrected.every((part) => part.cancellation === true);
   if (corrected.length > 0)
     lines.push(
-      ...corrected.flatMap(({ corrective }) =>
+      ...corrected.flatMap(({ corrective, cancellation }) =>
         corrective === undefined
           ? []
-          : [fill(t("give_back.corrective_number"), { number: corrective.invoiceNumber })],
+          : [
+              fill(
+                t(cancellation ? "give_back.cancellation_number" : "give_back.corrective_number"),
+                {
+                  number: corrective.invoiceNumber,
+                },
+              ),
+            ],
       ),
       ...correctiveLines(
         corrected.map((part) => part.corrective),
         filedInvoice
-          ? "give_back.print_later_invoice"
+          ? cancelled
+            ? "give_back.print_later_cancellation_invoice"
+            : "give_back.print_later_invoice"
           : wayId === "cash"
             ? null
-            : "give_back.print_later",
+            : cancelled
+              ? "give_back.print_later_cancellation"
+              : "give_back.print_later",
       ),
     );
   if (positive(pending))

@@ -94,6 +94,8 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "full-invoice",
     "correction",
     "full-correction",
+    "cancellation",
+    "full-cancellation",
     "replacement",
     "full-replacement",
     "receipt-credit",
