@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
-import { actionSheetPart, chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import {
   cleanupWidgets,
@@ -94,6 +94,7 @@ async function open(el: TillDeviceSheet): Promise<void> {
   el.show();
   await el.updateComplete;
   await scanner(el)?.updateComplete;
+  await slidIn(actionSheetPart(sheet(el).shadowRoot!));
 }
 
 describe("till-device-sheet", () => {
@@ -280,7 +281,9 @@ describe("till-device-sheet", () => {
       expect(left).toBeGreaterThanOrEqual(inset);
       expect(right).toBeLessThanOrEqual(width);
       if (width === 390) expect([left, right]).toEqual([0, 390]);
-      expect(bottom - content.getBoundingClientRect().bottom).toBe(12);
+      const line = parseFloat(getComputedStyle(panel).borderBottomWidth);
+      expect(line).toBe(inset === 0 ? 0 : 1);
+      expect(bottom - line - content.getBoundingClientRect().bottom).toBe(12);
     } finally {
       await page.viewport(viewport.width, viewport.height);
     }

@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { userEvent } from "vitest/browser";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { frames } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import { approvalIn } from "./widgets/approval-step.test-helpers.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import {
   balanceOf,
   bill120,
@@ -46,6 +48,10 @@ import {
   sentences,
   bar,
   said,
+  expectAcrossScreen,
+  expectInOrderColumn,
+  expectPinInMiddle,
+  expectPinInOrderColumn,
 } from "./till-app-discounts.test-helpers.js";
 
 beforeEach(() => {
@@ -263,6 +269,146 @@ describe("the pay paths ask Check the discount when the box refuses because one 
       "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
     ]);
     expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  describe("where the sheet opens", () => {
+    afterEach(resetPage);
+
+    const needsApprover = {
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "p-m", displayName: "Martha" }]),
+      removeDiscount: vi.fn().mockRejectedValue({
+        code: "adjustment.approval_required",
+        approval: "limit",
+        discounts: [{ discountId: "d-50", reasonId: "r-complaint", takes: "50.00", over: "20.00" }],
+      }),
+    };
+    const raised = {
+      table: async () => {
+        const api = tableApi({
+          ...needsApprover,
+          previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone, tooBig)),
+        });
+        const { el } = await mountWidget<TillApp>("till-app", { api });
+        await openTable(el);
+        await payCash(el);
+        return el;
+      },
+      counter: async () => {
+        const previewBillPayment = vi.fn().mockRejectedValue(refused(menuGone));
+        return (await counterPay([heldMenu], { ...needsApprover, previewBillPayment })).el;
+      },
+    };
+    const surfaces = ["table", "counter"] as const;
+
+    it.each(surfaces)("inside a wide %s's order column, and follows it", async (surface) => {
+      await pageAt(1280, 800);
+      const el = await raised[surface]();
+      await expectInOrderColumn(el, sheet(el)!);
+
+      await pageAt(1024, 768);
+      await frames(3);
+      await expectInOrderColumn(el, sheet(el)!);
+    });
+
+    it.each(surfaces)("across a phone, upright and sideways, from the %s", async (surface) => {
+      await pageAt(390, 844);
+      const el = await raised[surface]();
+      await expectAcrossScreen(sheet(el)!);
+
+      await pageAt(844, 390);
+      await frames(3);
+      await expectAcrossScreen(sheet(el)!);
+    });
+
+    const approver = (el: TillApp) =>
+      el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("[data-discount-approval]")!;
+
+    it.each(surfaces)(
+      "with the approver's PIN inside a wide %s's order column too, and follows it",
+      async (surface) => {
+        await pageAt(1280, 800);
+        const el = await raised[surface]();
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await flush(el, 6);
+        expectPinInOrderColumn(el, approver(el));
+
+        await pageAt(1024, 768);
+        await frames(3);
+        expectPinInOrderColumn(el, approver(el));
+      },
+    );
+
+    it("with the approver's PIN back in the middle of the screen once it is not for the order column", async () => {
+      await pageAt(1024, 768);
+      const el = await raised.table();
+      inSheet(el, "[data-check-remove]")[0]!.click();
+      await flush(el, 6);
+      const pin = approver(el);
+      expectPinInOrderColumn(el, pin);
+
+      pin.inOrderColumn = false;
+      await pin.updateComplete;
+      await pin.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      expectPinInMiddle(pin);
+    });
+
+    it.each(surfaces)(
+      "with the approver's PIN still in the %s's order column when a swipe begun before it opened closes the sheet under it",
+      async (surface) => {
+        await pageAt(1024, 768);
+        let answer!: (approvers: object[]) => void;
+        needsApprover.listApprovers.mockReturnValueOnce(
+          new Promise((resolve) => (answer = resolve)),
+        );
+        const el = await raised[surface]();
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await flush(el, 6);
+        expect(approver(el)).toBeNull();
+
+        const grip = inSheet(el, "wt-step-sheet")[0]!.shadowRoot!.querySelector(".handle")!;
+        const { left, top } = grip.getBoundingClientRect();
+        const pointer = (type: string, target: EventTarget, down: number) =>
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              composed: true,
+              pointerId: 7,
+              pointerType: "touch",
+              clientX: left,
+              clientY: top + down,
+            }),
+          );
+        pointer("pointerdown", grip, 0);
+        pointer("pointermove", grip, 40);
+        answer([{ personId: "p-m", displayName: "Martha" }]);
+        await vi.waitFor(() => expect(approver(el)).not.toBeNull());
+        await flush(el, 6);
+        const pin = approver(el);
+        expectPinInOrderColumn(el, pin);
+
+        pointer("pointermove", window, 90);
+        pointer("pointerup", window, 90);
+        await vi.waitFor(() => expect(sheet(el)).toBeNull());
+        await flush(el, 6);
+        expect(approver(el)).toBe(pin);
+        expectPinInOrderColumn(el, pin);
+      },
+    );
+
+    it.each(surfaces)(
+      "with the approver's PIN in the middle of a phone, upright and sideways, from the %s",
+      async (surface) => {
+        await pageAt(390, 844);
+        const el = await raised[surface]();
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await flush(el, 6);
+        expectPinInMiddle(approver(el));
+
+        await pageAt(844, 390);
+        await frames(3);
+        expectPinInMiddle(approver(el));
+      },
+    );
   });
 
   it("any other refusal keeps its own words in the pay window", async () => {

@@ -198,11 +198,12 @@ Single-use colours:
 
 Colours are semantic, not literal: there is no `--wt-color-blue`; the one named set is the calendar
 palette, where the colour's name is what the operator picks. There are two overlays. The scrim,
-`--wt-color-scrim`, goes behind dialogs, sheets and the dashboard's drawer. The veil,
+`--wt-color-scrim`, goes behind ordinary dialogs and the dashboard's drawer. The veil,
 `--wt-color-veil` with `backdrop-filter: blur(var(--wt-blur-veil))`, or `--wt-color-veil-solid` and
-no blur under `prefers-reduced-transparency: reduce`, goes only over what a dropdown left open in
-place covers. All three are in `structure.css`, derived from the page colour. Reuse one of the two
-rather than inventing a third.
+no blur under `prefers-reduced-transparency: reduce`, goes behind a till sheet (see
+[Menu sheets](#menu-sheets)) and over what a dropdown left open in place covers. The veil's two
+colours are in `structure.css`, derived from the page colour. Reuse one of the two overlays rather
+than inventing a third.
 
 `--wt-color-primary-text` is the primary colour as small text. It holds its own value rather than
 reading `--wt-color-primary`, so a deployment that overrides the primary colour has to override this
@@ -298,7 +299,8 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-menu-count-ring-width` (the ring the till's menu tiles draw round a count),
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
-`--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it), `--wt-form-max-width`,
+`--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it),
+`--wt-step-sheet-veil-line` and `--wt-step-sheet-veil-foot` (0px; the till sets them), `--wt-step-sheet-shadow-clip` (none; the till sets it), `--wt-form-max-width`,
 `--wt-field-max-width`, `--wt-cell-name-max-width`,
 `--wt-stepper-field-width`, `--wt-stepper-button-width`,
 `--wt-slider-thumb-size` (`wt-slider`'s thumb; its marks are inset by half of it),
@@ -349,9 +351,9 @@ focus-zoom or OS-text-size run has been made.
 | --- | --- | --- |
 | [Chrome's text-scale guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/respect-os-text-scale.md) | “Unsupported in: Firefox and Safari.” | The opt-in is a progressive enhancement; Safari/iPad system Text Size is outside this change. |
 
-`--wt-duration-move` is read by `ReorderController` (`packages/ui/src/reorder-table.ts`) and a
-bottom sheet rising into view. The floor rings' pulse keyframes are in `packages/ui/src/floor-ring.ts`;
-a forgotten station card (`station-queue-styles.ts`) keeps its own keyframe and reads
+`--wt-duration-move` is read by `ReorderController` (`packages/ui/src/reorder-table.ts`) and by a
+till sheet and the veil behind it as they come in (`menu-sheet-styles.ts`). The floor rings' pulse
+keyframes are in `packages/ui/src/floor-ring.ts`; a forgotten station card (`station-queue-styles.ts`) keeps its own keyframe and reads
 `--wt-duration-pulse-fast`.
 
 `wt-button` exposes its inner `<button>` as `part="button"`, so a screen can layer its own accent
@@ -599,8 +601,11 @@ dialog's outer body clips its content, so the panel supplies the scrolling. Set 
 `aria-label` and put any heading or description in the panel itself. Send Back through
 `requestClose` to keep the dialog's leave check. In a wide till order, set `panelInset` on the
 dialog to the measured edge of the order column, in pixels; unset, a full-screen dialog uses
-`--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet risen from the bottom; its
-handle is `part="handle"`, so a sheet can take its touch gestures.
+`--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet that slides up its own
+height from the bottom, white, with a line over its top and down its sides; its handle is `part="handle"`,
+so a sheet can take its touch gestures. The panel does not draw what is behind it: for the veil in
+place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the dialog's
+`::part(dialog)::backdrop`, as the till's clocking-out window does.
 
 `wt-top-bar`: set `back-label` to the previous screen's name and handle `wt-back` to navigate. Set
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
@@ -920,8 +925,9 @@ What each element sends, and what its code does not show at a glance:
   closed. `wt-selecting-cancel` — `{}`, for Cancel and for an Escape not already claimed.
 
 For a till question that blocks work on the page, set `modal` on `wt-step-sheet`. Its `wt-dialog`
-handles the dimmed page and returns focus to the opener. Set `focus-sheet` to start focus on the sheet
-itself. The screen decides whether to close on `wt-step-sheet-dismiss`. The
+draws the veil over the page in place of the scrim, and returns focus to the opener. Set
+`focus-sheet` to start focus on the sheet itself. The screen decides whether to close on
+`wt-step-sheet-dismiss`. The
 [till sheet guard](../../scripts/till-sheet-implementations.test.ts) counts literal legacy names in
 application and package source. Code that builds the names or draws a copy using other names escapes
 that check.
@@ -938,7 +944,34 @@ checks the destination, handles refusals and closes the sheet.
 #### Menu sheets
 
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the
-till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. A `wt-step-sheet`'s `floor` and
+till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`.
+
+The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.ts`. A sheet has a
+`--wt-color-border` line over its top and down its sides, and all the way round when it is a wide
+panel not joined to a bar, or a centred or wide form `modal`. The page behind it has the veil.
+`--wt-row-actions-sheet-inline-inset` keeps the sheet and its veil inside a part of the window, such
+as the till's order column. The till's `orderSheetPlacement` sets it, and stops the veil short of the
+column's own line and of a bar under the screen, so both stay sharp. It also stops the shadow of a
+sheet inside the column at both ends of the column; a panel beside its row, over the menu, keeps its
+shadow. The discounts check, the changed-dish question and an approver's PIN window over either take
+their place from `OrderColumnPlace` in `apps/till/src/screens/table-action-panel-placement.ts`, which
+follows the column when it changes size and gives the whole screen on a phone.
+
+A line under the last thing in a sheet is covered, however deep its row is in the page's own markup;
+the row keeps its height. A box that ends the sheet keeps its bottom edge.
+
+A sheet comes in over `--wt-duration-move`, and the veil fades in with it. One at the bottom, or a
+wide panel joined to a bar (`dock-to-bar`), slides its own height. Any other wide panel moves
+`--wt-space-4` from the side of the button or row it opens from, and fades in. A centred or wide
+form `modal` only fades in. A step that takes the place of its open menu does not move, nor does the
+menu when it takes its place back; a veil still fading in goes on with its fade. The same holds for a
+`wt-row-actions` that is a row of another one's sheet, as the table menu is in the till's bill menu:
+the other sheet stays open under it, not drawn, and its veil is the only one. Do not open a step
+from that inner menu: the other sheet is drawn again beneath the step, with a second veil. With
+`prefers-reduced-motion: reduce` nothing moves or fades.
+Closing has no motion: the sheet and the veil go at once.
+
+A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.
 Set `--wt-step-sheet-panel-top` to a window y, such as the top of the column the sheet is beside, to
 keep a `wt-step-sheet`'s wide panel's top a gap below it; the till's `orderSheetPlacement` sets it.
@@ -946,7 +979,8 @@ Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up w
 Change the space under the last row on the `rows` part. Style a `wt-step-sheet` title through its `heading` part, exported by `wt-row-actions` for menu sheets. A sheet without
 `sheet-heading` takes its name from `sheet-label`, or from the trigger's `label`. To stop the sheet
 above a bottom bar, set `--wt-menu-sheet-bottom-offset` to the distance from the bar's top to the
-bottom of the viewport, and add `dock-to-bar` to keep the wide panel there too. A `wt-combobox` in a
+bottom of the viewport, and add `dock-to-bar` to keep the wide panel there too. The bar's own top line
+stays as it is under the sheet. A `wt-combobox` in a
 sheet goes inside an element marked `data-keep-open`, and so does a `wt-dialog` a pick opens; without
 the mark, a tap on the dropdown's trigger closes the sheet, as any action does.
 
@@ -2694,9 +2728,9 @@ The heading uses the same band at every width (`table-order-screen-styles.ts`).
 `unsentRowMore` (`apps/till/src/widgets/unsent-row-more.ts`) is app-owned, not a `wt-*` primitive.
 It takes the dish (`row`: name, note, nutrition, unit and extras), its bill line (`line`), each
 extra's bill line (`extraLine`), `quantity`, the formatted `price`, `choices`, and the `floor` its
-sheet stays above on a wide till (the Counter's Pay). It draws nothing
-when `choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is
-titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
+sheet stays above on a wide till (the Counter's Pay), and `place`, called as the sheet opens or
+closes, which keeps the sheet and the frost behind it to the order column. It draws nothing when
+`choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
 The sheet's top is `dishFacts` from `sent-dish-sheet.ts`, the sent dish sheet's own, given no group
 or station, so it has no caption. A choice is Discount… on the dish
 only; its `act` runs when tapped and the sheet closes. `lineIds`, the dish's lines, go on the ⋮ as

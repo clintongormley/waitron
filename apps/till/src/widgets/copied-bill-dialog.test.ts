@@ -324,15 +324,15 @@ describe("askIfPaid", () => {
   });
 
   describe("closing like Back by tapping outside", () => {
-    const DIMMED = "[data-test-dimmed]";
+    const VEILED = "[data-test-veiled]";
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
-    it("a tap on the dimmed bill answers nothing; a tap on the sheet does not", async () => {
+    it("a tap on the veiled bill answers nothing; a tap on the sheet does not", async () => {
       await page.viewport(414, 1400);
       const { answer, host } = await ask();
       host.insertAdjacentHTML(
         "beforeend",
-        '<div data-test-dimmed style="position:fixed;inset:0 auto auto 0;width:40px;height:40px"></div>',
+        '<div data-test-veiled style="position:fixed;inset:0 auto auto 0;width:40px;height:40px"></div>',
       );
       const settled = vi.fn();
       void answer.then(settled);
@@ -340,7 +340,7 @@ describe("askIfPaid", () => {
       await commands.mouseDrag(["till-copied-bill-dialog [data-copied-body]"]);
       await settle();
       expect(settled, "a tap on the sheet").not.toHaveBeenCalled();
-      await commands.mouseDrag([DIMMED]);
+      await commands.mouseDrag([VEILED]);
       await expect(answer).resolves.toBeNull();
     });
   });

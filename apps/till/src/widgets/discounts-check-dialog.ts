@@ -1,9 +1,11 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
+import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import type {
   BillDiscountsController,
   RemoveApprovalView,
@@ -55,6 +57,7 @@ export function approverPinStep(
   approval: RemoveApprovalView | null,
   on: {
     sheet: "discount" | "changed";
+    inOrderColumn: boolean;
     confirm: (detail: OverrideConfirmDetail) => void;
     cancel: () => void;
   },
@@ -63,6 +66,7 @@ export function approverPinStep(
   return html`<till-supervisor-override-dialog
     ?data-discount-approval=${on.sheet === "discount"}
     ?data-changed-approval=${on.sheet === "changed"}
+    .inOrderColumn=${on.inOrderColumn}
     .authorizers=${approval.authorizers}
     .error=${approval.error}
     .reason=${approval.prompt}
@@ -79,10 +83,14 @@ export function approverPinStep(
 
 /** The PIN step a refused Remove waits on; nothing while none does. */
 export function discountApproval(
-  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval">,
+  discounts: Pick<
+    BillDiscountsController,
+    "approval" | "approve" | "cancelApproval" | "approvalOverSheet"
+  >,
 ) {
   return approverPinStep(discounts.approval, {
     sheet: "discount",
+    inOrderColumn: discounts.approvalOverSheet,
     confirm: (detail) => void discounts.approve(detail),
     cancel: () => discounts.cancelApproval(),
   });
@@ -148,6 +156,7 @@ export abstract class DiscountSheet extends LitElement {
   ];
 
   protected abstract readonly closeEvent: string;
+  readonly #place = new OrderColumnPlace(this);
 
   protected emit(type: string, detail?: object): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -169,6 +178,7 @@ export abstract class DiscountSheet extends LitElement {
       open
       ?focus-sheet=${focusSheet}
       aria-label=${heading}
+      style=${styleMap(this.#place.style)}
       @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
         void this.closeSheet();

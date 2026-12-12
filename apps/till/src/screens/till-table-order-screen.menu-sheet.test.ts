@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { daily } from "../../test/set-menu-widgets.js";
+import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -101,12 +102,12 @@ async function inShell(
   return { shell, el, drill, notice, host };
 }
 
-/** The sheet's rise, paused at its start; transitions started later get their own length back. */
+/** The sheet's rise, paused near its end, its box in view; transitions started later get their own length back. */
 function heldRise(el: TillTableOrderScreen): Animation[] {
   const rises = sheet(el)!.getAnimations();
   for (const rise of rises) {
     rise.pause();
-    rise.currentTime = 0;
+    rise.currentTime = Number(rise.effect!.getTiming().duration) * 0.9;
   }
   el.style.removeProperty("--wt-duration-move");
   return rises;
@@ -123,6 +124,13 @@ async function risen(el: TillTableOrderScreen): Promise<void> {
       .map((rise) => rise.finished),
   );
 }
+
+/** The element drawn around `element`, across shadow roots and slots. */
+const boxAround = (element: Element): Element | null =>
+  element.assignedSlot ??
+  element.parentElement ??
+  (element.getRootNode() as ShadowRoot).host ??
+  null;
 
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
 function covers(outer: Element, inner: Element | null): boolean {
@@ -149,6 +157,28 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(box.bottom).toBeCloseTo(area.bottom, 0);
   });
 
+  it("slides up its full height over a veil that fades in, each time it opens, without growing or scrolling the page, and closes at once", async () => {
+    const { el } = await inShell();
+    el.style.setProperty("--wt-duration-move", "9s");
+    const veil = () => el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-veil]")!;
+    for (let time = 0; time < 2; time++) {
+      await showView(el, "order");
+      expect([sheet(el)!, veil()].map((each) => getComputedStyle(each).display)).toEqual([
+        "none",
+        "none",
+      ]);
+      await showView(el, "menu");
+      expect(transitionsOf(sheet(el)!)).toMatchObject([
+        { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
+      ]);
+      expect(transitionsOf(veil())).toMatchObject([{ property: "opacity", path: ["0", "1"] }]);
+      for (let at: Element | null = sheet(el); at; at = boxAround(at)) {
+        if (getComputedStyle(at).overflowY === "clip") continue;
+        expect([at.scrollTop, at.scrollHeight - at.clientHeight], at.tagName).toEqual([0, 0]);
+      }
+    }
+  });
+
   it("keeps the panel's own layout, its grab handle centred", async () => {
     const { el } = await inShell();
     const panel = sheet(el)!;
@@ -162,13 +192,14 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     ).toBeLessThanOrEqual(1);
   });
 
-  it("reaches the screen's edges over the dimmed order, with the frame's picker, search, Last added and foot", async () => {
+  it("reaches the screen's edges over the veiled order, with the frame's picker, search, Last added and foot", async () => {
     const { el, drill, host } = await inShell();
     // The page's padding, which index.html gives the till, and tokens to tell apart.
     for (const [name, value] of [
       ["--wt-page-padding", "8px"],
       ["--wt-color-surface", "rgb(4, 5, 6)"],
-      ["--wt-color-scrim", "rgb(7, 8, 9)"],
+      ["--wt-color-veil", "rgb(7, 8, 9)"],
+      ["--wt-blur-veil", "7px"],
       ["--wt-font-size-lg", "19px"],
     ])
       host.style.setProperty(name, value);
@@ -182,11 +213,22 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const box = panel.getBoundingClientRect();
     expect(getComputedStyle(panel).backgroundColor).toBe("rgb(4, 5, 6)");
     const handle = panel.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
-    expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(token("--wt-space-3"), 0);
+    expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(
+      token("--wt-field-line-width") + token("--wt-menu-sheet-handle-gap"),
+      1,
+    );
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
-    const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
-    expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
-    expect(getComputedStyle(scrim).backgroundColor).toBe("rgb(7, 8, 9)");
+    const edge = getComputedStyle(panel);
+    expect([edge.borderTopWidth, edge.borderLeftWidth, edge.borderRightWidth]).toEqual([
+      "1px",
+      "1px",
+      "1px",
+    ]);
+    const insideLine = [page.left + 1, page.right - 1];
+    const frost = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-veil]")!;
+    expect(frost.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
+    const veil = getComputedStyle(frost);
+    expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(7, 8, 9)", "blur(7px)"]);
 
     const switcher = browser(el).querySelector("till-menu-switcher")!;
     const picker = menuBox(switcher);
@@ -228,7 +270,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
 
     const last = sheet(el)!.querySelector("till-last-added")!.shadowRoot!;
     const strip = last.querySelector("[data-last-added]")!.getBoundingClientRect();
-    expect([strip.left, strip.right]).toEqual([page.left, page.right]);
+    expect([strip.left, strip.right]).toEqual(insideLine);
     expect(strip.height).toBe(2 * token("--wt-space-2") + token("--wt-tap-min"));
     const label = last.querySelector("[data-last-added-kicker]")!;
     // The label is part of the name's tap area.
@@ -247,12 +289,12 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const pad = getComputedStyle(bar);
     expect([pad.paddingTop, pad.paddingLeft, pad.paddingRight, pad.paddingBottom]).toEqual([
       "10px",
-      "12px",
-      "12px",
+      "11px",
+      "11px",
       "22px",
     ]);
     const barBox = bar.getBoundingClientRect();
-    expect([barBox.left, barBox.right]).toEqual([page.left, page.right]);
+    expect([barBox.left, barBox.right]).toEqual(insideLine);
     expect(foot(el)!.getBoundingClientRect().width).toBe(page.width - 24);
   });
 
@@ -783,6 +825,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     const ten = Array.from({ length: 10 }, (_, n) => dish(`dish-${n}`, `Long dish name ${n}`));
     const { el, host } = await phone({}, ten);
     await tap(el, "Long dish name 0");
+    await risen(el);
     const oneLine = foot(el)!.getBoundingClientRect().height;
 
     host.style.width = "360px";

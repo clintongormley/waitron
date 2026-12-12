@@ -1,5 +1,5 @@
 import { formatRelativeDay } from "@waitron/shared";
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -110,6 +110,7 @@ async function openSheet(el: Screen, name: string) {
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
   await vi.waitFor(() => expect(isOpen(menu)).toBe(true));
+  await slidIn(actionSheetPart(menu.shadowRoot!));
   return menu;
 }
 const rowLabel = (button: Element) =>
@@ -2304,7 +2305,7 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       const drawn = row.getBoundingClientRect();
-      expect([drawn.left - sheet.left, sheet.right - drawn.right]).toEqual([0, 0]);
+      expect([drawn.left - sheet.left, sheet.right - drawn.right]).toEqual([1, 1]);
     }
     const text = rows[1]!
       .querySelector("wt-menu-row")!
@@ -2936,7 +2937,8 @@ it("draws Show more as a centred link in the brand text colour, 15 semibold, wit
   expect(more.querySelector("wt-icon, wt-menu-row")).toBeNull();
   const row = more.getBoundingClientRect();
   const sheet = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
-  expect([row.left - sheet.left, sheet.right - row.right]).toEqual([0, 0]);
+  // The sheet's own line runs down each side.
+  expect([row.left - sheet.left, sheet.right - row.right]).toEqual([1, 1]);
   const [text] = textRects(more);
   expect(Math.abs(text!.left + text!.width / 2 - (row.left + row.width / 2))).toBeLessThanOrEqual(
     1,

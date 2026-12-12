@@ -20,10 +20,10 @@ const SHEET_TOKENS = [
   "--wt-menu-sheet-shadow: 0px -3px 7px rgb(1, 2, 3)",
   "--wt-menu-sheet-handle-width: 37px",
   "--wt-menu-sheet-handle-height: 6px",
+  "--wt-menu-sheet-handle-gap: 9px",
   "--wt-color-border: rgb(4, 5, 6)",
   "--wt-field-line-width: 2px",
   "--wt-duration-move: 9s",
-  "--wt-space-4: 23px",
 ].join(";");
 
 async function mountPanel(attributes: string): Promise<WtFullScreenPanel> {
@@ -49,10 +49,11 @@ function riseOf(panel: WtFullScreenPanel) {
   return animations.map((rise) => ({
     property: rise.transitionProperty,
     path: (rise.effect as KeyframeEffect).getKeyframes().map((frame) => frame.translate),
+    easing: rise.effect!.getTiming().easing,
   }));
 }
 
-test("a rising panel has rounded top corners edged with a line, square bottom ones and an upward shadow", async () => {
+test("a rising panel has rounded top corners, a line along its top and sides, square bottom corners and an upward shadow", async () => {
   const panel = await mountPanel("rising");
   const look = getComputedStyle(panel);
   expect(look.borderTopLeftRadius).toBe("13px");
@@ -60,9 +61,19 @@ test("a rising panel has rounded top corners edged with a line, square bottom on
   expect(look.borderBottomLeftRadius).toBe("0px");
   expect(look.borderBottomRightRadius).toBe("0px");
   expect(look.boxShadow).toBe("rgb(1, 2, 3) 0px -3px 7px 0px");
-  expect(look.borderTopStyle).toBe("solid");
-  expect(look.borderTopWidth).toBe("2px");
-  expect(look.borderTopColor).toBe("rgb(4, 5, 6)");
+  const line = "2px solid rgb(4, 5, 6)";
+  expect([look.borderTop, look.borderLeft, look.borderRight]).toEqual([line, line, line]);
+  expect(look.borderBottomWidth).toBe("0px");
+});
+
+test("a rising panel is the sheets' surface colour, a full screen one the page's", async () => {
+  const panel = await mountPanel("rising");
+  host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-bg", "rgb(4, 5, 6)");
+  expect(getComputedStyle(panel).backgroundColor).toBe("rgb(1, 2, 3)");
+  panel.rising = false;
+  await panel.updateComplete;
+  expect(getComputedStyle(panel).backgroundColor).toBe("rgb(4, 5, 6)");
 });
 
 test("a rising panel draws a centred, unnamed handle above its header that takes no tab stop", async () => {
@@ -77,7 +88,8 @@ test("a rising panel draws a centred, unnamed handle above its header that takes
   expect(box.width).toBe(37);
   expect(box.height).toBe(6);
   expect(box.left + box.width / 2).toBe(panelBox.left + panelBox.width / 2);
-  expect(box.top).toBeGreaterThan(panelBox.top);
+  // The gap every sheet's handle has, under this panel's 2 px line.
+  expect(box.top - panelBox.top).toBe(11);
   expect(box.bottom).toBeLessThan(header.top);
   expect(handle!.getAttribute("aria-hidden")).toBe("true");
   expect(handle!.textContent).toBe("");
@@ -147,9 +159,11 @@ test("a rising panel rises from below on first draw", async () => {
   const look = getComputedStyle(panel);
   expect(look.transitionProperty).toBe("translate");
   expect(look.transitionDuration).toBe("9s");
-  expect(riseOf(panel)).toEqual([{ property: "translate", path: ["0px 23px", "0px"] }]);
+  expect(riseOf(panel)).toEqual([
+    { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
+  ]);
   panel.getAnimations()[0]!.finish();
-  expect(getComputedStyle(panel).translate).toBe("0px");
+  expect(getComputedStyle(panel).translate).toBe("none");
   expect(panel.getAnimations()).toEqual([]);
 });
 
@@ -162,7 +176,9 @@ test("a rising panel rises again each time it is shown after being hidden", asyn
   expect(panel.getAnimations()).toEqual([]);
   panel.hidden = false;
   expect(getComputedStyle(panel).display).toBe("grid");
-  expect(riseOf(panel)).toEqual([{ property: "translate", path: ["0px 23px", "0px"] }]);
+  expect(riseOf(panel)).toEqual([
+    { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
+  ]);
 });
 
 test("a rising panel does not move when reduced motion is asked for", async () => {

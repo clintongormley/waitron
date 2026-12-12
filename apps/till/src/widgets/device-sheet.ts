@@ -29,6 +29,7 @@ import type { CapabilityFlag } from "../layout.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
 import { type FixedReader, payPrinterOf, payReaderOf } from "../state/pay-equipment.js";
 import { roleChoices } from "../state/printer-order.js";
+import { orderSheetPlacement } from "../screens/table-action-panel-placement.js";
 
 registerIcons({
   ...DROPDOWN_ICONS,
@@ -533,7 +534,7 @@ export class TillDeviceSheet extends LitElement {
       label=${t(this.badge ? "device_sheet.label_problem" : "device_sheet.label")}
       sheet-label=${t("device_sheet.label")}
       ?data-open=${this.open}
-      style=${styleMap({ "--wt-row-actions-sheet-inline-inset": `${this.panelInset}px 0px` })}
+      style=${styleMap(orderSheetPlacement({ start: this.panelInset, end: 0 }))}
       ?disabled=${this.disabled}
       @wt-row-actions-toggle=${this.#toggled}
     >

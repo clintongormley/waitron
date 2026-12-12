@@ -51,11 +51,11 @@ export function expectCoverUnderBox(screen: Screen, area: Element, foot: number)
   const gap = parseFloat(getComputedStyle(cover).getPropertyValue("--wt-space-1")) * 1.5;
   const under = menuBox(menuSwitcherOf(screen)).getBoundingClientRect();
   const across = area.getBoundingClientRect();
-  const dim = cover.getBoundingClientRect();
+  const veiled = cover.getBoundingClientRect();
   expect(isShown(cover)).toBe(true);
-  expect(dim.top).toBeCloseTo(under.bottom + gap, 1);
-  expect([dim.left, dim.right]).toEqual([across.left, across.right]);
-  expect(dim.bottom).toBeCloseTo(foot, 1);
+  expect(veiled.top).toBeCloseTo(under.bottom + gap, 1);
+  expect([veiled.left, veiled.right]).toEqual([across.left, across.right]);
+  expect(veiled.bottom).toBeCloseTo(foot, 1);
   const probe = document.createElement("span");
   rootOf(screen).append(probe);
   probe.style.color = "var(--wt-color-veil)";

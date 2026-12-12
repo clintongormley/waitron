@@ -136,7 +136,7 @@ it.each([
   },
 );
 
-it("opens a sent dish’s More sheet over the order on a wide till and a phone", async () => {
+it("opens a sent dish’s More sheet beside its row on a wide till and over the order on a phone", async () => {
   const previous = [innerWidth, innerHeight] as const;
   try {
     await page.viewport(1920, 1080);
@@ -148,8 +148,12 @@ it("opens a sent dish’s More sheet over the order on a wide till and a phone",
     const expectedStart = find(el, "[data-draft-pane]").getBoundingClientRect().left;
     expect(expectedStart).toBeGreaterThan(0);
     const wide = (await openSheet()).getBoundingClientRect();
-    expect(wide.left).toBeCloseTo(expectedStart, 0);
-    expect(wide.right).toBe(1912);
+    const rowStart = panel(el)
+      .shadowRoot!.querySelector("li[data-open] [data-row-clear]")!
+      .getBoundingClientRect().left;
+    expect(wide.left).toBeGreaterThanOrEqual(0);
+    expect(wide.right).toBeCloseTo(rowStart - 8, 0);
+    expect(wide.right).toBeLessThanOrEqual(expectedStart);
     expect(wide.width).toBeLessThanOrEqual(420);
     await userEvent.keyboard("{Escape}");
     await page.viewport(390, 844);

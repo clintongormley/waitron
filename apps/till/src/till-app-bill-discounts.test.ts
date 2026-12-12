@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { frames } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -19,13 +20,14 @@ import {
 } from "../test/bill-pay-app.js";
 import { menu } from "../test/allergy-app-fixture.js";
 
-import { bar, said } from "./till-app-discounts.test-helpers.js";
+import { bar, expectPinInMiddle, said } from "./till-app-discounts.test-helpers.js";
 
 beforeEach(() => {
   setLocale("en");
   resetBillPayDrafts();
 });
 afterEach(cleanupWidgets);
+afterEach(resetPage);
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
@@ -314,6 +316,10 @@ it("a Remove that would take another discount past its limit asks for an approve
     "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
   );
   expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  // No question stands under this one, so it is not moved to the order column.
+  await pageAt(1024, 768);
+  await frames(3);
+  expectPinInMiddle(step);
 
   step.dispatchEvent(
     new CustomEvent("override-confirm", {

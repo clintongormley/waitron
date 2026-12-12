@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -164,6 +164,7 @@ describe("Pay placement", () => {
         const trigger = menu.shadowRoot!.querySelector('[part="trigger"]')!;
         await userEvent.click(trigger);
         const panel = actionSheetPart(menu.shadowRoot!, "sheet");
+        await slidIn(panel);
         const box = panel.getBoundingClientRect();
         expect(box.width).toBeCloseTo(Math.min(420, area.width - 8), 0);
         expect(box.left).toBeGreaterThanOrEqual(area.left - 0.5);

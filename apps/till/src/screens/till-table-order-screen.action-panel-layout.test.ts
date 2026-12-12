@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -118,6 +119,7 @@ async function openAction(action: string) {
   const root = el.shadowRoot!;
   const trigger = root.querySelector("[data-table-menu]")!.shadowRoot!.querySelector("button")!;
   await userEvent.click(trigger);
+  await slidIn(actionSheetPart(root.querySelector("[data-table-menu]")!.shadowRoot!));
   await userEvent.click(root.querySelector(`[data-table-menu] [data-action="${action}"]`)!);
   await resized(el);
   return { el, root, trigger };
@@ -296,7 +298,7 @@ describe("the menu box's cover on a till", () => {
       expect(shownBottom(host)).toBe(h);
       expect(box(column(root)).bottom).toBeCloseTo(h, 1);
       expectCoverToFoot(root, host);
-      // The order beside it is not dimmed: Pay is under the clear layer, not the cover.
+      // The order beside it is not veiled: Pay is under the clear layer, not the cover.
       expect(hitAt(pay)).toBe(menuClearOf(root));
       expect(getComputedStyle(menuClearOf(root)!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     },

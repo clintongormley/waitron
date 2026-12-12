@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
@@ -63,6 +64,7 @@ async function mountStep() {
   await sheet.updateComplete;
   const form = sheet.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
   await form.updateComplete;
+  await slidIn(actionSheetPart(sheet.shadowRoot!));
   await chooseApprover(form, "m-1");
   return { app, sheet, form };
 }

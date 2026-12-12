@@ -65,6 +65,8 @@
   --wt-color-sheet-pill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
   --wt-menu-sheet-handle-width: 40px;
   --wt-menu-sheet-handle-height: 5px;
+  /* From the line over a till sheet's top to its handle. */
+  --wt-menu-sheet-handle-gap: 10px;
   --wt-menu-sheet-heading-padding-top: 10px;
   --wt-course-heading-padding-bottom: 6px;
   --wt-toast-bar-height: 52px;
@@ -78,7 +80,7 @@
   --wt-duration-fade: 400ms;
   /* How long a floor map takes to slide one whole width between rooms (wt-floor-map); a shorter slide takes its share. */
   --wt-duration-page: 400ms;
-  /* How long a row takes to slide into its new place while a list is reordered by dragging (ReorderController). */
+  /* How long a row takes to slide into its new place while a list is reordered by dragging (ReorderController), and a till sheet to come in (menu-sheet-styles.ts). */
   --wt-duration-move: 150ms;
   --wt-duration-disclosure: 900ms;
   /* One cycle of a pulse: slow for Overdue, Time to fire, the till bar's Waiting tab and the Ready bar's warning; fast for Forgotten, on the floor, the pass and a kitchen card. */
@@ -100,6 +102,13 @@
   --wt-keyboard-top: 0px;
   /* The highest a wt-step-sheet's wide panel may put its top; the till sets it on the sheet. */
   --wt-step-sheet-panel-top: 0px;
+  /* How much a till sheet's veil leaves bare: at its start, its column's own line; at its foot, a bar
+     under the screen. The till sets them on the sheet. */
+  --wt-step-sheet-veil-line: 0px;
+  --wt-step-sheet-veil-foot: 0px;
+  /* The clip-path that stops a till sheet's shadow at the ends of its column. The till sets it on the
+     sheet. */
+  --wt-step-sheet-shadow-clip: none;
   /* How wide a field in a wt-modal may grow. Fields read --wt-field-max-width, which is none here and
      which wt-modal sets to --wt-form-max-width on its body. */
   --wt-form-max-width: 36rem;
@@ -179,8 +188,9 @@
   --wt-shadow-2: 0 8px 24px rgb(0 0 0 / 0.16);
   --wt-color-menu-sheet-edge-shadow: color-mix(in srgb, var(--wt-color-scrim) 8%, transparent);
   --wt-menu-sheet-shadow: 0 -8px 24px rgb(0 0 0 / 0.2);
-  /* The light veil over what a dropdown left open in place covers (the till's menu box); dialogs,
-     sheets and drawers keep the dark scrim. Solid is for reduced transparency, with no blur. */
+  /* The light veil over the page behind a till sheet, and over what the till's menu box covers;
+     ordinary dialogs and the dashboard's drawer keep the dark scrim. Solid is for reduced
+     transparency, with no blur. */
   --wt-color-veil: color-mix(in srgb, var(--wt-color-bg) 70%, transparent);
   --wt-color-veil-solid: color-mix(in srgb, var(--wt-color-bg) 85%, transparent);
   --wt-blur-veil: 4px;

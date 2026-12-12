@@ -1,6 +1,6 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -242,6 +242,50 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   expect(el.shadowRoot!.activeElement).toBe(bill.querySelector("[data-open-table-menu]"));
 });
 
+it.each([false, true])(
+  "keeps one veil, over the order alone, as the table menu opens over the bill menu (wide: %s)",
+  async (wide) => {
+    const before = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    if (!wide) await page.viewport(390, 844);
+    const el = await mountScreen({
+      party: { ...switcherParty, tableIds: ["t4"], billCount: 1 },
+      bills: [bills[0]!],
+      orderId: "wo-1",
+      inShell: wide,
+    });
+    await leaveMenuSheet(el);
+    const bill = el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
+    const veils = () =>
+      [bill, partyMenu(el)]
+        .map((menu) => menu.shadowRoot!.querySelector("[popover]")!)
+        .filter((layer) => layer.matches(":popover-open"))
+        .map((layer) => getComputedStyle(layer, "::before"))
+        .filter(({ visibility }) => visibility === "visible")
+        .map(({ left, marginLeft, right }) => [left, marginLeft, right].map(parseFloat));
+    await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(bill.shadowRoot!));
+    const column = el.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+    const start = wide ? column.left : 0;
+    if (wide) expect(start).toBeGreaterThan(0);
+    const alone = [[start, wide ? 1 : 0, wide ? innerWidth - column.right : 0]];
+    expect(veils()).toEqual(alone);
+
+    await userEvent.click(bill.querySelector<HTMLElement>("[data-open-table-menu]")!);
+    const table = partyMenu(el).shadowRoot!;
+    await slidIn(actionSheetPart(table));
+    expect(table.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(veils()).toEqual(alone);
+    expect(getComputedStyle(actionSheetPart(table)).borderTopWidth).toBe("1px");
+    expect(getComputedStyle(actionSheetPart(table)).backgroundColor).toBe(
+      tokenColour(el.shadowRoot!, "--wt-color-surface"),
+    );
+
+    await userEvent.click(partyMenu(el).querySelector<HTMLElement>("[data-back-to-bill-menu]")!);
+    expect(veils()).toEqual(alone);
+  },
+);
+
 it("shows the same one-line Kitchen note preview on Floor and Order", async () => {
   const before = [innerWidth, innerHeight] as const;
   await page.viewport(390, 844);
@@ -311,6 +355,7 @@ it("an unconfirmed title pick does not change how a later empty bill opens", asy
     expect(shownView(el)).toBe("order");
     const picker = el.shadowRoot!.querySelector("[data-bill-switcher]")!;
     await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(picker.shadowRoot!));
     await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-1"]')!);
     expect(el.orderId).toBe("wo-2");
 
@@ -329,6 +374,7 @@ it("offers a new bill from the first bill's menu", async () => {
   const created = capture(el, "new-bill");
   const bill = menu(el);
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(bill.shadowRoot!));
   const add = bill.querySelector<HTMLElement>('[data-action="new-bill"]');
   expect(add?.checkVisibility()).toBe(true);
   await userEvent.click(add!);
@@ -850,7 +896,7 @@ describe("Table and bill actions", () => {
     }
   });
 
-  it("keeps a wide sheet on the order side while dimming the whole display", async () => {
+  it("keeps a wide sheet, and the frost behind it, on the order side", async () => {
     await pageAt(390, 844);
     try {
       const el = await mountScreen();
@@ -862,8 +908,15 @@ describe("Table and bill actions", () => {
         const { left, right } = element.getBoundingClientRect();
         return [Math.round(left), Math.round(right)];
       };
+      const frost = () => {
+        const { left, marginLeft, width } = getComputedStyle(backdrop, "::before");
+        const start =
+          backdrop.getBoundingClientRect().left + parseFloat(left) + parseFloat(marginLeft);
+        return [start, start + parseFloat(width)].map(Math.round);
+      };
       expect(edges(popup)).toEqual([0, 390]);
       expect(edges(backdrop)).toEqual([0, 390]);
+      expect(frost()).toEqual([0, 390]);
       for (const [width, height] of [
         [844, 390],
         [1920, 1080],
@@ -872,6 +925,8 @@ describe("Table and bill actions", () => {
         await expect.poll(() => edges(order())[0]).toBeGreaterThan(0);
         await expect.poll(() => edges(popup)).toEqual(edges(order()));
         expect(edges(backdrop)).toEqual([0, width]);
+        const [start, end] = edges(order());
+        expect(frost(), "past the line the column opens with").toEqual([start! + 1, end]);
       }
       await page.viewport(390, 844);
       await expect.poll(() => edges(popup)).toEqual([0, 390]);
@@ -1458,6 +1513,7 @@ describe("Table and bill actions", () => {
     const printed = capture(el, "end-meal");
 
     await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(menu(el).shadowRoot!));
     await userEvent.click(item(el, '[data-action="print-bill"]')!);
 
     expect(printed).toEqual([{ workingOrderId: "wo-2" }]);
@@ -1936,6 +1992,7 @@ describe("Table and bill actions", () => {
       async ({ control, remaining }) => {
         const el = await mountScreen();
         await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+        await slidIn(actionSheetPart(menu(el).shadowRoot!));
         await userEvent.click(item(el, '[data-action="name-bill"]')!);
         expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).not.toBeNull();
 
@@ -2132,6 +2189,7 @@ describe("A1760: Close this bill on an empty bill", () => {
     const closes = capture(el, "close-bill");
 
     await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(menu(el).shadowRoot!));
     await userEvent.click(item(el, '[data-action="close-bill"]')!);
 
     expect(closes).toEqual([{ workingOrderId: "wo-2" }]);

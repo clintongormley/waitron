@@ -41,7 +41,7 @@ export async function chooseUndoServed(screen: TillTableOrderScreen, lineId: str
   await screen.updateComplete;
 }
 
-/** Closes the open row's ⋮ sheet, as a tap on the dimmed page does. */
+/** Closes the open row's ⋮ sheet, as a tap on the veiled page does. */
 export async function closeSentSheet(screen: TillTableOrderScreen) {
   const more = screen
     .shadowRoot!.querySelector("till-sent-orders")!

@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
@@ -472,6 +472,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const dialog = page.getByRole("dialog", { name: "Bills · 4" });
       await expect.element(dialog).toBeVisible();
       expect(host.hasAttribute("data-sheet-panel")).toBe(false);
+      await slidIn(actionSheetPart(host.shadowRoot!));
       const sheet = actionSheetPart(host.shadowRoot!, "sheet").getBoundingClientRect();
       expect(sheet.bottom).toBeCloseTo(innerHeight, 0);
       if (width === 390) expect(sheet.width).toBe(innerWidth);
@@ -479,6 +480,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       await userEvent.click(host.querySelector<HTMLElement>('[data-switch-bill="wo-3"]')!);
       expect(switched).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);
       await userEvent.click(trigger);
+      await slidIn(actionSheetPart(host.shadowRoot!));
       await userEvent.click(host.querySelector<HTMLElement>("[data-new-bill]")!);
       expect(created).toEqual([{}]);
       expect(switched).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);

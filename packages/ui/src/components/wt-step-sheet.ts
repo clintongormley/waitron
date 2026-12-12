@@ -17,6 +17,7 @@ import {
   menuPanelWide,
   placeMenuPanel,
   rememberMenuPanel,
+  setPanelStart,
 } from "./menu-panel-placement.js";
 import {
   menuSheetBackIconStyles,
@@ -26,11 +27,13 @@ import {
   menuSheetHeadingStyles,
   menuSheetMessageStyles,
   menuSheetRowsStyles,
-  sheetEnterStyles,
   sheetLayerOpenStyles,
   sheetLayerStyles,
   sheetSurfaceStyles,
+  stepSheetRules,
 } from "./menu-sheet-styles.js";
+import { watchLastLine } from "./menu-sheet-last-line.js";
+import { carryVeilOn, openSheetAround } from "./menu-sheet-veil.js";
 
 const SWIPE_CLOSE_PX = 60;
 
@@ -52,6 +55,8 @@ interface Room {
   added: Map<WtStepSheet, number>;
 }
 const rooms = new WeakMap<HTMLElement, Room>();
+/** The step last opened from each anchor. */
+const stepsFrom = new WeakMap<Element, WtStepSheet>();
 
 /** Pads `scroller` by the most any sheet has added, or puts its own padding back. */
 function padBy(scroller: HTMLElement, room: Room): void {
@@ -92,10 +97,6 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) [popover] {
         padding-block-start: max(var(--wt-keyboard-top), var(--wt-step-sheet-panel-top, 0px));
       }
-      /* The menu it continues still dims the page. */
-      :host([data-over-menu]) [popover] {
-        background: transparent;
-      }
       .sheet {
         display: flex;
         flex-direction: column;
@@ -125,9 +126,10 @@ export class WtStepSheet extends LitElement {
         max-inline-size: var(--wt-form-max-width);
         margin-block: 0;
         max-block-size: calc(var(--wt-dialog-band) - var(--wt-tap-min));
-        border: 0;
+        border-block-end: 0;
         border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
         box-shadow: var(--wt-menu-sheet-shadow);
+        clip-path: var(--wt-step-sheet-shadow-clip);
       }
       :host([data-centered]) wt-dialog::part(dialog) {
         inset-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
@@ -150,13 +152,11 @@ export class WtStepSheet extends LitElement {
       }
       wt-dialog .sheet {
         max-height: none;
+        border: 0;
       }
       wt-dialog .rows {
         padding-inline: var(--wt-space-4);
         padding-block-end: max(var(--wt-space-5), env(safe-area-inset-bottom));
-      }
-      wt-dialog.form {
-        --wt-dialog-surface: var(--wt-color-surface-raised);
       }
       wt-dialog.form::part(dialog) {
         box-sizing: border-box;
@@ -172,6 +172,7 @@ export class WtStepSheet extends LitElement {
         inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-2)));
         margin-block: auto;
         border-radius: var(--wt-radius-lg);
+        box-shadow: var(--wt-shadow-2);
       }
       wt-dialog.form .sheet {
         max-inline-size: none;
@@ -283,18 +284,9 @@ export class WtStepSheet extends LitElement {
         .sheet {
           ${menuSheetForcedEdgeStyles}
         }
-        :host([data-sheet-panel]) .sheet {
-          border: var(--wt-field-line-width) solid CanvasText;
-        }
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        wt-dialog[open]::part(dialog),
-        :host([action-sheet][open]:not([data-sheet-panel])) .sheet,
-        :host(:not([data-sheet-panel])) [popover]:is(:popover-open, .\\:popover-open) .sheet {
-          ${sheetEnterStyles}
-        }
       }
     `,
+    stepSheetRules,
   ];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -352,6 +344,7 @@ export class WtStepSheet extends LitElement {
   #carried?: MenuPanelPlace;
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
+  #under?: WtStepSheet | undefined;
   // The control this step last remembered its own place against; a menu's is its host's.
   #rememberedOn: Element | null = null;
   // Rows added after opening can outgrow the panel's side, or a bottom sheet's room below its
@@ -494,8 +487,10 @@ export class WtStepSheet extends LitElement {
       this.#opener = active instanceof HTMLElement ? active : null;
       this.#menu =
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
-      this.toggleAttribute("data-over-menu", this.#menu !== null);
+      this.layer.toggleAttribute("data-over-menu", this.#menu !== null);
+      if (this.anchor) stepsFrom.set(this.anchor, this);
       this.layer.showPopover();
+      this.#setInPlace(this.#menu);
       surfaceShown(this.layer);
       windowToggled(this, true);
     }
@@ -503,6 +498,12 @@ export class WtStepSheet extends LitElement {
     const anchor = actions?.host ?? this.anchor;
     this.#carried =
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
+    // Back to a menu whose step is still open.
+    const step = actions && stepsFrom.get(actions.host);
+    const under = (this.#under = actions && openSheetAround(actions.host));
+    if (under) this.#openLayer.toggleAttribute("data-over-menu", true);
+    const replaced = step !== undefined && step.#isShown() ? step : under;
+    if (actions) this.#setInPlace(replaced ? replaced.#openLayer : null);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {
@@ -539,16 +540,25 @@ export class WtStepSheet extends LitElement {
     if (!this.hasAttribute("data-placing")) return;
     this.#panelPlace = undefined;
     if (this.#isShown()) this.#place();
+    // The panel moves from the place it was last drawn at, so draws it where this one starts.
+    void getComputedStyle(this.sheet).translate;
     this.#carried = undefined;
     this.removeAttribute("data-placing");
     this.#takeOver();
+  }
+
+  #setInPlace(replaced: HTMLElement | null): void {
+    for (const each of [this, this.#openLayer])
+      each?.toggleAttribute("data-in-place", replaced !== null);
+    if (replaced) carryVeilOn(replaced, this.#openLayer);
   }
 
   /** Closes the anchor's menu in the frame this step is first seen, so no frame shows neither. */
   #takeOver(): void {
     if (this.#menu?.matches(":popover-open") && this.#isShown()) this.#menu.hidePopover();
     this.#menu = null;
-    this.removeAttribute("data-over-menu");
+    if (!this.#under) this.#openLayer.removeAttribute("data-over-menu");
+    for (const mark of ["data-covered", "data-in-place"]) this.#under?.toggleAttribute(mark, true);
   }
 
   readonly #place = (): void => {
@@ -585,7 +595,7 @@ export class WtStepSheet extends LitElement {
       from && { place: from, same: from === this.#panelPlace },
       actions?.preferBelow ? "below" : "above",
       this.dockToBar,
-      this.#floorTop(),
+      this.floor ? drawnBox(this.floor)?.top : undefined,
       this.clear ? drawnBox(this.clear) : undefined,
       actions?.opensOver,
     );
@@ -597,6 +607,7 @@ export class WtStepSheet extends LitElement {
         Math.abs(this.#panelPlace.top - trigger.top) < 0.5,
     );
     if (!this.#panelPlace) return;
+    setPanelStart(this.sheet, this.#panelPlace, actions?.trigger ?? anchor!, this.dockToBar);
     if (this.#rememberedOn !== anchor) this.#forgetPlace();
     rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
     this.#rememberedOn = anchor;
@@ -693,10 +704,6 @@ export class WtStepSheet extends LitElement {
     this.#roomIn = null;
   }
 
-  #floorTop(): number | undefined {
-    return this.floor ? drawnBox(this.floor)?.top : undefined;
-  }
-
   /** Focuses the first enabled row marked `data-sheet-start`, or the first Tab stop inside it, when
    * it can take one, else the first enabled row control, else Back, else the sheet, once the slotted elements have drawn: a row not yet drawn holds no
    * control to find. With `unlessInside`, focus that has come back inside the sheet meanwhile stays
@@ -739,9 +746,12 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.removeAttribute("data-placing");
-    this.removeAttribute("data-over-menu");
+    this.#openLayer?.removeAttribute("data-over-menu");
     this.removeAttribute("data-centered");
+    this.#setInPlace(null);
     this.#menu = null;
+    this.#under?.removeAttribute("data-covered");
+    this.#under = undefined;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
     this.#forgetPlace();
@@ -813,7 +823,7 @@ export class WtStepSheet extends LitElement {
     this.#dismiss("escape");
   }
 
-  /** The dimmed page stays focusable behind a manual popover, so Tab with no Tab stop after the
+  /** The veiled page stays focusable behind a manual popover, so Tab with no Tab stop after the
    * focused element comes back to the first, and Shift+Tab with none before it goes to the last.
    * The focused element need not be a Tab stop itself: a stepper focuses its group box. */
   #wrapTab(event: KeyboardEvent): void {
@@ -910,7 +920,7 @@ export class WtStepSheet extends LitElement {
             ? html`<p class="message" part="message" role="alert">${this.message}</p>`
             : nothing
         }
-        <div class="rows" part="rows" @click=${this.holdWhileBusy}>
+        <div class="rows" part="rows" @slotchange=${watchLastLine} @click=${this.holdWhileBusy}>
           <slot @slotchange=${this.#watchRows}></slot>
         </div>
       </div>

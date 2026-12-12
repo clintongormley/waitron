@@ -714,8 +714,9 @@ describe("till-table-details-sheet", () => {
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
     const sheetBounds = surface.getBoundingClientRect();
     const rowBounds = box("[data-action=guests]");
-    expect(rowBounds.left).toBeCloseTo(sheetBounds.left);
-    expect(rowBounds.right).toBeCloseTo(sheetBounds.right);
+    const line = surface.clientLeft;
+    expect(rowBounds.left - line).toBeCloseTo(sheetBounds.left);
+    expect(rowBounds.right + line).toBeCloseTo(sheetBounds.right);
     expect(getComputedStyle(surface).backgroundColor).toBe(
       tokenColour(el.shadowRoot!, "--wt-color-surface"),
     );

@@ -3,6 +3,46 @@ import { css } from "lit";
 /* Each component places these under its own selectors: the layer on the full-window popover, the
    surface on the sheet inside it. */
 
+/** Inside `@media (prefers-reduced-motion: no-preference)`. */
+const fadeInStyles = css`
+  transition: opacity var(--wt-duration-move) ease-out;
+  @starting-style {
+    opacity: 0;
+  }
+`;
+
+/** The look of the frost alone, without a fade. */
+export const veilStyles = css`
+  background: var(--wt-color-veil);
+  backdrop-filter: blur(var(--wt-blur-veil));
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--wt-color-veil-solid);
+    backdrop-filter: none;
+  }
+`;
+
+/** The frost a sheet draws over what is behind it, fading in. */
+export const sheetVeilStyles = css`
+  ${veilStyles}
+  @media (prefers-reduced-motion: no-preference) {
+    ${fadeInStyles}
+  }
+`;
+
+/** The same frost on the `::backdrop` of a `wt-dialog` holding a sheet, drawn only inside the
+ * backdrop's inline padding: masked rather than inset, so a tap beside it still reaches the dialog. */
+export const sheetBackdropStyles = css`
+  box-sizing: border-box;
+  /* Past the line a column opens with, where the sheet is in one. */
+  padding-inline: calc(
+      var(--wt-dialog-inset-inline-start, 0px) +
+        min(var(--wt-dialog-inset-inline-start, 0px), var(--wt-field-line-width))
+    )
+    0;
+  mask: linear-gradient(var(--wt-color-bg), var(--wt-color-bg)) content-box;
+  ${sheetVeilStyles}
+`;
+
 export const sheetLayerStyles = css`
   --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
   inset: 0 0 var(--wt-row-actions-bottom) 0;
@@ -13,10 +53,30 @@ export const sheetLayerStyles = css`
   max-height: none;
   padding-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
   padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
-  overflow: hidden;
+  /* Not hidden, which focusing a row would scroll while the sheet is still below the edge. */
+  overflow: clip;
   border: 0;
   border-radius: 0;
-  background: var(--wt-color-scrim);
+  background: transparent;
+  &::before {
+    content: "";
+    position: absolute;
+    /* Under the sheet, which has no z-index of its own. */
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+    margin-inline-start: var(--wt-step-sheet-veil-line);
+    margin-block-end: var(--wt-step-sheet-veil-foot);
+    ${sheetVeilStyles}
+  }
+  &[data-in-place]::before {
+    transition: none;
+  }
+  /* The menu it continues, or is a row of, still veils the page. Not display: none, under which the
+     fade this one goes on with (carryVeilOn) would not run. */
+  &[data-over-menu]::before {
+    visibility: hidden;
+  }
 `;
 
 export const sheetLayerOpenStyles = css`
@@ -28,6 +88,7 @@ export const sheetLayerOpenStyles = css`
 export const sheetTopStyles = css`
   border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
   box-shadow: var(--wt-menu-sheet-shadow);
+  clip-path: var(--wt-step-sheet-shadow-clip);
 `;
 
 export const sheetSurfaceStyles = css`
@@ -42,7 +103,8 @@ export const sheetSurfaceStyles = css`
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   overflow: hidden;
-  border: 0;
+  border: var(--wt-field-line-width) solid var(--wt-color-border);
+  border-block-end: 0;
   background: var(--wt-color-surface);
   --wt-form-actions-surface: var(--wt-color-surface);
   ${sheetTopStyles}
@@ -60,6 +122,17 @@ export const menuSheetRowsStyles = css`
   overscroll-behavior: contain;
   /* Inside the scroller, so a long list runs to the sheet's edge and the gap follows its last row. */
   padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
+  /* Covers the line under the last row, taking no room (watchLastLine). */
+  &[data-ends-in-line]::after {
+    content: "";
+    position: relative;
+    display: block;
+    flex: none;
+    block-size: var(--wt-field-line-width);
+    margin-block-start: calc(-1 * var(--wt-field-line-width));
+    background: var(--wt-color-surface);
+    pointer-events: none;
+  }
 `;
 
 export const menuSheetHandleStyles = css`
@@ -68,7 +141,7 @@ export const menuSheetHandleStyles = css`
   align-self: center;
   width: var(--wt-menu-sheet-handle-width);
   height: var(--wt-menu-sheet-handle-height);
-  margin-block: var(--wt-space-3) calc(var(--wt-space-1) / 2);
+  margin-block: var(--wt-menu-sheet-handle-gap) calc(var(--wt-space-1) / 2);
   border-radius: var(--wt-radius-full);
   background: var(--wt-color-border);
 `;
@@ -125,12 +198,66 @@ export const menuSheetForcedEdgeStyles = css`
   border-block-start: var(--wt-field-line-width) solid CanvasText;
 `;
 
-/** Inside `@media (prefers-reduced-motion: no-preference)`, on the open sheet. */
-export const sheetEnterStyles = css`
-  transition: translate var(--wt-duration-move);
-  translate: 0 0;
+/** Inside `@media (prefers-reduced-motion: no-preference)`, on a sheet that slides up its own
+ * height. */
+export const sheetSlideStyles = css`
+  transition: translate var(--wt-duration-move) ease-out;
   @starting-style {
-    translate: 0 var(--wt-space-4);
+    translate: 0 100%;
+  }
+`;
+
+/** Whole rules for `wt-step-sheet`. A bottom sheet slides up as soon as it is drawn; a wide panel
+ * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
+ * takes an open one's place (`data-in-place`) does not move, nor does a menu's sheet that stays open
+ * under one of its rows' own (`data-covered`). */
+export const stepSheetRules = css`
+  /* Not visibility, which the sheet over it, in one of its rows, would inherit. */
+  :host([data-covered]) .sheet {
+    opacity: 0;
+  }
+  :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  /* Over the bar it joins; the layer clips it at the bar, so none falls on that. */
+  :host([dock-to-bar][data-sheet-panel]) .sheet {
+    box-shadow: var(--wt-menu-sheet-shadow);
+  }
+  wt-dialog::part(dialog)::backdrop {
+    ${sheetBackdropStyles}
+    padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+    border: 0 solid transparent;
+    border-inline-start-width: var(--wt-step-sheet-veil-line);
+    border-block-end-width: var(--wt-step-sheet-veil-foot);
+  }
+  :host(:is([data-centered], [data-form-wide])) wt-dialog::part(dialog) {
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    wt-dialog[open]::part(dialog) {
+      ${sheetSlideStyles}
+    }
+    :host(:is([data-centered], [data-form-wide])) wt-dialog[open]::part(dialog) {
+      ${fadeInStyles}
+    }
+    :host(:not([modal])) .sheet {
+      transition:
+        translate var(--wt-duration-move) ease-out,
+        opacity var(--wt-duration-move) ease-out;
+      @starting-style {
+        translate: 0 100%;
+      }
+    }
+    :host([dock-to-bar]) .sheet {
+      transition-property: translate;
+    }
+    :host([data-in-place]) .sheet {
+      transition: none;
+    }
+    :host([data-sheet-panel][data-placing]) .sheet {
+      transition: none;
+      translate: var(--sheet-from, 0 var(--wt-space-4));
+    }
   }
 `;
 

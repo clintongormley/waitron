@@ -4,6 +4,7 @@ import type { TableState } from "../api/floor-api.js";
 export const floorMoveStepStyles = css`
   .floor-move-summary {
     padding-inline: max(0px, calc(var(--wt-menu-row-padding-start) - var(--wt-space-4)));
+    margin-block-end: var(--wt-space-2);
   }
 `;
 

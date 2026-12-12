@@ -1,6 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
+import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { WtRowActions } from "@waitron/ui";
@@ -2521,6 +2522,29 @@ describe.each(kinds)("a dish's options rise over the order column on %s", (_, ha
     await expectOverColumn(el, picker);
     await narrowedSideBySide(el);
     await expectOverColumn(el, picker);
+  });
+
+  it("at 1280 × 800 slides up its full height over a frost on the order column alone", async () => {
+    const { el } = await inWideShell(1280, 800, { handheld });
+    el.style.setProperty("--wt-duration-move", "9s");
+    await tap(el, "Burger");
+    const picker = await openedPicker(browser(el));
+    const panel = picker.shadowRoot!.querySelector("wt-full-screen-panel")!;
+    expect(transitionsOf(panel)).toMatchObject([
+      { property: "translate", path: ["0px 100%", "none"] },
+    ]);
+    // The see-through window round the sheet, as wide and tall as the column, casts no shadow.
+    expect(getComputedStyle(optionsBox(picker)).boxShadow).toBe("none");
+    const frost = getComputedStyle(optionsBox(picker), "::backdrop");
+    expect([frost.backdropFilter, frost.maskClip]).toEqual(["blur(4px)", "content-box"]);
+    const column = pane(el).getBoundingClientRect();
+    expect(column.left).toBeGreaterThan(0);
+    // Past the column's own line, which stays sharp.
+    expect(parseFloat(frost.paddingLeft)).toBeCloseTo(column.left + 1, 0);
+    expect(getComputedStyle(panel).backgroundColor).toBe(
+      getComputedStyle(pane(el)).backgroundColor,
+    );
+    expect(parseFloat(frost.paddingRight)).toBeCloseTo(1280 - column.right, 0);
   });
 
   it("at 1280 × 800 from a weighed dish, and follows the order column when the window narrows to 1000 × 800", async () => {

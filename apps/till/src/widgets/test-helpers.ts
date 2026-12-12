@@ -4,6 +4,7 @@ import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { SESSION_PERSON_REFUSAL, TillApi } from "../api/client.js";
 import type { SessionPerson } from "../api/client.js";
@@ -71,6 +72,8 @@ export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone"
   if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await menu.updateComplete;
+  // Fake timers hold the frames the sheet waits for before it is placed.
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
   if (layer !== undefined) {
     const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
     if (link) await userEvent.click(link);
@@ -85,6 +88,7 @@ export async function openUnsentMore(row: ParentNode) {
   if (!more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
     more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
   await more.updateComplete;
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(more.shadowRoot!));
   return more;
 }
 
@@ -111,6 +115,7 @@ export async function chooseCounterInvoice(screen: HTMLElement): Promise<void> {
   const menu = counterTicketMenu(screen);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
   await userEvent.click(counterInvoiceAction(screen)!);
 }
 

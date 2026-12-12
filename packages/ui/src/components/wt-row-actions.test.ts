@@ -1,6 +1,6 @@
 import { registerIcons } from "./wt-icon.js";
 import { html, nothing, render } from "lit";
-import { afterEach, describe, expect, it, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
@@ -16,6 +16,8 @@ import {
   mount,
   mountInShadowRoot,
   recordFrames,
+  slidIn,
+  transitionsOf,
 } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
@@ -335,6 +337,12 @@ test.each([
   ).toEqual(scenario.order);
 });
 
+/** The box inside the 1 px line along a menu sheet's top and sides. */
+function insideLine(sheet: Element) {
+  const { top, left, right } = sheet.getBoundingClientRect();
+  return { top: top + 1, left: left + 1, right: right - 1 };
+}
+
 async function menuSheet(contents: string, attributes = "") {
   const el = await mount(
     `<wt-row-actions label="Table 4" bottom-sheet ${attributes}>${contents}</wt-row-actions>`,
@@ -401,7 +409,8 @@ test("the sheet ends above the bar and paints a border under every full-width ac
       "<div data-sheet-heading>Service</div><wt-menu-row action label='Edit'></wt-menu-row><button style='padding:0'><wt-menu-row label='Join'></wt-menu-row></button>",
       'sheet-heading="Table actions" style="--wt-menu-sheet-bottom-offset: 80px"',
     );
-    host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-color-veil", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-blur-veil", "7px");
     host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-radius-lg", "19px");
@@ -409,11 +418,20 @@ test("the sheet ends above the bar and paints a border under every full-width ac
     await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(764, 0);
     expect(sheet.getBoundingClientRect().width).toBe(390);
     expect(popup.getBoundingClientRect().bottom).toBe(764);
-    expect(getComputedStyle(popup).backgroundColor).toBe("rgb(1, 2, 3)");
+    expect(getComputedStyle(popup).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    const veil = getComputedStyle(popup, "::before");
+    expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(1, 2, 3)", "blur(7px)"]);
+    const edge = getComputedStyle(sheet);
+    for (const side of ["Top", "Left", "Right"] as const)
+      expect([edge[`border${side}Width`], edge[`border${side}Color`]]).toEqual([
+        "1px",
+        "rgb(4, 5, 6)",
+      ]);
+    expect(edge.borderBottomWidth).toBe("0px");
     for (const width of [390, 1280]) {
       await page.viewport(width, 844);
       await expect.poll(() => sheet.getBoundingClientRect().width).toBe(width === 390 ? 390 : 420);
-      const box = sheet.getBoundingClientRect();
+      const box = insideLine(sheet);
       expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(10, 11, 12)");
       expect(getComputedStyle(sheet).borderTopLeftRadius).toBe("19px");
       expect(getComputedStyle(el.querySelector("button")!).borderBlockEndWidth).toBe("0px");
@@ -436,8 +454,21 @@ test("the sheet ends above the bar and paints a border under every full-width ac
   }
 });
 
+test("the veil covers only the window inside the sheet's inline inset, and is denser and not blurred under reduced transparency", async () => {
+  await commands.emulateReducedTransparency(true);
+  onTestFinished(() => commands.emulateReducedTransparency(false));
+  const { popup } = await menuSheet(
+    "<button>Edit</button>",
+    'style="--wt-row-actions-sheet-inline-inset: 100px 50px"',
+  );
+  host.style.setProperty("--wt-color-veil-solid", "rgb(1, 2, 3)");
+  const veil = getComputedStyle(popup, "::before");
+  expect([veil.left, veil.right]).toEqual(["100px", "50px"]);
+  expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(1, 2, 3)", "none"]);
+});
+
 describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s theme)", (theme) => {
-  test("uses the theme border and sits 12 px below the top edge", async () => {
+  test("uses the theme border and sits 10 px below the line along the top edge", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mountThemed(
@@ -454,7 +485,7 @@ describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s them
       const drawn = getComputedStyle(handle);
       expect([drawn.width, drawn.height, drawn.backgroundColor]).toEqual(["40px", "5px", border]);
       expect(drawn.backgroundColor).not.toBe(getComputedStyle(sheet).backgroundColor);
-      expect(handle.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(12);
+      expect(handle.getBoundingClientRect().top - insideLine(sheet).top).toBe(10);
     } finally {
       await page.viewport(1280, 900);
     }
@@ -478,7 +509,7 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
     expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
     expect(sheet.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
     const first = el.querySelector("button")!;
-    expect(first.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(16);
+    expect(first.getBoundingClientRect().top - insideLine(sheet).top).toBe(16);
     expect(getComputedStyle(actionSheetPart(popup, "handle")).display).toBe("none");
     expect(popup.getBoundingClientRect()).toMatchObject({ left: 0, width: 481 });
 
@@ -496,7 +527,7 @@ test("a wide menu's heading starts at the top of its panel", async () => {
   const panel = actionSheetPart(popup);
   const heading = panel.querySelector("h2")!;
   await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
-  expect(heading.getBoundingClientRect().top).toBeCloseTo(panel.getBoundingClientRect().top, 1);
+  expect(heading.getBoundingClientRect().top).toBeCloseTo(insideLine(panel).top, 1);
 });
 
 test.each([
@@ -552,6 +583,7 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
   const panel = actionSheetPart(popup, "sheet");
   const rows = actionSheetPart(popup, "rows");
   const edge = trigger.getBoundingClientRect().top - 8;
+  await slidIn(panel);
   expect(panel.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
   expect(panel.getBoundingClientRect().left).toBe(8);
   el.insertAdjacentHTML("beforeend", "<button>View a bill</button>".repeat(30));
@@ -561,6 +593,7 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
 
   await userEvent.keyboard("{Escape}");
   await userEvent.click(trigger);
+  await slidIn(panel);
   expect(panel.getBoundingClientRect().top).toBeCloseTo(
     trigger.getBoundingClientRect().bottom + 8,
     0,
@@ -595,6 +628,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const box = panel.getBoundingClientRect();
     const button = trigger.getBoundingClientRect();
     expect(box.height).toBeGreaterThan(button.top - 16);
@@ -614,6 +648,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const box = panel.getBoundingClientRect();
     expect(rows.scrollHeight).toBe(rows.clientHeight);
     expect(box.top).toBeCloseTo(8, 0);
@@ -629,6 +664,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     expect(panel.getBoundingClientRect().bottom).toBeCloseTo(
       trigger.getBoundingClientRect().top - 8,
       0,
@@ -648,6 +684,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const button = trigger.getBoundingClientRect();
     expect(panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
     el.insertAdjacentHTML("beforeend", group(4));
@@ -673,7 +710,9 @@ describe("a panel taller than the room on either side of its trigger", () => {
     return { el, trigger, panel };
   }
 
-  test("rows its page adds as it opens: the panel is first shown where it ends up", async () => {
+  test("rows its page adds as it opens: with nothing moving, the panel is first shown where it ends up", async () => {
+    await commands.emulateReducedMotion("reduce");
+    onTestFinished(() => commands.emulateReducedMotion(null));
     const { trigger, panel } = await lateRows(9);
     const recording = recordFrames(() => panel);
     await userEvent.click(trigger);
@@ -736,6 +775,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const box = panel.getBoundingClientRect();
     expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
     expect(box.bottom).toBeCloseTo(792, 0);
@@ -761,7 +801,7 @@ describe("a wide panel whose rows grow after it opened", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
-    await frames(2);
+    await slidIn(panel);
     const { height } = panel.getBoundingClientRect();
     const tall = trigger.getBoundingClientRect().height;
     el.style.top = `${792 - height - 8 - tall}px`;
@@ -802,6 +842,7 @@ test.each(["display", "visibility"])(
     el.show();
     const panel = actionSheetPart(el.shadowRoot!, "sheet");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const { left, right, top, bottom } = panel.getBoundingClientRect();
     expect((left + right) / 2).toBeCloseTo(900, 0);
     expect((top + bottom) / 2).toBeCloseTo(450, 0);
@@ -816,7 +857,8 @@ test("a long menu sheet scrolls only its rows, keeping the grab handle and headi
     const sheet = actionSheetPart(popup);
     const heading = sheet.querySelector("h2")!;
     const last = el.querySelector<HTMLElement>("button:last-of-type")!;
-    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    await slidIn(sheet);
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
     const top = heading.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
     last.scrollIntoView({ block: "end" });
     await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
@@ -838,7 +880,8 @@ test("a long menu sheet's rows run to its bottom edge, and the --wt-space-5 gap 
     const sheet = actionSheetPart(popup);
     const scroller = actionSheetPart(popup, "rows");
     const buttons = [...el.querySelectorAll<HTMLElement>("button")];
-    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    await slidIn(sheet);
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
     const edge = sheet.getBoundingClientRect().bottom;
     expect(scroller.getBoundingClientRect().bottom).toBeCloseTo(edge, 1);
     const lowestShown = Math.max(
@@ -866,7 +909,8 @@ test("the menu sheet leaves --wt-space-5 under its last row", async () => {
     host.style.setProperty("--wt-space-5", "27px");
     const sheet = actionSheetPart(popup);
     const last = el.querySelector<HTMLElement>("button:last-of-type")!;
-    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(844, 0);
+    await slidIn(sheet);
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(844, 0);
     expect(sheet.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(27);
   } finally {
     await page.viewport(1280, 900);
@@ -892,7 +936,7 @@ test("rows in a wide menu without a fixed heading scroll through its top gap", a
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     const first = el.querySelector("button")!;
-    const panelTop = panel.getBoundingClientRect().top;
+    const panelTop = insideLine(panel).top;
     const firstTop = () => first.getBoundingClientRect().top;
     expect(firstTop() - panelTop).toBe(16);
 
@@ -916,7 +960,8 @@ test("a wide sheet docked to the bar scrolls growing rows without leaving the ba
     const box = () => panel.getBoundingClientRect();
     const barTop = popup.getBoundingClientRect().bottom;
     const inset = parseFloat(getComputedStyle(popup).getPropertyValue("--wt-space-2"));
-    await expect.poll(() => box().bottom).toBeCloseTo(barTop, 0);
+    await slidIn(panel);
+    expect(box().bottom).toBeCloseTo(barTop, 0);
     expect(barTop).toBe(420);
     expect(box().top).toBeGreaterThan(inset);
     expect(getComputedStyle(rows).paddingBlockEnd).toBe("0px");
@@ -1788,7 +1833,8 @@ describe("opens-below", () => {
       el.opensBelow = true;
       el.style.setProperty("--wt-keyboard-inset", "36px");
       el.style.setProperty("--wt-keyboard-top", "24px");
-      el.style.setProperty("--wt-color-scrim", "rgb(9, 10, 11)");
+      el.style.setProperty("--wt-color-veil", "rgb(9, 10, 11)");
+      expect(getComputedStyle(popup, "::before").content).toBe("none");
       el.style.setProperty("--wt-color-surface", "rgb(12, 13, 14)");
       await el.updateComplete;
       await userEvent.click(trigger);
@@ -1804,7 +1850,7 @@ describe("opens-below", () => {
         expect(box.top).toBeGreaterThanOrEqual(24 + trigger.getBoundingClientRect().height);
       });
       expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(12, 13, 14)");
-      expect(getComputedStyle(popup).backgroundColor).toBe("rgb(9, 10, 11)");
+      expect(getComputedStyle(popup, "::before").backgroundColor).toBe("rgb(9, 10, 11)");
       const rows = actionSheetPart(popup, "rows");
       expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
       el.style.setProperty("--wt-menu-sheet-bottom-offset", "36px");
@@ -3229,4 +3275,143 @@ it("paints a disabled trigger at the disabled opacity", async () => {
   const el = await mount('<wt-row-actions label="Devices" disabled></wt-row-actions>');
   host.style.setProperty("--wt-opacity-disabled", "0.3");
   expect(getComputedStyle(el.shadowRoot!.querySelector("button")!).opacity).toBe("0.3");
+});
+
+describe("how a menu sheet comes in", () => {
+  const SLIDE = {
+    property: "translate",
+    path: ["0px 100%", "none"],
+    easing: "ease-out",
+    duration: 9000,
+  };
+  const SLOW = 'style="--wt-duration-move: 9s"';
+  const FADE = { property: "opacity", path: ["0", "1"], easing: "ease-out", duration: 9000 };
+  const ROLE_MENU =
+    '<div role="menu"><button role="menuitemradio" aria-checked="true">Bill 1</button><button role="menuitemradio" aria-checked="false">Bill 2</button></div>';
+
+  beforeEach(async () => {
+    await commands.emulateReducedMotion("no-preference");
+  });
+  afterEach(async () => {
+    await commands.emulateReducedMotion(null);
+    await page.viewport(1280, 900);
+  });
+
+  it.each([
+    ["actions", "", "<button>Edit</button>"],
+    ["a menu of choices opened at its top", "starts-at-top", ROLE_MENU],
+  ])("with %s, slides up its full height while the veil fades in", async (_, attributes, rows) => {
+    await page.viewport(390, 844);
+    const { el, popup, trigger } = await menuSheet(
+      rows,
+      `style="--wt-duration-move: 9s; --wt-menu-sheet-bottom-offset: 80px" ${attributes}`,
+    );
+    const sheet = actionSheetPart(popup);
+    for (const opened of ["first", "again"]) {
+      expect(transitionsOf(sheet), opened).toEqual([SLIDE]);
+      expect(transitionsOf(popup, "::before"), opened).toEqual([FADE]);
+      expect(document.activeElement, opened).toBe(el.querySelector("button"));
+      expect(popup.scrollTop, opened).toBe(0);
+      expect(sheet.getBoundingClientRect().top, opened).toBeGreaterThan(700);
+      (el as WtRowActions).hide();
+      expect(popup.getAnimations({ subtree: true }), opened).toEqual([]);
+      await userEvent.click(trigger);
+    }
+  });
+
+  it("opened wide and then narrow, slides up its full height the second time", async () => {
+    const { el, popup } = await menuSheet("<button>Edit</button>", SLOW);
+    await frames(2);
+    (el as WtRowActions).hide();
+    await page.viewport(390, 844);
+    (el as WtRowActions).show();
+    expect(transitionsOf(actionSheetPart(popup))).toEqual([SLIDE]);
+  });
+
+  it("joined to the bar, a wide one slides up its full height without fading", async () => {
+    const { popup } = await menuSheet("<button>Edit</button>", `dock-to-bar ${SLOW}`);
+    await frames(2);
+    expect(transitionsOf(actionSheetPart(popup))).toEqual([SLIDE]);
+  });
+
+  describe("from a row of another menu sheet, left open under it", () => {
+    async function menuInMenu(width: number) {
+      await page.viewport(width, 844);
+      const outer = await menuSheet(
+        '<button>Pay</button><wt-row-actions label="Table" bottom-sheet data-keep-open><button slot="opener">Table</button><button>Move</button></wt-row-actions>',
+        `sheet-heading="Bill 1" ${SLOW}`,
+      );
+      const el = outer.el.querySelector<WtRowActions>("wt-row-actions")!;
+      await el.updateComplete;
+      const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const opener = el.querySelector<HTMLElement>("[slot=opener]")!;
+      const open = async () => {
+        opener.click();
+        await frames(3);
+        expect(popup.matches(":popover-open")).toBe(true);
+      };
+      await frames(2);
+      return { outer, el, popup, open, surface: actionSheetPart(outer.popup) };
+    }
+    const settle = (popup: Element) => {
+      for (const run of popup.getAnimations({ subtree: true })) run.finish();
+    };
+    const drawsVeil = (popup: Element) =>
+      getComputedStyle(popup, "::before").visibility === "visible";
+
+    it.each([390, 1280])(
+      "at %i wide, takes its place without moving, under the one veil, and gives it back",
+      async (width) => {
+        const { outer, el, popup, open, surface } = await menuInMenu(width);
+        settle(outer.popup);
+        for (const opened of ["first", "again"]) {
+          await open();
+          expect([drawsVeil(outer.popup), drawsVeil(popup)], opened).toEqual([true, false]);
+          expect(getComputedStyle(outer.popup, "::before").opacity, opened).toBe("1");
+          expect(getComputedStyle(surface).opacity, opened).toBe("0");
+          expect(transitionsOf(surface), opened).toEqual([]);
+          expect(transitionsOf(actionSheetPart(popup)), opened).toEqual([]);
+
+          el.hide({ restoreFocus: true });
+          expect(getComputedStyle(surface).opacity, opened).toBe("1");
+          expect(transitionsOf(surface), opened).toEqual([]);
+          expect(transitionsOf(outer.popup, "::before"), opened).toEqual([]);
+          expect(outer.popup.matches(":popover-open"), opened).toBe(true);
+        }
+      },
+    );
+
+    it("lets the veil under it finish a fade it opened during", async () => {
+      const { outer, open } = await menuInMenu(390);
+      await open();
+      expect(transitionsOf(outer.popup, "::before")).toEqual([FADE]);
+    });
+
+    it("closed along with the other menu, leaves that one to slide in again, drawn", async () => {
+      const { outer, open, surface } = await menuInMenu(390);
+      await open();
+      (outer.el as WtRowActions).hide();
+      await frames(2);
+      await userEvent.click(outer.trigger);
+      expect(transitionsOf(surface)).toEqual([SLIDE]);
+      expect(getComputedStyle(surface).opacity).toBe("1");
+    });
+
+    it("taken off the page while open, draws the other menu again", async () => {
+      const { el, open, surface } = await menuInMenu(390);
+      await open();
+      el.remove();
+      await frames(2);
+      expect(getComputedStyle(surface).opacity).toBe("1");
+    });
+  });
+
+  it("is in place at once under reduced motion", async () => {
+    await commands.emulateReducedMotion("reduce");
+    await page.viewport(390, 844);
+    const { popup } = await menuSheet("<button>Edit</button>");
+    expect(popup.getAnimations({ subtree: true })).toEqual([]);
+    expect(actionSheetPart(popup).getBoundingClientRect().bottom).toBe(844);
+    expect(getComputedStyle(popup, "::before").opacity).toBe("1");
+  });
 });

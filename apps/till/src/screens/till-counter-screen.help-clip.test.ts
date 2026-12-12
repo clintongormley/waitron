@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtHelpTooltip } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -118,6 +119,9 @@ describe("Counter's badges are whole", () => {
         setHelpMode(true);
         await badge.updateComplete;
         await document.fonts.ready;
+        const menu = el.shadowRoot!.querySelector("[data-menu-sheet]:not([hidden])");
+        expect(menu !== null).toBe(width === 390 && part.label === "menu.search");
+        if (menu) await slidIn(menu);
         const at = badge.getBoundingClientRect();
         expect(at.width).toBeGreaterThan(0);
         expect(at.top).toBeGreaterThanOrEqual(0);

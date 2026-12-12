@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
@@ -75,6 +76,33 @@ describe("till-supervisor-override-dialog", () => {
     await dialog.requestClose("cancel");
     await vi.waitFor(() => expect(coverUnderlay).toHaveBeenLastCalledWith(false));
     expect(el.isConnected).toBe(true);
+  });
+
+  it("frosts the order column behind the sheet, which slides up its full height, and keeps the dark layer behind an ordinary window", async () => {
+    const { el } = await mount({
+      sheet: { heading: "Refund approval", prompt: "Approval is required." },
+      panelInset: 120,
+      style: "--wt-duration-move: 9s; --wt-color-veil: rgb(1, 2, 3); --wt-blur-veil: 7px",
+    } as unknown as Partial<TillSupervisorOverrideDialog>);
+    const dialog = async (of: TillSupervisorOverrideDialog) => {
+      const window = root(of).querySelector("wt-dialog")!;
+      await window.updateComplete;
+      return window.shadowRoot!.querySelector("dialog")!;
+    };
+    const frost = getComputedStyle(await dialog(el), "::backdrop");
+    expect([frost.backgroundColor, frost.backdropFilter]).toEqual(["rgb(1, 2, 3)", "blur(7px)"]);
+    // Past the order column's own 1 px line.
+    expect([frost.paddingInline, frost.maskClip]).toEqual(["121px 0px", "content-box"]);
+    const panel = root(el).querySelector("wt-full-screen-panel")!;
+    expect(transitionsOf(panel)).toMatchObject([
+      { property: "translate", path: ["0px 100%", "none"] },
+    ]);
+    // The see-through window round the sheet, as wide and tall as the column, casts no shadow.
+    expect(getComputedStyle(await dialog(el)).boxShadow).toBe("none");
+    const { el: plain } = await mount();
+    expect(getComputedStyle(await dialog(plain)).boxShadow).not.toBe("none");
+    const dark = getComputedStyle(await dialog(plain), "::backdrop");
+    expect([dark.backgroundColor, dark.backdropFilter]).toEqual(["rgba(0, 0, 0, 0.4)", "none"]);
   });
 
   it("registers as a custom element", () => {

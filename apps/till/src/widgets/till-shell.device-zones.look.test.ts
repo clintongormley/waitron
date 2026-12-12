@@ -44,6 +44,27 @@ it.each([
   },
 );
 
+it("frosts the page to both sides of the window at 1024 × 768, its panels kept to the page's padding", async () => {
+  await page.viewport(1024, 768);
+  const { el, host } = await mountWidget<TillShell>("till-shell", {
+    activeScreen: "counter",
+    operatorName: "Ana",
+    counterZones: [{ id: "bar", name: "Downstairs bar" }],
+    selectedCounterZoneId: "bar",
+  });
+  host.style.setProperty("--wt-page-padding", "24px");
+  for (const selector of ["[data-floor-zone-chooser]", ".floor-menu"]) {
+    const menu = el.shadowRoot!.querySelector(`[data-floor-bar] ${selector}`)!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const popup = menu.shadowRoot!.querySelector("[popover]")!;
+    await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
+    const { left, width } = getComputedStyle(popup, "::before");
+    expect([left, width], selector).toEqual(["0px", "1024px"]);
+    expect(getComputedStyle(popup).paddingInline, selector).toBe("24px");
+    await userEvent.keyboard("{Escape}");
+  }
+});
+
 for (const locale of ["en-GB", "es-ES"]) {
   for (const theme of ["light", "dark"] as const) {
     for (const width of [390, 1280]) {

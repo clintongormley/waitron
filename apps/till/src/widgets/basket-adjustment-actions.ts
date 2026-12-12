@@ -104,7 +104,7 @@ export function basketExtraActions(
 /** A saved dish not yet sent, opened: its ⋮ holding the dish's Discount…, or nothing when it offers
  * none; its allergens are `nutrition`'s, the opened row's own, never the listing's. */
 export function basketSavedRowMore(
-  basket: EventTarget,
+  basket: EventTarget & { placeOrderPanels: () => void },
   name: string,
   byId: Parameters<typeof listedDishes>[1],
   line: OrderLine,
@@ -168,6 +168,7 @@ export function basketSavedRowMore(
     choices,
     lineIds: dishes?.map((dish) => dish.id) ?? [],
     floor,
+    place: basket.placeOrderPanels,
   });
 }
 

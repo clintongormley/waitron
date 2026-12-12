@@ -26,6 +26,8 @@ export interface UnsentRowMoreView<E extends SheetExtra> extends Pick<
   lineIds: readonly string[];
   /** What the sheet stays above on a wide till. */
   floor?: Element | null;
+  /** Keeps the sheet, and the frost behind it, to the order column, as it opens or closes. */
+  place?: () => void;
 }
 
 function choice({ action, place, name, act }: UnsentRowChoice) {
@@ -58,6 +60,7 @@ export function unsentRowMore<E extends SheetExtra>(
     focus-sheet
     .floor=${view.floor ?? null}
     label=${t("table.sent_more").replace("{name}", name)}
+    @wt-row-actions-toggle=${view.place}
     sheet-label=${`${sentQuantityText(view.row, view.quantity)} ${name}`}
     >${dishFacts(view)}${view.choices.map(choice)}</wt-row-actions
   >`;

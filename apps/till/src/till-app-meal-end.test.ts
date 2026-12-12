@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -2270,6 +2271,7 @@ describe("till-app: Print the bill with dishes not served", () => {
     const menu = shadow(el).querySelector("[data-table-menu]")!;
     const opener = menu.shadowRoot!.querySelector("button")!;
     await userEvent.click(opener);
+    await slidIn(actionSheetPart(menu.shadowRoot!));
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="print-bill"]')!);
     await flush(el, 6);
     expect(endMeal).toHaveBeenCalledOnce();

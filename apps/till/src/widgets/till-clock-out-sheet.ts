@@ -15,6 +15,7 @@ import { clockOutDate, clockOutPreview } from "../state/clock-out-preview.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { attendanceDateInWords, storedAttendanceTime } from "./attendance-history.js";
 import { trackDialog } from "./track-dialog.js";
+import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -26,6 +27,9 @@ export class TillClockOutSheet extends LitElement {
     css`
       wt-dialog {
         --wt-dialog-surface: transparent;
+      }
+      wt-dialog::part(dialog)::backdrop {
+        ${sheetBackdropStyles}
       }
       wt-dialog::part(body) {
         display: grid;

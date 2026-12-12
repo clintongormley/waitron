@@ -6,6 +6,7 @@ import { playwright } from "@vitest/browser-playwright";
 import type { BrowserCommand } from "vitest/node";
 import { parkPointerCommands } from "@waitron/ui/src/vitest-park-pointer.js";
 import { pointerGestureCommands } from "@waitron/ui/src/vitest-pointer-gestures.js";
+import { emulateReducedTransparency } from "@waitron/ui/test/reduced-transparency.js";
 import { probeOfflineNavigation } from "./test/offline-navigation.js";
 import { probeTillReload } from "./test/native-reload.js";
 import { mousePressCommands } from "./test/mouse-press.js";
@@ -22,32 +23,10 @@ interface PlaywrightPage {
     forcedColors?: "active" | "none" | null;
     reducedMotion?: "reduce" | "no-preference";
   }): Promise<void>;
-  context(): {
-    newCDPSession(page: PlaywrightPage): Promise<{
-      send(method: string, params?: object): Promise<unknown>;
-      detach(): Promise<void>;
-    }>;
-  };
 }
 
-type CdpSession = Awaited<ReturnType<ReturnType<PlaywrightPage["context"]>["newCDPSession"]>>;
-const reducedTransparencySessions = new WeakMap<PlaywrightPage, CdpSession>();
 const exclude = [...configDefaults.exclude, "**/.stryker-tmp/**"];
 const touchTests = "src/widgets/numeric-pad.touch.test.ts";
-
-/** Playwright's `emulateMedia` has no reduced-transparency switch, so this asks Chromium over CDP;
- * `false` detaches the page's session, which drops the emulation with it. */
-const emulateReducedTransparency: BrowserCommand<[reduced: boolean]> = async (context, reduced) => {
-  const { page } = context as unknown as { page: PlaywrightPage };
-  await reducedTransparencySessions.get(page)?.detach();
-  reducedTransparencySessions.delete(page);
-  if (!reduced) return;
-  const session = await page.context().newCDPSession(page);
-  reducedTransparencySessions.set(page, session);
-  await session.send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
-  });
-};
 
 /**
  * Only the playwright provider's command context carries a `page`, so it is not typed on

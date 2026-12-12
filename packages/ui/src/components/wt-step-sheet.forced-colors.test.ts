@@ -10,18 +10,27 @@ afterEach(async () => {
   await emulateForcedColours(null);
 });
 
-test("the sheet's top edge stays visible when forced colours remove its shadow", async () => {
-  const el = (await mount(
-    '<wt-step-sheet heading="Why?"><button>Entry error</button></wt-step-sheet>',
-  )) as WtStepSheet;
-  el.open = true;
-  await el.updateComplete;
-  const edge = getComputedStyle(el.shadowRoot!.querySelector('[part="sheet"]')!);
-  expect(edge.boxShadow).toBe("none");
-  expect(edge.borderTopStyle).toBe("solid");
-  expect(edge.borderTopWidth).toBe("1px");
-  expect(edge.borderTopColor).not.toBe(edge.backgroundColor);
-});
+test.each([
+  ["", "on its own"],
+  ["modal", "in a window"],
+])(
+  "a sheet's top edge stays visible when forced colours remove its shadow (%s, %s)",
+  async (mode) => {
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" ${mode}><button>Entry error</button></wt-step-sheet>`,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    const edge = getComputedStyle(
+      el.shadowRoot!.querySelector("wt-dialog")?.shadowRoot!.querySelector("dialog") ??
+        el.shadowRoot!.querySelector('[part="sheet"]')!,
+    );
+    expect(edge.boxShadow).toBe("none");
+    expect(edge.borderTopStyle).toBe("solid");
+    expect(edge.borderTopWidth).toBe("1px");
+    expect(edge.borderTopColor).not.toBe(edge.backgroundColor);
+  },
+);
 
 test("a wide panel beside its anchor keeps an edge all round when forced colours remove its shadow", async () => {
   await page.viewport(1280, 900);

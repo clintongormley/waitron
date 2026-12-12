@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -259,6 +259,7 @@ async function openZoneChooser(el: TillApp) {
   const chooser = zoneChooser(el)!;
   await chooser.updateComplete;
   await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(chooser.shadowRoot!));
   return chooser;
 }
 

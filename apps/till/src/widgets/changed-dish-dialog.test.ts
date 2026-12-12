@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   changedDishWords,
@@ -308,7 +309,11 @@ describe("till-changed-dish-dialog", () => {
         confirm: true,
       }),
     });
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await slidIn(
+      one(el, "wt-step-sheet")
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!,
+    );
     const pad = one<HTMLElement & { compact: boolean }>(el, "till-numeric-pad");
     expect(pad.compact).toBe(true);
     const confirm = one(el, "[data-changed-confirm]");

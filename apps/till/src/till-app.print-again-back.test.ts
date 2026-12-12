@@ -147,8 +147,8 @@ it("Forward after Back leaves Print again's sheet closed on the receipt, as Pay 
   expect(location.pathname).toBe(findPath);
 });
 
-/** The dimmed page around the sheet, which wt-row-actions draws as its popup. */
-const dimmedPage = (el: TillApp) =>
+/** The veiled page around the sheet, which wt-row-actions draws as its popup. */
+const veiledPage = (el: TillApp) =>
   ticket(el)!
     .shadowRoot!.querySelector("wt-row-actions.print-again")!
     .shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
@@ -157,7 +157,7 @@ it.each([
   ["Escape", () => userEvent.keyboard("{Escape}")],
   [
     "a tap outside it",
-    (el: TillApp) => userEvent.click(dimmedPage(el), { position: { x: 10, y: 10 } }),
+    (el: TillApp) => userEvent.click(veiledPage(el), { position: { x: 10, y: 10 } }),
   ],
   [
     "a print sent",

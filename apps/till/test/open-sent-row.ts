@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { LitElement } from "lit";
 
 export type SentRowKind = "fired" | "held" | "served";
@@ -71,7 +72,7 @@ export async function openSentDetails(
   await more.updateComplete;
   expect(trigger.getAttribute("aria-expanded"), `More for ${lineId} opened`).toBe("true");
   // Wait for the sheet's slide to end in one step; a pointer press would wait on it frame by frame.
-  await Promise.all(more.shadowRoot!.getAnimations().map((animation) => animation.finished));
+  await slidIn(actionSheetPart(more.shadowRoot!));
   await panel.updateComplete;
   return more;
 }

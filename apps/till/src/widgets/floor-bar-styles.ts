@@ -224,7 +224,6 @@ export const floorBarStyles = css`
     }
     .floor-bar {
       --wt-row-actions-sheet-inline-inset: 0px;
-      box-shadow: var(--floor-bar-divider-shadow, none);
     }
     .floor-bar::after {
       inset: 100% 0 auto;
@@ -246,23 +245,14 @@ export const floorBarStyles = css`
         calc(-1 * min(var(--wt-page-padding, 0px), var(--wt-space-2)));
       z-index: -1;
       border-block-start: inherit;
-      box-shadow: var(--floor-bar-divider-shadow, none);
     }
   }
-  .floor-bar:has(> wt-row-actions[data-bar-sheet-open]) {
-    /* Paint behind the sheet so the part of the divider outside it stays visible. */
-    border-block-start-color: transparent;
-    --floor-bar-divider-shadow: 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-border);
+  /* The inset keeps a panel to the page's padding; the frost still covers the window. */
+  .floor-bar wt-row-actions::part(popup)::before {
+    inset-inline: 0;
   }
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
     box-shadow: none;
-  }
-  .floor-bar wt-row-actions:not([data-sheet-panel])::part(sheet) {
-    box-shadow: none;
-  }
-  .floor-bar wt-row-actions[data-sheet-panel]::part(sheet) {
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-block-end: 0;
   }
   .floor-menu[data-more-above] {
     --fade-top: var(--wt-space-5);

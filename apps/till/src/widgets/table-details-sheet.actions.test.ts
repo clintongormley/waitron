@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-details-sheet.js";
@@ -73,6 +74,7 @@ async function mount(over: Partial<TillTableDetailsSheet> = {}): Promise<TillTab
     ...over,
   });
   await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+  await slidIn(actionSheetPart(el.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
   return el;
 }
 

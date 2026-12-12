@@ -1,5 +1,6 @@
 import type { WtDialog } from "@waitron/ui";
-import { css, type LitElement, type ReactiveControllerHost } from "lit";
+import { css, type LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
+import type { StyleInfo } from "lit/directives/style-map.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { DeferredClosing } from "../state/deferred-close.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
@@ -19,22 +20,35 @@ export interface OrderSheetInsets {
   end: number;
   /** The order column's top, which a step's wide panel beside it stays below. */
   top?: number;
+  /** From the screen's foot to the window's, such as the bar under the Counter. */
+  bottom?: number;
 }
 
 export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
   if (pane === null) return { start: 0, end: 0 };
   const { left, right, top } = pane.getBoundingClientRect();
+  // The column's pane ends at the controls under it, which are the column's too.
+  const { bottom } = (pane.getRootNode() as ShadowRoot).host.getBoundingClientRect();
   return {
     start: Math.max(0, left),
     end: Math.max(0, document.documentElement.clientWidth - right),
     top: Math.max(0, top),
+    bottom: Math.max(0, document.documentElement.clientHeight - bottom),
   };
 }
 
-/** The inline style that puts a bottom sheet under the order column, and keeps a step's wide panel
- * below the column's top. */
-export const orderSheetPlacement = ({ start, end, top }: OrderSheetInsets) => ({
+/** The inline style that puts a bottom sheet under the order column, keeps its frost inside
+ * the column's own line and above what is under the screen and its shadow off what is beside the
+ * column, and keeps a step's wide panel below the column's top. */
+export const orderSheetPlacement = ({ start, end, top, bottom = 0 }: OrderSheetInsets) => ({
   "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
+  "--wt-step-sheet-veil-line": start > 0 ? "var(--wt-field-line-width)" : "0px",
+  "--wt-step-sheet-veil-foot": `${bottom}px`,
+  // A sheet narrower than the column is centred in it, with half the difference on each side.
+  "--wt-step-sheet-shadow-clip":
+    start > 0
+      ? `inset(-100vh calc((100% - ${document.documentElement.clientWidth - start - end}px) / 2))`
+      : "none",
   ...(top === undefined ? {} : { "--wt-step-sheet-panel-top": `${top}px` }),
 });
 
@@ -97,4 +111,42 @@ export function payOrderPanePlacement(host: LitElement) {
           const table = root.querySelector<TillTableOrderScreen>("till-table-order-screen");
           return table?.orderId === payment.billId ? table.orderSheetInsets : { start: 0, end: 0 };
         });
+}
+
+/** Keeps the sheet `host` draws to the order column of the order screen beside it, and follows that
+ * column; across the whole screen where the order has no column of its own, as on a phone. */
+export class OrderColumnPlace implements ReactiveController {
+  readonly #host: LitElement;
+  readonly #docked: ReturnType<typeof payPaneInsets>;
+  #page?: ParentNode & Node;
+  readonly #resized = () => this.#host.requestUpdate();
+
+  constructor(host: LitElement) {
+    this.#host = host;
+    this.#docked = payPaneInsets(host);
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    const root = this.#host.getRootNode() as ParentNode & Node;
+    // The changed-dish question draws its PIN step inside itself.
+    const question = (root as Partial<ShadowRoot>).host?.closest("till-changed-dish-dialog");
+    this.#page = (question?.getRootNode() as ShadowRoot | undefined) ?? root;
+    this.#page.addEventListener("order-pane-resized", this.#resized);
+  }
+
+  hostDisconnected(): void {
+    this.#page?.removeEventListener("order-pane-resized", this.#resized);
+  }
+
+  get insets(): OrderSheetInsets {
+    const screen =
+      this.#page?.querySelector("till-table-order-screen") ??
+      this.#page?.querySelector("till-counter-screen");
+    return this.#docked(() => screen?.orderSheetInsets ?? { start: 0, end: 0 });
+  }
+
+  get style(): StyleInfo {
+    return orderSheetPlacement(this.insets);
+  }
 }

@@ -75,7 +75,6 @@ export function floorMoreSheet(
     bottom-sheet
     dock-to-bar
     focus-sheet
-    @wt-row-actions-toggle=${markBarSheetOpen}
     label=${transferMoreLabel(count)}
   >
     <wt-icon slot="trigger" aria-hidden="true" name="hamburger"></wt-icon>

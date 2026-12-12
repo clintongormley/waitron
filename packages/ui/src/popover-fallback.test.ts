@@ -110,12 +110,12 @@ for (const width of [390, 1280]) {
 }
 
 describe("fallback bottom sheet", () => {
-  test("dims the page, keeps the bar active and lets a choice receive the tap", async () => {
+  test("veils the page, keeps the bar active and lets a choice receive the tap", async () => {
     await page.viewport(390, 360);
     const el = await mount(
       '<wt-row-actions label="Actions" bottom-sheet><button>Edit</button></wt-row-actions>',
     );
-    el.style.setProperty("--wt-color-scrim", "rgb(9, 10, 11)");
+    el.style.setProperty("--wt-color-veil", "rgb(9, 10, 11)");
     el.style.setProperty("--wt-menu-sheet-bottom-offset", "64px");
     const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     const choice = el.querySelector("button")!;
@@ -133,7 +133,7 @@ describe("fallback bottom sheet", () => {
     expect(popup.matches(":popover-open")).toBe(false);
     expect(otherAction).not.toHaveBeenCalled();
     await userEvent.click(trigger);
-    expect(getComputedStyle(popup).backgroundColor).toBe("rgb(9, 10, 11)");
+    expect(getComputedStyle(popup, "::before").backgroundColor).toBe("rgb(9, 10, 11)");
     expect(popup.getBoundingClientRect().bottom).toBe(296);
     expect(document.activeElement).toBe(choice);
     expect(actionSheetPart(popup).getAttribute("aria-label")).toBe("Actions");

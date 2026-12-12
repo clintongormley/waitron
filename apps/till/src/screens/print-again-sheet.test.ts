@@ -5,7 +5,7 @@ import { baseStyles } from "@waitron/ui";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { languageDisplayName } from "@waitron/shared";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import { cleanupWidgets, mountWidget, shownGroups } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -66,6 +66,7 @@ async function opened(props: Partial<PrintAgainView>, theme?: "light" | "dark") 
   const root = el.shadowRoot!;
   await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
   await el.updateComplete;
+  await slidIn(actionSheetPart(root.querySelector("wt-row-actions")!.shadowRoot!));
   const box = (name: string) => root.querySelector<WtCombobox>(`wt-combobox[name=${name}]`);
   const button = () => root.querySelector<HTMLElement>("[data-print-again]")!;
   const open = () => root.querySelector("wt-row-actions")!.hasAttribute("data-open");
@@ -511,6 +512,7 @@ async function openedWide(
     expect(step.hasAttribute("data-sheet-panel")).toBe(true);
     expect(step.hasAttribute("data-placing")).toBe(false);
   });
+  await slidIn(step.shadowRoot!.querySelector(".sheet")!);
   return {
     el,
     tile: () => opener.getBoundingClientRect(),
@@ -634,8 +636,8 @@ it.each([
       );
       const foot = panel().bottom - print.getBoundingClientRect().bottom;
       expect(foot).toBeCloseTo(24, 0);
-      // The shared row's own padding, and the strip it paints over the rows' padding under it.
-      for (const y of [panel().bottom - 1, print.getBoundingClientRect().bottom + 1]) {
+      // The shared row's own padding above the panel's line, and the strip it paints over the rows' padding under it.
+      for (const y of [panel().bottom - 2, print.getBoundingClientRect().bottom + 1]) {
         expect(
           el.shadowRoot!.elementFromPoint(seen.left + seen.width / 2, y),
           "the space under Print is painted over what scrolls",
@@ -801,6 +803,7 @@ it.each([
     await vi.waitFor(() => expect(open()).toBe(false));
     sheet.show();
     await vi.waitFor(() => expect(open()).toBe(true));
+    await slidIn(actionSheetPart(sheet.shadowRoot!));
     expect(button().hasAttribute("loading")).toBe(true);
     await userEvent.click(button(), { force: true });
     expect(print).toHaveBeenCalledOnce();

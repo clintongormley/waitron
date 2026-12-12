@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { userEvent } from "vitest/browser";
+import { frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import {
+  expectAcrossScreen,
+  expectInOrderColumn,
+  expectPinInMiddle,
+  expectPinInOrderColumn,
+} from "./till-app-discounts.test-helpers.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import { setLocale } from "./i18n/t.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -748,4 +757,111 @@ describe("a sent dish's change, refused because it changes the price of a dish h
       { personId: "p-m", pin: "7777" },
     ]);
   });
+});
+
+describe("where the sheet opens", () => {
+  afterEach(resetPage);
+
+  const notPermitted = {
+    code: "authorization.not_permitted",
+    permission: "adjustment.apply",
+    status: 403,
+  };
+  /** The sheet, up on the table's or the counter's order after its change was refused. */
+  const raised = {
+    table: async () => {
+      const updateOrderLine = vi
+        .fn()
+        .mockRejectedValueOnce(changed)
+        .mockRejectedValue(notPermitted);
+      const api = stubApi({ updateOrderLine, listApprovers: vi.fn().mockResolvedValue([martha]) });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      emit(tableOrder(el), "change-line", {
+        lineNo: 1,
+        lineName: "Paella",
+        patch: { variantId: "v-large" },
+        revision: 0,
+      });
+      await flush(el, 6);
+      return el;
+    },
+    counter: async () => {
+      const updateWorkingOrder = vi
+        .fn()
+        .mockRejectedValueOnce(changed)
+        .mockRejectedValue(notPermitted);
+      const listApprovers = vi.fn().mockResolvedValue([martha]);
+      const el = await editedCounter({ updateWorkingOrder, listApprovers });
+      emit(counter(el), "park-order", { label: undefined });
+      await flush(el, 6);
+      return el;
+    },
+  };
+  const surfaces = ["table", "counter"] as const;
+
+  it.each(surfaces)("inside a wide %s's order column, and follows it", async (surface) => {
+    await pageAt(1280, 800);
+    const el = await raised[surface]();
+    await expectInOrderColumn(el, sheet(el)!);
+
+    await pageAt(1024, 768);
+    await frames(3);
+    await expectInOrderColumn(el, sheet(el)!);
+  });
+
+  it.each(surfaces)("across a phone, upright and sideways, from the %s", async (surface) => {
+    await pageAt(390, 844);
+    const el = await raised[surface]();
+    await expectAcrossScreen(sheet(el)!);
+
+    await pageAt(844, 390);
+    await frames(3);
+    await expectAcrossScreen(sheet(el)!);
+  });
+
+  /** The approver's window, asked for over the question. */
+  async function askedForPin(el: TillApp) {
+    await choose(el, "remove");
+    await slidIn(
+      sheet(el)!
+        .shadowRoot!.querySelector("wt-step-sheet")!
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!,
+    );
+    await userEvent.click(inSheet(el, "[data-changed-approve]")[0]!);
+    await flush(el, 6);
+    return inSheet(el, "till-supervisor-override-dialog")[0] as TillSupervisorOverrideDialog;
+  }
+
+  it.each(surfaces)(
+    "with the approver's PIN inside a wide %s's order column too, and follows it",
+    async (surface) => {
+      await pageAt(1280, 800);
+      const el = await raised[surface]();
+      const pin = await askedForPin(el);
+      expectPinInOrderColumn(el, pin);
+
+      await pageAt(1024, 768);
+      await frames(3);
+      expectPinInOrderColumn(el, pin);
+      await userEvent.click(pin.shadowRoot!.querySelector<HTMLElement>(".supervisor-button")!);
+      await expect.poll(() => pin.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+      expectPinInOrderColumn(el, pin);
+    },
+  );
+
+  it.each(surfaces)(
+    "with the approver's PIN in the middle of a phone, upright and sideways, from the %s",
+    async (surface) => {
+      await pageAt(390, 844);
+      const el = await raised[surface]();
+      const pin = await askedForPin(el);
+      expectPinInMiddle(pin);
+
+      await pageAt(844, 390);
+      await frames(3);
+      expectPinInMiddle(pin);
+    },
+  );
 });

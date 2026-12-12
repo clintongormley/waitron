@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { WtFloorMap } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-floor-map.js";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { setLocale } from "../i18n/t.js";
 import { mapTables } from "../state/floor-map.js";
@@ -29,6 +30,7 @@ async function openKey(el: TillFloorKey): Promise<void> {
   await el.updateComplete;
   await sheet(el).updateComplete;
   await expect.poll(() => sheet(el).open).toBe(true);
+  await slidIn(sheet(el).shadowRoot!.querySelector('[part="sheet"]')!);
 }
 
 const rowsOf = (el: TillFloorKey, group: "colours" | "borders") => [
@@ -165,7 +167,8 @@ describe("till-floor-key", () => {
           expect(borderTopStyle, text(row)).toBe("solid");
           expect([borderTopWidth, borderLeftWidth], text(row)).toEqual(["1px", "0px"]);
           const box = row.getBoundingClientRect();
-          expect([box.left, box.right], text(row)).toEqual([panel.left, panel.right]);
+          // The sheet's own line runs down each side.
+          expect([box.left, box.right], text(row)).toEqual([panel.left + 1, panel.right - 1]);
         }
       }
     },

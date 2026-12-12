@@ -9,8 +9,10 @@ import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
+import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -130,6 +132,14 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
       .approval-sheet {
         --wt-dialog-surface: transparent;
+      }
+
+      .approval-sheet::part(dialog) {
+        box-shadow: none;
+      }
+
+      .approval-sheet::part(dialog)::backdrop {
+        ${sheetBackdropStyles}
       }
 
       .approval-sheet::part(body) {
@@ -262,8 +272,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) step = false;
   /** The host is checking the sent PIN: Authorise shows it, and nothing more is sent meanwhile. */
   @property({ attribute: false }) busy = false;
-  /** Where the order's column starts, when the sheet opens over that column alone. */
+  /** Where the order's column starts, for the rising sheet alone; the ordinary window uses
+   * `inOrderColumn`. */
   @property({ attribute: false }) panelInset = 0;
+  /** Centres the ordinary window in the order column, where the order has one. */
+  @property({ attribute: false }) inOrderColumn = false;
+  readonly #column = new OrderColumnPlace(this);
   /** Why the approval is asked for, above the picker and the PIN pad. */
   @property({ attribute: false }) reason?: string;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
@@ -505,6 +519,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.sheet) return this.#renderSheet(this.sheet);
     return html`<wt-dialog
       ${trackDialog()}
+      .panelInset=${this.inOrderColumn ? this.#column.insets.start : undefined}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       .heading=${this.#text("title")}
