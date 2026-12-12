@@ -83,5 +83,7 @@ export function attendanceDateInWords(locale: string, day: string): string {
 
 export function attendanceHourArticle(text: string, at: string, offset: number): string {
   const singular = storedAttendanceTime(at, offset).slice(11, 13) === "01";
-  return text.replace("{plural}", singular ? "" : "s");
+  return text
+    .replace("{plural}", singular ? "" : "s")
+    .replace("{hourArticle}", singular ? "la" : "les");
 }

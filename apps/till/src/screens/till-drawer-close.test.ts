@@ -91,6 +91,22 @@ async function fill(el: TillDrawerClose, name: string, value: string) {
 }
 const words = (el: TillDrawerClose) => el.shadowRoot?.textContent ?? "";
 
+it.each([
+  ["ca-ES", "Desa el recompte"],
+  ["ca-ES-valencia", "Guarda el recompte"],
+])("shows the drawer close and count action in %s", async (locale, saveCount) => {
+  setLocale(locale);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: api(),
+    printerId: "bar",
+    opensDrawer: false,
+  });
+  await vi.waitFor(() => {
+    expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe("Tanca el calaix");
+    expect(action(el, "count")?.textContent?.trim()).toBe(saveCount);
+  });
+});
+
 it("keeps the count blind until the keypad entry is saved and lets staff count again without opening", async () => {
   setLocale("en-GB");
   const requests = api();

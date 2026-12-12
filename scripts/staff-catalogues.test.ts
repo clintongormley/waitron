@@ -243,6 +243,22 @@ function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings
   );
 }
 
+function tillHoursAndDrawer(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(hours|attendance|clock|drawer_entry|drawer_close|drawer|waiter_float)\.|^floor\.(close_drawer|hours_to_approve)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillHoursAndDrawerCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(attendance|correction|waiter_float)\./.test(code),
+  ),
+);
+
 const tillCorrectionCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(deferred_close|invoice_correction|invoice_delivery|customer_change|give_back|tender_refund)\.|^(bill|payment|tender)\.refund_|^sale\.(correction_|reissue_not_admitted$)|^fiscal\.credit_not_admitted$/.test(
@@ -610,6 +626,19 @@ const topics: {
     english: tillCorrections(tillEnglish),
     base: tillCorrections(tillCatalogues["ca-ES"]),
     overrides: tillCorrections(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till hours, attendance and drawer",
+    english: tillHoursAndDrawer(tillEnglish),
+    base: tillHoursAndDrawer(tillCatalogues["ca-ES"]),
+    overrides: tillHoursAndDrawer(tillCatalogues["ca-ES-valencia"]),
+    slots: /\{(?!hourArticle\})\w+\}/g,
+  },
+  {
+    name: "Catalan and Valencian till hours, attendance and drawer refusals",
+    english: localizedCodeText(tillHoursAndDrawerCodes, "en"),
+    base: localizedCodeText(tillHoursAndDrawerCodes, "ca-ES"),
+    overrides: localizedCodeText(tillHoursAndDrawerCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till payment correction and delivery refusals",
