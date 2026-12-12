@@ -689,10 +689,11 @@ showing errors, maybe a floating red box?". The owner approved the look the same
 refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals that were the red band at the
 top, and Pay's unsent-dishes sentence, show in the floating red box just above its buttons; while the order
 loads, or a dish is weighed in the phone's menu, they keep the band, and one raised while a window is open is
-a band until the window closes. Still to move, in this order
+a band until the window closes. In a window with the shared buttons row, Pay and refunds included, they show in
+the same box above those buttons. Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
-- **Windows, sheets and Pay,** Paid included, and the screens outside the shell (the PIN screen, clocking in). **Show the list**
+- **Paid, the sheets and the windows that draw their own red line,** and the screens outside the shell (the PIN screen, clocking in). **Show the list**
   goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
