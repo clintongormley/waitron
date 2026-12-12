@@ -104,7 +104,7 @@ it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
     expect(app.closed).toBe(0);
     await answer(app, "keep");
     expect(app.closed).toBe(0);
-    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(2);
+    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(2);
     await escape(form);
     await answer(app, "discard");
     await expect.poll(() => app.closed).toBe(1);
@@ -135,7 +135,7 @@ it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
     expect(app.closed).toBe(0);
     await answer(app, "keep");
     expect(app.closed).toBe(0);
-    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(2);
+    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(2);
     await back(app, sheet);
     await answer(app, "discard");
     await expect.poll(() => app.closed).toBe(1);
@@ -166,7 +166,7 @@ it.each(["till-discount-sheet", "till-extra-cancel-sheet"] as const)(
     expect(app.closed).toBe(0);
     await answer(app, "keep");
     expect(app.closed).toBe(0);
-    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(2);
+    expect(form.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(2);
     await swipe(app, sheet);
     await answer(app, "discard");
     await expect.poll(() => app.closed).toBe(1);

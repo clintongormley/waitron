@@ -90,7 +90,7 @@ it("Escape with digits typed asks first, and closes the sheet only on Discard", 
   expect(app.closed).toBe(0);
   await answer(app, "keep");
   expect(app.closed).toBe(0);
-  expect(form.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(2);
+  expect(form.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(2);
   form.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!.focus();
   await userEvent.keyboard("{Escape}");
   await answer(app, "discard");

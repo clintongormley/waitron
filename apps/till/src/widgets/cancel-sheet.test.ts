@@ -869,7 +869,7 @@ describe("the approval step", () => {
       await typeApproverPin(step(el)!, "3");
       await page.viewport(1280, 800);
       await expect.poll(() => sheet(el).hasAttribute("data-sheet-panel")).toBe(true);
-      expect(step(el)!.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(1);
+      expect(step(el)!.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
     } finally {
       dish.remove();
       await page.viewport(1280, 900);

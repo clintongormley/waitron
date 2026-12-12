@@ -129,7 +129,7 @@ export async function expectApprovalStepFollowsTheScreen(host: Element): Promise
   padHost.focus();
   const kept = () => ({
     approver: step.shadowRoot!.querySelector("wt-combobox")!.value,
-    digits: step.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]").length,
+    digits: step.shadowRoot!.querySelectorAll("[data-pin-dot]").length,
     focused: step.shadowRoot!.activeElement === padHost,
   });
   const before = { approver: step.authorizers[0]!.personId, digits: 2, focused: true };

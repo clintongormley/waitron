@@ -672,8 +672,8 @@ describe("drawn as a step inside a sheet", () => {
   const authorise = () => page.getByRole("button", { name: "Authorise" });
   const key = (digit: string) => page.getByRole("button", { name: digit, exact: true });
   const alert = () => page.getByRole("alert");
-  const filledDots = (el: TillSupervisorOverrideDialog) =>
-    root(el).querySelectorAll("[data-pin-dot][data-filled]").length;
+  const dots = (el: TillSupervisorOverrideDialog) =>
+    root(el).querySelectorAll("[data-pin-dot]").length;
   const padWrap = (el: TillSupervisorOverrideDialog) =>
     root(el).querySelector<HTMLElement>(".pad-wrap")!;
   const padHasFocus = (el: TillSupervisorOverrideDialog) => root(el).activeElement === pad(el);
@@ -739,6 +739,36 @@ describe("drawn as a step inside a sheet", () => {
     expect(padWrap(el).inert).toBe(false);
   });
 
+  it("draws one dot for each digit typed and none before the first, without moving the pad", async () => {
+    const { el } = await stepFor();
+    await choose("Responsable");
+    const press = (name: string) =>
+      userEvent.click(pad(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-key="${name}"]`)!);
+    const padTop = () => padWrap(el).getBoundingClientRect().top;
+    expect(dots(el)).toBe(0);
+    const top = padTop();
+
+    await press("1");
+    expect(dots(el)).toBe(1);
+    expect(padTop()).toBe(top);
+    const dot = getComputedStyle(root(el).querySelector("[data-pin-dot]")!);
+    expect(dot.backgroundColor).toBe(getComputedStyle(el).color);
+
+    for (const digit of "2345") await press(digit);
+    expect(dots(el)).toBe(5);
+    await press("backspace");
+    expect(dots(el)).toBe(4);
+    await press("clear");
+    expect(dots(el)).toBe(0);
+    expect(padTop()).toBe(top);
+
+    await sent(el, "12");
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await el.updateComplete;
+    expect(dots(el)).toBe(0);
+    expect(padTop()).toBe(top);
+  });
+
   it("says only Wrong PIN. after a wrong PIN, and empties the dots", async () => {
     const { el } = await stepFor();
     await choose("Responsable");
@@ -747,7 +777,7 @@ describe("drawn as a step inside a sheet", () => {
     await el.updateComplete;
     await expect.element(alert()).toHaveTextContent("Wrong PIN.");
     expect(t("override.pin_invalid")).toBe("Wrong PIN.");
-    expect(filledDots(el)).toBe(0);
+    expect(dots(el)).toBe(0);
 
     el.error = { code: "pin.throttled", personId: "sup-1" };
     await el.updateComplete;

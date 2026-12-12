@@ -809,8 +809,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
         .element(page.getByText(t("override.pin_invalid"), { exact: true }))
         .toBeVisible();
       await typeApproverPin(approvalIn(el)!, "4");
-      const dots = () =>
-        approvalIn(el)!.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]").length;
+      const dots = () => approvalIn(el)!.shadowRoot!.querySelectorAll("[data-pin-dot]").length;
 
       await pressBack(el);
       await expect.poll(() => unsavedQuestion(el).open).toBe(true);

@@ -172,18 +172,15 @@ export class TillSupervisorOverrideDialog extends LitElement {
         flex-wrap: wrap;
         justify-content: center;
         gap: var(--wt-font-size-md);
+        min-block-size: calc(var(--wt-font-size-md) + 2 * var(--wt-space-3));
         padding-block: var(--wt-space-3);
       }
 
       .pin-dots span {
         inline-size: var(--wt-font-size-md);
         block-size: var(--wt-font-size-md);
-        border: calc(2 * var(--wt-field-line-width)) solid var(--wt-color-text-muted);
+        border: calc(2 * var(--wt-field-line-width)) solid var(--wt-color-text);
         border-radius: var(--wt-radius-full);
-      }
-
-      .pin-dots [data-filled] {
-        border-color: var(--wt-color-text);
         background: var(--wt-color-text);
       }
 
@@ -626,10 +623,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
         }}
       ></wt-combobox>
       <div class="pin-dots" aria-hidden="true">
-        ${Array.from(
-          { length: Math.max(4, this.pin.length) },
-          (_, index) => html`<span data-pin-dot ?data-filled=${index < this.pin.length}></span>`,
-        )}
+        ${Array.from(this.pin, () => html`<span data-pin-dot></span>`)}
       </div>
       ${this.#renderPad(locked)}`;
   }

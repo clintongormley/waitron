@@ -1675,7 +1675,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
       const dots = step.shadowRoot!.querySelector(".pin-dots")!.getBoundingClientRect();
       const { actions, keys } = stepBoxes(el);
       const at = JSON.stringify({ view, dots, actions, keys, scrollTop: rows.scrollTop });
-      expect(step.shadowRoot!.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(0);
+      expect(step.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
       expect(rows.scrollTop, at).toBeGreaterThan(0);
       expect(dots.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
       expect(dots.bottom, at).toBeLessThanOrEqual(actions.top + 0.5);

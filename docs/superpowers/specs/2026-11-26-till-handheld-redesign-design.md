@@ -756,7 +756,8 @@ figures ("up to €80.52"); chosen, a 2px primary border on a lifted background.
 dropdown under a muted label; the amount is a 44px field at the right end of a "Refund" row, bold 18px,
 the figure right-aligned (2026-12-06: a field with its label inside, over the keypad, A1807-2c). The sentence of what will happen sits in a lifted panel, 10px corners, 14px.
 "Supervisor approval required": §7.11's sheet; bold 18px title, a muted line, a "Who approves"
-dropdown, four PIN dots (14px circles, filled in the text colour as digits arrive), and the keypad of
+dropdown, PIN dots (14px circles in the text colour; four, filled as digits arrive, until 2026-12-11:
+nothing before the first digit, then one dot for each digit typed), and the keypad of
 §7.5. Refunded: a 64px circle in `--wt-color-success` with the check icon in the surface colour, the
 outcome as a 30px bold sentence, the corrective receipt in muted 14px; the foot "Back to the receipt"
 (filled) over "Find a bill" (plain).

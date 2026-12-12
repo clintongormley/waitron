@@ -2388,13 +2388,12 @@ describe("sending", () => {
     await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
     await userEvent.click(page.getByRole("option", { name: "Boss" }));
     const panel = approval(el)!.shadowRoot!.querySelector("wt-full-screen-panel[rising]")!;
-    expect(panel.querySelectorAll("[data-pin-dot]")).toHaveLength(4);
-    expect(panel.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(0);
+    expect(panel.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
 
     for (const digit of ["0", "1", "2", "3", "4", "5"]) {
       await userEvent.click(page.getByRole("button", { name: digit, exact: true }));
     }
-    expect(panel.querySelectorAll("[data-pin-dot][data-filled]")).toHaveLength(6);
+    expect(panel.querySelectorAll("[data-pin-dot]")).toHaveLength(6);
     await userEvent.click(page.getByRole("button", { name: "Authorise", exact: true }));
     await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded in cash."));
     expect(originalBackdrop()).toBe("rgba(0, 0, 0, 0.4)");
