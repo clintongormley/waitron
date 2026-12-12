@@ -18,6 +18,8 @@ their full text.
   order entry through Hours and drawer. Before offering Galician, match the till’s pairing
   instructions to the Dashboard’s device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
   With Galician selected, check that both dates fit in the till’s clock dialog at phone width.
+  Check the [four guest and staff allergen name pairs](../superpowers/specs/2026-11-30-c125-regional-languages.md#galician-staff-allergen-wording-checked-on-12-december-2026)
+  so staff can match the words a guest reads.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add
   these interface languages, give Valencian its own translated display name and check the picker.
