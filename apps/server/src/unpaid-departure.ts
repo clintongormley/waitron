@@ -260,7 +260,7 @@ export async function leaveUnpaid(
 
 /** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or
  * with `everyDish` all of them, correcting the hold paper of the held ones. */
-async function stopDepartureKitchen(
+export async function stopDepartureKitchen(
   tx: Transaction,
   cfg: DeviceRequestConfig,
   billIds: string[],

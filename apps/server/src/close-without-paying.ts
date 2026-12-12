@@ -1,9 +1,11 @@
 import { eq, inArray } from "drizzle-orm";
 import {
+  BILL_CANCELLED_REASON,
   LEFT_WITHOUT_PAYING_REASON,
   lineGross,
   policySnapshotOf,
   recordAdjustment,
+  type AdjustmentReason,
 } from "@waitron/adjustments";
 import {
   previewCorrectionAmounts,
@@ -37,7 +39,12 @@ import { reasonNameIn, voidTargetOf } from "./adjustments-apply.js";
 import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
-import { readHeld, stillOwedOf, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import {
+  readHeld,
+  refuseBillHoldingMoney,
+  stillOwedOf,
+  stillOwedOnIssuedBill,
+} from "./bill-payment-rows.js";
 import { latestHeldAcceptance } from "./bill-payment-settlement.js";
 import { cancelPermission } from "./cancel-credit.js";
 import {
@@ -48,6 +55,7 @@ import {
   type BillFiling,
 } from "./cancellation-refund-value.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
+import { cancelBill } from "./close-without-paying-cancel.js";
 import { readShownCorrectiveDelivery, type CorrectiveDelivery } from "./corrective-delivery.js";
 import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
@@ -248,6 +256,8 @@ export type PreparedClose = {
   /** The party's bills. */
   bills: FamilyBill[];
   reading: TrustedReading;
+  /** Every right closing needs; a cancel needs exactly one. */
+  rights: CloseRight[];
 } & (CloseOnReceipt | CloseWithNoReceipt);
 
 interface CloseOnReceipt {
@@ -359,6 +369,7 @@ export async function prepareCloseWithoutPaying(
     bill,
     bills,
     reading,
+    rights,
     ...close,
   };
 }
@@ -641,7 +652,7 @@ function servedGroup(
 
 export interface CloseWithoutPayingRequest {
   submissionId: string;
-  ending: "unpaid";
+  ending: CloseWithoutPayingView["ending"];
   /** {@link CloseWithoutPayingView.shown} as the till read it. */
   shown: string;
   expectedPartyRevision: number;
@@ -651,13 +662,14 @@ export interface CloseWithoutPayingRequest {
   override?: Override;
 }
 
-type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">;
+export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">;
 
 /**
  * Closes the bill `billId` without payment, at most once per submission id: takes the dishes not
  * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}). A bill
  * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
- * bill with none files one receipt, for the dishes left.
+ * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
+ * cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own.
  */
 export async function closeWithoutPaying(
@@ -681,7 +693,8 @@ export async function closeWithoutPaying(
       await requireEconomicWrite(tx, cfg, deps.admission);
       const approved = (permission: CloseRight) =>
         approverOf(tx, { sessionId, permission, override }, attempts);
-      let approvedBy = await approved("sale.void");
+      const cancels = ending === "cancel";
+      let approvedBy = cancels ? null : await approved("sale.void");
       const prepared = await prepareCloseWithoutPaying(
         tx,
         deps,
@@ -696,20 +709,31 @@ export async function closeWithoutPaying(
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
       if (revision !== req.expectedPartyRevision)
         throw new AppError("party.out_of_date", { partyId, revision });
+      if (cancels) {
+        await refuseBillHoldingMoney(tx, [billId]);
+        approvedBy = await approved(prepared.rights[0]!);
+      }
       await bumpPartyRevision(tx, partyId);
+      const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
       if (prepared.saleId !== null && prepared.corrective !== null) {
         const { saleId, corrective } = prepared;
         approvedBy = (await approved("sale.rectify")) ?? approvedBy;
-        const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
         await fileDishesOff(tx, at, cfg, saleId, corrective, { sessionId, override }, operatorId);
       }
       const [actor] = await tx
         .select({ locale: persons.locale })
         .from(persons)
         .where(eq(persons.id, operatorId));
-      const reason = reasonNameIn(LEFT_WITHOUT_PAYING_REASON, actor!.locale, fallbackLocale);
+      const fixed = cancels ? BILL_CANCELLED_REASON : LEFT_WITHOUT_PAYING_REASON;
+      const reason = reasonNameIn(fixed, actor!.locale, fallbackLocale);
       const dishes = prepared.saleId === null ? prepared.dishes : prepared.cancelled;
-      await recordCancellations(tx, billId, dishes, { reason, operatorId, approvedBy });
+      await recordCancellations(tx, billId, dishes, fixed, { reason, operatorId, approvedBy });
+      if (cancels) {
+        await discardBillDraft(tx, billId, operatorId, deps.attendance);
+        const authz = { sessionId, override };
+        await cancelBill(tx, at, cfg, prepared, authz, operatorId, reason);
+        return { state: "open", departures: [] };
+      }
       const { saleId, amountDue: due } =
         prepared.saleId === null
           ? await issueOwing(
@@ -788,11 +812,12 @@ function withRowsAndWork(
   }));
 }
 
-/** One Cancellations row per dish coming off. */
+/** One Cancellations row per dish coming off, for the reason `fixed`, named `by.reason`. */
 async function recordCancellations(
   tx: Transaction,
   billId: string,
   dishes: readonly CancelledDish[],
+  fixed: AdjustmentReason,
   by: { reason: string; operatorId: string; approvedBy: string | null },
 ): Promise<void> {
   for (const { lineId, dishName, quantity, amount, chargeKept, ...dish } of dishes) {
@@ -814,9 +839,9 @@ async function recordCancellations(
       },
       quantity,
       reason: {
-        id: LEFT_WITHOUT_PAYING_REASON.id,
+        id: fixed.id,
         name: by.reason,
-        policy: policySnapshotOf(LEFT_WITHOUT_PAYING_REASON, { maxBillComp: null }),
+        policy: policySnapshotOf(fixed, { maxBillComp: null }),
       },
       action: "cancel",
       percentBp: null,

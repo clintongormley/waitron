@@ -28,7 +28,7 @@ import { withTransactionUndone } from "./undone-write.js";
 import { checkZones } from "./zone-access.js";
 
 function parseClose(body: Record<string, unknown>): CloseWithoutPayingRequest {
-  if (body.ending !== "unpaid") throw invalid("ending");
+  if (body.ending !== "unpaid" && body.ending !== "cancel") throw invalid("ending");
   if (typeof body.shown !== "string") throw invalid("shown");
   return {
     submissionId: submissionIdOf(body),

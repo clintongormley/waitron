@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
-import { kitchenStations, taxpayer, workingOrders, type Database } from "@waitron/db";
+import { and, eq, ne, sql } from "drizzle-orm";
+import { kitchenStations, orderDrafts, taxpayer, workingOrders, type Database } from "@waitron/db";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { createPrinter } from "@waitron/printing";
 import { saleId as brandSaleId, thousandthsToDecimal, type SaleId } from "@waitron/shared";
 import { attachPrinterToStation } from "../station-printers.js";
 import { markServed } from "../working-order-serving.js";
 import { takeBillPayment } from "./bill-payment-fixture.js";
+import { saveDraftForTest } from "./draft-command-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./party-venue.js";
 import { saveSetMenuDraft } from "./set-menu-bill-fixture.js";
 import {
@@ -62,8 +63,56 @@ export function closeBillHelpers(at: () => CloseVenue) {
   const rowNamed = async (bill: CloseBill, name: string, nth = 0) =>
     (await specRows(at().spec, bill.tabId)).filter((row) => row.name === name)[nth]!;
 
+  /** Every row of every table, by table. */
+  function everyRow() {
+    const { db } = at().spec.venue;
+    const tables = db.all<{ name: string }>(
+      sql`select name from sqlite_master where type = 'table' and name not like 'sqlite_%'`,
+    );
+    return Object.fromEntries(
+      tables.map(({ name }) => [name, db.all(sql`select * from ${sql.identifier(name)}`)]),
+    );
+  }
+
   return {
     rowNamed,
+    everyRow,
+
+    /** Every row but the sign-in's own and the device's last-seen time, which each request may
+     * stamp. */
+    bookRows() {
+      const rows = everyRow();
+      const devices = rows.devices!.map((device) => ({
+        ...(device as object),
+        last_seen_at: null,
+      }));
+      return { ...rows, till_sessions: [], devices };
+    },
+
+    /** A dish `personId` has added to the bill and not sent. */
+    leaveUnsent(bill: CloseBill, name: string, personId: string) {
+      const { spec, offers } = at();
+      const line = {
+        menuItemId: offers[name] ?? spec.venue.item(name),
+        menuVersionId: spec.daily.versionId,
+        quantity: "1",
+      };
+      return inTx(spec.venue, (tx) =>
+        saveDraftForTest(tx, bill.partyId, personId, {
+          billId: bill.tabId,
+          draftId: null,
+          revision: 0,
+          lines: [line],
+        }),
+      );
+    },
+
+    /** The states of the bill's drafts, those sent aside. */
+    async draftStates(bill: CloseBill) {
+      const unsent = and(eq(orderDrafts.billId, bill.tabId), ne(orderDrafts.state, "submitted"));
+      const rows = await at().spec.venue.db.select().from(orderDrafts).where(unsent);
+      return rows.map(({ state }) => state);
+    },
 
     async seated(dining: "eat_in" | "takeaway" = "eat_in"): Promise<CloseBill> {
       const { venue } = at().spec;

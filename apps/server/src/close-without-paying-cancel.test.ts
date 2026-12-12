@@ -1,26 +1,57 @@
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it } from "vitest";
-import { departments, sales } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
+import {
+  adjustments,
+  departments,
+  orderAmendments,
+  printJobs,
+  saleSettlements,
+  sales,
+} from "@waitron/db";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedRecipientsOf,
+  filedRecordsOf,
+  invoiceRecords,
+  recordInvoiceNumber,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { reopenBill } from "./bill-reopen.js";
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import {
+  attachKitchenPrinter,
   closeBillHelpers,
   setupCloseVenue,
   type CloseBill,
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
+import { correctCustomer } from "./testing/customer-fix.js";
+import { printedLines } from "./testing/decode-ticket.js";
+import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { billRow, inTx, revisionOf, statusOf, type PartyVenue } from "./testing/party-venue.js";
+import {
+  billRow,
+  billsOfParty,
+  inTx,
+  partyRow,
+  paymentsOf,
+  revisionOf,
+  statusOf,
+  type PartyVenue,
+} from "./testing/party-venue.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { personHolding } from "./testing/session-holding.js";
-import { specDeps } from "./testing/set-menu-spec-fixture.js";
+import { specDeps, specRows } from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
+import { setStationPrinting } from "./testing/station-printing.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
@@ -30,6 +61,9 @@ let app: Hono;
 let deviceCookie: string;
 /** Holds neither right a close can need. */
 let cookie: string;
+/** Holds both. */
+let holder: string;
+let kitchenPrinter: string;
 
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -42,6 +76,7 @@ useVenueDb({
 });
 
 beforeAll(async () => {
+  kitchenPrinter = await attachKitchenPrinter(venue);
   app = new Hono();
   mountTillApi(
     app,
@@ -57,17 +92,23 @@ beforeAll(async () => {
   );
   deviceCookie = await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId);
   cookie = await signedInHolding();
+  holder = await signedInHolding("sale.void", "sale.rectify");
 });
 
-async function signedInHolding(...permissions: string[]): Promise<string> {
-  const personId = await personHolding(venue.db, permissions, { pinHash: fixturePinHash("5555") });
+const holding = (...permissions: string[]) =>
+  personHolding(venue.db, permissions, { pinHash: fixturePinHash("5555") });
+
+const signedInHolding = async (...permissions: string[]) => signedIn(await holding(...permissions));
+
+async function signedIn(personId: string): Promise<string> {
   const { token } = await inTx(venue, (tx) =>
     loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId, pin: "5555" }),
   );
   return `${SESSION_COOKIE}=${token}; ${deviceCookie}`;
 }
 
-const { payCash, print, seated, sendDishes, serve } = closeBillHelpers(() => at);
+const { bookRows, draftStates, leaveUnsent, payCash, print, seated, sendDishes, serve } =
+  closeBillHelpers(() => at);
 
 const pathOf = (bill: CloseBill) => `/api/bills/${bill.tabId}/close-without-paying`;
 
@@ -193,16 +234,363 @@ describe("a bill reopened and not closed again", () => {
     expect(await sendAsTill({ app, cookie }, "GET", pathOf(bill))).toEqual(refusal);
     const request = {
       submissionId: crypto.randomUUID(),
-      ending: "unpaid",
+      ending,
       shown: window.shown,
       expectedPartyRevision: await revisionOf(venue, bill.partyId),
       expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
     };
-    const holder = await signedInHolding("sale.void", "sale.rectify");
     expect(await sendAsTill({ app, cookie: holder }, "POST", pathOf(bill), request)).toEqual(
       refusal,
     );
     expect(await filed()).toEqual(before);
     expect(await statusOf(venue, bill.tabId)).toBe("open");
+  });
+});
+
+describe("cancelling it", () => {
+  type Send = { as?: string; override?: object; [field: string]: unknown };
+
+  /** The request a till sends after reading the window. */
+  async function requestFor(bill: CloseBill, { as = holder, ...more }: Send = {}) {
+    return {
+      submissionId: crypto.randomUUID(),
+      ending: "cancel",
+      shown: (await read(bill, as)).shown,
+      expectedPartyRevision: await revisionOf(venue, bill.partyId),
+      expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
+      ...more,
+    };
+  }
+
+  const post = (bill: CloseBill, body: object, as = holder) =>
+    sendAsTill({ app, cookie: as }, "POST", pathOf(bill), body);
+
+  const inOrder = <Row>(rows: Promise<Row[]>, from: number) => rows.then((all) => all.slice(from));
+  const records = (from = 0) =>
+    inOrder(
+      venue.db
+        .select()
+        .from(invoiceRecords)
+        .orderBy(sql`${invoiceRecords}.rowid`),
+      from,
+    );
+  const jobs = (from = 0) =>
+    inOrder(
+      venue.db
+        .select()
+        .from(printJobs)
+        .orderBy(sql`${printJobs}.rowid`),
+      from,
+    );
+
+  const cancellationsOf = (bill: CloseBill) =>
+    venue.db
+      .select({
+        name: adjustments.lineName,
+        reduction: adjustments.reduction,
+        after: adjustments.afterAmount,
+        reasonId: adjustments.reasonId,
+        reason: adjustments.reasonName,
+        action: adjustments.action,
+        approvedBy: adjustments.approvedBy,
+      })
+      .from(adjustments)
+      .where(eq(adjustments.workingOrderId, bill.tabId))
+      .orderBy(sql`${adjustments}.rowid`);
+
+  const REASON = BILL_CANCELLED_REASON.names.es!;
+  const cancellation = (name: string, reduction: number, approvedBy: string | null = null) => ({
+    name,
+    reduction,
+    after: 0,
+    reasonId: BILL_CANCELLED_REASON.id,
+    reason: REASON,
+    action: "cancel",
+    approvedBy,
+  });
+
+  /** Cancels the bill, checking that it ends with every dish on the Cancellations report and its
+   * table left with one new empty bill; answers the records filed and what printed. */
+  async function cancelled(bill: CloseBill, options: Send = {}) {
+    const request = await requestFor(bill, options);
+    const before = { records: (await records()).length, jobs: (await jobs()).length };
+    const answer = await post(bill, request, options.as);
+    expect(answer).toEqual({ status: 200, body: { state: "open", departures: [] } });
+
+    expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+    const others = (await billsOfParty(venue, bill.partyId)).filter((id) => id !== bill.tabId);
+    expect(others).toHaveLength(1);
+    expect(await statusOf(venue, others[0]!)).toBe("open");
+    expect(await specRows(at.spec, others[0]!)).toEqual([]);
+    expect((await partyRow(venue, bill.partyId)).state).toBe("open");
+    const amendments = await venue.db
+      .select()
+      .from(orderAmendments)
+      .where(eq(orderAmendments.workingOrderId, bill.tabId))
+      .orderBy(orderAmendments.sequenceNo);
+    expect(amendments.at(-1)).toMatchObject({ kind: "order_cancelled", reason: REASON });
+
+    const printed = await jobs(before.jobs);
+    return {
+      request,
+      answer,
+      filed: await records(before.records),
+      slips: printed
+        .filter((job) => job.printerId === kitchenPrinter)
+        .map((job) => printedLines(job.payload).join("\n")),
+      receipts: printed.filter((job) => job.printerId !== kitchenPrinter),
+    };
+  }
+
+  async function refuses(bill: CloseBill, body: object, refusal: object, as = holder) {
+    const before = bookRows();
+    const answer = await post(bill, body, as);
+    expect(bookRows()).toEqual(before);
+    expect({ status: answer.status, ...(answer.body.error as object) }).toMatchObject(refusal);
+  }
+
+  const conflict = (bill: CloseBill, code: string) => ({
+    status: 409,
+    code,
+    params: { workingOrderId: bill.tabId },
+  });
+  const moneyHeld = (bill: CloseBill) => conflict(bill, "bill.payments_received");
+  const lacking = (permission: string) => ({
+    status: 403,
+    code: "authorization.not_permitted",
+    params: { permission },
+  });
+
+  const numberOf = (saleId: string) =>
+    venue.db
+      .select()
+      .from(invoiceRecords)
+      .where(eq(invoiceRecords.saleId, saleId))
+      .then((rows) => recordInvoiceNumber(rows[0]!));
+
+  /** Takes 5.00, with the tip by hand-keyed card, answering how to give the 5.00 back. */
+  async function payFive(bill: CloseBill, tip = "0.00") {
+    if (tip === "0.00") await payCash(bill, "5.00");
+    else
+      await takeBillPayment(
+        specDeps(at.spec),
+        venue.cfg,
+        bill.tabId,
+        {
+          submissionId: crypto.randomUUID(),
+          kind: "contribution",
+          amount: "5.00",
+          method: "card",
+          entry: "manual",
+          addedTip: tip,
+          applied: "5.00",
+          tip,
+        },
+        venue.operator,
+      );
+    const [payment] = await paymentsOf(venue, bill.tabId);
+    return async () => {
+      const { status, body } = await sendAsTill(
+        { app, cookie: await signedInHolding("payment.take", "sale.refund") },
+        "POST",
+        `/api/working-orders/${bill.tabId}/payments/${payment!.id}/refunds`,
+        {
+          submissionId: crypto.randomUUID(),
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Extra",
+          ...(tip === "0.00" ? {} : { manualConfirmed: true }),
+        },
+      );
+      expect(status, JSON.stringify(body)).toBe(200);
+    };
+  }
+
+  it("no receipt: files nothing, sends the slips, discards the saved dish, leaves a new empty bill", async () => {
+    const bill = await nothingServed();
+    const person = await holding("sale.void");
+    await leaveUnsent(bill, "Hake", person);
+    const { filed, slips, receipts } = await cancelled(bill, { as: await signedIn(person) });
+    expect(filed).toEqual([]);
+    expect(receipts).toEqual([]);
+    const paper = slips.join("\n");
+    expect(paper).toContain(kitchenTicketWords("es").void);
+    expect(paper).toContain("BURG");
+    expect(await draftStates(bill)).toEqual(["discarded"]);
+    expect(await cancellationsOf(bill)).toEqual([
+      cancellation("Soup", 600),
+      cancellation("Burger", 1200),
+    ]);
+  });
+
+  it("a receipt never paid: an annulment of it, filed once however often it is sent", async () => {
+    const bill = await nothingServed();
+    const saleId = await print(bill);
+    const { request, answer, filed, slips } = await cancelled(bill);
+    expect(filed.map((row) => [row.saleId, recordInvoiceNumber(row)])).toEqual([
+      [saleId, await numberOf(saleId)],
+    ]);
+    expect((await filedRecordsOf(venue.db, saleId)).map(({ kind }) => kind)).toEqual([
+      "invoice",
+      "cancellation",
+    ]);
+    expect(slips.join("\n")).toContain("BURG");
+    const before = bookRows();
+    expect(await post(bill, request)).toEqual(answer);
+    expect(bookRows()).toEqual(before);
+  });
+
+  /** Cancels a bill whose receipt is `saleId`, checking it files one corrective of `names` by
+   * differences for minus its whole 18.00, and settles the receipt. */
+  async function credited(bill: CloseBill, saleId: string, kind: string, names = saleId) {
+    const { filed, receipts } = await cancelled(bill);
+    expect(filed).toHaveLength(1);
+    const corrective = filed[0]!.saleId!;
+    expect(filedInvoiceOf(venue.db, corrective)).toMatchObject({
+      kind,
+      correctionKind: "I",
+      total: "-18.00",
+      vatTotal: "-1.64",
+      corrects: [{ number: await numberOf(names) }],
+    });
+    expect(
+      await venue.db.select().from(saleSettlements).where(eq(saleSettlements.saleId, saleId)),
+    ).toHaveLength(1);
+    expect(await cancellationsOf(bill)).toEqual([
+      cancellation("Soup", 600),
+      cancellation("Burger", 1200),
+    ]);
+    return { corrective, receipts };
+  }
+
+  it("a full invoice: one R1 to the same customer, printed as the invoice was", async () => {
+    const bill = await nothingServed();
+    await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
+    const saleId = await print(bill);
+    const { corrective, receipts } = await credited(bill, saleId, "R1");
+    expect(receipts).toMatchObject([{ saleId: corrective }]);
+    expect(filedRecipientsOf(venue.db, corrective)).toEqual([
+      { name: BAR_SOL.legalName, taxId: BAR_SOL.taxId },
+    ]);
+  });
+
+  it("a full invoice whose customer was corrected: a second corrective, not an annulment", async () => {
+    const bill = await nothingServed();
+    await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
+    const saleId = await print(bill);
+    const adminId = await personHolding(venue.db, ["sale.rectify"], {
+      pinHash: fixturePinHash("1234"),
+    });
+    const { deviceId } = venue.cfg.origin;
+    const fixed = await correctCustomer(
+      { ...venue, deviceId, adminId },
+      saleId,
+      BAR_SOL,
+      "6 Sea Road, 28013 Madrid, Madrid",
+    );
+    const { corrective } = await credited(bill, saleId, "R1", fixed);
+    expect(filedRecipientsOf(venue.db, corrective)).toEqual([
+      { name: BAR_SOL.legalName, taxId: BAR_SOL.taxId },
+    ]);
+  });
+
+  it("money all given back before the print: an R5, not an annulment", async () => {
+    const bill = await nothingServed();
+    const giveBack = await payFive(bill);
+    await giveBack();
+    await credited(bill, await print(bill), "R5");
+  });
+
+  it("no receipt and 5.00 paid: refused, and cancels once it is given back", async () => {
+    const bill = await nothingServed();
+    const giveBack = await payFive(bill);
+    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    await giveBack();
+    expect((await cancelled(bill)).filed).toEqual([]);
+  });
+
+  it("a payment given back without its tip: refused, as the tip is still held", async () => {
+    await setTipsForTest(venue.db, true);
+    onTestFinished(() => setTipsForTest(venue.db, false));
+    const bill = await nothingServed();
+    const giveBack = await payFive(bill, "1.00");
+    await giveBack();
+    expect(await read(bill)).toMatchObject({ paid: "0.00", refusal: null });
+    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+  });
+
+  it("a receipt and 5.00 held: refused, filing nothing", async () => {
+    const bill = await nothingServed();
+    await payCash(bill, "5.00");
+    await print(bill);
+    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+  });
+
+  it("a payment on account: refused, receipt or not", async () => {
+    const bill = await nothingServed();
+    await payCash(bill, "5.00", true);
+    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    await print(bill);
+    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+  });
+
+  it.each([
+    ["sale.void", "with no receipt", async () => {}],
+    ["sale.void", "to annul", async (bill: CloseBill) => void (await print(bill))],
+    [
+      "sale.rectify",
+      "to credit",
+      async (bill: CloseBill) => {
+        await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
+        await print(bill);
+      },
+    ],
+  ])("asks for %s alone %s, its approver on every row", async (right, _, arrange) => {
+    const bill = await nothingServed();
+    await arrange(bill);
+    const approver = async (permission: string) => ({
+      personId: await holding(permission),
+      pin: "5555",
+    });
+    const other = await approver(right === "sale.void" ? "sale.rectify" : "sale.void");
+    const request = await requestFor(bill, { as: cookie });
+    await refuses(bill, request, lacking(right), cookie);
+    await refuses(bill, { ...request, override: other }, lacking(right), cookie);
+    // The bill is checked before the right is asked for.
+    await refuses(bill, { ...request, shown: "stale" }, conflict(bill, "bill.changed"), cookie);
+
+    const override = await approver(right);
+    await cancelled(bill, { as: cookie, override });
+    expect(await cancellationsOf(bill)).toEqual([
+      cancellation("Soup", 600, override.personId),
+      cancellation("Burger", 1200, override.personId),
+    ]);
+  });
+
+  it("a held dish on printed paper gets its correction, receipt or not", async () => {
+    await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
+    onTestFinished(() => inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: false })));
+    for (const printed of [false, true]) {
+      const bill = await seated();
+      await sendDishes(bill, [{ name: "Burger" }], "hold");
+      if (printed) await print(bill);
+      const { slips } = await cancelled(bill);
+      expect(slips).toHaveLength(1);
+      expect(slips[0]).toContain(kitchenTicketWords("es").holdCancelled);
+      expect(slips[0]).toContain("BURG");
+    }
+  });
+
+  it("refuses when a dish was served or the party changed since it was read", async () => {
+    const bill = await nothingServed();
+    await print(bill);
+    const stale = await requestFor(bill, { expectedPartyRevision: 0 });
+    await refuses(bill, stale, { status: 409, code: "party.out_of_date" });
+    const request = await requestFor(bill);
+    await serve(bill, "Soup");
+    const changed = conflict(bill, "bill.changed");
+    await refuses(bill, request, changed);
+    // The window now shows the unpaid ending.
+    await refuses(bill, await requestFor(bill), changed);
   });
 });
