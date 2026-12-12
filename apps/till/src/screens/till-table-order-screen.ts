@@ -1337,10 +1337,9 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  readonly #names = this.#makeNaming();
+  readonly #names = TillTableOrderScreen.naming(this);
 
-  #makeNaming(): TableOrderNaming {
-    const screen = this;
+  private static naming(screen: TillTableOrderScreen): TableOrderNaming {
     return new TableOrderNaming(screen, {
       get naming() {
         return screen.naming;
@@ -1366,10 +1365,9 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  readonly #pay = this.#makePaySummary();
+  readonly #pay = TillTableOrderScreen.paySummary(this);
 
-  #makePaySummary(): TableOrderPaySummary {
-    const screen = this;
+  private static paySummary(screen: TillTableOrderScreen): TableOrderPaySummary {
     return new TableOrderPaySummary(screen, {
       get draftStore() {
         return screen.#draftStore;
