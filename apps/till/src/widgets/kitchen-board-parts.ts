@@ -98,7 +98,7 @@ export const kitchenBoardStyles = css`
   }
 
   .item + .item,
-  .lines > li:not(.after-period) + li:not(.after-period) {
+  .lines > li:not(.after-period) + li {
     border-top: 1px solid var(--wt-color-border);
   }
 

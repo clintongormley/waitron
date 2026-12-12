@@ -565,7 +565,9 @@ export class TillStationQueue extends LitElement {
         first.afterPeriod !== undefined &&
         (previous?.afterPeriod === undefined ||
           previous.afterPeriodUnasked !== first.afterPeriodUnasked)
-          ? html`<li class="after-period" data-after-period>${afterPeriodWords(first)}</li>`
+          ? html`<li class="after-period">
+              <span data-after-period>${afterPeriodWords(first)}</span>
+            </li>`
           : nothing;
       return html`${mark}
         <li>${row(members)}</li>`;

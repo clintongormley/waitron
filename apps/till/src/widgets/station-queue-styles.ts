@@ -84,7 +84,7 @@ export const stationQueueStyles = css`
     flex-direction: column;
     align-items: flex-start;
     gap: var(--wt-space-1);
-    margin-bottom: var(--wt-space-1);
+    margin-bottom: var(--wt-space-2);
   }
 
   .movable > wt-button {
@@ -161,6 +161,7 @@ export const stationQueueStyles = css`
   .goes-with {
     margin: 0;
     padding-inline: var(--card-inset);
+    padding-block-end: var(--wt-space-2);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
@@ -172,7 +173,7 @@ export const stationQueueStyles = css`
 
   /* Warning chips — the printing-problem tell and the late-send mark — words first so neither rests on colour. */
   .print-problem,
-  .after-period {
+  [data-after-period] {
     padding: var(--wt-space-1) var(--wt-space-2);
     border-radius: var(--wt-radius-sm);
     background: var(--wt-color-warning);
@@ -187,7 +188,11 @@ export const stationQueueStyles = css`
   }
 
   .after-period {
-    margin-inline: var(--card-inset);
+    padding: var(--wt-space-2) var(--card-inset) 0;
+  }
+
+  [data-after-period] {
+    display: block;
   }
 
   .whole-ticket {

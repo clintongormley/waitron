@@ -2647,6 +2647,7 @@ describe("till-station-queue — where Move sits", () => {
     const move = box(el, '[data-move-station="ti-a"]');
     const next = box(el, '[data-item="ti-b"]');
     expect(move.top - own.bottom).toBeLessThan(next.top - move.bottom);
+    expect(next.top - move.bottom).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -2762,6 +2763,20 @@ describe("till-station-queue — a dish sent after its period", () => {
     expect(rows(el)).toEqual([
       ["After last orders — agreed", "tortilla", "bread", "After last orders — agreed", "entrecot"],
     ]);
+  });
+
+  it("leaves space before a late-send mark and keeps the divider with the marked dish", async () => {
+    const el = await mount([
+      line("tortilla", starters, "Lunch"),
+      line("bread", starters),
+      line("entrecot", starters, "Lunch"),
+    ]);
+    const [first, second] = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-after-period]");
+    const firstRow = first!.closest("li")!;
+    const secondRow = second!.closest("li")!;
+    expect(first!.getBoundingClientRect().top - firstRow.getBoundingClientRect().top).toBe(8);
+    expect(getComputedStyle(secondRow).borderTopWidth).toBe("1px");
+    expect(getComputedStyle(secondRow.nextElementSibling!).borderTopWidth).toBe("0px");
   });
 
   it("marks under each course head, never one row across two heads", async () => {
@@ -5718,6 +5733,7 @@ describe("A773 fire paper: the cue on the station card", () => {
     const { el } = await mountCard([muscatWine]);
     expect(cue(el)).not.toBeNull();
     expect(cue(el)!.textContent!.trim()).toBe("Goes with Grill");
+    expect(getComputedStyle(cue(el)!).paddingBlockEnd).toBe("8px");
     const lines = [...cardOf(el, 7).querySelectorAll(".line-name")];
     expect(
       lines.at(-1)!.compareDocumentPosition(cue(el)!) & Node.DOCUMENT_POSITION_FOLLOWING,
