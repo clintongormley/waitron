@@ -658,10 +658,18 @@ describe("A669 allergy dialog", () => {
   });
   it("focuses missing allergen choices after Who is filled", async () => {
     const el = await mount();
+    el.style.setProperty("--wt-font-size-sm", "13px");
+    el.style.setProperty("--wt-space-1", "5px");
     await click(el, "[data-allergies]");
     await fill(el, "guest-0-who", "Seat 1");
     await click(el, "[data-primary]");
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("fieldset"));
+    const root = el.shadowRoot!;
+    const choices = root.querySelector("fieldset")!;
+    const message = root.getElementById(choices.getAttribute("aria-describedby")!)!;
+    expect(root.activeElement).toBe(choices);
+    expect(message.checkVisibility()).toBe(true);
+    const { fontSize, marginTop } = getComputedStyle(message);
+    expect({ fontSize, marginTop }).toEqual({ fontSize: "13px", marginTop: "5px" });
   });
   it("focuses the newly added guest without replacing the first guest", async () => {
     const el = await mount();

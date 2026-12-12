@@ -106,6 +106,8 @@ it("hiding the starting zone requires an explicit visible replacement and explai
 
 it("an empty subset marks both groups and stays protected until corrected", async () => {
   const { el, saved } = await mount();
+  el.style.setProperty("--wt-font-size-sm", "13px");
+  el.style.setProperty("--wt-space-1", "5px");
   expect(input(el, "shown-zone", "bar")).toBeTruthy();
   await userEvent.click(input(el, "shown-zone", "bar")!);
   await userEvent.click(input(el, "shown-zone", "room")!);
@@ -113,6 +115,15 @@ it("an empty subset marks both groups and stays protected until corrected", asyn
   expect(el.shadowRoot!.querySelector("[data-zones-error]")!.textContent).not.toBe("");
   expect(el.shadowRoot!.querySelector("[data-start-error]")!.textContent).not.toBe("");
   expect(saved).toEqual([]);
+  for (const [name, message] of [
+    ["shown-zone", zonesError(el)],
+    ["starting-zone", startError(el)],
+  ] as const) {
+    expect(input(el, name, "bar")!.getAttribute("aria-describedby")).toBe(message.id);
+    expect(message.checkVisibility()).toBe(true);
+    const { fontSize, marginTop } = getComputedStyle(message);
+    expect({ fontSize, marginTop }, name).toEqual({ fontSize: "13px", marginTop: "5px" });
+  }
 });
 
 it("a write refusal keeps edits and permits retry without editing", async () => {

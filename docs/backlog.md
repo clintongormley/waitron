@@ -803,7 +803,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard forms, Till,
-  Setup and other staff surfaces onto shared feedback. Till waits for #5709.
+  Setup and other staff surfaces onto shared feedback. In Till, Finish table’s preparation message
+  and the Pay and Split joined field styles follow A1976 PR 2. The “Choose where to make each dish”
+  line in the dish preparation window still needs shared styling. Department transfers’ failed
+  reads belong to A1915.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
