@@ -338,9 +338,15 @@ below, and add a token rather than an inline value when a new step is needed.
   calendar entry, the till's ticket, and the dashboard's sidebar, the panel its folded strip of
   icons opens, and its phone drawer.
 - **Shadow 2** (`box-shadow: 0 8px 24px rgb(0 0 0 / 0.16)`): dialogs, popover menus, dropdown
-  lists, tooltips, toasts, a row being dragged.
-- **Till sheet shadow** (`0 -8px 24px rgb(0 0 0 / 0.2)`, `--wt-menu-sheet-shadow`) rises above the sheet.
-- **Scrim** (`rgb(0 0 0 / 0.4)`, `--wt-color-scrim`) dims the page behind a modal or till sheet.
+  lists, tooltips, toasts, a row being dragged, and a till sheet that does not rise from the bottom
+  or from the bar.
+- **Till sheet shadow** (`0 -8px 24px rgb(0 0 0 / 0.2)`, `--wt-menu-sheet-shadow`) rises above a sheet
+  at the bottom of the screen or joined to the bar.
+- **Scrim** (`rgb(0 0 0 / 0.4)`, `--wt-color-scrim`) dims the page behind an ordinary window and the
+  dashboard's drawer.
+- **Frost** (the page's own colour at 70%, `--wt-color-veil`, over the screen blurred by 4px,
+  `--wt-blur-veil`) goes behind every till sheet, and over what the till's open menu box covers. With
+  reduced transparency it is the same colour at 85% (`--wt-color-veil-solid`), with no blur.
 
 ## Shapes
 
@@ -445,6 +451,18 @@ Motion is functional only. A notice fades over 400ms. Rows in reorderable tables
 over `--wt-duration-page` (400ms) for a whole width, and a swipe let go carries on from where the
 finger left it; a zone picked from the zone list changes at once, as does every change with reduced
 motion.
+
+A till sheet comes in over `--wt-duration-move` (150ms), fast then slowing (`ease-out`), and the
+frost fades in with it:
+
+- A sheet at the bottom slides up its own height; a panel joined to the bar slides up out of the bar.
+- A wide panel placed by its button or row moves `--wt-space-4` (16px) from that side and fades in
+  (owner, 12 Dec 2026, "Keep it (Recommended)",
+  `~/waitron-campaign-shared/desk/done/20261212-0952-b-a1975-panel-movement.md`).
+- A centred window only fades in.
+- A step opened from a menu takes the menu's place without moving, and so does the menu on the way
+  back. The table's menu does the same when it opens from the bill's menu: one frost throughout.
+- With reduced motion everything appears at once. Closing has no motion yet.
 
 ## Do's and Don'ts
 
@@ -900,8 +918,13 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Pop-ups, sheets and dialogs
 
-- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): white, rows edge to edge, grab bar, scrim, no line under the last row, nothing in its header that its rows already say; from a bottom bar it joins the bar; on a tablet or till, a sheet from the order screen opens inside the order column and leaves the menu as it is. Dialogs: `wt-dialog`; `wt-modal` for a form. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 (white sheet; sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved); the last row, the header and the order column, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3, §10; the owner's "there's a double border at the bottom between join tables and finish table").
+- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): rows edge to edge, no line under the last row, nothing in its header that its rows already say; from a bottom bar it joins the bar; on a tablet or till, a sheet from the order screen opens inside the order column and leaves the menu as it is. Dialogs: `wt-dialog`; `wt-modal` for a form. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo.
+- **A till sheet's surface:** the surface colour (white, or dark in the dark theme), solid, with a 1px `--wt-color-border` line over its top and down its sides. A wide panel not joined to the bar, and a centred window, have the line on all four sides.
+- **Grab bar and shadow:** a sheet that rises from the bottom has a grab bar at every width, 10px under its line (`--wt-menu-sheet-handle-gap`), and the till sheet shadow. A wide panel joined to the bar has that shadow and no grab bar. A wide panel placed by its button or row, and a centred window, have Shadow 2 and no grab bar.
+- **Behind a till sheet:** the screen is frosted, not dimmed (Elevation & Depth, Frost). On a tablet or till, a sheet opened from the order column frosts that column only; the menu and the line between them stay clear, and the shadow of a sheet inside the column stops at that line.
+- **What this covers:** every `wt-step-sheet`, every `wt-row-actions bottom-sheet`, the phone's Menu, and the three windows that rise from the bottom: clocking out, a manager's PIN where it rises, and a dish's options beside the order column. On a tablet or till, Finish and Refund for an overpaid bill stay centred and frost the whole screen. There too, an approver's PIN window opened over a discount question is an ordinary window: centred in the order column, with the scrim over the whole screen.
+- **Owner decision, a till sheet's look:** 9 Dec 2026 21:40, "White over frosted (Recommended)" (`~/waitron-campaign-shared/desk/done/20261209-2128-04-b-a1975-menu-look.md`); the drawings, 10 Dec 2026, "Build it as drawn" (A1975, #5841). The three rising windows and the approver's PIN window: the watcher, 12 Dec 2026.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 ( sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved); the last row, the header and the order column, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3, §10; the owner's "there's a double border at the bottom between join tables and finish table").
 
 ### Tables and their filters
 
@@ -1061,6 +1084,11 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 
 ### Till
 
+- **Every till sheet's surface, how it comes in, and the screen behind it:**
+  `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec, built in #5841.
+  They win over every older picture below that draws a sheet over a dark layer, and over the round 1
+  sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules:
+  Patterns, "Pop-ups, sheets and dialogs"; Motion.
 - **Floor, phone (map, jobs list, bottom bar, zone sheet):** `till/` `t` A, `z` 1, `aa`, `ag`,
   `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`,
   `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3;
@@ -1089,8 +1117,7 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   top tabs. Later words win: All zones gives every counter the device can use a card after the
   room maps, busy or quiet (the Counter entry, board `c4`).
 - **Floor ☰ menu:** `mockups/2026-12-09-calmer-phone-till/` `m1a`–`m1h` (the first layer by rights
-  and state, and `m1e` the Cash layer), white over a frosted screen as `m2b`, moving as `m3d`–`m3f`.
-  Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec ("Build it as drawn"). What This
+  and state, and `m1e` the Cash layer). Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec ("Build it as drawn"). What This
   device opens: `#phone` of the 1 Dec file below, without second lines. Set aside: `set-aside/` in
   that folder; the 1 Dec file's `#top-busy`, `#top-quiet`, `#bills` and `#wide`; `aj` 1's one-layer
   ☰; `floor-menu.html`.
