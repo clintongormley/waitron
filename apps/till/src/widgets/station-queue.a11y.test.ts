@@ -125,7 +125,7 @@ const groups: StationQueueGroup[] = [
 ];
 
 // A coursed order for the course-grouping / held-greying a11y sweep: a fired
-// null course (no header), a fired named course, and a HELD later course (greyed lines without a Fire button).
+// null course (no header), a fired named course, and a HELD later course (lines without a Fire button).
 const coursedGroups: StationQueueGroup[] = [
   {
     dining: "eat_in",
@@ -175,7 +175,7 @@ const coursedGroups: StationQueueGroup[] = [
         state: "queued",
         name: "Solomillo",
         quantity: "1.000",
-        // HELD — greyed and non-advanceable.
+        // HELD — non-advanceable.
         course: { id: "co-main", name: "Principales", displayOrder: 2 },
         firedAt: null,
         phase: "held",
@@ -214,7 +214,7 @@ const modifierGroups: StationQueueGroup[] = [
         readyAt: null,
         passControlled: false,
         queuedAt: "2026-08-17T10:00:00.000Z",
-        modifiers: [{ name: "Grande" }, { name: "Leche avena" }],
+        modifiers: [{ name: "Grande" }, { name: "Leche avena", addAllergens: { milk: {} } }],
       },
     ],
   },
@@ -295,70 +295,6 @@ const allergenGroups: StationQueueGroup[] = [
         passControlled: false,
         queuedAt: "2026-08-17T10:00:00.000Z",
         asServed: { allergens: {}, pending: true },
-      },
-    ],
-  },
-];
-
-const dietGroups: StationQueueGroup[] = [
-  {
-    dining: "eat_in",
-    kitchenNote: null,
-    orderId: "wo-di",
-    orderNumber: 21,
-    label: null,
-    queuedAt: "2026-08-17T10:00:00.000Z",
-    thresholds: DEFAULT_THRESHOLDS,
-    bumpMode: "line",
-    status: "placed",
-    items: [
-      {
-        allergy: null,
-        id: "ti-di-v",
-        workingOrderLineId: "wol-di-v",
-        state: "queued",
-        name: "Ensalada",
-        quantity: "1.000",
-        course: null,
-        firedAt: "2026-08-17T10:00:00.000Z",
-        phase: "waiting",
-        requestedAt: "2026-08-17T10:00:00.000Z",
-        readyAt: null,
-        passControlled: false,
-        queuedAt: "2026-08-17T10:00:00.000Z",
-        asServedDiet: { vegan: "yes", vegetarian: "yes", contains: [], halal: "yes" },
-      },
-      {
-        allergy: null,
-        id: "ti-di-m",
-        workingOrderLineId: "wol-di-m",
-        state: "queued",
-        name: "Chuleta",
-        quantity: "1.000",
-        course: null,
-        firedAt: "2026-08-17T10:00:00.000Z",
-        phase: "waiting",
-        requestedAt: "2026-08-17T10:00:00.000Z",
-        readyAt: null,
-        passControlled: false,
-        queuedAt: "2026-08-17T10:00:00.000Z",
-        asServedDiet: { vegan: "no", vegetarian: "no", contains: ["meat"] },
-      },
-      {
-        allergy: null,
-        id: "ti-di-p",
-        workingOrderLineId: "wol-di-p",
-        state: "queued",
-        name: "Especial",
-        quantity: "1.000",
-        course: null,
-        firedAt: "2026-08-17T10:00:00.000Z",
-        phase: "waiting",
-        requestedAt: "2026-08-17T10:00:00.000Z",
-        readyAt: null,
-        passControlled: false,
-        queuedAt: "2026-08-17T10:00:00.000Z",
-        asServedDiet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
       },
     ],
   },
@@ -797,7 +733,7 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
     await expectNoA11yViolations(host);
   });
 
-  it("the course-grouped board (headers and greyed held lines) has no violations", async () => {
+  it("the course-grouped board (headers and held lines) has no violations", async () => {
     const { host } = await mountWidget<TillStationQueue>(
       "till-station-queue",
       { groups: coursedGroups, stationId: "st-1", ...{} },
@@ -806,16 +742,19 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
     await expectNoA11yViolations(host);
   });
 
-  it("a dish with selected options (ordering modifiers, indented sub-text) has no violations", async () => {
-    const { host } = await mountWidget<TillStationQueue>(
+  it("a dish with extras and their allergen icons has no violations", async () => {
+    const { el, host } = await mountWidget<TillStationQueue>(
       "till-station-queue",
       { groups: modifierGroups, stationId: "st-1" },
       theme,
     );
+    expect(
+      el.shadowRoot!.querySelector('.modifier .extra-allergens wt-icon[name="allergen-milk"]'),
+    ).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
-  it("a dish with a per-line note (indented sub-text) has no violations", async () => {
+  it("a dish with a note has no violations", async () => {
     const { host } = await mountWidget<TillStationQueue>(
       "till-station-queue",
       { groups: customisationGroups, stationId: "st-1" },
@@ -830,17 +769,6 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
       { groups: allergenGroups, stationId: "st-1" },
       theme,
     );
-    await expectNoA11yViolations(host);
-  });
-
-  it("the as-served diet board (vegan/vegetarian/halal badges, contains-meat chip, not-reviewed note) has no violations", async () => {
-    const { el, host } = await mountWidget<TillStationQueue>(
-      "till-station-queue",
-      { groups: dietGroups, stationId: "st-1" },
-      theme,
-    );
-    expect(el.shadowRoot!.querySelector('[data-diet="vegan"]')).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-diet-pending]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

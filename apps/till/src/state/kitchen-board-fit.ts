@@ -9,7 +9,7 @@ export interface BoardMeasure {
   gapPx: number;
 }
 
-/** An open card column holds a 22-character dish line whole, measured at 14 and 18 px text (plan slice 9c D7). */
+/** Open card columns are sized against the board’s body text so larger, wrapping dish names do not change the layout choice. */
 export const CARD_COLUMN_TEXT_WIDTHS = 16.5;
 
 /** A column's flex basis in `kitchenBoardStyles`, which Overview keeps and does not grow past. */

@@ -5,7 +5,6 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { allergenLabel, allergenName } from "@waitron/shared";
 import { cleanupWidgets, mountWidget, namedIcons, resetPage } from "./test-helpers.js";
 import { PASS_COLUMNS } from "../state/kitchen-columns.js";
-import type { DietProfile } from "../api/client.js";
 import type { PassBoard, PassCard, PassCardItem } from "../api/kitchen-api.js";
 import {
   PASS_NOW,
@@ -75,11 +74,14 @@ async function expectLargerThanDefault(el: TillPassBoard, within: Element): Prom
 }
 
 describe("A773 pass board widget: dishes", () => {
-  it("draws a dish's option answers and extras as indented sub-text after its name", async () => {
+  it("aligns option answers, the note and Contains with the dish name, and indents only extras", async () => {
     const el = await inProgress([
       passItem({
         id: "ti-9",
         name: "Cortado",
+        crossRefs: [{ kind: "with", name: "Toast", stationName: "Grill" }],
+        note: "Sauce on the side",
+        asServed: { allergens: { milk: {} }, pending: false },
         optionSnapshots: [
           {
             listName: { en: "Size" },
@@ -95,12 +97,40 @@ describe("A773 pass board widget: dishes", () => {
     ]);
     const item = itemOf(el, "ti-9");
     const subText = item.querySelector<HTMLElement>(".item-modifiers")!;
-    expect(subText.querySelector(".modifier-answer")!.textContent).toContain("Kitchen large");
+    const answer = subText.querySelector(".modifier-answer")!;
+    expect(answer.textContent).toContain("Kitchen large");
+    const nameStyle = getComputedStyle(item.querySelector(".item-name")!);
+    expect.soft(nameStyle.fontSize).toBe("26px");
+    expect.soft(nameStyle.fontWeight).toBe("700");
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    expect.soft(getComputedStyle(answer).fontSize).toBe("19px");
+    expect.soft(getComputedStyle(answer).color).toBe("rgb(4, 5, 6)");
+    const extraStyle = getComputedStyle(subText.querySelector(".modifier")!);
+    expect.soft(extraStyle.fontSize).toBe("19px");
+    expect.soft(extraStyle.color).toBe("rgb(1, 2, 3)");
     expect(subText.textContent).not.toContain("Customer large");
     expect(
       [...subText.querySelectorAll(".modifier")].map((modifier) => modifier.textContent!.trim()),
     ).toEqual(["+ Leche avena", "+ 2 × Sirope"]);
-    expect(item.innerHTML.indexOf("Cortado")).toBeLessThan(item.innerHTML.indexOf("Kitchen large"));
+    const name = item.querySelector(".item-name")!.getBoundingClientRect();
+    const option = answer.getBoundingClientRect();
+    const extraText = document.createRange();
+    extraText.selectNodeContents(subText.querySelector(".modifier")!);
+    const extra = extraText.getBoundingClientRect();
+    const note = item.querySelector("[data-note] svg")!.getBoundingClientRect();
+    const crossRef = item.querySelector("[data-crossref]")!.getBoundingClientRect();
+    const contains = item.querySelector(".allergen-label")!.getBoundingClientRect();
+    expect.soft(option.left).toBe(name.left);
+    expect.soft(note.left).toBe(name.left);
+    expect.soft(crossRef.left).toBe(name.left);
+    expect.soft(contains.left).toBe(name.left);
+    expect.soft(option.top).toBeGreaterThan(name.top);
+    expect.soft(extra.left).toBeGreaterThan(name.left);
+    expect.soft(extra.top).toBeGreaterThan(option.top);
+    expect.soft(note.top).toBeGreaterThan(extra.top);
+    expect.soft(crossRef.top).toBeGreaterThan(note.top);
+    expect.soft(contains.top).toBeGreaterThan(crossRef.top);
   });
 
   it("draws a measured extra with its trimmed amount and unit", async () => {
@@ -171,10 +201,15 @@ describe("A773 pass board widget: dishes", () => {
       passItem({ id: "none", note: null }),
       passItem({ id: "keyless" }),
     ]);
-    expect(
-      itemOf(el, "noted").querySelector('[data-item-customisation="noted"] [data-note]')!
-        .textContent,
-    ).toContain("sin sal");
+    const note = itemOf(el, "noted").querySelector(
+      '[data-item-customisation="noted"] [data-note]',
+    )!;
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    expect(note.textContent).toContain("sin sal");
+    expect.soft(note.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect.soft(getComputedStyle(note).fontSize).toBe("19px");
+    expect.soft(getComputedStyle(note).color).toBe("rgb(4, 5, 6)");
     expect(itemOf(el, "empty").querySelector(".item-customisation")).toBeNull();
     expect(itemOf(el, "none").querySelector(".item-customisation")).toBeNull();
     expect(itemOf(el, "keyless").querySelector(".item-customisation")).toBeNull();
@@ -206,7 +241,7 @@ describe("A773 pass board widget: dishes", () => {
     expect(itemOf(el, "plain").querySelector(".item-allergens")).toBeNull();
   });
 
-  it("draws diet badges, a contains chip, and the neutral not-reviewed note", async () => {
+  it("omits the Diet row for declared, meat, pending and plain dishes", async () => {
     const el = await inProgress([
       passItem({ id: "vegan", asServedDiet: { vegan: "yes", vegetarian: "yes", contains: [] } }),
       passItem({ id: "meat", asServedDiet: { vegan: "no", vegetarian: "no", contains: ["meat"] } }),
@@ -216,13 +251,15 @@ describe("A773 pass board widget: dishes", () => {
       }),
       passItem({ id: "plain" }),
     ]);
-    expect(itemOf(el, "vegan").querySelector("[data-diet='vegan']")).not.toBeNull();
-    expect(itemOf(el, "vegan").querySelector("[data-diet='vegetarian']")).not.toBeNull();
-    expect(itemOf(el, "meat").querySelector("[data-diet-contains='meat']")).not.toBeNull();
-    expect(itemOf(el, "meat").querySelector("[data-diet='vegan']")).toBeNull();
-    expect(itemOf(el, "unknown").querySelector("[data-diet-pending]")).not.toBeNull();
-    expect(itemOf(el, "unknown").querySelector("[data-diet='vegan']")).toBeNull();
-    expect(itemOf(el, "plain").querySelector(".line-diet")).toBeNull();
+    for (const id of ["vegan", "meat", "unknown", "plain"]) {
+      expect
+        .soft(
+          itemOf(el, id).querySelector(
+            ".line-diet, [data-diet], [data-diet-contains], [data-diet-pending]",
+          ),
+        )
+        .toBeNull();
+    }
   });
 
   it("names extras made at another station, with the extra's nutrition, and never as a '+' extra", async () => {
@@ -236,7 +273,7 @@ describe("A773 pass board widget: dishes", () => {
             perDish: 2,
             stationName: "Fryer",
             addAllergens: { gluten: { kinds: ["wheat"] } },
-            suitableFor: [],
+            suitableFor: ["vegan"],
           },
         ],
       }),
@@ -248,7 +285,7 @@ describe("A773 pass board widget: dishes", () => {
     expect(await namedIcons(withRef.querySelector(".extra-allergens")!)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
     ]);
-    expect(withRef.querySelector(".allergen-chip")).toBeNull();
+    expect(withRef.querySelector(".allergen-chip, [data-diet]")).toBeNull();
     expect(itemOf(el, "for").querySelector("[data-crossref]")!.textContent).toContain(
       "for BURG at Grill",
     );
@@ -487,6 +524,14 @@ describe("A773 pass board widget: dishes", () => {
         ],
       }),
     );
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    expect(getComputedStyle(itemOf(el, "held-own").querySelector(".item-name")!).color).toBe(
+      "rgb(4, 5, 6)",
+    );
+    expect(getComputedStyle(itemOf(el, "held-elsewhere").querySelector(".item-name")!).color).toBe(
+      "rgb(1, 2, 3)",
+    );
     const box = getComputedStyle(itemOf(el, "held-elsewhere"));
     expect([
       box.borderTopStyle,
@@ -511,33 +556,34 @@ describe("A773 pass board widget: dishes", () => {
     expect(box("own")).toEqual(["rgb(4, 5, 6)", "rgb(4, 5, 6)", "rgb(4, 5, 6)"]);
   });
 
-  it("mutes every part of a dimmed dish's diet line, and only a dimmed dish's", async () => {
-    const diet: DietProfile = {
-      vegan: "unknown",
-      vegetarian: "yes",
-      halal: "no",
-      kosher: "no",
-      contains: ["fish"],
+  it("keeps notes and option answers muted on dishes shown for reference", async () => {
+    const details = {
+      note: "Sauce on the side",
+      optionSnapshots: [
+        {
+          listName: { en: "Cooking" },
+          listCustomerName: { en: "Cooking" },
+          listKitchenName: "Cooking",
+          labelName: { en: "Rare" },
+          labelCustomerName: { en: "Rare" },
+          labelKitchenName: "Rare",
+        },
+      ],
     };
     const el = await inProgress([
-      passItem({ id: "dimmed", stationName: "Bar", informational: true, asServedDiet: diet }),
-      passItem({ id: "own", asServedDiet: diet }),
+      passItem({ id: "reference", stationName: "Bar", informational: true, ...details }),
+      passItem({ id: "own", ...details }),
     ]);
     el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
     el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
-    el.style.setProperty("--wt-color-success", "rgb(7, 8, 9)");
-    el.style.setProperty("--wt-color-warning", "rgb(10, 11, 12)");
-    const colours = (id: string) =>
-      [".diet-label", ".diet-badge", ".diet-contains", ".diet-pending"].map(
-        (part) => getComputedStyle(itemOf(el, id).querySelector(part)!).color,
-      );
-    expect(colours("dimmed")).toEqual(Array(4).fill("rgb(1, 2, 3)"));
-    expect(colours("own")).toEqual([
-      "rgb(1, 2, 3)",
-      "rgb(7, 8, 9)",
-      "rgb(1, 2, 3)",
-      "rgb(10, 11, 12)",
-    ]);
+    for (const selector of ["[data-note]", ".modifier-answer"]) {
+      expect
+        .soft(getComputedStyle(itemOf(el, "reference").querySelector(selector)!).color)
+        .toBe("rgb(1, 2, 3)");
+      expect
+        .soft(getComputedStyle(itemOf(el, "own").querySelector(selector)!).color)
+        .toBe("rgb(4, 5, 6)");
+    }
   });
 
   it("marks a forgotten dish in view by its age on the board's clock, dimmed or not, never by the server's band", async () => {
@@ -610,9 +656,12 @@ describe("A773 pass board widget: dishes", () => {
     expect(el.shadowRoot!.querySelector("[data-kitchen-note]")!.textContent).toContain(
       `${t("kitchen_note.heading")}: Birthday, bring candles`,
     );
-    expect(itemOf(el, "allergic").querySelector("[data-kitchen-allergy]")!.textContent).toContain(
-      "Captured milk",
-    );
+    const warning = itemOf(el, "allergic").querySelector("[data-kitchen-allergy]")!;
+    expect(warning.textContent).toContain("Captured milk");
+    el.style.setProperty("--wt-color-danger", "rgb(10, 11, 12)");
+    expect.soft(getComputedStyle(warning).fontSize).toBe("19px");
+    expect.soft(getComputedStyle(warning).fontWeight).toBe("800");
+    expect.soft(getComputedStyle(warning).color).toBe("rgb(10, 11, 12)");
     expect(itemOf(el, "plain").querySelector("[data-kitchen-allergy]")).toBeNull();
   });
 
@@ -632,7 +681,7 @@ describe("A773 pass board widget: dishes", () => {
     expect(el.shadowRoot!.querySelector("[data-allergy-marker]")).toBeNull();
   });
 
-  it("draws each extra's own allergens and diet beside it, apart from the dish's own", async () => {
+  it("draws each extra's own allergens beside it, apart from the dish's allergens", async () => {
     const el = await inProgress([
       passItem({
         id: "burger",
@@ -653,8 +702,7 @@ describe("A773 pass board widget: dishes", () => {
     expect(await namedIcons(extraAllergens)).toEqual([["allergen-milk", "img", milk]]);
     expect(extraAllergens.querySelector(".allergen-chip")).toBeNull();
     await expectLargerThanDefault(el, extraAllergens);
-    const extraDiet = el.shadowRoot!.querySelector('[data-test="item-modifier-diet-burger-0"]')!;
-    expect(extraDiet.querySelector("[data-diet='halal']")).not.toBeNull();
+    expect(extraAllergens.closest(".modifier")!.querySelector("[data-diet]")).toBeNull();
     const dish = el.shadowRoot!.querySelector('[data-item-allergens="burger"]')!;
     expect(await namedIcons(dish)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],

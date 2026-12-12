@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import type { QueueCrossRef } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
-import { extraNutrition } from "./diet-badges.js";
+import { kitchenExtraAllergens } from "./kitchen-board-parts.js";
 import { kitchenExtraLabel } from "./dish-format.js";
 
 export function queueCrossRefs(
@@ -23,11 +23,9 @@ export function queueCrossRefs(
       return html`<span class="crossref" data-crossref
         >${wording}${
           ref.kind === "with"
-            ? extraNutrition(
-                ref,
+            ? kitchenExtraAllergens(
+                ref.addAllergens,
                 `${surface}-crossref-allergens-${item.id}-${i}`,
-                `${surface}-crossref-diet-${item.id}-${i}`,
-                { icons: true },
               )
             : nothing
         }</span

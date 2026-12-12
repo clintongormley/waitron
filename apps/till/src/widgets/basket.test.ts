@@ -808,7 +808,6 @@ describe("till-basket", () => {
     expect(el.shadowRoot!.querySelector(".line-diet")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-diet-pending]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-diet-contains]")).toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("diet.not_reviewed"));
   });
 
   it("keeps the dish's own vegan and vegetarian icons beside a meat-adding extra", async () => {

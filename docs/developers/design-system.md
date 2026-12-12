@@ -1696,6 +1696,13 @@ Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Chee
 Pass it to `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
+On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
+`--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for
+option answers, extras, dish notes and guest allergy warnings. Extras use muted ink and
+`kitchenExtraAllergens` draws their named icons. Use `dishNote` for the recorded note with its
+speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Draw options and extras
+before the note, other-station references, Contains and the warning. Indent only the extras.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes

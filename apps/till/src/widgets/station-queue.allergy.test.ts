@@ -130,6 +130,11 @@ describe("A669 boards station", () => {
       expect(block).not.toBeNull();
       host.style.setProperty("--wt-color-danger", "rgb(171, 32, 69)");
       expect(getComputedStyle(block!).color).toBe("rgb(171, 32, 69)");
+      const dishBlock = el.shadowRoot!.querySelector(
+        '[data-item="ticked"] [data-kitchen-allergy]',
+      )!;
+      expect(getComputedStyle(dishBlock).fontSize).toBe("19px");
+      expect(getComputedStyle(dishBlock).fontWeight).toBe("800");
       host.style.removeProperty("--wt-color-danger");
       await expectNoA11yViolations(host);
     },

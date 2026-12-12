@@ -8,7 +8,7 @@ import {
   nothing,
   unsafeCSS,
 } from "lit";
-import { thousandthsToDecimal, type TimingBand } from "@waitron/shared";
+import { thousandthsToDecimal, type ProductAllergens, type TimingBand } from "@waitron/shared";
 import type { ExpoItem } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
 import {
@@ -18,10 +18,10 @@ import {
 } from "../state/kitchen-board-fit.js";
 import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
-import { extraNutrition } from "./diet-badges.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
+import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { optionAnswers } from "./option-snapshot.js";
 
@@ -122,41 +122,74 @@ export const kitchenBoardStyles = css`
     border-top-color: var(--wt-color-field-line);
     border-right-color: var(--wt-color-field-line);
     border-bottom-color: var(--wt-color-field-line);
-    color: var(--wt-color-text-muted);
+  }
+
+  .item-name,
+  .line-name {
+    min-width: 0;
+    font-size: var(--wt-font-size-kitchen-dish);
+    font-weight: var(--wt-font-weight-kitchen-dish);
+    line-height: 1.25;
+    overflow-wrap: break-word;
   }
 
   .item-crossrefs,
-  .item-customisation,
-  .line-crossrefs,
-  .line-customisation {
+  .line-crossrefs {
     display: flex;
     flex-direction: column;
-    padding-left: var(--wt-space-3);
     font-size: var(--wt-font-size-sm);
-  }
-
-  .item-crossrefs,
-  .item-note,
-  .line-crossrefs,
-  .line-note {
     color: var(--wt-color-text-muted);
   }
 
-  .line-diet {
-    padding-left: var(--wt-space-3);
+  .dish-extras,
+  .item-customisation,
+  .line-customisation {
+    font-size: var(--wt-font-size-kitchen-detail);
+    overflow-wrap: break-word;
   }
 
-  .extra-nutrition,
-  .extra-allergens,
-  .extra-diet {
+  .dish-extras {
+    padding-inline-start: 0;
+  }
+
+  .dish-extras > .modifier {
+    padding-inline-start: var(--wt-space-3);
+  }
+
+  .modifier-answer,
+  .item-note,
+  .line-note {
+    color: var(--wt-color-text);
+  }
+
+  .item-note,
+  .line-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wt-space-1);
+  }
+
+  [data-note] > svg {
+    flex: none;
+    width: var(--wt-font-size-kitchen-detail);
+    height: var(--wt-font-size-kitchen-detail);
+  }
+
+  [data-note] > span {
+    min-width: 0;
+  }
+
+  [data-item] > .kitchen-allergy {
+    font-size: var(--wt-font-size-kitchen-detail);
+    font-weight: var(--wt-font-weight-kitchen-allergy);
+  }
+
+  .extra-allergens {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-1);
-  }
-
-  .extra-nutrition {
-    margin-left: var(--wt-space-1);
+    margin-inline-start: var(--wt-space-1);
   }
 
   .allergen-label {
@@ -169,7 +202,6 @@ export const kitchenBoardStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-1) var(--wt-space-2);
-    padding-left: var(--wt-space-3);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
@@ -392,7 +424,7 @@ export function dishNote(item: DishLines, prefix: string): TemplateResult | type
   const note = item.note ?? null;
   if (note === null || note === "") return nothing;
   return html`<span class="${prefix}-customisation" data-item-customisation=${item.id}>
-    <span class="${prefix}-note" data-note>${note}</span>
+    <span class="${prefix}-note" data-note>${kitchenNoteIcon}<span>${note}</span></span>
   </span>`;
 }
 
@@ -406,6 +438,16 @@ export function dishAllergens(item: DishLines, prefix: string): TemplateResult |
   </span>`;
 }
 
+export function kitchenExtraAllergens(
+  allergens: ProductAllergens | null | undefined,
+  dataTest: string,
+): TemplateResult | typeof nothing {
+  if (!allergens || Object.keys(allergens).length === 0) return nothing;
+  return html`<span class="extra-allergens" data-test=${dataTest}
+    >${nutritionIcons(allergens, [], { size: "lg" })}</span
+  >`;
+}
+
 /** A cook reads the kitchen wording of an answer and an extra's kitchen name, neither of which
  * carries per-language text. */
 export function dishModifiers(item: DishLines, prefix: string): TemplateResult | typeof nothing {
@@ -417,12 +459,7 @@ export function dishModifiers(item: DishLines, prefix: string): TemplateResult |
     ${modifiers.map((modifier, i) =>
       kitchenExtraLine(
         kitchenExtraLabel(modifier),
-        extraNutrition(
-          modifier,
-          `item-modifier-allergens-${item.id}-${i}`,
-          `item-modifier-diet-${item.id}-${i}`,
-          { icons: true },
-        ),
+        kitchenExtraAllergens(modifier.addAllergens, `item-modifier-allergens-${item.id}-${i}`),
       ),
     )}
   </span>`;

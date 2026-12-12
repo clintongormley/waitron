@@ -31,8 +31,7 @@ const zones = [
   { id: "z-2", name: "Dining room", available: true },
 ];
 
-/** Every dish detail the board draws: cross-station references of each kind, an extra, as-served
- * allergens, diet badges, the contains-meat chip and the "not reviewed" note, and a dish note. */
+/* Include the extra and cross-station allergen icons in the accessibility sweep. */
 const detailed = {
   fresh: {
     crossRefs: [
@@ -46,22 +45,11 @@ const detailed = {
       { kind: "for" as const, name: "BURG", stationName: "Grill" },
       { kind: "for" as const, name: "WATER", stationName: null },
     ],
-    modifiers: [{ name: "GLUTEN FREE" }],
+    modifiers: [{ name: "Cheese", addAllergens: { eggs: {} } }],
     asServed: { allergens: { milk: {} }, pending: false },
-    asServedDiet: {
-      vegan: "no" as const,
-      vegetarian: "yes" as const,
-      contains: [],
-      halal: "yes" as const,
-    },
   },
   forgotten: {
     asServed: { allergens: {}, pending: true },
-    asServedDiet: {
-      vegan: "unknown" as const,
-      vegetarian: "unknown" as const,
-      contains: ["meat" as const],
-    },
     note: "rare inside",
   },
 } satisfies Record<string, Partial<PassCardItem>>;
@@ -74,10 +62,9 @@ function expectDishDetails(root: ShadowRoot): void {
   expect(root.querySelector("[data-item-allergens] .allergen-chip")).toBeNull();
   expect(root.querySelector('.extra-allergens wt-icon[name="allergen-gluten"]')).not.toBeNull();
   expect(root.querySelector(".allergen-chip")).toBeNull();
-  expect(root.querySelector('[data-diet="vegetarian"]')).not.toBeNull();
-  expect(root.querySelector('[data-diet="halal"]')).not.toBeNull();
-  expect(root.querySelector('[data-diet-contains="meat"]')).not.toBeNull();
-  expect(root.querySelector("[data-diet-pending]")).not.toBeNull();
+  expect(
+    root.querySelector('.modifier .extra-allergens wt-icon[name="allergen-eggs"]'),
+  ).not.toBeNull();
   expect(root.querySelector("[data-note]")).not.toBeNull();
 }
 
