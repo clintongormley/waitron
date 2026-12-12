@@ -28,6 +28,7 @@ import {
   type ColumnScope,
   type ColumnState,
   STATION_COLUMNS,
+  setColumnVisible,
   toggleColumnCollapsed,
 } from "../state/kitchen-columns.js";
 import { KitchenColumnLayouts } from "../state/kitchen-column-layouts.js";
@@ -230,7 +231,11 @@ export class TillStationScreen extends LitElement {
     return drawnDeviceStationBoards(this.deviceStations, this.merged);
   }
 
-  readonly #layouts = new KitchenColumnLayouts(STATION_COLUMNS);
+  readonly #layouts = new KitchenColumnLayouts(
+    window.innerWidth < 1200
+      ? setColumnVisible(STATION_COLUMNS, "overview", false)
+      : STATION_COLUMNS,
+  );
 
   #columnScope(stationId: string | undefined): ColumnScope | null {
     if (!this.deviceId || !this.serverOrigin) return null;

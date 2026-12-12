@@ -12,13 +12,13 @@ export function rowMore(
   return parts.length === 0 ? nothing : html`<span class="row-more">${dotParts(parts)}</span>`;
 }
 
+export function kitchenNoteText(note: string): TemplateResult {
+  return html`<span><span class="visually-hidden">${t("line.note.kitchen")}: </span>${note}</span>`;
+}
+
 export function rowNote(note: string | null | undefined): TemplateResult | typeof nothing {
   return note
-    ? html`<span class="row-note"
-        >${kitchenNoteIcon}<span
-          ><span class="visually-hidden">${t("line.note.kitchen")}: </span>${note}</span
-        ></span
-      >`
+    ? html`<span class="row-note">${kitchenNoteIcon}${kitchenNoteText(note)}</span>`
     : nothing;
 }
 

@@ -10,12 +10,14 @@ const drawn = new WeakMap<HTMLElement, Map<object, Quantities>>();
 
 /** A CSS string that shows `texts` one under another. Each text's own line breaks would end the
  * string, and "\n" would start a line here where the row shows a space. */
-const cssLines = (texts: readonly string[]) => {
-  const lines = texts.map((text) =>
-    text
-      .replaceAll("\n", " ")
-      .replace(/["\\\r\f]/gu, (char) => `\\${char.codePointAt(0)!.toString(16)} `),
-  );
+export const rowQuantitiesText = (texts: readonly string[]) => {
+  const lines = [...new Set(texts)]
+    .sort()
+    .map((text) =>
+      text
+        .replaceAll("\n", " ")
+        .replace(/["\\\r\f]/gu, (char) => `\\${char.codePointAt(0)!.toString(16)} `),
+    );
   return `"${lines.join("\\a ")}"`;
 };
 
@@ -59,7 +61,7 @@ export class RowQuantities implements ReactiveController {
     else lists.set(this, quantities);
     const all = [...lists.values()];
     const value = all.some(({ unit }) => unit)
-      ? cssLines([...new Set(all.flatMap(({ texts }) => texts))].sort())
+      ? rowQuantitiesText(all.flatMap(({ texts }) => texts))
       : "";
     if (order.style.getPropertyValue("--row-quantities") === value) return;
     if (value === "") order.style.removeProperty("--row-quantities");

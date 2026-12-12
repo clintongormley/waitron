@@ -329,6 +329,7 @@ describe("till-station-queue", () => {
     const text = (id: string) =>
       el.shadowRoot!.querySelector(`[data-item="${id}"]`)!.textContent!.replace(/\s+/g, " ");
     expect(text("ti-each")).toContain("2 × Croqueta");
+    expect(el.shadowRoot!.querySelector('[data-item="ti-each"] .row-qty')?.textContent).toBe("2 ×");
     expect(text("ti-each")).not.toContain("ud");
     expect(text("ti-kg")).toContain("0.5 kg Pulpo");
     expect(text("ti-g")).toContain("200 g Almendras");
@@ -5146,6 +5147,54 @@ describe("A803 portion grouping: the station queue", () => {
     ]);
   });
 
+  it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {
+    await pageAt(1024, 768);
+    const croquettes = ["p1", "p2"].map((id) => portion(id, { name: "Croqueta", state: "ready" }));
+    const mixed = order(
+      [
+        ...croquettes,
+        portion("f1", { name: "Fish", state: "ready" }),
+        portion("w1", { name: "Chips", firedAt: null }),
+      ],
+      "ticket",
+    );
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [mixed],
+      stationId: "st-1",
+    });
+    const row = el.shadowRoot!.querySelector<HTMLElement>('[data-item="p1"]')!;
+    const undo = page.getByRole("button", { name: "Undo · 2 × Croqueta · #5", exact: true });
+    await expect.element(undo).toBeInTheDocument();
+    const name = row.querySelector(".dish-name")!.getBoundingClientRect();
+    const button = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(button.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(row.tagName).toBe("SPAN");
+    for (const selector of [".row-qty", ".dish-name"]) {
+      expect(getComputedStyle(row.querySelector(selector)!).textDecorationLine).toBe(
+        "line-through",
+      );
+    }
+    const events = vi.fn();
+    el.addEventListener("advance-dishes", (event) => events((event as CustomEvent).detail));
+    await userEvent.click(row.querySelector(".line-name")!);
+    expect(events).not.toHaveBeenCalled();
+    await undo.click();
+    expect(events.mock.calls).toEqual([
+      [{ itemIds: ["p1", "p2"], stationId: "st-1", to: "preparing" }],
+    ]);
+
+    el.groups = [
+      {
+        ...mixed,
+        items: mixed.items.map((item) =>
+          croquettes.includes(item) ? { ...item, phase: "preparing", state: "preparing" } : item,
+        ),
+      },
+    ];
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-column-toggle")).toBe("waiting");
+  });
+
   it("A803 portion grouping: Move on a grouped row moves every portion's line", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [order([portion("p1"), portion("p2")])],
@@ -5484,7 +5533,7 @@ describe("A773 held column", () => {
     { lang: "en", text: helpEn },
     { lang: "es", text: helpEs },
   ])(
-    "with help on, the first card's help is the owner's station-card text ($lang)",
+    "with help on, the first card explains how to reverse a Ready dish ($lang)",
     async ({ lang, text }) => {
       const previousLocale = currentLocale();
       setLocale(lang);
@@ -5500,11 +5549,11 @@ describe("A773 held column", () => {
         expect(badge.textContent).toBe(text["help.kitchen.card"]);
         if (lang === "en") {
           expect(badge.textContent).toBe(
-            "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap a Ready dish to put it back to Preparing. On a Whole ticket card, the dishes move together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
+            "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap Undo to return a dish to Preparing. In the Ready column, tap the dish itself. On a Whole ticket card, a dish tap moves the dishes together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
           );
         } else {
           expect(badge.textContent).toBe(
-            "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca un plato Listo para devolverlo a Preparando. En una tarjeta de Toda la comanda, los platos avanzan juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
+            "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca Deshacer para devolver un plato a Preparando. En la columna Listo, toca el propio plato. En una tarjeta de Toda la comanda, al tocar un plato se mueven juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
           );
         }
       } finally {

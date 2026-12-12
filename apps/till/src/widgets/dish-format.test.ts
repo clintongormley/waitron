@@ -5,6 +5,7 @@ import { setContentLanguages } from "@waitron/ui";
 import {
   descriptionFor,
   dishLine,
+  dishLineParts,
   reopenUnservedText,
   servedOfText,
   snapshotDescriptionFor,
@@ -48,6 +49,18 @@ it("keeps a stored receipt name in a language the venue has since disabled", () 
 it("falls back to the given name when a stored receipt name has no text in any language", () => {
   expect(snapshotDescriptionFor({}, "staff name", "es")).toBe("staff name");
   expect(snapshotDescriptionFor({ es: "   ", en: "" }, "staff name", "es")).toBe("staff name");
+});
+
+it("splits a counted or measured kitchen label without changing its words", () => {
+  setLocale("es-ES");
+  expect(
+    dishLineParts({ quantity: "2.000", unitName: { es: "ud" }, soldInEach: true }, "Croqueta"),
+  ).toEqual({ quantity: "2 ×", name: "Croqueta", unit: false });
+  expect(dishLineParts({ quantity: "0.500", unitName: { es: "kg" } }, "Pulpo")).toEqual({
+    quantity: "0,5 kg",
+    name: "Pulpo",
+    unit: true,
+  });
 });
 
 it("leaves the unit out of a dish line counted in Each", () => {

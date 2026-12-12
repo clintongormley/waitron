@@ -96,10 +96,41 @@ export const stationQueueStyles = css`
     gap: 0;
   }
 
-  .line-main {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
+  .ticket {
+    container: station-ticket / inline-size;
+  }
+
+  .undoable .line-name :is(.row-qty, .dish-name) {
+    text-decoration: line-through;
+    color: var(--wt-color-text-muted);
+  }
+
+  .undoable .line-state {
+    color: var(--wt-color-success);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  [data-undo-dish] {
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-inline-size: calc(var(--wt-tap-min) * 2.5);
+    --wt-action-font-size: var(--wt-font-size-kitchen-detail);
+  }
+
+  @container station-ticket (inline-size >= 360px) {
+    .line.undoable {
+      grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+    }
+
+    [data-undo-dish] {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+  }
+
+  [data-undo-dish]::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
 
   .line-move {

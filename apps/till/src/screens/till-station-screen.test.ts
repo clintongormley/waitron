@@ -312,6 +312,7 @@ describe("till-station-screen", () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     await openColumns(el);
+    await pressInWindow(el, '[data-column-show="overview"]');
     await pressInWindow(el, '[data-column-show="waitingOnly"]');
     await pressInWindow(el, '[data-column-show="held"]');
     await pressInWindow(el, "[data-columns-done]");
@@ -5855,6 +5856,19 @@ describe("the device's kitchen columns", () => {
     expect(queue.shadowRoot!.querySelector("[data-column]")!.getAttribute("data-column")).toBe(
       "overview",
     );
+  });
+
+  it("opens a fresh 1024 px layout without Overview and keeps it when staff add it", async () => {
+    await page.viewport(1024, 768);
+    const first = await mountOperator();
+    expect(queueWidget(first.el)!.columns.hidden).toContain("overview");
+    await openColumns(first.el);
+    await pressInWindow(first.el, '[data-column-show="overview"]');
+    expect(queueWidget(first.el)!.columns.hidden).not.toContain("overview");
+    cleanupWidgets();
+
+    const reopened = await mountOperator();
+    expect(queueWidget(reopened.el)!.columns.hidden).not.toContain("overview");
   });
 
   it("the device's kitchen columns: a layout saved before Overview shows Overview first, shown and open", async () => {

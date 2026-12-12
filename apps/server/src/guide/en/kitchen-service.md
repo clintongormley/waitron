@@ -192,9 +192,10 @@ was sent to this station. On **Ready**, the minutes count from the last recorded
 cards the column holds, to collapse it to a narrow strip that keeps its name and count
 (**Ready · 3**); tap it again to open it. Tap a dish to move it on one step, or tap the card's
 heading to move the card on: only the dishes holding it back move, so a dish already further on
-stays where it is. Tap a **Ready** dish to put it back to **Preparing**, for example after a
-mistaken tap; this works until it is served. On a **Whole ticket** card, a tap on a dish moves the
-card’s dishes at the same stage. Watch the whole border and the minutes label. They turn amber
+stays where it is. If you mark a dish ready by mistake, tap **Undo** beside it to put it back
+to **Preparing**. Even on a **Whole ticket** card, **Undo** returns just that row. In the
+**Ready** column, tap the dish itself. On a **Whole ticket** card, tapping the dish there
+returns all its dishes to **Preparing**. Watch the whole border and the minutes label. They turn amber
 and then red as dishes wait. Green marks Ready while the card is within its late limit. A
 forgotten card’s border pulses when the device allows motion.
 
@@ -225,8 +226,9 @@ today, and on a station screen that nobody signs in on, the station's name (unle
 longer available: then the line above its columns names it). Tap **Columns** to arrange the columns.
 It lists **Overview**, **Waiting + Held**, **Waiting**, **Held**, **Preparing** and **Ready**: the
 arrows move a column up or down the list, which is the order the screen shows them in, and **Show**
-shows or hides it. At first the screen shows Overview, Waiting + Held (headed **Waiting** on the
-screen), Preparing and Ready. If you also show the separate **Waiting** column, look for
+shows or hides it. At first the screen shows Waiting + Held (headed **Waiting** on the screen),
+Preparing and Ready. A wide screen also opens with **Overview**. On a tablet or phone, you can show
+it in **Columns**. If you also show the separate **Waiting** column, look for
 **Waiting + Held** on the combined column. A screen wide enough can show **Waiting** and **Held**
 as two columns instead: switch both on and switch **Waiting + Held** off. While the screen has any
 card, a column switched on is drawn even when it is empty. Two columns switched on that hold the
@@ -279,7 +281,8 @@ last dish’s ready time.
 Watch the whole border and the minutes label for amber and red as dishes wait. A late Ready card
 also turns red. A dish sent too long ago says
 **Forgotten**, and the row above the columns counts the red cards (**2 overdue**). Each dish shows
-its state and station, such as **Preparing · Grill**; a held dish shows neither.
+its state and station, such as **Preparing · Grill**. A dish still on hold says **Held**
+when another dish on the card is cooking.
 
 A dish whose [station waits for the pass](kitchen-service.md#station-waits) is not cooked until
 the pass fires it. When the waiter
