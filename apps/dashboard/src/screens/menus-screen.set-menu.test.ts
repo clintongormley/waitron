@@ -172,7 +172,7 @@ it("keeps the phone offering link available for opening in a separate tab", asyn
   onTestFinished(() => guard.dispose());
   const row = page.getByRole("row").filter({ hasText: "Daily menu" });
   const link = row.getByRole("link", { name: "Lunch", exact: true });
-  await expect.element(row.getByText("Offered on", { exact: true })).toBeVisible();
+  await expect.element(row.getByText("Offered on: Lunch", { exact: true })).toBeVisible();
   await expect.element(link).toHaveAttribute("href", "/menus/menu/lunch/view/structure");
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());

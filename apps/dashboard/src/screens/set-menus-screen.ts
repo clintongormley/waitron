@@ -8,7 +8,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { keyed } from "lit/directives/keyed.js";
-import { ref } from "lit/directives/ref.js";
 import { tableNoMatches, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import {
@@ -26,6 +25,11 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
@@ -45,7 +49,7 @@ import {
   menuEditorHeadingStyles,
   menuEditorNamePlaceholder,
 } from "./menu-editor-heading.js";
-import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
+import { menuListStyles } from "./menu-list-layout.js";
 
 @customElement("dashboard-set-menus-screen")
 export class SetMenusScreen extends LitElement {
@@ -66,8 +70,8 @@ export class SetMenusScreen extends LitElement {
       wt-data-table::part(holders) {
         display: block;
       }
-      wt-data-table.wide::part(price),
-      wt-data-table.wide::part(holders) {
+      wt-data-table:not([phone-rows])::part(price),
+      wt-data-table:not([phone-rows])::part(holders) {
         padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
       }
       wt-data-table::part(holder-list) {
@@ -76,12 +80,7 @@ export class SetMenusScreen extends LitElement {
         padding: 0;
         overflow-wrap: anywhere;
       }
-      wt-data-table::part(holder-label) {
-        display: block;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      wt-data-table::part(holder-link) {
+      wt-data-table:not([phone-rows])::part(holder-link) {
         display: inline-block;
         min-block-size: var(--wt-space-5);
       }
@@ -102,7 +101,6 @@ export class SetMenusScreen extends LitElement {
   readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="set-menus"]', () => {
     this.unavailableMenu = null;
   });
-  @state() private layout: ListLayout = "wide";
   @state() private creating = false;
   @state() private copying: MenuSummary | null = null;
   @state() private deleting: MenuSummary | null = null;
@@ -113,7 +111,6 @@ export class SetMenusScreen extends LitElement {
     () => false,
     true,
   );
-  readonly #listLayout = new MenuListLayout(this, (layout) => (this.layout = layout));
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
   readonly #queries = new DashboardQueries(
     this,
@@ -125,10 +122,7 @@ export class SetMenusScreen extends LitElement {
       this.loadError = null;
     },
   );
-  readonly #columns = {
-    wide: this.#buildColumns(false),
-    narrow: this.#buildColumns(true),
-  };
+  readonly #columns = this.#buildColumns();
 
   constructor() {
     super();
@@ -211,62 +205,67 @@ export class SetMenusScreen extends LitElement {
     >`;
   }
 
-  #offeredOn(menu: DashboardMenuSummary, stacked = false) {
-    const holders = menu.heldBy ?? [];
-    if (!holders.length) return html`<span part="holders muted">${t("set_menus.no_holder")}</span>`;
+  #holderLinks(menu: DashboardMenuSummary) {
+    return (menu.heldBy ?? []).map(
+      ({ id, name }) =>
+        html`<a
+          part="holder-link table-text-link"
+          href=${`/menus/menu/${encodePathSegment(id)}/view/structure`}
+          @click=${(event: MouseEvent) => {
+            if (leftToBrowser(event)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            void this.#url.write({ dashboard: "menus", menu: id, view: "structure" });
+          }}
+          >${name}</a
+        >`,
+    );
+  }
+
+  #offeredOn(menu: DashboardMenuSummary) {
+    const links = this.#holderLinks(menu);
+    if (!links.length) return html`<span part="holders muted">${t("set_menus.no_holder")}</span>`;
     return html`<div part="holders">
-      ${stacked ? html`<span part="holder-label">${t("set_menus.offered_on")}</span>` : nothing}
       <ul part="holder-list">
-        ${holders.map(
-          ({ id, name }) =>
-            html`<li>
-              <a
-                part="holder-link table-text-link"
-                href=${`/menus/menu/${encodePathSegment(id)}/view/structure`}
-                @click=${(event: MouseEvent) => {
-                  if (leftToBrowser(event)) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void this.#url.write({ dashboard: "menus", menu: id, view: "structure" });
-                }}
-                >${name}</a
-              >
-            </li>`,
-        )}
+        ${links.map((link) => html`<li>${link}</li>`)}
       </ul>
     </div>`;
   }
 
-  #buildColumns(narrow: boolean): DataTableColumn<DashboardMenuSummary>[] {
+  #phoneRow(menu: DashboardMenuSummary): TablePhoneRow {
+    const links = this.#holderLinks(menu);
+    return {
+      title: menu.name,
+      end: this.#price(menu),
+      detail: links.length
+        ? phoneRowLabelled(t("set_menus.offered_on"), phoneRowJoined(links, ", "))
+        : t("set_menus.no_holder"),
+    };
+  }
+
+  #buildColumns(): DataTableColumn<DashboardMenuSummary>[] {
     return [
       {
         key: "name",
         label: t("menus.name"),
         sortValue: (menu) => menu.name,
         searchValue: (menu) => menu.name,
-        cell: (menu) =>
-          html`<span part="name">${menu.name}</span>
-            ${narrow ? html`<div part="stacked">${this.#price(menu)} ${this.#offeredOn(menu, true)}</div>` : nothing}`,
+        cell: (menu) => html`<span part="name">${menu.name}</span>`,
       },
-      ...(narrow
-        ? []
-        : [
-            {
-              key: "price",
-              label: t("set_menus.price"),
-              numeric: true,
-              choosable: "shown" as const,
-              sortValue: (menu: DashboardMenuSummary) =>
-                menu.setPrice === null ? null : Number(menu.setPrice),
-              cell: (menu: DashboardMenuSummary) => this.#price(menu),
-            },
-            {
-              key: "offered-on",
-              label: t("set_menus.offered_on"),
-              choosable: "shown" as const,
-              cell: (menu: DashboardMenuSummary) => this.#offeredOn(menu),
-            },
-          ]),
+      {
+        key: "price",
+        label: t("set_menus.price"),
+        numeric: true,
+        choosable: "shown",
+        sortValue: (menu) => (menu.setPrice === null ? null : Number(menu.setPrice)),
+        cell: (menu) => this.#price(menu),
+      },
+      {
+        key: "offered-on",
+        label: t("set_menus.offered_on"),
+        choosable: "shown",
+        cell: (menu) => this.#offeredOn(menu),
+      },
       {
         key: "actions",
         label: t("menus.actions"),
@@ -300,7 +299,7 @@ export class SetMenusScreen extends LitElement {
               >`,
             ])}
           </wt-row-actions>`,
-      } satisfies DataTableColumn<DashboardMenuSummary>,
+      },
     ];
   }
 
@@ -337,7 +336,6 @@ export class SetMenusScreen extends LitElement {
           ? html`<div class="list">
               <wt-data-table
                 data-test="set-menus"
-                class=${this.layout}
                 wrap-to-fit
                 top-aligned
                 searchable
@@ -359,7 +357,8 @@ export class SetMenusScreen extends LitElement {
                 sortKey="name"
                 sortDirection="ascending"
                 .rows=${this.rows}
-                .columns=${this.#columns[this.layout]}
+                .columns=${this.#columns}
+                .phoneRow=${(menu: DashboardMenuSummary) => this.#phoneRow(menu)}
                 .rowKey=${(menu: DashboardMenuSummary) => menu.id}
                 .rowHref=${(menu: DashboardMenuSummary) => setMenuAddress(menu.id)}
                 .rowLinkDraggable=${false}
@@ -499,10 +498,7 @@ export class SetMenusScreen extends LitElement {
   }
 
   override render() {
-    return html`<div class="sizer" aria-hidden="true">
-        <span class="narrow-probe" ${ref(this.#listLayout.observe)}></span>
-      </div>
-      ${this.menuId === null ? this.#renderList() : this.#renderEditor(this.menuId)}`;
+    return this.menuId === null ? this.#renderList() : this.#renderEditor(this.menuId);
   }
 }
 
