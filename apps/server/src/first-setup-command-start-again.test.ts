@@ -365,7 +365,11 @@ it.each(["activation-started", "uncertain"] as const)(
     const ids = await f.ids();
     const before = await diskSnapshot(f.folders);
     const actions = f.actions();
-    const refusal = { code: "setup.not_ready", params: { cause: "unexpected" } };
+    const refusal = {
+      code: "setup.not_ready",
+      params: { cause: "unexpected" },
+      reason: "refused artifact: state/trading.env",
+    };
     await expect(actions.startAgainSummary(ids)).rejects.toMatchObject(refusal);
     await expect(
       actions.startAgainFirstSetup({
