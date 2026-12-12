@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { PropertyValues } from "lit";
 import { baseStyles, formMessage, formMessageStyles, leaveCoordinatorFor } from "@waitron/ui";
@@ -201,8 +202,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
         --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-2));
         --wt-till-keypad-gap: var(--wt-space-2);
         --wt-till-keypad-font-size: var(--wt-font-size-lg);
-        /* Spanish "Borrar todo" keeps inside its key on a narrow phone or with large text. */
-        --wt-till-keypad-clear-font-size: min(var(--wt-font-size-lg), 5cqi);
+        /* Sized by its length, Clear's label stays inside its key in every language: a key is about
+           a third of the pad wide, and a letter about half its font size. */
+        --wt-till-keypad-clear-font-size: min(
+          var(--wt-font-size-lg),
+          calc(54cqi / var(--clear-label-length))
+        );
       }
 
       .sheet-header,
@@ -341,7 +346,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     const unusable = this.renderRoot.querySelectorAll(".authorize[disabled], .pad-wrap[inert]");
     if (
       move &&
-      (!this.matches(":focus-within") ||
+      (this.shadowRoot!.activeElement === null ||
         [...unusable].some((control) => control.matches(":focus-within")))
     )
       this.#focusEntry();
@@ -521,7 +526,11 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   #renderPad() {
-    return html`<div class="pad-wrap" ?inert=${this.#locked}>
+    return html`<div
+      class="pad-wrap"
+      style=${styleMap({ "--clear-label-length": t("pad.clear").length })}
+      ?inert=${this.#locked}
+    >
       <till-numeric-pad
         mode="pin"
         data-buzz-on-click
