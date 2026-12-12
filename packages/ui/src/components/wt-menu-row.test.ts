@@ -15,6 +15,18 @@ afterEach(() => {
   setHelpMode(false);
 });
 
+test("lays decorative leading content before an action label inside the one button", async () => {
+  const row = await mount(
+    '<wt-menu-row action label="Ana" chevron><span slot="leading" aria-hidden="true">A</span></wt-menu-row>',
+  );
+  const action = page.getByRole("button", { name: "Ana", exact: true });
+  const leading = row.querySelector("span")!;
+  const label = row.shadowRoot!.querySelector(".label")!;
+  expect(leading.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(leading.getBoundingClientRect().right).toBeLessThan(label.getBoundingClientRect().left);
+  await expect.element(action).toBeVisible();
+});
+
 test("paints a full menu action from the row tokens and puts the value before its chevron", async () => {
   const row = await mount(
     '<wt-menu-row action label="Guests" value="3" chevron divider></wt-menu-row>',

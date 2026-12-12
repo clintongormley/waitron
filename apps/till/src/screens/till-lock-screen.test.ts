@@ -94,6 +94,10 @@ const query = (el: TillLockScreen, selector: string) => el.shadowRoot!.querySele
 const click = (el: TillLockScreen, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 
+const visitDone = (el: TillLockScreen) =>
+  query(el, "till-account-visit")?.shadowRoot?.querySelector<HTMLElement>("[data-visit-done]") ??
+  null;
+
 afterEach(() => {
   cleanupWidgets();
   // The remembered-operator key is real localStorage; wipe it so one test's write never preselects in
@@ -117,6 +121,7 @@ describe("till-lock-screen", () => {
     });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
     await expect.element(page.getByRole("button", { name: "Ana", exact: true })).toBeVisible();
+    expect(query(el, '[data-person="p1"] wt-initials')).not.toBeNull();
     await expect
       .element(page.getByRole("button", { name: "Ben", exact: true }))
       .not.toBeInTheDocument();
@@ -170,21 +175,21 @@ describe("till-lock-screen", () => {
     await flushFake(el);
     await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     expect(query(el, '[data-person="p1"]')).toBeNull();
-    if (end === "Done") click(el, "[data-visit-done]");
+    if (end === "Done") visitDone(el)!.click();
     else {
       await vi.advanceTimersByTimeAsync(20_000);
       for (let tap = 0; tap < 4; tap++)
-        query(el, "[data-visit-done]")!.dispatchEvent(
+        visitDone(el)!.dispatchEvent(
           new PointerEvent("pointerdown", { bubbles: true, composed: true }),
         );
       await vi.advanceTimersByTimeAsync(500);
       expect(activeVisitors).toEqual(["p2"]);
-      query(el, "[data-visit-done]")!.dispatchEvent(
+      visitDone(el)!.dispatchEvent(
         new PointerEvent("pointerdown", { bubbles: true, composed: true }),
       );
       await vi.advanceTimersByTimeAsync(29_000);
       expect(activeVisitors).toEqual(["p2", "p2"]);
-      expect(query(el, "[data-visit-done]")).not.toBeNull();
+      expect(visitDone(el)).not.toBeNull();
       await vi.advanceTimersByTimeAsync(1000);
     }
     await flushFake(el);
@@ -224,8 +229,12 @@ describe("till-lock-screen", () => {
             rosterVersionId: "rota",
           },
         ]);
-      if (url === "/api/session/pin" && init?.method === "PUT")
-        saved = JSON.parse(String(init.body));
+      if (url === "/api/session/pin" && init?.method === "PUT") {
+        const body = JSON.parse(String(init.body));
+        if (body.currentPin === "1111")
+          return Response.json({ error: { code: "pin.invalid", params: {} } }, { status: 401 });
+        saved = body;
+      }
       return new Response(null, { status: 204 });
     });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
@@ -238,8 +247,24 @@ describe("till-lock-screen", () => {
     await expect.element(page.getByText(/Kitchen/), { timeout: 2000 }).toBeVisible();
     expect(query(el, '[data-person="p1"]')).toBeNull();
     await page.getByRole("button", { name: "Cambiar PIN" }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: "Listo", exact: true }))
+      .not.toBeInTheDocument();
+    for (const [digits, action] of [
+      ["1111", "Siguiente"],
+      ["4567", "Siguiente"],
+      ["4567", "Guardar"],
+    ]) {
+      await userEvent.keyboard(digits!);
+      await page.getByRole("button", { name: action, exact: true }).click({ timeout: 2000 });
+    }
+    await expect
+      .element(page.getByText(t("pin.invalid"), { exact: true }), { timeout: 2000 })
+      .toBeVisible();
     for (const [digits, action] of [
       ["0123", "Siguiente"],
+      ["9999", "Siguiente"],
+      ["4567", "Guardar"],
       ["4567", "Siguiente"],
       ["4567", "Guardar"],
     ]) {
@@ -312,7 +337,11 @@ describe("till-lock-screen", () => {
       .element(page.getByRole("button", { name: "Start break" }), { timeout: 2000 })
       .toBeVisible();
     await page.getByRole("button", { name: "Phone", exact: true }).click({ timeout: 2000 });
-    await page.getByRole("textbox", { name: "Phone" }).fill("612 345 678", { timeout: 2000 });
+    const phone = page.getByRole("textbox", { name: "Phone" });
+    await phone.fill("12", { timeout: 2000 });
+    await userEvent.keyboard("{Tab}");
+    await expect.element(page.getByText("Enter a valid phone number.")).toBeVisible();
+    await phone.fill("612 345 678", { timeout: 2000 });
     await page.getByRole("button", { name: "Save", exact: true }).click({ timeout: 2000 });
     await expect
       .element(page.getByRole("button", { name: "Phone 612 345 678" }), { timeout: 2000 })

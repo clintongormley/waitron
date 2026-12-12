@@ -62,13 +62,45 @@ function shiftFor(shifts: readonly MyShift[], now: number): MyShift | undefined 
   );
 }
 
-export function todayShiftLabel(shifts: readonly MyShift[], now: number): string | undefined {
+function todayShiftLabel(shifts: readonly MyShift[], now: number): string | undefined {
   const shift = shiftFor(shifts, now);
   if (!shift) return undefined;
   const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
   const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
   const range = formatTimeRange(start.slice(11, 16), shortAttendanceLabel(end, start.slice(0, 10)));
   return `${range}${shift.description ? ` · ${shift.description}` : ""}`;
+}
+
+export const todayShiftStyles = css`
+  .details {
+    inline-size: min(100%, var(--wt-form-max-width));
+    padding: var(--wt-space-3) var(--wt-space-4);
+    background: var(--wt-color-surface-lifted);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+    text-align: start;
+  }
+  .details strong {
+    font-size: var(--wt-font-size-lg);
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
+export async function readTodayShifts(api: Pick<TillApi, "listMyShifts">) {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const { from, to } = scheduleWindow(yesterday, 2);
+  const shifts = await api.listMyShifts(from, to);
+  return [...shifts].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+}
+
+export function todayShiftBox(shifts: readonly MyShift[], now: number) {
+  const label = todayShiftLabel(shifts, now);
+  return label === undefined
+    ? nothing
+    : html`<div class="details" data-rota>
+        <p>${t("clock.shift_today")}</p>
+        <strong>${label}</strong>
+      </div>`;
 }
 
 @customElement("till-clock-in-screen")
@@ -85,6 +117,7 @@ export class TillClockInScreen extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
+    todayShiftStyles,
     css`
       :host {
         display: flex;
@@ -120,16 +153,7 @@ export class TillClockInScreen extends LitElement {
         text-align: start;
       }
       .details {
-        inline-size: min(100%, var(--wt-form-max-width));
-        padding: var(--wt-space-3) var(--wt-space-4);
         margin-block-start: var(--wt-space-4);
-        background: var(--wt-color-surface-lifted);
-        border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
-        text-align: start;
-      }
-      .details strong {
-        font-size: var(--wt-font-size-lg);
-        font-variant-numeric: tabular-nums;
       }
       wt-foot-button-bar {
         inline-size: min(100%, var(--wt-form-max-width));
@@ -164,13 +188,9 @@ export class TillClockInScreen extends LitElement {
   }
 
   async #readShifts(api: Pick<TillApi, "listMyShifts">): Promise<void> {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const { from, to } = scheduleWindow(yesterday, 2);
     try {
-      const shifts = await api.listMyShifts(from, to);
-      if (this.isConnected && this.api === api)
-        this.shifts = [...shifts].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+      const shifts = await readTodayShifts(api);
+      if (this.isConnected && this.api === api) this.shifts = shifts;
     } catch {
       // The roster is optional here, so its refusal leaves Clock in available.
     }
@@ -195,12 +215,7 @@ export class TillClockInScreen extends LitElement {
         >
       </div>`;
     }
-    const label = todayShiftLabel(this.shifts, this.#clock.now);
-    if (label === undefined) return nothing;
-    return html`<div class="details" data-rota>
-      <p>${t("clock.shift_today")}</p>
-      <strong>${label}</strong>
-    </div>`;
+    return todayShiftBox(this.shifts, this.#clock.now);
   }
 
   override render() {

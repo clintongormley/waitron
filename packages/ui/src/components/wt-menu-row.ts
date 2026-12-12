@@ -144,10 +144,10 @@ export class WtMenuRow extends LitElement {
         ?disabled=${this.disabled}
         aria-busy=${this.busy ? "true" : nothing}
       >
-        ${label}${trailing}
+        <slot name="leading"></slot>${label}${trailing}
       </button>`;
     return this.label
-      ? html`<div class="row">${label}${trailing}<slot></slot></div>`
+      ? html`<div class="row"><slot name="leading"></slot>${label}${trailing}<slot></slot></div>`
       : html`<slot></slot>`;
   }
 

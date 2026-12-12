@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-initials.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -22,13 +23,15 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import {
   floorClockStyles,
-  floorOperatorLine,
+  floorOperatorStatus,
   floorShiftActions,
 } from "../widgets/floor-clock-controls.js";
 import "../widgets/numeric-pad.js";
-import { todayShiftLabel } from "./till-clock-in-screen.js";
+import { readTodayShifts, todayShiftBox, todayShiftStyles } from "./till-clock-in-screen.js";
 import { TillOwnTime } from "./till-own-time.js";
-import { scheduleWindow } from "./till-schedule-screen.js";
+import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 
 type View = "you" | "hours" | "schedule" | "pin" | "language" | "phone";
 const pinPrompts = ["visit.current_pin", "visit.new_pin", "visit.repeat_pin"] as const;
@@ -39,43 +42,12 @@ export interface AccountVisitor extends StaffMember {
 }
 
 export const visitPanelStyles = css`
-  .account-visit-panel {
+  .visit-edge {
     flex: 1;
     min-block-size: 0;
-  }
-  .account-visit-panel::part(body) {
-    grid-row: 2;
-  }
-  .account-visit-panel > wt-foot-button-bar {
-    grid-row: 3;
+    margin: calc(-1 * var(--wt-page-padding, 0px));
   }
 `;
-
-export function accountVisitScreen(options: {
-  person: AccountVisitor;
-  api: TillApi;
-  clockingAvailable: boolean;
-  done: (pinChanged?: true) => void;
-  activity: () => void;
-}) {
-  return html`<wt-full-screen-panel
-    class="screen account-visit-panel"
-    @pointerdown=${options.activity}
-    @keydown=${options.activity}
-  >
-    <till-account-visit
-      .person=${options.person}
-      .api=${options.api}
-      .clockingAvailable=${options.clockingAvailable}
-      .done=${options.done}
-    ></till-account-visit>
-    <wt-foot-button-bar slot="footer">
-      <wt-button slot="link" data-visit-done variant="ghost" @click=${() => options.done()}
-        >${t("login.visit_done")}</wt-button
-      >
-    </wt-foot-button-bar>
-  </wt-full-screen-panel>`;
-}
 
 @customElement("till-account-visit")
 export class TillAccountVisit extends LitElement {
@@ -83,17 +55,31 @@ export class TillAccountVisit extends LitElement {
     baseStyles,
     formMessageStyles,
     floorClockStyles,
+    todayShiftStyles,
+    pinDotsStyles,
+    firstReadNoticeStyles,
     css`
-      :host,
+      :host {
+        display: block;
+      }
+      wt-full-screen-panel::part(body) {
+        grid-row: 2;
+      }
+      wt-foot-button-bar {
+        grid-row: 3;
+        --wt-foot-padding-bottom: calc(var(--wt-space-1) + env(safe-area-inset-bottom, 0px));
+      }
       main,
       header {
         display: grid;
         gap: var(--wt-space-3);
       }
       main {
-        padding-block: var(--wt-space-4);
+        inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-form-max-width));
+        margin: var(--wt-space-4) auto;
       }
-      header {
+      header,
+      .pin {
         justify-items: center;
         text-align: center;
       }
@@ -102,18 +88,43 @@ export class TillAccountVisit extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      h1 {
+        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
+        font-weight: var(--wt-font-weight-bold);
+      }
       .group {
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-surface);
       }
-      .shift {
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-field-fill);
+      .muted {
+        color: var(--wt-color-text-muted);
       }
-      .pin-dots {
-        min-block-size: var(--wt-font-size-xl);
-        letter-spacing: var(--wt-space-2);
+      .floor-clock-actions {
+        padding: 0;
+      }
+      .visit-clock,
+      .floor-clock-actions wt-button {
+        --wt-tap-min: var(--wt-menu-row-height);
+        --wt-action-font-size: var(--wt-menu-row-label-size);
+      }
+      .visit-clock {
+        min-block-size: var(--wt-menu-row-height);
+      }
+      .pin {
+        inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-till-form-column-width));
+      }
+      .pin-status {
+        margin-block: var(--wt-space-4);
+        min-block-size: var(--wt-space-4);
+      }
+      .pin .pad-wrap,
+      .pin-next {
+        inline-size: 100%;
+      }
+      .visit-time {
+        --wt-visit-top-bar-position: sticky;
+        --wt-visit-schedule-width: var(--wt-form-max-width);
       }
     `,
   ];
@@ -126,7 +137,7 @@ export class TillAccountVisit extends LitElement {
   @state() private view: View = "you";
   @state() private attendancePage = false;
   #clockPage: SignInClockAction | false = false;
-  @state() private shifts: MyShift[] = [];
+  @state() private shifts: readonly MyShift[] = [];
   @state() private telephone: string | null = null;
   @state() private draft = "";
   @state() private error = "";
@@ -178,9 +189,7 @@ export class TillAccountVisit extends LitElement {
       this.#time.startAttendance(this.person.personId, 0, 0, false);
       this.#time.startClocking(this.person.personId, 0, 0, false);
     }
-    const { from, to } = scheduleWindow(new Date(), 1);
-    void this.api
-      .listMyShifts(from, to)
+    void readTodayShifts(this.api)
       .then((shifts) => {
         if (this.isConnected) this.shifts = shifts;
       })
@@ -242,7 +251,11 @@ export class TillAccountVisit extends LitElement {
       if (!this.isConnected) return;
       const { code, retryAfterSeconds } = error as { code?: string; retryAfterSeconds?: number };
       if (phone && code === "person.telephone_invalid") this.phoneError = t("visit.phone_invalid");
-      else this.error = codeMessage(code ?? "server.internal");
+      else
+        this.error =
+          code === "pin.invalid" || code === "pin.throttled"
+            ? t(code)
+            : codeMessage(code ?? "server.internal");
       if (this.view === "pin") {
         this.pinStep = 0;
         this.draft = "";
@@ -261,6 +274,8 @@ export class TillAccountVisit extends LitElement {
       this.pinStep++;
       this.draft = this.error = "";
     } else if (this.draft !== this.#preparedPins[1]) {
+      this.pinStep = 1;
+      this.#preparedPins.length = 1;
       this.error = t("visit.pin_mismatch");
       this.draft = "";
     } else {
@@ -269,6 +284,15 @@ export class TillAccountVisit extends LitElement {
         await this.api.putPin(current!, pin!);
         if (this.isConnected) this.done(true);
       });
+    }
+  }
+
+  #backFromPin(): void {
+    if (this.busy) return;
+    if (this.pinStep === 0) this.#open("you");
+    else {
+      this.#preparedPins.length = --this.pinStep;
+      this.draft = this.error = "";
     }
   }
 
@@ -286,7 +310,6 @@ export class TillAccountVisit extends LitElement {
   #you() {
     const clock = this.#time.clockState;
     const state = clock?.state;
-    const shift = todayShiftLabel(this.shifts, this.#now.now);
     const language =
       SUPPORTED_LOCALES.find(({ code }) => code === currentLocale())?.label ?? currentLocale();
     const message = this.#time.attendanceMessage();
@@ -298,24 +321,41 @@ export class TillAccountVisit extends LitElement {
           .locale=${currentLocale()}
         ></wt-initials>
         <h1>${this.person.displayName}</h1>
-        ${state === "out" ? html`<p>${t("clock.not_clocked_in")}</p>` : nothing}
+        ${
+          state === "out"
+            ? html`<p class="muted">${t("clock.not_clocked_in")}</p>`
+            : clock
+              ? floorOperatorStatus(clock, this.#now.now)
+              : nothing
+        }
       </header>
-      ${shift ? html`<div class="shift">${t("clock.shift_today")}<br /><strong>${shift}</strong></div>` : nothing}
+      ${todayShiftBox(this.shifts, this.#now.now)}
       ${
-        state === "out"
-          ? html`<wt-button
-              variant="primary"
-              .disabled=${this.#time.clockActionBusy}
-              @click=${() => this.#clockAction("in")}
-              >${t("clock.in")} · ${clockTime(this.#now.now)}</wt-button
-            >`
-          : state
-            ? html`${floorOperatorLine(this.person.displayName, clock, this.#now.now)}
-              ${floorShiftActions(state, this.#time.clockActionBusy, (action) => this.#clockAction(action))}`
-            : nothing
+        message && !state
+          ? firstReadNotice(
+              this.#time.clockReadUnreachable ? "unreachable" : { failed: message },
+              readStateCopy(currentLocale()),
+              () => this.#time.refreshClock(),
+              true,
+            )
+          : state === "out"
+            ? html`<wt-button
+                class="visit-clock"
+                variant="primary"
+                .disabled=${this.#time.clockActionBusy}
+                @click=${() => this.#clockAction("in")}
+                >${t("clock.in")} · ${clockTime(this.#now.now)}</wt-button
+              >`
+            : state
+              ? floorShiftActions(state, this.#time.clockActionBusy, (action) =>
+                  this.#clockAction(action),
+                )
+              : this.clockingAvailable
+                ? html`<wt-placeholder class="visit-clock"></wt-placeholder>`
+                : nothing
       }
       ${
-        message
+        state && message
           ? html`${formMessage(message)}<wt-button
                 variant="secondary"
                 @click=${() => this.#time.refreshClock()}
@@ -333,67 +373,102 @@ export class TillAccountVisit extends LitElement {
     </main>`;
   }
 
-  #editor(heading: StringKey, content: unknown) {
-    return html`<wt-top-bar
-        .heading=${t(heading)}
-        .backLabel=${t("action.back")}
-        .backDisabled=${this.busy}
-        @wt-back=${() => this.#open("you")}
-      ></wt-top-bar>
-      <main>${content}${formMessage(this.error)}</main>`;
+  #panel(content: unknown, footer = false) {
+    return html`<wt-full-screen-panel>
+      ${content}
+      ${
+        footer
+          ? html`<wt-foot-button-bar slot="footer">
+              <wt-button slot="link" data-visit-done variant="ghost" @click=${() => this.done()}
+                >${t("login.visit_done")}</wt-button
+              >
+            </wt-foot-button-bar>`
+          : nothing
+      }
+    </wt-full-screen-panel>`;
+  }
+
+  #editor(heading: string, content: unknown, pin = false) {
+    return this.#panel(
+      html`<wt-top-bar
+          slot="header"
+          .heading=${heading}
+          .backLabel=${t("action.back")}
+          .backDisabled=${this.busy}
+          @wt-back=${pin ? () => this.#backFromPin() : () => this.#open("you")}
+        ></wt-top-bar>
+        <main class=${pin ? "pin" : nothing}>${content}</main>`,
+    );
   }
 
   override render() {
     switch (this.view) {
       case "you":
-        return this.attendancePage
-          ? html`${this.#time.renderAttendanceEditors()}${this.#time.renderQuestions(this.#time.attendanceMessage(true))}`
-          : html`${this.#time.renderClockOut()}${this.#you()}`;
+        return this.#panel(
+          this.attendancePage
+            ? html`${this.#time.renderAttendanceEditors()}${this.#time.renderQuestions(this.#time.attendanceMessage(true))}`
+            : html`${this.#time.renderClockOut()}${this.#you()}`,
+          !this.attendancePage,
+        );
       case "hours":
-        return html`${this.#time.renderAttendanceEditors()}${this.#time.renderHours(t("action.back"))}`;
+        return this.#panel(
+          html`<div class="visit-time">
+            ${this.#time.renderAttendanceEditors()}${this.#time.renderHours(t("action.back"))}
+          </div>`,
+        );
       case "schedule":
-        return html`<till-schedule-screen
-          .api=${this.api}
-          .staff=${this.staff}
-          .operatorPersonId=${this.person.personId}
-          .backKey=${"action.back"}
-          @back-to-counter=${(event: Event) => {
-            event.stopPropagation();
-            this.#open("you");
-          }}
-        ></till-schedule-screen>`;
+        return this.#panel(
+          html`<till-schedule-screen
+            class="visit-time"
+            .api=${this.api}
+            .staff=${this.staff}
+            .operatorPersonId=${this.person.personId}
+            .backKey=${"action.back"}
+            @back-to-counter=${(event: Event) => {
+              event.stopPropagation();
+              this.#open("you");
+            }}
+          ></till-schedule-screen>`,
+        );
       case "language":
         return this.#editor(
-          "shell.language",
+          t("shell.language"),
           html`<wt-language-chooser
-            layout="group"
-            active=${currentLocale()}
-            .loadLocales=${() => this.api.getLocales().then((answer) => answer.locales)}
-            @wt-locale-selected=${(event: CustomEvent<{ code: string }>) => {
-              event.stopPropagation();
-              const { code } = event.detail;
-              void this.#save(async () => {
-                await this.api.putLocale(code);
-                if (this.isConnected) setLocale(code);
-              });
-            }}
-          ></wt-language-chooser>`,
+              layout="group"
+              .label=${t("shell.language")}
+              active=${currentLocale()}
+              .loadLocales=${() => this.api.getLocales().then((answer) => answer.locales)}
+              @wt-locale-selected=${(event: CustomEvent<{ code: string }>) => {
+                event.stopPropagation();
+                const { code } = event.detail;
+                void this.#save(async () => {
+                  await this.api.putLocale(code);
+                  if (this.isConnected) setLocale(code);
+                });
+              }}
+            ></wt-language-chooser
+            >${formMessage(this.error)}`,
         );
       case "phone": {
         const draft = this.draft.trim();
         return this.#editor(
-          "visit.phone",
+          t("visit.phone"),
           html`<wt-input
               type="tel"
               name="telephone"
               label=${t("visit.phone")}
               .value=${this.draft}
               .error=${this.phoneError}
+              @focusout=${() => {
+                const value = this.draft.trim();
+                if (value && !isValidTelephone(value)) this.phoneError = t("visit.phone_invalid");
+              }}
               @wt-change=${(event: CustomEvent<{ value: string }>) => {
                 this.draft = event.detail.value;
                 this.phoneError = "";
               }}
             ></wt-input>
+            ${formMessage(this.error)}
             <wt-button
               variant="primary"
               .loading=${this.busy}
@@ -408,20 +483,25 @@ export class TillAccountVisit extends LitElement {
       }
       case "pin":
         return this.#editor(
-          pinPrompts[this.pinStep]!,
-          html` <p>${fill(t("visit.pin_step"), { step: String(this.pinStep + 1) })}</p>
-            <p class="pin-dots" aria-hidden="true">${"●".repeat(this.draft.length)}</p>
-            <till-numeric-pad
-              mode="pin"
-              .value=${this.draft}
-              ?inert=${this.busy || this.#throttle.remaining > 0}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                this.draft = event.detail.value;
-                this.error = "";
-              }}
-              @pad-enter=${() => pressIfEnabled(this.renderRoot.querySelector(".pin-next"))}
-              @pad-escape=${() => this.#open("you")}
-            ></till-numeric-pad>
+          "",
+          html`<h1>${t(pinPrompts[this.pinStep]!)}</h1>
+            <p class="muted">${fill(t("visit.pin_step"), { step: String(this.pinStep + 1) })}</p>
+            <div class="pin-status">
+              ${pinDots(this.draft)}${formMessage(this.error)}
+              ${this.#throttle.remaining > 0 ? html`<span aria-hidden="true">${fill(t("login.throttled"), { n: String(this.#throttle.remaining) })}</span>` : nothing}
+            </div>
+            <div class="pad-wrap" ?inert=${this.busy || this.#throttle.remaining > 0}>
+              <till-numeric-pad
+                mode="pin"
+                .value=${this.draft}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  this.draft = event.detail.value;
+                  this.error = "";
+                }}
+                @pad-enter=${() => pressIfEnabled(this.renderRoot.querySelector(".pin-next"))}
+                @pad-escape=${() => this.#backFromPin()}
+              ></till-numeric-pad>
+            </div>
             <wt-button
               class="pin-next"
               variant="primary"
@@ -430,6 +510,7 @@ export class TillAccountVisit extends LitElement {
               @click=${() => this.#nextPin()}
               >${t(this.pinStep === 2 ? "visit.save" : "visit.next")}</wt-button
             >`,
+          true,
         );
     }
   }

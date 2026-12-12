@@ -25,10 +25,16 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
+import {
+  failedTillRead,
+  watchFirstRead,
+  type FailedReadView,
+  type FirstReadView,
+} from "../state/first-read.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
+import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
 import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
@@ -53,11 +59,7 @@ import {
   visitPicker,
   visitPickerStyles,
 } from "./till-account-visit-picker.js";
-import {
-  accountVisitScreen,
-  visitPanelStyles,
-  type AccountVisitor,
-} from "./till-account-visit-screen.js";
+import { visitPanelStyles, type AccountVisitor } from "./till-account-visit-screen.js";
 import * as pageSignIn from "../state/page-sign-in.js";
 
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
@@ -102,6 +104,7 @@ export class TillLockScreen extends LitElement {
     serverConnectionNoticeStyles,
     visitPickerStyles,
     visitPanelStyles,
+    pinDotsStyles,
     css`
       :host {
         display: flex;
@@ -204,10 +207,13 @@ export class TillLockScreen extends LitElement {
       }
 
       .pin-screen .pin-heading {
+        overflow-wrap: anywhere;
+        text-align: center;
         margin-block-end: var(--wt-space-3);
       }
 
       .pin-screen .pin-status {
+        text-align: center;
         margin-block-end: 0;
       }
 
@@ -290,30 +296,17 @@ export class TillLockScreen extends LitElement {
         grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
       }
 
-      .operator-button {
-        width: 100%;
+      .chooser-screen .operator-button {
+        --wt-action-text-align: start;
+        --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
       }
 
       .chooser-screen .operator-button::part(button) {
         block-size: 100%;
       }
 
-      .pin-heading,
       .actions .cancel::part(button) {
         overflow-wrap: anywhere;
-      }
-
-      .pin-display {
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-xl);
-        line-height: 1;
-        letter-spacing: var(--wt-space-2);
-      }
-
-      /* The pad while a throttle back-off runs: greyed and non-interactive (the inert attribute also
-         blocks focus and pointer), so the operator waits out the countdown, not a dead submit. */
-      .pad-wrap[inert] {
-        opacity: 0.5;
       }
 
       .status.error {
@@ -404,7 +397,7 @@ export class TillLockScreen extends LitElement {
   @state() private pinChanged = false;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
-  @state() private visitStaffFailed = false;
+  @state() private visitStaffFailed?: FailedReadView;
   @state() private visit?: AccountVisitor;
   #visitApi?: TillApi;
 
@@ -547,12 +540,13 @@ export class TillLockScreen extends LitElement {
     const connection = this.#connection;
     this.finding = true;
     this.visitStaff = undefined;
-    this.visitStaffFailed = false;
+    this.visitStaffFailed = undefined;
     try {
       const staff = await this.api.listVisitStaff();
       if (connection === this.#connection) this.visitStaff = staff;
-    } catch {
-      if (connection === this.#connection) this.visitStaffFailed = true;
+    } catch (error) {
+      if (connection === this.#connection)
+        this.visitStaffFailed = failedTillRead(error, "login.load_failed");
     }
   }
 
@@ -689,28 +683,28 @@ export class TillLockScreen extends LitElement {
 
   override render() {
     if (this.visit)
-      return accountVisitScreen({
-        person: this.visit,
-        api: this.#visitApi!,
-        clockingAvailable: this.clockingAvailable,
-        done: (pinChanged) => this.#endVisit(pinChanged),
-        activity: () => this.#visitIdle?.touch(),
-      });
+      return html`<till-account-visit
+        class="visit-edge"
+        .person=${this.visit}
+        .api=${this.#visitApi!}
+        .clockingAvailable=${this.clockingAvailable}
+        .done=${(pinChanged?: true) => this.#endVisit(pinChanged)}
+        @pointerdown=${() => this.#visitIdle?.touch()}
+        @keydown=${() => this.#visitIdle?.touch()}
+      ></till-account-visit>`;
     if (this.mainServerSilent) return this.#renderMainServer();
     const salesWait = this.#visibleSalesWait();
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
     if (this.finding && !this.selected && !this.#kitchen())
-      return html`<div class="screen">
-        ${visitPicker({
-          staff: this.visitStaff,
-          failed: this.visitStaffFailed,
-          query: this.visitSearch,
-          search: (value) => (this.visitSearch = value),
-          choose: (person) => this.#select(person),
-          back: () => void this.#closeVisitPicker(),
-          retry: () => void this.#findYourself(),
-        })}
-      </div>`;
+      return visitPicker({
+        staff: this.visitStaff,
+        failed: this.visitStaffFailed,
+        query: this.visitSearch,
+        search: (value) => (this.visitSearch = value),
+        choose: (person) => this.#select(person),
+        back: () => void this.#closeVisitPicker(),
+        retry: () => void this.#findYourself(),
+      });
     const pinScreen = this.selected !== undefined && !this.#kitchen();
     const noBox = this.#noBoxCausedFailure()
       ? serverConnectionNotice(true, undefined, {
@@ -939,9 +933,7 @@ export class TillLockScreen extends LitElement {
       <h1 class="heading pin-heading">${person.displayName}</h1>
       <div class="pin-status">
         <span role="status" class=${error || throttled ? "error" : nothing}>${status}</span>
-        <span class="pin-display" aria-hidden="true" ?hidden=${status !== ""}
-          >${"●".repeat(this.pin.length)}</span
-        >
+        ${pinDots(this.pin, status !== "")}
         ${throttled ? html`<span class="pin-countdown" aria-hidden="true">${t("login.throttled").replace("{n}", String(this.#throttle.remaining))}</span>` : nothing}
       </div>
       <div
