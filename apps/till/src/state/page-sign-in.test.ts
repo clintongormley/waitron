@@ -1,7 +1,19 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as pageSignIn from "./page-sign-in.js";
+import { loadedAs } from "../../test/page-load.js";
 
 const KEY = "waitron.pageSignIn";
+
+it("does not use a normal operator session to restore an account visit", async () => {
+  loadedAs("reload");
+  const person = { personId: "p1", displayName: "Ana" };
+  pageSignIn.save({ ...person, idleBy: Date.now() + 30_000 }, pageSignIn.VISIT_KEY);
+  expect(
+    await pageSignIn.resumeAccountVisit({
+      resume: async () => ({ ...person, permissions: [], locale: null }),
+    }),
+  ).toBeUndefined();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

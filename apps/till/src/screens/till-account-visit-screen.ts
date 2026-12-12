@@ -54,9 +54,8 @@ export const visitPanelStyles = css`
 export function accountVisitScreen(options: {
   person: AccountVisitor;
   api: TillApi;
-  staff: StaffMember[];
   clockingAvailable: boolean;
-  done: () => void;
+  done: (pinChanged?: true) => void;
   activity: () => void;
 }) {
   return html`<wt-full-screen-panel
@@ -67,12 +66,11 @@ export function accountVisitScreen(options: {
     <till-account-visit
       .person=${options.person}
       .api=${options.api}
-      .staff=${options.staff}
       .clockingAvailable=${options.clockingAvailable}
       .done=${options.done}
     ></till-account-visit>
     <wt-foot-button-bar slot="footer">
-      <wt-button slot="link" data-visit-done variant="ghost" @click=${options.done}
+      <wt-button slot="link" data-visit-done variant="ghost" @click=${() => options.done()}
         >${t("login.visit_done")}</wt-button
       >
     </wt-foot-button-bar>
@@ -122,8 +120,8 @@ export class TillAccountVisit extends LitElement {
 
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) person!: AccountVisitor;
-  @property({ attribute: false }) staff: StaffMember[] = [];
-  @property({ attribute: false }) done!: () => void;
+  @state() private staff: StaffMember[] = [];
+  @property({ attribute: false }) done!: (pinChanged?: true) => void;
   @property({ type: Boolean }) clockingAvailable = true;
   @state() private view: View = "you";
   @state() private attendancePage = false;
@@ -179,21 +177,22 @@ export class TillAccountVisit extends LitElement {
     if (this.clockingAvailable) {
       this.#time.startAttendance(this.person.personId, 0, 0, false);
       this.#time.startClocking(this.person.personId, 0, 0, false);
-      const { from, to } = scheduleWindow(new Date(), 1);
-      void this.api
-        .listMyShifts(from, to)
-        .then((shifts) => {
-          if (this.isConnected) this.shifts = shifts;
-        })
-        .catch(() => undefined);
     }
+    const { from, to } = scheduleWindow(new Date(), 1);
+    void this.api
+      .listMyShifts(from, to)
+      .then((shifts) => {
+        if (this.isConnected) this.shifts = shifts;
+      })
+      .catch(() => undefined);
   }
 
   override disconnectedCallback(): void {
     this.#time.stopClocking();
     this.#preparedPins = [];
     this.draft = "";
-    if (this.#previousLocale) setLocale(this.#previousLocale);
+    if (this.#previousLocale && this.#previousLocale !== currentLocale())
+      setLocale(this.#previousLocale);
     super.disconnectedCallback();
   }
 
@@ -221,7 +220,7 @@ export class TillAccountVisit extends LitElement {
     this.pinStep = 0;
     this.view = view;
     if (view === "hours") this.#time.openHours();
-    if (view === "schedule")
+    if (view === "schedule" || view === "hours")
       void this.api
         .listStaff({ everyone: true })
         .then((staff) => {
@@ -268,7 +267,7 @@ export class TillAccountVisit extends LitElement {
       const [current, pin] = this.#preparedPins;
       void this.#save(async () => {
         await this.api.putPin(current!, pin!);
-        this.done();
+        if (this.isConnected) this.done(true);
       });
     }
   }

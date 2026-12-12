@@ -106,3 +106,10 @@ it("a boot that decided nothing asks the box nothing early", () => {
   restore.ask();
   expect(resume).not.toHaveBeenCalled();
 });
+
+it("does not restore an account visit as the tab's former operator", async () => {
+  const { host } = fakeHost(async () => ({ ...ANA, permissions: [], locale: null, visit: true }));
+  const restore = new PageSignInRestore(host);
+  await restore.finish(restore.decide(true)!);
+  expect(host.signIn).not.toHaveBeenCalled();
+});

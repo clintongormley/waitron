@@ -275,9 +275,10 @@ un perfil de dispositivo, la caja aplica el cambio cuando no tiene ningún pedid
 reciba la nueva pantalla de inicio, cierra la sesión y vuelve a iniciarla para
 abrirla.
 
-Si solo necesitas fichar o consultar tu cuenta, elige **Otra persona…** en la pantalla de inicio de
-sesión de la caja. Busca tu nombre e introduce tu PIN. Puedes consultar tus horas y turnos, cambiar
-tu PIN, elegir tu idioma o actualizar tu teléfono. Pulsa **Listo** cuando devuelvas la caja.
+Para acceder a tu cuenta, elige **Otra persona…** en la pantalla de inicio de sesión de la caja.
+Busca tu nombre e introduce tu PIN. Puedes consultar tus turnos, cambiar tu PIN, elegir tu idioma
+o actualizar tu teléfono. Si tu local registra el tiempo de trabajo, también puedes fichar y
+consultar tus horas. Pulsa **Listo** cuando devuelvas la caja.
 La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la pantalla ni pulsar una tecla.
 
 ## Planifica los turnos {#rota}

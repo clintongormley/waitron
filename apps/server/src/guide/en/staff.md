@@ -257,9 +257,10 @@ After you change the idle timeout, clocking or the available screens in a device
 profile, an open till picks up the change when it has no order open. After the till picks up a new
 starting screen, sign out and sign in again to open it.
 
-If you only need to clock in or use your own account, choose **Someone else…** on the till's
-sign-in screen. Find your name, then enter your PIN. You can check your hours and schedule, change
-your PIN, choose your language or update your phone. Choose **Done** when you hand back the till.
+To use your own account, choose **Someone else…** on the till's sign-in screen. Find your name,
+then enter your PIN. You can check your schedule, change your PIN, choose your language or update
+your phone. If your venue tracks working time, you can also clock in and check your hours.
+Choose **Done** when you hand back the till.
 It also returns to sign-in after 30 seconds without a touch or key press.
 
 ## Plan the rota {#rota}

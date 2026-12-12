@@ -96,6 +96,12 @@ export function visitPicker(options: {
   </div>`;
 }
 
+export function someoneElseButton(open: () => void) {
+  return html`<wt-button class="someone-else" variant="ghost" @click=${open}
+    >${t("login.someone_else")}</wt-button
+  >`;
+}
+
 export function operatorRoster(staff: StaffMember[], choose: (person: StaffMember) => void) {
   return html`
     <div class="roster">

@@ -83,6 +83,8 @@ export const VISIT_IDLE_MS = 30_000;
 export class AccountVisitIdle {
   #deadline = 0;
   #timer?: ReturnType<typeof setTimeout>;
+  #renewal?: ReturnType<typeof setTimeout>;
+  #nextReportAt = 0;
 
   constructor(
     private readonly api: Pick<DeviceSessionApi, "noteVisitActivity">,
@@ -91,7 +93,7 @@ export class AccountVisitIdle {
   ) {}
 
   arm(idleBy: number): void {
-    this.stop();
+    clearTimeout(this.#timer);
     this.#deadline = idleBy;
     const { personId, displayName } = this.person;
     save({ personId, displayName, idleBy }, VISIT_KEY);
@@ -100,14 +102,26 @@ export class AccountVisitIdle {
 
   stop(): void {
     clearTimeout(this.#timer);
-    this.#timer = undefined;
+    clearTimeout(this.#renewal);
+    this.#timer = this.#renewal = undefined;
   }
 
   touch(): void {
-    if (Date.now() >= this.#deadline) return this.expire();
-    this.arm(Date.now() + VISIT_IDLE_MS);
-    void this.api.noteVisitActivity(this.person).catch((error: { status?: number }) => {
-      if (this.#timer !== undefined && [401, 403, 409].includes(error.status ?? 0)) this.expire();
-    });
+    if (this.#timer === undefined) return;
+    const now = Date.now();
+    if (now >= this.#deadline) return this.expire();
+    this.arm(now + VISIT_IDLE_MS);
+    if (this.#renewal !== undefined) return;
+    this.#renewal = setTimeout(
+      () => {
+        this.#renewal = undefined;
+        this.#nextReportAt = Date.now() + 1000;
+        void this.api.noteVisitActivity(this.person).catch((error: { status?: number }) => {
+          if (this.#timer !== undefined && [401, 403, 409].includes(error.status ?? 0))
+            this.expire();
+        });
+      },
+      Math.max(0, this.#nextReportAt - now),
+    );
   }
 }

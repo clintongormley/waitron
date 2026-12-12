@@ -32,6 +32,7 @@ import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { loadedAs } from "../../test/page-load.js";
 import { hoursView } from "../../test/hours-fixtures.js";
+import { attendanceInbox } from "../../test/attendance-fixtures.js";
 
 const ana: StaffMember = { personId: "p1", displayName: "Ana" };
 const ben: StaffMember = { personId: "p2", displayName: "Ben" };
@@ -137,7 +138,7 @@ describe("till-lock-screen", () => {
     onTestFinished(() => setLocale(locale));
     setLocale("en-GB");
     let endedVisitor: string | null = null;
-    let activeVisitor: string | null = null;
+    const activeVisitors: (string | null)[] = [];
     const api = new TillApi("", async (url, init) => {
       if (url === "/api/staff") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
@@ -150,7 +151,7 @@ describe("till-lock-screen", () => {
         return Response.json({ ok: true });
       }
       if (url === "/api/session/visit/activity" && init?.method === "POST") {
-        activeVisitor = new Headers(init.headers).get(PERSON_HEADER);
+        activeVisitors.push(new Headers(init.headers).get(PERSON_HEADER));
         return new Response(null, { status: 204 });
       }
       throw new Error(`Unexpected request: ${String(url)}`);
@@ -161,7 +162,7 @@ describe("till-lock-screen", () => {
     await page.getByRole("button", { name: "Someone else…" }).click({ timeout: 2000 });
     await page.getByRole("button", { name: "Ben", exact: true }).click({ timeout: 2000 });
     await type(el, "0123");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     onTestFinished(() => {
       vi.useRealTimers();
     });
@@ -172,44 +173,84 @@ describe("till-lock-screen", () => {
     if (end === "Done") click(el, "[data-visit-done]");
     else {
       await vi.advanceTimersByTimeAsync(20_000);
+      for (let tap = 0; tap < 4; tap++)
+        query(el, "[data-visit-done]")!.dispatchEvent(
+          new PointerEvent("pointerdown", { bubbles: true, composed: true }),
+        );
+      await vi.advanceTimersByTimeAsync(500);
+      expect(activeVisitors).toEqual(["p2"]);
       query(el, "[data-visit-done]")!.dispatchEvent(
         new PointerEvent("pointerdown", { bubbles: true, composed: true }),
       );
       await vi.advanceTimersByTimeAsync(29_000);
-      expect(activeVisitor).toBe("p2");
+      expect(activeVisitors).toEqual(["p2", "p2"]);
       expect(query(el, "[data-visit-done]")).not.toBeNull();
       await vi.advanceTimersByTimeAsync(1000);
     }
     await flushFake(el);
     expect(loggedIn).not.toHaveBeenCalled();
     expect(endedVisitor).toBe("p2");
+    expect(sessionStorage.getItem("waitron.pageAccountVisit")).toBeNull();
     expect(query(el, '[data-person="p1"]')).not.toBeNull();
   });
 
-  it("reloads the same account visit without signing in as an operator", async () => {
+  it("reloads a limited visit, then confirms its PIN change in the till language", async () => {
+    const locale = currentLocale();
+    setLocale("en-GB");
     reloadVisitor();
+    onTestFinished(() => setLocale(locale));
+    let saved: unknown;
     const api = new TillApi("", async (url, init) => {
       if (url === "/api/staff") return Response.json([ana]);
-      if (url === "/api/session" && init?.method === "GET") {
-        expect(new Headers(init.headers).get(PERSON_HEADER)).toBe("p2");
+      if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
+        return new Response(null, { status: 401 });
+      if (url === "/api/session" && init?.method === "GET")
         return Response.json({
           ...ben,
           permissions: [],
-          locale: null,
+          locale: "es-ES",
           visit: true,
           telephone: null,
         });
-      }
-      throw new Error(`Unexpected request: ${String(url)}`);
+      if (String(url).startsWith("/api/schedule/shifts?"))
+        return Response.json([
+          {
+            id: "shift",
+            startsAt: new Date(Date.now() - 3_600_000).toISOString(),
+            endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+            description: "Kitchen",
+            startsOffsetMinutes: 0,
+            endsOffsetMinutes: 0,
+            rosterVersionId: "rota",
+          },
+        ]);
+      if (url === "/api/session/pin" && init?.method === "PUT")
+        saved = JSON.parse(String(init.body));
+      return new Response(null, { status: 204 });
     });
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api,
+      deviceId: "till",
+      clockingAvailable: false,
+    });
     const loggedIn = vi.fn();
     el.addEventListener("logged-in", loggedIn);
-    await expect
-      .element(page.getByRole("heading", { name: "Ben" }), { timeout: 2000 })
-      .toBeVisible();
-    expect(loggedIn).not.toHaveBeenCalled();
+    await expect.element(page.getByText(/Kitchen/), { timeout: 2000 }).toBeVisible();
     expect(query(el, '[data-person="p1"]')).toBeNull();
+    await page.getByRole("button", { name: "Cambiar PIN" }).click({ timeout: 2000 });
+    for (const [digits, action] of [
+      ["0123", "Siguiente"],
+      ["4567", "Siguiente"],
+      ["4567", "Guardar"],
+    ]) {
+      await userEvent.keyboard(digits!);
+      await page.getByRole("button", { name: action, exact: true }).click({ timeout: 2000 });
+    }
+    await expect
+      .element(page.getByText("PIN changed", { exact: true }), { timeout: 2000 })
+      .toBeVisible();
+    expect(saved).toEqual({ currentPin: "0123", pin: "4567" });
+    expect(loggedIn).not.toHaveBeenCalled();
   });
 
   it("uses the visitor's identity for clocking, phone changes and a day of hours", async () => {
@@ -230,6 +271,7 @@ describe("till-lock-screen", () => {
       if (url === "/api/staff") return Response.json([ana]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
+      if (url === "/api/staff?everyone=true") return Response.json([ana, ben]);
       if (url === "/api/session")
         return Response.json({
           ...ben,
@@ -246,13 +288,7 @@ describe("till-lock-screen", () => {
       if (url === "/api/clock/in" && init?.method === "POST")
         return Response.json((clock = { ...clock, state: "working", lastEntryId: "entry" }));
       if (url === "/api/attendance/inbox")
-        return Response.json({
-          personId: "p2",
-          revision: "revision",
-          prompts: [],
-          items: [],
-          timeZone: "Europe/Madrid",
-        });
+        return Response.json({ ...attendanceInbox([]), personId: "p2" });
       if (url === "/api/attendance/hours?kind=week")
         return Response.json(hoursView({ personId: "p2", selection: { kind: "week" } }));
       if (url === "/api/attendance/day?date=2026-01-05")
@@ -284,6 +320,13 @@ describe("till-lock-screen", () => {
     const wentToCounter = vi.fn();
     el.addEventListener("back-to-counter", wentToCounter);
     await page.getByRole("button", { name: "My schedule", exact: true }).click({ timeout: 2000 });
+    const schedule = query(el, "till-account-visit")!.shadowRoot!.querySelector(
+      "till-schedule-screen",
+    )!;
+    await vi.waitFor(() => expect(schedule.staff).toEqual([ana, ben]));
+    el.deviceName = "Counter till";
+    await flush(el);
+    expect(schedule.staff).toEqual([ana, ben]);
     await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
     expect(wentToCounter).not.toHaveBeenCalled();
     await page.getByRole("button", { name: "My hours", exact: true }).click({ timeout: 2000 });

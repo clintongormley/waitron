@@ -66,6 +66,7 @@ export const catalanSignInAndShell = {
   "login.powered_by": "Amb tecnologia de",
   "login.signing_in": "Iniciant la sessió…",
   "login.throttled": "{n} s",
+  "visit.pin_changed": "PIN canviat",
   "mode.demo": "Demostració",
   "mode.live": "En servei",
   "mode.prepare": "Preparació",
@@ -108,6 +109,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "visit.pin_changed": "PIN canviat",
   "action.back": "Arrere",
   "device.chooser.use": "Fes servir este dispositiu",
   "device.join_dashboard_add": "Afig un dispositiu",
@@ -200,6 +202,7 @@ export const galicianSignInAndShell = {
   "login.no_staff": "Non hai persoal dispoñible",
   "login.not_person": "Non es {name}?",
   "login.pick_operator": "Escolle o teu nome",
+  "visit.pin_changed": "PIN cambiado",
   "login.powered_by": "Coa tecnoloxía de",
   "login.signing_in": "Iniciando sesión…",
   "login.throttled": "{n} s",

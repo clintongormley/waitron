@@ -47,7 +47,12 @@ import type { SalesWait } from "../api/server-router.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
-import { operatorRoster, visitPicker, visitPickerStyles } from "./till-account-visit-picker.js";
+import {
+  operatorRoster,
+  someoneElseButton,
+  visitPicker,
+  visitPickerStyles,
+} from "./till-account-visit-picker.js";
 import {
   accountVisitScreen,
   visitPanelStyles,
@@ -396,6 +401,7 @@ export class TillLockScreen extends LitElement {
   @state() private signingIn = false;
   @state() private kitchenRead: FirstReadView = "quiet";
   @state() private finding = false;
+  @state() private pinChanged = false;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
   @state() private visitStaffFailed = false;
@@ -521,6 +527,7 @@ export class TillLockScreen extends LitElement {
   }
 
   #select(person: StaffMember): void {
+    this.pinChanged = false;
     this.selected = person;
     this.pin = "";
     this.errorKey = undefined;
@@ -556,11 +563,12 @@ export class TillLockScreen extends LitElement {
     this.#button(".someone-else")?.focus();
   }
 
-  #endVisit(): void {
+  #endVisit(pinChanged?: true): void {
     const visit = this.visit;
     if (visit === undefined) return;
     this.#visitIdle?.stop();
     this.visit = undefined;
+    this.pinChanged = pinChanged === true;
     pageSignIn.clear(pageSignIn.VISIT_KEY);
     const ending = this.api
       .logout(visit)
@@ -684,9 +692,8 @@ export class TillLockScreen extends LitElement {
       return accountVisitScreen({
         person: this.visit,
         api: this.#visitApi!,
-        staff: this.visitStaff ?? [],
         clockingAvailable: this.clockingAvailable,
-        done: () => this.#endVisit(),
+        done: (pinChanged) => this.#endVisit(pinChanged),
         activity: () => this.#visitIdle?.touch(),
       });
     if (this.mainServerSilent) return this.#renderMainServer();
@@ -890,17 +897,10 @@ export class TillLockScreen extends LitElement {
   /** `notice` floats under the heading, over the top of the list. */
   #renderList(notice: TemplateResult | typeof nothing) {
     return html`
-      ${this.#renderHeading("login.pick_operator")} ${notice} ${this.#renderRoster()}
-      ${
-        this.deviceId === undefined || this.staff === undefined
-          ? nothing
-          : html` <wt-button
-              class="someone-else"
-              variant="ghost"
-              @click=${() => void this.#findYourself()}
-              >${t("login.someone_else")}</wt-button
-            >`
-      }
+      ${this.#renderHeading("login.pick_operator")} ${notice}
+      ${this.pinChanged ? html`<p class="status" role="status">${t("visit.pin_changed")}</p>` : nothing}
+      ${this.#renderRoster()}
+      ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
     `;
   }
 
