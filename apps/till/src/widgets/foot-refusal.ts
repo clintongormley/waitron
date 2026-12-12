@@ -213,7 +213,9 @@ export class TillFootRefusal extends LitElement {
     if (shown === this.#revealed) return;
     this.#revealed = shown;
     const step = nextStepIn(steps) ?? nextStepIn(steps, "wt-button, wt-choice-tile") ?? steps;
-    scrollClear(step, this.getBoundingClientRect().top - clear);
+    // The step with its help line, where they share a `data-refusal-step`.
+    const whole = step.closest<HTMLElement>("[data-refusal-step]") ?? step;
+    scrollClear(whole, this.getBoundingClientRect().top - clear);
   }
 
   /** Takes away the room but for the part scrolled into, so the box going moves nothing above it. */
