@@ -10,6 +10,7 @@ import {
   type WtRowActions,
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
+import { heldAsItLeaves } from "./held-as-it-leaves.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
 
 export interface ServeItem {
@@ -251,7 +252,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       sheet.toggleAttribute("data-open", event.detail.open);
       if (sheet.isConnected) view.toggle(event.detail.open);
     }}
-    >${view.opener}${view.visible ? view.sheet(serves) : nothing}</wt-row-actions
+    >${view.opener}${heldAsItLeaves(view.visible ? view.sheet(serves) : nothing)}</wt-row-actions
   >`;
 }
 

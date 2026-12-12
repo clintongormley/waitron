@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { closeLayer, layerLeaving, leaveLayer } from "./leaving-layer.js";
+import { closeLayer, layerGone, layerLeaving, leaveLayer } from "./leaving-layer.js";
 import { cleanup, frames, host, mount } from "./test-helpers.js";
 
 beforeEach(() => commands.emulateReducedMotion("no-preference"));
@@ -95,4 +95,19 @@ it("closed and shown again halfway, is not closed by the slide it cut short", as
   await frames(3);
   expect(open()).toBe(true);
   expect(host.querySelectorAll("[data-leaving]")).toHaveLength(2);
+});
+
+it("keeps the sheet's height while it leaves, whatever goes from inside it, and says when it has gone", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  sheet.innerHTML = "<p style='height: 90px'>Row</p>";
+  const { height } = sheet.getBoundingClientRect();
+  slide().finish();
+  expect(layerGone(layer)).toBeUndefined();
+  leaveLayer(layer, sheet);
+  const gone = layerGone(layer);
+  sheet.replaceChildren();
+  expect(sheet.getBoundingClientRect().height).toBe(height);
+  slide().finish();
+  await gone;
+  expect([open(), sheet.style.height, layerGone(layer)]).toEqual([false, "", undefined]);
 });
