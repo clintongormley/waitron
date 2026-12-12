@@ -748,7 +748,9 @@ and over Pay have one (`apps/till/src/order-window-steps.ts`). Still with no ste
 Counter's paid pane and the windows over it; the delivery screen a table's paid receipt moves to,
 where Back leaves the receipt for the bill instead of returning to the receipt; the Counter's phone
 menu and the floor basket, which are full-screen pages rather than windows; and windows inside a
-destination such as Find a bill or Hours, Pay opened from Find a bill included.
+destination such as Find a bill or Hours, Pay opened from Find a bill included. The receipt of an
+already-paid bill reopened at the Counter from Find a bill has no history entry either, so Back skips
+Find a bill and returns to the preceding table.
 `retireDocumentStep` in `apps/till/src/till-history-steps.ts` strips `/document/…` only from the end
 of the address, so it misses a document followed by a window's step once a window in Find a bill
 takes one.
