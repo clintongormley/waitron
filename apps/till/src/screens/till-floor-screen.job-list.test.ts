@@ -663,6 +663,38 @@ it("keeps opening the table and opening Pay on separate keyboard targets", async
   ]);
 });
 
+it("draws a late row amber, a forgotten one red and food on its way grey", async () => {
+  const bands = ["forgotten", "overdue", "warm"] as const;
+  const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: bands.map((timingBand, index) =>
+      seated(
+        { id: timingBand, timingBand, waitingSince: new Date(now - 12 * 60_000).toISOString() },
+        { id: `v${index}` },
+      ),
+    ),
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  host.style.setProperty("--wt-color-danger", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+  const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job")].map((row) => {
+    const time = row.querySelector(".floor-job-time")!;
+    return [
+      row.querySelector(".floor-job-heading")!.textContent,
+      time.textContent,
+      getComputedStyle(row).borderInlineStartColor,
+      getComputedStyle(time).color,
+    ];
+  });
+  expect(rows).toEqual([
+    ["Forgotten", "12 min", "rgb(1, 2, 3)", "rgb(1, 2, 3)"],
+    ["Late", "12 min", "rgb(4, 5, 6)", "rgb(4, 5, 6)"],
+    ["Food on its way", "12 min ago", "rgb(7, 8, 9)", "rgb(7, 8, 9)"],
+  ]);
+});
+
 it("keeps the collection colour when its minutes warn and shows clearing with a dashed strip", async () => {
   const clearing = table({
     id: "t6",

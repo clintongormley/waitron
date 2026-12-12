@@ -521,17 +521,24 @@ describe("the outline ring", () => {
     expect(el.shadowRoot!.querySelector("[data-forgotten]")).toBeNull();
   });
 
-  test("renders a steady amber ring for a warm table, no pulse, no marker", async () => {
+  test("renders a steady grey ring for a warm table, no pulse, no marker", async () => {
     const el = await mountToken(table({ timingBand: "warm" }), undefined, false);
-    expect(el.shadowRoot!.querySelector('[data-ring="waiting"]')).not.toBeNull();
+    host.style.setProperty("--wt-color-field-line", "rgb(7, 8, 9)");
+    const ring = el.shadowRoot!.querySelector('[data-ring="waiting"]')!;
+    expect(getComputedStyle(ring).color).toBe("rgb(7, 8, 9)");
     expect(pulseClasses(el)).toEqual([]);
     expect(el.shadowRoot!.querySelector("[data-forgotten]")).toBeNull();
   });
 
-  test("pulses slowly in red for an overdue table, no marker", async () => {
+  test("pulses slowly in amber for an overdue table, no marker", async () => {
     const el = await mountToken(table({ timingBand: "overdue" }), undefined, false);
+    host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
     const ring = el.shadowRoot!.querySelector('[data-ring="overdue"]')!;
     expect(ring.classList.contains("wt-pulse-slow")).toBe(true);
+    const [animation] = ring.getAnimations();
+    animation!.pause();
+    animation!.currentTime = 0;
+    expect(getComputedStyle(ring).color).toBe("rgb(4, 5, 6)");
     expect(el.shadowRoot!.querySelector("[data-forgotten]")).toBeNull();
   });
 

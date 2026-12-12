@@ -584,7 +584,6 @@ export const floorJobListStyles = css`
   .floor-job:is(
     [data-job="fire"],
     [data-job="overdue"],
-    [data-job="waiting"],
     [data-job="unavailable"],
     [data-job="table-warning"],
     [data-job="reserved"],

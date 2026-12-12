@@ -113,7 +113,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("till-floor-screen: the card's ring", () => {
-  it("rings an overdue card in red, pulsing slowly at the slow token", async () => {
+  it("rings an overdue card in amber, pulsing slowly at the slow token", async () => {
     const { el, host } = await mountFloor([table({ timingBand: "overdue" })], {
       reducedMotion: false,
     });
@@ -121,6 +121,11 @@ describe("till-floor-screen: the card's ring", () => {
     const ring = card(el).querySelector<HTMLElement>('[data-ring="overdue"]')!;
     expect(pulses(ring)).toEqual(["wt-pulse-slow"]);
     expect(getComputedStyle(ring).animationDuration).toBe("5s");
+    host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
+    const [animation] = ring.getAnimations();
+    animation!.pause();
+    animation!.currentTime = 0;
+    expect(getComputedStyle(ring).color).toBe("rgb(4, 5, 6)");
     expect(card(el).dataset.top).toBe("overdue");
     const box = card(el).getBoundingClientRect();
     const outline = ring.getBoundingClientRect();
@@ -158,16 +163,18 @@ describe("till-floor-screen: the card's ring", () => {
     expect(getComputedStyle(ring).boxShadow).toContain("rgb(4, 5, 6)");
   });
 
-  it("rings a waiting card in steady amber, not blue", async () => {
+  it("rings a waiting card in steady grey, not amber or blue", async () => {
     const { el, host } = await mountFloor([table({ signals: [longWait("warm")] })], {
       reducedMotion: false,
     });
+    host.style.setProperty("--wt-color-field-line", "rgb(7, 8, 9)");
     host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
     const ring = card(el).querySelector<HTMLElement>('[data-ring="waiting"]')!;
     expect(pulses(ring)).toEqual([]);
     const shadow = getComputedStyle(ring).boxShadow;
-    expect(shadow).toContain("rgb(4, 5, 6)");
+    expect(shadow).toContain("rgb(7, 8, 9)");
+    expect(shadow).not.toContain("rgb(4, 5, 6)");
     expect(shadow).not.toContain("rgb(1, 2, 3)");
   });
 
