@@ -108,14 +108,14 @@ describe("the kitchen board's help", () => {
       "English",
       helpEn,
       en,
-      "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap a Ready dish to put it back to Preparing. On a Whole ticket card, the dishes move together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
+      "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap Undo to return a dish to Preparing. In the Ready column, tap the dish itself. On a Whole ticket card, a dish tap moves the dishes together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
       "Tap a heading to fold its column. Use Columns to choose which columns show, and in what order.",
     ],
     [
       "Spanish",
       helpEs,
       es,
-      "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca un plato Listo para devolverlo a Preparando. En una tarjeta de Toda la comanda, los platos avanzan juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
+      "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca Deshacer para devolver un plato a Preparando. En la columna Listo, toca el propio plato. En una tarjeta de Toda la comanda, al tocar un plato se mueven juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
       "Toca una cabecera para plegar su columna. Con Columnas eliges qué columnas se ven y en qué orden.",
     ],
   ] as const) {
@@ -125,7 +125,7 @@ describe("the kitchen board's help", () => {
       expect(help["help.kitchen.columns"]).toContain(words["station.columns"]);
     });
 
-    it(`the station card's help is the owner's text of 2026-11-03 (${language})`, () => {
+    it(`the station card's help explains how to reverse a Ready dish (${language})`, () => {
       expect(help["help.kitchen.card"]).toBe(card);
     });
 

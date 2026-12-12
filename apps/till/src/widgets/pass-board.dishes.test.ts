@@ -113,7 +113,7 @@ describe("A773 pass board widget: dishes", () => {
     expect(
       [...subText.querySelectorAll(".modifier")].map((modifier) => modifier.textContent!.trim()),
     ).toEqual(["+ Leche avena", "+ 2 × Sirope"]);
-    const name = item.querySelector(".item-name")!.getBoundingClientRect();
+    const name = item.querySelector(".dish-name")!.getBoundingClientRect();
     const option = answer.getBoundingClientRect();
     const extraText = document.createRange();
     extraText.selectNodeContents(subText.querySelector(".modifier")!);
@@ -235,6 +235,8 @@ describe("A773 pass board widget: dishes", () => {
     ]);
     expect(row.querySelector(".allergen-chip")).toBeNull();
     await expectLargerThanDefault(el, row);
+    expect(row.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(26);
+    expect(getComputedStyle(row.querySelector(".allergen-label")!).fontSize).toBe("16px");
     expect(row.textContent).toContain(t("allergens.contains"));
     expect(itemOf(el, "pending").querySelector(".item-allergens")).toBeNull();
     expect(itemOf(el, "pending").textContent).not.toMatch(/review|revisi/i);
@@ -285,6 +287,9 @@ describe("A773 pass board widget: dishes", () => {
     expect(await namedIcons(withRef.querySelector(".extra-allergens")!)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
     ]);
+    expect(withRef.querySelector(".extra-allergens wt-icon")!.getBoundingClientRect().width).toBe(
+      26,
+    );
     expect(withRef.querySelector(".allergen-chip, [data-diet]")).toBeNull();
     expect(itemOf(el, "for").querySelector("[data-crossref]")!.textContent).toContain(
       "for BURG at Grill",
@@ -730,6 +735,20 @@ describe("A773 pass board widget: dishes", () => {
     }
   });
 
+  it("emphasises Ready in the same readable size as other dish states", async () => {
+    const el = await inProgress([
+      passItem({ id: "cooking", state: "preparing", phase: "preparing" }),
+      passItem({ id: "finished", state: "ready", phase: "ready" }),
+    ]);
+    const cooking = getComputedStyle(itemOf(el, "cooking").querySelector(".item-caption")!);
+    const ready = itemOf(el, "finished").querySelector(".item-caption")!;
+    expect(cooking.fontSize).toBe("16px");
+    expect(getComputedStyle(ready).fontSize).toBe(cooking.fontSize);
+    const word = ready.querySelector("strong")!;
+    expect(word.textContent).toBe("Ready");
+    expect(getComputedStyle(word).fontWeight).toBe("700");
+  });
+
   it("draws a fractional dish with its frozen unit", async () => {
     const el = await inProgress([
       passItem({ name: "Pan", qty: "0.375", unitName: { "es-ES": "kg" }, unitPrecision: 3 }),
@@ -765,6 +784,12 @@ describe("A773 pass board widget: dishes", () => {
       }),
     ]);
     expect(names(el)).toEqual(["2 × Croqueta", "0.5 kg Pulpo", "200 g Almendras"]);
+    const item = itemOf(el, "ti-each");
+    expect(item.querySelector(".row-qty")?.textContent).toBe("2 ×");
+    const nameStart = (id: string) =>
+      itemOf(el, id).querySelector(".dish-name")!.getBoundingClientRect().left;
+    expect(nameStart("ti-each")).toBe(nameStart("ti-kg"));
+    expect(nameStart("ti-kg")).toBe(nameStart("ti-g"));
   });
 
   it("draws no allergy marker and no kitchen note on a card without them", async () => {

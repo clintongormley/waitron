@@ -1740,7 +1740,10 @@ which loads no component.
 uses the screen’s decimal mark, removes trailing zeros and includes the unit where applicable.
 
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
-`0.5 kg Pulpo`, with the unit in the screen language.
+`0.5 kg Pulpo`, with the unit in the screen language. Pass `dishLineParts` to `kitchenDishName` on
+Station, Pass and Pass display. It puts the quantity in its own column and starts the wrapping name
+beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the displayed
+quantities to align the rows within the card.
 
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
 Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Cheese`, or
@@ -1755,10 +1758,12 @@ its whole border and duration label, and adds a divider when an action is presen
 
 On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
 `--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for
-option answers, extras, dish notes and guest allergy warnings. Extras use muted ink and
+option answers, extras, dish notes and guest allergy warnings. The warning uses
+`--wt-font-weight-kitchen-allergy` at every dish state. Extras use muted ink and
 `kitchenExtraAllergens` draws their named icons. Use `dishNote` for the recorded note with its
 speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Draw options and extras
-before the note, other-station references, Contains and the warning. Indent only the extras.
+before the note, other-station references, Contains and the warning. Align these with the name
+and indent the extras beneath them.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device

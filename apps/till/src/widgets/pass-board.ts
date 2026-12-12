@@ -20,7 +20,7 @@ import {
 } from "../state/pass-view.js";
 import { kitchenPortionKey, portionGroups } from "../state/portion-groups.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
-import { dishLine } from "./dish-format.js";
+import { dishLineParts } from "./dish-format.js";
 import { groupName } from "./group-name.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import {
@@ -31,6 +31,7 @@ import {
   dishNote,
   heldPart,
   kitchenBoardStyles,
+  kitchenDishName,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
@@ -150,7 +151,6 @@ export class TillPassBoard extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
-      .item-caption,
       .item-closed {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
@@ -335,6 +335,19 @@ export class TillPassBoard extends LitElement {
             : [],
         )
       : [];
+    const dishes = this.#rowsOf(view).map((members) => {
+      const row = members[0]!;
+      const { item } = row;
+      const parts = dishLineParts(
+        {
+          quantity: members.length === 1 ? item.qty : String(members.length),
+          unitName: item.unitName,
+          soldInEach: item.soldInEach,
+        },
+        item.name,
+      );
+      return { row, parts };
+    });
     return kitchenCard({
       key: card.key,
       orders: card.orders.map((order) => {
@@ -364,11 +377,10 @@ export class TillPassBoard extends LitElement {
           card.orders.length === 1 ? "" : ` #${order.orderNumber}`,
         ),
       ),
-      body: html`
-        <ul class="items">
-          ${this.#rowsOf(view).map((members) => this.#item(members))}
-        </ul>
-      `,
+      quantities: dishes.map(({ parts }) => parts.quantity),
+      body: html`<ul class="items">
+        ${dishes.map(({ row, parts }) => this.#item(row, parts))}
+      </ul>`,
       actions: [
         this.#fire(view),
         this.#groupReady(view),
@@ -383,26 +395,15 @@ export class TillPassBoard extends LitElement {
     });
   }
 
-  /** `members`: identical portions drawn as one row from its first. */
-  #item(members: readonly ItemView[]): TemplateResult {
-    const view = members[0]!;
+  #item(view: ItemView, parts: ReturnType<typeof dishLineParts>): TemplateResult {
     const { item } = view;
     const held = item.phase === "held";
-    const label = dishLine(
-      {
-        quantity: members.length === 1 ? item.qty : String(members.length),
-        unitName: item.unitName,
-        soldInEach: item.soldInEach,
-      },
-      item.name,
-    );
     return html`<li
       class="item state-${item.state} ${view.dimmed ? "dimmed" : ""} ${held ? "held" : ""}"
       data-item=${item.id}
       ?data-dimmed=${view.dimmed}
     >
-      <span class="item-name">${label}</span>
-      ${this.#caption(view.caption)}
+      ${kitchenDishName(parts, "item")} ${this.#caption(view.caption)}
       ${
         view.forgotten
           ? html`<span class="item-forgotten-flag" data-forgotten
@@ -427,7 +428,7 @@ export class TillPassBoard extends LitElement {
 
   #caption(caption: ItemCaption): TemplateResult | typeof nothing {
     const words = captionWords(caption);
-    return words === null ? nothing : html`<span class="item-caption">${words}</span>`;
+    return words === null ? nothing : html`<span class="item-caption dish-state">${words}</span>`;
   }
 
   #fire(view: CardView): TemplateResult | typeof nothing {
@@ -525,16 +526,22 @@ function rows(items: readonly ItemView[]): ItemView[][] {
   );
 }
 
-function captionWords(caption: ItemCaption): string | null {
+function captionWords(caption: ItemCaption): TemplateResult | string | null {
   switch (caption.kind) {
     case "none":
       return null;
+    case "held":
+      return t("pass.column.held");
     case "waitingForPass":
       return `${t("pass.waiting_for_pass")} · ${caption.station}`;
     case "otherPass":
       return t("pass.other_pass").replace("{station}", () => caption.station);
-    case "state":
-      return `${t(`station.state.${caption.state}` as const)} · ${caption.station}`;
+    case "state": {
+      const state = t(`station.state.${caption.state}` as const);
+      const word =
+        caption.state === "ready" ? html`<strong class="dish-ready">${state}</strong>` : state;
+      return html`${word} · ${caption.station}`;
+    }
     case "alreadyAt":
       return `${t(`station.state.${caption.state}` as const)} · ${t("pass.already_at").replace(
         "{station}",

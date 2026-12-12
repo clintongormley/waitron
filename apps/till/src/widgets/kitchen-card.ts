@@ -1,5 +1,7 @@
 import { formatDayLength, type TimingBand } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
+import { rowQuantitiesText } from "./row-quantities.js";
 import { fill, t } from "../i18n/t.js";
 import { kitchenAllergyMarker } from "./kitchen-allergy-block.js";
 import { ageAccentClasses } from "./kitchen-board-parts.js";
@@ -33,6 +35,7 @@ interface KitchenCard {
   reducedMotion?: boolean;
   advance?: { run: () => void; label: string };
   notes?: readonly Part[];
+  quantities?: readonly string[];
   body: TemplateResult;
   actions: readonly Part[];
   help: Part;
@@ -79,6 +82,10 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
   return html`<article
     class="ticket help-anchor help-inset ${waiting} ${accent}${card.ready ? " card-ready" : ""}"
     data-card=${card.key}
+    style=${styleMap({
+      "--row-quantities":
+        card.quantities === undefined ? undefined : rowQuantitiesText(card.quantities),
+    })}
     data-order=${card.groupId === undefined ? nothing : card.orders[0]?.orderNumber}
     data-card-group=${card.groupId ?? nothing}
   >
@@ -222,7 +229,8 @@ export const kitchenCardStyles = [
     .age {
       grid-column: 2;
       border-radius: var(--wt-radius-md);
-      padding: var(--wt-space-1) var(--wt-space-2);
+      padding: var(--wt-space-1) var(--wt-space-3);
+      line-height: 1.4;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
       background: var(--age-fill);
@@ -246,6 +254,7 @@ export const kitchenCardStyles = [
 
     .kitchen-note {
       margin: 0;
+      font-size: var(--wt-font-size-kitchen-detail);
       color: var(--wt-color-text);
       overflow-wrap: anywhere;
     }

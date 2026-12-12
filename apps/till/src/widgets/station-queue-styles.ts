@@ -96,19 +96,37 @@ export const stationQueueStyles = css`
     gap: 0;
   }
 
-  .line-main {
+  .line.undoable {
     display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .line-copy {
+    flex: 1 1 min-content;
+  }
+
+  .line-copy .kitchen-allergy {
+    overflow-wrap: break-word;
+  }
+
+  .undoable .line-name :is(.row-qty, .dish-name) {
+    text-decoration: line-through;
+    color: var(--wt-color-text-muted);
+  }
+
+  [data-undo-dish] {
+    margin-inline-start: auto;
+    min-inline-size: calc(var(--wt-tap-min) * 2.5);
+    --wt-action-font-size: var(--wt-font-size-kitchen-detail);
+  }
+
+  [data-undo-dish]::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
 
   .line-move {
     overflow-wrap: anywhere;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .line-state {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }

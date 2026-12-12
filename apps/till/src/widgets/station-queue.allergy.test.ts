@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget, resetPage } from "./test-helpers.js";
+import { STATION_COLUMNS } from "../state/kitchen-columns.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./test-helpers.js";
 import { TillStationQueue } from "./station-queue.js";
 import {
   allergyBlock,
@@ -138,6 +145,56 @@ describe("A669 boards station", () => {
       expect(getComputedStyle(dishBlock).fontWeight).toBe("800");
       host.style.removeProperty("--wt-color-danger");
       await expectNoA11yViolations(host);
+    },
+  );
+
+  it.each([true, false])(
+    "keeps a finished dish's allergy readable with Overview %s",
+    async (overview) => {
+      setLocale("en");
+      await pageAt(1024, 844);
+      const group = allergyQueue();
+      const finished = group.items[1]!;
+      finished.name = "HAKE";
+      finished.allergy = {
+        who: "Seat 2",
+        allergens: { gluten: { kinds: ["wheat"] } },
+        note: null,
+        clashes: {},
+        labels: {
+          en: { avoids: ["Cereals containing gluten (Wheat)"], clashes: [] },
+          es: { avoids: ["Cereales que contienen gluten (Trigo)"], clashes: [] },
+        },
+      };
+      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [group],
+        columns: {
+          ...STATION_COLUMNS,
+          hidden: overview ? STATION_COLUMNS.hidden : [...STATION_COLUMNS.hidden, "overview"],
+        },
+      });
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-overview]") !== null).toBe(overview);
+      const row = el.shadowRoot!.querySelector('[data-item="unticked"]')!;
+      expect(row.querySelector("[data-undo-dish]")).not.toBeNull();
+      const warning = row.querySelector("[data-kitchen-allergy]")!;
+      expect(getComputedStyle(warning).fontSize).toBe("19px");
+      expect(getComputedStyle(warning).fontWeight).toBe("800");
+
+      const heading = [...warning.firstElementChild!.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE,
+      )!;
+      expect(heading.textContent).toBe("ALLERGY · Seat 2: Cereals containing gluten (Wheat)");
+      const card = row.closest("[data-card]")!.getBoundingClientRect();
+      const range = document.createRange();
+      for (const word of heading.textContent!.matchAll(/\S+/g)) {
+        range.setStart(heading, word.index);
+        range.setEnd(heading, word.index + word[0].length);
+        expect(range.getClientRects(), word[0]).toHaveLength(1);
+        const bounds = range.getBoundingClientRect();
+        expect(bounds.left, word[0]).toBeGreaterThanOrEqual(card.left);
+        expect(bounds.right, word[0]).toBeLessThanOrEqual(card.right);
+      }
     },
   );
 

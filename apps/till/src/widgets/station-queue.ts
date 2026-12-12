@@ -10,7 +10,7 @@ import { classifyBand, conjunctionList, thousandthsToDecimal } from "@waitron/sh
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
-import { dishLine, quantityText } from "./dish-format.js";
+import { dishLine, dishLineParts, quantityText } from "./dish-format.js";
 import {
   type CourseSection,
   type KitchenCard,
@@ -35,6 +35,7 @@ import {
   dishNote,
   heldPart,
   kitchenBoardStyles,
+  kitchenDishName,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
@@ -219,7 +220,7 @@ export class TillStationQueue extends LitElement {
   @state() private chosenTab?: ColumnKey;
   /** A collapsed column whose heading was just tapped: chosen if opening it turns the board to tabs. */
   #opening?: ColumnKey;
-  /** The column whose tab or heading takes the focus from a heading or tab the next drawing removes. */
+  /** The column whose heading or tab takes focus when the current control disappears. */
   #refocus?: ColumnKey;
   #drewTabs = false;
 
@@ -235,7 +236,14 @@ export class TillStationQueue extends LitElement {
         ? ((focused.dataset.columnToggle ?? this.#tabPicker?.focusedOption) as
             ColumnKey | undefined)
         : undefined;
-    if (focusedKey !== undefined && (tabs !== this.#drewTabs || !shown.includes(focusedKey))) {
+    const undoColumn = focused?.closest<HTMLElement>("[data-column-key]")?.dataset.columnKey as
+      ColumnKey | undefined;
+    if (focused?.hasAttribute("data-undo-dish") && undoColumn !== undefined) {
+      this.#refocus = shown.includes(undoColumn) ? undoColumn : shown[0];
+    } else if (
+      focusedKey !== undefined &&
+      (tabs !== this.#drewTabs || !shown.includes(focusedKey))
+    ) {
       this.#refocus = shown.includes(focusedKey) ? focusedKey : shown[0];
     }
     this.#drewTabs = tabs;
@@ -248,6 +256,7 @@ export class TillStationQueue extends LitElement {
     const key = this.#refocus;
     if (key === undefined) return;
     this.#refocus = undefined;
+    if (this.shadowRoot?.activeElement?.hasAttribute("data-undo-dish")) return;
     const picker = this.#tabPicker;
     if (picker) {
       void picker.updateComplete.then(() => {
@@ -287,7 +296,7 @@ export class TillStationQueue extends LitElement {
     const stationId = group.stationId ?? this.stationId;
     if (stationId === undefined) return;
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
-    if (group.bumpMode === "ticket") {
+    if (group.bumpMode === "ticket" && !(item.state === "ready" && card.column !== "ready")) {
       this.#advanceDishes(dishesAt(card, item.state), stationId, to);
     } else if (members.length > 1) {
       this.#advanceDishes(
@@ -654,6 +663,7 @@ export class TillStationQueue extends LitElement {
       <section
         class="tab-panel"
         data-tab-panel=${chosen}
+        data-column-key=${chosen}
         data-column=${chosenDrawn?.column ?? "overview"}
       >
         ${
@@ -687,6 +697,7 @@ export class TillStationQueue extends LitElement {
         return html`<section
           class="column column-${drawn.column} ${collapsed ? "collapsed" : ""}"
           data-column=${drawn.column}
+          data-column-key=${key}
         >
           ${columnHeading(
             key,
@@ -724,6 +735,7 @@ export class TillStationQueue extends LitElement {
         card.orderOf.get(members[0]!.id)!,
         members,
         this.#stateWord(card, members[0]!),
+        this.#dishParts(members[0]!, members.length),
       );
     const { sections } = card;
     // One shared course is named in the heading; its dishes keep their `.course` wrapper (D5).
@@ -770,6 +782,9 @@ export class TillStationQueue extends LitElement {
               label: `${t("station.bump_ticket")} #${first.orderNumber}`,
             },
       notes: card.orders.map((order) => kitchenOrderNote(order.kitchenNote, tag(order))),
+      quantities: sections.flatMap((section) =>
+        section.rows.map((members) => this.#dishParts(members[0]!, members.length).quantity),
+      ),
       body: html`
         ${stage === undefined ? nothing : this.#wholeTicket(first)}
         ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
@@ -805,12 +820,16 @@ export class TillStationQueue extends LitElement {
     let word: string | undefined;
     if (item.firedAt === null) {
       if (card.since !== null || mixedHeld(card)) {
-        word = t(item.phase === "requested" ? "pass.waiting_for_pass" : "station.group_held");
+        word = t(item.phase === "requested" ? "pass.waiting_for_pass" : "pass.column.held");
       }
     } else if (COLUMNS.indexOf(item.state) > COLUMNS.indexOf(card.column)) {
       word = t(`station.state.${item.state}` as const);
     }
-    return word === undefined ? nothing : html`<span class="line-state">${word}</span>`;
+    return word === undefined
+      ? nothing
+      : html`<span class="line-state dish-state ${item.state === "ready" ? "dish-ready" : ""}"
+          >${word}</span
+        >`;
   }
 
   /** `members`: identical portions drawn as one row from its first (A803 design §3.1). */
@@ -819,18 +838,18 @@ export class TillStationQueue extends LitElement {
     group: MergedQueueGroup,
     members: StationQueueItem[],
     state: TemplateResult | typeof nothing,
+    parts: ReturnType<typeof dishLineParts>,
   ): TemplateResult {
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
-    const name = members.length === 1 ? item.name : this.#dish(item, members.length);
+    const label = `${parts.quantity} ${parts.name}`;
+    const name = members.length === 1 ? item.name : label;
     const station =
       group.stationId === undefined ? undefined : this.stationNames?.get(group.stationId);
-    const main = html`<span class="line-main">
-        <span class="line-name">${this.#dish(item, members.length)}</span>${state} </span
-      >${
-        station === undefined
-          ? nothing
-          : html`<span class="line-station" data-line-station>${station}</span>`
-      }`;
+    const main = html`${kitchenDishName(parts, "line")}${state}${
+      station === undefined
+        ? nothing
+        : html`<span class="line-station" data-line-station>${station}</span>`
+    }`;
     const move = item.lastMove;
     const attribution =
       move === undefined
@@ -851,19 +870,31 @@ export class TillStationQueue extends LitElement {
     const allergens = dishAllergens(item, "line");
     const allergy = kitchenAllergyBlock(item.allergy);
     const held = item.firedAt === null;
-    const next = NEXT[item.state];
-    const line = held
-      ? html`<span class="line state-${item.state} held" data-item=${item.id}
-          >${main}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}</span
-        >`
-      : html`<button
-          class="line state-${item.state}"
-          data-item=${item.id}
-          @click=${() => this.#bump(card, group, members, next)}
-        >
-          ${main}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}
-          <span class="visually-hidden">${this.#bumpLabel(group, item.state)}</span>
-        </button>`;
+    const undo = !held && item.state === "ready" && card.column !== "ready";
+    const next = () => this.#bump(card, group, members, NEXT[item.state]);
+    const content = html`${main}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}`;
+    const line =
+      held || undo
+        ? html`<span
+            class="line state-${item.state} ${held ? "held" : "undoable"}"
+            data-item=${item.id}
+          >
+            ${undo ? html`<span class="line-copy">${content}</span>` : content}
+            ${
+              undo
+                ? html`<wt-button
+                    variant="secondary"
+                    data-undo-dish
+                    aria-label=${`${t("expo.undo")} · ${label} · #${group.orderNumber}`}
+                    @click=${next}
+                    >${t("expo.undo")}</wt-button
+                  >`
+                : nothing
+            }
+          </span>`
+        : html`<button class="line state-${item.state}" data-item=${item.id} @click=${next}>
+            ${content}<span class="visually-hidden">${this.#bumpLabel(group, item.state)}</span>
+          </button>`;
     if (!this.#movable(item)) return line;
     return html`<div class="movable">
       ${line}
@@ -889,8 +920,11 @@ export class TillStationQueue extends LitElement {
   }
 
   /** The name is the server-resolved kitchen label and is rendered as sent. */
-  #dish(item: StationQueueItem, portions: number): string {
-    return dishLine(portions === 1 ? item : { ...item, quantity: String(portions) }, item.name);
+  #dishParts(item: StationQueueItem, portions: number) {
+    return dishLineParts(
+      portions === 1 ? item : { ...item, quantity: String(portions) },
+      item.name,
+    );
   }
 
   #bumpLabel(group: StationQueueGroup, state: TicketState): string {

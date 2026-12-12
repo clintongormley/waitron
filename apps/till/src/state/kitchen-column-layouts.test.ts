@@ -53,7 +53,9 @@ describe("A773 column layouts", () => {
     const storage = fakeStorage();
     saveColumnState(storage, scope, { ...STATION_COLUMNS, collapsed: ["held"] });
     vi.mocked(storage.setItem).mockClear();
-    const layouts = new KitchenColumnLayouts(STATION_COLUMNS, () => storage);
+    const narrow = { ...STATION_COLUMNS, hidden: [...STATION_COLUMNS.hidden, "overview" as const] };
+    const layouts = new KitchenColumnLayouts(narrow, () => storage);
+    expect(layouts.get(scope, "st-1").hidden).not.toContain("overview");
     expect(layouts.get(scope, "st-1").collapsed).toEqual(["held"]);
     layouts.get(scope, "st-1");
     expect(storage.getItem).toHaveBeenCalledTimes(1);

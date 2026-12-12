@@ -102,17 +102,25 @@ export function serveListed(
   return dishes.map((dish) => ({ lineId: dish.lineId, quantity: trimQuantity(dish.quantity) }));
 }
 
-export function dishLine(
+export function dishLineParts(
   line: {
     quantity: string;
     unitName?: Record<string, string> | null;
     soldInEach?: boolean;
   },
   name: string,
-): string {
+) {
   const unit = line.soldInEach ? "" : unitText(line.unitName);
   const quantity = withUnit(line.quantity, unit);
-  return unit === "" ? formatQuantityName(quantity, name) : `${quantity} ${name}`;
+  return {
+    quantity: unit === "" ? formatQuantityName(quantity, "").trimEnd() : quantity,
+    name,
+    unit: unit !== "",
+  };
+}
+
+export function dishLine(line: Parameters<typeof dishLineParts>[0], name: string): string {
+  return `${dishLineParts(line, name).quantity} ${name}`;
 }
 
 export function kitchenExtraLabel(extra: {

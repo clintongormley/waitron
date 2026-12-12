@@ -19,7 +19,8 @@ import {
 import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
 import { nutritionIcons } from "./nutrition-icons.js";
-import { kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { type dishLineParts, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { kitchenNoteText, quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -72,6 +73,7 @@ export function ageAccentClasses(band: TimingBand, reducedMotion?: boolean): str
 
 export const kitchenBoardStyles = css`
   ${kitchenExtraStyles}
+  ${quantitySizerStyles}
 
   .width-probe {
     height: 0;
@@ -86,11 +88,21 @@ export const kitchenBoardStyles = css`
     list-style: none;
   }
 
+  .ticket {
+    container: kitchen-ticket / inline-size;
+  }
+
+  .item,
+  .line,
+  .line-copy {
+    display: grid;
+    grid-template-columns: max-content minmax(min-content, 1fr);
+    align-items: start;
+    gap: var(--wt-space-1);
+  }
+
   .item,
   .line {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
     padding: var(--wt-space-2) var(--card-inset);
     border: 0;
     background: transparent;
@@ -106,13 +118,71 @@ export const kitchenBoardStyles = css`
     border-top: 1px dashed var(--wt-color-field-line);
   }
 
-  .item-name,
-  .line-name {
+  :is(.item, .line, .line-copy) > * {
+    grid-column: 2;
+    min-inline-size: 0;
+  }
+
+  :is(.item, .line, .line-copy) > :is(.item-name, .line-name) {
+    display: grid;
+    grid-column: 1 / span 2;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    grid-template-columns: subgrid;
     min-width: 0;
     font-size: var(--wt-font-size-kitchen-dish);
     font-weight: var(--wt-font-weight-kitchen-dish);
     line-height: 1.25;
     overflow-wrap: break-word;
+  }
+
+  .row-qty {
+    ${quantityCell}
+    max-inline-size: calc(0.4 * (100cqi - 2 * var(--card-inset)));
+    padding-inline-end: var(--wt-space-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row-qty:not([data-unit]) {
+    white-space: nowrap;
+  }
+
+  .row-sizer::after {
+    font-size: inherit;
+    font-weight: inherit;
+    overflow-wrap: normal;
+  }
+
+  @container kitchen-ticket (300px <= inline-size < 360px) {
+    .row-qty {
+      inline-size: min-content;
+      overflow-wrap: normal;
+    }
+  }
+
+  @container kitchen-ticket (inline-size < 300px) {
+    .item,
+    .line,
+    .line-copy {
+      grid-template-columns: minmax(min-content, 1fr);
+    }
+
+    :is(.item, .line, .line-copy) > * {
+      grid-column: 1;
+    }
+
+    :is(.item, .line, .line-copy) > :is(.item-name, .line-name) {
+      display: block;
+      grid-column: 1;
+    }
+
+    .row-qty {
+      max-inline-size: none;
+      padding-inline-end: 0;
+    }
+
+    .row-sizer {
+      display: none;
+    }
   }
 
   .item-crossrefs,
@@ -138,6 +208,10 @@ export const kitchenBoardStyles = css`
     padding-inline-start: var(--wt-space-3);
   }
 
+  .modifier-answer {
+    font-weight: var(--wt-font-weight-medium);
+  }
+
   .modifier-answer,
   .item-note,
   .line-note {
@@ -153,6 +227,7 @@ export const kitchenBoardStyles = css`
 
   [data-note] > svg {
     flex: none;
+    color: var(--wt-color-text-muted);
     width: var(--wt-font-size-kitchen-detail);
     height: var(--wt-font-size-kitchen-detail);
   }
@@ -161,7 +236,7 @@ export const kitchenBoardStyles = css`
     min-width: 0;
   }
 
-  [data-item] > .kitchen-allergy {
+  [data-item] .kitchen-allergy {
     font-size: var(--wt-font-size-kitchen-detail);
     font-weight: var(--wt-font-weight-kitchen-allergy);
   }
@@ -172,6 +247,31 @@ export const kitchenBoardStyles = css`
     align-items: center;
     gap: var(--wt-space-1);
     margin-inline-start: var(--wt-space-1);
+  }
+
+  [data-item-allergens] wt-icon,
+  .extra-allergens wt-icon {
+    width: var(--wt-font-size-kitchen-dish);
+    height: var(--wt-font-size-kitchen-dish);
+  }
+
+  .ticket .kitchen-allergy-marker {
+    padding-block: calc(var(--wt-space-1) + 1px);
+  }
+
+  .dish-state,
+  .allergen-label {
+    font-size: calc(var(--wt-font-size-md) * 16 / 14);
+    color: var(--wt-color-text-muted);
+  }
+
+  .dish-state {
+    font-weight: var(--wt-font-weight-medium);
+  }
+
+  .dish-ready {
+    color: var(--wt-color-badge-success-text);
+    font-weight: var(--wt-font-weight-kitchen-dish);
   }
 
   .allergen-label {
@@ -398,6 +498,15 @@ export function heldPart(count: number): TemplateResult {
   </h3>`;
 }
 
+export function kitchenDishName(
+  dish: ReturnType<typeof dishLineParts>,
+  prefix: string,
+): TemplateResult {
+  return html`<span class="${prefix}-name"
+    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"> ${dish.name}</span></span
+  >`;
+}
+
 /** What a dish's sub-lines read, on the station's items and the pass's alike. */
 type DishLines = Pick<ExpoItem, "id" | "note" | "asServed" | "modifiers" | "optionSnapshots">;
 
@@ -406,7 +515,7 @@ export function dishNote(item: DishLines, prefix: string): TemplateResult | type
   const note = item.note ?? null;
   if (note === null || note === "") return nothing;
   return html`<span class="${prefix}-customisation" data-item-customisation=${item.id}>
-    <span class="${prefix}-note" data-note>${kitchenNoteIcon}<span>${note}</span></span>
+    <span class="${prefix}-note" data-note>${kitchenNoteIcon}${kitchenNoteText(note)}</span>
   </span>`;
 }
 

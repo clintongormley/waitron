@@ -8,6 +8,7 @@ import { orderLabel } from "../widgets/order-label.js";
 export type PassMode = "pass" | "monitor" | "all_stations";
 export type ItemCaption =
   | { kind: "none" }
+  | { kind: "held" }
   | { kind: "waitingForPass"; station: string }
   | { kind: "otherPass"; station: string }
   | { kind: "state"; state: TicketState; station: string }
@@ -44,9 +45,9 @@ export function passItemBand(item: PassCardItem, now: number): TimingBand | null
   return classifyBand(Date.parse(since), now, item.thresholds);
 }
 
-function captionOf(item: PassCardItem): ItemCaption {
+function captionOf(item: PassCardItem, showHeld: boolean): ItemCaption {
   const station = item.stationName;
-  if (item.phase === "held") return { kind: "none" };
+  if (item.phase === "held") return { kind: showHeld ? "held" : "none" };
   if (item.phase === "requested") {
     return item.informational
       ? { kind: "otherPass", station }
@@ -57,11 +58,11 @@ function captionOf(item: PassCardItem): ItemCaption {
     : { kind: "state", state: item.state, station };
 }
 
-function itemView(item: PassCardItem, now: number): ItemView {
+function itemView(item: PassCardItem, now: number, showHeld = false): ItemView {
   const band = passItemBand(item, now);
   return {
     item,
-    caption: captionOf(item),
+    caption: captionOf(item, showHeld),
     dimmed: item.informational,
     band,
     forgotten: item.visible && band === "forgotten",
@@ -86,7 +87,10 @@ function cardView(
   runsPass: boolean,
   now: number,
 ): CardView {
-  const items = card.items.map((item) => itemView(item, now));
+  const showHeld = card.items.some(
+    (item) => item.visible && !item.informational && item.firedAt !== null,
+  );
+  const items = card.items.map((item) => itemView(item, now, showHeld));
   const hidden = (card.hiddenItems ?? []).map((item) => itemView(item, now));
   const dishes = card.hiddenItems === undefined ? card.items : [...card.items, ...card.hiddenItems];
   const fireShown = column === "toFire" && mode === "pass" && runsPass;
