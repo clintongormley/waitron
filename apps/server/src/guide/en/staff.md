@@ -54,7 +54,8 @@ On the passkey screen, **Log in with passkey** starts passkey verification and *
 opens the password screen.
 On the password screen, choose **I’ve forgotten my password**. Enter the six-digit code from your
 email, type your new password twice and choose **Save password**. The box checks the code, so you
-can do this on the local network. If you request another code, use the most recent one.
+can do this on the local network. If you request another code, use the most recent one. After five
+wrong codes, you can get another code 30 minutes after your most recent reset email.
 The acknowledgement is the same for every address. Resetting a password does not enable a
 disabled account.
 

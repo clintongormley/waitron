@@ -943,9 +943,9 @@ describe("login-screen", () => {
 
       expect(api.requestPasswordReset).toHaveBeenCalledWith("pending@example.test");
       expect(field(el, "reset-code")).toBeTruthy();
-      expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent).toContain(
-        "open the link in an invitation",
-      );
+      const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
+      expect(notice).toContain("pending@example.test");
+      expect(notice).toContain("open the link in an invitation");
     },
   );
 
