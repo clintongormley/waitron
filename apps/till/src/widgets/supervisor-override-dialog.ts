@@ -14,7 +14,7 @@ import { CountdownController } from "../state/countdown-controller.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import { footMessage, footMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -91,7 +91,6 @@ export class TillSupervisorOverrideDialog extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
-    footMessageStyles,
     css`
       .operator {
         margin: 0 0 var(--wt-space-3);
@@ -212,7 +211,6 @@ export class TillSupervisorOverrideDialog extends LitElement {
       .sheet-actions {
         inline-size: min(100%, calc(var(--wt-till-form-column-width) + 2 * var(--wt-space-4)));
         margin-inline: auto;
-        --wt-foot-message-inset: var(--wt-space-3);
       }
 
       .sheet-actions wt-foot-button-bar {
@@ -693,8 +691,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
         </div>
         <div class="sheet-content">${this.#renderEntry(locked)}</div>
         <div slot="footer" class="sheet-actions">
-          ${footMessage(this.#errorText(), { closable: this.#wait.remaining === 0 })}
           <wt-foot-button-bar layout="row">
+            ${formMessage(this.#errorText(), "message")}
             <wt-button class="cancel" variant="secondary" @click=${() => this.#cancel()}>
               ${t("action.cancel")}
             </wt-button>
