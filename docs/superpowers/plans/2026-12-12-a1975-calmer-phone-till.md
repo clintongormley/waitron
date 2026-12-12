@@ -136,8 +136,12 @@ translation files are not counted. `wc -l` at 90b5ca46d6.
 
 ## The cut
 
-1. **PR 1 · Sheets: white over a frosted screen, sliding in and out** (~200 product lines, ~400 of tests, eleven
-   tasks). Detailed below.
+1. **PR 1 · Sheets: white over a frosted screen, sliding in and out**, as two pull requests (watcher, 12 Dec
+   00:58). Detailed below.
+   - **PR 1a:** the white sheet, the frost and the slide in, with their docs and pictures: Tasks 2, 3, 5 (the frost
+     and the slide in), 10 and 11.
+   - **PR 1b:** the slide out: Tasks 1, 4, 6 to 9 and the phone's Menu sliding away (Task 5), with its own
+     pictures and the two notes for the owner (open questions 1 and 2).
 2. **PR 2 · ☰ says what it holds, and no mode strip** (~170).
 3. **PR 3 · No shortcut band; a pencil on the table** (~95 added, ~200 removed).
 4. **PR 4 · An order somebody is taking is not "not sent"** (~40). Light path.
@@ -152,6 +156,9 @@ A1984 and A1974 have not already redrawn. Each leaves main working.
 ---
 
 ## PR 1 · Sheets: white over a frosted screen, sliding in and out
+
+**PR 1a leaves every close as it is today:** the sheet goes at once, and what `:popover-open`, `open`, focus and the
+toggle event say does not change. Everything below about leaving, closing and `leaving-layer.ts` is PR 1b.
 
 Every till menu and sheet is solid white with a grey line over its top and down its sides. The screen behind
 is blurred and veiled in the page's own colour in place of the dark layer. The sheet slides up from the
@@ -178,7 +185,7 @@ column is frosted; the menu beside it stays clear.
 | The frost | the till's menu box veil: `--wt-color-veil`, `--wt-blur-veil`, `--wt-color-veil-solid` (`packages/ui-core/src/tokens/structure.css:177-181`), as `apps/till/src/widgets/menu-cover.ts` uses them |
 | The frost behind a sheet that is a dialog | `wt-dialog`'s `::backdrop`, given a blur and side insets by the sheet |
 | The slide | `--wt-duration-move` (150 ms), already the sheet's duration |
-| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that both `wt-row-actions` and `wt-step-sheet` call. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up |
+| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that both `wt-row-actions` and `wt-step-sheet` call. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up. Two pieces already finish only after their own movement: `wt-notice.ts:105` fades, then goes on `animationend` or `animationcancel`, and `wt-disclosure.ts:336-347` waits for its own height `transitionend`, ignoring events from anything inside it. `leaving-layer.ts` takes their rule (only the sheet's own movement counts, and one cut short still finishes) and differs because two components need it on a layer they do not draw alone, and because a sheet with nothing moving (reduced motion) sends no event and must close at once. PR 1b's Task 4 tries their event first |
 | Keeping a sheet its owner takes out until it has slid away | **New**, a small Lit directive, `leavingSheet`, at four places. Search: `rg -n "extends AsyncDirective" apps packages`; `track-dialog.ts` records open dialogs and keeps nothing in the page |
 
 **How it is built.** Probed on a test page, not the till, in Playwright's Chromium 159 and WebKit 27.2 (12 Dec):
@@ -291,15 +298,18 @@ Failing tests first:
 
 1. `wt-dialog.test.ts`: an ordinary dialog's backdrop is still the dark layer, unblurred. `wt-step-sheet.test.ts`:
    a `modal` sheet's backdrop is the veil with the blur, inside the inline inset, and its sheet slides in; a
-   centred one and a form at a wide width fade in and do not slide; closing any of them closes it at once.
+   centred one and a form at a wide width fade in and do not slide; closing any of them closes it at once. The same
+   for a window holding a rising panel (clocking out, a manager's PIN, a dish's options).
 2. `wt-full-screen-panel.test.ts`: the two cases that pin a rise from 23 px now pin the panel's full height.
 3. `apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts`: the phone's Menu layer is the veil;
-   closing it slides it down and then hides it, and a tap on the order reaches it meanwhile.
+   opening it slides it in. PR 1b: closing it slides it down and then hides it, and a tap on the order reaches it
+   meanwhile.
 
-Then: two variables on `wt-dialog`'s `::backdrop` (blur, default none; inline inset, default 0) set by
-`wt-step-sheet`; `sheetEnterStyles` in `wt-full-screen-panel`; and `.menu-sheet-scrim` in `table-menu-sheet.ts`,
+Then: variables on `wt-dialog`'s `::backdrop` (its colour; blur, default none; inline inset, default 0) set by
+`wt-step-sheet` and by the three rising windows; `sheetEnterStyles` in `wt-full-screen-panel`; and `.menu-sheet-scrim` in `table-menu-sheet.ts`,
 whose `[hidden]` waits for the slide in CSS (it is not a pop-up, so nothing is drawn over it). The three rising
-windows keep their dark layer (open question 3). Look at the phone's Menu with the filter box open inside it:
+windows get the frost too (watcher, 12 Dec): `wt-full-screen-panel` draws them with the same sheet top, handle and
+slide, so a dark layer behind them would be a second look for one piece. Look at the phone's Menu with the filter box open inside it:
 `menu-cover.ts` draws its own veil there, and it must still read as one.
 
 ### Task 6 · The four sheets their owner takes out
@@ -377,7 +387,9 @@ that menu opens inside the order column only with #5794. PR 1 does not wait for 
 - `Design rule change: Motion — a sheet slides in from the bottom edge, or ☰'s out of the bar, over
   --wt-duration-move with ease-out, and back with ease-in; the frost fades with it; with reduced motion both
   appear and go at once. A sheet that is a dialog slides in and goes at once.` The last sentence is open question 1's;
-  open question 2 adds the panels beside a button.
+  open question 2 adds the panels beside a button. PR 1a's line covers the slide in only; PR 1b's adds the rest.
+- Each pull request's lines also name the entry of DESIGN.md's "Current drawings" they replace: for PR 1, the sheets'
+  look in `m2b`, `m2e` and `m3a`–`m3f`.
 
 **Review weight.** No risk trigger: light path. It changes a piece every till screen uses, so the run-it seat
 gets the list of sheets above and tries opening, closing, reopening mid-slide and tapping through.
@@ -463,7 +475,8 @@ and "keeps the Live label without a Demo bar" in `till-app.test.ts` (the owner's
 **Pictures.** `m1a`–`m1h`, the PIN screen's badge, and one of each held reader (the greeting, Check your times, Fix
 my hours, a table's sheet, the guest's tip) at 390 and 1024; both languages and themes.
 
-**Design rule change:** the ☰ order; the Demo and Preparation badge and no mode strip (NOTES-menus, NOTES-start).
+**Design rule change** (replaces Current drawings' "Floor ☰ menu and zone sheet", the 1 Dec two-layer menu, with
+`m1a`–`m1h`): the ☰ order; the Demo and Preparation badge and no mode strip (NOTES-menus, NOTES-start).
 **Review weight.** Light path.
 
 ---
@@ -515,7 +528,7 @@ through the band); `floor-look.test.ts` (Not sent's words inside a table); till 
 **Pictures.** `f1`, `f2`, `f3` at 390 and 1024; a joined table, a small round table and an allergy table with a
 pencil; a table under the Key's corner; the wide handheld's bar. Both languages and themes.
 
-**Design rule change:** no shortcut band; the corner pencil; the Key clear of the pencil; "Other jobs" never
+**Design rule change** (replaces Current drawings' "Floor, phone" frames with `f1`–`f5`): no shortcut band; the corner pencil; the Key clear of the pencil; "Other jobs" never
 alone; Find a bill's title; Spanish floor jobs are infinitives.
 
 **Review weight.** Light path. The run-it seat tries every way back listed above on a handheld.
@@ -601,7 +614,7 @@ becomes ‹); `till-app` tests that press them or the corner's language and them
 refusal and with each notice; no box answering; the greeting on a break (Not now) and, once A1979 P6 has landed,
 clocked out (I'm not working).
 
-**Design rule change:** ☰ before sign-in; the PIN screen's ‹; the device chooser. **Review weight.** These are
+**Design rule change** (the PIN screen leaves "Screens with no approved drawing" for `p0`–`p3`): ☰ before sign-in; the PIN screen's ‹; the device chooser. **Review weight.** These are
 sign-in screens: full ceremony, though no request changes.
 
 ---
@@ -644,6 +657,10 @@ themes. **Design rule change:** the type scale (NOTES-start, replacing Typograph
 
 ## Open questions
 
+**Answered by the watcher, 12 Dec 00:58** (`~/waitron-campaign-b/questions.md`): PR 1a starts now; 3 yes, with the
+rising windows; 4, 5, 6 and 7 as recommended (lane K is told); 8 the minute, with an order left alone for over a minute
+shown in PR 4's pictures. 1 and 2 go to the owner with PR 1b's pictures.
+
 1. **For the owner, with PR 1's pictures: some sheets slide in but go at once when closed.** Those that stop the page
    until you answer (Seated today, Split joined tables, "Has this table paid?", the two discount questions, moving a
    booking or a delivery, the two for an overpaid bill, clocking out, a manager's PIN, a dish's options beside the
@@ -654,7 +671,8 @@ themes. **Design rule change:** the type scale (NOTES-start, replacing Typograph
    Table details at 1024). Recommend: a 16 px move from the button's side with a fade, not a full slide.
 3. **Does every till sheet get the frost, or only menus?** The frames draw two menus; the approved rule says "a
    till sheet". Recommend: every `wt-step-sheet`, centred and form ones too, and the phone's Menu; ordinary
-   windows and the three rising ones (clocking out, a manager's PIN, a dish's options) keep the dark layer.
+   windows keep the dark layer. **Watcher, 12 Dec: yes, and the three rising windows (clocking out, a manager's PIN, a
+   dish's options) get the frost too.**
 4. **Sizes on the order screen: lane K or here.** A1984's approved boards draw its ⋮ rows at 16 and new dishes'
    prices at 15; the later scale says 14. Recommend: lane K builds its remaining PRs at the new scale and PR 6
    changes only what is left. The watcher tells lane K.
