@@ -407,8 +407,8 @@ const message = () => ({
   displayName: "Recipient",
   locale: "en-GB",
   timeZone: "Europe/Madrid",
-  expiresAt: new Date(Date.now() + 1800000).toISOString(),
-  token: Buffer.alloc(32, 7).toString("base64url"),
+  expiresAt: new Date(Date.now() + 600000).toISOString(),
+  code: "012345",
 });
 
 it("submits one signed structured message and waits for acceptance with a separate status id", async () => {
@@ -452,7 +452,7 @@ it("submits one signed structured message and waits for acceptance with a separa
   try {
     expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
     expect(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")).not.toContain(
-      payload.token,
+      payload.code,
     );
     expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual([
       "email-submit",

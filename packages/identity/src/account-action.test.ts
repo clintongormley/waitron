@@ -17,6 +17,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
   ACCOUNT_ACTION_TTL_MS,
+  assertPasswordResetAttemptAvailable,
   completeAccountAction,
   completePasswordResetByCode,
   confirmEmailChangeByCode,
@@ -249,8 +250,17 @@ describe("management account actions", () => {
       await expect(redeem(email, action.code!)).rejects.toMatchObject({
         code: "account_action.rate_limited",
       });
+      expect(await redeem("code-other-clock@x.com", "654321")).toBeNull();
       const corrected = new Date(now.getTime() - 1_000);
+      await expect(
+        run((tx) => assertPasswordResetAttemptAvailable(tx, email, corrected)),
+      ).resolves.toBeUndefined();
       expect(await redeem(email, action.code!, corrected)).toBeNull();
+      expect(
+        suite.db.get(
+          sql`select count from password_reset_attempts where expires_at=${later(30).toISOString()}`,
+        ),
+      ).toBeUndefined();
       expect(await redeem(email, action.code!)).toMatchObject({ personId });
     });
 

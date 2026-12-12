@@ -364,7 +364,7 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify(
     "password_reset_attempts",
     "state",
-    "password reset attempt limits, pruned by later refusals",
+    "password reset attempt limits, pruned by the next unblocked code submission",
   ),
   classify(
     "webauthn_credentials",
