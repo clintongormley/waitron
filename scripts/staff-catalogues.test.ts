@@ -216,9 +216,10 @@ const tillPayKeys = [
   /^(bill_pay|card|card_reader|other_card|paid|payment_slip|pay_equipment|presented_pay|receipt_language|split_equally|tender)\./,
   /^invoice\.(choose_receipt|full(?:_instead)?|pay_[a-z0-9_]+)$/,
   /^equipment\.(card_terminal|receipt|scan_qr|nfc_allow|show_list|switched_off|take(?:_title|_question(?:_person)?)?|taken(?:_person)?)$/,
-  /^sale\.(?!refund$|over_simplified_limit$|order_over_simplified_limit$)[a-z_]+$/,
+  /^sale\.(?!refund$)[a-z_]+$/,
+  /^meal_end\.|^bill\.(print|issued|take_rest)$/,
   /^action\.(confirm_payment|pay_and_send|place|use_different_reader)$/,
-  /^(bill\.pay_with_bill_payments|comp\.free|deferred_close\.title|give_back\.portion_count|guest_bill\.skip|take_payment\.not_permitted)$/,
+  /^(bill\.pay_with_bill_payments|deferred_close\.title|give_back\.portion_count|guest_bill\.skip|take_payment\.not_permitted)$/,
   /^(label\.(change|tendered|total)|reader_picker\.(empty|heading))$/,
 ];
 
@@ -227,6 +228,26 @@ function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
     Object.entries(strings).filter(([key]) => tillPayKeys.some((rule) => rule.test(key))),
   );
 }
+
+function tillDiscounts(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(adjust|discount|discount_check|bill_discount|comp|cancel_below_paid)\.|^cancel\.(few_words|answer_back)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillDiscountCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^adjustment\.|^adjustment_reason\.not_found$/.test(code),
+  ),
+);
+
+const tillBillPrintCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) => code.startsWith("meal_end.")),
+);
 
 function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
@@ -241,7 +262,7 @@ function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
 function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^adjust\.(note(_required)?|no_reasons|reason(_required|s_error)?)$|^(action\.new_sale|meal_end\.(mark_served|unserved_heading)|receipt\.error|refresh\.held_after_sale|refund\.provider_balance_unavailable|reprint\.error)$/.test(
+      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice|settlement|cancel_item|finish_table)\.|^(action\.new_sale|receipt\.error|refresh\.held_after_sale|refund\.provider_balance_unavailable|reprint\.error)$/.test(
         key,
       ),
     ),
@@ -692,6 +713,24 @@ const topics: {
     base: localizedCodeText(tillCodeTables[table], "ca-ES"),
     overrides: localizedCodeText(tillCodeTables[table], "ca-ES-valencia"),
   })),
+  {
+    name: "Catalan and Valencian till discounts",
+    english: tillDiscounts(tillEnglish),
+    base: tillDiscounts(tillCatalogues["ca-ES"]),
+    overrides: tillDiscounts(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till discount refusals",
+    english: localizedCodeText(tillDiscountCodes, "en"),
+    base: localizedCodeText(tillDiscountCodes, "ca-ES"),
+    overrides: localizedCodeText(tillDiscountCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till bill print refusals",
+    english: localizedCodeText(tillBillPrintCodes, "en"),
+    base: localizedCodeText(tillBillPrintCodes, "ca-ES"),
+    overrides: localizedCodeText(tillBillPrintCodes, "ca-ES-valencia"),
+  },
   {
     name: "Catalan and Valencian till Pay refusals",
     english: localizedCodeText(tillPayCodes, "en"),

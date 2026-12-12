@@ -304,19 +304,19 @@ describe("the till's comp words follow the Discount sheet's (design D10)", () =>
     "discount_check.",
     "cancel_below_paid.",
   ];
-  const compKeys = (strings: Record<string, string>) =>
+  const compKeys = (strings: Partial<Record<StringKey, string>>) =>
     Object.entries(strings).filter(
       ([key]) =>
         COMP_PREFIXES.some((prefix) => key.startsWith(prefix)) || key === "table.discount_bill",
     );
 
-  it.each([
-    ["en", en],
-    ["es", es],
-  ])("starts Discount the bill with the Discount… word (%s)", (_, strings) => {
-    const word = strings["comp.title"].replace(/…$/, "");
-    expect(strings["table.discount_bill"].startsWith(word)).toBe(true);
-  });
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "starts Discount the bill with the Discount… word (%s)",
+    (locale) => {
+      const word = t("comp.title", locale).replace(/…$/, "");
+      expect(t("table.discount_bill", locale).startsWith(word)).toBe(true);
+    },
+  );
 
   it.each([
     ["en", en],
@@ -327,13 +327,17 @@ describe("the till's comp words follow the Discount sheet's (design D10)", () =>
     }
   });
 
-  it.each([
-    ["en", en],
-    ["es", es],
-  ])("names a free comp with the Free choice's word (%s)", (_, strings) => {
-    const free = strings["comp.free"].toLowerCase();
-    expect(strings["discount.make_free"].toLowerCase()).toContain(free);
-    expect(strings["discount.make_one_free"].toLowerCase()).toContain(free);
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "names a free comp with the Free choice's word (%s)",
+    (locale) => {
+      const free = t("comp.free", locale).toLowerCase();
+      expect(t("discount.make_free", locale).toLowerCase()).toContain(free);
+      expect(t("discount.make_one_free", locale).toLowerCase()).toContain(free);
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"])("has no comp string that says convidar in %s", (locale) => {
+    expect(compKeys(catalogues[locale]!).filter(([, text]) => /convid/i.test(text))).toEqual([]);
   });
 
   it("has no Spanish comp string that says invitar", () => {
@@ -350,10 +354,7 @@ describe("the till's comp words follow the Discount sheet's (design D10)", () =>
 // axe's label-in-name rule: a button whose accessible name is longer than its visible words must
 // still contain them, so speech input can press it by what it shows.
 describe("a discount button's longer name holds the words it shows", () => {
-  it.each([
-    ["en", en],
-    ["es", es],
-  ] as const)("%s", (_, strings) => {
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])("%s", (locale) => {
     const pairs = [
       ["discount_check.remove_named", "discount_check.remove"],
       ["discount_check.replace_named", "discount_check.replace"],
@@ -363,7 +364,7 @@ describe("a discount button's longer name holds the words it shows", () => {
       ["bill_discount.remove_named", "action.remove"],
     ] as const satisfies readonly (readonly [StringKey, StringKey])[];
     for (const [named, shown] of pairs) {
-      expect(fill(strings[named], { name: "X", dish: "X" }), named).toContain(strings[shown]);
+      expect(fill(t(named, locale), { name: "X", dish: "X" }), named).toContain(t(shown, locale));
     }
   });
 });
@@ -644,6 +645,8 @@ describe("Print the bill's own sentences", () => {
   it.each([
     ["en-GB", "Bill issued"],
     ["es-ES", "Cuenta emitida"],
+    ["ca-ES", "Compte emès"],
+    ["ca-ES-valencia", "Compte emés"],
   ])("says the bill was issued, not that paper came out, in %s", (locale, message) => {
     expect(catalogues[locale]?.["bill.issued"]).toBe(message);
   });

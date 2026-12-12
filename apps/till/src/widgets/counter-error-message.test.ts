@@ -8,7 +8,10 @@ import type { CounterError } from "../state/counter-error.js";
 import "@waitron/ui/src/components/wt-button.js";
 
 let host: HTMLElement | undefined;
-afterEach(() => host?.remove());
+afterEach(() => {
+  host?.remove();
+  setLocale("en");
+});
 
 async function drawnButton(error: CounterError, selector: string): Promise<HTMLElement> {
   applyTokens(document.documentElement);
@@ -41,6 +44,15 @@ it("the over-limit refusal names the limit for a simplified invoice", () => {
     "This order is over €20.00, the limit for a simplified invoice.",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "shows the simplified invoice limit for a sent order in %s",
+  (locale) => {
+    setLocale(locale);
+    const words = errorText({ orderOverLimit: "20.00" }, [], []);
+    expect(String(words).replace(/\s/g, " ")).toMatch(/^La comanda supera els 20,00 €/);
+  },
+);
 
 it("in Spanish, the over-limit refusal names the limit for a simplified invoice", () => {
   setLocale("es-ES");

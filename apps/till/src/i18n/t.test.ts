@@ -8,6 +8,7 @@ import {
   currentLocale,
   differentPeopleText,
   fill,
+  overLimitText,
   pickLocale,
   setLocale,
   subscribeLocale,
@@ -246,6 +247,13 @@ it("names the server's large-bill limit in the different-people question, in Eng
 
 it("resolves an English base key to Spanish", () => {
   expect(t("action.pay", "es-ES")).toBe("Cobrar");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("formats the simplified invoice limit in %s", (locale) => {
+  setLocale(locale);
+  expect(overLimitText("1000.20").replace(/\s/g, " ")).toBe(
+    "La comanda superaria els 1.000,20 €, el límit d’una factura simplificada.",
+  );
 });
 
 it("falls back to the English base when a locale lacks the key", () => {
