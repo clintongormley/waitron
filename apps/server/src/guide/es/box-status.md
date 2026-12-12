@@ -105,7 +105,7 @@ instaló la versión ofrecida o volvió a la anterior. Si recibes un correo sobr
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si
-el servidor los reintenta solo o el encargado tiene que resolver alguno. También dice **Sin enviar desde**
+el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
 y cuándo se hizo el más antiguo.
 
 Si no se han podido leer los avisos, la página sigue mostrando todas las filas y avisa de que una

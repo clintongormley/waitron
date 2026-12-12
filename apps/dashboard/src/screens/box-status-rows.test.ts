@@ -433,9 +433,7 @@ describe("boxStatusRows", () => {
     expect(line({ ...base, state: "streaming", lagMs: 60_000 }).line).toBe(
       fill("box_status.bucket.behind", { minutes: "1" }),
     );
-    expect(line({ ...base, state: "streaming", lagMs: 179_999 }).line).toBe(
-      fill("box_status.bucket.behind", { minutes: "2" }),
-    );
+    expect(line({ ...base, state: "streaming", lagMs: 179_999 }).line).toBe("2\u00a0min behind");
     expect(line({ ...base, state: "paused", lagMs: 0 }).line).toBe(
       t("box_status.bucket.not_copying"),
     );
@@ -522,6 +520,10 @@ describe("boxStatusRows", () => {
       [],
     ).rows;
     expect(row(unsent, "tax").line).toBe(fill("box_status.tax.unsent", { count: "12" }));
+    const held = notice("fiscal.records_unsent", "warning", { count: 12, held: 1 });
+    expect(row(boxStatusRows(quietHealth({ notices: [held] }), []).rows, "tax").line).toBe(
+      "12 registros sin enviar · al menos uno está retenido",
+    );
     setLocale("en");
     expect(row(unsent, "tax").line).not.toBe(fill("box_status.tax.unsent", { count: "12" }));
   });
@@ -621,8 +623,12 @@ describe("the Clock row's comparison with the tax agency", () => {
         },
       }).details[0];
     const time = "22\u00a0Oct\u00a02026\u00a012:03";
-    expect(detail(90)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "90" }));
-    expect(detail(-90)).toBe(fill("box_status.clock.compared_behind", { time, seconds: "90" }));
+    expect(detail(90)).toBe(
+      `Compared with the tax agency at ${time} · the box was 90\u00a0s ahead`,
+    );
+    expect(detail(-90)).toBe(
+      `Compared with the tax agency at ${time} · the box was 90\u00a0s behind`,
+    );
     expect(detail(61)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "61" }));
     expect(detail(-60)).toBe(fill("box_status.clock.compared", { time, seconds: "60" }));
     expect(detail(60)).toBe(fill("box_status.clock.compared", { time, seconds: "60" }));
