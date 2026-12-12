@@ -2,7 +2,7 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
   title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirmi l’hora.",
-  why: "Per evitar que es repeteixi cap sèrie de facturació, el servidor només en crea una de nova quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra a sota per confirmar l’hora des d’aquest dispositiu.",
+  why: "Per evitar que es repeteixi cap sèrie de facturació, el servidor només crea les noves sèries quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra a sota per confirmar l’hora des d’aquest dispositiu.",
   keyLabel: "Clau mestra",
   keyRefused: "La clau mestra és incorrecta.",
   wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
@@ -102,7 +102,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
   },
   "es-ES": {
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
-    why: "Para que ninguna serie de facturas se repita, solo crea sus series nuevas cuando su hora está confirmada. Sigue sola en cuanto pueda comprobar su hora por internet, o cuando se confirme su hora en la página donde se empezó la restauración. Si esa página está cerrada, escribe abajo la clave maestra para confirmar la hora desde este dispositivo.",
+    why: "Para que ninguna serie de facturas se repita, solo crea sus series nuevas cuando su hora está confirmada. Sigue solo en cuanto pueda comprobar su hora por internet, o cuando se confirme su hora en la página donde se empezó la restauración. Si esa página está cerrada, escribe abajo la clave maestra para confirmar la hora desde este dispositivo.",
     keyLabel: "Clave maestra",
     keyRefused: "Clave maestra incorrecta.",
     wrongKey: "Clave maestra incorrecta. La clave esperada es la del {keyName}.",
