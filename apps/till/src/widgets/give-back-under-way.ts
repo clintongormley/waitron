@@ -325,7 +325,7 @@ export class TillGiveBackUnderWay extends LitElement {
     // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
     if (lost !== null)
       await this.#giveCash(lost.amount, lost.tenderId)().catch((error: unknown) => {
-        if (this.#savedCash() === null || NEEDS_APPROVER.has(refusalOf(error).code)) return;
+        if (this.#savedCash() === null) return;
         this.#asked = true;
         throw error;
       });

@@ -882,12 +882,12 @@ describe("the cash to hand over", () => {
       expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
     });
 
-    it.each([
-      ["for a right, asking for no PIN", { code: "authorization.not_permitted", status: 403 }],
-      ["as never made", { code: "invoice_correction.not_open", status: 409 }],
-    ])("says only how the refund ended when it is refused %s", async (_name, refusal) => {
+    it("says only how the refund ended when the cash was never paid out", async () => {
       const { api, el } = await lostCash(FILED);
-      api.giveInvoiceCorrectionCash.mockRejectedValueOnce(refusal);
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce({
+        code: "invoice_correction.not_open",
+        status: 409,
+      });
       await choose(el, "check");
       expect(await shown(el)).toEqual({
         title: "Refunded",
@@ -899,6 +899,24 @@ describe("the cash to hand over", () => {
       });
       expect(sentCash(api)).toHaveLength(2);
       expect(api.listApprovers).not.toHaveBeenCalled();
+    });
+
+    it("asks for a PIN, and does not say Refunded, when the cash sent again needs one", async () => {
+      const { api, el, replayed } = await lostCash(FILED);
+      api.giveInvoiceCorrectionCash
+        .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+        .mockResolvedValueOnce(replayed);
+      await choose(el, "check");
+      await vi.waitFor(() => expect(find(el, "till-supervisor-override-dialog")).not.toBeNull());
+      expect(find(el, "[data-left]")).not.toBeNull();
+      const override = { personId: "boss", pin: "1234" };
+      find(el, "till-supervisor-override-dialog")!.dispatchEvent(
+        new CustomEvent("override-confirm", { detail: override }),
+      );
+      expect((await shown(el)).heading).toBe("€6.00 refunded");
+      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      const [first, , approved] = sentCash(api);
+      expect(approved).toEqual([first![0], { ...first![1], override }]);
     });
 
     it("stays under way while the cash sent again has no answer either, then says it", async () => {
