@@ -263,7 +263,7 @@ describe("till-floor-screen: the map's look", () => {
       outline: "waiting",
       pulse: null,
       cue: { icon: "floor-bill", text: en["floor.cue_bill"] },
-      description: `${seatedWord}, ${en["signal.bill_requested"]}, ${en["signal.wait_warm"]}`,
+      description: `${seatedWord}, ${en["signal.bill_requested"]}, Food on its way`,
     });
     expect(lookOf(drawn(el, "t3"))).toEqual({
       fill: "calm",

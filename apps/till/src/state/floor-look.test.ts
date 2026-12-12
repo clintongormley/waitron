@@ -126,6 +126,9 @@ describe("MAP_PRECEDENCE", () => {
 });
 
 describe("mapLook", () => {
+  const startLocale = currentLocale();
+  afterEach(() => setLocale(startLocale));
+
   it("names the longest-waiting collection station on the map and pin while keeping the danger paint", () => {
     const members = [
       table({
@@ -194,23 +197,43 @@ describe("mapLook", () => {
       waitingStationName: "Grill",
     });
     expect(mapLook([warm, forgotten], now).job).toMatchObject({
-      text: "Chase the Bar",
-      compact: "Chase",
-      time: "17 min ago",
+      text: "Forgotten",
+      compact: "Forgotten",
+      time: "17 min",
+      compactTime: "17′",
     });
     const noMatchingTime = table({ ...warm, signals: [wait("forgotten")] });
     expect(mapLook([noMatchingTime], now).job).toEqual({
-      text: "Chase the kitchen",
-      compact: "Chase",
+      text: "Forgotten",
+      compact: "Forgotten",
     });
   });
 
   it.each([
-    ["overdue", "Late"],
-    ["warm", "On its way"],
-  ] as const)("shortens the %s job without reusing the state name", (timingBand, compact) => {
-    const row = table({ timingBand, waitingSince: inMinutes(-11) });
-    expect(mapLook([row], now).job).toMatchObject({ compact, compactTime: "11′" });
+    ["en", "overdue", "Late", "72′", "1 h 12 min", "Late"],
+    ["en", "forgotten", "Forgotten", "72′", "1 h 12 min", "Forgotten"],
+    ["en", "warm", "Food on its way", "72′", "1 h 12 min ago", "On its way"],
+    ["es", "overdue", "Retraso", "72′", "1 h 12 min", "Retraso"],
+    ["es", "forgotten", "Olvidado", "72′", "1 h 12 min", "Olvidado"],
+    ["es", "warm", "Platos en camino", "72′", "hace 1 h 12 min", "En camino"],
+    ["ca-ES", "overdue", "Retard", "72′", "1 h 12 min", "Retard"],
+    ["ca-ES", "forgotten", "Oblidat", "72′", "1 h 12 min", "Oblidat"],
+  ] as const)(
+    "in %s says how long a %s table has waited, and how long ago only for food on its way",
+    (locale, timingBand, text, compactTime, time, compact) => {
+      setLocale(locale);
+      const row = table({ timingBand, waitingSince: inMinutes(-72) });
+      expect(mapLook([row], now).job).toEqual({ text, time, compact, compactTime });
+    },
+  );
+
+  it("says how long the table has needed checking, without ago", () => {
+    const tbl = table({ signals: [{ kind: "quiet_table", dueAt: inMinutes(-14) }] });
+    expect(mapLook([tbl], now)).toMatchObject({
+      cue: { icon: "floor-timer", text: "14 min" },
+      job: { text: "Check the table", time: "14 min", compactTime: "14′" },
+      description: "Seated, Check the table · 14 min",
+    });
   });
 
   it("counts a fire job's age from its due time and schedules its next minute", () => {
@@ -414,7 +437,7 @@ describe("mapLook", () => {
         fill: "calm",
         outline: "waiting",
         pulse: null,
-        cue: { icon: "floor-timer", text: en["signal.wait_warm"] },
+        cue: { icon: "floor-timer", text: "Food on its way" },
       },
     ],
     [
@@ -532,7 +555,7 @@ describe("mapLook", () => {
     });
   });
 
-  it("an overdue table with a bill request is purple with the red outline", () => {
+  it("an overdue table with a bill request is purple with the overdue outline", () => {
     expect(look([table({ signals: [wait("overdue"), bill] })])).toEqual({
       fill: "bill",
       outline: "overdue",
@@ -675,7 +698,7 @@ describe("mapLook", () => {
   it("says the table's state in words, Seated first", () => {
     const seated = en["floor.status_seated"];
     expect(mapLook([table({ signals: [bill, wait("warm")] })], now).description).toBe(
-      `${seated}, ${en["signal.bill_requested"]}, ${en["signal.wait_warm"]}`,
+      `${seated}, ${en["signal.bill_requested"]}, Food on its way`,
     );
     expect(mapLook([table(free)], now).description).toBe(en["floor.free"]);
     expect(mapLook([table({ ...free, nextReservation: { time: "21:00" } })], now).description).toBe(
@@ -696,7 +719,7 @@ describe("mapLook", () => {
     expect(words("table-warning", { signals: [takeOrder] })).toBe("Take the order · 0 min ago");
     expect(words("delivery", { pendingDeliveries: 2 })).toBe(`2 ${en["floor.pending_delivery"]}`);
     expect(words("not-sent")).toBe(en["floor.unsent_mark"]);
-    expect(words("waiting")).toBe(en["signal.wait_warm"]);
+    expect(words("waiting")).toBe("Food on its way");
     expect(words("clearing")).toBe(en["floor.needs_clearing"]);
     expect(words("moving")).toBe(en["floor.needs_moving"]);
     expect(words("held", { signals: [held(2)] })).toBe(en["floor.held"].replace("{n}", "2"));

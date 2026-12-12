@@ -221,17 +221,19 @@ it("gives the phone map top space and fills both paging dots", async () => {
     });
     shell.append(el);
     const controls = shell.shadowRoot!;
-    await vi.waitFor(() => expect(controls.querySelector("[data-floor-other-zone]")).toBeTruthy());
-    const strip = controls.querySelector("[data-floor-other-zone]")!.getBoundingClientRect();
-    const dots = (controls.querySelector(".floor-zone-dots") ??
-      el.shadowRoot!.querySelector(".floor-zone-dots"))!.getBoundingClientRect();
-    expect(dots.top).toBeGreaterThanOrEqual(strip.bottom);
+    await vi.waitFor(() =>
+      expect(
+        controls.querySelector('[data-floor-zone="z2"] [data-floor-alert-dot][data-mark="bill"]'),
+      ).toBeTruthy(),
+    );
+    expect(page.getByRole("button", { name: /^Patio/ }).elements()).toEqual([]);
+    const paging = controls.querySelector(".floor-paging-line")!;
     const root = el.shadowRoot!;
     const area = root.querySelector(".screen")!.getBoundingClientRect();
     const map = mapOf(el).getBoundingClientRect();
     expect(map.top - area.top).toBeCloseTo(map.left - area.left);
     expect(map.top).toBeGreaterThan(area.top);
-    expect(map.bottom).toBeLessThanOrEqual(strip.top);
+    expect(map.bottom).toBeLessThanOrEqual(paging.getBoundingClientRect().top);
     const [active, inactive] = controls.querySelectorAll<HTMLElement>("[data-zone-dot]");
     active!.style.color = "var(--wt-color-text)";
     expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);

@@ -6,6 +6,7 @@ import type {
   FloorMapOutline,
   FloorMapPulse,
 } from "@waitron/ui";
+import { formatDayLength } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -18,8 +19,10 @@ import {
   reminderDueAt,
 } from "./release-reminder.js";
 import {
+  elapsedMinutes,
   signalOf,
   tableWarning,
+  warningElapsed,
   warningLabel,
   warningWords,
   type TableWarning,
@@ -91,7 +94,7 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
   fire: { icon: "floor-fire", text: "floor.cue_fire" },
   bill: { icon: "floor-bill", text: "floor.cue_bill" },
   "not-sent": { icon: "floor-unsent", text: "floor.unsent_mark" },
-  waiting: { icon: "floor-timer", text: "signal.wait_warm" },
+  waiting: { icon: "floor-timer", text: "floor.job_waiting" },
   clearing: { icon: "floor-clear", text: "floor.cue_clear" },
   moving: { icon: "floor-move", text: "floor.cue_move" },
 };
@@ -101,7 +104,7 @@ const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   overdue: "signal.wait_overdue",
   bill: "signal.bill_requested",
   "not-sent": "floor.unsent_mark",
-  waiting: "signal.wait_warm",
+  waiting: "floor.job_waiting",
   clearing: "floor.needs_clearing",
   moving: "floor.needs_moving",
   "nothing-needed": "floor.nothing_needed",
@@ -201,7 +204,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
   }
 }
 
-/** A kind's cue on the map; a zone's tab shows its icon. */
+/** A kind's cue on the map. */
 export function kindCue(
   kind: MapKind,
   members: readonly TableState[],
@@ -215,7 +218,7 @@ export function kindCue(
     case "table-warning":
       return {
         icon: "floor-timer",
-        text: elapsedAgo(warningStart(members), now),
+        text: warningElapsed(earliestWarning(members)!, now),
       };
     case "delivery": {
       const count = String(totalDeliveries(members));
@@ -261,15 +264,21 @@ function stamp(value: string | null | undefined): number {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 }
 
-const elapsedMinutes = (since: number, now: number) =>
-  Math.max(0, Math.floor((now - since) / 60_000));
 const compactMinutes = (m: number) => t("floor.cue_minutes").replace("{m}", String(m));
 
-function timedJob(text: string, compact: string, since: number, now: number): FloorMapJob {
+const lengthOfTime = (since: number, now: number) => formatDayLength(elapsedMinutes(since, now));
+
+function timedJob(
+  text: string,
+  compact: string,
+  since: number,
+  now: number,
+  say: (since: number, now: number) => string = elapsedAgo,
+): FloorMapJob {
   if (!Number.isFinite(since)) return { text, compact };
   return {
     text,
-    time: elapsedAgo(since, now),
+    time: say(since, now),
     compact,
     compactTime: compactMinutes(elapsedMinutes(since, now)),
   };
@@ -311,10 +320,10 @@ function oldestLateDish(tables: readonly TableState[], kind: "forgotten" | "over
     .sort((a, b) => stamp(a.waitingSince) - stamp(b.waitingSince))[0];
 }
 
-export function floorChaseTitle(station: string | undefined) {
-  return station === undefined
-    ? t("floor.job_chase")
-    : t("floor.job_chase_station").replace("{station}", () => station);
+/** A late or forgotten job: its state's one word and how long it has lasted. */
+export function latenessJob(kind: "overdue" | "forgotten", since: number, now: number) {
+  const word = t(FIXED_WORDS[kind]!);
+  return timedJob(word, word, since, now, lengthOfTime);
 }
 
 export function floorJob(
@@ -338,25 +347,14 @@ export function floorJob(
     }
     case "forgotten":
     case "overdue":
-    case "waiting": {
-      const dish = oldestLateDish(members, kind);
-      const text =
-        kind === "forgotten"
-          ? floorChaseTitle(dish?.waitingStationName)
-          : t(kind === "overdue" ? "floor.job_overdue" : "floor.job_waiting");
+      return latenessJob(kind, stamp(oldestLateDish(members, kind)?.waitingSince), now);
+    case "waiting":
       return timedJob(
-        text,
-        t(
-          kind === "forgotten"
-            ? "floor.job_chase_short"
-            : kind === "overdue"
-              ? "floor.job_overdue_short"
-              : "floor.job_waiting_short",
-        ),
-        stamp(dish?.waitingSince),
+        t("floor.job_waiting"),
+        t("floor.job_waiting_short"),
+        stamp(oldestLateDish(members, kind)?.waitingSince),
         now,
       );
-    }
     case "bill":
       return timedJob(
         t("floor.job_bill"),
@@ -374,7 +372,7 @@ export function floorJob(
     case "table-warning": {
       const warning = earliestWarning(members)!;
       const label = warningLabel(warning);
-      return timedJob(label, label, stamp(warning.dueAt), now);
+      return timedJob(label, label, stamp(warning.dueAt), now, () => warningElapsed(warning, now));
     }
     case "fire": {
       const reminder = oldestDueReminder(members, now);
@@ -520,7 +518,7 @@ export function pinLook(rows: readonly TableState[], now: number): PinLook {
   return { top, fill, icon: cue?.icon ?? null, text };
 }
 
-/** The kinds a zone's tab shows while another zone is on screen: every kind above Held. */
+/** The kinds a zone's dot can show: every kind above Held. */
 export const TAB_KINDS: ReadonlySet<MapKind> = new Set(
   MAP_PRECEDENCE.slice(0, MAP_PRECEDENCE.indexOf("held")),
 );

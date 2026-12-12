@@ -546,20 +546,19 @@ describe("till-app: Back over a phone's seating window with a name typed", () =>
 describe("till-app: Back on a phone's floor under a window that cannot be dismissed", () => {
   it("leaves the window, the floor and the window's step as they are", async () => {
     const { el } = await onPhone("floor");
-    const { pathname: shown } = await settled();
+    const shown = await settled();
     const stuck = document.createElement("wt-dialog");
     stuck.dismissible = false;
     document.body.append(stuck);
     onTestFinished(() => stuck.remove());
     stuck.open = true;
     await stuck.updateComplete;
-    await expect.poll(() => location.pathname).toBe(`${shown}/window/1`);
+    await settledAt(shown.index + 1, `${shown.pathname}/window/1`);
 
-    history.back();
-    await flush(el, 6);
+    await pressBack(el);
 
+    await settledAt(shown.index + 1, `${shown.pathname}/window/1`);
     expect(stuck.open).toBe(true);
-    expect((await settled()).pathname).toBe(`${shown}/window/1`);
     expect(floor(el)).not.toBeNull();
   });
 });

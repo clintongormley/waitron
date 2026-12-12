@@ -139,7 +139,7 @@ describe.each(["light", "dark"] as const)("wt-floor-map a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
-  test("Overdue, Waiting and Needs clearing outlines over fills", async () => {
+  test("Late, Food on its way and Needs clearing outlines over fills", async () => {
     await mountMap(theme, [
       t("T1", { x: 0 }, { fill: "calm", outline: "overdue" }),
       t("T2", { x: 8 }, { fill: "bill", outline: "overdue" }),

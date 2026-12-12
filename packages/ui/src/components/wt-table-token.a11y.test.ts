@@ -199,7 +199,7 @@ describe.each(["light", "dark"] as const)("wt-table-token a11y (%s theme)", (the
 
   test("a forgotten-band token with a LABELLED marker (app-supplied accessible name) is accessible", async () => {
     const el = await mountToken(tableData({ state: "open-tab", timingBand: "forgotten" }), theme);
-    el.badgeLabels = { ...el.badgeLabels, forgotten: "Olvidada" };
+    el.badgeLabels = { ...el.badgeLabels, forgotten: "Olvidado" };
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });

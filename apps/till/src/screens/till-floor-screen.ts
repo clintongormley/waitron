@@ -2,7 +2,6 @@ import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
-  floorOtherZone,
   pendingFloorControls,
   floorZoneControls,
   type FloorChooserActions,
@@ -368,7 +367,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) writeZone?: (changes: Record<string, string>) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
-  @property({ attribute: false }) openCounterFromCue?: FloorChooserActions["openCounter"];
+  @property({ attribute: false }) openCounterFromCard?: FloorChooserActions["openCounter"];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) refreshCounterOrders?: () => void;
   #counterWatch?: { stop(): void };
@@ -590,19 +589,6 @@ export class TillFloorScreen extends LitElement {
     );
   }
 
-  otherZoneLine(openCounter = this.openCounterFromCue ?? this.#openCounterFloor) {
-    if (!this.#zone || this.collectionStation || this.#showAllZones) return nothing;
-    const { tabs, marks, activeKey } = this.#zone;
-    return floorOtherZone(
-      tabs,
-      marks,
-      activeKey,
-      (key) => this.#selectZone(key),
-      this.counterReady,
-      openCounter,
-    );
-  }
-
   coversDraft(tableId: string): boolean {
     const table = this.#zone?.listed.find(({ id }) => id === tableId);
     return (
@@ -784,7 +770,7 @@ export class TillFloorScreen extends LitElement {
                       (key) => this.#selectZone(key),
                       jobList,
                       this.#showAllZones ? this.counterCards : [],
-                      this.openCounterFromCue ?? this.#openCounterFloor,
+                      this.openCounterFromCard ?? this.#openCounterFloor,
                       this.#drawnAt,
                     )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
@@ -881,7 +867,7 @@ export class TillFloorScreen extends LitElement {
       onDragEnd: (event) => this.#layoutEdits.onDragEnd(event),
       onBinDrop: (event) => this.#layoutEdits.onTodayAction(event),
     });
-    return jobs === undefined ? map : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
+    return jobs === undefined ? map : floorColumns(map, jobs, activeKey);
   }
 
   #prefersReducedMotion(): boolean {

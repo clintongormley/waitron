@@ -351,7 +351,7 @@ A508. Show the owner, on the running till:
 - every row of [A757 §4](../superpowers/specs/2026-10-17-a757-table-states-design.md#4-one-order-of-precedence),
   Forgotten through Free, on the floor map and on the list card, in light and dark, at 390 and
   1280 px;
-- the two pulse speeds (fast for Forgotten, slow for Overdue and Time to fire) and what each looks
+- the two pulse speeds (fast for Forgotten, slow for Late and Time to fire) and what each looks
   like with reduced motion;
 - the zone tabs carrying a hidden zone's most urgent state, and the toolbar edge's "›" for a tab
   scrolled out of sight (A757 §7);
@@ -382,9 +382,9 @@ A508. Show the owner, on the running till:
     57.3 and 28.7 px). No table is under 28 px, so every name shows, but Terrace's tables are under
     the 36 px a cue needs, so there a table's state is its colour, its outline and its spoken words.
     Default: as built; measuring the owner's real floor once it is drawn is A937.
-  - **Waiting's cue.** Review “Food on its way” and the elapsed minutes on the running floor.
+  - **The cue for food on its way.** Review “Food on its way” and the elapsed minutes on the running floor.
   - **An outline on a filled table has a thin line of the background colour inside it**, which the
-    pictures do not draw: without it a Waiting outline on a Bill requested table is all but
+    pictures do not draw: without it a Late outline on a Bill requested table is all but
     invisible in light (1.01:1). Default: the line.
   - **Two tables §4 has no row for:** a counter delivery waiting at a table no party holds is solid
     seated blue with the service-step icon and "2 to deliver"; a table that needs moving is dashed
@@ -408,14 +408,15 @@ A508. Show the owner, on the running till:
     unplaced token, the details sheet, held orders and the order screen — not only on the floor.
     Default: everywhere.
   - **The till bar's Waiting tab keeps «En espera»**: the owner's answer on #1920 named the floor's
-    Waiting chip, and the tab counts counter orders, not dishes. Default: «En espera».
+    Waiting chip (now «Platos en camino», A1974), and the tab counts counter orders, not dishes.
+    Default: «En espera».
   - **Needs clearing's dashes, and its zone tab's bar, are the darker warning amber**, not the
     clearing amber the pictures draw, which in light reads 2.03:1 on the map and 1.55:1 on the tab,
     under the 3:1 a mark needs. Default: the warning amber.
-  - **On the map, Time to fire over a waiting order draws no Waiting outline**, as on the card, so
-    one table never shows two amber marks — though on the map Time to fire is a fill and an outside
-    ring, not an outline, so the owner's "beneath a higher state that draws none" could be read the
-    other way. Default: as the card.
+  - **On the map, Time to fire over food on its way draws no Food on its way outline**, as on the
+    card — though on the map Time to fire is a fill and an outside ring, not an outline, so the
+    owner's "beneath a higher state that draws none" could be read the other way. Default: as the
+    card.
   - **A zone tab's Ready words use the largest count at one table, while its delivery words add up
     the zone**: two Terrace tables with 2 and 3 dishes ready read "Terrace, 3 ready". Adding the
     ready counts up would count a merged party twice, since each of its tables carries the party's
@@ -598,24 +599,16 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 ## A1974. One alert per table, in its own zone, naming its bill
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". The map, Key and All zones pictures for PR 2 go to the owner before
-PR 2 is built. Check the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
-6 December: with one zone chosen, the floor lists that zone's jobs only).
+same table" and "less is more". What is left is PR 3 of the
+[plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md) and the grid below. Check the floor
+jobs-list rule in `DESIGN.md` first (the owner's rule of 6 December: with one zone chosen, the floor
+lists that zone's jobs only).
 
-- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Chase,
+- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Forgotten,
   Check the table, Not sent, Held). Show each table once with its most urgent job, and the rest as
-  small marks on that row. The same goes for the map view's notices.
+  small marks on that row. The Key gains a line naming those marks.
 - **A list row says only the table and its job**, with no guests, total, bill number or person's
   name.
-- **One word and one colour for each lateness state** on the map, the list, the Key and the All zones headers.
-  Today the map says "Late 10′", the list "Running late", the table screen "Forgotten", and a
-  forgotten table on the map is solid red with its time gone.
-- **The map view's notice shows another zone's job.** On the phone the notice under the Terrace plan
-  read "Dining room · Chase the Downstairs bar prep 21 h 2 min ago", and the Dining room's map did not
-  show it. Its list showed it correctly.
-- **On the map, a diamond table's text spills outside its shape** at 390 and 360 px ("Dining 5 /
-  Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
-  ("Bar 9′").
 - **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
   cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
   that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the
@@ -658,7 +651,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Floor list:** drop the "OTHER JOBS" heading when nothing is above it
   (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
   1 item" to a few words. An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
-  21:50, "No, keep how long ago").
+  21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
@@ -1078,7 +1071,7 @@ precedence and each state's look are in
 
 ### `timingBand` counts only fired dishes (A757 Q17, owner 2026-10-17; built by A757 slice 3)
 
-A held dish does not make a card, a map table or the order screen's pin Waiting, Overdue or
+A held dish does not make a card, a map table or the order screen's pin Food on its way, Late or
 Forgotten, however long it is held; sending or releasing it restarts its age.
 
 ### Counter cleanup choices (A738, owner amendments 2026-10-16 to 2026-10-19)

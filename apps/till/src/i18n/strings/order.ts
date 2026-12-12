@@ -56,7 +56,6 @@ export const catalanOrderEntry = {
   "counter.floor_not_paid": "sense pagar",
   "counter.floor_parked_heading": "Aparcades",
   "counter.floor_preparing": "En preparació",
-  "counter.preparation_forgotten": "Oblidada",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
   "custom_item.approval_off_screen":

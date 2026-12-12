@@ -13,7 +13,7 @@ import {
   type MapKind,
 } from "./floor-look.js";
 import { FLOOR_JOIN_SEPARATOR, shownName } from "./floor-today.js";
-import { groupTables, signalOf } from "./table-signals.js";
+import { elapsedMinutes, groupTables, signalOf } from "./table-signals.js";
 
 export interface FloorCollectionJob {
   table: TableState;
@@ -38,10 +38,6 @@ function timeOf(station: ReadyAtStation): number {
   return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
 }
 
-export function collectedMinutes(since: number, now: number): number {
-  return Math.max(0, Math.floor((now - since) / 60_000));
-}
-
 export function nextTransferJobMinute(
   transfers: readonly DepartmentTransfer[],
   now: number,
@@ -50,7 +46,7 @@ export function nextTransferJobMinute(
   for (const { createdAt } of transfers) {
     const since = Date.parse(createdAt);
     if (Number.isFinite(since))
-      next = Math.min(next, since + (collectedMinutes(since, now) + 1) * 60_000);
+      next = Math.min(next, since + (elapsedMinutes(since, now) + 1) * 60_000);
   }
   return next;
 }
@@ -81,7 +77,7 @@ export function floorCollectionJobs(tables: readonly TableState[]): FloorCollect
 
 export function nextJobMinute(rows: readonly { since: number }[], now: number): number {
   return rows.reduce(
-    (next, { since }) => Math.min(next, since + (collectedMinutes(since, now) + 1) * 60_000),
+    (next, { since }) => Math.min(next, since + (elapsedMinutes(since, now) + 1) * 60_000),
     Number.POSITIVE_INFINITY,
   );
 }

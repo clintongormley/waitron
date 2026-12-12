@@ -23,10 +23,16 @@ export const floorZoneMarkStyles = css`
     --floor-mark-color: var(--wt-color-warning);
     --floor-mark-text: var(--wt-color-on-warning);
   }
+  [data-mark="waiting"] {
+    --floor-mark-color: var(--wt-color-text-muted);
+  }
+  :is([data-mark="not-sent"], [data-mark="delivery"]) {
+    --floor-mark-color: var(--wt-color-table-seated);
+  }
   [data-mark-warning] {
     --floor-mark-outline: var(--wt-field-line-width) solid var(--wt-color-warning);
   }
-  [data-mark="clearing"] {
+  :is([data-mark="clearing"], [data-mark="moving"]) {
     --floor-mark-outline: var(--wt-field-line-width) dashed var(--wt-color-warning);
   }
   .floor-zone-badge,
@@ -117,30 +123,6 @@ export const floorScreenLayoutStyles = css`
   }
   wt-floor-map {
     --wt-floor-map-name-wrap: wrap;
-  }
-`;
-
-export const floorOtherZoneStyles = css`
-  [data-floor-other-zone] {
-    margin: var(--wt-space-1) max(var(--wt-space-3), env(safe-area-inset-right)) var(--wt-space-2)
-      max(var(--wt-space-3), env(safe-area-inset-left));
-  }
-  [data-floor-other-zone]::part(button) {
-    min-block-size: var(--wt-tap-min);
-    justify-content: start;
-    background: var(--wt-color-tab-warning-tint);
-    border-color: transparent;
-    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
-    font-weight: var(--wt-font-weight-normal);
-    text-align: start;
-  }
-  [data-floor-other-zone] [data-floor-alert-dot] {
-    margin-inline-end: var(--wt-space-2);
-  }
-  [data-floor-other-zone] wt-icon {
-    flex: none;
-    margin-inline-start: auto;
-    color: var(--wt-color-text-muted);
   }
 `;
 
@@ -293,10 +275,6 @@ export const floorBarStyles = css`
     font-weight: var(--wt-font-weight-bold);
     text-align: start;
   }
-  [data-floor-zone-chooser] [data-floor-alert-dot] {
-    inline-size: var(--wt-space-3);
-    block-size: var(--wt-space-3);
-  }
   .floor-zone-trigger {
     display: inline-flex;
     align-items: center;
@@ -375,25 +353,5 @@ export const floorBarStyles = css`
     --wt-font-weight-normal: var(--wt-font-weight-bold);
     color: var(--wt-color-primary-text);
   }
-  @media ${unsafeCSS(PHONE_WIDTH)} {
-    [data-counter-controls] [data-floor-other-zone]::part(button) {
-      padding-inline: var(--wt-space-2);
-    }
-    [data-counter-controls] .floor-cue-label {
-      display: flex;
-      align-items: center;
-      min-inline-size: 0;
-      white-space: nowrap;
-    }
-    [data-counter-controls] .floor-cue-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    [data-counter-controls] .floor-cue-time {
-      flex: none;
-      margin-inline-start: var(--wt-space-1);
-    }
-  }
-  ${floorOtherZoneStyles}
   ${floorZoneMarkStyles}
 `;
