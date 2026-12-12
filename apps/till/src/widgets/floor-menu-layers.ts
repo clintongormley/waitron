@@ -168,7 +168,7 @@ class TillFloorMenuLayers extends LitElement {
       data-row-choice
       data-keep-open
       data-floor-layer-link=${key}
-      aria-label=${count > 0 ? `${label} ${count}` : nothing}
+      aria-label=${count > 0 ? `${label} ${count} ${description}` : nothing}
       @click=${() => void this.#show(key, "[data-floor-layer-back]")}
     >
       <span data-floor-layer-copy>${label}<small>${description}</small></span>

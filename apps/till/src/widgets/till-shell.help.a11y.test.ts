@@ -158,7 +158,7 @@ const clockState = {
 
 describe.each(looks)("till-shell's menus with Help on a11y (%s theme, %s)", (theme, locale) => {
   it.each([
-    ["till", 1280, "time", "[data-my-hours]"],
+    ["till", 1280, "time", "[data-my-hours] wt-menu-row"],
     ["till", 1280, undefined, "wt-menu-row"],
     ["handheld", 320, undefined, "wt-menu-row"],
   ] as const)("%s at %ipx with %s open and help on", (form, width, layer, itemSelector) =>

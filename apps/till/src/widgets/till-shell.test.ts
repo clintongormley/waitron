@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountHandheldFloor, mountWidget, openTillMore } from "./test-helpers.js";
 import "../screens/till-floor-screen.js";
@@ -254,9 +254,7 @@ it.each([
   const hours = vi.fn();
   el.addEventListener("my-hours", hours);
   await openTillMore(el);
-  await userEvent.click(
-    more.querySelector("[data-my-hours]")!.shadowRoot!.querySelector("button")!,
-  );
+  await userEvent.click(more.querySelector<HTMLElement>("button[data-my-hours]")!);
   expect(hours).toHaveBeenCalledOnce();
 });
 
@@ -429,7 +427,11 @@ it.each(["en-GB", "es-ES"] as const)(
         t("shell.more"),
       );
       const time = more.querySelector<HTMLElement>('[data-floor-layer-link="time"]')!;
-      expect(time.getAttribute("aria-label")).toBe(`${t("floor.menu_time")} 2`);
+      await expect
+        .element(page.elementLocator(time))
+        .toHaveAccessibleName(
+          `${t("floor.menu_time")} 2 ${t("hours.mine")}, ${t("floor.schedule_subtitle")}`,
+        );
       const timeBadge = time.querySelector("wt-count-badge")!;
       expect([timeBadge.tone, timeBadge.count]).toEqual(["warning", 2]);
       await userEvent.click(time);
@@ -443,8 +445,9 @@ it.each(["en-GB", "es-ES"] as const)(
       await el.updateComplete;
       expect(more.querySelector("wt-count-badge")).toBeNull();
       const plain = more.querySelector("[data-my-hours]")!;
-      expect(plain.localName).toBe("wt-menu-row");
+      expect(plain).toBe(hours);
       expect(plain.hasAttribute("aria-label")).toBe(false);
+      await expect.element(page.elementLocator(plain)).toHaveAccessibleName(t("hours.mine"));
       await userEvent.click(more.querySelector<HTMLElement>("[data-floor-layer-back]")!);
       await more.updateComplete;
       const link = more.querySelector('[data-floor-layer-link="time"]')!;
@@ -504,5 +507,33 @@ it("puts the count on My hours alone when it sits on the first layer, with no My
   expect(opened).toHaveBeenCalledOnce();
   el.hoursBusy = true;
   await el.updateComplete;
-  expect(more.querySelector<HTMLButtonElement>("button[data-my-hours]")!.disabled).toBe(true);
+  const busy = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+  expect(busy).toBe(hours);
+  expect(busy.getAttribute("aria-disabled")).toBe("true");
+  busy.click();
+  expect(opened).toHaveBeenCalledOnce();
+});
+
+it("keeps My hours focused while its count arrives and goes, and while it waits on a clock action", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    checkTimesCount: 0,
+  });
+  const more = await openTillMore(el);
+  const plain = page.getByRole("button", { name: t("hours.mine"), exact: true });
+  await expect.element(plain).toBeVisible();
+  (plain.element() as HTMLElement).focus();
+  el.checkTimesCount = 1;
+  const counted = page.getByRole("button", { name: `${t("hours.mine")} 1`, exact: true });
+  await expect.poll(() => counted.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
+  el.hoursBusy = true;
+  await el.updateComplete;
+  expect(counted.element().matches(":focus")).toBe(true);
+  expect(counted.element().getAttribute("aria-disabled")).toBe("true");
+  el.hoursBusy = false;
+  el.checkTimesCount = 0;
+  await el.updateComplete;
+  await expect.poll(() => plain.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
+  expect(more.querySelectorAll("[data-my-hours]")).toHaveLength(1);
 });
