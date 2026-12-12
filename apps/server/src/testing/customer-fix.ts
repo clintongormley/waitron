@@ -44,9 +44,13 @@ export async function correctCustomer(
   });
 }
 
-/** AEAT refuses the full invoice `saleId` as dated in the future (`1112`) and it is replaced,
+/** AEAT refuses the invoice `saleId` as dated in the future (`1112`) and it is replaced,
  * signed in as `correctCustomer` signs in; the replacement's sale id. */
-export async function replaceRefused(venue: FixVenue, saleId: string): Promise<string> {
+export async function replaceRefused(
+  venue: FixVenue,
+  saleId: string,
+  series: "corrective" | "full_corrective" = "full_corrective",
+): Promise<string> {
   return withTransaction(venue.db, async (tx) => {
     await refusedByAeat(tx, saleId);
     const session = await loginWithPin(tx, {
@@ -58,7 +62,7 @@ export async function replaceRefused(venue: FixVenue, saleId: string): Promise<s
       operationDescription: "Restaurante",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
-      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, series)),
       correctsSaleId: brandSaleId(saleId),
       authz: { sessionId: session.id },
       clock: venue.clock,

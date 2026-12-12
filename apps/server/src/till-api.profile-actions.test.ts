@@ -542,9 +542,15 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
-    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    actions: [
+      "take-orders",
+      "take-cash",
+      "integrated-card-payment",
+      "hand-keyed-card-payment",
+      "print-receipt",
+    ],
     basis:
-      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false; take-orders to name a table or the counter for the reopened bill. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing", "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing", "refuses Reopen naming a table on a till without take-orders, filing nothing" and "refuses Reopen naming the counter on a till without take-orders, filing nothing"',
+      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false; take-orders to name a table or the counter for the reopened bill. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing", "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing", "refuses Reopen naming a table on a till without take-orders, filing nothing" and "refuses Reopen naming the counter on a till without take-orders, filing nothing". print-receipt never refuses: the credit of the bill\'s receipt is queued only when the profile allows print-receipt; split-after-print.test.ts: "files the credit but prints nothing on a till that may not print receipts"',
     routes: ["POST /api/working-orders/:id/split-after-print"],
   },
   {
@@ -664,9 +670,15 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       'A bill refund checks the original tender or the cash payout; tender-refund-api.test.ts: "%s creation and retry require the tender\'s current capability"',
     routes: [
       "POST /api/working-orders/:id/payments/:paymentId/refunds",
-      "POST /api/transactions/:saleId/refunds",
       "POST /api/tender-refunds/:refundId/retry",
     ],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-cash", "hand-keyed-card-payment", "integrated-card-payment", "print-receipt"],
+    basis:
+      "A bill refund checks the original tender or the cash payout; tender-refund-api.test.ts: \"%s creation and retry require the tender's current capability\". print-receipt never refuses and is not this till's: a leg that gives a correction's last money back files the corrective and queues its receipt on the till that opened the correction, only when that till's profile allows print-receipt; invoice-correction-api.test.ts: \"files the corrective when Refund a payment's card leg gives the last money back but prints nothing on a till that cannot print receipts\"",
+    routes: ["POST /api/transactions/:saleId/refunds"],
   },
   {
     proof: "matching request (source)",
@@ -677,13 +689,17 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
+    actions: ["take-cash", "hand-keyed-card-payment", "integrated-card-payment", "print-receipt"],
+    basis:
+      'Conditional on the way chosen: cash needs take-cash, a separate terminal hand-keyed-card-payment, a card reader integrated-card-payment (refused as action pay), as POST /api/transactions/:saleId/refunds checks the payment it gives back; give-back.test.ts: "refuses a profile that takes no cash, a till outside the receipt\'s zone and a kitchen screen, writing nothing", "refuses a profile that may not take hand-keyed cards, writing nothing" and "refuses a profile that may not take reader cards, writing nothing, and sends once it may". print-receipt never refuses: the corrective a give-back files queues its receipt only when the profile allows print-receipt; give-back.test.ts: "files the corrective of a terminal give-back but prints nothing on a till that cannot print receipts"',
+    routes: ["POST /api/transactions/:saleId/give-back"],
+  },
+  {
+    proof: "matching request (source)",
     actions: ["take-cash", "hand-keyed-card-payment", "integrated-card-payment"],
     basis:
-      'Conditional on the way chosen: cash needs take-cash, a separate terminal hand-keyed-card-payment, a card reader integrated-card-payment (refused as action pay), as POST /api/transactions/:saleId/refunds checks the payment it gives back; give-back.test.ts: "refuses a profile that takes no cash, a till outside the receipt\'s zone and a kitchen screen, writing nothing", "refuses a profile that may not take hand-keyed cards, writing nothing" and "refuses a profile that may not take reader cards, writing nothing, and sends once it may". The preview writes nothing but refuses the same way on the way chosen; give-back.test.ts: "refuses a preview of cash on a profile that takes no cash, writing nothing, and previews it on one that does"',
-    routes: [
-      "POST /api/transactions/:saleId/give-back",
-      "POST /api/transactions/:saleId/give-back/preview",
-    ],
+      'Conditional on the way chosen, as POST /api/transactions/:saleId/give-back checks it: the preview writes nothing but refuses the same way; give-back.test.ts: "refuses a preview of cash on a profile that takes no cash, writing nothing, and previews it on one that does"',
+    routes: ["POST /api/transactions/:saleId/give-back/preview"],
   },
   {
     proof: "matching request (source)",

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../test/clock-app.js";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { inputContentBox } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, measured, mountWidget } from "./test-helpers.js";
@@ -17,7 +18,10 @@ import type {
   GiveBackWrite,
   SentCorrective,
 } from "../api/give-back-types.js";
+import type { RoleEquipment } from "../api/device-session-api.js";
+import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import { GiveBackSession } from "../state/give-back.js";
+import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import {
@@ -86,6 +90,11 @@ const withView = (over: Partial<GiveBackView>) => fakeGiveBackApi({ ...VIEW, ...
 const root = (el: TillGiveBackDialog) => el.shadowRoot!;
 const underWay = (el: TillGiveBackDialog) => root(el).querySelector("till-give-back-under-way");
 const heading = (el: TillGiveBackDialog) => root(el).querySelector("wt-top-bar")!.heading;
+const inUnderWay = (el: TillGiveBackDialog, selector: string) =>
+  underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+const underWayMark = (el: TillGiveBackDialog) =>
+  inUnderWay(el, "[data-outcome] .large-success-mark");
+const ALL_BACK = { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" };
 const text = (node: Node | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const choice = (el: TillGiveBackDialog, purpose: string) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(`[data-choice=${purpose}]`);
@@ -2133,7 +2142,6 @@ describe("sending", () => {
     expect(Object.values(sent(api).submissionIds)).toHaveLength(4);
     expect(sent(api).override).toBeUndefined();
     expect(api.listApprovers).not.toHaveBeenCalled();
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
   });
 
   it("draws the done tick as the shared success mark, at the refund's own size", async () => {
@@ -2149,7 +2157,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
-  it("says a card correction's receipt correction is in Find a bill, unprinted, and a cash one's says nothing", async () => {
+  it("does not send a card or a cash correction's receipt to Find a bill", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2157,10 +2165,7 @@ describe("sending", () => {
     answering(card, { parts: parts("card-1") });
     const onCard = await press(card, "card-1");
     await vi.waitFor(() => expect(outcomeText(onCard)).toContain("€5.00 refunded on card ··4242"));
-    expect(outcomeText(onCard)).toContain(t("give_back.print_later"));
-    expect(outcomeText(onCard)).toContain(
-      "Receipt correction: available in Find a bill. It was not printed.",
-    );
+    expect(outcomeText(onCard)).not.toContain("Find a bill");
     cleanupWidgets();
     localStorage.clear();
     const cash = fakeGiveBackApi();
@@ -2169,18 +2174,126 @@ describe("sending", () => {
     await vi.waitFor(() =>
       expect(outcomeText(inCash)).toContain("€5.00 refunded in cash. Give it to the customer."),
     );
-    expect(outcomeText(inCash)).not.toContain(t("give_back.print_later"));
+    expect(outcomeText(inCash)).not.toContain("Find a bill");
+  });
+
+  describe("when this device cannot print the correction's receipt", () => {
+    const BAR = equipmentItem("p1", "Bar printer");
+    const ASSIGNED = roleOf("receipt", BAR, [BAR]);
+    /** Refunded on `wayId` by a device whose receipt printer read `receiptPrinter` as it pressed. */
+    async function refunded(wayId: string, receiptPrinter: RoleEquipment | undefined) {
+      const api = fakeGiveBackApi();
+      answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
+      const el = await ready(api, wayId);
+      el.receiptPrinter = receiptPrinter;
+      await el.updateComplete;
+      submit(el).click();
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      await el.updateComplete;
+      return el;
+    }
+    async function reread(el: TillGiveBackDialog, receiptPrinter: RoleEquipment) {
+      el.receiptPrinter = receiptPrinter;
+      await el.updateComplete;
+    }
+
+    it("keeps saying nothing of a printer when the printer the refund had goes afterwards", async () => {
+      const el = await refunded("card-1", ASSIGNED);
+      await reread(el, roleOf("receipt", null, [BAR]));
+      expect(outcomeText(el)).not.toMatch(/printer/i);
+    });
+
+    it("keeps saying no receipt printer is assigned when one is assigned afterwards", async () => {
+      const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
+      await reread(el, ASSIGNED);
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it("takes the first printer read after the refund when none was read yet, then keeps it", async () => {
+      const el = await refunded("card-1", undefined);
+      expect(outcomeText(el)).not.toMatch(/printer/i);
+      await reread(el, roleOf("receipt", null, [BAR]));
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+      await reread(el, ASSIGNED);
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it("keeps the line it said when Check again reads the card refund through", async () => {
+      const api = fakeGiveBackApi();
+      answering(api, {
+        parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }],
+      });
+      api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+        ...completedFor(body),
+        parts: [
+          { kind: "correction", amount: "3.00", state: "completed" },
+          { kind: "refund", amount: "2.00", state: "pending", refundId: "refund-1" },
+        ],
+      }));
+      const el = await ready(api, "card-1");
+      await reread(el, roleOf("receipt", null, [BAR]));
+      submit(el).click();
+      await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).not.toBeNull());
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+      await reread(el, ASSIGNED);
+      root(el).querySelector<HTMLElement>("[data-check-again]")!.click();
+      await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).toBeNull());
+      expect(api.getTenderRefund).toHaveBeenCalledOnce();
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it.each(["card-1", "cash"])(
+      "says nothing of a printer on %s when one is ready",
+      async (way) => {
+        const el = await refunded(way, ASSIGNED);
+        expect(outcomeText(el)).not.toMatch(/printer/i);
+      },
+    );
+
+    it.each(["card-1", "cash"])("says no receipt printer is assigned, on %s", async (way) => {
+      const el = await refunded(way, roleOf("receipt", null, [BAR]));
+      expect(outcomeText(el)).toContain("No receipt printer is assigned to this device.");
+    });
+
+    it.each(["card-1", "cash"])("says no receipt printer is available, on %s", async (way) => {
+      const el = await refunded(way, roleOf("receipt", null, []));
+      expect(outcomeText(el)).toContain("No receipt printer is available to this device.");
+    });
+
+    it.each(["card-1", "cash"])("says its printer is switched off, on %s", async (way) => {
+      const off = roleOf("receipt", equipmentItem("p1", "Bar printer", { available: false }), []);
+      const el = await refunded(way, off);
+      expect(outcomeText(el)).toContain(
+        "Bar printer is switched off, and this device has no other receipt printer.",
+      );
+    });
+
+    it.each(["card-1", "cash"])(
+      "says no receipt printer is available to a device that may not print receipts, on %s",
+      async (way) => {
+        const el = await refunded(way, NO_RECEIPT_PRINTER);
+        expect(outcomeText(el)).toContain("No receipt printer is available to this device.");
+      },
+    );
+
+    it("says nothing of a receipt printer for a full invoice's invoice correction", async () => {
+      const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
+      el.fullInvoice = true;
+      await el.updateComplete;
+      expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
+      expect(outcomeText(el)).not.toContain("No receipt printer");
+    });
   });
 
   it("says a full invoice's card correction is in Find a bill as its invoice correction", async () => {
     const api = fakeGiveBackApi();
     answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
     const el = await press(api, "card-1");
-    await vi.waitFor(() => expect(outcomeText(el)).toContain(t("give_back.print_later")));
+    await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded on card ··4242"));
+    expect(outcomeText(el)).not.toContain("Find a bill");
     el.fullInvoice = true;
     await el.updateComplete;
     expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
   });
 
   /** A card correction of €5.00 whose answer marks it a cancellation, with `corrective` filed. */
@@ -2203,19 +2316,9 @@ describe("sending", () => {
     return el;
   }
 
-  it("names a card correction that cancels the whole receipt a cancellation receipt in Find a bill", async () => {
+  it("does not send a card correction that cancels the whole receipt to Find a bill", async () => {
     const el = await cancelled();
-    expect(outcomeText(el)).toContain(
-      "Cancellation receipt: available in Find a bill. It was not printed.",
-    );
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
-  });
-
-  it("in Spanish, names a correction that cancels the whole receipt as a cancellation receipt", async () => {
-    setLocale("es-ES");
-    const el = await cancelled();
-    expect(outcomeText(el)).toContain(es["give_back.print_later_cancellation"]);
-    expect(outcomeText(el)).not.toContain(es["give_back.print_later"]);
+    expect(outcomeText(el)).not.toContain("Find a bill");
   });
 
   it("names a full invoice's correction that cancels it a cancellation invoice, with its number", async () => {
@@ -2297,7 +2400,6 @@ describe("sending", () => {
 
       expect(el.fullInvoice).toBe(false);
       expect(outcomeText(el)).toContain(t("give_back.print_later_invoice"));
-      expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
     },
   );
 
@@ -3203,6 +3305,121 @@ describe("sending", () => {
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
   });
 
+  describe("ending the correction a press left under way", () => {
+    /** Answers a press with `answer` and its correction of `gross` still open, then takes the cash
+     * that finishes it; `open` looks at the window in between. */
+    async function finished(
+      gross: string,
+      answer: Pick<GiveBackOutcome, "parts" | "refusal">,
+      open: (el: TillGiveBackDialog) => void,
+    ) {
+      const correction = { ...UNDER_WAY, gross, moneyBack: "0.00", left: gross, fileNow: null };
+      const api = fakeGiveBackApi();
+      api.giveBack.mockResolvedValueOnce({ ...answer, underWay: correction, rest: null });
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
+        correction: { ...correction, state: "filed", moneyBack: gross, left: "0.00" },
+        refunds: [],
+        replayed: false,
+      });
+      const el = await ready(api);
+      el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+      submit(el).click();
+      await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
+      const view = underWay(el)!;
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
+      expect(heading(el)).toBe("Refund under way");
+      expect(inUnderWay(el, "[data-left]")).not.toBeNull();
+      open(el);
+      inUnderWay(el, "[data-choice=cash]")!.click();
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-done]")).not.toBeNull());
+      await el.updateComplete;
+      expect(underWay(el)).toBe(view);
+      expect(heading(el)).toBe("Refunded");
+      return el;
+    }
+    /** What the finished view says, top to bottom, its mark as "mark". */
+    const said = (el: TillGiveBackDialog) =>
+      [...inUnderWay(el, "[data-outcome]")!.children].map((node) =>
+        node.matches(".large-success-mark") ? "mark" : text(node),
+      );
+
+    it("drops the refusal the press was answered with", async () => {
+      const refusal = codeMessage("give_back.refund_failed", "en");
+      const el = await finished(
+        "5.00",
+        {
+          parts: [{ kind: "correction", amount: "5.00", state: "pending", correctionId: "c-1" }],
+          refusal: { code: "give_back.refund_failed", params: {} },
+        },
+        (el) => expect(outcomeText(el)).toBe(refusal),
+      );
+      expect(root(el).querySelector("[data-outcome]")).toBeNull();
+      expect(said(el)).toEqual([
+        "mark",
+        "The €5.00 refunded is recorded. Give the customer €5.00 in cash.",
+      ]);
+    });
+
+    it("keeps what another part gave back, once, under the mark", async () => {
+      const other = "€18.50 refunded in cash. Give it to the customer.";
+      const el = await finished(
+        "6.50",
+        {
+          parts: [
+            { kind: "refund", amount: "18.50", state: "completed", refundId: "refund-1" },
+            { kind: "correction", amount: "6.50", state: "pending", correctionId: "c-1" },
+          ],
+          refusal: null,
+        },
+        (el) => {
+          expect(outcomeText(el)).toBe(other);
+          expect(text(underWay(el)!.shadowRoot)).not.toContain("18.50");
+        },
+      );
+      expect(root(el).querySelector("[data-outcome]")).toBeNull();
+      expect(said(el)).toEqual([
+        "mark",
+        other,
+        "The €6.50 refunded is recorded. Give the customer €6.50 in cash.",
+      ]);
+    });
+
+    it("says the rest is cancelled, beside what another part gave back", async () => {
+      const correction = {
+        ...UNDER_WAY,
+        gross: "6.50",
+        moneyBack: "0.00",
+        left: "6.50",
+        fileNow: null,
+      };
+      const api = fakeGiveBackApi();
+      api.giveBack.mockResolvedValueOnce({
+        parts: [
+          { kind: "refund", amount: "18.50", state: "completed", refundId: "refund-1" },
+          { kind: "correction", amount: "6.50", state: "pending", correctionId: "c-1" },
+        ],
+        refusal: null,
+        underWay: correction,
+        rest: null,
+      });
+      api.closeInvoiceCorrection.mockResolvedValueOnce({ ...correction, state: "discarded" });
+      const el = await ready(api);
+      el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+      submit(el).click();
+      await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cancel]")).not.toBeNull());
+      expect(text(inUnderWay(el, "[data-hint=cancel]"))).toBe(
+        "Keeps what is already refunded; refunds no more.",
+      );
+      inUnderWay(el, "[data-choice=cancel]")!.click();
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-done]")).not.toBeNull());
+      expect(said(el)).toEqual([
+        "€18.50 refunded in cash. Give it to the customer.",
+        "The rest of this refund is cancelled.",
+      ]);
+    });
+  });
+
   it("keeps Check again, not the under-way view, while the rest waits for the card company", async () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
@@ -4046,8 +4263,105 @@ describe("a give-back still under way", () => {
     );
   });
 
+  describe("the title once the under-way view has ended", () => {
+    /** Opens on `correction`, presses `choice`, which the box answers by ending it as `state`. */
+    async function ended(
+      state: InvoiceCorrectionView["state"],
+      choice: string,
+      correction: InvoiceCorrectionView = ALL_BACK,
+    ) {
+      const api = withView({ underWay: correction });
+      const answer = { ...correction, state };
+      api.fileInvoiceCorrection.mockResolvedValue(answer);
+      api.closeInvoiceCorrection.mockResolvedValue(answer);
+      const { el } = await mount(api);
+      await vi.waitFor(() => expect(inUnderWay(el, `[data-choice=${choice}]`)).not.toBeNull());
+      expect(heading(el)).toBe("Refund under way");
+      expect(underWayMark(el)).toBeNull();
+      inUnderWay(el, `[data-choice=${choice}]`)!.click();
+      await vi.waitFor(() =>
+        expect(inUnderWay(el, "[data-done]")).toMatchObject({ disabled: false }),
+      );
+      await el.updateComplete;
+      return el;
+    }
+
+    it("says Refunded, under the done screen's mark, once all the money is back and filed", async () => {
+      const el = await ended("filed", "finish");
+      expect(heading(el)).toBe("Refunded");
+      expect(underWayMark(el)).not.toBeNull();
+    });
+
+    it("says Partly refunded, with no mark, when Stop here files part of the money", async () => {
+      const el = await ended("filed", "stop", UNDER_WAY);
+      expect(heading(el)).toBe("Partly refunded");
+      expect(underWayMark(el)).toBeNull();
+      expect(text(inUnderWay(el, "[data-outcome]"))).toBe("The €2.00 refunded is recorded.");
+    });
+
+    it("draws the filed result like the done screen: its mark's size, spaced lines, and Done on the page's colour", async () => {
+      const el = await ended("filed", "finish");
+      expect(underWayMark(el)!.getBoundingClientRect()).toMatchObject({ width: 68, height: 68 });
+      const gap = getComputedStyle(inUnderWay(el, "[data-outcome]")!).rowGap;
+      expect(parseFloat(gap)).toBeGreaterThan(0);
+      const row = getComputedStyle(inUnderWay(el, "wt-form-actions")!);
+      const page = row.getPropertyValue("--wt-color-bg");
+      expect(page).not.toBe("");
+      expect(row.getPropertyValue("--wt-form-actions-surface")).toBe(page);
+    });
+
+    it("titles a refund Check again reads filed at once, its Done waiting for the card's answer", async () => {
+      const api = withView({ underWay: { ...UNDER_WAY, pending: "4.00", left: "0.00" } });
+      api.getRefundableTenders.mockResolvedValue([WAITING_TENDER]);
+      api.getInvoiceCorrection.mockResolvedValue({ ...ALL_BACK, state: "filed" });
+      const card = deferred<ReturnType<typeof refundAnswer>>();
+      api.retryTenderRefund.mockImplementationOnce(() => card.promise);
+      const { el } = await mount(api);
+      const dialog = root(el).querySelector("wt-dialog")!;
+      const close = vi.spyOn(dialog, "requestClose").mockResolvedValue(true);
+      const done = () => inUnderWay(el, "[data-done]") as HTMLElementTagNameMap["wt-button"] | null;
+
+      inUnderWay(el, "[data-choice=check]")!.click();
+      await vi.waitFor(() => expect(api.retryTenderRefund).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(done()).not.toBeNull());
+      await el.updateComplete;
+      expect(dialog.dismissible).toBe(false);
+      expect(heading(el)).toBe("Refunded");
+      expect(underWayMark(el)).not.toBeNull();
+      expect(done()).toMatchObject({ loading: true, disabled: true });
+
+      card.resolve(refundAnswer({ state: "completed", appliedAmount: "4.00" }));
+      await vi.waitFor(() => expect(done()).toMatchObject({ loading: false, disabled: false }));
+      await el.updateComplete;
+      expect(heading(el)).toBe("Refunded");
+      expect(underWayMark(el)).not.toBeNull();
+      expect(dialog.dismissible).toBe(true);
+      await userEvent.click(page.elementLocator(done()!));
+      expect(close).toHaveBeenCalledExactlyOnceWith("cancel");
+    });
+
+    it("stays Refund under way, with no mark, when it closes without recording", async () => {
+      const el = await ended("closed", "finish", {
+        ...UNDER_WAY,
+        fileNow: { refusal: "sale.correction_not_admitted", reason: "voided", closable: true },
+      });
+      expect(heading(el)).toBe("Refund under way");
+      expect(underWayMark(el)).toBeNull();
+    });
+
+    it("stays Refund under way, with no mark, when it is cancelled", async () => {
+      const el = await ended("discarded", "cancel", {
+        ...UNDER_WAY,
+        moneyBack: "0.00",
+        left: "6.00",
+        fileNow: null,
+      });
+      expect(heading(el)).toBe("Refund under way");
+      expect(underWayMark(el)).toBeNull();
+    });
+  });
+
   describe("keeps what a step answered once the window draws again", () => {
-    const ALL_BACK = { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" };
     /** Waits for `call`, then for the window to have drawn the step's end. */
     async function settled(el: TillGiveBackDialog, call: ReturnType<typeof vi.fn>) {
       await vi.waitFor(() => expect(call).toHaveBeenCalledOnce());
@@ -4055,8 +4369,6 @@ describe("a give-back still under way", () => {
       await el.updateComplete;
       await underWay(el)!.updateComplete;
     }
-    const inView = (el: TillGiveBackDialog, selector: string) =>
-      underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
 
     it("the last cash given back", async () => {
       const api = withView({ underWay: UNDER_WAY });
@@ -4067,12 +4379,12 @@ describe("a give-back still under way", () => {
       });
       const { el } = await mount(api);
       el.corrections = new InvoiceCorrectionSession(SCOPE, api);
-      await vi.waitFor(() => expect(inView(el, "[data-choice=cash]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
 
-      await userEvent.click(page.elementLocator(inView(el, "[data-choice=cash]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=cash]")!));
       await settled(el, api.giveInvoiceCorrectionCash);
 
-      expect(text(inView(el, "[data-outcome]"))).toBe(
+      expect(text(inUnderWay(el, "[data-outcome]"))).toBe(
         `${t("give_back.uw_finished").replace("{amount}", "€6.00")} ${t("give_back.uw_cash_given").replace("{amount}", "€4.00")}`,
       );
     });
@@ -4086,15 +4398,15 @@ describe("a give-back still under way", () => {
         corrective: sentCorrective({ medium: "a4" }),
       });
       const { el } = await mount(api);
-      await vi.waitFor(() => expect(inView(el, "[data-choice=finish]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=finish]")).not.toBeNull());
 
-      await userEvent.click(page.elementLocator(inView(el, "[data-choice=finish]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=finish]")!));
       await settled(el, api.fileInvoiceCorrection);
 
-      expect(text(inView(el, "[data-outcome]"))).toBe(
+      expect(text(inUnderWay(el, "[data-outcome]"))).toBe(
         `${t("give_back.uw_finished").replace("{amount}", "€6.00")} The refund invoice for Acme SL (−\u2060€4.50) is printing.`,
       );
-      expect(inView(el, "[data-choice=finish]")).toBeNull();
+      expect(inUnderWay(el, "[data-choice=finish]")).toBeNull();
     });
 
     it("what is back, read again after a card refund", async () => {
@@ -4107,12 +4419,12 @@ describe("a give-back still under way", () => {
       );
       api.getInvoiceCorrection.mockResolvedValue(ALL_BACK);
       const { el } = await mount(api);
-      await vi.waitFor(() => expect(inView(el, "[data-choice=card]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=card]")).not.toBeNull());
 
-      await userEvent.click(page.elementLocator(inView(el, "[data-choice=card]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=card]")!));
       await settled(el, api.getInvoiceCorrection);
 
-      expect(text(inView(el, "[data-left]"))).toBe(
+      expect(text(inUnderWay(el, "[data-left]"))).toBe(
         t("give_back.uw_left").replace("{amount}", "€0.00"),
       );
     });

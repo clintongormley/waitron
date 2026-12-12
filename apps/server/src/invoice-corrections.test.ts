@@ -657,6 +657,7 @@ async function fileAll(correctionId: string, backend = venue.backend) {
       correctionId,
       { sessionId: managerSessionId },
       managerId,
+      true,
     ),
   );
 }

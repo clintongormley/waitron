@@ -933,7 +933,6 @@ stands at._
     "Task 2, as written" for the dropped mark; its Task 1 voided-bill case still lists
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
-  - **A receipt's credit note is not printed** for the customer (asesor Q32 (b)).
 
 ## Uncertain receipt delivery
 
@@ -1290,6 +1289,10 @@ default. The owner landed #3876 on 2026-11-20 ("land it"), whose description lis
 change. `copyBillDishes` (`apps/server/src/split-after-print.ts`) lists the tables keyed to a dish
 line by hand; nothing checks it.
 
+_2026-12-11 (A2011 part 2): the owner's rule ("any time we issue any type of receipt or invoice we
+must either print it or email it, by law") replaces D2: a receipt's credit note now prints on the
+till that reopens the bill, when that till may print receipts and its receipt printer resolves._
+
 _2026-11-25: the owner's answers of 24 November replace D1 and D3 (A1515 piece 1, pull request 4,
 [plan](../superpowers/plans/2026-11-24-a1515-1-pay-for-items-new-bill.md)). D1: **Reopen bill**
 asks nobody for a PIN; the credit note names the signed-in person, backed by the reopened bill it
@@ -1420,6 +1423,15 @@ the print-receipt condition follows the card slip's and came from this branch's 
 #3085 on 2026-11-13 ("Land it") with both as the points to confirm, and Give money back keeps them: a
 cash correction prints its receipt and a card one does not
 ([plan](../superpowers/plans/2026-11-24-give-money-back.md), D14).
+_2026-12-11 (A2011): reversed by the owner ("any time we issue any type of receipt or invoice we
+must either print it or email it, by law"): a receipt's corrective filed while a person waits at the
+till (Check again included) prints when the device may print receipts and its receipt printer
+resolves. One a background pass files (a card refund the card company confirms by itself, or the
+check that files a correction left open) is emailed instead, to an address the corrected sale, or the
+receipt it replaced, was emailed to (never one the mail server refused), when the box can send email; otherwise it prints the
+same way (the owner's answer to Q3, relayed by the watcher in lane L's `questions.md`, 2026-12-11
+21:25: "print or email, if there was an email address recorded then use that, otherwise print it").
+Never both; once it is filed, a replayed request sends nothing more._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-11-29 (CORRECT-FULL-INVOICE, its corrective's way): The corrective goes out once, when it is filed, and the give-back form's
@@ -1447,6 +1459,7 @@ longer available, then create an alert"). Money back under way's end screen does
 printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
 Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3)._
 _2026-12-11 (A2006): that line now reads "Receipt correction: available in Find a bill. It was not printed."; for a correction that takes the receipt to zero it reads "Cancellation receipt: available in Find a bill. It was not printed." (A2006 follow-up)._
+_2026-12-11 (A2011): both receipt lines are gone._
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._

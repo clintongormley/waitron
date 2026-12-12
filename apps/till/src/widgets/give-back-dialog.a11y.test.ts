@@ -358,12 +358,18 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations on the under-way view's ended outcome", async () => {
-    const { el, host } = await mount(
-      fakeGiveBackApi({ ...VIEW, underWay: { ...UNDER_WAY, state: "filed" } }),
-    );
-    const view = el.shadowRoot!.querySelector("till-give-back-under-way")!;
-    await vi.waitFor(() => expect(view.shadowRoot!.querySelector("[data-done]")).not.toBeNull());
-    await expectNoA11yViolations(host);
-  });
+  it.each([
+    ["part of", "4.00"],
+    ["all", "0.00"],
+  ])(
+    "has no violations on the under-way view once %s the money is back and filed",
+    async (_, left) => {
+      const { el, host } = await mount(
+        fakeGiveBackApi({ ...VIEW, underWay: { ...UNDER_WAY, state: "filed", left } }),
+      );
+      const view = el.shadowRoot!.querySelector("till-give-back-under-way")!;
+      await vi.waitFor(() => expect(view.shadowRoot!.querySelector("[data-done]")).not.toBeNull());
+      await expectNoA11yViolations(host);
+    },
+  );
 });

@@ -781,9 +781,10 @@ What each element sends, and what its code does not show at a glance:
   `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
-  a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give
-  the confirmation its own text because the mark is decorative. A screen that needs another size
-  or margin sets it on `.large-success-mark` in its own styles, after the shared ones.
+  a confirmation: pairing, Paid, the refund's done screen, a "Refund under way" finished with all
+  its money back and the drawer close's done screen. Give the confirmation its own text because the
+  mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
+  in its own styles, after the shared ones.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview or send request. `wt-description-change`, `wt-description-saved`,
   `wt-report-download` — `{ description, preview }`, and `wt-close`, all bubbling and composed.

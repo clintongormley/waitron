@@ -3,7 +3,6 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { invoiceCorrectionRefunds, sales, refunds, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createPrinter } from "@waitron/printing";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { previewCorrectionAmounts } from "@waitron/core";
 import { endDeviceSessions, endSession, loginWithPin, tillSessions } from "@waitron/identity";
@@ -24,6 +23,7 @@ import {
   readInvoiceCorrection,
 } from "./invoice-corrections.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
   resumeTenderRefund,
@@ -220,10 +220,7 @@ describe("a correction's connected card legs", () => {
   });
 
   it("files when the background pass confirms a card leg, with nobody signed in", async () => {
-    const printer = await inTx(v, (tx) =>
-      createPrinter(tx, { name: "Receipts", transport: "cloud_poll", pollId: randomUUID() }),
-    );
-    v.db.run(sql`update devices set receipt_printer_id = ${printer.id} where id = ${v.deviceId}`);
+    const printer = await letTheTillPrintReceipts(v);
     const t = await cashAndReader();
     const { correction } = await open(t.saleId, "24.20");
     const session = await inTx(v, (tx) =>
@@ -245,6 +242,10 @@ describe("a correction's connected card legs", () => {
           .where(and(eq(tillSessions.personId, v.adminId), isNull(tillSessions.endedAt))),
       ).toEqual([]);
       const before = salesCount();
+      const drawerJobs = () =>
+        v.db.all<{ n: number }>(sql`select count(*) as n from print_jobs where kind = 'drawer'`)[0]!
+          .n;
+      const drawersBefore = drawerJobs();
 
       // Control: a pass while the card company still answers pending files nothing.
       await recoverTenderRefunds(v.deps);
@@ -271,12 +272,17 @@ describe("a correction's connected card legs", () => {
         total: -2420,
         authorizedBy: v.adminId,
       });
-      // Filed with nobody asking at the till, so nothing prints.
-      expect(v.db.all(sql`select id from print_jobs where sale_id = ${corrective!.id}`)).toEqual(
-        [],
-      );
+      expect(
+        v.db.all(
+          sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${corrective!.id}`,
+        ),
+      ).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+      await recoverTenderRefunds(v.deps);
+      expect(
+        v.db.all(sql`select kind from print_jobs where sale_id = ${corrective!.id}`),
+      ).toHaveLength(1);
+      expect(drawerJobs()).toBe(drawersBefore);
     } finally {
-      v.db.run(sql`update devices set receipt_printer_id = null where id = ${v.deviceId}`);
       // Later cases sign in through the venue's operator session.
       v.operator.sessionId = (
         await inTx(v, (tx) =>

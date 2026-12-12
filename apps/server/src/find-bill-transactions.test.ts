@@ -1262,7 +1262,7 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
           venue.cfg,
           { id: receipt, total: 1300 },
           { sessionId: session.id },
-          { reason: "other", personId: venue.adminId },
+          { reason: "other", personId: venue.adminId, personAsked: true },
         );
       });
       const lines = await inTx(venue, (tx) =>

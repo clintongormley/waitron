@@ -603,9 +603,8 @@ export async function listWaitingCardRefunds(
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * `sendFiledCorrective`, whoever files it, the way the correction holds. For an R5, when a
- * person asked (`asked`) and `cfg`'s device may print receipts, queues its original on that
- * device's receipt printer when one resolves; an automatic filing queues none.
+ * `sendFiledCorrective`, whoever files it, the way the correction holds. An R5 goes out as
+ * `deliverPartialCorrective` sends it for `personAsked`.
  */
 export async function fileCorrectionIn(
   tx: Transaction,
@@ -613,9 +612,11 @@ export async function fileCorrectionIn(
   cfg: DeviceRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
-  /** Null when filed automatically, with nobody asking. */
+  /** Null when filed automatically, on the correction's opening approval. */
   endedBy: string | null,
-  asked?: { expectedSplit?: readonly SplitLine[]; print: true },
+  /** A person at a till is waiting on this filing, rather than a background pass. */
+  personAsked: boolean,
+  expectedSplit?: readonly SplitLine[],
 ): Promise<SaleId> {
   const correction = await openCorrection(tx, correctionId);
   const { completed, legs } = await readSettledMoney(tx, correction);
@@ -638,13 +639,13 @@ export async function fileCorrectionIn(
     AS_ADMITTED,
   );
   const fullInvoice = preview.fullInvoice === true;
-  if (asked?.expectedSplit !== undefined)
-    await refuseChangedSplit(tx, saleId, preview, asked.expectedSplit, paying);
+  if (expectedSplit !== undefined)
+    await refuseChangedSplit(tx, saleId, preview, expectedSplit, paying);
   if ((await deps.backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
     throw new AppError("invoice_correction.chain_unsound", { saleId });
 
   if (selection.backOut)
-    await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy);
+    await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy, personAsked);
   const { saleId: correctiveSaleId, clock } = await filePartialCorrective(
     tx,
     deps,
@@ -675,7 +676,7 @@ export async function fileCorrectionIn(
     deps,
     cfg,
     { saleId: correctiveSaleId, fullInvoice },
-    { ...correction, printReceipt: asked?.print === true },
+    { ...correction, personAsked },
   );
   return correctiveSaleId;
 }
@@ -692,10 +693,16 @@ export async function fileInvoiceCorrectionNow(
   request: { expectedSplit: readonly SplitLine[] },
   actor: { personId: string; authz: AuthzInput },
 ): Promise<InvoiceCorrectionView> {
-  await fileCorrectionIn(tx, deps, cfg, correctionId, actor.authz, actor.personId, {
-    expectedSplit: request.expectedSplit,
-    print: true,
-  });
+  await fileCorrectionIn(
+    tx,
+    deps,
+    cfg,
+    correctionId,
+    actor.authz,
+    actor.personId,
+    true,
+    request.expectedSplit,
+  );
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 

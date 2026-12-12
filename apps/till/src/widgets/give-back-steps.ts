@@ -18,6 +18,7 @@ import type {
   GiveBackWay,
   SentCorrective,
 } from "../api/give-back-types.js";
+import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { TenderRefundView } from "../api/tender-refund-types.js";
 import {
   PROVES_NOTHING,
@@ -28,7 +29,8 @@ import {
 } from "../state/give-back.js";
 import { recoveryLink, recoveryRefusalText, type RecoveryRefusal } from "./recovery-refusal.js";
 import type { TillApi } from "../api/client.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
+import { receiptPrinterNote } from "../screens/receipt-printer-note.js";
 import type { HoldReloadDetail } from "../screens/till-station-screen.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refusalOf } from "../state/bill-payment.js";
@@ -134,7 +136,14 @@ export type Step =
       /** Why Send again sent nothing or was refused, in place of `refusal`'s words. */
       said?: string;
     }
-  | { kind: "done"; outcome: GiveBackOutcome; way: string; notice: string | null };
+  | {
+      kind: "done";
+      outcome: GiveBackOutcome;
+      way: string;
+      notice: string | null;
+      /** The first receipt printer read once drawn; a later read leaves what was said. */
+      printer?: RoleEquipment;
+    };
 
 export const money = (value: string) => formatMoney(value, currentLocale());
 const sumOf = (amounts: readonly string[]) => sumDecimals(amounts.map((amount) => decimal(amount)));
@@ -302,45 +311,96 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   positive(completedTotal(outcome)) &&
   outcome.parts.every((part) => part.state === "completed");
 
-export function resultHeading(outcome: GiveBackOutcome): StringKey {
+function resultHeading(outcome: GiveBackOutcome): StringKey {
   if (fullyRefunded(outcome)) return "give_back.refunded";
   if (waitsForCard(outcome) || outcome.parts.some((part) => part.state === "pending"))
     return "give_back.result_waiting";
   return positive(completedTotal(outcome)) ? "give_back.result_partial" : "give_back.result_failed";
 }
 
-/** What went back, what waits, and why anything did not, from the write's answer. A receipt's own
- * cash correction (an R5) prints its own receipt. Any other, including a receipt's correction filed
- * against the full invoice it was made into, says it is in Find a bill (D14), unless the box is
- * sending or has sent its corrective invoice. */
+/** What a filed correction is titled, as `resultHeading` titles a press: "Refunded", over the mark,
+ * only when none of its money was left. */
+export const correctionResult = (correction: InvoiceCorrectionView | undefined) =>
+  correction?.state !== "filed"
+    ? undefined
+    : positive(correction.left)
+      ? "give_back.result_partial"
+      : "give_back.refunded";
+
+/** The window's title once a step has an outcome, or once the under-way correction `shown` is filed. */
+export function panelResult(
+  step: Step | null,
+  underWay: boolean,
+  shown: InvoiceCorrectionView | undefined,
+): StringKey | undefined {
+  if (underWay) return correctionResult(shown);
+  return step?.kind === "done" ? resultHeading(step.outcome) : undefined;
+}
+
+/** What a device that may not print receipts has to print a receipt on. */
+export const NO_RECEIPT_PRINTER: RoleEquipment = {
+  role: "receipt",
+  selection: "default",
+  chosenId: null,
+  resolved: null,
+  chosen: null,
+  default: null,
+  choices: [],
+};
+
+export const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined) =>
+  receiptPrinterNote(
+    {
+      result: { invoiceType: "R5" },
+      receiptEquipment: receiptPrinter,
+      loading: false,
+      readFailed: false,
+      blocked: false,
+      listOpen: false,
+      read: () => {},
+    },
+    "original",
+  );
+
+/** What a press gave back and how, or null when nothing went back. */
+function backLine(
+  { outcome, way: wayId }: Extract<Step, { kind: "done" }>,
+  way: GiveBackWay | undefined,
+): string | null {
+  const total = completedTotal(outcome);
+  if (!positive(total)) return null;
+  const card = refundCardDigits(way?.last4);
+  return wayId === "cash"
+    ? t("give_back.done_cash").replace("{amount}", () => money(total))
+    : way?.manual
+      ? t("give_back.done_terminal").replace("{amount}", () => money(total))
+      : fullyRefunded(outcome) && card
+        ? fill(t("give_back.refunded_card"), { amount: money(total), card })
+        : cardBack(money(total), card);
+}
+
+/** What went back, what waits, and why anything did not, from the write's answer. Of a receipt's own
+ * corrective (an R5), says why this device cannot print it, once its receipt printer is known. A full
+ * invoice's, including a receipt's correction filed against the full invoice it was made into, says it
+ * is in Find a bill unless the box is sending or has sent its corrective invoice. */
 function outcomeLines(
-  { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,
+  step: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
   underWay: boolean,
   fullInvoice: boolean,
 ) {
+  const { outcome, notice, printer } = step;
   const amounts = (state: string, kinds: readonly string[]) =>
     sumOf(
       outcome.parts
         .filter((part) => part.state === state && kinds.includes(part.kind))
         .map((part) => part.amount),
     );
-  const back = completedTotal(outcome);
+  const back = backLine(step, way);
   const complete = fullyRefunded(outcome);
   // An open correction's money is not with the card company: only refunds wait for it.
   const pending = amounts("pending", ["refund", "extra"]);
-  const card = refundCardDigits(way?.last4);
-  const lines: string[] = [];
-  if (positive(back))
-    lines.push(
-      wayId === "cash"
-        ? t("give_back.done_cash").replace("{amount}", () => money(back))
-        : way?.manual
-          ? t("give_back.done_terminal").replace("{amount}", () => money(back))
-          : complete && card
-            ? fill(t("give_back.refunded_card"), { amount: money(back), card })
-            : cardBack(money(back), card),
-    );
+  const lines = back === null ? [] : [back];
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
@@ -368,11 +428,7 @@ function outcomeLines(
           ? cancelled
             ? "give_back.print_later_cancellation_invoice"
             : "give_back.print_later_invoice"
-          : wayId === "cash"
-            ? null
-            : cancelled
-              ? "give_back.print_later_cancellation"
-              : "give_back.print_later",
+          : null,
       ),
     );
   if (positive(pending))
@@ -415,6 +471,7 @@ function outcomeLines(
           : html`<p>${lead}</p>`
     }
     ${details.map((line) => html`<p>${line}</p>`)}
+    ${corrected.length > 0 && !filedInvoice ? correctiveReceiptNote(printer) : nothing}
   </div>`;
 }
 
@@ -461,17 +518,24 @@ export const waitsForCard = (outcome: GiveBackOutcome) =>
     outcome.parts.some((part) => part.state === "pending" && part.kind !== "correction"));
 
 /** The outcome, with Check again while a card refund waits for the card company, or followed by
- * the under-way view, which brings its own steps. */
+ * the under-way view, which brings its own steps. Once the correction `shown` there has ended, that
+ * view says what went back in the outcome's place. */
 export function doneStep(
   step: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
   sending: boolean,
   on: { close: () => void; findBill: () => void; checkAgain: () => void },
-  underWay?: TemplateResult,
+  underWay?: (earlier: string | null) => TemplateResult,
+  shown?: InvoiceCorrectionView,
   fullInvoice = false,
+  receiptPrinter?: RoleEquipment,
 ) {
+  step.printer ??= receiptPrinter;
   const body = outcomeLines(step, way, underWay !== undefined, fullInvoice);
-  if (underWay !== undefined) return { body: html`${body}${underWay}` };
+  if (underWay !== undefined) {
+    const ended = shown !== undefined && shown.state !== "open";
+    return { body: html`${ended ? nothing : body}${underWay(backLine(step, way))}` };
+  }
   if (fullyRefunded(step.outcome))
     return {
       body,

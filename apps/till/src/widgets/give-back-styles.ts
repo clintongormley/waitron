@@ -60,11 +60,26 @@ export const giveBackStyles = css`
     flex-direction: column;
     gap: var(--wt-space-1);
   }
+
+  [data-outcome][data-completed] {
+    text-align: center;
+  }
+
+  ${largeSuccessMarkStyles}
+  .large-success-mark {
+    inline-size: calc(var(--wt-tap-min) + var(--wt-space-5));
+    block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
+    margin-inline: auto;
+  }
+
+  .large-success-mark wt-icon {
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
+  }
 `;
 
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
-  ${largeSuccessMarkStyles}
   ${cashPayoutStyles}
 
   /* Why, its box, the amount, its keypad and the limit: one column as wide as the compact keypad. */
@@ -86,6 +101,7 @@ export const giveBackDialogStyles = css`
     max-inline-size: var(--wt-dialog-max-width);
     margin-inline: auto;
     padding: var(--wt-space-4);
+    --wt-form-actions-surface: var(--wt-color-bg);
   }
 
   wt-foot-button-bar {
@@ -139,6 +155,10 @@ export const giveBackDialogStyles = css`
     text-align: center;
   }
 
+  [data-outcome]:focus {
+    outline: none;
+  }
+
   [data-outcome][data-completed] > p {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
@@ -147,17 +167,6 @@ export const giveBackDialogStyles = css`
 
   wt-amount-block::part(amount) {
     font-size: calc((var(--wt-font-size-payment-amount) + var(--wt-font-size-lg)) / 2);
-  }
-
-  .large-success-mark {
-    inline-size: calc(var(--wt-tap-min) + var(--wt-space-5));
-    block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
-    margin-inline: auto;
-  }
-
-  .large-success-mark wt-icon {
-    inline-size: var(--wt-space-5);
-    block-size: var(--wt-space-5);
   }
 
   .lines > wt-dish-pick-row::part(portion) {

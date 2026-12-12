@@ -43,9 +43,12 @@ import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
-const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
+export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
 export const reissueRequestKey = (invoiceSaleId: string) => `reissue:${invoiceSaleId}`;
+
+/** The request key under which Make a full invoice emails the credit it filed beside `invoiceSaleId`. */
+export const reissueCreditRequestKey = (invoiceSaleId: string) => `reissue-credit:${invoiceSaleId}`;
 
 /**
  * The way the newest corrective full invoice of the correction target `targetId` that has a way
