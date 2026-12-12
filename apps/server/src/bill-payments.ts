@@ -622,7 +622,7 @@ export async function beginBillPayment(
   // Before the Counter's own closes below, which issue too. A payment of part of the bill is refused
   // as well: a card pending here issues the bill's receipt from this device if it is last to finish.
   const printers = printerLookup(tx, cfg.origin);
-  if (!payable.invoiced && req.ownReceipt !== true)
+  if (!payable.invoiced && (basket !== undefined || req.ownReceipt !== true))
     await requireReceiptWay(tx, cfg, payable, printers);
   const total = figures.meal;
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
@@ -697,8 +697,9 @@ export async function beginBillPayment(
       : {};
   if (!payable.invoiced && req.ownReceipt === true) {
     // Received at once, it issues one document now: the bill's if the money received pays it all,
-    // else its own. A card may issue either from this device, or both: another till may pay the rest
-    // while it waits, and it may complete for less than it asked once part has gone back.
+    // else its own. A card waiting at a reader may issue either from this device, or both: another
+    // till may pay the rest meanwhile, and it may complete for less than it asked once part has gone
+    // back.
     const pending = state === "pending";
     const paysAll = coversBill(payable, { ...funds, reserved: ZERO }, allocation.applied);
     if (pending || !paysAll) await requireReceiptWay(tx, cfg, ownInvoice, printers);

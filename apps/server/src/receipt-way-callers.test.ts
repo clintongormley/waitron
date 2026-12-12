@@ -10,6 +10,7 @@ import {
   printers,
   sales,
   taxpayer,
+  workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -342,6 +343,42 @@ describe("paying a bill on a device that cannot print receipts", () => {
     const chosenAt = await revision();
     await admittedAndEmailed(() => counter(id, { revision: chosenAt }), id);
   });
+
+  it.each([{}, { ownReceipt: true }])(
+    "refuses the Counter's close of an order that costs nothing, with %j",
+    async (asked) => {
+      const id = randomUUID();
+      const tarta = { menuItemId: venue.offerFor("Tarta"), quantity: "1" };
+      await parkOrder({ db: venue.db }, venue.cfg, {
+        id,
+        lines: [tarta],
+        zoneId: counterZone,
+        operatorId: venue.operatorId,
+      });
+      const [line] = await inTx(venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ unitPriceGross: 0, lineTotal: 0 })
+          .where(eq(workingOrderLines.workingOrderId, id))
+          .returning(),
+      );
+      const lines = [{ ...tarta, workingOrderLineId: line!.id }];
+      const close = async () =>
+        post(`/api/working-orders/${id}/payments`, {
+          dining: "eat_in",
+          submissionId: id,
+          kind: "share",
+          shareOf: 1,
+          ...handKeyed,
+          basket: { lines, zoneId: counterZone, revision: (await orderOf(id)).revision },
+          ...asked,
+        });
+      await refusedWithNothingDone(close);
+      await chooseEmail(id);
+      const { json } = await admittedAndEmailed(close, id);
+      expect(json).toMatchObject({ balance: { total: "0.00" } });
+    },
+  );
 
   it("queues the same drawer job for an emailed receipt as for a printed one, and no paper", async () => {
     await withPrinter(true);
