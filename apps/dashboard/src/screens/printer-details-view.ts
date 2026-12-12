@@ -1,5 +1,6 @@
 import { deviceProfileAddress } from "../navigation.js";
 import { cardFrameStyles } from "@waitron/ui";
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   PagePrinterRow,
@@ -225,10 +226,6 @@ const USE_WORDS = {
   cash_drawer: "printers.use_cash_drawer",
 } as const satisfies Record<PrinterProfileOffer["roles"][number], StringKey>;
 
-function commaList(items: (TemplateResult | string)[]): TemplateResult {
-  return html`${items.flatMap((item, index) => (index === 0 ? [item] : [", ", item]))}`;
-}
-
 function renderOfficeDetails(
   row: PagePrinterRow,
   status: PrinterTableRow,
@@ -354,7 +351,7 @@ function renderPrints(
   if (stations.length > 0) {
     rows.push({
       label: t("printers.list_kitchen_tickets"),
-      value: commaList(
+      value: phoneRowJoined(
         stations.map(({ stationId, stationName }) =>
           link(
             details.canOpen("prep-stations"),
@@ -362,6 +359,7 @@ function renderPrints(
             stationName,
           ),
         ),
+        ", ",
       ),
       dataTest: "printer-used-by-stations",
     });
@@ -394,7 +392,7 @@ function renderPrints(
       );
     rows.push({
       label: t(USE_WORDS[role]),
-      value: commaList(names),
+      value: phoneRowJoined(names, ", "),
       dataTest: `printer-prints-${role}`,
     });
   }

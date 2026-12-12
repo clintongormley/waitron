@@ -2326,7 +2326,7 @@ describe("the product list at phone width", () => {
     expect(toggle!.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
     expect(toggle!.getBoundingClientRect().top).toBeGreaterThanOrEqual(detail.bottom);
     const teaDetail = teaRow.querySelector('[part="phone-row-detail"]')!;
-    expect(teaDetail.textContent?.trim()).toBe(`Drinks · ${t("product.unavailable_badge")}`);
+    expect(teaDetail.textContent?.trim()).toBe(`Drinks\u00a0· ${t("product.unavailable_badge")}`);
     const status = teaDetail.querySelector("wt-lozenge")!;
     expect(status.tone).toBe("danger");
     const teaBounds = teaRow.getBoundingClientRect();

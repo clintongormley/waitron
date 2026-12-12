@@ -3,7 +3,10 @@ import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
-import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -194,7 +197,7 @@ export class StaffList extends LitElement {
       phoneRow: (person) => ({
         title: person.displayName,
         end: personStatus(person),
-        detail: [roleNames(person), person.email].filter(Boolean).join(" · "),
+        detail: phoneRowJoined([roleNames(person), person.email ?? ""], " · "),
       }),
     });
   }

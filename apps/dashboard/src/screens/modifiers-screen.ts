@@ -18,6 +18,11 @@ import {
 } from "@waitron/ui";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -105,7 +110,7 @@ export class ModifiersScreen extends LitElement {
         text-decoration: underline;
       }
       /* The count opens the Used by popup, so it reads as a link: underlined, at the body weight,
-         and with no inline padding so it lines up with the column's other text. The count's
+         and in the wide table with no inline padding so it lines up with the column's other text. The count's
          wt-button exports its inner button as this part: its own part is one boundary deeper than
          the screen's styles reach. */
       wt-data-table::part(used-by) {
@@ -115,13 +120,32 @@ export class ModifiersScreen extends LitElement {
         text-decoration: underline;
       }
 
-      @container (max-width: 30rem) {
-        wt-data-table::part(used-by-count) {
-          display: block;
-        }
-        wt-data-table::part(used-by-separator) {
-          display: none;
-        }
+      /* In a phone row the count is a link in a line of small text. It takes a little room round its
+         words without making the line taller, so the name above it stays pressable, and its focus
+         outline sits close round the words, clear of the name. The ::after below takes as much
+         again under them, outside the outline. */
+      wt-data-table[phone-rows]::part(used-by-count) {
+        --wt-tap-min: 0;
+        --wt-action-border: 0;
+        --wt-action-font-size: var(--wt-font-size-sm);
+        --wt-action-text: var(--wt-color-primary-text);
+        --wt-action-padding: var(--wt-space-1);
+        margin: calc(-1 * var(--wt-space-1));
+      }
+      wt-data-table[phone-rows]::part(used-by) {
+        position: relative;
+        padding-inline: var(--wt-space-1);
+      }
+      wt-data-table[phone-rows]::part(used-by)::after {
+        content: "";
+        position: absolute;
+        inset: 0 0 calc(-1 * var(--wt-space-1));
+      }
+      wt-data-table[phone-rows]::part(used-by):focus-visible {
+        outline-offset: calc(-1 * var(--wt-space-1));
+      }
+      wt-data-table::part(used-by-line) {
+        white-space: nowrap;
       }
     `,
   ];
@@ -541,18 +565,31 @@ export class ModifiersScreen extends LitElement {
       align="start"
       data-test=${`used-by-${kind === "extras" ? "extra" : "option"}-${list.id}`}
       aria-label=${`${this.#usedByHeading(list)}: ${counts.join(" · ")}`}
+      part="used-by-count"
       exportparts="button: used-by"
       @click=${() => this.#openModal("view", kind, list)}
-      ><span
-        >${counts.map(
-          (count, index) =>
-            html`${index > 0 ? html`<span part="used-by-separator"> · </span>` : nothing}<span
-                part="used-by-count"
-                >${count}</span
-              >`,
-        )}</span
-      ></wt-button
+      >${counts.join(" · ")}</wt-button
     >`;
+  }
+  #phoneRow(kind: Kind, list: ModifierList): TablePhoneRow {
+    const usage = this.#usageCell(kind, list);
+    return {
+      title: list.name,
+      end: this.#statusText(kind, list),
+      detail: phoneRowJoined(
+        [
+          kind === "extras"
+            ? this.#itemNames(list as ExtraList)
+            : this.#labelNames(list as OptionList),
+          list.usage.products > 0
+            ? html`<span part="used-by-line"
+                >${phoneRowLabelled(t("modifiers.used_by"), usage)}</span
+              >`
+            : usage,
+        ],
+        " · ",
+      ),
+    };
   }
   #columnLists = new Map<
     Kind,
@@ -784,6 +821,7 @@ export class ModifiersScreen extends LitElement {
       sortDirection="ascending"
       .rows=${this.#lists(kind)}
       .columns=${this.#columns(kind)}
+      .phoneRow=${(list: ModifierList) => this.#phoneRow(kind, list)}
       .rowKey=${(list: ModifierList) => list.id}
       .rowHref=${(list: ModifierList) => modifierListPath(kind, list.id)}
       .rowClick=${(list: ModifierList) => this.#openList(list.id)}

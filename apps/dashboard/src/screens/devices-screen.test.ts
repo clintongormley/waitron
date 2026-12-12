@@ -772,9 +772,9 @@ describe("the device table", () => {
     const detail = (id: string) => row(id).querySelector('[part="phone-row-detail"]')?.textContent;
     expect(q(el, "[data-test=inherited-note]")).toBeInTheDocument();
     expect(q(el, "[data-test=inherited-note]")).not.toBeVisible();
-    expect(detail(till.id)?.trim()).toBe("Counter till · no printer · no card reader");
+    expect(detail(till.id)?.trim()).toBe("Counter till\u00a0· no printer\u00a0· no card reader");
     expect(detail("bare")?.trim()).toBe("Basic profile");
-    expect.soft(detail("display")?.trim()).toBe("Kitchen profile · kitchen screen");
+    expect.soft(detail("display")?.trim()).toBe("Kitchen profile\u00a0· kitchen screen");
     await expect.element(page.getByText("2 min ago", { exact: true })).toBeVisible();
     const seen = row(till.id).querySelector('[part="last-seen"]')!;
     const summary = row(till.id).querySelector('[part="phone-row-detail"]')!;
@@ -788,9 +788,11 @@ describe("the device table", () => {
     expectRowMenusOnScreen(devicesTable(el), 4, "dashboard-row-actions", false);
     await expect
       .poll(() => detail("invoices")?.trim())
-      .toBe("Counter till · prints to Office A4 · Office reader");
+      .toBe("Counter till\u00a0· prints to Office A4\u00a0· Office reader");
     el.canManageReaders = false;
-    await expect.poll(() => detail("invoices")?.trim()).toBe("Counter till · prints to Office A4");
+    await expect
+      .poll(() => detail("invoices")?.trim())
+      .toBe("Counter till\u00a0· prints to Office A4");
   });
 
   it("keeps the saved columns and tools when a live update leaves a short list", async () => {

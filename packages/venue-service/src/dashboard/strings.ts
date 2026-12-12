@@ -1009,7 +1009,7 @@ const en = {
   "floor_plans.add_set": "Add set",
   "floor_plans.zone": "Zone",
   "floor_plans.set": "Set",
-  "floor_plans.phone_summary": "Periods: {periods} · Zones: {zones}",
+  "floor_plans.phone_summary": "Periods: {periods}\u00a0· Zones: {zones}",
   "floor_plans.one_zone": "1 zone",
   "floor_plans.zone_count": "{n} zones",
   "floor_plans.lead":
@@ -2098,7 +2098,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.add_set": "Añadir conjunto",
   "floor_plans.zone": "Zona",
   "floor_plans.set": "Conjunto",
-  "floor_plans.phone_summary": "Periodos: {periods} · Zonas: {zones}",
+  "floor_plans.phone_summary": "Periodos: {periods}\u00a0· Zonas: {zones}",
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
   "floor_plans.lead":

@@ -25,7 +25,10 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -71,12 +74,15 @@ const peopleCell = (role: ListedStaffRole) => holderNames(role.holderNames, HOLD
 function phoneRow(role: ListedStaffRole) {
   return {
     title: nameCell(role),
-    detail: html`${phoneRowLabelled(t("staffing.role.works_in"), worksInCell(role))} ·
-    ${
-      role.holderNames.length === 0
-        ? peopleCell(role)
-        : phoneRowLabelled(t("staffing.role.column.people"), peopleCell(role))
-    }`,
+    detail: phoneRowJoined(
+      [
+        phoneRowLabelled(t("staffing.role.works_in"), worksInCell(role)),
+        role.holderNames.length === 0
+          ? peopleCell(role)
+          : phoneRowLabelled(t("staffing.role.column.people"), peopleCell(role)),
+      ],
+      " · ",
+    ),
   };
 }
 

@@ -1,4 +1,5 @@
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -799,6 +800,20 @@ describe("person-edit validation and keyboard submit", () => {
 });
 
 describe("job roles on the person editor", () => {
+  it.each(["en", "es"] as const)("calls them by the Staff roles page's name (%s)", (locale) => {
+    setLocale(locale === "en" ? "en-GB" : "es-ES");
+    const pageName = DASHBOARD_MODULES.flatMap(({ strings }) =>
+      Object.entries(strings[locale]),
+    ).find(([key]) => key === "nav.staff_roles")![1];
+    expect(t("person.job_roles")).toBe(pageName);
+    expect(t("device_profiles.roles")).toBe(pageName);
+    const inSentence = pageName.toLowerCase();
+    expect(t("person.save_job_roles")).toContain(inSentence);
+    expect(codeMessage("person.job_roles_changed")).toContain(inSentence);
+    expect(t("device_profiles.err_roles")).toContain(
+      locale === "en" ? "staff role" : "rol de personal",
+    );
+  });
   const roles = [
     {
       id: "waiter",
@@ -890,7 +905,7 @@ describe("job roles on the person editor", () => {
         '[data-test="job-role-actions"]',
       )!;
     await vi.waitFor(() =>
-      expect(actions().error).toContain("Someone changed this person's job roles"),
+      expect(actions().error).toContain("Someone changed this person's staff roles"),
     );
     expect(field().values).toEqual(["chef"]);
     expect(reads).toBe(1);

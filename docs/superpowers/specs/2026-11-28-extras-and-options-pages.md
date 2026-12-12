@@ -46,7 +46,9 @@ for merging) and photographed. The approved pictures are in
 `~/waitron-campaign-shared/mockups/2026-11-28-extras-options/`:
 
 - `modifiers-look-page-extras-desktop.png`, `modifiers-look-page-options-desktop.png`,
-  `modifiers-look-page-options-phone.png`: the two pages.
+  `modifiers-look-page-options-phone.png`: the two pages. 12 December 2026: a phone no longer
+  scrolls the columns sideways as the last picture shows; each list is one
+  [phone row](../plans/2026-12-12-n-a1920-menus-and-extras-phone.md).
 - `modifiers-look-price-desktop.png`, `modifiers-look-price-phone.png`: typed against copied
   prices, and the phone cards.
 - `modifiers-look-options-desktop.png`, `modifiers-look-options-phone.png`: adding options by

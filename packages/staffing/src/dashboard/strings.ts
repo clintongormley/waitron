@@ -421,7 +421,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.title": "Roles de personal",
   "staffing.role.link_unavailable": "Este rol de personal ya no está disponible.",
   "staffing.role.close_notice": "Cerrar",
-  "staffing.role.intro": "Los puestos de tu personal, quién puede cubrir cada uno y dónde.",
+  "staffing.role.intro": "Los roles de tu personal, quién puede cubrir cada uno y dónde.",
   "staffing.role.new": "Añadir rol de personal",
   "staffing.role.empty": "Todavía no hay roles de personal.",
   "staffing.role.loading": "Cargando roles de personal…",
@@ -459,9 +459,9 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.delete": "Eliminar",
   "staffing.role.delete_dialog": "Eliminar…",
   "staffing.role.delete_question_one":
-    "1 persona tiene este puesto. Al eliminarlo se quita de ella, de todos los dispositivos y del plan de personal. Los turnos que lo usaron conservan su nombre.",
+    "1 persona tiene este rol de personal. Al eliminarlo se quita de ella, de todos los dispositivos y del plan de personal. Los turnos que lo usaron conservan su nombre.",
   "staffing.role.delete_question":
-    "{count} personas tienen este puesto. Al eliminarlo se quita de ellas, de todos los dispositivos y del plan de personal. Los turnos que lo usaron conservan su nombre.",
+    "{count} personas tienen este rol de personal. Al eliminarlo se quita de ellas, de todos los dispositivos y del plan de personal. Los turnos que lo usaron conservan su nombre.",
   "staffing.role.delete_heading": "¿Eliminar {name}?",
   "staffing.role.delete_irreversible": "Esta acción no se puede deshacer.",
   "staffing.role.empty_devices": "Al eliminarlo nadie podrá iniciar sesión en: {profiles}.",

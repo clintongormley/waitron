@@ -1,7 +1,10 @@
 import { formatPercent } from "@waitron/shared";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import { isDayOnlyTime, type DataTableColumn } from "@waitron/ui";
-import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { html, nothing, type TemplateResult } from "lit";
 import type { DeviceProfile, DeviceRow, EquipmentRole } from "../api/devices-api.js";
 import type { PagePrinterRow } from "../api/printing-api.js";
@@ -204,10 +207,10 @@ export function devicePhoneRow(
     details.push(reader?.name ?? t("devices.row_no_reader"));
   }
   const { reading, age } = deviceBattery(device, now, timeZone, true);
-  const summary = details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`);
+  const summary = phoneRowJoined(details, " · ");
   return {
     title: deviceListName(device),
-    end: html`${deviceLastSeen(device, now, timeZone)}${reading === nothing ? nothing : html` · ${reading}`}`,
-    detail: summary.length || age !== nothing ? html`${summary}${age}` : nothing,
+    end: phoneRowJoined([deviceLastSeen(device, now, timeZone), reading], " · "),
+    detail: summary !== nothing || age !== nothing ? html`${summary}${age}` : nothing,
   };
 }

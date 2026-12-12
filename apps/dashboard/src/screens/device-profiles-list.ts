@@ -1,7 +1,10 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
 import { rowActionTail, type DataTableColumn } from "@waitron/ui";
-import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   DeviceProfile,
@@ -320,7 +323,7 @@ function profileList(context: DeviceProfilesList) {
     return {
       title: name(profile),
       detail: html`<span part="profile-line"
-          >${kind}${usage === undefined ? nothing : html`${SEPARATOR}${usedBy(profile.id, usage)}`}</span
+          >${phoneRowJoined([kind, usage === undefined ? nothing : usedBy(profile.id, usage)], SEPARATOR)}</span
         ><span part="profile-line">${details}</span>`,
     };
   };

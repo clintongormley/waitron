@@ -190,6 +190,13 @@ async function mount(
   return el;
 }
 
+/** Sizes the window for one test: the table draws its columns at 1280 px and phone rows at 390 px. */
+async function atWidth(width: number): Promise<void> {
+  const viewport: [number, number] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(width, 844);
+}
+
 type Table = HTMLElement & {
   rows: unknown[];
   columns: {
@@ -671,6 +678,7 @@ describe("the column chooser", () => {
     ["option-lists", "options", "labels", "options.labels"],
   ] as const) {
     it(`offers every ${kind} column but the name and the actions, and remembers a hidden one`, async () => {
+      await atWidth(1280);
       const el = await mount(api(), kind);
       const found = table(el, testId);
       await vi.waitFor(() => expect(found.shadowRoot.querySelector("tbody tr")).not.toBeNull());
@@ -739,6 +747,7 @@ describe("in English", () => {
   });
 
   it("says how many products carry each list, and Not used at zero", async () => {
+    await atWidth(1280);
     const client = api({
       listExtraLists: vi
         .fn()
@@ -841,6 +850,7 @@ describe("in English", () => {
 
   // A class rule in the screen would reach nothing: the cell renders inside the table's shadow root.
   it("draws the count like a link", async () => {
+    await atWidth(1280);
     const el = await mount();
     const extras = table(el, "extra-lists");
     await vi.waitFor(() =>
@@ -883,6 +893,7 @@ describe("in English", () => {
   ] as const)(
     "refreshes the %s Used by count when only %s changes",
     async (kind, type, testId, read, expected) => {
+      await atWidth(1280);
       const background = api({
         listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, usage: { products: 3 } }]),
         listOptionLists: vi.fn().mockResolvedValue([{ ...optionList, usage: { products: 3 } }]),
@@ -901,6 +912,7 @@ describe("in English", () => {
 });
 
 it("counts in Spanish, with the singular forms", async () => {
+  await atWidth(1280);
   expect([t("extras.active"), t("extras.disabled")]).toEqual(["Activa", "Deshabilitada"]);
   expect([t("options.active"), t("options.disabled")]).toEqual(["Activa", "Deshabilitada"]);
   const el = await mount(
@@ -934,6 +946,7 @@ it("counts in Spanish, with the singular forms", async () => {
 // Add and Edit
 
 it("opens an options editor from its row and Used by's blank space, while its count opens only the products popup", async () => {
+  await atWidth(1280);
   const el = await mount(api(), "options");
   const options = table(el, "option-lists");
   await options.updateComplete;
@@ -969,6 +982,7 @@ it("opens an options editor from its row and Used by's blank space, while its co
 });
 
 it("opens an unused options list's editor once from a click on its Used by cell", async () => {
+  await atWidth(1280);
   const el = await mount(
     api({
       listOptionLists: vi.fn().mockResolvedValue([{ ...optionList, usage: { products: 0 } }]),
@@ -990,6 +1004,7 @@ it("opens an unused options list's editor once from a click on its Used by cell"
 });
 
 it("opens an extras editor from its row and Used by's blank space, while its count opens only the products popup", async () => {
+  await atWidth(1280);
   const el = await mount();
   const extras = table(el, "extra-lists");
   await extras.updateComplete;
@@ -1035,6 +1050,7 @@ it("opens an extras editor from its row and Used by's blank space, while its cou
 });
 
 it("opens an unused extras list's editor once from a click on its Used by cell", async () => {
+  await atWidth(1280);
   const el = await mount(
     api({
       listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, usage: { products: 0 } }]),
@@ -2803,46 +2819,279 @@ it("opens one editor when Edit is pressed twice before the modal closes", async 
 });
 
 describe("the modifier list tables at phone width", () => {
-  // A long unbroken list name widens the name column past a phone's screen.
+  async function phoneTable(client: DashboardApi, kind: "extras" | "options") {
+    await atWidth(390);
+    const el = await mount(client, kind);
+    const found = table(el, kind === "extras" ? "extra-lists" : "option-lists");
+    await expect.poll(() => found.hasAttribute("phone-rows")).toBe(true);
+    await found.updateComplete;
+    const part = (id: string, name: string) =>
+      found.shadowRoot
+        .querySelector(`tr[data-row-key="${id}"] [part="phone-row-${name}"]`)
+        ?.textContent?.replace(/[ \n]+/g, " ")
+        .trim();
+    const row = (id: string) => [part(id, "title"), part(id, "end"), part(id, "detail")];
+    return { el, found, row };
+  }
+
+  // A long unbroken list name would widen a column past a phone's screen.
   const longName = "Fresh-bread-of-sourdough-from-the-bakery-on-this-corner";
-  const phoneApi = () =>
-    api({
-      listExtraLists: vi
-        .fn()
-        .mockResolvedValue([extraList, { ...extraList, id: "e2", name: longName }]),
-      listOptionLists: vi
-        .fn()
-        .mockResolvedValue([optionList, { ...optionList, id: "o2", name: longName }]),
-    });
   it.each(
     ["en-GB", "es-ES"].flatMap((locale) =>
-      (
-        [
-          { tab: "extras", testId: "extra-lists" },
-          { tab: "options", testId: "option-lists" },
-        ] as const
-      ).map(({ tab, testId }) => ({ locale, tab, testId })),
+      (["extras", "options"] as const).map((kind) => ({ locale, kind })),
     ),
   )(
-    "keeps every $tab row's menu on screen and uncovered at 390 px while the other columns scroll sideways ($locale)",
-    async ({ locale, tab, testId }) => {
-      const width = window.innerWidth,
-        height = window.innerHeight;
-      const before = currentLocale();
-      try {
-        setLocale(locale);
-        await page.viewport(390, 844);
-        expect(window.innerWidth).toBe(390);
-        const el = await mount(phoneApi(), tab);
-        const found = table(el, testId);
-        await found.updateComplete;
-        expectRowMenusOnScreen(found, 2);
-      } finally {
-        setLocale(before);
-        await page.viewport(width, height);
-      }
+    "fits every $kind row and its menu at 390 px with nothing to scroll sideways ($locale)",
+    async ({ locale, kind }) => {
+      setLocale(locale);
+      const { found } = await phoneTable(
+        api({
+          listExtraLists: vi
+            .fn()
+            .mockResolvedValue([extraList, { ...extraList, id: "e2", name: longName }]),
+          listOptionLists: vi
+            .fn()
+            .mockResolvedValue([optionList, { ...optionList, id: "o2", name: longName }]),
+        }),
+        kind,
+      );
+      expectRowMenusOnScreen(found, 2, "wt-row-actions", false);
+      const scroll = found.shadowRoot.querySelector(".scroll")!;
+      expect(scroll.scrollWidth).toBe(scroll.clientWidth);
     },
   );
+
+  it("shows an extras list's products and use, leaving out what it has none of", async () => {
+    setLocale("en-GB");
+    const { row } = await phoneTable(
+      api({
+        listExtraLists: vi
+          .fn()
+          .mockResolvedValue([
+            extraList,
+            { ...extraList, id: "unused", name: "Dips", usage: { products: 0 } },
+            { ...extraList, id: "empty", name: "Sauces", active: false, items: [] },
+          ]),
+      }),
+      "extras",
+    );
+    expect(row("e1")).toEqual([
+      "Breads",
+      "Active",
+      "White bread, Rye bread\u00a0· Used\u00a0by:\u00a02 products",
+    ]);
+    expect(row("unused")).toEqual(["Dips", "Active", "White bread, Rye bread\u00a0· Not used"]);
+    expect(row("empty")).toEqual(["Sauces", "Disabled", "Used\u00a0by:\u00a02 products"]);
+  });
+
+  it("shows an options list's options and use", async () => {
+    setLocale("en-GB");
+    const { row } = await phoneTable(
+      api({
+        listOptionLists: vi
+          .fn()
+          .mockResolvedValue([{ ...optionList, active: false, usage: { products: 1 } }]),
+      }),
+      "options",
+    );
+    expect(row("o1")).toEqual([
+      "Doneness",
+      "Disabled",
+      "Rare, Well done\u00a0· Used\u00a0by:\u00a01 product",
+    ]);
+  });
+
+  it("draws the count as a small link on one line with its label", async () => {
+    // Each length puts the end of the line somewhere else in "Used by: 2 products".
+    const ids = Array.from({ length: 24 }, (_, index) => `o${index + 1}`);
+    const { found } = await phoneTable(
+      api({
+        listOptionLists: vi.fn().mockResolvedValue(
+          ids.map((id, index) => ({
+            ...optionList,
+            id,
+            labels: [{ ...optionList.labels[0]!, name: "Bar ".repeat(index + 1).trim() }],
+          })),
+        ),
+      }),
+      "options",
+    );
+    const colour = document.createElement("span");
+    colour.style.color = "var(--wt-color-primary-text)";
+    found.parentNode!.append(colour);
+    for (const id of ids) {
+      const count = found.shadowRoot.querySelector(`[data-test="used-by-option-${id}"]`)!;
+      const detail = count.closest('[part="phone-row-detail"]')!;
+      const button = getComputedStyle(count.shadowRoot!.querySelector("button")!);
+      expect(button.color).toBe(getComputedStyle(colour).color);
+      expect(button.fontSize).toBe(getComputedStyle(detail).fontSize);
+      expect(button.textDecorationLine).toBe("underline");
+      const walker = document.createTreeWalker(detail, NodeFilter.SHOW_TEXT);
+      const bottomOfText = (text: Node) => {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getBoundingClientRect().bottom;
+      };
+      let label: Node | null = null;
+      let number: Node | null = null;
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (text.textContent!.includes(t("modifiers.used_by").replaceAll(" ", "\u00a0")))
+          label = text;
+        if (count.contains(text) && text.textContent!.trim()) number = text;
+      }
+      expect(Math.abs(bottomOfText(label!) - bottomOfText(number!)), id).toBeLessThan(1);
+    }
+  });
+
+  describe.each([
+    ["extras", "e1", "used-by-extra-e1"],
+    ["options", "o1", "used-by-option-o1"],
+  ] as const)("the %s count", (kind, id, control) => {
+    const name = "Chef's seasonal list for the terrace";
+
+    /** A phone table of one list, with `items` products or options on the line its count ends. */
+    async function oneRow(items: number) {
+      setLocale("en-GB");
+      const many = Array.from({ length: items }, (_, index) => product({ id: `p${index}` }));
+      const { el, found } = await phoneTable(
+        api({
+          listProducts: vi.fn().mockResolvedValue(many),
+          listExtraLists: vi
+            .fn()
+            .mockResolvedValue([
+              { ...extraList, name, items: many.map(({ id: productId }) => ({ productId })) },
+            ]),
+          listOptionLists: vi.fn().mockResolvedValue([
+            {
+              ...optionList,
+              name,
+              labels: many.map((each) => ({
+                ...optionList.labels[0]!,
+                id: each.id,
+                name: each.name,
+              })),
+            },
+          ]),
+        }),
+        kind,
+      );
+      const row = found.shadowRoot.querySelector<HTMLElement>(`tr[data-row-key="${id}"]`)!;
+      const count = row.querySelector<HTMLElement>(`[data-test="${control}"]`)!;
+      const button = count.shadowRoot!.querySelector("button")!;
+      return { el, found, row, count, button };
+    }
+
+    const textBox = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect();
+    };
+
+    it("leaves the name above it to open the list, and opens only its Used by window", async () => {
+      const { el, found, row, count, button } = await oneRow(0);
+      const hit = button.getBoundingClientRect();
+      const words = textBox(count);
+      const text = textBox(row.querySelector('[part="phone-row-title"]')!);
+      // The name runs across the whole count, so every point below is over both.
+      expect(text.left).toBeLessThan(hit.left);
+      expect(text.right).toBeGreaterThan(hit.right);
+      for (const x of [hit.left + 1, hit.left + hit.width / 2, hit.right - 1])
+        // Chromium rounds a point by up to a pixel, so the last one stays clear of the shared edge.
+        for (const y of [text.top + 1, text.top + text.height / 2, text.bottom - 2])
+          expect(
+            found.shadowRoot.elementFromPoint(x, y)!.matches("a.row-activate"),
+            `${y - text.top} px down the name`,
+          ).toBe(true);
+
+      for (const y of [words.top - 3, words.top + words.height / 2, words.bottom + 3])
+        expect(found.shadowRoot.elementFromPoint(hit.left + hit.width / 2, y)).toBe(count);
+      const opens = countRowOpens(found);
+      await userEvent.click(count);
+      expect(opens).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(detailModal(el).open).toBe(true));
+      expect(extraForm(el).open).toBe(false);
+      expect(optionForm(el).open).toBe(false);
+    });
+
+    it.each([0, 12])("can be pressed over more than 24 px (%i items before it)", async (items) => {
+      const { found, row, count, button } = await oneRow(items);
+      const words = textBox(count);
+      const box = row.getBoundingClientRect();
+      for (const x of [words.left + 1, words.left + words.width / 2, words.right - 1]) {
+        const pressed: number[] = [];
+        for (let y = box.top; y < box.bottom; y += 0.5)
+          if (found.shadowRoot.elementFromPoint(x, y) === count) pressed.push(y);
+        expect(pressed.at(-1)! - pressed[0]!).toBeGreaterThanOrEqual(25);
+        // The points in between are the count's too, and the row keeps its own below them.
+        expect(pressed).toHaveLength((pressed.at(-1)! - pressed[0]!) * 2 + 1);
+        expect(words.top - pressed[0]!).toBeLessThanOrEqual(5);
+        expect(box.bottom - pressed.at(-1)!).toBeGreaterThan(3);
+      }
+      const opened = vi.fn();
+      button.addEventListener("click", opened);
+      await userEvent.click(row, {
+        position: {
+          x: words.left + words.width / 2 - box.left,
+          y: words.bottom + 6 - box.top,
+        },
+      });
+      expect(opened).toHaveBeenCalledOnce();
+    });
+
+    it.each([0, 12])("adds nothing to its row's height (%i items before it)", async (items) => {
+      const { row, count } = await oneRow(items);
+      const withCount = row.getBoundingClientRect().height;
+      count.before(count.textContent!.trim());
+      count.style.display = "none";
+      expect(withCount).toBe(row.getBoundingClientRect().height);
+    });
+
+    it.each([
+      ["name", 0],
+      ["details line", 12],
+    ] as const)("draws no hover or focus box through the %s above it", async (above, items) => {
+      const { row, count, button } = await oneRow(items);
+      const words = textBox(count);
+      const context = document.createElement("canvas").getContext("2d")!;
+      const style = getComputedStyle(count);
+      context.font = `${style.fontSize} ${style.fontFamily}`;
+      const limit =
+        above === "name"
+          ? textBox(row.querySelector('[part="phone-row-title"]')!).bottom
+          : // The line above ends where these words start; its letters stand on its baseline.
+            words.top - context.measureText("y").fontBoundingBoxDescent;
+      if (above === "details line")
+        expect(textBox(row.querySelector('[part="phone-row-detail"]')!).top).toBeLessThan(
+          words.top - words.height / 2,
+        );
+
+      await userEvent.hover(count);
+      const hovered = getComputedStyle(button);
+      const drawn =
+        hovered.borderTopWidth !== "0px" || hovered.backgroundColor !== "rgba(0, 0, 0, 0)";
+      expect(drawn ? button.getBoundingClientRect().top : limit).toBeGreaterThanOrEqual(limit);
+      await userEvent.unhover(count);
+
+      row.querySelector<HTMLElement>("a.row-activate")!.focus();
+      await userEvent.keyboard("{Tab}");
+      expect(button.matches(":focus-visible")).toBe(true);
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(button);
+      expect(outlineStyle).toBe("solid");
+      const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      const box = button.getBoundingClientRect();
+      expect(box.top - reach).toBeGreaterThanOrEqual(limit);
+      // The inside of the outline clears the count's own words.
+      const inset = -parseFloat(outlineOffset);
+      expect(box.top + inset).toBeLessThanOrEqual(words.top);
+      expect(box.bottom - inset).toBeGreaterThanOrEqual(words.bottom);
+      expect(box.left + inset).toBeLessThanOrEqual(words.left);
+      expect(box.right - inset).toBeGreaterThanOrEqual(words.right);
+      // The outline sits as close under the words as over them, though the count is pressable lower.
+      const [over, under] = [words.top - (box.top - reach), box.bottom + reach - words.bottom];
+      expect(over).toBeLessThanOrEqual(5);
+      expect(Math.abs(over - under)).toBeLessThanOrEqual(1);
+    });
+  });
 });
 
 it.each([
@@ -2884,14 +3133,9 @@ describe("the editor's Save", () => {
 });
 
 it.each(
-  [390, 1280].flatMap((width) =>
-    ["en", "es"].flatMap((locale) =>
-      ["light", "dark"].map((theme) => [width, locale, theme] as const),
-    ),
-  ),
-)("A462 Customise is last after search at %i px (%s, %s)", async (width, locale, theme) => {
-  const previous = [window.innerWidth, window.innerHeight];
-  await page.viewport(width, 844);
+  ["en", "es"].flatMap((locale) => ["light", "dark"].map((theme) => [locale, theme] as const)),
+)("A462 Customise is last after search at 1280 px (%s, %s)", async (locale, theme) => {
+  await atWidth(1280);
   setLocale(locale);
   try {
     const el = await mount();
@@ -2918,11 +3162,10 @@ it.each(
     await userEvent.keyboard("{Tab}");
     expect(list.shadowRoot!.activeElement).toBe(list.shadowRoot!.querySelector(".columns-trigger"));
     await page.screenshot({
-      path: `__screenshots__/a462-task1/extras-${width}-${locale}-${theme}.png`,
+      path: `__screenshots__/a462-task1/extras-1280-${locale}-${theme}.png`,
     });
   } finally {
     setLocale("en-GB");
-    await page.viewport(previous[0]!, previous[1]!);
   }
 });
 
