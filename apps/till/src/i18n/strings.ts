@@ -13,7 +13,7 @@ import { catalanHoursAndDrawer, valencianHoursAndDrawer } from "./strings/hours-
 import { catalanKitchen, valencianKitchen } from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
-import { catalanRecovery, valencianRecovery } from "./strings/recovery.js";
+import { catalanRecovery, galicianRecovery, valencianRecovery } from "./strings/recovery.js";
 import { catalanTableAllergies, valencianTableAllergies } from "./strings/table-allergies.js";
 import {
   catalanSignInAndShell,
@@ -6222,5 +6222,5 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...valencianCorrections,
     ...valencianTableAllergies,
   },
-  "gl-ES": galicianSignInAndShell,
+  "gl-ES": { ...galicianSignInAndShell, ...galicianRecovery },
 };

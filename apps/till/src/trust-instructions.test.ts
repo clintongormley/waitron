@@ -45,6 +45,22 @@ describe("certificate trust instructions", () => {
     expect(host.querySelector("h1")?.textContent).toBe("Connecta este dispositiu de manera segura");
   });
 
+  it("renders the Galician certificate instructions when Galician is offered", () => {
+    render(
+      trustInstructions({
+        languages: ["gl", "es"],
+        supported: ["en-GB", "es-ES", "gl-ES"],
+      }),
+      host,
+    );
+    expect(host.querySelector("main")?.lang).toBe("gl-ES");
+    expect(host.querySelector("h1")?.textContent).toBe("Conecta este dispositivo de forma segura");
+    expect(host.querySelector("p")?.textContent).toBe(
+      "Instala o certificado do servidor e volve abrir a caixa.",
+    );
+    expect(host.querySelector("a")?.textContent).toBe("Móstrame como facelo");
+  });
+
   it("says what to do in plain words", () => {
     render(trustInstructions({ hostname: "box.test", languages: ["en"] }), host);
     expect(host.querySelector("h1")?.textContent).toBe("Connect this device securely");

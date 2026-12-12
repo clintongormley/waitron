@@ -84,6 +84,12 @@ it("reads the staged Galician pairing and shell wording", () => {
   expect(helpBadgeLabel("Perfil")).toBe("Axuda: Perfil");
 });
 
+it("explains why the box cannot record a sale while its clock is unconfirmed in Galician", () => {
+  expect(codeMessage("clock.unconfirmed", "gl-ES")).toBe(
+    "Non se pode rexistrar: o servidor agarda a que se confirme a súa hora.",
+  );
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the pairing action in the instructions in %s",
   (locale) => {

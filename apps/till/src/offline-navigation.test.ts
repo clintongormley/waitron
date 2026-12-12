@@ -92,13 +92,16 @@ it.each([
 );
 
 const releaseWorker = buildOfflineWorker("", {
-  offered: [...staged, "ca-ES", "ca-ES-valencia"],
+  offered: [...staged, "ca-ES", "ca-ES-valencia", "gl-ES"],
   fallback: FALLBACK_LOCALE,
   matchLocale,
 });
 
 it.each([
   ["saved language", releaseWorker, "es-ES", "ca-ES-valencia", "ca-ES-valencia"],
+  ["saved Galician with a Spanish browser", releaseWorker, "es-ES", "gl-ES", "gl-ES"],
+  ["Galician browser alias", releaseWorker, "gl", undefined, "gl-ES"],
+  ["Galician still staged", worker, "es-MX", "gl-ES", "es-ES"],
   ["browser alias", releaseWorker, "ca-valencia", undefined, "ca-ES-valencia"],
   ["staged browser fallback", worker, "ca-valencia", undefined, "en-GB"],
   ["withdrawn saved language", worker, "es-MX", "ca-ES-valencia", "es-ES"],
@@ -113,6 +116,7 @@ it.each([
         "en-GB": "This device could not reach the box.",
         "es-ES": es["offline.title"],
         "ca-ES-valencia": "Este dispositiu no s’ha pogut connectar al servidor.",
+        "gl-ES": "Este dispositivo non se puido conectar ao servidor.",
       }[lang],
     });
   },
