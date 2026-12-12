@@ -235,7 +235,7 @@ describe("attendance questions before work", () => {
 
   function workerRequest(
     patch: Partial<AttendancePrompt["history"][number]>,
-    decision: "approved" | "declined",
+    decision: "approved" | "declined" | "waiting",
   ) {
     const request = attendanceEntry({
       entryKind: "correction",
@@ -246,44 +246,52 @@ describe("attendance questions before work", () => {
       ...patch,
       extension: {
         ...attendanceEntry().extension!,
+        ...patch.extension,
         authorKind: "worker",
         direction: "worker_request",
       },
     });
-    const response = attendanceEntry({
-      ...request,
-      entryId: `${decision}-${request.entryId}`,
-      recordedAt: new Date(Date.parse(request.recordedAt) + 3_600_000).toISOString(),
-      sequenceNo: request.sequenceNo + 1,
-      recordedByPersonId: "manager",
-      correctionStatus: decision,
-      correctionActorId: "manager",
-      extension: {
-        ...request.extension!,
-        selfApproved: false,
-        authorKind: "manager",
-        respondsToEntryId: request.entryId,
-      },
-    });
+    const waiting = decision === "waiting";
+    const answers = waiting
+      ? []
+      : [
+          attendanceEntry({
+            ...request,
+            entryId: `${decision}-${request.entryId}`,
+            recordedAt: new Date(Date.parse(request.recordedAt) + 3_600_000).toISOString(),
+            sequenceNo: request.sequenceNo + 1,
+            recordedByPersonId: "manager",
+            correctionStatus: decision,
+            correctionActorId: "manager",
+            extension: {
+              ...request.extension!,
+              selfApproved: false,
+              authorKind: "manager",
+              respondsToEntryId: request.entryId,
+            },
+          }),
+        ];
     const item = attendanceItem({
       id: `item-${request.entryId}`,
       direction: "worker_request",
-      status: decision,
-      readyToApply: false,
+      status: waiting ? "waiting-manager" : decision,
+      readyToApply: waiting,
       requestEntryIds: [request.entryId],
-      responseEntryIds: [response.entryId],
+      responseEntryIds: answers.map((answer) => answer.entryId),
       changes: [
         {
-          target: { entryId: request.correctsEntryId! },
+          target: request.correctsEntryId
+            ? { entryId: request.correctsEntryId }
+            : { missingKind: request.extension!.missingEntryKind! },
           at: request.eventAt,
           offsetMinutes: request.offsetMinutes,
         },
       ],
       reason: request.correctionReason!,
       requestedByPersonId: "worker",
-      history: [request, response],
+      history: [request, ...answers],
     });
-    return { request, response, item };
+    return { request, answers, item };
   }
 
   it("keeps a manager's decline under a reopened automatic clock-out's one line", async () => {
@@ -302,7 +310,7 @@ describe("attendance questions before work", () => {
       recordedAt: "2026-11-27T04:00:00.000Z",
       offsetMinutes: 60,
     });
-    const { request, response, item } = workerRequest(
+    const { request, answers, item } = workerRequest(
       {
         entryId: "request",
         eventAt: "2026-11-26T17:00:00.000Z",
@@ -321,7 +329,7 @@ describe("attendance questions before work", () => {
         endAt: "2026-11-27T04:00:00.000Z",
       },
       timeZone: "Europe/Madrid",
-      history: [clockIn, automatic, request, response],
+      history: [clockIn, automatic, request, ...answers],
     });
     const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
     const card = el.shadowRoot!.querySelector("article")!;
@@ -363,7 +371,7 @@ describe("attendance questions before work", () => {
       recordedAt: "2026-11-23T19:45:00.000Z",
       sequenceNo: 3,
     });
-    const { request, response, item } = workerRequest(
+    const { request, answers, item } = workerRequest(
       {
         entryId: "request",
         eventAt: "2026-11-23T17:00:00.000Z",
@@ -376,25 +384,75 @@ describe("attendance questions before work", () => {
     );
     const prompt = {
       ...missing,
-      history: [clockIn, breakStart, breakEnd, request, response],
+      history: [clockIn, breakStart, breakEnd, request, ...answers],
     };
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual(["Mon 23 Nov", "Clocked in at 18:00, no clock-out."]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T17:00:00.000Z");
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual(["lun 23 nov", "Entrada a las 18:00, sin salida."]);
+  });
+
+  it("names a clock-in a manager approved adding, with no other line", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const { request, answers, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-23T17:00:00.000Z",
+        recordedAt: "2026-11-23T20:00:00.000Z",
+        sequenceNo: 1,
+        correctionReason: "Forgot to clock in",
+        extension: { ...attendanceEntry().extension!, missingEntryKind: "in" },
+      },
+      "approved",
+    );
+    const prompt = { ...missing, history: [request, ...answers] };
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual(["Mon 23 Nov", "Clocked in at 18:00, no clock-out."]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T17:00:00.000Z");
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual(["lun 23 nov", "Entrada a las 18:00, sin salida."]);
+  });
+
+  it("keeps a change still waiting for a manager under a missing clock-out's one line", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const clockIn = attendanceEntry({
+      ...missing.history[0]!,
+      eventAt: "2026-11-23T08:00:00.000Z",
+      recordedAt: "2026-11-23T08:00:00.000Z",
+    });
+    const { request, answers, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-23T17:00:00.000Z",
+        recordedAt: "2026-11-23T20:00:00.000Z",
+        sequenceNo: 2,
+        correctsEntryId: clockIn.entryId,
+        correctionReason: "Forgot to clock in",
+      },
+      "waiting",
+    );
+    const prompt = { ...missing, history: [clockIn, request, ...answers] };
     const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
     const card = el.shadowRoot!.querySelector("article")!;
     const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
     expect(read()).toEqual([
       "Mon 23 Nov",
-      "Clocked in at 18:00, no clock-out.",
+      "Clocked in at 09:00, no clock-out.",
       "You changed it to 18:00: Forgot to clock in",
-      "Approved 18:00",
     ]);
-    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T17:00:00.000Z");
     el.locale = "es-ES";
     await el.updateComplete;
     expect(read()).toEqual([
       "lun 23 nov",
-      "Entrada a las 18:00, sin salida.",
+      "Entrada a las 09:00, sin salida.",
       "Lo cambiaste a las 18:00: Forgot to clock in",
-      "Aprobado 18:00",
     ]);
   });
 

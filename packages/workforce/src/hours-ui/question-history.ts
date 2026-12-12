@@ -68,12 +68,16 @@ export function questionAttendanceHistory(
   const show = (entry: AttendanceEntry) =>
     questionTime(locale, entry.eventAt, entry.offsetMinutes, businessDay, timeZone, mixed);
   const declineLabels = new Map<string, QuestionKey>();
-  const declinedRequests = new Set<string>();
+  const hidden = new Set<string>();
   for (const entry of history) {
     const label = workerDeclineLabel(entry);
     if (label) {
       declineLabels.set(entry.entryId, label);
-      declinedRequests.add(entry.extension!.respondsToEntryId!);
+      hidden.add(entry.extension!.respondsToEntryId!);
+    }
+    if (!clockTimes && entry.correctionStatus === "approved") {
+      hidden.add(entry.entryId);
+      hidden.add(entry.extension!.respondsToEntryId!);
     }
   }
   const earlierDeclines = new Set(
@@ -82,7 +86,7 @@ export function questionAttendanceHistory(
     ),
   );
   const lines = history.map((entry, index) => {
-    if (declinedRequests.has(entry.entryId) || (!clockTimes && isClockEntry(entry))) return nothing;
+    if (hidden.has(entry.entryId) || (!clockTimes && isClockEntry(entry))) return nothing;
     const declineLabel = declineLabels.get(entry.entryId);
     if (declineLabel) {
       const reason =
