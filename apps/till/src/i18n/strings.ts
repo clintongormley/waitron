@@ -9,13 +9,17 @@ import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 import { catalanCorrections, valencianCorrections } from "./strings/corrections.js";
 import { catalanDiscounts, valencianDiscounts } from "./strings/discounts.js";
 import { catalanFindBill, valencianFindBill } from "./strings/find-bill.js";
-import { catalanFloor, valencianFloor } from "./strings/floor.js";
+import { catalanFloor, galicianFloor, valencianFloor } from "./strings/floor.js";
 import { catalanHoursAndDrawer, valencianHoursAndDrawer } from "./strings/hours-and-drawer.js";
 import { catalanKitchen, valencianKitchen } from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
 import { catalanRecovery, galicianRecovery, valencianRecovery } from "./strings/recovery.js";
-import { catalanTableAllergies, valencianTableAllergies } from "./strings/table-allergies.js";
+import {
+  catalanTableAllergies,
+  galicianTableAllergies,
+  valencianTableAllergies,
+} from "./strings/table-allergies.js";
 import {
   catalanSignInAndShell,
   galicianSignInAndShell,
@@ -6224,5 +6228,10 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...valencianCorrections,
     ...valencianTableAllergies,
   },
-  "gl-ES": { ...galicianSignInAndShell, ...galicianRecovery },
+  "gl-ES": {
+    ...galicianSignInAndShell,
+    ...galicianRecovery,
+    ...galicianFloor,
+    ...galicianTableAllergies,
+  },
 };

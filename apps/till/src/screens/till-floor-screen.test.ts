@@ -566,6 +566,22 @@ describe("till-floor-screen", () => {
     expect(card.querySelector(".capacity")).toBeNull();
   });
 
+  it("uses the pax label for a one-seat table in Galician", async () => {
+    const previous = currentLocale();
+    setLocale("gl-ES");
+    try {
+      const { el } = await mount({
+        tables: [table({ today: { ...today(), seats: 1 } })],
+        viewMemory: { read: () => "list", remember: () => {} },
+      });
+      expect(el.shadowRoot!.querySelector('[data-table="t1"] .capacity')?.textContent).toBe(
+        "1 pax",
+      );
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("orders the chooser rooms by displayOrder", async () => {
     const { el } = await mount({
       zones: [
@@ -592,6 +608,7 @@ describe("till-floor-screen", () => {
   it.each([
     ["ca-ES", "Aquesta zona no té taules"],
     ["ca-ES-valencia", "Esta zona no té taules"],
+    ["gl-ES", "Esta zona non ten mesas"],
   ])("names an empty zone in %s", async (locale, emptyMessage) => {
     const previous = currentLocale();
     setLocale(locale);

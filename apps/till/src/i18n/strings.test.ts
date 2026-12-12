@@ -222,6 +222,13 @@ describe("the floor's held chip, the Waiting chip's own word, and no retenido in
     expect(waiting).not.toContain(es["table.group_held"].toLowerCase());
     expect(es["signal.wait_warm"]).not.toBe(en["signal.wait_warm"]);
   });
+
+  it("keeps the Galician Waiting and Held chips distinct", () => {
+    const galician = catalogues["gl-ES"]!;
+    expect(galician["signal.wait_warm"]?.toLowerCase()).not.toBe(
+      galician["floor.job_held"]?.toLowerCase(),
+    );
+  });
 });
 
 describe("the Find a bill state filter calls a set-aside order by Counter's word", () => {

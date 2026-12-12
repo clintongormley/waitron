@@ -6,7 +6,7 @@ import {
   PORTIONS_AT_ONCE,
   type RegionalStaffText,
 } from "@waitron/shared";
-import { catalanTableAllergies } from "./strings/table-allergies.js";
+import { catalanTableAllergies, galicianTableAllergies } from "./strings/table-allergies.js";
 import { catalanCorrections, valencianCorrections } from "./strings/corrections.js";
 import { catalanRecovery, galicianRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
@@ -66,16 +66,19 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: en["allergy.unanswered"],
     es: es["allergy.unanswered"],
     "ca-ES": catalanTableAllergies["allergy.unanswered"],
+    "gl-ES": galicianTableAllergies["allergy.unanswered"],
   },
   "allergy.out_of_date": {
     en: en["allergy.stale"],
     es: es["allergy.stale"],
     "ca-ES": catalanTableAllergies["allergy.stale"],
+    "gl-ES": galicianTableAllergies["allergy.stale"],
   },
   "allergy.invalid": {
     en: en["allergy.invalid"],
     es: es["allergy.invalid"],
     "ca-ES": catalanTableAllergies["allergy.invalid"],
+    "gl-ES": galicianTableAllergies["allergy.invalid"],
   },
 
   "bill.unsent_dishes": {
@@ -105,11 +108,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Elige las zonas que muestra este dispositivo y una zona inicial de esa lista.",
     "ca-ES": "La selecció de zones o la zona que s’obre primer no és vàlida.",
     "ca-ES-valencia": "La selecció de zones o la zona que s’obri primer no és vàlida.",
+    "gl-ES": "A selección de zonas ou a zona que se abre primeiro non é válida.",
   },
   "device_zones.changed": {
     en: "These zone choices changed.",
     es: "Estas selecciones de zonas han cambiado.",
     "ca-ES": "La selecció de zones ha canviat.",
+    "gl-ES": "A selección de zonas cambiou.",
   },
   "tab.portions_too_many": {
     en: `At most ${PORTIONS_AT_ONCE} of one dish can be added at a time.`,
@@ -120,6 +125,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "The table order could not be found.",
     es: "No se ha encontrado el pedido de la mesa.",
     "ca-ES": "No s’ha trobat la comanda de la taula.",
+    "gl-ES": "Non se atopou o pedido da mesa.",
   },
   "kitchen_note.invalid": {
     en: "The note for the station could not be accepted.",
@@ -262,18 +268,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Otra persona ha cambiado esta mesa.",
     "ca-ES": "Una altra persona ha modificat aquesta taula.",
     "ca-ES-valencia": "Una altra persona ha modificat esta taula.",
+    "gl-ES": "Outra persoa modificou esta mesa.",
   },
   "party.not_open": {
     en: "This table has changed since you opened it.",
     es: "Esta mesa ha cambiado desde que la abriste.",
     "ca-ES": "Aquesta taula ha canviat des que l’has oberta.",
     "ca-ES-valencia": "Esta taula ha canviat des que l’has oberta.",
+    "gl-ES": "Esta mesa cambiou desde que a abriches.",
   },
   "party.bill_outstanding": {
     en: "A bill for this table is still unpaid.",
     es: "Hay una cuenta de esta mesa sin pagar.",
     "ca-ES": "Encara hi ha un compte d’aquesta taula per pagar.",
     "ca-ES-valencia": "Encara hi ha un compte d’esta taula per pagar.",
+    "gl-ES": "Aínda queda unha conta desta mesa por pagar.",
   },
   "unpaid_departure.unfired_dishes": {
     en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
@@ -288,30 +297,35 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Ya hay clientes sentados en esta mesa",
     "ca-ES": "Ja hi ha un altre grup assegut en aquesta taula",
     "ca-ES-valencia": "Ja hi ha un altre grup assegut en esta taula",
+    "gl-ES": "Xa hai outro grupo sentado nesta mesa",
   },
   "booking.table_off_layout": {
     en: "That table isn't on the plan at the time of the booking.",
     es: "Esa mesa no está en el plano a la hora de la reserva.",
     "ca-ES": "Aquesta taula no és al plànol a l’hora de la reserva.",
     "ca-ES-valencia": "Esta taula no és al plànol a l’hora de la reserva.",
+    "gl-ES": "Esa mesa non está no plano á hora da reserva.",
   },
   "booking.invalid_transition": {
     en: "This booking is no longer available at this table.",
     es: "Esta reserva ya no está disponible en esta mesa.",
     "ca-ES": "Aquesta reserva ja no està disponible en aquesta taula.",
     "ca-ES-valencia": "Esta reserva ja no està disponible en esta taula.",
+    "gl-ES": "Esta reserva xa non está dispoñible nesta mesa.",
   },
   "table.needs_clearing": {
     en: "That table needs clearing",
     es: "Esa mesa está por recoger",
     "ca-ES": "Aquesta taula està per recollir",
     "ca-ES-valencia": "Esta taula està per recollir",
+    "gl-ES": "Esa mesa está por recoller",
   },
   "table.needs_moving": {
     en: "That table needs moving",
     es: "Esa mesa está por mover",
     "ca-ES": "Aquesta taula està per moure",
     "ca-ES-valencia": "Esta taula està per moure",
+    "gl-ES": "Esa mesa está por mover",
   },
 
   "table.booked": {
@@ -319,104 +333,122 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esa mesa tiene una reserva.",
     "ca-ES": "Aquesta taula té una reserva.",
     "ca-ES-valencia": "Esta taula té una reserva.",
+    "gl-ES": "Esa mesa ten unha reserva.",
   },
   "table.fixed": {
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
     "ca-ES": "Aquesta taula és fixa",
     "ca-ES-valencia": "Esta taula és fixa",
+    "gl-ES": "Esa mesa é fixa",
   },
   "table.merged": {
     en: "That table is joined to another.",
     es: "Esa mesa está unida a otra.",
     "ca-ES": "Aquesta taula està unida a una altra.",
     "ca-ES-valencia": "Esta taula està unida a una altra.",
+    "gl-ES": "Esa mesa está xunta con outra.",
   },
   "table.label_taken": {
     en: "Another table already has that name",
     es: "Otra mesa ya tiene ese nombre",
     "ca-ES": "Ja hi ha una altra taula amb aquest nom",
     "ca-ES-valencia": "Ja hi ha una altra taula amb este nom",
+    "gl-ES": "Xa hai outra mesa con ese nome",
   },
   "table.taken_off": {
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
     "ca-ES": "Aquesta taula s’ha retirat del plànol d’avui.",
     "ca-ES-valencia": "Esta taula s’ha retirat del plànol de hui.",
+    "gl-ES": "Esa mesa está retirada do plano de hoxe.",
   },
   "table.delivery_other_zone": {
     en: "That table is in another zone.",
     es: "Esa mesa está en otra zona.",
     "ca-ES": "Aquesta taula és en una altra zona.",
     "ca-ES-valencia": "Esta taula és en una altra zona.",
+    "gl-ES": "Esa mesa está noutra zona.",
   },
   "floor_today.out_of_date": {
     en: "The tables have changed.",
     es: "Las mesas han cambiado.",
     "ca-ES": "Les taules han canviat.",
+    "gl-ES": "As mesas cambiaron.",
   },
   "floor_today.layout_changed": {
     en: "The layout has changed.",
     es: "El plano ha cambiado.",
     "ca-ES": "El plànol ha canviat.",
+    "gl-ES": "O plano cambiou.",
   },
 
   "merge.seats_required": {
     en: "The number of seats for the joined tables is missing.",
     es: "Falta el número de plazas de las mesas unidas.",
     "ca-ES": "Falta el nombre de places de les taules unides.",
+    "gl-ES": "Falta o número de prazas das mesas xuntas.",
   },
   "merge.member_invalid": {
     en: "That table is no longer joined to these tables",
     es: "Esa mesa ya no está unida a estas mesas",
     "ca-ES": "Aquesta taula ja no està unida a aquestes taules",
     "ca-ES-valencia": "Esta taula ja no està unida a estes taules",
+    "gl-ES": "Esa mesa xa non está xunta con estas mesas",
   },
   "merge.split_all": {
     en: "Every table in the group is selected.",
     es: "Están seleccionadas todas las mesas del grupo.",
     "ca-ES": "S’han seleccionat totes les taules del grup.",
+    "gl-ES": "Están seleccionadas todas as mesas do grupo.",
   },
   "merge.strands_party": {
     en: "This split would leave some guests without a table.",
     es: "Esta separación dejaría a algunos clientes sin mesa.",
     "ca-ES": "Si se separen, alguns comensals es quedaran sense taula.",
+    "gl-ES": "Esta separación deixaría algúns comensais sen mesa.",
   },
   "table.not_on_today_plan": {
     en: "That table is not on today's plan",
     es: "Esa mesa no está en el plano de hoy",
     "ca-ES": "Aquesta taula no és al plànol d’avui",
     "ca-ES-valencia": "Esta taula no és al plànol de hui",
+    "gl-ES": "Esa mesa non está no plano de hoxe",
   },
   "table.delivery_pending": {
     en: "Food is on its way to that table",
     es: "Hay comida en camino a esa mesa",
     "ca-ES": "Hi ha plats de camí cap a aquesta taula",
     "ca-ES-valencia": "Hi ha plats de camí cap a esta taula",
+    "gl-ES": "Hai pratos de camiño a esa mesa",
   },
   "table.open_delivery_order": {
     en: "This group already has an open order.",
     es: "Este grupo ya tiene un pedido abierto.",
     "ca-ES": "Aquest grup ja té una comanda oberta.",
     "ca-ES-valencia": "Este grup ja té una comanda oberta.",
+    "gl-ES": "Este grupo xa ten un pedido aberto.",
   },
   "table.not_found": {
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
     "ca-ES": "Aquesta taula ja no existeix",
     "ca-ES-valencia": "Esta taula ja no existix",
+    "gl-ES": "Esa mesa xa non existe",
   },
   "table.inactive": {
     en: "That table is no longer in use.",
     es: "Esa mesa ya no está en uso.",
     "ca-ES": "Aquesta taula ja no s’utilitza.",
     "ca-ES-valencia": "Esta taula ja no s’utilitza.",
+    "gl-ES": "Esa mesa xa non está en uso.",
   },
   "table.already_in_party": {
     en: "Those guests already have that table.",
     es: "Esa mesa ya es de estos clientes.",
     "ca-ES": "Aquests comensals ja tenen aquesta taula.",
     "ca-ES-valencia": "Estos comensals ja tenen esta taula.",
+    "gl-ES": "Eses comensais xa teñen esa mesa.",
   },
   "tab.line_not_found": {
     en: "This item is no longer on this bill",
@@ -428,41 +460,48 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Those tables are in different zones, so they cannot be joined",
     es: "Esas mesas están en zonas distintas, así que no se pueden unir",
     "ca-ES": "Les taules són en zones diferents i no es poden unir",
+    "gl-ES": "As mesas están en zonas distintas e non se poden xuntar",
   },
   "service_zone.closed": {
     en: "That zone is closed now, so nothing new can be ordered there.",
     es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo.",
     "ca-ES": "La zona està tancada i no s’hi poden fer comandes noves.",
+    "gl-ES": "A zona está pechada e non admite pedidos novos.",
   },
   "service_zone.not_allowed": {
     en: "This device's profile does not work in that area.",
     es: "El perfil de este dispositivo no trabaja en esa zona.",
     "ca-ES": "El perfil d’aquest dispositiu no pot operar en aquesta zona.",
     "ca-ES-valencia": "El perfil d’este dispositiu no pot operar en esta zona.",
+    "gl-ES": "O perfil deste dispositivo non permite operar nesa zona.",
   },
   "device_profile.no_service_zone": {
     en: "This device's profile has no area it can take orders in.",
     es: "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos.",
     "ca-ES": "El perfil d’aquest dispositiu no té cap zona on pugui prendre comandes.",
     "ca-ES-valencia": "El perfil d’este dispositiu no té cap zona on puga prendre comandes.",
+    "gl-ES": "O perfil deste dispositivo non ten ningunha zona onde tomar pedidos.",
   },
   "service_zone.mode_incompatible": {
     en: "That table is in an area that does not seat guests.",
     es: "Esa mesa está en una zona sin servicio de mesa.",
     "ca-ES": "Aquesta taula és en una zona sense servei de taula.",
     "ca-ES-valencia": "Esta taula és en una zona sense servei de taula.",
+    "gl-ES": "Esa mesa está nunha zona sen servizo de mesa.",
   },
   "table.not_shared": {
     en: "This is the only table these guests have, so it cannot be split off",
     es: "Es la única mesa de estos clientes, así que no se puede separar",
     "ca-ES": "És l’única taula d’aquests comensals i no es pot separar",
     "ca-ES-valencia": "És l’única taula d’estos comensals i no es pot separar",
+    "gl-ES": "É a única mesa destes comensais e non se pode separar",
   },
   "table.not_joined": {
     en: "That table is not one of these guests' tables.",
     es: "Esa mesa no es de estos clientes.",
     "ca-ES": "Aquesta taula no és d’aquests comensals.",
     "ca-ES-valencia": "Esta taula no és d’estos comensals.",
+    "gl-ES": "Esa mesa non é destes comensais.",
   },
   "group.not_held": {
     en: "Those items have already gone to the station.",
@@ -510,6 +549,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este pedido es de otra persona.",
     "ca-ES": "Aquesta comanda és d’una altra persona.",
     "ca-ES-valencia": "Esta comanda és d’una altra persona.",
+    "gl-ES": "Este pedido é doutra persoa.",
   },
   "draft.already_submitted": {
     en: "This order has already been sent.",
@@ -521,6 +561,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este pedido ha cambiado desde que lo abriste.",
     "ca-ES": "Aquesta comanda ha canviat des que l’has oberta.",
     "ca-ES-valencia": "Esta comanda ha canviat des que l’has oberta.",
+    "gl-ES": "Este pedido cambiou desde que o abriches.",
   },
   "draft.not_found": {
     en: "This unsent order is no longer on this table.",
@@ -1453,6 +1494,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "El perfil de este dispositivo no lo permite.",
     "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
     "ca-ES-valencia": "El perfil d’este dispositiu no permet esta acció.",
+    "gl-ES": "O perfil deste dispositivo non permite esta acción.",
   },
   "kitchen_screen.zone_not_allowed": {
     en: "This order is in a zone this pass view doesn't show.",
@@ -1578,6 +1620,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "The form could not be accepted.",
     es: "No se pudo aceptar el formulario.",
     "ca-ES": "No s’ha pogut acceptar el formulari.",
+    "gl-ES": "Non se puido aceptar o formulario.",
   },
   "shared.invalid_id": {
     en: "That request isn't valid",
