@@ -1569,8 +1569,10 @@ Cuando este dispositivo está aprobado para otro perfil que tienes permiso para 
 **Perfil de dispositivo** y toca **Cambiar**.
 
 Antes de cambiar, aparca o vacía el pedido en curso. Si hay un pago con tarjeta en curso,
-espera a conocer el resultado y vuelve a pulsar **Cambiar**. **Cancelar** mantiene el
-perfil actual.
+espera a conocer el resultado y vuelve a pulsar **Cambiar**. Si el resultado sigue sin confirmarse,
+abre la cuenta y elige **Comprobar de nuevo** en su pago. Si así no se resuelve, un encargado puede
+revisarlo en **Comprobar pagos con tarjeta**, en **Ventas e impuestos** del panel. **Cancelar**
+mantiene el perfil actual.
 Las otras personas que tengan sesión en este dispositivo salen de ella si el nuevo perfil no les
 permite iniciar sesión.
 Para elegir qué zonas muestra este dispositivo, consulta
@@ -1621,7 +1623,9 @@ Si Waitron indica que una comprobación ha fallado y que no se ha guardado el nu
 facturación, la operación de factura ha encontrado un fallo de Waitron. El intento no consume un
 número de factura. Las facturas ya guardadas no cambian.
 
-Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago.
+Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago. Un
+encargado puede comprobar el cobro en **Comprobar pagos con tarjeta**, en **Ventas e impuestos** del
+panel.
 
 ## Cobra y envía desde una mesa {#pay-and-send}
 
@@ -1804,7 +1808,7 @@ mensaje indica que se puede cobrar.
 
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
-Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla de cobro de esta caja muestra **Comprobar de nuevo** en lugar de **Cobrar** para esa cuenta, con **Efectivo** y **Otro datáfono** en gris. Pulsa **Comprobar de nuevo**. **Efectivo** y **Otro datáfono** vuelven cuando el lector responde a un **Comprobar de nuevo** posterior de esa cuenta.
+Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla de cobro de esta caja muestra **Comprobar de nuevo** en lugar de **Cobrar** para esa cuenta, con **Efectivo** y **Otro datáfono** en gris. Pulsa **Comprobar de nuevo**. **Efectivo** y **Otro datáfono** vuelven cuando el lector responde a un **Comprobar de nuevo** posterior de esa cuenta, o al abrir de nuevo la pantalla de cobro cuando el servidor ya ha terminado con ese pago.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se

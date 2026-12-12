@@ -1478,7 +1478,9 @@ When this device is approved for another profile you are allowed to use, open **
 **Device profile** and tap **Switch**.
 
 Before switching, park or clear the order in progress. If a card payment is still in progress,
-wait until its result is known, then try **Switch** again. **Cancel** keeps the current profile.
+wait until its result is known, then try **Switch** again. If the result stays unconfirmed, open its
+bill and choose **Check again** on its payment. If that does not settle it, a manager can look into it in
+**Check card payments** under **Sales and tax** in the dashboard. **Cancel** keeps the current profile.
 Other staff signed in on this device are signed out if the new profile does not allow them to sign in.
 To choose which zones this device shows, see
 [Choose the zones this device shows](table-service.md#device-zones).
@@ -1525,7 +1527,8 @@ unsent dishes wait until you show the zone again.
 If Waitron says a check failed and the new invoice record was not saved, the invoice action hit a
 fault in Waitron. The attempt does not use an invoice number. Invoices already stored stay unchanged.
 
-If you already charged the card, do not charge it again. Keep the bill and payment details.
+If you already charged the card, do not charge it again. Keep the bill and payment details. A manager
+can check the charge in **Check card payments** under **Sales and tax** in the dashboard.
 
 ## Pay and send at a table {#pay-and-send}
 
@@ -1698,7 +1701,7 @@ tip. If the venue does not take tips, use the amount the refusal says can be cha
 
 After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
 insert their card on that reader. If the reader declines the card, choose **Try again**.
-If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill.
+If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill, or when you open **Pay** again after the box has finished with that payment.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
