@@ -57,6 +57,17 @@ function dayWithShifts() {
   return day;
 }
 
+it("shows keyboard focus on the manager's reason field with its existing border", async () => {
+  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  const root = field(el, "attendanceReason").shadowRoot!;
+  await userEvent.click(page.elementLocator(root.querySelector("textarea")!));
+  await userEvent.keyboard("{Home}");
+  const style = getComputedStyle(root.querySelector('[part="field"]')!);
+  expect(style.borderBottomColor).toBe("rgb(1, 2, 3)");
+  expect(style.outlineStyle).toBe("none");
+});
+
 it("keeps an added break inside its shift and dates a new overnight shift before sending", async () => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   const sent = watch(el);

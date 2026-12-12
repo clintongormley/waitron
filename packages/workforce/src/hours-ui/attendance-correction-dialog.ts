@@ -795,7 +795,7 @@ export class AttendanceCorrectionDialog extends LitElement {
               .label=${this.#t(manager ? "hours.why" : "attendance.reason")}
               .value=${live(this.draft.reason)}
               .disabled=${this.busy || this.blocked}
-              .error=${this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal}
+              error=${this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal}
               @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, null, "reason")}
             ></wt-textarea>
           </div>`;

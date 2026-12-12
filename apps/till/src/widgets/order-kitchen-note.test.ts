@@ -49,6 +49,18 @@ it.each([
   expect(button(el, "save").variant).toBe("secondary");
 });
 
+it("shows keyboard focus on the table note with its existing border", async () => {
+  const el = await mount({ tableLabel: "Table 3" });
+  el.openEditor();
+  await el.updateComplete;
+  const root = el.shadowRoot!.querySelector("wt-textarea")!.shadowRoot!;
+  await userEvent.click(page.elementLocator(root.querySelector("textarea")!));
+  await userEvent.keyboard("{Home}");
+  const style = getComputedStyle(root.querySelector('[part="field"]')!);
+  expect(style.borderBottomWidth).toBe("2px");
+  expect(style.outlineStyle).toBe("none");
+});
+
 it("sends a trimmed note with the opening scope/revision, keeps the editor until success and restores focus", async () => {
   const el = await mount();
   const sent: unknown[] = [];

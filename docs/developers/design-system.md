@@ -2131,8 +2131,9 @@ The box carries data attributes its primitive sets, and `fieldStyles` draws each
   field's `*` is never the part cut.
 - **Focus** (`:focus-within`). The underline thickens while you edit. When the inner control has
   keyboard focus, the underlined box also draws `--wt-focus-ring` at `--wt-focus-offset`. Clicking
-  or tapping clears the ring. Typing after a click keeps it hidden. Tab, the arrow keys, Home and End
-  bring it back. A dropdown with a search box drops its focus marking while its list has focus.
+  or tapping clears the ring. Typing after a click keeps it hidden. Navigation keys such as Tab,
+  the arrows, Home and End bring it back. Opening a dropdown moves focus into the popup and clears
+  the field's ring. A dropdown with a search box also drops its thick underline while open.
 - **Invalid** (`data-invalid`, from `invalid` or a non-empty `error`). The danger line stays visible
   while you edit. The message is a paragraph under the box, read after the hint in the control's
   `aria-describedby`.

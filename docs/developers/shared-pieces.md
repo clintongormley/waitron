@@ -36,7 +36,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Fields and forms
 
-- [Shared field styles](../../packages/ui-core/src/field-styles.ts) draw the editing line and add a ring when the keyboard reaches an underlined field.
+- `fieldStyles` draws the editing line and keyboard focus ring for underlined field components. In a screen, use those components. [Source](../../packages/ui-core/src/field-styles.ts)
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.

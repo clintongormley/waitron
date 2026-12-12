@@ -1602,12 +1602,15 @@ test("a focused outlined field draws a thicker primary border without moving its
   const restLeft = input.getBoundingClientRect().left;
   const restIcon = el.querySelector("wt-icon")!.getBoundingClientRect().left;
   el.focus();
+  await userEvent.keyboard("{Home}");
+  expect(input.matches(":focus-visible")).toBe(true);
   const style = getComputedStyle(field);
   for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
     expect(style[`border${side}Width`]).toBe("3px");
     expect(style[`border${side}Color`]).toBe("rgb(37, 38, 39)");
   }
   expect(style.boxShadow).toBe("none");
+  expect(style.outlineStyle).toBe("none");
   expect(input.getBoundingClientRect().left).toBe(restLeft);
   expect(el.querySelector("wt-icon")!.getBoundingClientRect().left).toBe(restIcon);
   expect(field.getBoundingClientRect().height).toBe(47);
