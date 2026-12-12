@@ -1,3 +1,4 @@
+import { filingSummaryAlert } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { afterEach, describe, it } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -10,6 +11,7 @@ registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
 
 const alerts: AlertView[] = [
+  filingSummaryAlert("record/open"),
   {
     key: "incident:1",
     kind: "event",

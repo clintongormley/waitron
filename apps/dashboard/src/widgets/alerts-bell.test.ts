@@ -1,3 +1,7 @@
+import {
+  filingRefusalAlert,
+  filingSummaryAlert,
+} from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
@@ -248,6 +252,38 @@ describe("dashboard-alerts-bell", () => {
     expect(qa(el, "li")).toHaveLength(5);
     expect(qa(el, "li")[0]!.textContent).toContain("A card refund of €12.50 has been waiting");
     expect(q(el, "[data-test=alerts-see-all]")).not.toBeNull();
+  });
+
+  it("links a filing incident using the summary below the five displayed alerts", async () => {
+    setLocale("en-GB");
+    const incident = filingRefusalAlert("record/open");
+    const summary = filingSummaryAlert("record/open", "record/other");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [incident, ...["1", "2", "3", "4"].map((id) => event(id)), summary],
+      canOpen: (screen: string) => screen === "fiscal-filing",
+    });
+    el.open();
+    const item = qa(el, "li")[0]!;
+    const link = item.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/fiscal-filing/case/record%2Fopen");
+    expect(link?.textContent?.trim()).toBe("filing case");
+    expect(link?.querySelector("wt-icon")).toBeNull();
+    expect(item.querySelector("[data-test=alert-handle]")).not.toBeNull();
+    expect(item.querySelector("[data-test=alert-go-to]")).not.toBeNull();
+    await userEvent.click(link!);
+    expect(popup(el).matches(":popover-open")).toBe(false);
+  });
+
+  it("shows a filing case summary as plain text without Fiscal filing access", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [filingSummaryAlert("record/open")],
+      canOpen: (screen: string) => screen === "orders",
+    });
+    const item = qa(el, "li")[0]!;
+    expect(item.textContent).toContain("This filing case needs a decision.");
+    expect(item.querySelector("a")).toBeNull();
+    expect(item.querySelector("[data-test=alert-go-to]")).toBeNull();
   });
 
   it("never breaks a written time across two lines", async () => {

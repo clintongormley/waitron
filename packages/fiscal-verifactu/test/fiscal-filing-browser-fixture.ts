@@ -1,3 +1,4 @@
+import type { Alert } from "@waitron/module";
 import { localCalendarDate } from "@waitron/shared";
 import type {
   BoxToday,
@@ -73,6 +74,36 @@ export function conflictCase(registroId: string, openedAt: string): FilingCaseVi
     everyFilingRefused: true,
     creditOf: null,
     madeFromReceipt: null,
+  };
+}
+
+export function filingSummaryAlert(firstRecordId: string, ...otherRecordIds: string[]): Alert {
+  return {
+    key: "fiscal.filing_cases_open",
+    kind: "ongoing",
+    code: "fiscal.filing_cases_open",
+    params: {
+      count: 1 + otherRecordIds.length,
+      ...(otherRecordIds.length === 0 ? { registroId: firstRecordId } : {}),
+      openCaseRecordIds: [firstRecordId, ...otherRecordIds],
+    },
+    severity: "error",
+    since: "2026-11-03T11:02:00.000Z",
+    area: "fiscal",
+    screen: "fiscal-filing",
+  };
+}
+
+export function filingRefusalAlert(recordId: string): Alert {
+  return {
+    key: "incident:filing",
+    kind: "event",
+    code: "fiscal.registro_rechazado",
+    params: { registroId: recordId, codigo: 1100, mensaje: "A required field is missing" },
+    severity: "error",
+    since: "2026-11-03T11:02:00.000Z",
+    area: "fiscal",
+    screen: "fiscal-filing",
   };
 }
 

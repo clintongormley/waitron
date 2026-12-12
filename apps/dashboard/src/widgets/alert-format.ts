@@ -1,6 +1,12 @@
 import { formatRecentMinute } from "@waitron/shared";
-import { css, html, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { t as tKit } from "@waitron/dashboard-kit";
+import {
+  filingAlertCaseHref,
+  filingIncidentCaseHref,
+  filingScreenId,
+} from "@waitron/dashboard-modules";
+import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView } from "../api/servers-api.js";
@@ -33,6 +39,53 @@ export const wholeTimesStyles = css`
     white-space: nowrap;
   }
 `;
+
+export type FilingCaseLink = {
+  message: "alerts.single_filing_case" | "alerts.incident_filing_case";
+  href: string | null;
+};
+
+export function openFilingCaseIds(alerts: readonly AlertView[]): ReadonlySet<unknown> {
+  const ids = alerts.find((alert) => alert.code === "fiscal.filing_cases_open")?.params
+    .openCaseRecordIds;
+  return new Set<unknown>(Array.isArray(ids) ? ids : []);
+}
+
+export function filingCaseLink(
+  alert: AlertView,
+  openIds: ReadonlySet<unknown>,
+  canOpen: (screen: string) => boolean,
+): FilingCaseLink | undefined {
+  const summaryHref = filingAlertCaseHref(alert);
+  if (summaryHref !== undefined) {
+    return {
+      message: "alerts.single_filing_case",
+      href: canOpen(filingScreenId) ? summaryHref : null,
+    };
+  }
+  const incidentHref = filingIncidentCaseHref(alert, openIds);
+  if (incidentHref !== undefined && canOpen(filingScreenId)) {
+    return { message: "alerts.incident_filing_case", href: incidentHref };
+  }
+  return undefined;
+}
+
+export function renderAlertMessage(
+  alert: AlertView,
+  caseLink: FilingCaseLink | undefined,
+  renderLink: (href: string, label: string) => TemplateResult,
+) {
+  if (caseLink === undefined) return wholeTimes(alertMessage(alert.code, alert.params));
+  const { message, href } = caseLink;
+  const [before, after] = t(message).split("{case}");
+  const label = t("alerts.filing_case");
+  const item = href === null ? label : renderLink(href, label);
+  return html`${
+    message === "alerts.incident_filing_case"
+      ? html`${wholeTimes(alertMessage(alert.code, alert.params))} `
+      : nothing
+  }${before}${item}${after}`;
+}
 
 export function incidentIdOf(alert: Pick<AlertView, "key" | "kind">): string | null {
   return alert.kind === "event" && alert.key.startsWith(INCIDENT_PREFIX)

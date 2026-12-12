@@ -5,26 +5,35 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { codeOf, isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
-import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
+import {
+  baseStyles,
+  ChangeObserver,
+  navigationGuardFor,
+  type WtCountBadgeTone,
+  type WtRowActions,
+} from "@waitron/ui";
+import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage } from "../i18n/codes.js";
-import { alertMessage, hasAlertMessage } from "../i18n/alerts.js";
+import { hasAlertMessage } from "../i18n/alerts.js";
 import type { AlertView } from "../api/servers-api.js";
 import {
   areaLabel,
+  filingCaseLink,
   formatAlertTime,
   goToLabel,
   incidentIdOf,
+  openFilingCaseIds,
+  renderAlertMessage,
   screenTargetOf,
   alertDestination,
   type AlertDestination,
   severityLabel,
   streamAlertSuggestsDiagnostics,
-  wholeTimes,
   wholeTimesStyles,
 } from "./alert-format.js";
 import { countOf } from "./count-text.js";
@@ -116,6 +125,9 @@ export class AlertsBell extends LitElement {
       li[data-severity="notice"] {
         border-inline-start-color: var(--wt-color-primary);
       }
+      li a {
+        color: var(--wt-color-primary-text);
+      }
       .meta {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -201,12 +213,22 @@ export class AlertsBell extends LitElement {
     </div>`;
   }
 
-  #item(alert: AlertView): TemplateResult {
+  #item(alert: AlertView, openIds: ReadonlySet<unknown>): TemplateResult {
     const incidentId = incidentIdOf(alert);
     const screen = screenTargetOf(alert, this.canOpen);
     const when = formatAlertTime(alert.since);
     return html`<li data-severity=${alert.severity} data-test="alert-item">
-      <span>${wholeTimes(alertMessage(alert.code, alert.params))}</span>
+      <span
+        >${renderAlertMessage(alert, filingCaseLink(alert, openIds, this.canOpen), (href, label) =>
+          itemEditLink({
+            test: "alert-filing-case",
+            href,
+            disabled: false,
+            content: html`${label}`,
+            open: () => void navigationGuardFor(window)?.write(href),
+          }),
+        )}</span
+      >
       ${hasAlertMessage(alert.code) ? nothing : html`<span class="meta">${alert.code}</span>`}
       <span class="meta"
         >${severityLabel(alert.severity)} ·
@@ -252,6 +274,7 @@ export class AlertsBell extends LitElement {
 
   override render(): TemplateResult {
     const count = this.alerts.length;
+    const openIds = openFilingCaseIds(this.alerts);
     const readError = this.readError;
     const label = count === 0 ? t("alerts.bell") : countOf("alerts.bell_count", count);
     return html`<wt-row-actions
@@ -279,7 +302,7 @@ export class AlertsBell extends LitElement {
       ${
         count > 0
           ? html`<ul>
-              ${this.alerts.slice(0, PANEL_LIMIT).map((alert) => this.#item(alert))}
+              ${this.alerts.slice(0, PANEL_LIMIT).map((alert) => this.#item(alert, openIds))}
             </ul>`
           : this.error === null && readError === null
             ? emptyReadMessage(t("alerts.none"))

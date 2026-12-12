@@ -13,6 +13,7 @@ import "./widgets/menu-delete-dialog.js";
 import {
   FUTURE_DATE,
   NAMES_DESCRIPTION,
+  filingSummaryAlert,
   overview,
   refusedCase,
 } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
@@ -945,6 +946,49 @@ const filingRequestFor = () =>
   vi.fn(
     async () => overview({ cases: [refusedCase(1100, NAMES_DESCRIPTION)], totalCases: 1 }) as never,
   );
+
+it("opens a filing case from the bell with Enter and returns to the previous page with Back", async () => {
+  const { app } = await mountShell(
+    "/test-evidence",
+    ["report.export", "fiscal.view"],
+    {
+      listAlerts: async () => ({
+        visible: true,
+        alerts: [filingSummaryAlert("rec-1")],
+      }),
+    },
+    filingRequestFor(),
+    [...filingModules, "test-evidence"],
+  );
+  const bell = await vi.waitFor(() => {
+    const element = app.shadowRoot!.querySelector("dashboard-alerts-bell");
+    expect(element?.alerts).toHaveLength(1);
+    return element!;
+  });
+  expect(location.pathname).toBe("/test-evidence");
+  const menu = bell.shadowRoot!.querySelector("wt-row-actions")!;
+  await menu.updateComplete;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  const popup = menu.shadowRoot!.querySelector("[popover]")!;
+  expect(popup.matches(":popover-open")).toBe(true);
+  const link = bell.shadowRoot!.querySelector<HTMLAnchorElement>("a[href]");
+  expect(link?.getAttribute("href")).toBe(filingCasePath);
+  const push = vi.spyOn(history, "pushState");
+  link!.focus();
+  expect(bell.shadowRoot!.activeElement).toBe(link);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => {
+    expect(location.pathname).toBe(filingCasePath);
+    expect(filingScreen(app)?.shadowRoot?.querySelector("[data-test=case-details]")).toHaveProperty(
+      "open",
+      true,
+    );
+  });
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(push).toHaveBeenCalledTimes(1);
+  history.back();
+  await vi.waitFor(() => expect(location.pathname).toBe("/test-evidence"));
+});
 
 async function openFilingRow(app: DashboardApp) {
   const screen = await vi.waitFor(() => {

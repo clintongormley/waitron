@@ -791,7 +791,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   numbers in Order details and invoice rows in customer search open the preview for their issue
   day. Filing case rows, their › chevrons and invoice links in the conflict notice open the case over
   Fiscal filing. The single-case summary and individual incidents for listed open cases in Alerts
-  open the case over Fiscal filing. Other case mentions still need links.
+  and its bell open the case over Fiscal filing. Case mentions in the alert pop-up and Box status
+  still need links.
   The dashboard's To approve and Hours pages open a worker's day, and a finished day, in the editor
   with no address (left by A1817-2 cut 6). Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
