@@ -21,6 +21,7 @@ import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import { refusalText } from "./pay-refusal.js";
 import { codeMessage } from "../i18n/codes.js";
+import { scrollAreaOf } from "./row-text.js";
 import { pressCashKeys } from "../../test/cash-pay.js";
 
 beforeEach(() => setLocale("en"));
@@ -274,11 +275,12 @@ describe("in Pay", () => {
 });
 
 describe("in View payments", () => {
-  const mountPayments = async () => {
+  const notOpened = { code: "refund_ack.load_failed", text: t("refund_ack.load_failed") };
+  const mountPayments = async (refunds = 1, refusal: TillBillPayDialog["refusal"] = notOpened) => {
     const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
       paymentsOnly: true,
       billName: "Bill 1",
-      refusal: { code: "refund_ack.load_failed", text: t("refund_ack.load_failed") },
+      refusal,
       balance: {
         workingOrderId: "wo-4",
         revision: 0,
@@ -303,19 +305,17 @@ describe("in View payments", () => {
             state: "received",
             createdAt: "2026-10-16T12:40:00Z",
             receivedAt: "2026-10-16T12:40:00Z",
-            refunds: [
-              {
-                id: "r-1",
-                paymentId: "pay-1",
-                submissionId: "rs-1",
-                appliedAmount: "50.00",
-                tipAmount: "0.00",
-                reason: "Charged twice",
-                state: "completed",
-                createdAt: "2026-10-16T12:50:00Z",
-                completedAt: "2026-10-16T12:50:00Z",
-              },
-            ],
+            refunds: Array.from({ length: refunds }, (_, at) => ({
+              id: `r-${at + 1}`,
+              paymentId: "pay-1",
+              submissionId: `rs-${at + 1}`,
+              appliedAmount: "5.00",
+              tipAmount: "0.00",
+              reason: "Charged twice",
+              state: "completed",
+              createdAt: "2026-10-16T12:50:00Z",
+              completedAt: "2026-10-16T12:50:00Z",
+            })),
           },
         ],
       },
@@ -336,6 +336,53 @@ describe("in View payments", () => {
       const again = find(el, "[data-payment-refund-ack]");
       expect(
         box.getBoundingClientRect().top - again.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(15.5);
+    },
+  );
+
+  const acknowledgments = (el: Element) => deepAll(el, "[data-payment-refund-ack]");
+  const scrolling = (el: Element) => scrollAreaOf(acknowledgments(el)[0]!);
+
+  it.each([
+    [390, 844, 0],
+    [740, 360, 0],
+    [740, 360, 2],
+  ] as const)(
+    "at %i×%i keeps acknowledgment %i, the one pressed, in view and clear of the box",
+    async (width, height, at) => {
+      await viewport(width, height);
+      const el = await mountPayments(12, null);
+      const pressed = acknowledgments(el)[at]!;
+      await userEvent.click(pressed);
+      el.refusal = notOpened;
+      const box = await shownBox(el);
+      await frames(20);
+      const { top, bottom } = pressed.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(scrolling(el).getBoundingClientRect().top);
+      expect(box.getBoundingClientRect().top - bottom).toBeGreaterThanOrEqual(15.5);
+    },
+  );
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)(
+    "at %i×%i opens a long list at its start under a refusal from Pay, and lets its end be scrolled clear",
+    async (width, height) => {
+      await viewport(width, height);
+      const el = await mountPayments(12, {
+        code: "bill_pay.unconfirmed",
+        text: t("bill_pay.unconfirmed"),
+      });
+      const box = await shownBox(el);
+      await frames(20);
+      const area = scrolling(el);
+      expect(area.scrollTop).toBe(0);
+      area.scrollTop = area.scrollHeight;
+      await frames(6);
+      expect(
+        box.getBoundingClientRect().top -
+          acknowledgments(el).at(-1)!.getBoundingClientRect().bottom,
       ).toBeGreaterThanOrEqual(15.5);
     },
   );
@@ -828,6 +875,53 @@ describe("a next step drawn while the box already shows", () => {
     expect(looked).not.toHaveBeenCalled();
   });
 
+  /** `between` px apart, two steps under 2,000 px of the window's content, the first pressed, and
+   * the box then given new words. */
+  const pressFirstOf = async (between: number, last: "primary" | "secondary", goes = false) => {
+    await viewport(390, 844);
+    const { host, dialog } = await mountWindow(true, "Refused.", true);
+    const steps = document.createElement("div");
+    steps.toggleAttribute("data-refusal-steps", true);
+    render(
+      html`<wt-button variant="secondary">Cash</wt-button>
+        <div style="height: ${between}px"></div>
+        <wt-button variant="secondary">Voucher</wt-button>
+        <wt-button variant=${last}>Card</wt-button>`,
+      steps,
+    );
+    const tall = document.createElement("div");
+    tall.style.height = "2000px";
+    dialog.append(tall, steps);
+    const box = await shownBox(host);
+    await frames(20);
+    const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const buttons = [...steps.querySelectorAll<HTMLElement>("wt-button")];
+    body.scrollTop = 0;
+    body.scrollTop = buttons[0]!.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+    buttons[0]!.click();
+    if (goes) buttons[0]!.style.display = "none";
+    dialog.querySelector<WtFormActions>("wt-form-actions")!.error = "Refused again.";
+    await frames(20);
+    const lowest = buttons.sort((a, b) => rect(b).top - rect(a).top)[0]!;
+    return { box, body, first: buttons.find((each) => each.textContent === "Cash")!, lowest };
+  };
+
+  it("keeps the lowest step clear too where the one pressed stays in view", async () => {
+    const { box, body, first, lowest } = await pressFirstOf(100, "secondary");
+    expect(clearOfBox(box, lowest)).toBeCloseTo(16, 0);
+    expect(rect(first).top).toBeGreaterThanOrEqual(rect(body).top);
+  });
+
+  it("keeps the main button clear whichever step was pressed", async () => {
+    const { box, lowest } = await pressFirstOf(1000, "primary");
+    expect(clearOfBox(box, lowest)).toBeCloseTo(16, 0);
+  });
+
+  it("keeps the lowest step clear once the one pressed is gone", async () => {
+    const { box, lowest } = await pressFirstOf(1000, "secondary", true);
+    expect(clearOfBox(box, lowest)).toBeCloseTo(16, 0);
+  });
+
   it("brings a closed box back when it is pressed", async () => {
     const { host, dialog } = await mountWindow(true);
     const held = step("Try again");
@@ -1116,7 +1210,7 @@ describe("a form's summary, once the window moves under it", () => {
     expect(seen(box)).toBe(true);
   });
 
-  it.each(["visibility: hidden", "display: none"])(
+  it.each(["visibility: hidden", "display: none", "opacity: 0"])(
     "stays over a field's error that is not seen (%s)",
     async (style) => {
       await viewport(390, 844);

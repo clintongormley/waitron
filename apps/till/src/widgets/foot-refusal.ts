@@ -11,7 +11,7 @@ import {
   roomUsed,
   scrollClear,
 } from "./refusal-box.js";
-import { scrollAreaOf } from "./row-text.js";
+import { areaTop, scrollAreaOf } from "./row-text.js";
 import { t } from "../i18n/t.js";
 
 /** What a window remembers of ✕: each step of Pay draws a new row, so the box alone cannot. */
@@ -22,6 +22,44 @@ interface Shown {
 }
 
 const windows = new WeakMap<Element, Shown>();
+
+const STEPS = "wt-button, wt-choice-tile";
+
+/** The step last pressed in any window: a window's box is first drawn after the press it refuses. */
+let pressed: HTMLElement | undefined;
+globalThis.addEventListener(
+  "click",
+  (event) => {
+    pressed =
+      event
+        .composedPath()
+        .find((node): node is HTMLElement => node instanceof HTMLElement && node.matches(STEPS)) ??
+      pressed;
+  },
+  { capture: true },
+);
+
+/** The step in `steps` to scroll above `limit`: the lowest main button, else the lowest step. Where
+ * that would scroll the step pressed out of view, the one pressed; where none was and it would
+ * scroll a list's first button out of view, none. */
+function stepToClear(steps: HTMLElement, limit: number): HTMLElement | undefined {
+  const main = nextStepIn(steps);
+  if (main !== undefined) return main;
+  const lowest = nextStepIn(steps, STEPS);
+  if (lowest === undefined) return steps;
+  const own =
+    pressed !== undefined && composedContains(steps, pressed) && pressed.checkVisibility()
+      ? pressed
+      : undefined;
+  const kept =
+    own ??
+    [...everyElement(steps)].find(
+      (node) => node.localName === "wt-button" && node.checkVisibility(),
+    );
+  const top = kept?.getBoundingClientRect().top ?? Infinity;
+  const room = limit - areaTop(scrollAreaOf(steps));
+  return lowest.getBoundingClientRect().bottom - top > room ? own : lowest;
+}
 
 const parentOf = (node: Node): Node | null =>
   node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode;
@@ -225,7 +263,7 @@ export class TillFootRefusal extends LitElement {
       this.#said === t("form.fix_fields") &&
       [...fieldErrors(windowOf(this))].some(
         (error) =>
-          error.checkVisibility({ visibilityProperty: true }) &&
+          error.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
           overlaps(banner.getBoundingClientRect(), error.getBoundingClientRect()),
       );
     this.toggleAttribute("data-over-field", over);
@@ -242,13 +280,16 @@ export class TillFootRefusal extends LitElement {
     // As over the order screen's foot: past the box's shadow.
     const clear = parseFloat(tokens.getPropertyValue("--wt-space-4"));
     steps.style.marginBlockEnd = `${height + gap + clear}px`;
+    // Its words go in two frames after it is drawn, and can make it taller.
+    if (this.shadowRoot!.querySelector("[slot=message]")?.assignedSlot == null)
+      return this.#placeLater();
     const shown = `${height} ${steps.offsetHeight} ${this.#said}`;
     if (shown === this.#revealed) return;
     this.#revealed = shown;
-    const step = nextStepIn(steps) ?? nextStepIn(steps, "wt-button, wt-choice-tile") ?? steps;
+    const limit = this.getBoundingClientRect().top - clear;
+    const step = stepToClear(steps, limit);
     // The step with its help line, where they share a `data-refusal-step`.
-    const whole = step.closest<HTMLElement>("[data-refusal-step]") ?? step;
-    scrollClear(whole, this.getBoundingClientRect().top - clear);
+    scrollClear(step?.closest<HTMLElement>("[data-refusal-step]") ?? step, limit);
   }
 
   /** Takes away the room but for the part scrolled into, so the box going moves nothing above it. */
