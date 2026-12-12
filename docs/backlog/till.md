@@ -1773,7 +1773,8 @@ Counter order's saved set-menu prices, so the A1572 exception for seating no lon
   (`apps/till/src/widgets/sent-orders.ts`), and indented as well in the table screen's fallback list
   while `currentOrders` is null (`#sentFallback`, `apps/till/src/screens/till-table-order-screen.ts`).
   2026-11-28: till redesign PR 8a draws a sent dish's extras on the row's quiet second line, which
-  the redesign spec gives a dish's options, [§4](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md#4-the-order-screen).)
+  the redesign spec gives a dish's options, [§4](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md#4-the-order-screen).
+  2026-12-12: the fallback list moved to `apps/till/src/screens/till-table-order-sent-view.ts`.)
 - **Void works on every bill, split or not (owner, 2026-10-17, withdrawing the 2026-09-26 decision
   that a split check gets no Void).** It follows A758's cancel rules; the server already allows it.
 - **A home-page shortcut whose target a newly read menu version lacks disappears with no notice
@@ -2328,8 +2329,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Table Order draft dishes extraction plan](../superpowers/plans/2026-12-11-f-split-till-draft-dishes.md),
 [Table Order action window extraction plan](../superpowers/plans/2026-12-11-f-split-till-action-window.md),
 [Floor table dialogs and refusal sentences extraction plan](../superpowers/plans/2026-12-12-f-split-floor-table-dialogs.md),
-[Floor zone calculation extraction plan](../superpowers/plans/2026-12-12-f-split-floor-zones.md), and
-[Table Order payment amounts and naming windows extraction plan](../superpowers/plans/2026-12-12-f-split-table-order-pay-summary.md).
+[Floor zone calculation extraction plan](../superpowers/plans/2026-12-12-f-split-floor-zones.md),
+[Table Order payment amounts and naming windows extraction plan](../superpowers/plans/2026-12-12-f-split-table-order-pay-summary.md), and
+[Table Order Sent view and bill documents extraction plan](../superpowers/plans/2026-12-12-f-split-table-order-sent-print.md).
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
 The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines. The
 [file-size limits](../../scripts/product-file-size-limits.json) list their caps.
