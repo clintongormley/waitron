@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtDialog, WtRowActions } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   cancelReason,
   cancelThroughSheet,
@@ -11090,6 +11090,7 @@ describe("till-app: recording an unpaid departure", () => {
       const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
       const opener = menu.shadowRoot!.querySelector("button")!;
       await userEvent.click(opener);
+      await slidIn(actionSheetPart(menu.shadowRoot!));
       await userEvent.click(menu.querySelector('[data-action="left-unpaid"]')!);
       await flush(el);
       const editor = dialog(el)!;

@@ -354,6 +354,7 @@ it("an unconfirmed title pick does not change how a later empty bill opens", asy
     expect(shownView(el)).toBe("order");
     const picker = el.shadowRoot!.querySelector("[data-bill-switcher]")!;
     await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(picker.shadowRoot!));
     await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-1"]')!);
     expect(el.orderId).toBe("wo-2");
 
@@ -372,6 +373,7 @@ it("offers a new bill from the first bill's menu", async () => {
   const created = capture(el, "new-bill");
   const bill = menu(el);
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(bill.shadowRoot!));
   const add = bill.querySelector<HTMLElement>('[data-action="new-bill"]');
   expect(add?.checkVisibility()).toBe(true);
   await userEvent.click(add!);
@@ -1422,6 +1424,7 @@ describe("Table and bill actions", () => {
     const printed = capture(el, "end-meal");
 
     await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(menu(el).shadowRoot!));
     await userEvent.click(item(el, '[data-action="print-bill"]')!);
 
     expect(printed).toEqual([{ workingOrderId: "wo-2" }]);
@@ -1900,6 +1903,7 @@ describe("Table and bill actions", () => {
       async ({ control, remaining }) => {
         const el = await mountScreen();
         await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+        await slidIn(actionSheetPart(menu(el).shadowRoot!));
         await userEvent.click(item(el, '[data-action="name-bill"]')!);
         expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).not.toBeNull();
 
@@ -2096,6 +2100,7 @@ describe("A1760: Close this bill on an empty bill", () => {
     const closes = capture(el, "close-bill");
 
     await userEvent.click(menu(el).shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(menu(el).shadowRoot!));
     await userEvent.click(item(el, '[data-action="close-bill"]')!);
 
     expect(closes).toEqual([{ workingOrderId: "wo-2" }]);

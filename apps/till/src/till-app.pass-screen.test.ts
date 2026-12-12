@@ -1,4 +1,5 @@
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   cleanupWidgets,
@@ -270,10 +271,12 @@ describe("A773 pass screen: app", () => {
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
       const more = shell.shadowRoot!.querySelector("[data-floor-bar] .floor-menu")!;
       await userEvent.click(trigger()!);
+      await slidIn(actionSheetPart(chooser()!.shadowRoot!));
       if (checkTimeOnPass) {
         await page.getByRole("menuitemradio", { name: "Terrace" }).click();
         await vi.waitFor(() => expect(chooser()?.getAttribute("label")).toBe("Terrace"));
         await userEvent.click(trigger()!);
+        await slidIn(actionSheetPart(chooser()!.shadowRoot!));
       }
       const kitchen = page.getByRole("group", { name: "Pantallas de cocina" });
       expect(
@@ -525,6 +528,7 @@ describe("A773 pass screen: app", () => {
         );
       await chooser!.updateComplete;
       await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
+      await slidIn(actionSheetPart(chooser!.shadowRoot!));
       await page.getByRole("menuitem", { name: "Pase", exact: true }).click();
       await flush(el);
       const screen = passScreen(el);

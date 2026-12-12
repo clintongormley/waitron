@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -118,6 +119,7 @@ async function openAction(action: string) {
   const root = el.shadowRoot!;
   const trigger = root.querySelector("[data-table-menu]")!.shadowRoot!.querySelector("button")!;
   await userEvent.click(trigger);
+  await slidIn(actionSheetPart(root.querySelector("[data-table-menu]")!.shadowRoot!));
   await userEvent.click(root.querySelector(`[data-table-menu] [data-action="${action}"]`)!);
   await resized(el);
   return { el, root, trigger };

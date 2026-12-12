@@ -27,7 +27,7 @@ import { DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { ServerRouter } from "./api/server-router.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { WtCombobox } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER, FIXTURE_LIGHT_BG, bg } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
@@ -937,6 +937,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       )!;
     await more.updateComplete;
     await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(more.shadowRoot!));
     await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
     await userEvent.click(more.querySelector<HTMLElement>("wt-menu-row.profile")!);
     await flush(el);
@@ -979,6 +980,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       )!;
     await more.updateComplete;
     await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(more.shadowRoot!));
     await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
     await userEvent.click(more.querySelector<HTMLElement>("wt-menu-row.profile")!);
     await flush(el);

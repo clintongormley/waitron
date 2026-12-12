@@ -391,8 +391,10 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     await floor.updateComplete;
     const zones = bar()!.querySelector("wt-row-actions[data-floor-zone-chooser]")!;
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(zones.shadowRoot!));
     await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(zones.shadowRoot!));
     expect(page.getByRole("menuitem", { name: /^Terrace layout/ }).query()).toBeNull();
     await page.getByRole("menuitemradio", { name: "Terrace", exact: true }).click();
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
