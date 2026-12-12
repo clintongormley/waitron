@@ -13,9 +13,11 @@ import {
 } from "./order-windows.js";
 
 export interface WindowStepsHost {
-  /** Whether the page shown takes a step for each window open over it: a table's order, the floor
-   * or the Counter, with no payment step over it. */
-  takesWindowSteps(): boolean;
+  /** Whether the page shown, Pay when `overPay`, takes a step for each window open over it: a
+   * table's order, the floor, the Counter or Pay. */
+  takesWindowSteps(overPay: boolean): boolean;
+  /** Whether that page is Pay, where only the windows opened over its current screen count. */
+  overPay(): boolean;
   /** How many window steps the current entry's address holds. */
   shown(): number;
   /** Adds the step of the `count`th open window. */
@@ -31,8 +33,8 @@ export const OWN_MOVE_WAIT_MS = 500;
 
 /** Keeps one history step above a page that takes them for each window open over it: a window that
  * opens adds its step, and one that closes, by Back or any other way, removes it. Back pressed
- * while a window, sheet or action menu is open over that page, drawn by the page or by the app,
- * asks the latest one to close and goes nowhere else; Forward asks none. */
+ * while a window, sheet or action menu is open over that page, drawn by the page, by Pay or by the
+ * app, asks the latest one to close and goes nowhere else; Forward asks none. */
 export class OrderWindowSteps implements ReactiveController {
   #stop?: () => void;
   #timer?: ReturnType<typeof setTimeout>;
@@ -40,6 +42,7 @@ export class OrderWindowSteps implements ReactiveController {
   /** The step removal under way: the history index it ends at, and the one last seen. */
   #removal?: { to: number; at: number };
   #retry?: ReturnType<typeof setTimeout>;
+  #pageEntryWhen?: () => boolean;
   #asked?: OrderWindow;
   readonly #waiting: ((arrived: boolean) => void)[] = [];
 
@@ -60,20 +63,52 @@ export class OrderWindowSteps implements ReactiveController {
     this.#timer = undefined;
     clearTimeout(this.#retry);
     this.#removal = undefined;
+    this.#pageEntryWhen = undefined;
     for (const settle of this.#waiting.splice(0)) settle(false);
   }
 
-  /** Runs `action` now, or once the step removal under way has arrived, and never if the till
-   * leaves the page first: until then history shows an entry the removal is about to leave, and a
-   * move made meanwhile would be undone by it. */
+  /** Runs `action` now, or once the step removal under way or waiting to start has arrived, and
+   * never if the till leaves the page first: until then history shows an entry the removal is about
+   * to leave, and a move made meanwhile would be undone by it. */
   afterRemoval(action: () => void): void {
-    if (this.#removal) this.#waiting.push((arrived) => arrived && action());
+    if (this.#holding()) this.#waiting.push((arrived) => arrived && action());
     else action();
   }
 
-  /** While a step removal is under way: whether it arrives before the till leaves the page. */
+  /** Goes back over the window steps the address shows, their windows open or not, to the page's
+   * own entry, as a step removal. While a history move is being decided it waits until it is, then
+   * goes only if `applies` still holds. The actions {@link afterRemoval} is given meanwhile wait
+   * for it. */
+  toPageEntry(applies: () => boolean): void {
+    if (this.#holding() || !this.steps.shown()) return;
+    this.#pageEntryWhen = applies;
+    if (!navigationGuardFor(window)?.hasPendingNavigation) this.#leaveSteps();
+  }
+
+  #leaveSteps(): void {
+    const applies = this.#pageEntryWhen;
+    this.#pageEntryWhen = undefined;
+    const shown = this.steps.shown();
+    const guard = navigationGuardFor(window);
+    if (applies?.() && shown && guard && guard.position.index >= shown) {
+      clearTimeout(this.#timer);
+      this.#timer = undefined;
+      this.#remove(shown, guard.position.index);
+    } else this.#release();
+  }
+
+  #holding(): boolean {
+    return this.#removal !== undefined || this.#pageEntryWhen !== undefined;
+  }
+
+  #release(): void {
+    for (const settle of this.#waiting.splice(0)) settle(true);
+  }
+
+  /** While a step removal is under way or waiting to start: whether it arrives before the till
+   * leaves the page. */
   removal(): Promise<boolean> | undefined {
-    if (this.#removal) return new Promise((settle) => this.#waiting.push(settle));
+    if (this.#holding()) return new Promise((settle) => this.#waiting.push(settle));
   }
 
   /** Runs a scheduled check now, so a table's address rewritten in the task a window closed in,
@@ -100,26 +135,40 @@ export class OrderWindowSteps implements ReactiveController {
     const guard = navigationGuardFor(window);
     // The end of a pending move or own move schedules this again.
     if (!guard || guard.hasPendingNavigation || this.#removal || this.#ownMove) return;
+    if (this.#pageEntryWhen) {
+      this.#leaveSteps();
+      return this.schedule();
+    }
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    if (!this.steps.takesWindowSteps()) return;
-    const open = orderWindows().length;
+    const overPay = this.steps.overPay();
+    if (!this.steps.takesWindowSteps(overPay)) return;
+    const open = orderWindows(overPay).length;
     const shown = this.steps.shown();
     for (let count = shown + 1; count <= open; count++) this.steps.push(count);
     if (open >= shown) return;
     const at = guard.position.index;
     // Only steps this history holds can be gone back over: a reloaded address has none below it.
     if (at < shown - open) return this.steps.replace(open);
-    this.#removal = { to: at - (shown - open), at };
+    this.#remove(shown - open, at);
+  }
+
+  /** Starts going back over `count` steps from history index `at`, one at a time: a longer move
+   * would overshoot when Back is pressed before it runs. */
+  #remove(count: number, at: number): void {
+    this.#removal = { to: at - count, at };
     history.go(-1);
   }
 
-  /** On each arrival in history: whether it was the step removal, which needs nothing else. Steps
-   * go one at a time: a longer move would overshoot when Back is pressed before it runs. After a
-   * Forward the till's own move is usually still to come, but the browser may have dropped it. */
+  /** On each arrival in history: whether it was the step removal, which needs nothing else. With
+   * steps left to go it asks for the next. After a Forward the till's own move is usually still to
+   * come, but the browser may have dropped it. */
   arrived(): boolean {
     const removal = this.#removal;
-    if (!removal) return false;
+    if (!removal) {
+      if (this.#pageEntryWhen) this.schedule();
+      return false;
+    }
     clearTimeout(this.#retry);
     const { index } = navigationGuardFor(window)!.position;
     if (index > removal.to) {
@@ -129,7 +178,7 @@ export class OrderWindowSteps implements ReactiveController {
       return true;
     }
     this.#removal = undefined;
-    for (const settle of this.#waiting.splice(0)) settle(true);
+    this.#release();
     this.schedule();
     return true;
   }
@@ -137,9 +186,10 @@ export class OrderWindowSteps implements ReactiveController {
   /** On Back or Forward: steps whose windows are not open are rewritten, never reopened; with none
    * open on a floor or Counter page about to be restored, even before it takes steps. */
   traversed(tabPage = false): void {
-    const open = orderWindows().length;
-    if (((tabPage && open === 0) || this.steps.takesWindowSteps()) && open < this.steps.shown())
-      this.steps.replace(open);
+    const overPay = this.steps.overPay();
+    const open = orderWindows(overPay).length;
+    const takes = (tabPage && open === 0) || this.steps.takesWindowSteps(overPay);
+    if (takes && open < this.steps.shown()) this.steps.replace(open);
     this.schedule();
   }
 
@@ -172,8 +222,8 @@ export class OrderWindowSteps implements ReactiveController {
   #latest(): OrderWindow | undefined {
     const own = this.#ownMove;
     this.#ownMove = false;
-    return own || !this.steps.takesWindowSteps() || navigationGuardFor(window)?.forward
-      ? undefined
-      : latestWindow();
+    if (own || navigationGuardFor(window)?.forward) return;
+    const overPay = this.steps.overPay();
+    return this.steps.takesWindowSteps(overPay) ? latestWindow(overPay) : undefined;
   }
 }

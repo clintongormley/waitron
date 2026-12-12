@@ -1,4 +1,5 @@
 import type { BuiltInScreen } from "./built-in-screens.js";
+import { isTillDestination } from "./navigation.js";
 import { windowKey } from "./till-history-steps.js";
 import type { TillNavigationScreen } from "./till-navigation.js";
 
@@ -72,6 +73,19 @@ export function onTabPage(
     !screen.tableOpening() &&
     !screen.counterPaidOpen()
   );
+}
+
+/** Whether the page shown takes a step for each window open over it: Pay, `pay`, unless it opened
+ * from a destination such as Find a bill or is the Counter's paid pane; a table's order once drawn;
+ * the floor or the Counter. */
+export function pageTakesWindowSteps(
+  screen: TillNavigationScreen,
+  address: { read(key: string): string | null; tableAddress(): unknown },
+  pay: boolean,
+  tableShown: () => boolean,
+): boolean {
+  if (pay) return !isTillDestination(screen.drill()?.kind) && !screen.counterPaidOpen();
+  return address.tableAddress() ? tableShown() : onTabPage(screen, address);
 }
 
 /** Writes the room chosen, in place of a window's step when the address is on one. A choice the

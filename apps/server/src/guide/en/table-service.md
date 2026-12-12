@@ -1554,6 +1554,7 @@ dishes picked in **Items**, first, and from
 the guest’s **Leave a tip**, back to their bill. If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
+With a window open over **Pay**, such as the receipt language or invoice details, Back closes the window and keeps you in **Pay**.
 On a till that takes orders, choose **Full invoice instead** below the payment choices ([Issue a full invoice](table-service.md#full-invoice)).
 When you pay for some dishes with **Items**, they get a full invoice for the bill’s customer
 if the bill is a printed full invoice or a reopened bill set to use a full invoice. For other

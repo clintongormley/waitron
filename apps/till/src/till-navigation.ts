@@ -2,13 +2,23 @@ import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@w
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
-import { onTabPage, restoreTabPage, switchTab, writeRoom } from "./till-tab-switch.js";
+import { pageTakesWindowSteps, restoreTabPage, switchTab, writeRoom } from "./till-tab-switch.js";
 import { OrderWindowSteps } from "./order-window-steps.js";
-import { payChildAllowed, payChildBack, payDialogsLocked, withinPay } from "./till-pay-history.js";
+import {
+  isDirectRefund,
+  leavePayChild,
+  leavesRetiredPay,
+  payAncestors,
+  payChildAllowed,
+  payChildBack,
+  payChildParent,
+  payDialogsLocked,
+  showsPay,
+  withinPay,
+} from "./till-pay-history.js";
 import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import {
-  beforeDuplicateSteps,
   replacementRetiredParent,
   clearDocumentParentAfterBack,
   foundDocumentChanges,
@@ -18,14 +28,12 @@ import {
   historyStepAt,
   pageStep,
   isPayChild,
-  isRefundPhase,
   noFoundDocument,
   opensOverPay,
   retireDocumentStep,
   retiredStepTarget,
   replaceTableStep,
   type PayChildStep,
-  type PayParent,
   type PayPhase,
   type PayRoot,
   type PayStep,
@@ -48,12 +56,6 @@ export interface TableAddress {
   tableId: string;
   billId: string;
   pane: TablePane;
-}
-
-interface TablePaneScreen extends HTMLElement {
-  historyPane: TablePane;
-  updateComplete: Promise<unknown>;
-  showHistoryPane(pane: TablePane): Promise<void>;
 }
 
 export interface TillNavigationScreen {
@@ -106,11 +108,11 @@ export class TillNavigation {
     private readonly leave: NavigationLeave,
   ) {
     this.#windowSteps = new OrderWindowSteps(host, {
-      takesWindowSteps: () =>
+      takesWindowSteps: (overPay) =>
         this.screen.inShell() &&
-        !this.#currentPay() &&
-        (this.tableAddress() ? !!this.tableScreen() : onTabPage(this.screen, this)),
-      shown: () => Number.parseInt(this.read(windowKey) ?? "", 10) || 0,
+        pageTakesWindowSteps(this.screen, this, overPay, () => !!this.tableScreen()),
+      overPay: () => this.#overPay(),
+      shown: () => this.#shown(),
       push: (count) => this.#writeWindowStep(count, false),
       replace: (count) => this.#writeWindowStep(count, true),
       writing: () => this.#writingUrl,
@@ -143,13 +145,30 @@ export class TillNavigation {
     this.#windowSteps.afterRemoval(action);
   }
 
+  /** {@link #afterRemoval} for a move from or of Pay's own entry. */
+  #payMove(action: () => void): void {
+    this.#toPayEntry();
+    this.#afterRemoval(action);
+  }
+
+  /** On a window's step over Pay, goes back to Pay's own entry before the next action. */
+  #toPayEntry(): void {
+    if (this.#overPay()) this.#windowSteps.toPageEntry(() => this.#overPay());
+  }
+
   /** {@link #afterRemoval} for an action that answers whether it moved history. While a removal is
-   * under way it answers yes; `otherwise`, the caller's work for a no, runs whenever the action,
-   * once it runs, answers no. */
+   * under way or waiting to start it answers yes; `otherwise`, the caller's work for a no, runs
+   * whenever the action, once it runs, answers no. */
   #took(action: () => boolean, otherwise?: () => void): boolean {
     let answer: boolean | undefined;
     this.#afterRemoval(() => (answer = action()) || otherwise?.());
     return answer ?? true;
+  }
+
+  /** {@link #took} for a {@link #payMove}. */
+  #payTook(action: () => boolean, otherwise?: () => void): boolean {
+    this.#toPayEntry();
+    return this.#took(action, otherwise);
   }
 
   read(key: string): string | null {
@@ -160,7 +179,7 @@ export class TillNavigation {
     this.#afterRemoval(() => this.#write(changes, replace));
   }
 
-  /** {@link writeRoom}, once any window step's removal under way has arrived. */
+  /** {@link writeRoom}, once any window-step removal under way or waiting to start has arrived. */
   writeZone = (changes: Record<string, string | null>): void =>
     this.#afterRemoval(() => writeRoom(this, changes, (all, replace) => this.#write(all, replace)));
 
@@ -237,9 +256,9 @@ export class TillNavigation {
     });
   }
 
-  tableScreen(): TablePaneScreen | null {
+  tableScreen(): HTMLElementTagNameMap["till-table-order-screen"] | null {
     if (this.screen.tableOpening()) return null;
-    return this.host.renderRoot.querySelector<TablePaneScreen>("till-table-order-screen");
+    return this.host.renderRoot.querySelector("till-table-order-screen");
   }
 
   async showTable(
@@ -361,7 +380,7 @@ export class TillNavigation {
   }
 
   openPay(billId: string, surface: "table" | "counter", phase: PayRoot = "pay"): void {
-    this.#afterRemoval(() => this.#openPay(billId, surface, phase));
+    this.#payMove(() => this.#openPay(billId, surface, phase));
   }
 
   #openPay(billId: string, surface: "table" | "counter", phase: PayRoot): void {
@@ -390,16 +409,35 @@ export class TillNavigation {
 
   #currentPay(): PayStep | undefined {
     const pay = this.#livePay;
-    const position = this.#position();
-    return pay?.epoch === position?.epoch &&
-      pay?.index === position?.index &&
-      pay?.route === this.#route()
-      ? pay
-      : undefined;
+    const route = this.#route(undefined, undefined, null);
+    return showsPay(pay, this.#position(), this.#shown(), route) ? pay : undefined;
   }
 
-  /** The Pay step it compares with is read once any window-step removal under way has arrived; a
-   * check made before then answers that the visit is still current. */
+  #overPay(): boolean {
+    return !!(this.#currentPay() ?? this.#payBeneath());
+  }
+
+  /** The live Pay when the address shows a window's step over its entry, whatever Pay's screen. */
+  #payBeneath(): PayStep | undefined {
+    const pay = this.#livePay;
+    const shown = this.#shown();
+    const route = this.#route(undefined, pay?.phase, null);
+    return shown > 0 && showsPay(pay, this.#position(), shown, route) ? pay : undefined;
+  }
+
+  /** Whether the browser came to the live Pay's entry from a window's step over it. */
+  #fromPayWindow(from: RoutePosition | undefined): boolean {
+    const pay = this.#currentPay();
+    if (!pay || !from || from.epoch !== pay.epoch || from.index <= pay.index) return false;
+    return from.route === this.#route(undefined, undefined, String(from.index - pay.index));
+  }
+
+  #shown(): number {
+    return Number.parseInt(this.read(windowKey) ?? "", 10) || 0;
+  }
+
+  /** The Pay step it compares with is read once any window-step removal under way or waiting to
+   * start has arrived; a check made before then answers that the visit is still current. */
   payVisitGuard(): () => boolean {
     let pay: PayStep | undefined;
     this.#afterRemoval(() => (pay = this.#currentPay()));
@@ -416,7 +454,7 @@ export class TillNavigation {
   }
 
   enterSplit(otherwise?: () => void): boolean {
-    return this.#took(() => {
+    return this.#payTook(() => {
       const pay = this.#currentPay();
       if (pay?.phase === "share") return this.#back();
       if (pay?.phase === "pay") this.#writePay("split", pay.parent, false, pay.counterBill);
@@ -425,18 +463,18 @@ export class TillNavigation {
   }
 
   leaveSplit(otherwise?: () => void): boolean {
-    return this.#took(() => this.read("till-payment") === "split" && this.#back(), otherwise);
+    return this.#payTook(() => this.read("till-payment") === "split" && this.#back(), otherwise);
   }
 
   startShare(): void {
-    this.#afterRemoval(() => {
+    this.#payMove(() => {
       const pay = this.#currentPay();
       if (pay?.phase === "split") this.#writePay("share", pay.parent, false, pay.counterBill);
     });
   }
 
   enterPayChild(phase: PayChildStep, otherwise?: () => void): boolean {
-    return this.#took(() => {
+    return this.#payTook(() => {
       const pay = this.#currentPay();
       const refundTrackable = () =>
         !!this.#step() &&
@@ -448,11 +486,11 @@ export class TillNavigation {
   }
 
   backFromPayChild(phase: PayChildStep, otherwise?: () => void): boolean {
-    return this.#took(() => this.#currentPay()?.phase === phase && this.#back(), otherwise);
+    return this.#payTook(() => this.#currentPay()?.phase === phase && this.#back(), otherwise);
   }
 
   dismissRefundApproval(): void {
-    this.#afterRemoval(() => {
+    this.#payMove(() => {
       if (!this.#payLocked() && this.backFromPayChild("refund-approval")) return;
       // The prompt has already closed. A running refund keeps its own address and lock.
       this.retirePayChild("refund-approval");
@@ -460,46 +498,19 @@ export class TillNavigation {
     });
   }
 
-  #childParent(pay: PayStep, index = pay.index): PayParent | undefined {
-    const step = this.#steps.get(index);
-    if (step?.epoch !== pay.epoch) return;
-    const parentIndex = this.#payParentIndex(step);
-    const parent = this.#steps.get(parentIndex);
-    if (parent?.epoch === pay.epoch && parent.payment !== undefined)
-      return [parentIndex, parent.payment];
-  }
-
-  #payParentIndex(step: Step): number {
-    return step.retiredParent === undefined
-      ? step.parent
-      : beforeDuplicateSteps(this.#steps, step.retiredParent, step);
-  }
-
-  #isDirectRefund(pay: PayStep): boolean {
-    if (!isRefundPhase(pay.phase)) return false;
-    const index = pay.phase === "refund-approval" ? this.#childParent(pay)?.[0] : pay.index;
-    const step = index === undefined ? undefined : this.#steps.get(index);
-    return step !== undefined && this.#payParentIndex(step) === pay.parent;
-  }
-
-  *#payAncestors(pay: PayStep): IterableIterator<PayParent> {
-    for (let parent = this.#childParent(pay); parent; parent = this.#childParent(pay, parent[0]))
-      yield parent;
-  }
-
   retirePayChild(phase: PayChildStep, next?: "split" | "items" | "pay"): void {
-    this.#afterRemoval(() => this.#retirePayChild(phase, next));
+    this.#payMove(() => this.#retirePayChild(phase, next));
   }
 
   #retirePayChild(phase: PayChildStep, next?: "split" | "items" | "pay"): void {
     const pay = this.#currentPay();
     if (!pay || !isPayChild(pay.phase)) return;
-    if (phase === "refund" && this.#isDirectRefund(pay)) {
+    if (phase === "refund" && isDirectRefund(this.#steps, pay)) {
       this.#retirePayToOrder(pay.parent);
       return;
     }
     let retiring = pay.phase === phase;
-    for (const [index, ancestor] of this.#payAncestors(pay)) {
+    for (const [index, ancestor] of payAncestors(this.#steps, pay)) {
       if (retiring && (next === undefined || ancestor === next)) {
         this.#replacePayStep(pay, ancestor, index);
         return;
@@ -526,17 +537,8 @@ export class TillNavigation {
     const parent =
       pay.phase === "refund" && !this.host.renderRoot.querySelector("till-bill-refund-dialog")
         ? this.#steps.get(step.parent)?.payment
-        : this.#childParent(pay)?.[1];
+        : payChildParent(this.#steps, pay)?.[1];
     return parent ? payChildBack(this.host, destination, pay.phase, parent) : null;
-  }
-
-  #leavePayChild(
-    dialog: HTMLElementTagNameMap["till-bill-pay-dialog"] | null,
-    phase: PayChildStep,
-  ): void {
-    if (phase === "refund") this.screen.closeRefundFromHistory();
-    else if (phase === "refund-approval") this.screen.closeRefundApprovalFromHistory();
-    else dialog?.leavePayChild(phase);
   }
 
   #withinPay(): boolean {
@@ -554,7 +556,7 @@ export class TillNavigation {
   }
 
   dismissPay(surface: "table" | "counter"): void {
-    this.#afterRemoval(() => {
+    this.#payMove(() => {
       this.#approvedPayTraversal = this.#currentPay() ? "close" : undefined;
       if (this.#backFromPay()) return;
       this.#approvedPayTraversal = undefined;
@@ -611,12 +613,13 @@ export class TillNavigation {
         collect?.index === pay.parent
           ? this.#steps.get(collect.index)?.parent
           : undefined;
-      this.#writePay("receipt", parent ?? pay.parent, true, pay.counterBill);
-    } else if (!payOpen) this.#retirePay(pay.parent);
+      const receiptParent = parent ?? pay.parent;
+      this.#payMove(() => this.#writePay("receipt", receiptParent, true, pay.counterBill));
+    } else if (!payOpen) this.#payMove(() => this.#retirePay(pay.parent));
   }
 
   closePayReceipt(next: SettlementNext, done = false): void {
-    this.#afterRemoval(() => {
+    this.#payMove(() => {
       const pay = this.#currentPay();
       if (pay?.phase === "receipt") {
         if (next === null && !done && this.#backFromPay()) return;
@@ -627,7 +630,7 @@ export class TillNavigation {
   }
 
   retireCounterPayments(): void {
-    this.#afterRemoval(() => {
+    this.#payMove(() => {
       const pay = this.#currentPay();
       if (pay?.phase === "payments" && pay.counterBill !== undefined)
         this.#retirePayToOrder(pay.parent);
@@ -661,15 +664,7 @@ export class TillNavigation {
     if (pay?.epoch === from.epoch && pay.index === from.index) {
       if (this.#step()?.route === from.route) {
         if (isPayChild(pay.phase)) this.#livePay = { ...pay, index: to.index };
-      } else if (
-        pay.phase === "refund" ||
-        pay.phase === "items" ||
-        (pay.phase === "items-review" && this.#steps.get(toIndex)?.payment === "items") ||
-        (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split") ||
-        (pay.phase === "cash" &&
-          this.host.renderRoot.querySelector("till-bill-pay-dialog")?.payChildNeedsLeave("cash") ===
-            false)
-      ) {
+      } else if (leavesRetiredPay(this.host, pay.phase, this.#steps.get(toIndex)?.payment)) {
         this.#approvedPayTraversal = "retired";
       }
     }
@@ -697,9 +692,12 @@ export class TillNavigation {
     return navigationGuardFor(window)?.position;
   }
 
-  #route(pane?: TablePane, phase = this.read("till-payment")): string {
+  #route(
+    pane?: TablePane,
+    phase = this.read("till-payment"),
+    shown = this.read(windowKey),
+  ): string {
     const table = this.tableAddress();
-    const shown = this.read(windowKey);
     if (table)
       return JSON.stringify([table.tableId, table.billId, pane ?? table.pane, phase, shown ?? 0]);
     const view = this.read("till-view");
@@ -712,6 +710,14 @@ export class TillNavigation {
   /** A window's step is the page's beneath it, so the till's own moves skip it, unless this history
    * did not record the page's. A rewritten one records that Back skips its copy. */
   #writeWindowStep(count: number, replace: boolean): void {
+    const pay = replace && count === 0 ? this.#payBeneath() : undefined;
+    if (pay) {
+      // The rewritten step is Pay's entry from now on, and Back from it skips the old one.
+      this.#writePay(pay.phase, pay.parent, true, pay.counterBill);
+      const step = this.#step();
+      if (step) step.retiredParent = pay.index;
+      return;
+    }
     const page =
       this.#step() ??
       (this.tableAddress() ? undefined : pageStep(this.#steps, this.#position(), this.#route()));
@@ -776,10 +782,11 @@ export class TillNavigation {
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
     if (!this.screen.inShell()) {
-      // History can return to an order's window after sign-out resets the guard's position.
+      // History can return to a window's step after sign-out resets the guard's position.
       if (from && this.read(windowKey) !== null) this.#write(noWindow, true);
       return;
     }
+    if (this.#payBeneath() || this.#fromPayWindow(from)) return this.#windowSteps.traversed();
     if (
       printAgainHistory(this.host, from, (key) => this.read(key)) ||
       this.#skipRetiredStep(from, position) ||
@@ -801,12 +808,12 @@ export class TillNavigation {
       this.#livePay = { ...pay, ...position, parent: position.index };
       if (dialog && isPayChild(pay.phase)) {
         let leaving: PayPhase = pay.phase;
-        for (const [, ancestor] of this.#payAncestors(pay)) {
+        for (const [, ancestor] of payAncestors(this.#steps, pay)) {
           if (!isPayChild(leaving)) break;
-          this.#leavePayChild(dialog, leaving);
+          leavePayChild(this.screen, dialog, leaving);
           leaving = ancestor;
         }
-        if (isPayChild(leaving)) this.#leavePayChild(dialog, leaving);
+        if (isPayChild(leaving)) leavePayChild(this.screen, dialog, leaving);
         this.#writePay(
           isPayChild(leaving) ? "pay" : leaving,
           position.index,
@@ -817,7 +824,7 @@ export class TillNavigation {
       return;
     }
     const step = this.#step();
-    const directRefund = pay !== undefined && this.#isDirectRefund(pay);
+    const directRefund = pay !== undefined && isDirectRefund(this.#steps, pay);
     if (pay && directRefund && position?.epoch === pay.epoch) {
       if (position.index <= pay.parent) {
         this.screen.closeRefundFromHistory();
@@ -843,12 +850,12 @@ export class TillNavigation {
     if ((dialog || directRefund) && step && pay && position?.epoch === pay.epoch) {
       const leaving: PayChildStep[] = [];
       let child = pay.phase;
-      for (const [index, ancestor] of this.#payAncestors(pay)) {
+      for (const [index, ancestor] of payAncestors(this.#steps, pay)) {
         if (!isPayChild(child)) break;
         leaving.push(child);
         if (index === position.index && ancestor === phase) {
           this.#livePay = { ...pay, index, route: step.route, phase: ancestor };
-          for (const closed of leaving) this.#leavePayChild(dialog, closed);
+          for (const closed of leaving) leavePayChild(this.screen, dialog, closed);
           const billId = this.screen.payingReopenedBill();
           if (pay.counterBill === undefined && billId !== undefined)
             this.#replacePayBill(this.#livePay, billId);

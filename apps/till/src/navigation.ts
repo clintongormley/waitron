@@ -17,11 +17,11 @@ export const tillPath: UrlPathConfig = {
       "till-table": "table",
       "till-bill": "bill",
       "till-pane": "pane",
-      [windowKey]: "window",
       "till-collect": "collect",
       "till-payment": "payment",
       [foundDocumentKey]: "document",
       [printAgainKey]: printAgainSegment,
+      [windowKey]: "window",
     },
   },
 };

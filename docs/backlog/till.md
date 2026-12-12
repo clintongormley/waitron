@@ -740,14 +740,17 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
-## Pay's windows, destinations' windows, the Counter's phone menu and the floor basket take no history step (left open by A1984, #5707, and A2014, #5811)
+## The Counter's own payment, destinations' windows, the Counter's phone menu and the floor basket take no history step (left open by A1984, #5707, and A2014)
 
 Decision 7 of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog a
-history step. Windows over a table's order, on the floor and on the Counter have one
-(`apps/till/src/order-window-steps.ts`). Still with no step of their own: windows inside
-Pay and inside the Counter's own payment (its cash and card windows, collecting an order and the paid
-pane); the Counter's phone menu and the floor basket, which are full-screen pages rather than windows;
-and windows inside a destination such as Find a bill or Hours.
+history step. Windows over a table's order, on the floor, on the Counter and over Pay have one
+(`apps/till/src/order-window-steps.ts`). Still with no step of their own: windows inside the
+Counter's own payment (its cash and card windows, collecting an order and the paid pane); the
+Counter's phone menu and the floor basket, which are full-screen pages rather than windows; and
+windows inside a destination such as Find a bill or Hours, Pay opened from Find a bill included.
+`retireDocumentStep` in `apps/till/src/till-history-steps.ts` strips `/document/…` only from the end
+of the address, so it misses a document followed by a window's step once a window in Find a bill
+takes one.
 
 ## Decisions and deliberate limits
 

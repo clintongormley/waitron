@@ -1,4 +1,4 @@
-import { expect, vi, type MockInstance } from "vitest";
+import { expect, onTestFinished, vi, type MockInstance } from "vitest";
 import { navigationGuardFor } from "@waitron/ui";
 import type { TillApp } from "../src/till-app.js";
 import { flush } from "./allergy-app-fixture.js";
@@ -27,12 +27,23 @@ export async function settledAt(index: number, pathname: string): Promise<void> 
     .toEqual([false, index, pathname]);
 }
 
-export async function pressBack(el: TillApp): Promise<void> {
+/** Spies on the entries the till adds, rewrites or moves over from now on, until the test ends. */
+export function trackHistory() {
+  const push = vi.spyOn(history, "pushState");
+  const replace = vi.spyOn(history, "replaceState");
+  const go = vi.spyOn(history, "go");
+  onTestFinished(() => [push, replace, go].forEach((spy) => spy.mockRestore()));
+  return { push, replace, go };
+}
+
+export async function pressBack(el: TillApp, move = () => history.back()): Promise<void> {
   const popped = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
-  history.back();
+  move();
   await popped;
   await flush(el, 6);
 }
+
+export const pressForward = (el: TillApp) => pressBack(el, () => history.forward());
 
 /** Holds the history move that `close` starts while `act` runs, then lets it go: `act` happens
  * while a closed window's step is still being removed, and checks the till calls no `history.go`,

@@ -1,6 +1,6 @@
 import type { WtDialog } from "@waitron/ui";
 import { afterEach, expect, it } from "vitest";
-import { orderWindows } from "./order-windows.js";
+import { latestWindow, orderWindows } from "./order-windows.js";
 
 const shown: WtDialog[] = [];
 
@@ -48,4 +48,58 @@ it("leaves out a window the Counter's payment draws, and keeps one a table's ord
 
   expect(orderWindows()).toEqual([overOrder]);
   expect(shown).toEqual([counterPay, overOrder]);
+});
+
+/** Opens a window drawn by a new element named `name`, carrying `attribute` if given, and returns
+ * that element. */
+async function openHost(name: string, attribute?: string): Promise<HTMLElement> {
+  const host = document.createElement(name);
+  if (attribute) host.setAttribute(attribute, "");
+  document.body.appendChild(host);
+  await openIn(host.attachShadow({ mode: "open" }));
+  return host;
+}
+
+it("over Pay, counts only the windows opened after Pay's own window, also those Pay draws", async () => {
+  const beneath = await openIn(document.body);
+  const pay = await openHost("till-bill-pay-dialog");
+  const insidePay = await openIn(pay.shadowRoot!);
+  const overPay = await openIn(document.body);
+
+  expect(orderWindows(true)).toEqual([insidePay, overPay]);
+  expect(latestWindow(true)).toBe(overPay);
+  expect(shown).toHaveLength(4);
+  expect(orderWindows()).toEqual([beneath, overPay]);
+});
+
+it("over Pay, a refund opened over Pay moves the cut to the refund's own window", async () => {
+  await openHost("till-bill-pay-dialog");
+  const overPay = await openIn(document.body);
+  const refund = await openHost("till-bill-refund-dialog");
+  const overRefund = await openIn(refund.shadowRoot!);
+
+  expect(orderWindows(true)).toEqual([overRefund]);
+  expect(shown).toContain(overPay);
+});
+
+it("over Pay, the refund approval's PIN is a phase window, and another PIN is a window over Pay", async () => {
+  await openHost("till-bill-pay-dialog");
+  await openHost("till-supervisor-override-dialog", "data-refund-approval");
+  const takeOff = await openHost("till-supervisor-override-dialog");
+
+  expect(orderWindows(true)).toEqual([takeOff.shadowRoot!.querySelector("wt-dialog")]);
+});
+
+it("over the receipt, its own first window takes no step and the next one it draws does", async () => {
+  const receipt = await openHost("till-settlement-document-dialog");
+  const delivery = await openIn(receipt.shadowRoot!);
+
+  expect(orderWindows(true)).toEqual([delivery]);
+});
+
+it("over Pay, nothing counts while no window of Pay's own is open", async () => {
+  await openIn(document.body);
+
+  expect(orderWindows(true)).toEqual([]);
+  expect(latestWindow(true)).toBeUndefined();
 });
