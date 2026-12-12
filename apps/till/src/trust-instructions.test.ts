@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { en, es } from "./i18n/strings.js";
+import { galicianRecovery } from "./i18n/strings/recovery.js";
 import { trustInstructions } from "./trust-instructions.js";
 
 const originalBodyStyle = document.body.style.cssText;
@@ -54,11 +55,9 @@ describe("certificate trust instructions", () => {
       host,
     );
     expect(host.querySelector("main")?.lang).toBe("gl-ES");
-    expect(host.querySelector("h1")?.textContent).toBe("Conecta este dispositivo de forma segura");
-    expect(host.querySelector("p")?.textContent).toBe(
-      "Instala o certificado do servidor e volve abrir a caixa.",
-    );
-    expect(host.querySelector("a")?.textContent).toBe("Móstrame como facelo");
+    expect(host.querySelector("h1")?.textContent).toBe(galicianRecovery["trust.title"]);
+    expect(host.querySelector("p")?.textContent).toBe(galicianRecovery["trust.explanation"]);
+    expect(host.querySelector("a")?.textContent).toBe(galicianRecovery["trust.open_setup"]);
   });
 
   it("says what to do in plain words", () => {

@@ -1604,7 +1604,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia":
       "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció. La caixa seguirà el servidor principal quan este accepte vendes.",
     "gl-ES":
-      "O servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción.",
+      "O servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. A caixa seguirá o servidor principal cando este acepte vendas.",
   },
   "server.waiting_sales": {
     en: en["server.waiting_sales"],
