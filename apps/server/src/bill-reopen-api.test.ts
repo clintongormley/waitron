@@ -30,9 +30,13 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import {
+  billRevisionOf,
+  closeReopening,
+  finishTable,
   payByCard,
   payInCash,
   printed,
+  reopenInPlace,
   revisionOf,
   split,
 } from "./testing/split-after-print-fixture.js";
@@ -53,29 +57,9 @@ useVenueDb({
   },
 });
 
-async function billRevision(billId: string): Promise<number> {
-  const [bill] = await inTx(venue, (tx) =>
-    tx
-      .select({ revision: workingOrders.revision })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, billId)),
-  );
-  return bill!.revision;
-}
-
-async function reopen(
-  billId: string,
-  {
-    cookie = venue.cookie,
-    app = venue.app,
-    approver,
-  }: { cookie?: string; app?: typeof venue.app; approver?: { personId: string; pin: string } } = {},
-) {
-  return send(app, cookie, "POST", `/api/working-orders/${billId}/reopen`, {
-    expectedRevision: await billRevision(billId),
-    ...(approver === undefined ? {} : { approver }),
-  });
-}
+const billRevision = (billId: string) => billRevisionOf(venue, billId);
+const reopen = (billId: string, options?: Parameters<typeof reopenInPlace>[2]) =>
+  reopenInPlace(venue, billId, options);
 
 function reopeningsOf(billId: string) {
   return inTx(venue, (tx) =>
@@ -248,16 +232,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   it("reopens a bill whose party Finish table closed, leaving it in that closed party", async () => {
     const party = await printedTableBill();
     await payInCash(venue, party.tabId, "18.00");
-    const finished = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/finish`,
-      {
-        expectedPartyRevision: revisionOf(venue, party.partyId),
-      },
-    );
-    expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+    await finishTable(venue, party);
 
     const answer = await reopen(party.tabId);
 
@@ -280,11 +255,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
     const party = await printedTableBill();
     const first = await reopen(party.tabId);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
-    // As a close writes it: the reopening's row first, then the bill's status.
-    venue.db.run(sql`update bill_reopenings set closed_at = ${new Date().toISOString()},
-      closed_by = ${venue.operatorId}, closed_how = 'unchanged'
-      where working_order_id = ${party.tabId}`);
-    venue.db.run(sql`update working_orders set status = 'placed' where id = ${party.tabId}`);
+    closeReopening(venue, party.tabId);
 
     const second = await reopen(party.tabId);
 

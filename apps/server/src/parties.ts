@@ -945,7 +945,7 @@ export async function isServiceCommandRecorded(
  * recorded result and runs nothing; the same id with another kind or other arguments is
  * `submission.id_reused`. The replay check comes before anything else the command checks, so a
  * retry is answered even once the party has closed. The result is recorded as JSON, so a replay
- * returns what JSON can carry of it.
+ * returns what JSON can carry of it. `requireParty` is what a party must pass, open by default.
  */
 export async function runServiceCommand<R>(
   tx: Transaction,
@@ -955,6 +955,7 @@ export async function runServiceCommand<R>(
   args: Record<string, unknown>,
   run: () => Promise<R>,
   sink?: Set<string>,
+  requireParty = requireOpenParty,
 ): Promise<R> {
   const scopeId = scopeIdOf(scope);
   const print = fingerprint(args);
@@ -973,7 +974,7 @@ export async function runServiceCommand<R>(
     for (const id of recorded.result.madeHere ?? []) sink?.add(id);
     return recorded.result.value as R;
   }
-  if (scope.kind === "party") await requireOpenParty(tx, scope.partyId);
+  if (scope.kind === "party") await requireParty(tx, scope.partyId);
   const before = new Set(sink);
   const result = await run();
   const madeHere = [...(sink ?? [])].filter((id) => !before.has(id));

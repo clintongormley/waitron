@@ -134,6 +134,56 @@ async function pay(
   return (paid.json.payment as { id: string }).id;
 }
 
+export async function billRevisionOf(venue: BillVenue, billId: string): Promise<number> {
+  const [bill] = await inTx(venue, (tx) =>
+    tx
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId)),
+  );
+  return bill!.revision;
+}
+
+/** Reopens the closed bill in place, at the revision it stands at. */
+export async function reopenInPlace(
+  venue: BillVenue,
+  billId: string,
+  {
+    cookie = venue.cookie,
+    app = venue.app,
+    approver,
+  }: { cookie?: string; app?: Hono; approver?: { personId: string; pin: string } } = {},
+): Promise<Answer> {
+  return send(app, cookie, "POST", `/api/working-orders/${billId}/reopen`, {
+    expectedRevision: await billRevisionOf(venue, billId),
+    ...(approver === undefined ? {} : { approver }),
+  });
+}
+
+/** Closes the bill's open reopening as a close writes it: the reopening's row first, then the
+ * bill back to the status and settled time it had. */
+export function closeReopening(venue: BillVenue, billId: string): void {
+  const [before] = venue.db.all<{ status: string; settledAt: string | null }>(sql`
+    update bill_reopenings set closed_at = ${new Date().toISOString()},
+      closed_by = ${venue.operatorId}, closed_how = 'unchanged'
+    where working_order_id = ${billId} and closed_at is null
+    returning status_before as status, settled_at_before as settledAt`);
+  venue.db.run(sql`update working_orders
+    set status = ${before!.status}, settled_at = ${before!.settledAt} where id = ${billId}`);
+}
+
+/** Finish table: closes the party. */
+export async function finishTable(venue: BillVenue, party: Party): Promise<void> {
+  const finished = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/parties/${party.partyId}/finish`,
+    { expectedPartyRevision: revisionOf(venue, party.partyId) },
+  );
+  expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+}
+
 export function balanceOf(venue: BillVenue, billId: string): Promise<Answer> {
   return send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`);
 }
