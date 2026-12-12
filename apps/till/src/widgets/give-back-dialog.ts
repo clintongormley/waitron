@@ -684,7 +684,7 @@ export class TillGiveBackDialog extends LitElement {
     const shown = PURPOSES.filter((purpose) => purpose !== "extra" || positive(this.#extraPaid()));
     const waits = view.ways.some((way) => way.pending);
     return html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
-      <div>${shown.map((purpose) => this.#choiceRow(purpose))}</div>
+      <div data-refusal-steps>${shown.map((purpose) => this.#choiceRow(purpose))}</div>
       ${this.pendingStatus ? html`<p data-pending-status role="status">${this.pendingStatus}</p>` : nothing}
       <wt-form-actions
         .error=${this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal)}
