@@ -6,6 +6,8 @@ import {
   clockOutsPastNextShift,
   dayHoldsQuestion,
   fixMyHoursDay,
+  fixMyHoursDayToRead,
+  fixMyHoursOpening,
   fixMyHoursRows,
   isSkipped,
   withShiftDates,
@@ -261,5 +263,77 @@ describe("Fix my hours rows", () => {
       history: [...entries(evening).slice(0, 1), ...entries(afterMidnight)],
     };
     expect(dayHoldsQuestion(evening, both)).toBe(false);
+  });
+
+  describe("how Fix my hours opens on a Check your times card", () => {
+    const evening = fixDay([
+      ["in", "2026-11-26T17:10"],
+      ["out", "2026-11-26T21:20", true],
+    ]);
+    const history = evening.record.entries.map(({ entry }) => entry);
+    const card = (
+      kind: "automatic-out" | "missing-times" | "proposal",
+      missingKinds: ("in" | "out")[],
+      automaticEntryId: string | null,
+      entries = history,
+    ) => ({ kind, businessDay: "2026-11-26", missingKinds, automaticEntryId, history: entries });
+
+    it("opens the whole day read for Waitron's clock-out", () => {
+      const automatic = card("automatic-out", [], "out-1");
+      expect(fixMyHoursDayToRead(automatic)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(automatic, evening)).toEqual({
+        day: evening,
+        missingKinds: [],
+        initialChanges: [],
+      });
+    });
+
+    it("opens the whole day read for a missing clock-out, asking for the clock-out", () => {
+      const missingOut = card("missing-times", ["out"], null, history.slice(0, 1));
+      expect(fixMyHoursDayToRead(missingOut)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(missingOut, evening)).toEqual({
+        day: evening,
+        missingKinds: ["out"],
+        initialChanges: [],
+      });
+    });
+
+    it("keeps the single-time window for a card missing a clock-in, reading no day", () => {
+      const missingPair = card("missing-times", ["in", "out"], null, []);
+      expect(fixMyHoursDayToRead(missingPair)).toBeNull();
+      expect(fixMyHoursOpening(missingPair, undefined)).toEqual({
+        missingKinds: [],
+        initialChanges: [
+          { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
+        ],
+      });
+      expect(fixMyHoursOpening(missingPair, evening)?.day).toBeUndefined();
+    });
+
+    it("keeps the card's own time when the day read does not hold it", () => {
+      const late = { ...history[1]!, entryId: "late-out", eventAt: "2026-11-27T01:00:00.000Z" };
+      const automatic = card("automatic-out", [], "late-out", [late]);
+      expect(fixMyHoursOpening(automatic, evening)).toEqual({
+        missingKinds: [],
+        initialChanges: [
+          { target: { entryId: "late-out" }, at: late.eventAt, offsetMinutes: late.offsetMinutes },
+        ],
+      });
+      const lateIn = { ...history[0]!, entryId: "late-in", eventAt: "2026-11-27T00:00:00.000Z" };
+      const missingOut = card("missing-times", ["out"], null, [lateIn]);
+      expect(fixMyHoursOpening(missingOut, evening)).toEqual({
+        missingKinds: [],
+        initialChanges: [{ target: { missingKind: "out" }, at: "", offsetMinutes: 0 }],
+      });
+      const otherDate = { ...evening, date: "2026-11-27" };
+      expect(fixMyHoursOpening(card("automatic-out", [], "out-1"), otherDate)?.day).toBeUndefined();
+    });
+
+    it("opens nothing for a proposal or a clock-out card without its clock-out", () => {
+      expect(fixMyHoursDayToRead(card("proposal", [], null))).toBeNull();
+      expect(fixMyHoursOpening(card("proposal", [], null), evening)).toBeNull();
+      expect(fixMyHoursOpening(card("automatic-out", [], "gone", []), undefined)).toBeNull();
+    });
   });
 });

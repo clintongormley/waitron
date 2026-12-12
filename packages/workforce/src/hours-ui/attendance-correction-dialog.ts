@@ -57,7 +57,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
-export { dayHoldsQuestion } from "./fix-my-hours-rows.js";
+export { fixMyHoursDayToRead, fixMyHoursOpening } from "./fix-my-hours-rows.js";
 
 interface TimeDraft extends RecordedTimeDraft {
   kind?: ClockKind;

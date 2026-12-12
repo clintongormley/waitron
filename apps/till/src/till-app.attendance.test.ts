@@ -1095,6 +1095,63 @@ describe("till correction editors", () => {
       reason: "Forgot the clock",
     });
   });
+
+  const wholeDayEntries = () => [
+    attendanceEntry({
+      entryId: "in",
+      entryKind: "in",
+      eventAt: "2026-10-13T18:00:00.000Z",
+      extension: null,
+    }),
+    attendanceEntry(),
+  ];
+
+  it("Retry read after Fix my hours could not read the day reads it again and opens the whole day", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    dayOf(f, wholeDayEntries());
+    f.api.getAttendanceDay.mockRejectedValueOnce(new TypeError("day offline"));
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-edit]");
+    await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(1));
+    await questionButton(f.el, "[data-retry]");
+    await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(2));
+    const editor = await correction(f.el);
+    await vi.waitFor(() =>
+      expect(
+        [...editor.shadowRoot!.querySelectorAll("wt-input")].map((field) => field.value),
+      ).toEqual(["20:00", "01:30"]),
+    );
+    expect(f.api.getAttendanceDay).toHaveBeenLastCalledWith("2026-10-13", expect.anything());
+    expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "a day read answering after Answer later opens no window (after Retry read: %s)",
+    async (afterRetry) => {
+      const f = await clockApp();
+      f.api.getAttendanceInbox.mockResolvedValue(inbox());
+      dayOf(f, wholeDayEntries());
+      const held = deferred<Awaited<ReturnType<typeof f.api.getAttendanceDay>>>();
+      if (afterRetry) f.api.getAttendanceDay.mockRejectedValueOnce(new TypeError("day offline"));
+      f.api.getAttendanceDay.mockReturnValueOnce(held.promise);
+      await signIn(f.el);
+      await askAtClockIn(f);
+      await questionButton(f.el, "[data-edit]");
+      if (afterRetry) await questionButton(f.el, "[data-retry]");
+      await vi.waitFor(() =>
+        expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(afterRetry ? 2 : 1),
+      );
+      await questionButton(f.el, "[data-cancel]");
+      await working(f.el);
+      held.resolve(await f.api.getAttendanceDay.getMockImplementation()!("2026-10-13"));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await f.el.updateComplete;
+      expect(f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")).toBeNull();
+      expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 it("a known absent receipt offers an explicit retry of the identical command, without auto-sending", async () => {

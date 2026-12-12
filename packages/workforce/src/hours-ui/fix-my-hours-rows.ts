@@ -179,3 +179,58 @@ export function dayHoldsQuestion(
     ({ target }) => "entryId" in target && target.entryId === own,
   );
 }
+
+/** The day a Check your times card's Fix my hours reads to open the whole-day window, or null when
+ * the card opens a single time: a card missing a clock-in keeps the single-time window. */
+export function fixMyHoursDayToRead(
+  prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds">,
+): string | null {
+  const wholeDay =
+    prompt.kind === "automatic-out" ||
+    (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in"));
+  return wholeDay ? prompt.businessDay : null;
+}
+
+export interface FixMyHoursOpening {
+  day?: AttendanceDayView;
+  missingKinds: AttendancePrompt["missingKinds"];
+  initialChanges: AttendanceChange[];
+}
+
+/** How Fix my hours opens on a card, given the day read for it: the whole day when the read
+ * holds the question's time, otherwise the card's own times alone; null when it has none. */
+export function fixMyHoursOpening(
+  prompt: Pick<
+    AttendancePrompt,
+    "kind" | "businessDay" | "missingKinds" | "automaticEntryId" | "history"
+  >,
+  day: AttendanceDayView | null | undefined,
+): FixMyHoursOpening | null {
+  const date = fixMyHoursDayToRead(prompt);
+  if (day && date !== null && day.date === date && dayHoldsQuestion(day, prompt))
+    return { day, missingKinds: prompt.missingKinds, initialChanges: [] };
+  if (prompt.kind === "automatic-out") {
+    const entry = prompt.history.find(({ entryId }) => entryId === prompt.automaticEntryId);
+    return entry
+      ? {
+          missingKinds: [],
+          initialChanges: [
+            {
+              target: { entryId: entry.entryId },
+              at: entry.eventAt,
+              offsetMinutes: entry.offsetMinutes,
+            },
+          ],
+        }
+      : null;
+  }
+  if (prompt.kind !== "missing-times") return null;
+  return {
+    missingKinds: [],
+    initialChanges: prompt.missingKinds.map((missingKind) => ({
+      target: { missingKind },
+      at: "",
+      offsetMinutes: 0,
+    })),
+  };
+}
