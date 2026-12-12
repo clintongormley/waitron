@@ -1637,15 +1637,16 @@ and **Confirm payment** for €0.00 to close it.
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
 ask whether they want their own receipt or invoice for that amount. In **An amount**, choose **Separate
 receipt** before choosing **Pay**. When Pay asks for the payer’s choice, select **Part payment**
-or **Separate receipt** before taking payment.
+or the option for a separate document. Pay shows **Separate invoice** when it has full invoice
+details for the payment and **Separate receipt** when it has none.
 
-With **Separate receipt**, the till issues a separate receipt or invoice for that payment; for
-a full invoice instead, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
+For a full invoice, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
 choose **Use for this payment**. **Full invoice instead**, **Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
 a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose
-**Change** to name another customer or send it another way, or **Receipt instead** for a receipt.
+**Change** to name another customer or send it another way. Choose **Receipt instead** to clear
+the payer's invoice details and return the choice to **Separate receipt**.
 The choice is for that payment alone; the bill keeps its own. With **Part payment**, the
 payment goes on the bill's final receipt or invoice.
 To see what took a part payment off, open the part payment's receipt or invoice in **Find a

@@ -1736,16 +1736,17 @@ Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, pregúntale si quiere su propio ticket o factura por ese importe. En **Una cantidad**, elige
 **Ticket propio** antes de elegir **Cobrar**. Si aparece la pregunta, elige **Pago parcial** o
-**Ticket propio** antes de cobrar.
+la opción para un documento por separado. Se muestra **Factura propia** si el cobro tiene
+datos de factura completa y **Ticket propio** si no los tiene.
 
-Con **Ticket propio**, el punto de venta emite un ticket o una factura por
-separado para ese pago; para darle una factura completa, elige **Factura completa en su lugar**, rellena los datos del cliente y
+Para darle una factura completa, elige **Factura completa en su lugar**, rellena los datos del cliente y
 cómo se envía, y elige **Usar en este cobro**. **Factura completa en su lugar**, **Cambiar** y
 **Ticket en su lugar** solo aparecen en un dispositivo cuyo perfil **Toma pedidos**; en otro
 dispositivo, el documento propio del pago sigue la elección de la cuenta. En una cuenta con factura
 completa, el documento propio del pago parte de una factura completa a nombre del cliente de la
 cuenta, enviada como la factura de la cuenta: elige **Cambiar** para indicar otro cliente u otra
-forma de envío, o **Ticket en su lugar** para un ticket. La elección vale solo para ese pago; la
+forma de envío. **Ticket en su lugar** borra los datos de factura de ese pago y la opción vuelve
+a decir **Ticket propio**. La elección vale solo para ese pago; la
 cuenta conserva la suya. Con **Pago parcial**, el pago va en el ticket
 o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en

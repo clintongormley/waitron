@@ -69,12 +69,14 @@ the adviser is still to confirm the details:
 
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
 an own receipt or invoice. In **An amount** on a table bill, a two-option choice starts on **Part payment**,
-with **Separate receipt** beside it (`apps/till/src/widgets/amount-pay.ts`). The same pair starts unanswered on the other
-eligible payment paths (`renderOwnReceiptChoice` in `apps/till/src/widgets/pay-own-invoice.ts`).
-Choosing **Separate receipt** issues the payer a ticket of one line, or a full invoice as they choose in Pay
+with **Separate receipt** beside it (`apps/till/src/widgets/amount-pay.ts`). On the other eligible
+payment paths the choice starts unanswered, and the separate option reads **Separate invoice**
+while full invoice details apply to the payment (`renderOwnReceiptChoice` in
+`apps/till/src/widgets/pay-own-invoice.ts`).
+Choosing the separate option issues the payer a ticket of one line, or a full invoice as they choose in Pay
 (below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
-(`issueAdvance` in `apps/server/src/bill-advances.ts`). After **Separate receipt**, on a device
+(`issueAdvance` in `apps/server/src/bill-advances.ts`). After selecting the separate option, on a device
 that takes orders where the box issues full invoices, Pay shows that payer's own invoice line, starting from the bill's choice, and the payment
 row keeps the ticket or full invoice to any customer they choose, sent the way they choose, for
 the advance to be issued from

@@ -4392,6 +4392,8 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   it.each([
     ["en", "Receipt for this amount", ["Part payment", "Separate receipt"]],
     ["es", "Ticket de este importe", ["Pago parcial", "Ticket propio"]],
+    ["ca-ES", "Tiquet d’aquest import", ["Pagament parcial", "Tiquet propi"]],
+    ["ca-ES-valencia", "Tiquet d’este import", ["Pagament parcial", "Tiquet propi"]],
   ] as const)("labels the receipt choices in %s", async (locale, words, labels) => {
     setLocale(locale);
     const el = await confirming({ kind: "contribution", amount: "30.00" });
@@ -4400,11 +4402,13 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   });
 
   it.each([
-    ["en", "Receipt for this amount"],
-    ["es", "Ticket de este importe"],
+    ["en", "Receipt for this amount", ["Part payment", "Separate invoice"]],
+    ["es", "Ticket de este importe", ["Pago parcial", "Factura propia"]],
+    ["ca-ES", "Tiquet d’aquest import", ["Pagament parcial", "Factura pròpia"]],
+    ["ca-ES-valencia", "Tiquet d’este import", ["Pagament parcial", "Factura pròpia"]],
   ] as const)(
     "labels the choice in %s and records the separate document on a bill set for a full invoice",
-    async (locale, words) => {
+    async (locale, words, labels) => {
       setLocale(locale);
       const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
         savedInvoice: {
@@ -4416,6 +4420,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
 
       expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
+      expect(answers(el).map((button) => text(button))).toEqual(labels);
       await pickReceipt(el, "separate");
       await click(el, "[data-pay-confirm]");
       expect(confirmed).toEqual([{ ownReceipt: true }]);

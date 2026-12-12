@@ -601,12 +601,14 @@ describe("A part payer's own receipt", () => {
     expect(billChoice).not.toHaveBeenCalled();
   });
 
-  it("Receipt instead only raises pay-own-receipt-instead: the choice is the app's to set", async () => {
+  it("switches the separate document label after the app applies Receipt instead", async () => {
     const el = await confirming({ savedInvoice: office, ownInvoice: { line: office } });
     const own = vi.fn();
     const billReceipt = vi.fn();
     el.addEventListener("pay-own-receipt-instead", own);
     el.addEventListener("pay-receipt-instead", billReceipt);
+    const separate = () => segmentedButton(el.shadowRoot!, receiptBar, "separate")!;
+    expect(separate().textContent?.trim()).toBe("Separate invoice");
     await answer(el, "yes");
     const line = ownLine(el)!;
     await line.updateComplete;
@@ -615,6 +617,11 @@ describe("A part payer's own receipt", () => {
     expect(own).toHaveBeenCalledOnce();
     expect(billReceipt).not.toHaveBeenCalled();
     expect(el.ownInvoice).toEqual({ line: office });
+
+    el.ownInvoice = { line: null, invoice: { invoiceType: "F2" } };
+    await expect.poll(() => separate().textContent?.trim()).toBe("Separate receipt");
+    expect(separate().getAttribute("aria-checked")).toBe("true");
+    expect(ownLine(el)!.invoice).toBeNull();
   });
 
   it("sends the payer's choice with Yes, only ownReceipt when the payer keeps the bill's choice, and neither with No", async () => {
