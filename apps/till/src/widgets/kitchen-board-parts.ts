@@ -129,7 +129,7 @@ export const kitchenBoardStyles = css`
     min-width: 0;
     font-size: var(--wt-font-size-kitchen-dish);
     font-weight: var(--wt-font-weight-kitchen-dish);
-    line-height: 1.15;
+    line-height: 1.25;
     overflow-wrap: break-word;
   }
 

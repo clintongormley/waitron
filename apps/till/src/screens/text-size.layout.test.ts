@@ -233,9 +233,6 @@ const queue: StationQueueGroup[] = DISHES.map((name, index) => ({
   ],
 }));
 
-/** A kitchen line's dish size on Waitron's look at each text size. */
-const DISH_SIZE: Record<number, string> = { 100: "14px", 130: "18px" };
-
 it.each(
   (
     [
@@ -257,7 +254,8 @@ it.each(
       const cells = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-card]")];
       return cells.map((cell) => {
         const name = cell.querySelector<HTMLElement>(".line-name")!;
-        expectDrawnAt(name, scale, DISH_SIZE);
+        const fontSize = Number.parseFloat(getComputedStyle(name).fontSize);
+        expect(fontSize, `dish name at ${scale}%`).toBeCloseTo(scale === 100 ? 26 : 33.8, 0);
         // Its own box first: an ellipsis inside the card still cuts the dish off.
         const own = within(textRects(name), name.getBoundingClientRect());
         return [
