@@ -29,7 +29,6 @@ import {
   type MenuPeriodUsage,
   type MenuPeriodUsageProvider,
 } from "@waitron/dashboard-kit";
-import { ref } from "lit/directives/ref.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { guard } from "lit/directives/guard.js";
 import {
@@ -117,8 +116,18 @@ import { MenuReadController } from "../api/menu-read-controller.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { HOME_ORDERS } from "@waitron/shared";
 import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.js";
-import { MenuListLayout, menuListStyles } from "./menu-list-layout.js";
-import type { ListLayout } from "./menu-list-layout.js";
+import {
+  menuListCellStyles,
+  menuPeriodCell,
+  menuPhoneRow,
+  menuStatusCell,
+  PERIOD_LABELS,
+  type MenuListContext,
+  type MenuRow,
+  type PeriodUse,
+  type PeriodUses,
+} from "./menu-list-cells.js";
+import { menuListStyles } from "./menu-list-layout.js";
 import { menuStatusChoices, menuStatusOptions } from "./menu-list-filter.js";
 import {
   clearStructureAddress,
@@ -155,17 +164,6 @@ interface ListTarget {
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
-/** A menu on the list with its publication state, or where that state's read stands. */
-interface MenuRow extends MenuSummary {
-  status: MenuStatus | "loading" | "failed";
-  onlineUrl: string | undefined;
-}
-
-type PeriodUse = "starts" | "staff";
-type PeriodUses = Record<PeriodUse, MenuPeriodUsage[]>;
-const PERIOD_LABELS = { starts: "menus.period_starts", staff: "menus.period_staff" } as const;
-
-const NARROW_LIST_COLUMNS = ["status"];
 const STATUS_ORDER = ["unpublished", "changed", "current", "loading", "failed"];
 
 /** The live version and when it went live; a menu never published says so instead. */
@@ -253,6 +251,7 @@ export class MenusScreen extends LitElement {
     menuOnlineStyles,
     pageTitleStyles,
     menuListStyles,
+    menuListCellStyles,
     ListRefusalActions.styles,
     menuEditorHeadingStyles,
     css`
@@ -361,58 +360,6 @@ export class MenusScreen extends LitElement {
       wt-input[name="structure-search"] {
         flex: 1;
         min-width: 0;
-      }
-      wt-data-table::part(online-link) {
-        color: var(--wt-color-primary-text);
-        overflow-wrap: anywhere;
-      }
-      wt-data-table::part(periods) {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        overflow-wrap: anywhere;
-      }
-      wt-data-table::part(period-link) {
-        display: inline-block;
-        min-block-size: var(--wt-space-5);
-      }
-      wt-data-table::part(period-label) {
-        display: block;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      wt-data-table::part(time) {
-        white-space: nowrap;
-      }
-      /* The list's cells start at their top, where the name button and the row menu are a tap target
-         tall with their text centred, so the state's first line is centred on that height too. */
-      wt-data-table:not(.narrow)::part(status),
-      wt-data-table:not(.narrow)::part(periods),
-      wt-data-table:not(.narrow)::part(period-status),
-      wt-data-table:not(.narrow)::part(online-link) {
-        display: block;
-        padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
-      }
-      wt-data-table::part(changes),
-      wt-data-table::part(clashes) {
-        display: flex;
-        align-items: center;
-      }
-      wt-data-table::part(changes-link) {
-        display: inline-flex;
-        align-items: center;
-        min-height: var(--wt-tap-min);
-      }
-      /* Clashes stop the menu being published, so the danger colour says so. */
-      wt-data-table::part(clashes-link) {
-        display: inline-flex;
-        align-items: center;
-        min-height: var(--wt-tap-min);
-        color: var(--wt-color-danger);
-      }
-      wt-data-table::part(clashes-link):focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
       }
     `,
   ];
@@ -536,9 +483,6 @@ export class MenusScreen extends LitElement {
   /** The menus whose publish is out. Replaced, never mutated, so a change re-renders. */
   @state() private publishing: ReadonlySet<string> = new Set();
   @state() private copyingMenu: MenuSummary | null = null;
-  /** From the probe's container query: "narrow" at 30rem or less, where each status sits under its
-   * menu's name; "wide" otherwise, where it has a column. */
-  @state() private layout: ListLayout = "wide";
   @state() private publishResult: PublishResult | null = null;
   @state() private patching: { id: string; name: string } | null = null;
   @state() private scheduleAvailable = false;
@@ -657,12 +601,8 @@ export class MenusScreen extends LitElement {
 
   /** Built once: `dashboard-app.ts` renders each screen under `keyed(currentLocale(), …)`, so a
    * language change builds a new screen. */
-  readonly #columns: Record<ListLayout, DataTableColumn<MenuRow>[]> = {
-    narrow: this.#buildColumns("narrow"),
-    wide: this.#buildColumns("wide"),
-  };
-  readonly #usageColumns = this.#buildColumns("wide", true);
-  readonly #listLayout = new MenuListLayout(this, (layout) => (this.layout = layout));
+  readonly #columns = this.#buildColumns();
+  readonly #usageColumns = this.#buildColumns(true);
   #rows: MenuRow[] = [];
   #sectionNames = new Map<string, string>();
   #onMenu: string[] = [];
@@ -731,8 +671,6 @@ export class MenusScreen extends LitElement {
     this.#followUsage();
   }
 
-  /** A narrow list has no status column to sort by, so a status sort gives way, visibly, to the
-   * name order. */
   protected override updated(): void {
     this.toggleAttribute(
       "menu-edit-open",
@@ -751,10 +689,6 @@ export class MenusScreen extends LitElement {
     await table.updateComplete;
     if (!table.isConnected) return;
     this.statusFiltered = table.filterValues("status").length > 0;
-    if (this.layout === "narrow" && table.sortKey === "status") {
-      table.sortKey = "name";
-      table.sortDirection = "ascending";
-    }
   }
 
   constructor() {
@@ -780,10 +714,6 @@ export class MenusScreen extends LitElement {
       this.removingSelected
     )
       this.#productEditor.close();
-    // The size report comes a frame after the list is drawn, and a table redrawn in another layout
-    // replaces the link a person may already have focused.
-    if (this.menuId === null && (changed.has("menuId") || changed.has("loading")))
-      this.layout = this.#listLayout.measure();
     if (
       changed.has("menus") ||
       changed.has("menuCloud") ||
@@ -1796,57 +1726,15 @@ export class MenusScreen extends LitElement {
 
   // ── Rendering ────────────────────────────────────────────────────────────────────────────────
 
-  /** What is live and when it was published; a changed menu adds a marked link to its changes,
-   * and a menu with clashing prices a link to them. */
-  #statusCell(menu: MenuRow) {
-    const test = `status-${menu.id}`;
-    if (typeof menu.status === "string")
-      return html`<span part="status muted" data-test=${test}
-        >${t(menu.status === "loading" ? "menus.status_loading" : "menus.status_error")}</span
-      >`;
-    const { label, live } = statusWords(
-      menu.status.state === "changed" ? { ...menu.status, state: "current" } : menu.status,
-      this.now,
-    );
-    // The dot and the time keep together, so a wrapped line never ends on the dot.
-    return html`<span part="status" data-test=${test}
-        >${label}${live === null ? nothing : html` <span part="muted time">·&nbsp;${live.time}</span>`}</span
-      >${menu.status.state === "changed" ? html` ${this.#changesLink(menu)}` : nothing}${
-        menu.status.clashes ? html` ${this.#clashesLink(menu, menu.status.clashes)}` : nothing
-      }`;
-  }
-
-  #clashesLink(menu: MenuRow, clashes: number) {
-    const label =
-      clashes === 1
-        ? t("menus.price_clash")
-        : fill("menus.price_clashes", { count: String(clashes) });
-    return html`<span part="clashes"
-      ><dashboard-status-dot tone="danger"></dashboard-status-dot
-      ><a
-        part="clashes-link"
-        data-test=${`clashes-${menu.id}`}
-        href=${menuClashesAddress(menu.id)}
-        aria-label=${`${label}: ${menu.name}`}
-        @click=${(event: MouseEvent) => this.#openTab(event, menu.id, "structure", "clashes")}
-        >${label}</a
-      ></span
-    >`;
-  }
-
-  #changesLink(menu: MenuRow) {
-    const label = t("menus.changes_link");
-    return html`<span part="changes"
-      ><dashboard-status-dot tone="warning"></dashboard-status-dot
-      ><a
-        part="changes-link table-text-link"
-        data-test=${`changes-${menu.id}`}
-        href=${tabAddress(menu.id, "preview")}
-        aria-label=${`${label}: ${menu.name}`}
-        @click=${(event: MouseEvent) => this.#openTab(event, menu.id, "preview")}
-        >${label}</a
-      ></span
-    >`;
+  get #listContext(): MenuListContext {
+    return {
+      now: this.now,
+      periodUses: this.periodUses,
+      showsPeriods: this.menuPeriodUsage !== undefined,
+      previewAddress: (menuId) => tabAddress(menuId, "preview"),
+      openPreview: (event, menuId) => this.#openTab(event, menuId, "preview"),
+      openClashes: (event, menuId) => this.#openTab(event, menuId, "structure", "clashes"),
+    };
   }
 
   #openTab(
@@ -1885,69 +1773,28 @@ export class MenusScreen extends LitElement {
     });
   }
 
-  #periodCell(menu: MenuRow, role: PeriodUse, stacked = false) {
-    if (!this.menuPeriodUsage) return nothing;
-    const uses = this.periodUses?.get(menu.id);
-    const periods = uses?.[role];
-    if (periods?.length) {
-      return html`
-        ${stacked ? html`<span part="period-label">${t(PERIOD_LABELS[role])}</span>` : nothing}
-        <ul part="periods" role="list">
-          ${periods.map(
-            ({ label, href }) =>
-              html`<li>
-                ${href ? html`<a part="period-link table-text-link" href=${href}>${label}</a>` : label}
-              </li>`,
-          )}
-        </ul>
-      `;
-    }
-    if (role === "staff" || uses !== undefined) return nothing;
-    const label =
-      this.periodUses === undefined
-        ? "menus.period_loading"
-        : this.periodUses === null
-          ? "menus.period_error"
-          : "menus.period_unused";
-    return html`<div part="period-status muted">${t(label)}</div>`;
-  }
-
   #listColumns(): DataTableColumn<MenuRow>[] {
-    const columns =
-      this.menuPeriodUsage && this.layout === "wide"
-        ? this.#usageColumns
-        : this.#columns[this.layout];
-    return this.layout === "wide" && this.menuCloud?.status === "ready"
+    const columns = this.menuPeriodUsage ? this.#usageColumns : this.#columns;
+    return this.menuCloud?.status === "ready"
       ? columns
       : columns.filter(({ key }) => key !== "online");
   }
 
-  /** On a narrow list the status moves under the name and its column goes, as the variants table
-   * does with its prices. */
-  #buildColumns(layout: ListLayout, withUsage = false): DataTableColumn<MenuRow>[] {
-    const narrow = layout === "narrow";
-    const name = (menu: MenuRow) => html`<span part="name">${menu.name}</span>`;
+  #buildColumns(withUsage = false): DataTableColumn<MenuRow>[] {
     return [
       {
         key: "name",
         label: t("menus.name"),
         sortValue: (menu) => menu.name,
         searchValue: (menu) => menu.name,
-        cell: narrow
-          ? (menu) =>
-              html`${name(menu)}
-                <div part="stacked">
-                  ${this.#statusCell(menu)} ${this.#periodCell(menu, "starts", true)}
-                  ${this.#periodCell(menu, "staff", true)} ${customerMenuLink(menu.onlineUrl, true)}
-                </div>`
-          : name,
+        cell: (menu) => html`<span part="name">${menu.name}</span>`,
       },
       {
         key: "status",
         label: t("menus.status"),
         sortValue: (menu) =>
           STATUS_ORDER.indexOf(typeof menu.status === "string" ? menu.status : menu.status.state),
-        cell: (menu) => this.#statusCell(menu),
+        cell: (menu) => menuStatusCell(menu, this.#listContext),
         filter: {
           label: t("menus.status"),
           allLabel: t("menus.filter_all"),
@@ -1967,7 +1814,7 @@ export class MenusScreen extends LitElement {
             key: role,
             label: t(PERIOD_LABELS[role]),
             choosable: "shown" as const,
-            cell: (menu: MenuRow) => this.#periodCell(menu, role),
+            cell: (menu: MenuRow) => menuPeriodCell(menu, role, this.#listContext),
           }))
         : []),
       {
@@ -2156,11 +2003,9 @@ export class MenusScreen extends LitElement {
       <div class="list">
         <wt-data-table
           .noMatchesMessage=${tableNoMatches()}
-          .layoutHiddenColumns=${this.layout === "narrow" ? NARROW_LIST_COLUMNS : undefined}
           searchable
           searchLabel=${t("menus.search")}
           data-test="menus"
-          class=${this.layout}
           wrap-to-fit
           aria-label=${t("menus.title")}
           .loading=${this.loading || readingStatuses}
@@ -2181,10 +2026,10 @@ export class MenusScreen extends LitElement {
           sortKey="name"
           sortDirection="ascending"
           .rows=${this.#rows}
-          .columns=${guard(
-            [this.layout, this.menuPeriodUsage, this.menuCloud?.status === "ready"],
-            () => this.#listColumns(),
+          .columns=${guard([this.menuPeriodUsage, this.menuCloud?.status === "ready"], () =>
+            this.#listColumns(),
           )}
+          .phoneRow=${(menu: MenuRow) => menuPhoneRow(menu, this.#listContext)}
           .rowKey=${(menu: MenuRow) => menu.id}
           .rowHref=${(menu: MenuRow) => tabAddress(menu.id, "structure")}
           .rowLinkDraggable=${false}
@@ -3479,15 +3324,7 @@ export class MenusScreen extends LitElement {
   }
 
   override render() {
-    // Drawn in both views and as wide as the list, so the list's layout is known before its table
-    // is first drawn, coming back from a menu included.
-    return html`<div
-        class=${this.menuPeriodUsage ? "sizer with-usage" : "sizer"}
-        aria-hidden="true"
-      >
-        <span class="narrow-probe" ${ref(this.#listLayout.observe)}></span>
-      </div>
-      ${this.menuId === null ? this.#renderList() : this.#renderEditor(this.menuId)}`;
+    return this.menuId === null ? this.#renderList() : this.#renderEditor(this.menuId);
   }
 }
 

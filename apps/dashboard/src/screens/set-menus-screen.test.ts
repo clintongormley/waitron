@@ -1,4 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
+import { formatMoney } from "@waitron/shared";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
@@ -6,7 +7,7 @@ import { fill, setLocale, t } from "../i18n/t.js";
 import { details, hake } from "../widgets/set-menu-dishes.test-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
 useLocale("en-GB");
@@ -294,3 +295,68 @@ it.each([
     expect(route).toHaveBeenCalledOnce();
   },
 );
+
+it.each(["en-GB", "es-ES"])(
+  "draws each set menu on a phone as its name, its price and where it is offered (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const frame = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(frame.width, frame.height));
+    await page.viewport(390, 844);
+    history.replaceState(null, "", "/set-menus");
+    const { el } = await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
+      api: {
+        liveData: new LiveData(),
+        listMenus: async () => [
+          {
+            ...daily,
+            heldBy: [
+              { id: "lunch", name: "Lunch menus" },
+              { id: "christmas", name: "Christmas" },
+            ],
+          },
+          { ...budget, setPrice: null },
+        ],
+        getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+      } as unknown as DashboardApi,
+    });
+    const table = () => el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table()?.hasAttribute("phone-rows")).toBe(true);
+    const piece = (id: string, name: string) =>
+      table()
+        .shadowRoot!.querySelector(`tr[data-row-key="${id}"] [part="phone-row-${name}"]`)
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim() ?? null;
+    await expect.poll(() => piece("daily", "title")).toBe("Daily menu");
+    expect(piece("daily", "end")).toBe(formatMoney("14.00", locale).replace(/\s+/g, " "));
+    expect(piece("daily", "detail")).toBe(`${t("set_menus.offered_on")}: Lunch menus, Christmas`);
+    expect(piece("weekend", "title")).toBe("Weekend menu");
+    expect(piece("weekend", "end")).toBe("");
+    expect(piece("weekend", "detail")).toBe(t("set_menus.no_holder"));
+    const scroll = table().shadowRoot!.querySelector(".scroll")!;
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+    expectRowMenusOnScreen(table(), 2, "wt-row-actions", false);
+  },
+);
+
+it("follows a wrapped offering link on a phone, without opening the set menu", async () => {
+  const frame = { width: window.innerWidth, height: window.innerHeight };
+  onTestFinished(() => page.viewport(frame.width, frame.height));
+  await page.viewport(390, 844);
+  const name = "Lunch menus for the terrace and the main dining room from Monday to Friday";
+  const { table } = await mount([{ ...daily, heldBy: [{ id: "lunch", name }] }]);
+  await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+  const detail = table.shadowRoot!.querySelector('[part="phone-row-detail"]')!;
+  const anchor = detail.querySelector("a")!;
+  const lines = [...anchor.getClientRects()];
+  const box = detail.getBoundingClientRect();
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines[0]!.left, "beside its label").toBeGreaterThan(box.left + 60);
+  expect(lines[1]!.left, "wrapped in place").toBeLessThan(lines[0]!.left);
+  for (const line of lines) expect(line.right).toBeLessThanOrEqual(box.right);
+  const route = vi.spyOn(history, "pushState");
+  onTestFinished(() => route.mockRestore());
+  await page.getByRole("link", { name, exact: true }).click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/menus/menu/lunch/view/structure"));
+  expect(route).toHaveBeenCalledOnce();
+});

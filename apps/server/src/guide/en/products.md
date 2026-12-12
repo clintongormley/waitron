@@ -383,7 +383,7 @@ Use **Search menus** on the Menus list to find a menu by name.
 
 Check **Main menu** to see which periods open on a menu and **Staff menus** to see where staff can select it. Choose a period name to open its settings if you can edit periods.
 
-**Unpublished changes** under a menu's status means the tills do not have your latest edits yet:
+**Unpublished changes** on a menu's row means the tills do not have your latest edits yet:
 choose it to review them and publish. **Price clashes** there must be fixed before the menu can be
 published: choose the link to open **Structure** filtered to those clashes.
 
@@ -537,7 +537,7 @@ allergens or diets, check the icons beside its name and the dietary declarations
 Choose **Menu** to pick up where you left off.
 To review or publish your changes, switch to **Preview**.
 
-When the **Online** column in **Menus** shows a public address, open it there. In **Customer menu**,
+When **Online** in **Menus** shows a public address, open it there. In **Customer menu**,
 use **Copy link** to share the full address. Choose **Download** to save the QR code as an image,
 or **Print** to put the code on a sign. To show the menu on your website, open **Embed code**, choose
 **Copy code** and paste it where you want the menu to appear. If **Online** shows a **Cloud services**

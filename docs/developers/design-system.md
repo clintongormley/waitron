@@ -428,6 +428,10 @@ The exceptions:
   name above it stays pressable and the row grows no taller. In the default font that is about 27px,
   above the 24px minimum of criterion 2.5.8. Its focus outline stays close round the words. Pinned by
   "the %s count" in `apps/dashboard/src/screens/modifiers-screen.test.ts`.
+- On a phone, the links under a menu's details in the Menus list ("Unpublished changes", "2 price
+  clashes") are as tall as their words plus `--wt-space-2` above and below, about 31px in the
+  default font, so two that wrap stay together. Criterion 2.5.8's minimum is 24px. Pinned by "draws
+  each problem link as tall as its words" in `apps/dashboard/src/screens/menus-screen.test.ts`.
 - A link inside a sentence or a line of details, such as an invoice number in Order details, is as
   tall as its text and can be shorter than `--wt-tap-min`, under criterion 2.5.8's exception for a
   target in a sentence. It uses `--wt-color-primary-text` and the focus outline from `baseStyles`.

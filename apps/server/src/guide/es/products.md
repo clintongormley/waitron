@@ -412,7 +412,7 @@ Usa **Buscar cartas** en la lista de Cartas para encontrar una carta por su nomb
 
 Consulta **Carta principal** para ver qué periodos empiezan con esa carta y **Cartas del personal** para ver en cuáles puede seleccionarla el personal. Pulsa el nombre de un periodo para abrir sus ajustes si tienes permiso para editarlo.
 
-**Cambios sin publicar** bajo el estado de una carta significa que las cajas aún no tienen tus
+**Cambios sin publicar** en la fila de una carta significa que las cajas aún no tienen tus
 últimos cambios: elígelo para revisarlos y publicar. Los **conflictos de precio** que aparecen ahí
 deben resolverse antes de publicar la carta. Pulsa el enlace para verlos en **Estructura**.
 
@@ -583,7 +583,7 @@ Abre un menú para ver los órdenes de plato, las opciones y los suplementos. Co
 alérgenos o dietas, consulta los iconos de alérgenos junto a su nombre y las declaraciones dietéticas debajo.
 Elige **Carta** para seguir donde estabas. Para revisar o publicar tus cambios, abre **Vista previa**.
 
-Si la columna **En línea** de **Cartas** muestra una dirección pública, ábrela desde ahí. En **Carta para clientes**,
+Si **En línea** en **Cartas** muestra una dirección pública, ábrela desde ahí. En **Carta para clientes**,
 pulsa **Copiar enlace** para compartir la dirección completa. Pulsa **Descargar** para guardar el
 código QR como imagen o **Imprimir** para ponerlo en un cartel. Para mostrar la carta en tu sitio web,
 abre **Código para insertar**, pulsa **Copiar código** y pégalo donde quieras que aparezca la carta.

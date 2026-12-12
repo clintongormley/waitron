@@ -73,6 +73,10 @@ Each page keeps one column beside the row menu. On Set menus, the price, then "O
 small muted label Main menu uses, with the links under it, stack under the name; with none, "Not on
 any menu" alone.
 
+12 December 2026: a phone no longer stacks these under the name, as this section and
+`menus-list-tabs-phone.png` show; each menu and each set menu is one
+[phone row](../plans/2026-12-12-n-a1920-menus-and-extras-phone.md).
+
 ### The demo
 
 The demo's ordinary menu called "Set menus" (`setMenuHolderName`,
