@@ -1,3 +1,4 @@
+import { formatRelativeDay } from "@waitron/shared";
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -38,11 +39,11 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-async function mount(source = findBillApi()) {
+async function mount(source = findBillApi(), language = "en-GB") {
   const load = modules["./till-find-bill-screen.ts"];
   expect(load, "Find a bill screen").toBeTypeOf("function");
   await load!();
-  setLocale("en-GB");
+  setLocale(language);
   const mounted = await mountWidget<Screen>("till-find-bill-screen", {
     api: source.api,
     active: true,
@@ -133,6 +134,30 @@ const answering = (rows: TransactionRow[], total = rows.length) =>
           : { ...listPage(rows, total), dates: resolvedDates },
     ),
   );
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "shows Find a bill and its date choices in %s",
+  async (language) => {
+    const { el } = await mount(answering([transactionRow()]), language);
+    await ready(el);
+    const today = formatRelativeDay(0, language);
+    const todayInSentence = today.toLocaleLowerCase(language);
+    expect(topBar(el).heading).toBe(t("find_bill.title", language));
+    expect(topBar(el).heading).not.toBe(t("find_bill.title", "en-GB"));
+    if (language === "ca-ES-valencia") {
+      expect(topBar(el).heading).not.toBe(t("find_bill.title", "ca-ES"));
+    }
+    expect(topBar(el).subtitle).toBe(t("find_page.paid_today", language));
+    expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
+    const dates = await openSheet(el, "days");
+    const todayRow = dates.querySelector('[data-choice="today"]')!;
+    expect(rowLabel(todayRow)).toBe(today);
+    await userEvent.click(todayRow);
+    await pick(el, "kind", "corrective");
+    expect(topBar(el).subtitle).toBe(t("find_page.issued_today", language));
+    expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
+  },
+);
 
 it("formats both lists in the venue time zone even when the browser uses another day", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -483,9 +508,11 @@ it("a row opens on a click only while the screen is active and not busy", async 
   expect(row(el)?.disabled ?? true).toBe(true);
   expect(opened).not.toHaveBeenCalled();
 });
-it("custom dates mark each field and never query until a valid range is chosen", async () => {
+it("custom dates show one field error and never query until a valid range is chosen", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
+  const announcement = el.shadowRoot!.querySelector('[role="status"].visually-hidden');
+  expect(announcement?.textContent).toBe("");
   await choose(el, "custom");
   await el.updateComplete;
   const change = (name: string, value: string) =>
@@ -494,21 +521,30 @@ it("custom dates mark each field and never query until a valid range is chosen",
       .dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
       );
-  const from = dateFilter(el).shadowRoot!.querySelector('wt-input[name="from"]')!;
-  const to = dateFilter(el).shadowRoot!.querySelector('wt-input[name="to"]')!;
-  await (from as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-  expect(from.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-  expect(to.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+  const from = dateFilter(el).shadowRoot!.querySelector('wt-input[name="from"]')!.shadowRoot!;
+  const to = dateFilter(el).shadowRoot!.querySelector('wt-input[name="to"]')!.shadowRoot!;
+  const refusal = page.getByText("The date range is invalid.", { exact: true });
+  const visibleRefusals = () =>
+    refusal.all().filter((match) => match.element().getBoundingClientRect().width > 1);
+  await vi.waitFor(() => expect(visibleRefusals()).toHaveLength(1));
+  expect(announcement?.textContent).toBe("The date range is invalid.");
+  expect(words(from.querySelector('[part="error"]'))).toBe("The date range is invalid.");
+  expect(from.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+  expect(to.querySelector('[part="error"]')).toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("From / To");
   change("from", "2026-10-25");
   change("to", "2026-10-01");
   await el.updateComplete;
   expect(requests(fetcher)).toHaveLength(1);
-  expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-    "Choose valid dates, with From on or before To.",
-  );
+  await vi.waitFor(() => expect(to.querySelector('[part="error"]')).not.toBeNull());
+  expect(visibleRefusals()).toHaveLength(1);
+  expect(from.querySelector('[part="error"]')).toBeNull();
+  expect(words(to.querySelector('[part="error"]'))).toBe("The date range is invalid.");
+  expect(to.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   change("to", "2026-10-26");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await expect.element(refusal).not.toBeInTheDocument();
+  expect(announcement?.textContent).toBe("");
   expect(Object.fromEntries(requests(fetcher)[1]!.searchParams)).toMatchObject({
     preset: "custom",
     from: "2026-10-25",
@@ -671,6 +707,8 @@ it("removing the screen aborts options and a late options response cannot start 
 it.each([
   ["en-GB", "Number, table, name, card digits or amount"],
   ["es-ES", "Número, mesa, nombre, tarjeta o importe"],
+  ["ca-ES", t("find_page.transaction_search", "ca-ES")],
+  ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {
@@ -683,6 +721,8 @@ it.each([
     await (field as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     const input = field.shadowRoot!.querySelector("input")!;
     expect(input.placeholder).toBe(hint);
+    if (language.startsWith("ca-"))
+      expect(input.placeholder).not.toBe(t("find_page.transaction_search", "en-GB"));
     const style = getComputedStyle(input);
     const placeholder = getComputedStyle(input, "::placeholder");
     expect(placeholder.fontFamily).toBe(PHONE_FONT);

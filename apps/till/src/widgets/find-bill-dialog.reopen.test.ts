@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
 import type { TillFindBillDialog } from "./find-bill-dialog.js";
@@ -70,6 +70,26 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("Find a bill's Reopen bill", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "draws the reopen action and closed-bill refusal in %s",
+    async (locale) => {
+      const previous = currentLocale();
+      try {
+        setLocale(locale);
+        const el = await mount({ reopen: { tables: floor, zones: [], refusal: "bill.paid" } });
+        const action = tile(el)?.label;
+        const refusal = el.shadowRoot!.querySelector("wt-form-actions")?.error;
+        expect(action).toBe(t("split.action", locale));
+        expect(action).not.toBe(t("split.action", "en-GB"));
+        if (locale === "ca-ES-valencia") expect(action).not.toBe(t("split.action", "ca-ES"));
+        expect(refusal).toBe(codeMessage("bill.paid", locale));
+        expect(refusal).not.toBe(codeMessage("bill.paid", "en-GB"));
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
+
   it("is offered for a left-unpaid table bill whose party closed, with the folded map and no hint", async () => {
     const el = await mount();
     expect(tile(el)!.label).toBe("Reopen bill");

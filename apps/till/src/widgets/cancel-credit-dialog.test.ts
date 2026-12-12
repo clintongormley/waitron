@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./cancel-credit-dialog.js";
 import type { TillCancelCreditDialog } from "./cancel-credit-dialog.js";
 
-afterEach(cleanupWidgets);
+const locale = currentLocale();
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+});
 beforeEach(() => setLocale("en"));
 
 async function mount(over: Partial<TillCancelCreditDialog> = {}) {
@@ -253,6 +257,22 @@ describe("till-cancel-credit-dialog: dismissing", () => {
 });
 
 describe("till-cancel-credit-dialog: done", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "localizes the keep and finish buttons when reopening a bill in %s",
+    async (language) => {
+      setLocale(language);
+      const el = await mount({ mode: "split" });
+      const keep = text(root(el).querySelector("[data-cancel-credit-close]"));
+      expect(keep).toBe(t("cancel_credit.keep", language));
+      expect(keep).not.toBe(t("cancel_credit.keep", "en-GB"));
+      el.done = { filed: "cancellation", corrective: null };
+      await el.updateComplete;
+      const finish = text(root(el).querySelector("[data-cancel-credit-finished]"));
+      expect(finish).toBe(t("cancel_credit.done_action", language));
+      expect(finish).not.toBe(t("cancel_credit.done_action", "en-GB"));
+    },
+  );
+
   it("names the corrective receipt issued, offers only Done, and asks for no reason", async () => {
     const el = await mount({ done: { filed: "corrective", corrective: "R/3" } });
     const closed = capture(el, "cancel-credit-close");

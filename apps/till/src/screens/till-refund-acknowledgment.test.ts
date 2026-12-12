@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 
 const modules = import.meta.glob("./till-refund-acknowledgment.ts");
@@ -131,9 +131,15 @@ it("hides reprint when this device cannot print", async () => {
   expect(el.shadowRoot!.querySelector("[data-refund-reprint]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-refund-original]")).not.toBeNull();
 });
-it.each(["pending", "failed"] as const)(
-  "never presents %s as a completed acknowledgment",
-  async (state) => {
+it.each([
+  ["pending", "en-GB", "awaiting confirmation"],
+  ["failed", "en-GB", "failed"],
+  ["pending", "ca-ES", t("tender_refund.pending", "ca-ES")],
+  ["failed", "ca-ES-valencia", t("tender_refund.failed", "ca-ES-valencia")],
+] as const)(
+  "never presents a %s refund as a completed acknowledgment in %s",
+  async (state, language, expected) => {
+    setLocale(language);
     const { el } = await mount("light", {
       acknowledgment: {
         ...acknowledgment,
@@ -141,9 +147,10 @@ it.each(["pending", "failed"] as const)(
       },
     });
     expect(el.shadowRoot!.querySelector("article, [data-refund-reprint]")).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain(
-      state === "pending" ? "awaiting confirmation" : "failed",
-    );
+    const status = el.shadowRoot!.querySelector('[role="status"]')!.textContent!.trim();
+    expect(status).toContain(expected);
+    if (language !== "en-GB") expect(status).not.toBe(t(`tender_refund.${state}`, "en-GB"));
+    if (language === "ca-ES-valencia") expect(status).not.toBe(t("tender_refund.failed", "ca-ES"));
   },
 );
 it("shows the full UTC date even when the venue has reached the next day", async () => {
