@@ -1737,9 +1737,8 @@ and reader details while you establish the result.
 If the payment is shown as not taken, you can take it again. If it stays pending, or the card was
 charged but the payment was not recorded, open **Check card payments** under **Sales and tax** in
 the dashboard and follow
-[Check a card before cancelling](table-service.md#cancel-pending-card). Do not charge a card you
-know has already been charged. If the check fails, follow
-[A card-payment check failed](table-service.md#card-check-failed).
+[A card-payment check failed](table-service.md#card-check-failed). Do not charge a card you know has
+already been charged.
 
 ## Take off a booking's payment {#booking-payment}
 

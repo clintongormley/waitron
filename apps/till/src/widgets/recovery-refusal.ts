@@ -61,8 +61,8 @@ export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
       >`;
 }
 
-/** The link on a payment window. Beside Check again (`checksAgain`), which asks about the card
- * payment from this device, the dashboard's Check card payments is not offered (owner, 2026-12-11);
+/** The link on a payment window. Beside Check again (`checksAgain`), which sends the same payment
+ * again from this device, the dashboard's Check card payments is not offered (owner, 2026-12-11);
  * any other recovery page still is. */
 export function payRecoveryLink(refusal: RecoveryRefusal | null, checksAgain: boolean) {
   return checksAgain && recoveryPath(refusal) === CARD_CHECKS ? nothing : recoveryLink(refusal);

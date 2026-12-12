@@ -157,13 +157,13 @@ async function mountApp(overrides: Record<string, unknown> = {}, theme?: "light"
 const sent = (): BillPaymentRequest[] =>
   vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
 
-/** Pay for items' preview of `applied` in cash, with `change`. */
 /** The confirmation offers Check again, and no link to the dashboard's Check card payments. */
 function expectCheckAgainWithoutLink(el: TillApp): void {
   expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   expect(inDialog(el, "[data-recovery]")).toBeNull();
 }
 
+/** Pay for items' preview of `applied` in cash, with `change`. */
 const itemsPreview = (applied: string, change: string) => ({
   total: applied,
   applied,
