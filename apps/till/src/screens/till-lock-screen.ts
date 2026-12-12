@@ -375,6 +375,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) clockingAvailable = true;
   @property({ attribute: false }) clockNotice?: StaffNotice;
   @property({ attribute: false }) notices: readonly StaffNotice[] = [];
+  @property({ attribute: false }) pinHandover?: "saved" | "cancelled";
 
   /** `undefined` while the fetch is in flight. */
   @state() private staff?: StaffMember[];
@@ -509,7 +510,7 @@ export class TillLockScreen extends LitElement {
 
   /** The read is wrapped because localStorage can throw in a private window. */
   #preselectRemembered(): void {
-    if (this.deviceId === undefined || this.staff === undefined) return;
+    if (this.deviceId === undefined || this.staff === undefined || this.pinHandover) return;
     let remembered: string | null = null;
     try {
       remembered = localStorage.getItem(lastOperatorKey(this.deviceId));
@@ -522,6 +523,7 @@ export class TillLockScreen extends LitElement {
   }
 
   #select(person: StaffMember): void {
+    this.pinHandover = undefined;
     this.pinChanged = false;
     this.selected = person;
     this.pin = "";
@@ -542,6 +544,7 @@ export class TillLockScreen extends LitElement {
     this.#cancelVisitRead?.();
     this.finding = true;
     this.pinChanged = false;
+    this.pinHandover = undefined;
     this.visitStaff = undefined;
     this.visitStaffRead = "quiet";
     const { result, cancel } = startFirstRead(
@@ -905,7 +908,13 @@ export class TillLockScreen extends LitElement {
   #renderList(notice: TemplateResult | typeof nothing) {
     return html`
       ${this.#renderHeading("login.pick_operator")} ${notice}
-      ${this.pinChanged || this.changedOwnPinFor ? html`<p class="status pin-changed" role="status">${t("visit.pin_changed")}</p>` : nothing}
+      ${
+        this.pinHandover === "saved" || this.pinChanged || this.changedOwnPinFor
+          ? html`<p class="status pin-changed" role="status">
+              ${t(this.pinChanged || this.changedOwnPinFor ? "visit.pin_changed" : "manager_pin.saved")}
+            </p>`
+          : nothing
+      }
       ${this.#renderRoster()}
       ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
     `;

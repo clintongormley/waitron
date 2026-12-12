@@ -188,7 +188,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
     shell.transferCount,
     shell.clockAvailable && shell.clockState?.state === "on_break",
     floorMoreLayers({
-      managerPin: shell.managerPin && managerPinLayer(shell.managerPin, shell.operatorName),
+      managerPin: shell.managerPin && managerPinLayer(shell.managerPin, shell.chooseManagerPin),
       account: shell.operatorName
         ? {
             key: "you",

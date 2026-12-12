@@ -2047,6 +2047,7 @@ export class TillApp extends LitElement {
   @state() private pinClockNotice?: StaffNotice;
   @state() private ownPinChangedFor?: string;
   @state() private pinNotices: StaffNotice[] = [];
+  @state() private pinHandover?: "saved" | "cancelled";
 
   @state() private tableSelectedMenuId = "";
   /** Bumped when the waiter goes back to the floor, starts opening a table, selects a tab that hides
@@ -11806,7 +11807,7 @@ export class TillApp extends LitElement {
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   /** Keeps the basket: it belongs to the till. */
-  async #onLogout(endServerSession = true, pinChanged = false): Promise<void> {
+  async #onLogout(endServerSession = true, pinChanged = false, pinHandover?: "saved" | "cancelled"): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const owedReceipt = this.#askForOwedReceipt();
     // Lock locally before the server request, which can fail or hang.
@@ -11841,6 +11842,7 @@ export class TillApp extends LitElement {
     this.stations = [];
     this.#stationsLoaded = false;
     this.#counterListRefresh.abandonListRefreshes();
+    this.pinHandover = pinHandover;
     this.#setScreen("lock");
     this.#equipmentFlow.startPinScreenPoll();
     this.#configureSessionActivity();
@@ -12792,6 +12794,7 @@ export class TillApp extends LitElement {
         .clockNotice=${this.pinClockNotice}
         .changedOwnPinFor=${this.ownPinChangedFor}
         .notices=${this.pinNotices}
+        .pinHandover=${this.pinHandover}
         @check-again=${() => void this.router?.checkNow()}
         @box-answers-again=${this.#onSalesWait}
       ></till-lock-screen>`;
@@ -13371,7 +13374,20 @@ export class TillApp extends LitElement {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout(false, true) }}
-                          .managerPin=${!signingIn && this.permissions.includes("person.manage") && this.permissions.includes("person.admin") ? { api: this.api, session: this.#operatorSession } : undefined}
+                          .managerPin=${
+                            !signingIn &&
+                            this.permissions.includes("person.manage") &&
+                            this.permissions.includes("person.admin")
+                              ? {
+                                  api: this.api,
+                                  session: this.#operatorSession,
+                                  prepare: (open: () => void) =>
+                                    this.#requestLeave(open, "signout"),
+                                  finish: (saved: boolean) =>
+                                    void this.#onLogout(true, false, saved ? "saved" : "cancelled"),
+                                }
+                              : undefined
+                          }
                           .legalName=${this.issuer?.venueName ?? ""}
                           .clockAvailable=${this.#ownTime.clockAvailable}
                           .clockState=${this.#ownTime.clockState}

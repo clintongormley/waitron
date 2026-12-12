@@ -30,7 +30,10 @@ it("hands over the PIN pad and saves only after the two entries match", async ()
   el.managerPin = { api: { listManagerPinStaff, putManagerPin }, session: 1 };
   await el.updateComplete;
   await page.getByRole("button", { name: "Set someone's PIN" }).click();
-  await page.getByRole("button", { name: /Lucy Lane.*Has a PIN/ }).click();
+  const colleague = page.getByRole("button", { name: /Lucy Lane.*Has a PIN/ });
+  await expect.element(colleague).toBeVisible();
+  expect.soft(getComputedStyle(colleague.element()).fontSize).toBe("16px");
+  await colleague.click();
   await expect.element(page.getByRole("heading", { name: "Lucy, choose your PIN" })).toBeVisible();
   await expect.element(page.getByText("Set up by Alex Reed")).toBeVisible();
   const firstKey = page.getByRole("button", { name: "1", exact: true }).element();
@@ -39,7 +42,13 @@ it("hands over the PIN pad and saves only after the two entries match", async ()
   expect.soft(style.justifyContent).toBe("center");
   expect
     .soft(parseFloat(style.borderRadius))
-    .toBeGreaterThan(firstKey.getBoundingClientRect().height / 2);
+    .toBeLessThan(firstKey.getBoundingClientRect().height / 2);
+  expect.soft(parseFloat(style.borderTopWidth)).toBeGreaterThan(0);
+  const firstKeyTop = firstKey.getBoundingClientRect().top;
+  const thirdKey = page.getByRole("button", { name: "3", exact: true }).element();
+  const padWidth = thirdKey.getBoundingClientRect().right - firstKey.getBoundingClientRect().left;
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  expect.soft(next.element().getBoundingClientRect().width).toBeCloseTo(padWidth, 0);
   await page.getByRole("button", { name: "2", exact: true }).click();
   await expect.element(page.getByText("●", { exact: true })).toBeVisible();
   await userEvent.keyboard("468");
@@ -48,6 +57,7 @@ it("hands over the PIN pad and saves only after the two entries match", async ()
   await userEvent.keyboard("2460");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.element(page.getByText("The PINs do not match.")).toBeVisible();
+  expect.soft(firstKey.getBoundingClientRect().top).toBeCloseTo(firstKeyTop, 0);
   expect(putManagerPin).not.toHaveBeenCalled();
   expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe(
     "Lucy, choose your PIN",
@@ -62,25 +72,47 @@ it("hands over the PIN pad and saves only after the two entries match", async ()
 
 it.each([
   ["person.holds_more", "You can't set this person's PIN."],
-  ["person.not_found", "This person's account is unavailable."],
+  ["authorization.not_permitted", "You can't set this person's PIN."],
+  ["person.not_found", "This account is no longer active."],
 ])("explains a refused PIN save for %s", async (code, message) => {
   await mountWidget<TillManagerPin>("till-manager-pin", {
     manager: "Alex Reed",
+    person: { personId: "staff-1", displayName: "Lucy Lane", firstNames: "Lucy", hasPin: true },
     api: {
-      listManagerPinStaff: async () => [
-        { personId: "staff-1", displayName: "Lucy Lane", firstNames: "Lucy", hasPin: true },
-      ],
       putManagerPin: async () => {
         throw Object.assign(new Error(code), { code });
       },
     },
   });
-  await page.getByRole("button", { name: /Lucy Lane.*Has a PIN/ }).click();
+  await expect.element(page.getByRole("heading", { name: "Lucy, choose your PIN" })).toBeVisible();
   await userEvent.keyboard("2468");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await userEvent.keyboard("2468");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent(message);
+  const refusal = page.getByRole("alert");
+  await expect.element(refusal).toBeVisible();
+  expect(refusal.element().textContent?.trim()).toBe(message);
+});
+
+it("keeps the failed roster's retry outlined and centres the empty result", async () => {
+  const listManagerPinStaff = vi
+    .fn<() => Promise<[]>>()
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue([]);
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    activeScreen: "floor",
+    formFactor: "phone-portrait",
+    managerPin: { session: 1, api: { listManagerPinStaff, putManagerPin: async () => {} } },
+  });
+  await openTillMore(el);
+  await page.getByRole("button", { name: "Set someone's PIN" }).click();
+  const retry = page.getByRole("button", { name: t("server.try_again") });
+  await expect.element(retry).toBeVisible();
+  expect.soft(parseFloat(getComputedStyle(retry.element()).borderTopWidth)).toBeGreaterThan(0);
+  await retry.click();
+  const empty = page.getByText(t("login.no_staff"), { exact: true });
+  await expect.element(empty).toBeVisible();
+  expect(getComputedStyle(empty.element()).textAlign).toBe("center");
 });
 
 describe("the Point of Sale shell", () => {
