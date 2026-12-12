@@ -2715,7 +2715,7 @@ describe("the menus list's Status column and its changes link", () => {
       async (width) => {
         await at([width, 844], "en-GB", async () => {
           const { el, changes, clashes, details } = await problemRow(width);
-          await userEvent.keyboard("{Shift}");
+          await userEvent.keyboard("{Tab}");
           for (const [anchor, other] of [
             [changes, clashes],
             [clashes, changes],
