@@ -177,7 +177,7 @@ describe("attendance questions before work", () => {
     expect(lines(monday!)).toEqual([
       "Clocked in 19:10",
       "Clocked out 19:35 · added automatically",
-      "You answered 19:35",
+      "You confirmed your clock-out at 19:35",
     ]);
     expect(Array.from(monday!.querySelectorAll("time"), (time) => time.dateTime)).toEqual([
       "2026-11-23T18:10:00.000Z",
@@ -200,7 +200,7 @@ describe("attendance questions before work", () => {
     expect(lines(monday!)).toEqual([
       "Fichaste la entrada a las 19:10",
       "Fichaste la salida a las 19:35 · añadida automáticamente",
-      "Respondiste a las 19:35",
+      "Confirmaste la salida a las 19:35",
     ]);
     expect(tuesday!.querySelector("p")!.textContent).toBe("No hay fichajes.");
     expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Corregir mis horas");

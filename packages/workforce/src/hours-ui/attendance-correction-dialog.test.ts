@@ -612,7 +612,7 @@ describe("attendance correction time and reason", () => {
 
   it.each([
     ["Dashboard", true, ""],
-    ["Till", false, "Correct the highlighted fields to continue."],
+    ["Till", false, "Some fields are not valid."],
   ] as const)(
     "%s does not guess tomorrow when an end precedes a start and explains each invalid field at submit",
     async (_, dashboard, message) => {
@@ -838,7 +838,7 @@ describe("attendance correction time and reason", () => {
 
   it.each([
     ["Dashboard", true, ""],
-    ["Till", false, "Correct the highlighted fields to continue."],
+    ["Till", false, "Some fields are not valid."],
   ] as const)(
     "%s marks a refused reason without disabling retry and clears it when the reason changes",
     async (_, dashboard, message) => {

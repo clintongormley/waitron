@@ -113,7 +113,7 @@ const en = {
   ready: "Ready",
   required: "Complete this field.",
   invalid: "Check this field.",
-  correct: "Correct the highlighted fields.",
+  correct: "Some fields are not valid.",
   selected: "Selected",
   noParallel:
     "I confirm no former machine for this setup and no parallel setup. This does not stop another machine remotely.",
@@ -232,7 +232,7 @@ const es: typeof en = {
   ready: "Listo",
   required: "Completa este campo.",
   invalid: "Revisa este campo.",
-  correct: "Corrige los campos marcados.",
+  correct: "Hay campos que no son válidos.",
   selected: "Seleccionado",
   noParallel:
     "Confirmo que no hay máquina anterior para esta alta ni configuración paralela. Esto no detiene otra máquina a distancia.",

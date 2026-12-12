@@ -96,9 +96,7 @@ it("shows field and bottom errors for a missing custodian; unsupported crypto re
   await vi.waitFor(() =>
     expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input")),
   );
-  await expect
-    .element(page.getByText("Correct the highlighted fields.", { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Some fields are not valid.", { exact: true })).toBeVisible();
   await userEvent.fill(page.getByRole("textbox", { name: "Custodian", exact: false }), " ");
   expect(field.error).toBe("Check this field.");
   await expect
@@ -256,7 +254,7 @@ for (const theme of ["light", "dark"] as const)
     await fill(el, "confirmation", "mismatch");
     await click("Save protected key");
     await expect
-      .element(page.getByText("Correct the highlighted fields.", { exact: true }))
+      .element(page.getByText("Some fields are not valid.", { exact: true }))
       .toBeVisible();
     expect(
       (
@@ -446,7 +444,7 @@ it.each(["required", "invalid", "refused", "unsupported"] as const)(
         ? "No se pudo completar la solicitud. Inténtalo de nuevo."
         : kind === "unsupported"
           ? "Criptografía no disponible."
-          : "Corrige los campos marcados.";
+          : "Hay campos que no son válidos.";
     expect(actions().error).toBe(expected);
     if (kind === "required" || kind === "invalid") {
       const field = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
