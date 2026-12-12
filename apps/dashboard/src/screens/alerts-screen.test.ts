@@ -189,44 +189,48 @@ describe("dashboard-alerts-screen", () => {
     expect(location.pathname).toBe("/alerts/view/open");
   });
 
-  it("links and finds a Handled incident using the Open filing case list", async () => {
-    const drift: AlertView = {
-      ...handled,
-      key: "incident:drift",
-      code: "fiscal.reconcile_drift_errores",
-      params: { registroId: "record/handled", numSerieFactura: "T1/42" },
-      area: "fiscal",
-    };
-    const summary: AlertView = {
-      ...filingCase,
-      params: { count: 2, openCaseRecordIds: ["record/open", "record/handled"] },
-    };
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
-      api: stubApi({
-        listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [summary] }),
-        listHandledAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [drift, handled] }),
-      }),
-      canOpen: (screen: string) => screen === "fiscal-filing",
-    });
+  it.each([true, false])(
+    "links and finds a Handled incident using the Open list with Fiscal filing access %s",
+    async (allowed) => {
+      const drift: AlertView = {
+        ...handled,
+        key: "incident:drift",
+        code: "fiscal.reconcile_drift_errores",
+        params: { registroId: "record/handled", numSerieFactura: "T1/42" },
+        area: "fiscal",
+      };
+      const summary: AlertView = {
+        ...filingCase,
+        params: { count: 2, openCaseRecordIds: ["record/open", "record/handled"] },
+      };
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({
+          listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [summary] }),
+          listHandledAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [drift, handled] }),
+        }),
+        canOpen: (screen: string) => allowed && screen === "fiscal-filing",
+      });
 
-    await page.getByRole("tab", { name: "Handled" }).click();
-    await flush(el);
-    const handledRows = rows(el, "handled-alerts-table");
-    expect(handledRows).toHaveLength(2);
-    const handledRow = handledRows[0]!;
-    expect(handledRow.querySelector('[part="alert-message"] a')?.getAttribute("href")).toBe(
-      "/fiscal-filing/case/record%2Fhandled",
-    );
-    expect(handledRow.textContent).toContain("Marta");
+      await page.getByRole("tab", { name: "Handled" }).click();
+      await flush(el);
+      const handledRows = rows(el, "handled-alerts-table");
+      expect(handledRows).toHaveLength(2);
+      const handledRow = handledRows[0]!;
+      expect(handledRow.querySelector('[part="alert-message"] a')?.getAttribute("href")).toBe(
+        allowed ? "/fiscal-filing/case/record%2Fhandled" : undefined,
+      );
+      expect(handledRow.textContent).toContain("Marta");
+      expect(handledRow.textContent?.includes("This record has a filing case.")).toBe(allowed);
 
-    const handledTable = el.shadowRoot!.querySelector('[data-test="handled-alerts-table"]')!;
-    await userEvent.fill(
-      tableSearchInput(handledTable.shadowRoot!),
-      "this record has a filing case",
-    );
-    await expect.poll(() => rows(el, "handled-alerts-table").length).toBe(1);
-    expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("T1/42");
-  });
+      const handledTable = el.shadowRoot!.querySelector('[data-test="handled-alerts-table"]')!;
+      await userEvent.fill(
+        tableSearchInput(handledTable.shadowRoot!),
+        "this record has a filing case",
+      );
+      await expect.poll(() => rows(el, "handled-alerts-table").length).toBe(allowed ? 1 : 0);
+      if (allowed) expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("T1/42");
+    },
+  );
 
   it("never breaks a written time across two lines", async () => {
     const stepped = (n: number): AlertView => ({

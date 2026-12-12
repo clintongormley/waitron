@@ -274,6 +274,18 @@ describe("dashboard-alerts-bell", () => {
     expect(popup(el).matches(":popover-open")).toBe(false);
   });
 
+  it("shows a filing case summary as plain text without Fiscal filing access", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [filingSummaryAlert("record/open")],
+      canOpen: (screen: string) => screen === "orders",
+    });
+    const item = qa(el, "li")[0]!;
+    expect(item.textContent).toContain("This filing case needs a decision.");
+    expect(item.querySelector("a")).toBeNull();
+    expect(item.querySelector("[data-test=alert-go-to]")).toBeNull();
+  });
+
   it("never breaks a written time across two lines", async () => {
     setLocale("en-GB");
     const stepped = (n: number): AlertView => ({
