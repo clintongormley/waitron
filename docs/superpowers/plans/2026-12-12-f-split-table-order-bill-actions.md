@@ -7,7 +7,7 @@ Lane F · SPLIT-TILL-APP-REST · PR 50. You can edit the bill switcher and bill 
 
 ## Move and verify
 
-The watcher cleared this slice on 12 December at 06:28 after Claude’s plan review, with the three adjoining moves below. Keep the existing screen API, markup, event payloads and Floor entry point.
+The watcher cleared this slice on 12 December at 06:28 after Claude’s plan review, including the three adjoining moves below. After the run-it review, the Reprint event moved to the kitchen notice file. Keep the existing screen API, markup, event payloads and Floor entry point.
 
 - **Bill menu and switcher.** Move `#billControls` and `#billActions` into `till-table-order-bill-documents.ts`. Keep `#fromMenu` in the screen to share its staged-choice, focus and pane handling with the table menu. Pass live getters for `#pay` (initialised after bill documents), `#draftStore` and `#shownBill`. Keep discount dispatch and focus return in the screen. Run `till-table-order-screen.{actions-unsaved,table-menu,bill-switcher,bill-discounts,parties,adjustments}.test.ts`. In a disposable checkout, bypass the bill menu’s call to `fromMenu` and check that clicking Merge with the screen busy wrongly opens the action panel. Run the existing Merge focus-return case on the intact candidate.
 - **Notices.** Move `#printProblem` into the existing kitchen notice file and `#finishRefusal` into bill documents. Menu and Pay keep their current notice placement. The `menu-sheet` cases check that the kitchen printing notice appears once and Reprint sends its request. The `parties` and `till-app-meal-end` cases check the Finish refusal and its payment and print actions.
