@@ -321,13 +321,20 @@ export class TillPassBoard extends LitElement {
     const { card } = view;
     const badge = this.#help.on && !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;
-    const courses = view.items.flatMap(({ item }) => (item.course?.name ? [item.course] : []));
-    courses.sort(
-      (a, b) =>
-        (a.displayOrder ?? Number.MAX_SAFE_INTEGER) - (b.displayOrder ?? Number.MAX_SAFE_INTEGER),
+    const courses = new Set(
+      view.items.flatMap(({ item }) => (item.course?.name ? [item.course.name] : [])),
     );
     const asked = view.column === "toFire";
-    const since = view.ageFrom === null ? null : Date.parse(view.ageFrom);
+    const askedTimes = asked
+      ? card.items.flatMap((item) =>
+          item.visible &&
+          item.passControlled &&
+          item.phase === "requested" &&
+          item.requestedAt !== null
+            ? [Date.parse(item.requestedAt)]
+            : [],
+        )
+      : [];
     return kitchenCard({
       key: card.key,
       orders: card.orders.map((order) => {
@@ -336,18 +343,19 @@ export class TillPassBoard extends LitElement {
         return { orderNumber, formerNumbers, dining, counter, places: place ? [place] : [] };
       }),
       groupName: card.group?.numberPartyLabel ? groupName(card.group) : undefined,
-      course: [...new Set(courses.map((course) => course.name))].join(" + "),
+      course: [...courses].join(" + "),
       note:
-        asked && since !== null
+        askedTimes.length > 0
           ? html`<span class="ticket-status"
-              >${fill(t("pass.asked_ago"), { ago: elapsedAgo(since, this.now) })}</span
+              >${fill(t("pass.asked_ago"), { ago: elapsedAgo(Math.min(...askedTimes), this.now) })}</span
             >`
           : nothing,
       allergy: view.allergy,
-      held: asked || view.column === "held",
+      held: view.column === "held",
+      asked,
       ready: view.ageWord === "ready",
       band: view.band,
-      ageFrom: asked ? null : since,
+      ageFrom: asked || view.ageFrom === null ? null : Date.parse(view.ageFrom),
       now: this.now,
       reducedMotion: this.reducedMotion,
       notes: card.orders.map((order) =>

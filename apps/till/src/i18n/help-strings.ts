@@ -47,7 +47,7 @@ export const helpEn = {
   "help.kitchen.merge":
     "Switches between a board for each station and one board for all of them, where each dish names its station. This device remembers the choice.",
   "help.pass.card":
-    "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. Cards waiting to be fired have a dashed border. When a waiter has asked for them, the heading shows how long ago. The whole border turns amber, then red, as the dishes wait at their stations.",
+    "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. Cards waiting to be fired have a dashed border. When a waiter has asked for them, the heading shows how long ago. The whole border turns amber, then red, as the dishes wait.",
   "help.pass.ready":
     "Marks the food on this card ready at every station, including dishes this screen doesn't show. Dishes not yet sent to cook stay as they are.",
 } as const;
@@ -98,7 +98,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.kitchen.merge":
     "Cambia entre un tablero por estación y un solo tablero para todas, donde cada plato indica su estación. Este dispositivo recuerda la elección.",
   "help.pass.card":
-    "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Las tarjetas pendientes de marchar tienen el borde discontinuo. Si el camarero ya las ha pedido, la cabecera muestra hace cuánto. Todo el borde pasa a ámbar y luego a rojo mientras los platos esperan en sus estaciones.",
+    "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Las tarjetas pendientes de marchar tienen el borde discontinuo. Si el camarero ya las ha pedido, la cabecera muestra hace cuánto. Todo el borde pasa a ámbar y luego a rojo mientras esperan los platos.",
   "help.pass.ready":
     "Marca como lista la comida de esta tarjeta en todas las estaciones, también los platos que esta pantalla no muestra. Los platos que aún no se han mandado a preparar se quedan como están.",
 };
@@ -130,7 +130,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.merge":
       "Canvia entre una vista per estació i una de sola per a totes, on cada plat indica l’estació. El dispositiu recorda la tria.",
     "help.pass.card":
-      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Les targetes pendents d’enviar tenen la vora discontínua. Si el personal de sala ja les ha demanades, la capçalera indica quan. Tota la vora passa a ambre i després a vermell mentre els plats esperen a les estacions.",
+      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Les targetes pendents d’enviar tenen la vora discontínua. Si el personal de sala ja les ha demanades, la capçalera indica quan. Tota la vora passa a ambre i després a vermell mentre esperen els plats.",
     "help.pass.ready":
       "Marca els plats d’aquesta targeta com a preparats a totes les estacions, també els que no es mostren en aquesta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.label": "Ajuda",

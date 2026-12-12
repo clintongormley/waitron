@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, resetPage, tokenColour } from "./test-helpers.js";
 import { CARD_COLUMN_TEXT_WIDTHS, OVERVIEW_COLUMN_REMS } from "../state/kitchen-board-fit.js";
 import { type ColumnKey, type ColumnState, PASS_COLUMNS } from "../state/kitchen-columns.js";
 import { overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -542,20 +542,52 @@ describe("A773 pass board widget", () => {
     },
   );
 
-  it("shows each named course once in menu order", async () => {
+  it("shows each named course once in the order its dishes are shown", async () => {
     const starters = { id: "starters", name: "Starters", displayOrder: 1 };
     const mains = { id: "mains", name: "Mains", displayOrder: 2 };
     const card = passCard({
       items: [
-        passItem({ id: "fish", course: mains }),
-        passItem({ id: "soup", course: starters }),
-        passItem({ id: "steak", course: mains }),
         passItem({ id: "sorbet", course: { id: "sweets", name: "Desserts", displayOrder: null } }),
+        passItem({ id: "soup", course: starters }),
+        passItem({ id: "fish", course: mains }),
+        passItem({ id: "steak", course: mains }),
       ],
     });
     const el = await mountBoard({ board: passBoard({ inProgress: [card] }) });
     expect(cardOf(el, card.key).querySelector(".course-name")?.textContent).toBe(
-      "Starters + Mains + Desserts",
+      "Desserts + Starters + Mains",
+    );
+  });
+
+  it("keeps the lateness warning when a dish is cooking on a To fire card", async () => {
+    const card = passCard({
+      ...toFireCard,
+      requestedAt: minutesAgo(12),
+      items: [
+        passItem({
+          id: "requested",
+          phase: "requested",
+          firedAt: null,
+          requestedAt: minutesAgo(1),
+        }),
+        passItem({
+          id: "cooking",
+          phase: "preparing",
+          state: "preparing",
+          queuedAt: minutesAgo(12),
+        }),
+      ],
+    });
+    const el = await mountBoard({ board: passBoard({ toFire: [card] }) });
+    const tile = cardOf(el, card.key);
+    expect(tile.querySelector(".age")).toBeNull();
+    expect(tile.querySelector(".ticket-head")!.textContent).toContain("Asked 1 min ago");
+    expect(getComputedStyle(tile).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(tile).borderTopColor).toBe(
+      tokenColour(el.parentElement!, "--wt-color-danger"),
+    );
+    expect(root(el).querySelector("[data-overdue-count]")!.textContent!.trim()).toBe(
+      `1 ${t("station.overdue_count")}`,
     );
   });
 

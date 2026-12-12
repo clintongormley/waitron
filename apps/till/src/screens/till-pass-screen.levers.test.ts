@@ -509,10 +509,10 @@ describe("A773 pass screen: levers", () => {
 
   it("the pass's help texts read the words posted to the owner on 2026-11-03, in both languages", () => {
     expect(helpEn["help.pass.card"]).toBe(
-      "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. Cards waiting to be fired have a dashed border. When a waiter has asked for them, the heading shows how long ago. The whole border turns amber, then red, as the dishes wait at their stations.",
+      "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. Cards waiting to be fired have a dashed border. When a waiter has asked for them, the heading shows how long ago. The whole border turns amber, then red, as the dishes wait.",
     );
     expect(helpEs["help.pass.card"]).toBe(
-      "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Las tarjetas pendientes de marchar tienen el borde discontinuo. Si el camarero ya las ha pedido, la cabecera muestra hace cuánto. Todo el borde pasa a ámbar y luego a rojo mientras los platos esperan en sus estaciones.",
+      "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Las tarjetas pendientes de marchar tienen el borde discontinuo. Si el camarero ya las ha pedido, la cabecera muestra hace cuánto. Todo el borde pasa a ámbar y luego a rojo mientras esperan los platos.",
     );
     expect(helpEn["help.pass.ready"]).toBe(
       "Marks the food on this card ready at every station, including dishes this screen doesn't show. Dishes not yet sent to cook stay as they are.",

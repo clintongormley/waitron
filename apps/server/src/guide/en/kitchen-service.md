@@ -274,7 +274,7 @@ waiting for the pass after the **+**.
 Find the table’s [short name](table-service.md#short-names) at the top, such as **T4** or **T4+T5**
 for joined tables. Find the order number below it. On a card with several bills, each order
 number sits beside its table or label. A card waiting to be fired has a dashed border. If the waiter
-has asked for it, look for **Asked 1 min ago** below the heading. **Ready 3 min** counts from the
+has asked for it, look for **Asked 1 min ago** in the heading. **Ready 3 min** counts from the
 last dish’s ready time.
 Watch the whole border and the minutes label for amber and red as dishes wait. A late Ready card
 also turns red. A dish sent too long ago says

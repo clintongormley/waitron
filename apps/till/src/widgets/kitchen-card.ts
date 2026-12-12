@@ -25,6 +25,7 @@ interface KitchenCard {
   note?: Part;
   allergy: boolean;
   held: boolean;
+  asked?: boolean;
   ready: boolean;
   band: TimingBand | null;
   ageFrom: number | null;
@@ -38,11 +39,9 @@ interface KitchenCard {
 }
 
 export function kitchenCard(card: KitchenCard): TemplateResult {
-  const accent = card.held
-    ? "held"
-    : card.band === null
-      ? ""
-      : ageAccentClasses(card.band, card.reducedMotion);
+  const accent =
+    card.held || card.band === null ? "" : ageAccentClasses(card.band, card.reducedMotion);
+  const waiting = card.held ? "held" : card.asked ? "asked" : "";
   const places = [...new Set(card.orders.flatMap((order) => order.places))];
   const counter = card.orders.some((order) => order.counter);
   const joined = card.orders.length > 1;
@@ -78,7 +77,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
   const notes = card.notes?.filter((note) => note !== nothing) ?? [];
   const actions = card.actions.filter((action) => action !== nothing);
   return html`<article
-    class="ticket help-anchor help-inset ${accent}${card.ready ? " card-ready" : ""}"
+    class="ticket help-anchor help-inset ${waiting} ${accent}${card.ready ? " card-ready" : ""}"
     data-card=${card.key}
     data-order=${card.groupId === undefined ? nothing : card.orders[0]?.orderNumber}
     data-card-group=${card.groupId ?? nothing}
@@ -121,6 +120,13 @@ export const kitchenCardStyles = [
       background: var(--wt-color-surface);
     }
 
+    .ticket:is(.held, .asked) {
+      --card-edge: var(--wt-color-field-line);
+      border-width: 2px;
+      border-style: dashed;
+      background: transparent;
+    }
+
     .ticket.age-warm {
       --card-edge: var(--wt-color-warning);
       --age-fill: var(--wt-color-warning);
@@ -141,13 +147,6 @@ export const kitchenCardStyles = [
 
     .ticket:is(.age-warm, .age-overdue, .age-forgotten, .card-ready) {
       border-width: 3px;
-    }
-
-    .ticket.held {
-      --card-edge: var(--wt-color-field-line);
-      border-width: 2px;
-      border-style: dashed;
-      background: transparent;
     }
 
     .ticket.age-forgotten.flash {
