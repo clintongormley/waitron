@@ -235,7 +235,8 @@ describe("A773 pass board widget: dishes", () => {
     ]);
     expect(row.querySelector(".allergen-chip")).toBeNull();
     await expectLargerThanDefault(el, row);
-    expect(row.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(19);
+    expect(row.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(26);
+    expect(getComputedStyle(row.querySelector(".allergen-label")!).fontSize).toBe("16px");
     expect(row.textContent).toContain(t("allergens.contains"));
     expect(itemOf(el, "pending").querySelector(".item-allergens")).toBeNull();
     expect(itemOf(el, "pending").textContent).not.toMatch(/review|revisi/i);
@@ -732,6 +733,20 @@ describe("A773 pass board widget: dishes", () => {
     } finally {
       setLocale(previous);
     }
+  });
+
+  it("emphasises Ready in the same readable size as other dish states", async () => {
+    const el = await inProgress([
+      passItem({ id: "cooking", state: "preparing", phase: "preparing" }),
+      passItem({ id: "finished", state: "ready", phase: "ready" }),
+    ]);
+    const cooking = getComputedStyle(itemOf(el, "cooking").querySelector(".item-caption")!);
+    const ready = itemOf(el, "finished").querySelector(".item-caption")!;
+    expect(cooking.fontSize).toBe("16px");
+    expect(getComputedStyle(ready).fontSize).toBe(cooking.fontSize);
+    const word = ready.querySelector("strong")!;
+    expect(word.textContent).toBe("Ready");
+    expect(getComputedStyle(word).fontWeight).toBe("700");
   });
 
   it("draws a fractional dish with its frozen unit", async () => {

@@ -214,7 +214,7 @@ cuentan desde la última hora registrada en que un plato quedó listo. Toca la c
 franja estrecha que conserva su nombre y su número (**Listo · 3**); tócala otra vez para abrirla.
 Toca un plato para avanzarlo un paso, o toca la cabecera de la tarjeta para avanzar la tarjeta: solo
 avanzan los platos que la retienen, así que un plato que ya va más adelante se queda donde está.
-Si marcas un plato como listo por error, toca **Deshacer** a su lado para devolverlo a
+Si marcas un plato como listo por error, toca **Deshacer** en su fila para devolverlo a
 **Preparando**. En una tarjeta de **Toda la comanda**, **Deshacer** también devuelve solo esa fila.
 En la columna **Listo**, toca el propio plato. En una tarjeta de **Toda la comanda**, tocar el plato
 allí devuelve todos sus platos a **Preparando**. Fíjate en todo el borde y en la etiqueta de
@@ -253,8 +253,7 @@ columnas). Toca **Columnas** para ordenar las columnas. Lista **Resumen**, **En 
 espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra En cola + En espera (con la cabecera **En cola**),
-Preparando y Listo. Una pantalla ancha también abre con **Resumen**. En una tableta o un móvil
-puedes mostrarlo en **Columnas**. Si también muestras la columna **En cola**
+Preparando y Listo. Una pantalla ancha también abre con **Resumen**. En una más estrecha puedes mostrarlo en **Columnas**. Si también muestras la columna **En cola**
 por separado, busca **En cola + En espera** en la columna combinada. Una pantalla lo bastante
 ancha puede mostrar **En cola** y **En espera** como dos columnas: activa las dos y desactiva
 **En cola + En espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se
@@ -312,8 +311,8 @@ cuenta desde que el último plato quedó listo. Fíjate en el borde y en la etiq
 a rojo mientras esperan los platos. Una tarjeta **Listo** con retraso también pasa a rojo. Un plato enviado
 hace demasiado tiempo dice **Olvidado**, y la fila encima de las columnas cuenta las tarjetas en
 rojo (**2 con retraso**). Cada plato muestra su estado y su estación, como **Preparando ·
-Parrilla**. Un plato pendiente de marchar dice **En espera** cuando ya hay otro plato de la
-tarjeta en preparación.
+Parrilla**. Un plato pendiente de marchar dice **En espera** cuando ya se ha enviado otro plato de la
+tarjeta a preparar.
 
 Un plato cuya [estación espera al pase](kitchen-service.md#station-waits) no se prepara hasta que
 el pase lo marcha. Cuando el camarero

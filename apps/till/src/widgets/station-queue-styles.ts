@@ -96,8 +96,14 @@ export const stationQueueStyles = css`
     gap: 0;
   }
 
-  .ticket {
-    container: station-ticket / inline-size;
+  .line.undoable {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .line-copy {
+    flex: 1 1 min-content;
   }
 
   .undoable .line-name :is(.row-qty, .dish-name) {
@@ -105,28 +111,10 @@ export const stationQueueStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .undoable .line-state {
-    color: var(--wt-color-success);
-    font-weight: var(--wt-font-weight-bold);
-  }
-
   [data-undo-dish] {
-    grid-column: 1 / -1;
-    justify-self: end;
+    margin-inline-start: auto;
     min-inline-size: calc(var(--wt-tap-min) * 2.5);
     --wt-action-font-size: var(--wt-font-size-kitchen-detail);
-  }
-
-  @container station-ticket (inline-size >= 360px) {
-    .line.undoable {
-      grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
-    }
-
-    [data-undo-dish] {
-      grid-column: 3;
-      grid-row: 1 / span 2;
-      align-self: center;
-    }
   }
 
   [data-undo-dish]::part(button) {
@@ -135,11 +123,6 @@ export const stationQueueStyles = css`
 
   .line-move {
     overflow-wrap: anywhere;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .line-state {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }

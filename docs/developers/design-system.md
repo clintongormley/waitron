@@ -1742,7 +1742,8 @@ uses the screen’s decimal mark, removes trailing zeros and includes the unit w
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
 `0.5 kg Pulpo`, with the unit in the screen language. Pass `dishLineParts` to `kitchenDishName` on
 Station, Pass and Pass display. It puts the quantity in its own column and starts the wrapping name
-beside it. Give `kitchenCard` the displayed quantities to align those rows within the card.
+beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the displayed
+quantities to align the rows within the card.
 
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
 Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Cheese`, or

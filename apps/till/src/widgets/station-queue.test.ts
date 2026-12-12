@@ -3115,9 +3115,7 @@ describe("the board's cards", () => {
     }
     // The control: a fired group's card with one dish fired says it only beside its held dish.
     expect(flat(mixed!.querySelector(".ticket-head")!)).not.toContain(t("station.group_held"));
-    expect(flat(mixed!.querySelector('[data-item="kept-back"]')!)).toContain(
-      t("station.group_held"),
-    );
+    expect(flat(mixed!.querySelector('[data-item="kept-back"]')!)).toContain(t("pass.column.held"));
   });
 
   const elsewhereDish = {
@@ -3315,7 +3313,7 @@ describe("the board's cards", () => {
     });
     const [mixed, held] = cardsIn(column(el, "queued"));
     expect(mixed!.dataset.cardGroup).toBe("g-1");
-    expect(flat(stateWord(mixed!, "kept-back")!)).toBe(t("station.group_held"));
+    expect(flat(stateWord(mixed!, "kept-back")!)).toBe(t("pass.column.held"));
     expect(mixed!.querySelector('button[data-item="kept-back"]')).toBeNull();
     expect(mixed!.querySelector('button[data-item="fired-by-hand"]')).not.toBeNull();
     expect(stateWord(mixed!, "fired-by-hand")).toBeNull();
@@ -3340,6 +3338,8 @@ describe("the board's cards", () => {
     const english = cardsIn(column(await mountMixed(), "preparing"))[0]!;
     const ready = stateWord(english, "plated")!;
     expect(flat(ready)).toBe("Ready");
+    expect(getComputedStyle(ready).fontSize).toBe("16px");
+    expect(getComputedStyle(ready).fontWeight).toBe("700");
     const name = english.querySelector('[data-item="plated"] .line-name')!;
     expect(ready.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       name.getBoundingClientRect().bottom,
@@ -5162,6 +5162,46 @@ describe("A803 portion grouping: the station queue", () => {
     ]);
   });
 
+  it.each([
+    { name: "MERLUZA", weighed: true },
+    { name: "CROQUETTES", weighed: false },
+  ])("keeps $name intact beside a $weighed weighed dish on a phone", async ({ name, weighed }) => {
+    await pageAt(390, 844);
+    const previousLocale = currentLocale();
+    onTestFinished(() => setLocale(previousLocale));
+    setLocale("es-ES");
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion(
+            "cooking",
+            weighed
+              ? {
+                  name: "Pulpo",
+                  quantity: "0.375",
+                  unitName: { es: "kg" },
+                  soldInEach: false,
+                  state: "preparing",
+                }
+              : { name: "Pulpo", state: "preparing" },
+          ),
+          portion("finished", { name, state: "ready" }),
+        ]),
+      ],
+      columns: { order: ["preparing"], hidden: [], collapsed: [] },
+      stationId: "st-1",
+    });
+    const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+    const label = row.querySelector(".dish-name")!;
+    expect(label.getBoundingClientRect().left).toBe(
+      el.shadowRoot!.querySelector('[data-item="cooking"] .dish-name')!.getBoundingClientRect().left,
+    );
+    expect(label.getBoundingClientRect().height).toBeCloseTo(
+      Number.parseFloat(getComputedStyle(label).lineHeight),
+      0,
+    );
+  });
+
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {
     await pageAt(1024, 768);
     const croquettes = ["p1", "p2"].map((id) => portion(id, { name: "Croqueta", state: "ready" }));
@@ -5481,14 +5521,14 @@ describe("A773 held column", () => {
     expect(note(heldOnly.el, 1)).toBe(t("station.group_held"));
   });
 
-  it("on a released card, or a card in Held holding both, a Requested dish says Waiting for the pass and a held one Held, not released; a dish on an all-Requested card in Held says nothing", async () => {
+  it("on a released card, or a card in Held holding both, a Requested dish says Waiting for the pass and a held one Held; a dish on an all-Requested card in Held says nothing", async () => {
     const { el } = await mountBoard(wordsScene(), APART);
     expect(ordersIn(el, "waiting-only")).toEqual(["3"]);
     expect(lineWord(el, "line-asked")).toBe(t("pass.waiting_for_pass"));
-    expect(lineWord(el, "line-kept")).toBe(t("station.group_held"));
+    expect(lineWord(el, "line-kept")).toBe(t("pass.column.held"));
     expect(lineWord(el, "sent")).toBeUndefined();
     expect(lineWord(el, "mixed-asked")).toBe(t("pass.waiting_for_pass"));
-    expect(lineWord(el, "mixed-kept")).toBe(t("station.group_held"));
+    expect(lineWord(el, "mixed-kept")).toBe(t("pass.column.held"));
     for (const id of ["asked-a", "asked-b"]) {
       expect(shadow(el).querySelector(`[data-item="${id}"]`)).not.toBeNull();
       expect(lineWord(el, id)).toBeUndefined();
@@ -5518,7 +5558,7 @@ describe("A773 held column", () => {
       expect(lineName(el, "twin-asked")).toBe("1 × Burger");
       expect(lineName(el, "twin-kept")).toBe("1 × Burger");
       expect(lineWord(el, "twin-asked")).toBe(t("pass.waiting_for_pass"));
-      expect(lineWord(el, "twin-kept")).toBe(t("station.group_held"));
+      expect(lineWord(el, "twin-kept")).toBe(t("pass.column.held"));
     },
   );
 
@@ -5540,7 +5580,7 @@ describe("A773 held column", () => {
       expect(note(el, 1)).toBe(es["pass.waiting_for_pass"]);
       expect(note(el, 2)).toBeUndefined();
       expect(lineWord(el, "mixed-asked")).toBe(es["pass.waiting_for_pass"]);
-      expect(lineWord(el, "mixed-kept")).toBe(es["station.group_held"]);
+      expect(lineWord(el, "mixed-kept")).toBe(es["pass.column.held"]);
       expect(lineWord(el, "line-asked")).toBe(es["pass.waiting_for_pass"]);
       cleanupWidgets();
 

@@ -820,12 +820,16 @@ export class TillStationQueue extends LitElement {
     let word: string | undefined;
     if (item.firedAt === null) {
       if (card.since !== null || mixedHeld(card)) {
-        word = t(item.phase === "requested" ? "pass.waiting_for_pass" : "station.group_held");
+        word = t(item.phase === "requested" ? "pass.waiting_for_pass" : "pass.column.held");
       }
     } else if (COLUMNS.indexOf(item.state) > COLUMNS.indexOf(card.column)) {
       word = t(`station.state.${item.state}` as const);
     }
-    return word === undefined ? nothing : html`<span class="line-state">${word}</span>`;
+    return word === undefined
+      ? nothing
+      : html`<span class="line-state dish-state ${item.state === "ready" ? "dish-ready" : ""}"
+          >${word}</span
+        >`;
   }
 
   /** `members`: identical portions drawn as one row from its first (A803 design §3.1). */
@@ -875,7 +879,7 @@ export class TillStationQueue extends LitElement {
             class="line state-${item.state} ${held ? "held" : "undoable"}"
             data-item=${item.id}
           >
-            ${content}
+            ${undo ? html`<span class="line-copy">${content}</span>` : content}
             ${
               undo
                 ? html`<wt-button

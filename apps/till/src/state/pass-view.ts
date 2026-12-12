@@ -88,7 +88,7 @@ function cardView(
   now: number,
 ): CardView {
   const showHeld = card.items.some(
-    (item) => item.visible && !item.informational && item.phase === "preparing",
+    (item) => item.visible && !item.informational && item.firedAt !== null,
   );
   const items = card.items.map((item) => itemView(item, now, showHeld));
   const hidden = (card.hiddenItems ?? []).map((item) => itemView(item, now));

@@ -88,12 +88,21 @@ export const kitchenBoardStyles = css`
     list-style: none;
   }
 
+  .ticket {
+    container: kitchen-ticket / inline-size;
+  }
+
   .item,
-  .line {
+  .line,
+  .line-copy {
     display: grid;
-    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    grid-template-columns: max-content minmax(min-content, 1fr);
     align-items: start;
     gap: var(--wt-space-1);
+  }
+
+  .item,
+  .line {
     padding: var(--wt-space-2) var(--card-inset);
     border: 0;
     background: transparent;
@@ -109,12 +118,12 @@ export const kitchenBoardStyles = css`
     border-top: 1px dashed var(--wt-color-field-line);
   }
 
-  :is(.item, .line) > * {
+  :is(.item, .line, .line-copy) > * {
     grid-column: 2;
     min-inline-size: 0;
   }
 
-  :is(.item, .line) > :is(.item-name, .line-name) {
+  :is(.item, .line, .line-copy) > :is(.item-name, .line-name) {
     display: grid;
     grid-column: 1 / span 2;
     grid-template-columns: fit-content(40%) minmax(0, 1fr);
@@ -128,13 +137,52 @@ export const kitchenBoardStyles = css`
 
   .row-qty {
     ${quantityCell}
+    max-inline-size: calc(0.4 * (100cqi - 2 * var(--card-inset)));
     padding-inline-end: var(--wt-space-3);
     font-variant-numeric: tabular-nums;
+  }
+
+  .row-qty:not([data-unit]) {
+    white-space: nowrap;
   }
 
   .row-sizer::after {
     font-size: inherit;
     font-weight: inherit;
+    overflow-wrap: normal;
+  }
+
+  @container kitchen-ticket (300px <= inline-size < 360px) {
+    .row-qty {
+      inline-size: min-content;
+      overflow-wrap: normal;
+    }
+  }
+
+  @container kitchen-ticket (inline-size < 300px) {
+    .item,
+    .line,
+    .line-copy {
+      grid-template-columns: minmax(min-content, 1fr);
+    }
+
+    :is(.item, .line, .line-copy) > * {
+      grid-column: 1;
+    }
+
+    :is(.item, .line, .line-copy) > :is(.item-name, .line-name) {
+      display: block;
+      grid-column: 1;
+    }
+
+    .row-qty {
+      max-inline-size: none;
+      padding-inline-end: 0;
+    }
+
+    .row-sizer {
+      display: none;
+    }
   }
 
   .item-crossrefs,
@@ -201,11 +249,7 @@ export const kitchenBoardStyles = css`
     margin-inline-start: var(--wt-space-1);
   }
 
-  [data-item-allergens] wt-icon {
-    width: var(--wt-font-size-kitchen-detail);
-    height: var(--wt-font-size-kitchen-detail);
-  }
-
+  [data-item-allergens] wt-icon,
   .extra-allergens wt-icon {
     width: var(--wt-font-size-kitchen-dish);
     height: var(--wt-font-size-kitchen-dish);
@@ -213,6 +257,21 @@ export const kitchenBoardStyles = css`
 
   .ticket .kitchen-allergy-marker {
     padding-block: calc(var(--wt-space-1) + 1px);
+  }
+
+  .dish-state,
+  .allergen-label {
+    font-size: calc(var(--wt-font-size-md) * 16 / 14);
+    color: var(--wt-color-text-muted);
+  }
+
+  .dish-state {
+    font-weight: var(--wt-font-weight-medium);
+  }
+
+  .dish-ready {
+    color: var(--wt-color-badge-success-text);
+    font-weight: var(--wt-font-weight-kitchen-dish);
   }
 
   .allergen-label {

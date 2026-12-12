@@ -151,7 +151,6 @@ export class TillPassBoard extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
-      .item-caption,
       .item-closed {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
@@ -429,7 +428,7 @@ export class TillPassBoard extends LitElement {
 
   #caption(caption: ItemCaption): TemplateResult | typeof nothing {
     const words = captionWords(caption);
-    return words === null ? nothing : html`<span class="item-caption">${words}</span>`;
+    return words === null ? nothing : html`<span class="item-caption dish-state">${words}</span>`;
   }
 
   #fire(view: CardView): TemplateResult | typeof nothing {
@@ -527,7 +526,7 @@ function rows(items: readonly ItemView[]): ItemView[][] {
   );
 }
 
-function captionWords(caption: ItemCaption): string | null {
+function captionWords(caption: ItemCaption): TemplateResult | string | null {
   switch (caption.kind) {
     case "none":
       return null;
@@ -537,8 +536,12 @@ function captionWords(caption: ItemCaption): string | null {
       return `${t("pass.waiting_for_pass")} · ${caption.station}`;
     case "otherPass":
       return t("pass.other_pass").replace("{station}", () => caption.station);
-    case "state":
-      return `${t(`station.state.${caption.state}` as const)} · ${caption.station}`;
+    case "state": {
+      const state = t(`station.state.${caption.state}` as const);
+      const word =
+        caption.state === "ready" ? html`<strong class="dish-ready">${state}</strong>` : state;
+      return html`${word} · ${caption.station}`;
+    }
     case "alreadyAt":
       return `${t(`station.state.${caption.state}` as const)} · ${t("pass.already_at").replace(
         "{station}",
