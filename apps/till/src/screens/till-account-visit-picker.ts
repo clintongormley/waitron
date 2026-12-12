@@ -79,7 +79,7 @@ export function visitPicker(options: {
         hide-label
         .label=${search}
         .placeholder=${search}
-        .clearLabel=${t("menu.clear_search")}
+        clear-label=${t("menu.clear_search")}
         .value=${options.query}
         @wt-change=${(event: CustomEvent<{ value: string }>) => options.search(event.detail.value)}
       ></wt-input>
