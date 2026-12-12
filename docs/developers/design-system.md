@@ -838,7 +838,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: use the `leading` slot for decorative content before the label, for example
-  `wt-initials` in a person row. The action button contains the leading item, label and trailing indicator.
+  `wt-initials` in a person row. Use `description` for a short muted second line under the label.
+  The action button contains the leading item, label, description and trailing indicator.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
   Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
   layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet

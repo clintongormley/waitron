@@ -63,6 +63,11 @@ export class WtMenuRow extends LitElement {
         /* Space for a label that wraps; a one-line row stays at its minimum height. */
         padding-block: var(--wt-space-2);
       }
+      .label small {
+        display: block;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
       .trailing {
         display: flex;
         align-items: center;
@@ -105,6 +110,7 @@ export class WtMenuRow extends LitElement {
 
   @property({ type: Boolean, reflect: true }) action = false;
   @property() label = "";
+  @property() description = "";
   @property() value: string | number = "";
   @property({ type: Boolean }) chevron = false;
   @property({ type: Boolean }) check = false;
@@ -130,7 +136,9 @@ export class WtMenuRow extends LitElement {
 
   private renderRow() {
     const leading = html`<slot name="leading"></slot>`;
-    const label = html`<span class="label" part="label">${this.label}</span>`;
+    const label = html`<span class="label" part="label"
+      >${this.label}${this.description ? html`<small>${this.description}</small>` : nothing}</span
+    >`;
     const marks = this.busy
       ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
       : html`${this.chevron ? html`<wt-icon part="chevron" name="chevron-right" size="lg"></wt-icon>` : nothing}

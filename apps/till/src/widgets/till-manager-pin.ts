@@ -1,8 +1,12 @@
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
-import { firstReadNoticeStyles, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
+import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-initials.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -16,117 +20,71 @@ import {
   watchFirstRead,
   type FirstReadView,
 } from "../state/first-read.js";
-import { firstReadNotice } from "./first-read-notice.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { pinDots, pinDotsStyles } from "./pin-dots.js";
 import "./numeric-pad.js";
 
 export interface ManagerPinOptions {
   api: Pick<TillApi, "listManagerPinStaff" | "putManagerPin">;
   session: number;
+  prepare?: (open: () => void) => void;
+  finish?: (saved: boolean) => void;
 }
 
-export function managerPinLayer(options: ManagerPinOptions, manager: string) {
+export function managerPinLayer(
+  options: ManagerPinOptions,
+  choose: (person: ManagerPinStaff) => void,
+) {
   return {
     key: "manager-pin",
     label: t("manager_pin.open"),
     description: "",
-    rows: html`${keyed(options.session, html`<till-manager-pin data-keep-open .api=${options.api} .manager=${manager}></till-manager-pin>`)}`,
+    rows: html`${keyed(options.session, html`<till-manager-pin-staff data-keep-open .api=${options.api} .choose=${choose}></till-manager-pin-staff>`)}`,
   };
 }
 
-@customElement("till-manager-pin")
-export class TillManagerPin extends LitElement {
+@customElement("till-manager-pin-staff")
+class TillManagerPinStaff extends LitElement {
   static override styles = [
     baseStyles,
-    firstReadNoticeStyles,
-    formMessageStyles,
-    pinDotsStyles,
+    ...firstReadNoticeStyles,
     css`
       :host {
         display: block;
-        padding-inline: var(--wt-space-4);
       }
-      .staff {
-        overflow: clip;
-        border-radius: var(--wt-radius-lg);
-        background: var(--wt-color-surface);
+      .staff wt-menu-row {
+        --wt-sheet-row-divider-width: 0px;
+        overflow-wrap: anywhere;
       }
-      .staff wt-button {
-        display: block;
-        --wt-action-text-align: start;
+      .staff wt-initials {
+        --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-1));
       }
-      .staff wt-button + wt-button {
-        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-      }
-      .staff wt-button::part(button) {
-        inline-size: 100%;
-        padding: var(--wt-space-3) var(--wt-space-4);
-      }
-      .staff wt-button wt-icon {
-        margin-inline-start: auto;
-      }
-      .staff small,
-      .muted {
+      .hand-over {
+        margin: var(--wt-space-3) var(--wt-menu-row-padding-start);
+        text-wrap: balance;
         color: var(--wt-color-text-muted);
       }
-      .staff small {
-        display: block;
-      }
-      /* The menu's row styles must not override the keypad and dialog actions. */
-      :is(.handover, .first-content-read) {
-        --wt-button-justify: initial;
-        --wt-action-background: initial;
+      /* The shared Retry keeps its button border inside More's borderless rows. */
+      .first-content-read wt-button {
         --wt-action-border: initial;
         --wt-action-border-color: initial;
-        --wt-action-disabled-opacity: initial;
-        --wt-action-font-size: initial;
-        --wt-action-hover: initial;
-        --wt-action-padding: initial;
-        --wt-action-radius: initial;
-        --wt-action-text: initial;
-        --wt-action-text-align: initial;
-        --wt-action-weight: initial;
+        --wt-action-background: initial;
       }
-      .handover {
-        box-sizing: border-box;
-        block-size: 100%;
-        overflow: auto;
-        padding: var(--wt-space-4);
+      .first-read-notice {
+        margin-inline: var(--wt-space-6);
       }
-      .handover > wt-button {
-        --wt-action-text: var(--wt-color-primary-text);
-      }
-      .entry {
-        display: grid;
-        justify-items: center;
-        gap: var(--wt-space-3);
-        text-align: center;
-      }
-      .entry :is(h1, p) {
-        margin: 0;
-      }
-      .entry till-numeric-pad {
-        --wt-action-background: var(--wt-color-surface-sunken);
-        --wt-action-hover: var(--wt-color-field-fill);
-        --wt-action-radius: var(--wt-radius-full);
-        inline-size: min(100%, var(--wt-till-form-column-width));
-      }
-      .dots {
-        min-block-size: var(--wt-font-size-lg);
+      .read-list-shapes {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
       }
     `,
   ];
 
-  @property({ attribute: false }) api!: ManagerPinOptions["api"];
-  @property() manager = "";
+  @property({ attribute: false }) api!: Pick<TillApi, "listManagerPinStaff">;
+  @property({ attribute: false }) choose!: (person: ManagerPinStaff) => void;
   @state() private staff?: ManagerPinStaff[];
   @state() private read: FirstReadView = "quiet";
-  @state() private person?: ManagerPinStaff;
-  @state() private first = "";
-  @state() private draft = "";
-  @state() private error = "";
-  @state() private busy = false;
-  @state() private saved = false;
   #readAbort?: AbortController;
 
   override firstUpdated(): void {
@@ -138,13 +96,16 @@ export class TillManagerPin extends LitElement {
   }
 
   async #load() {
+    this.#readAbort?.abort();
     const request = new AbortController();
     this.#readAbort = request;
+    this.read = "quiet";
     const stop = watchFirstRead((stage) => {
       if (!request.signal.aborted) this.read = stage;
     });
     try {
-      this.staff = await this.api.listManagerPinStaff(request.signal);
+      const staff = await this.api.listManagerPinStaff(request.signal);
+      if (!request.signal.aborted) this.staff = staff;
     } catch (error) {
       if (!request.signal.aborted) this.read = failedTillRead(error, "login.load_failed");
     } finally {
@@ -152,14 +113,97 @@ export class TillManagerPin extends LitElement {
     }
   }
 
-  #pick(person?: ManagerPinStaff) {
-    this.person = person;
-    this.first = this.draft = this.error = "";
-    this.saved = false;
+  override render() {
+    return html`${
+      this.staff === undefined
+        ? html`<div class="first-content-read">
+            ${this.read === "waiting" || firstReadFailed(this.read) ? firstReadNotice(this.read, () => this.#load(), true) : nothing}
+            ${this.read !== "quiet" && !firstReadFailed(this.read) ? listReadShapes() : nothing}
+          </div>`
+        : this.staff.length === 0
+          ? emptyReadMessage(t("login.no_staff"))
+          : html` <div class="staff">
+                ${this.staff.map(
+                  (row, index, staff) =>
+                    html`<wt-menu-row
+                      action
+                      chevron
+                      ?divider=${index < staff.length - 1}
+                      .label=${row.displayName}
+                      .description=${t(row.hasPin ? "manager_pin.set" : "manager_pin.unset")}
+                      @click=${() => this.choose(row)}
+                    >
+                      <wt-initials
+                        slot="leading"
+                        .name=${row.displayName}
+                        .locale=${currentLocale()}
+                      ></wt-initials>
+                    </wt-menu-row>`,
+                )}
+              </div>
+              <p class="hand-over">${t("manager_pin.hand_over")}</p>`
+    }`;
+  }
+}
+
+@customElement("till-manager-pin")
+export class TillManagerPin extends LitElement {
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    pinDotsStyles,
+    css`
+      .entry {
+        display: grid;
+        justify-items: center;
+        inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-till-form-column-width));
+        margin: var(--wt-space-4) auto;
+        gap: var(--wt-space-3);
+        text-align: center;
+      }
+      .entry h1,
+      .entry p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .entry h1 {
+        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
+      }
+      .muted {
+        color: var(--wt-color-text-muted);
+      }
+      .pin-status,
+      .entry till-numeric-pad,
+      .entry wt-button {
+        inline-size: 100%;
+      }
+      .pin-status {
+        margin-block: var(--wt-space-4);
+        block-size: var(--wt-till-pin-status-height);
+        overflow: auto;
+      }
+      .pin-status .form-message {
+        margin-block-end: 0;
+        text-align: center;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api!: Pick<TillApi, "putManagerPin">;
+  @property({ attribute: false }) person!: ManagerPinStaff;
+  @property() manager = "";
+  @property({ attribute: false }) finish?: ManagerPinOptions["finish"];
+  @state() private first = "";
+  @state() private draft = "";
+  @state() private error = "";
+  @state() private busy = false;
+  #done(saved: boolean) {
+    if (!this.isConnected || (!saved && this.busy)) return;
+    this.finish?.(saved);
   }
 
   async #next() {
-    if (this.busy || !this.person || this.draft.length < MIN_PIN_LENGTH) return;
+    if (this.busy || this.draft.length < MIN_PIN_LENGTH) return;
     const person = this.person;
     if (this.first === "") {
       this.first = this.draft;
@@ -174,9 +218,7 @@ export class TillManagerPin extends LitElement {
     this.busy = true;
     try {
       await this.api.putManagerPin(person.personId, this.first);
-      this.staff = this.staff?.map((row) => (row === person ? { ...row, hasPin: true } : row));
-      this.#pick();
-      this.saved = true;
+      this.#done(true);
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
       this.error =
@@ -193,84 +235,54 @@ export class TillManagerPin extends LitElement {
 
   override render() {
     const person = this.person;
-    const title =
-      person &&
-      (this.first
-        ? t("visit.repeat_pin")
-        : fill(t("manager_pin.choose"), { name: person.firstNames || person.displayName }));
-    return html` ${
-        this.staff === undefined
-          ? html`<div class="first-content-read">
-              ${this.read !== "quiet" && !firstReadFailed(this.read) ? listReadShapes() : nothing}
-              ${firstReadNotice(this.read, () => void this.#load(), true)}
-            </div>`
-          : this.staff.length === 0
-            ? emptyReadMessage(t("login.no_staff"))
-            : html` <div class="staff">
-                  ${this.staff.map(
-                    (row) =>
-                      html` <wt-button variant="ghost" @click=${() => this.#pick(row)}>
-                        <wt-initials
-                          .name=${row.displayName}
-                          .locale=${currentLocale()}
-                        ></wt-initials>
-                        <span
-                          >${row.displayName}<small
-                            >${t(row.hasPin ? "manager_pin.set" : "manager_pin.unset")}</small
-                          ></span
-                        >
-                        <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
-                      </wt-button>`,
-                  )}
-                </div>
-                <p class="muted">${t("manager_pin.hand_over")}</p>`
-      }
-      <div role="status">${this.saved ? t("visit.pin_changed") : nothing}</div>
-      <wt-dialog
-        full-screen
-        .open=${person !== undefined}
-        .dismissible=${!this.busy}
-        .ariaLabel=${title ?? null}
-        @wt-close=${() => {
-          if (this.person) this.#pick();
-        }}
-      >
-        ${
-          person
-            ? html`<div class="handover">
-                <wt-button variant="ghost" .disabled=${this.busy} @click=${() => this.#pick()}
-                  >${t("manager_pin.cancel")}</wt-button
-                >
-                <section class="entry">
-                  <wt-initials
-                    size="lg"
-                    .name=${person.displayName}
-                    .locale=${currentLocale()}
-                  ></wt-initials>
-                  <h1>${title}</h1>
-                  <p class="muted">${fill(t("manager_pin.editor"), { name: this.manager })}</p>
-                  <div class="dots">${pinDots(this.draft)}${formMessage(this.error)}</div>
-                  <till-numeric-pad
-                    mode="pin"
-                    .value=${this.draft}
-                    .disabled=${this.busy}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                      this.draft = event.detail.value;
-                      this.error = "";
-                    }}
-                    @pad-enter=${() => void this.#next()}
-                  ></till-numeric-pad>
-                  <wt-button
-                    variant="primary"
-                    .loading=${this.busy}
-                    .disabled=${this.draft.length < MIN_PIN_LENGTH}
-                    @click=${() => void this.#next()}
-                    >${t(this.first ? "visit.save" : "visit.next")}</wt-button
-                  >
-                </section>
-              </div>`
-            : nothing
-        }
-      </wt-dialog>`;
+    const title = this.first
+      ? t("visit.repeat_pin")
+      : fill(t("manager_pin.choose"), { name: person.firstNames || person.displayName });
+    return html`<wt-dialog
+      full-screen
+      .open=${true}
+      .dismissible=${!this.busy}
+      .ariaLabel=${title}
+      @wt-close=${() => this.#done(false)}
+    >
+      <wt-full-screen-panel>
+        <wt-top-bar
+          slot="header"
+          .backLabel=${t("manager_pin.cancel")}
+          .backDisabled=${this.busy}
+          @wt-back=${() => this.#done(false)}
+        ></wt-top-bar>
+        <section class="entry">
+          <wt-initials
+            size="lg"
+            .name=${person.displayName}
+            .locale=${currentLocale()}
+          ></wt-initials>
+          <h1>${title}</h1>
+          <p class="muted">${fill(t("manager_pin.editor"), { name: this.manager })}</p>
+          <div class="pin-status">
+            ${pinDots(this.draft, Boolean(this.error))}${formMessage(this.error)}
+          </div>
+          <till-numeric-pad
+            mode="pin"
+            .value=${this.draft}
+            .disabled=${this.busy}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => {
+              this.draft = event.detail.value;
+              this.error = "";
+            }}
+            @pad-enter=${() => void this.#next()}
+            @pad-escape=${() => this.#done(false)}
+          ></till-numeric-pad>
+          <wt-button
+            variant="primary"
+            .loading=${this.busy}
+            .disabled=${this.draft.length < MIN_PIN_LENGTH}
+            @click=${() => void this.#next()}
+            >${t(this.first ? "visit.save" : "visit.next")}</wt-button
+          >
+        </section>
+      </wt-full-screen-panel>
+    </wt-dialog>`;
   }
 }
