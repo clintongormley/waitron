@@ -31,3 +31,14 @@ export function fixDay(
   });
   return day;
 }
+
+/** A published rota shift at the same +01:00 venue, given as its wall clock start and end. */
+export function rotaShift(starts: string, ends: string) {
+  const at = (wall: string) => new Date(Date.parse(`${wall}:00.000Z`) - 3_600_000).toISOString();
+  return {
+    startsAt: at(starts),
+    startsOffsetMinutes: 60,
+    endsAt: at(ends),
+    endsOffsetMinutes: 60,
+  };
+}

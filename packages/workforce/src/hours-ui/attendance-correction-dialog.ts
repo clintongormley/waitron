@@ -51,6 +51,13 @@ import {
   withShiftDates,
   type FixRow,
 } from "./fix-my-hours-rows.js";
+import {
+  rotaButtons,
+  rotaPillStyles,
+  rotaPills,
+  rotaPressed,
+  type RotaButton,
+} from "./fix-my-hours-rota.js";
 import { nextDate } from "../record-dates.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -76,6 +83,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     correctionDialogStyles,
     firstReadNoticeStyles,
     fixMyHoursStyles,
+    rotaPillStyles,
   ];
   @property({ type: Boolean }) open = false;
   @property() locale = "en-GB";
@@ -400,6 +408,18 @@ export class AttendanceCorrectionDialog extends LitElement {
     this.#scope?.changed();
   }
 
+  /** Fills the pair with the rota's times, or puts back the opened ones while they are the rota's. */
+  #rota(button: RotaButton): void {
+    const opened = rotaPressed(this.draft.rows, button) ? this.#baseline?.rows : undefined;
+    for (const [index, rota] of [
+      [button.in, button.starts],
+      [button.out, button.ends],
+    ] as const) {
+      const value = opened ? opened[index]!.time : rota.time;
+      this.#edit(new CustomEvent("wt-change", { detail: { value } }), index, "time");
+    }
+  }
+
   #selectOffset(row: TimeDraft, previous?: TimeDraft): void {
     const choices = this.#choices(row);
     const originalWall = wallTime(row.original);
@@ -638,7 +658,11 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
     const shifts = this.#shifts();
     const fields = worker
-      ? fixMyHoursFields({
+      ? html`${rotaPills(rotaButtons(worker, this.#baseline?.rows ?? []), this.draft.rows, {
+          locale: this.locale,
+          disabled: this.busy || this.blocked,
+          press: (button) => this.#rota(button),
+        })}${fixMyHoursFields({
           rows: this.draft.rows,
           workDate: worker.date,
           locale: this.locale,
@@ -650,7 +674,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           reason: this.draft.reason,
           reasonError: this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal,
           edit: (event, index, key) => this.#edit(event, index, key),
-        })
+        })}`
       : html` ${
             manager
               ? html`

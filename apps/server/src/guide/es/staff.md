@@ -346,7 +346,8 @@ Si el panel no puede cargar tus horas, pulsa **Reintentar**.
 
 En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. La
 ventana muestra las horas de ese día: cambia las que no estén bien, rellena las que estén vacías,
-indica el motivo y pulsa **Enviar para aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
+indica el motivo y pulsa **Enviar para aprobar**. Si ese día tienes un turno en el cuadrante, **Cuadrante** rellena
+sus horas; vuelve a pulsarlo para recuperar las tuyas. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** en el TPV o en **Mis horas** en el panel.
 

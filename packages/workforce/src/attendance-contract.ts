@@ -112,7 +112,15 @@ export interface AttendanceDayView {
   nextClockIn?: { at: string; offsetMinutes: number };
   paidBreakPolicy?: PaidBreakPolicy;
   approval?: DayApproval;
+  /** The person's published rota shifts on this day. */
+  rotaShifts?: RotaShift[];
   items: CorrectionItem[];
+}
+export interface RotaShift {
+  startsAt: string;
+  startsOffsetMinutes: number;
+  endsAt: string;
+  endsOffsetMinutes: number;
 }
 export interface AttendanceDayApprovalTarget {
   personId: string;

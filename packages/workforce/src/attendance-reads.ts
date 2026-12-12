@@ -15,6 +15,7 @@ import { isRecordDate } from "./record-dates.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { nextClockInAfter, openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { readAttendanceRevision, projectCorrectionItems } from "./attendance-responses.js";
+import { listShiftsForPerson } from "./schedule-reads.js";
 import { answerForQuestion } from "./attendance-question-responses.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
@@ -200,6 +201,14 @@ export async function readAttendanceDay(
     // shift's after-midnight times touches nothing shown here.
     (item) => item.date === scope.date || item.history.some((e) => shown.has(e.entryId)),
   );
+  const rotaShifts = (
+    await listShiftsForPerson(tx, { personId: scope.personId, from: scope.date, to: end })
+  ).map(({ startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes }) => ({
+    startsAt,
+    startsOffsetMinutes,
+    endsAt,
+    endsOffsetMinutes,
+  }));
   return {
     personId: scope.personId,
     date: scope.date,
@@ -210,6 +219,7 @@ export async function readAttendanceDay(
     ...(nextIn && { nextClockIn: { at: nextIn.eventAt, offsetMinutes: nextIn.offsetMinutes } }),
     ...(policy && { paidBreakPolicy: policy }),
     ...(approval && { approval }),
+    ...(rotaShifts.length > 0 && { rotaShifts }),
     items,
   };
 }

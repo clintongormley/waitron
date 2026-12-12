@@ -10,7 +10,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
 import { jobOrigin } from "@waitron/shared";
-import { seedFixtureVenue } from "../test/fixtures.js";
+import { insertDraftShift, insertRosterVersion, seedFixtureVenue } from "../test/fixtures.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
 import { readRecordedEntries } from "./record-reads.js";
@@ -702,6 +702,34 @@ it("reads a person's day at the venue without being told a venue", async () => {
     timeZone: "Atlantic/Canary",
   });
   expect(value.record.sessions.map((s) => s.workedMinutes)).toEqual([480]);
+});
+
+it("reads the day's rota shifts, leaving out another day's, and has none on a day without", async () => {
+  const roster = await insertRosterVersion(suite.db, {});
+  await suite.db.run(
+    sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${roster}`,
+  );
+  for (const [startsAt, endsAt] of [
+    ["2026-01-05T16:00:00Z", "2026-01-05T22:30:00Z"],
+    ["2026-01-06T16:00:00Z", "2026-01-06T22:30:00Z"],
+  ] as const)
+    await insertDraftShift(suite.db, {
+      personId,
+      startsAt,
+      endsAt,
+      startsOffsetMinutes: 60,
+      endsOffsetMinutes: 60,
+      rosterVersionId: roster,
+    });
+  expect((await day("2026-01-05")).rotaShifts).toEqual([
+    {
+      startsAt: "2026-01-05T16:00:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-01-05T22:30:00Z",
+      endsOffsetMinutes: 60,
+    },
+  ]);
+  expect(await day("2026-01-07")).not.toHaveProperty("rotaShifts");
 });
 
 it("approves an older missing out behind a newer actual in without closing the current shift", async () => {
