@@ -25,7 +25,7 @@ export const BUCKET_WAIT_WORDS = {
 
 const catalanShutdownWait = {
   title: "Aquest servidor està aturat",
-  body: "Un administrador ha apagat aquest servidor. Inicia la sessió per continuar venent aquí o per mantenir-lo aturat. Si un altre servidor ha assumit el servei, mantenir aquest apagat permet conservar juntes les vendes i els registres de facturació.",
+  body: "Un administrador ha apagat aquest servidor. Inicia la sessió per continuar venent aquí o per mantenir-lo aturat. Si un altre servidor ha pres el relleu, mantenir aquest apagat permet conservar juntes les vendes i els registres de facturació.",
   carry: "Continua venent en aquest servidor",
   keep: "Mantén-lo aturat",
   kept: "Aquest servidor continuarà aturat.",
@@ -50,7 +50,7 @@ export const SHUTDOWN_WAIT_WORDS = {
   "ca-ES-valencia": {
     ...catalanShutdownWait,
     title: "Este servidor està parat",
-    body: "Un administrador ha apagat este servidor. Inicia la sessió per a continuar venent ací o per a mantindre’l parat. Si un altre servidor ha assumit el servici, mantindre este apagat permet conservar juntes les vendes i els registres de facturació.",
+    body: "Un administrador ha apagat este servidor. Inicia la sessió per a continuar venent ací o per a mantindre’l parat. Si un altre servidor ha pres el relleu, mantindre este apagat permet conservar juntes les vendes i els registres de facturació.",
     carry: "Continua venent en este servidor",
     keep: "Mantín-lo parat",
     kept: "Este servidor continuarà parat.",
@@ -113,7 +113,7 @@ const catalanCarryOn: CarryOnWords = {
   openMain: "Obre l’altre servidor",
   intro: [
     "Només si ",
-    " està apagat. Aquest servidor torna a fer vendes, però s’atura si la còpia de seguretat confirma que un altre servidor ha passat a portar el local. Ho torna a preguntar quan es reinicia.",
+    " està apagat. Aquest servidor torna a fer vendes, però s’atura si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
   ],
   email: "Correu electrònic",
   password: "Contrasenya",
@@ -127,13 +127,13 @@ const catalanCarryOn: CarryOnWords = {
   passwordMissing: "Falta la contrasenya.",
   totpMissing: "Falta el codi de l’autenticador o un codi de recuperació.",
   statementMissing: "Falta confirmar aquesta declaració.",
-  fixFields: "Hi ha camps marcats que cal corregir.",
+  fixFields: "Hi ha camps que no són vàlids.",
   signInRefused:
-    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquí. No s’ha canviat res.",
+    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
   totpRequired: "Falta el codi de l’autenticador o un codi de recuperació.",
   notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
   throttled: (minutes) =>
-    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba en ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
+    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   insecure: "No es pot continuar com a servidor principal amb una connexió HTTP.",
   unavailable: "No s’ha pogut mostrar el formulari per continuar com a servidor principal.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
@@ -145,9 +145,9 @@ const catalanCarryOn: CarryOnWords = {
   knownTitle: "Aquest servidor ja ha traspassat el local",
   restartingTitle: "Aquest servidor s’està reiniciant",
   restarting:
-    "Aquest servidor no ha continuat perquè un altre servidor ha assumit el servei o perquè s’està apagant. No s’ha registrat res.",
+    "Aquest servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
   restartingAfterRecord:
-    "S’ha registrat la teva decisió, però aquest servidor no ha continuat perquè un altre servidor ha assumit el servei o perquè s’està apagant.",
+    "S’ha registrat la teva decisió, però aquest servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
   peerAnsweredTitle: "L’altre servidor ha respost",
   peerAnswered:
     "Ha respost abans que continuessis. Aquest servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’aquí a uns segons.",
@@ -159,7 +159,7 @@ const catalanWaiting: WaitingPageWords = {
   title: ["Aquest servidor està esperant ", ""],
   body: [
     "No farà vendes ni enviarà registres a Hisenda fins que sàpiga si ",
-    " ha passat a portar el local. Ho torna a comprovar cada 15 segons.",
+    " ha pres el relleu. Ho torna a comprovar cada 15 segons.",
   ],
   otherBox: "l’altre servidor",
   carryOn: catalanCarryOn,
@@ -291,15 +291,18 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     title: ["Este servidor està esperant ", ""],
     carryOn: {
       ...catalanCarryOn,
+      openMain: "Obri l’altre servidor",
+      throttled: (minutes) =>
+        `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
       bucketMain:
         "Un altre servidor ha publicat una còpia de seguretat signada més recent d’este local. Este servidor no pot continuar com a servidor principal.",
       intro: [
         "Només si ",
-        " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha passat a portar el local. Ho torna a preguntar quan es reinicia.",
+        " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
       ],
       statementMissing: "Falta confirmar esta declaració.",
       signInRefused:
-        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’ací. No s’ha canviat res.",
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. No s’ha canviat res.",
       unavailable: "No s’ha pogut mostrar el formulari per a continuar com a servidor principal.",
       knownHandover: [
         "Este servidor ja ha traspassat el local a ",
@@ -309,9 +312,9 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       knownTitle: "Este servidor ja ha traspassat el local",
       restartingTitle: "Este servidor s’està reiniciant",
       restarting:
-        "Este servidor no ha continuat perquè un altre servidor ha assumit el servici o perquè s’està apagant. No s’ha registrat res.",
+        "Este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
       restartingAfterRecord:
-        "S’ha registrat la teua decisió, però este servidor no ha continuat perquè un altre servidor ha assumit el servici o perquè s’està apagant.",
+        "S’ha registrat la teua decisió, però este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
       peerAnswered:
         "Ha respost abans que continuares. Este servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’ací a uns segons.",
       carriedOnTitle: "Este servidor continua com a servidor principal",
@@ -322,7 +325,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
 
 const catalanReplaced = {
   title: "Aquest servidor s’ha substituït",
-  body: "El servidor de substitució és ara el principal del local. Mantén aquest servidor apagat.",
+  body: "El servidor de substitució és ara el principal del local. Deixa aquest servidor apagat.",
   recovery:
     "Per tornar a fer servir aquest servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en aquest servidor.",
   guide: "Com restaurar la còpia del servidor de substitució (en anglès)",
@@ -347,7 +350,7 @@ export const REPLACED_PAGE_WORDS = {
   "ca-ES-valencia": {
     ...catalanReplaced,
     title: "Este servidor s’ha substituït",
-    body: "El servidor de substitució és ara el principal del local. Mantín este servidor apagat.",
+    body: "El servidor de substitució és ara el principal del local. Deixa este servidor apagat.",
     recovery:
       "Per a tornar a fer servir este servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en este servidor.",
   },

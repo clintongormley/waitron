@@ -153,27 +153,27 @@ const catalanDownload: RestrictedDownloadWords = {
   password: "Contrasenya",
   totp: "Codi de l’autenticador",
   throttled: (minutes) =>
-    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba en ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
+    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   emailMissing: "Falta el correu electrònic.",
   passwordMissing: "Falta la contrasenya.",
-  fixFields: "Hi ha camps marcats que cal corregir.",
+  fixFields: "Hi ha camps que no són vàlids.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   heading: "Descarrega les dades d’aquest servidor",
   emergency:
     "Aquest servidor pot tenir dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborri aquest servidor.",
   planned: "Descarrega els registres de facturació que el nou servidor principal no té.",
   waiting:
-    "Si un altre servidor s’ha fet càrrec del local mentre aquest estava apagat o sense connexió, pot ser que aquest tingui dades que l’altre no té. Pots descarregar-les abans que s’esborri aquest servidor.",
+    "Si un altre servidor ha pres el relleu mentre aquest estava apagat o sense connexió, pot ser que aquest tingui dades que l’altre no té. Pots descarregar-les abans que s’esborri aquest servidor.",
   action: "Descarrega",
   insecure: "No es poden descarregar les dades d’aquest servidor amb una connexió HTTP.",
   wipeUnderWay: "No es poden descarregar les dades perquè el servidor s’està esborrant.",
   otherPage: "La sol·licitud de descàrrega prové d’una altra pàgina. No s’ha canviat res.",
   busy: "Aquest servidor ja està creant el fitxer.",
   signInRefused:
-    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. Els comptes són els de l’última vegada que aquest servidor portava el local. No s’ha canviat res.",
+    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. Els comptes són els de l’última vegada que aquest servidor va portar el local. No s’ha canviat res.",
   passkeyAction: "Inicia la sessió amb una clau d’accés",
   passkeyRefused:
-    "No s’ha pogut iniciar la sessió amb aquesta clau d’accés. Les claus d’accés són les de l’última vegada que aquest servidor portava el local. No s’ha canviat res.",
+    "No s’ha pogut iniciar la sessió amb aquesta clau d’accés. Les claus d’accés són les de l’última vegada que aquest servidor va portar el local. No s’ha canviat res.",
   passkeyExpired:
     "La sol·licitud d’inici de sessió amb clau d’accés ha caducat. No s’ha canviat res.",
   passkeyCancelled: "L’inici de sessió amb clau d’accés no s’ha completat.",
@@ -256,17 +256,19 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
     "ca-ES": catalanDownload,
     "ca-ES-valencia": {
       ...catalanDownload,
+      throttled: (minutes) =>
+        `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
       heading: "Descarrega les dades d’este servidor",
       emergency:
         "Este servidor pot tindre dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborre este servidor.",
       waiting:
-        "Si un altre servidor s’ha fet càrrec del local mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
+        "Si un altre servidor ha pres el relleu mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
       insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
       busy: "Este servidor ja està creant el fitxer.",
       signInRefused:
-        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor portava el local. No s’ha canviat res.",
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
       passkeyRefused:
-        "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor portava el local. No s’ha canviat res.",
+        "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
       notPermitted:
         "Este compte no pot descarregar les dades d’este servidor. No s’ha canviat res.",
     },

@@ -1143,6 +1143,7 @@ describe("the waiting start", () => {
       const thisBox = locale === "ca-ES" ? "Aquest servidor" : "Este servidor";
       expect.soft(shown).toContain(`<html lang="${locale}">`);
       expect.soft(shown).toContain(`<h1>${thisBox} està esperant Spare</h1>`);
+      expect.soft(shown).toContain("<strong>Spare</strong> ha pres el relleu.");
       expect.soft(shown).toContain('action="/carry-on"');
       expect
         .soft(shown)

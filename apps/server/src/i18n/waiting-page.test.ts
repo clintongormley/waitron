@@ -25,20 +25,38 @@ describe("waiting page wording", () => {
   it.each(regionalLocales)("uses singular and plural wait times in %s", (locale) => {
     const { carryOn } = WAITING_PAGE_WORDS[locale];
     const download = RESTRICTED_DOWNLOAD_WORDS[locale];
-    expect(carryOn.throttled(1)).toMatch(/\bun minut\b/);
-    expect(carryOn.throttled(2)).toMatch(/\b2 minuts\b/);
-    expect(download.throttled(1)).toMatch(/\bun minut\b/);
-    expect(download.throttled(2)).toMatch(/\b2 minuts\b/);
+    const when = locale === "ca-ES" ? "d’aquí a" : "d’ací a";
+    for (const { throttled } of [carryOn, download]) {
+      expect(throttled(1)).toContain(`${when} un minut. No s’ha canviat res.`);
+      expect(throttled(2)).toContain(`${when} 2 minuts. No s’ha canviat res.`);
+    }
   });
 
-  it.each(regionalLocales)("explains what sign-in does on the stopped page in %s", (locale) => {
-    expect(SHUTDOWN_WAIT_WORDS[locale].body).toContain("Inicia la sessió");
+  it.each([
+    ["ca-ES", "Inicia la sessió per continuar venent aquí o per mantenir-lo aturat."],
+    ["ca-ES-valencia", "Inicia la sessió per a continuar venent ací o per a mantindre’l parat."],
+  ] as const)("explains both stopped-page choices in %s", (locale, explanation) => {
+    expect(SHUTDOWN_WAIT_WORDS[locale].body).toContain(explanation);
   });
 
-  it.each(regionalLocales)("says the venue was unchanged after sign-in refusal in %s", (locale) => {
-    expect(WAITING_PAGE_WORDS[locale].carryOn.signInRefused).toContain("No s’ha canviat res.");
-    expect(RESTRICTED_DOWNLOAD_WORDS[locale].signInRefused).toContain("No s’ha canviat res.");
-  });
+  it.each(regionalLocales)(
+    "says the venue was unchanged after the relevant refusals in %s",
+    (locale) => {
+      const { carryOn } = WAITING_PAGE_WORDS[locale];
+      const download = RESTRICTED_DOWNLOAD_WORDS[locale];
+      for (const refusal of [
+        carryOn.signInRefused,
+        carryOn.notPermitted,
+        download.otherPage,
+        download.signInRefused,
+        download.passkeyRefused,
+        download.passkeyExpired,
+        download.notPermitted,
+      ]) {
+        expect(refusal).toContain("No s’ha canviat res.");
+      }
+    },
+  );
 
   it.each(regionalLocales)("names the replacement guide's language in %s", (locale) => {
     expect(REPLACED_PAGE_WORDS[locale].guide).toContain("(en anglès)");
