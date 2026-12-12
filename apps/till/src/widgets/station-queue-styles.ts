@@ -35,59 +35,12 @@ export const stationQueueStyles = css`
     box-shadow: 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }
 
-  .ticket {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    min-width: var(--wt-till-station-ticket-min-width);
-    padding: var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-top: var(--wt-space-1) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-  }
-
   .kitchen-note {
     margin: 0;
     padding: var(--wt-space-2);
     color: var(--wt-color-text);
     background: var(--wt-color-surface);
     overflow-wrap: anywhere;
-  }
-
-  .ticket-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
-    border: none;
-    border-bottom: 1px solid var(--wt-color-border);
-  }
-
-  button.ticket-head {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    background: none;
-    color: var(--wt-color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .number {
-    font-weight: var(--wt-font-weight-bold);
-  }
-
-  .label {
-    color: var(--wt-color-text);
-  }
-
-  .age {
-    margin-left: auto;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
   }
 
   .elsewhere {
@@ -169,49 +122,6 @@ export const stationQueueStyles = css`
     display: block;
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
-  }
-
-  /* The age band along the card's top, never behind text (D7). */
-  .ticket.age-fresh {
-    border-top-color: var(--wt-color-success);
-  }
-
-  .ticket.age-warm {
-    border-top-color: var(--wt-color-warning);
-  }
-
-  .ticket.age-overdue,
-  .ticket.age-forgotten {
-    border-color: var(--wt-color-danger);
-  }
-
-  /* A board card in a column fills it. */
-  .column .ticket {
-    min-width: 0;
-  }
-
-  /* Every dish held: dashed, as a held line is, with no age band. */
-  .ticket.held {
-    border-style: dashed;
-    border-color: var(--wt-color-field-line);
-  }
-
-  /* .flash is set only while reduced motion is not asked for; the @media rule also stops a card
-         drawn before the preference changed. */
-  .ticket.age-forgotten.flash {
-    animation: age-forgotten-flash var(--wt-duration-pulse-fast) ease-in-out infinite;
-  }
-
-  @keyframes age-forgotten-flash {
-    50% {
-      border-color: var(--wt-color-danger-pulse-dim);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ticket.age-forgotten.flash {
-      animation: none;
-    }
   }
 
   .board-head {

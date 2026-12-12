@@ -1722,6 +1722,11 @@ Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Chee
 Pass it to `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
+Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCardStyles`.
+Give it the card’s bills, band and age timestamp, its content and any actions. A Station card
+can also take a heading action. The template pairs each joined bill’s place and numbers, draws
+its whole border and duration label, and adds a divider when an action is present.
+
 On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
 `--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for
 option answers, extras, dish notes and guest allergy warnings. Extras use muted ink and

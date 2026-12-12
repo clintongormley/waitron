@@ -1,0 +1,108 @@
+import { applyTokens } from "@waitron/ui";
+import { html, nothing, render } from "lit";
+import { afterEach, expect, it } from "vitest";
+import { commands } from "vitest/browser";
+import { kitchenCard, kitchenCardStyles } from "./kitchen-card.js";
+import { rgbContrast, tokenColour } from "./test-helpers.js";
+
+const now = 26 * 60 * 60_000 + 5 * 60_000;
+const mounted: HTMLElement[] = [];
+
+function draw(options: Partial<Parameters<typeof kitchenCard>[0]> = {}, theme = "light") {
+  const host = document.createElement("div");
+  mounted.push(host);
+  document.body.append(host);
+  applyTokens(host);
+  host.dataset.theme = theme;
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = kitchenCardStyles.map((style) => style.styleSheet!);
+  render(
+    kitchenCard({
+      key: "order",
+      orders: [{ orderNumber: 1, dining: "eat_in", places: ["T4"] }],
+      allergy: false,
+      held: false,
+      ready: false,
+      band: "fresh",
+      ageFrom: 0,
+      now,
+      reducedMotion: true,
+      body: html`<p>Fish</p>`,
+      actions: [],
+      help: nothing,
+      ...options,
+    }),
+    root,
+  );
+  return { host, root, card: root.querySelector("article")! };
+}
+
+afterEach(async () => {
+  for (const host of mounted.splice(0)) host.remove();
+  await commands.emulateReducedMotion(false);
+});
+
+it.each([
+  ["fresh", false, "--wt-color-border", "--wt-color-badge-neutral-tint", "1px"],
+  ["warm", false, "--wt-color-warning", "--wt-color-warning", "3px"],
+  ["overdue", false, "--wt-color-danger", "--wt-color-danger", "3px"],
+  ["fresh", true, "--wt-color-success", "--wt-color-tab-ready-tint", "3px"],
+  ["overdue", true, "--wt-color-danger", "--wt-color-danger", "3px"],
+  ["forgotten", true, "--wt-color-danger", "--wt-color-danger", "3px"],
+] as const)(
+  "draws %s (Ready: %s) around the whole card and paints its age label",
+  (band, ready, edge, fill, width) => {
+    const { root, card } = draw({ band, ready });
+    const style = getComputedStyle(card);
+    expect(style.borderRadius).toBe("10px");
+    expect(style.borderTopWidth).toBe(width);
+    for (const side of ["Top", "Right", "Bottom", "Left"] as const)
+      expect(style[`border${side}Color`]).toBe(tokenColour(root, edge));
+    const age = card.querySelector(".age")!;
+    expect(age.textContent).toBe(ready ? "Ready 26 h 5 min" : "26 h 5 min");
+    expect(getComputedStyle(age).backgroundColor).toBe(tokenColour(root, fill));
+  },
+);
+
+it.each(["light", "dark"])(
+  "draws an untimed held card with a legible dashed border (%s)",
+  (theme) => {
+    const { root, card } = draw({ held: true, band: null, ageFrom: null }, theme);
+    const style = getComputedStyle(card);
+    const line = tokenColour(root, "--wt-color-field-line");
+    expect(style.borderTopWidth).toBe("2px");
+    for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+      expect(style[`border${side}Style`]).toBe("dashed");
+      expect(style[`border${side}Color`]).toBe(line);
+    }
+    expect(rgbContrast(line, style.backgroundColor)).toBeGreaterThanOrEqual(3);
+    expect(card.querySelector(".age")).toBeNull();
+  },
+);
+
+it("adds a divider only when the card has an action", () => {
+  expect(draw({ actions: [nothing] }).card.querySelector("footer")).toBeNull();
+  const footer = draw({ actions: [nothing, html`<button>Fire</button>`] }).card.querySelector(
+    "footer",
+  )!;
+  expect(getComputedStyle(footer).borderTopWidth).toBe("1px");
+  expect(footer.querySelector("button")!.textContent).toBe("Fire");
+});
+
+it("pulses the forgotten border at the configured speed and stops when reduced motion is enabled", async () => {
+  await commands.emulateReducedMotion(false);
+  const { host, root, card } = draw({ band: "forgotten", reducedMotion: undefined });
+  expect(getComputedStyle(card).animationName).toBe("age-forgotten-flash");
+  expect(getComputedStyle(card).animationDuration).toBe("1s");
+  const [animation] = card.getAnimations();
+  animation!.pause();
+  animation!.currentTime = 500;
+  const dim = tokenColour(root, "--wt-color-danger-pulse-dim");
+  expect(getComputedStyle(card).borderTopColor).toBe(dim);
+  expect(getComputedStyle(card).borderLeftColor).toBe(dim);
+  host.style.setProperty("--wt-duration-pulse-fast", "3000ms");
+  expect(getComputedStyle(card).animationDuration).toBe("3s");
+  await commands.emulateReducedMotion(true);
+  expect(getComputedStyle(card).animationName).toBe("none");
+  expect(getComputedStyle(card).borderTopColor).toBe(tokenColour(root, "--wt-color-danger"));
+});

@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { PassBoard } from "../api/kitchen-api.js";
 import { helpText } from "../i18n/help-strings.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { type BoardMeasure, columnsFit } from "../state/kitchen-board-fit.js";
 import { type ColumnKey, type ColumnState, PASS_COLUMNS } from "../state/kitchen-columns.js";
 import { type OverviewRow, overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -25,7 +25,6 @@ import { groupName } from "./group-name.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import {
   BoardWidth,
-  ageAccentClasses,
   columnHeading,
   dishAllergens,
   dishModifiers,
@@ -35,13 +34,8 @@ import {
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
-import {
-  kitchenAllergyBlock,
-  kitchenAllergyMarker,
-  kitchenAllergyStyles,
-} from "./kitchen-allergy-block.js";
-import { orderNumber, orderNumberStyles } from "./order-number.js";
-import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
+import { kitchenAllergyBlock, kitchenAllergyStyles } from "./kitchen-allergy-block.js";
+import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
 import { queueCrossRefs } from "./queue-crossrefs.js";
 
 type ServerColumn = "held" | "toFire" | "inProgress" | "ready";
@@ -94,8 +88,7 @@ export class TillPassBoard extends LitElement {
     baseStyles,
     nutritionIconStyles,
     kitchenAllergyStyles,
-    orderNumberStyles,
-    takeAwayMarkStyles,
+    kitchenCardStyles,
     kitchenBoardStyles,
     kitchenHelpStyles,
     css`
@@ -149,86 +142,12 @@ export class TillPassBoard extends LitElement {
         writing-mode: horizontal-tb;
       }
 
-      .ticket {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-left: var(--wt-space-1) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-      }
-
-      .ticket.held {
-        border-style: dashed;
-        border-left-style: solid;
-        border-color: var(--wt-color-field-line);
-      }
-
-      .ticket.age-warm {
-        border-left-color: var(--wt-color-primary);
-      }
-
-      .ticket.age-overdue,
-      .ticket.age-forgotten {
-        border-left-color: var(--wt-color-danger);
-      }
-
-      /* .flash is set only while reduced motion is not asked for; the @media rule also stops a card
-         drawn before the preference changed. */
-      .ticket.age-forgotten.flash {
-        animation: age-forgotten-flash var(--wt-duration-pulse-fast) ease-in-out infinite;
-      }
-
-      @keyframes age-forgotten-flash {
-        50% {
-          border-left-color: transparent;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .ticket.age-forgotten.flash {
-          animation: none;
-        }
-      }
-
-      .ticket-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: var(--wt-space-2);
-      }
-
-      .kind,
-      .number {
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .age {
-        margin-inline-start: auto;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-
-      /* Muted text and a dotted box, never opacity, which would fail the contrast sweep; the
-         caption says why in words. */
       .item.dimmed {
-        border-style: dotted;
-        border-left-style: solid;
-        border-top-color: var(--wt-color-text-muted);
-        border-right-color: var(--wt-color-text-muted);
-        border-bottom-color: var(--wt-color-text-muted);
         color: var(--wt-color-text-muted);
       }
 
       .item.dimmed :is(.item-note, .modifier-answer) {
         color: var(--wt-color-text-muted);
-      }
-
-      .item.dimmed.held {
-        border-style: dashed;
-        border-left-style: solid;
       }
 
       .item-caption,
@@ -406,52 +325,50 @@ export class TillPassBoard extends LitElement {
 
   #card(view: CardView): TemplateResult {
     const { card } = view;
-    const accent =
-      view.column === "held"
-        ? "held"
-        : view.band === null
-          ? ""
-          : ageAccentClasses(view.band, this.reducedMotion);
     const badge = this.#help.on && !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;
-    return html`<article class="ticket help-anchor help-inset ${accent}" data-card=${card.key}>
-      <div class="ticket-head">
-        ${view.kindWord === null ? nothing : html`<span class="kind">${view.kindWord}</span>`}
-        ${card.orders.map(
-          (order) =>
-            html`<span class="number">${orderNumber(order.orderNumber, order.formerNumbers)}</span>
-              ${order.dining === "takeaway" ? takeAwayMark() : nothing}
-              ${placeLabel(passOrderPlace(order))}`,
+    const course = view.items[0]?.item.course;
+    return kitchenCard({
+      key: card.key,
+      orders: card.orders.map((order) => {
+        const place = passOrderPlace(order);
+        return { ...order, places: place === undefined ? [] : [place] };
+      }),
+      groupName: card.group?.numberPartyLabel ? groupName(card.group) : undefined,
+      course:
+        course && view.items.every(({ item }) => item.course?.id === course.id)
+          ? (course.name ?? undefined)
+          : undefined,
+      allergy: view.allergy,
+      held: view.column === "held",
+      ready: view.ageWord === "ready",
+      band: view.band,
+      ageFrom: view.ageFrom === null ? null : Date.parse(view.ageFrom),
+      now: this.now,
+      reducedMotion: this.reducedMotion,
+      body: html`
+        ${card.orders.map((order) =>
+          kitchenOrderNote(
+            order.kitchenNote,
+            card.orders.length === 1 ? "" : ` #${order.orderNumber}`,
+          ),
         )}
-        ${card.group === undefined ? nothing : html`<span class="group-name">${groupName(card.group)}</span>`}
-        ${kitchenAllergyMarker(view.allergy)} ${this.#age(view)}
-      </div>
-      ${card.orders.map((order) =>
-        order.kitchenNote
-          ? html`<p class="kitchen-note" data-kitchen-note>
-              ${t("kitchen_note.heading")}: ${order.kitchenNote}
-            </p>`
-          : nothing,
-      )}
-      <ul class="items">
-        ${this.#rowsOf(view).map((members) => this.#item(members))}
-      </ul>
-      ${this.#fire(view)}${this.#groupReady(view)}${this.#billReady(view)}${this.#reprints(view)}${
-        badge
-          ? helpBadge("help.pass.card", helpText("help.kitchen.cards_part"), {
-              guide: "kitchen-service.pass-screen",
-            })
-          : nothing
-      }
-    </article>`;
-  }
-
-  #age(view: CardView): TemplateResult | typeof nothing {
-    if (view.ageFrom === null) return nothing;
-    const ago = elapsedAgo(Date.parse(view.ageFrom), this.now);
-    return html`<span class="age"
-      >${view.ageWord === "ready" ? fill(t("table.row_ready_ago"), { ago }) : ago}</span
-    >`;
+        <ul class="items">
+          ${this.#rowsOf(view).map((members) => this.#item(members))}
+        </ul>
+      `,
+      actions: [
+        this.#fire(view),
+        this.#groupReady(view),
+        this.#billReady(view),
+        ...this.#reprints(view),
+      ],
+      help: badge
+        ? helpBadge("help.pass.card", helpText("help.kitchen.cards_part"), {
+            guide: "kitchen-service.pass-screen",
+          })
+        : nothing,
+    });
   }
 
   /** `members`: identical portions drawn as one row from its first. */
@@ -558,8 +475,8 @@ export class TillPassBoard extends LitElement {
 
   /** Its accessible name is the slotted text: a one-bill card's heading gives the bill, and a card
    * across bills names each bill's button. */
-  #reprints(view: CardView): TemplateResult[] | typeof nothing {
-    if (!this.showReprint || this.mode === "monitor" || view.column === "held") return nothing;
+  #reprints(view: CardView): TemplateResult[] {
+    if (!this.showReprint || this.mode === "monitor" || view.column === "held") return [];
     const { orders } = view.card;
     return orders.map(
       ({ orderId, orderNumber }) =>
@@ -576,10 +493,6 @@ export class TillPassBoard extends LitElement {
   #emit(name: string, detail: object): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-}
-
-function placeLabel(place: string | undefined): TemplateResult | typeof nothing {
-  return place ? html`<span class="label">${place}</span>` : nothing;
 }
 
 /** A portion's time is keyed only as the Forgotten mark it draws. */

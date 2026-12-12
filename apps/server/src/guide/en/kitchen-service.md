@@ -183,20 +183,20 @@ press Enter or Space to open it.
 When a station has dishes waiting or being prepared, the chooser shows how many are **cooking**.
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
-order. A card names its table by the table's short name; a counter order with no table reads
-**Counter #12**. Look for the name staff typed beside the order number or delivery table.
+order. Look for the table’s short name or **Counter** at the top. The order number is below it.
+On a card with several bills, find each order number beside its table or label.
 A takeaway order's card heading, and its kitchen paper, say **Take away**, so
 pack it. A card sits in the column of its least advanced dish, **Waiting**, **Preparing** or
 **Ready**, with the card that has waited longest first. Its minutes count from when its first dish
-was sent to this station to be cooked, or moved here. Tap a column's heading, which shows how many
+was sent to this station. On **Ready**, the minutes count from the last recorded ready time. Tap a column's heading, which shows how many
 cards the column holds, to collapse it to a narrow strip that keeps its name and count
 (**Ready · 3**); tap it again to open it. Tap a dish to move it on one step, or tap the card's
 heading to move the card on: only the dishes holding it back move, so a dish already further on
 stays where it is. Tap a **Ready** dish to put it back to **Preparing**, for example after a
 mistaken tap; this works until it is served. On a **Whole ticket** card, a tap on a dish moves the
-card's dishes at the same stage. A card's top edge turns from green to amber as it waits, then its
-whole border red, by the station's late flags, and a forgotten card's border pulses; it holds still
-on a device set to reduce motion.
+card’s dishes at the same stage. Watch the whole border and the minutes label. They turn amber
+and then red as dishes wait. Green marks Ready while the card is within its late limit. A
+forgotten card’s border pulses when the device allows motion.
 
 A card whose dishes are all held is dashed and shows no minutes. It says **Held, not released**
 until the waiter [requests cooking](kitchen-service.md#request-cooking), and **Waiting for the
@@ -271,12 +271,12 @@ every dish is ready. **Overview** is hidden until you show it in **Columns**, an
 It leaves out dimmed dishes and counts the rest as the station screen's does, with dishes held or
 waiting for the pass after the **+**.
 
-A card's heading says what the waiter sent, **New order**, **Next course** or **Added** (a held card
-says none of them), then its order number, table and group. It names a table by its [short
-name](table-service.md#short-names), such as **T4**, or **T4+T5** for tables joined together. The age counts from when the waiter sent the order. On a **Ready** card, **Ready 3 min ago**
-counts from when its last dish was ready. A held card shows no age. The card's left edge takes the brand
-colour, then turns red, as time passes since its dishes were sent, by their stations' late flags. A
-ready dish keeps counting, so a **Ready** card turns red too. A dish sent too long ago says
+Find the table’s [short name](table-service.md#short-names) at the top, such as **T4** or **T4+T5**
+for joined tables. Find the order number below it. On a card with several bills, each order
+number sits beside its table or label. The minutes count from when the waiter asked for the dishes.
+**Ready 3 min** counts from the last dish’s ready time. Held cards have a dashed border and no age.
+Watch the whole border and the minutes label for amber and red as dishes wait. A late Ready card
+also turns red. A dish sent too long ago says
 **Forgotten**, and the row above the columns counts the red cards (**2 overdue**). Each dish shows
 its state and station, such as **Preparing · Grill**; a held dish shows neither.
 

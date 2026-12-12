@@ -92,36 +92,20 @@ export const kitchenBoardStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-1);
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-left: var(--wt-space-1) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
-    background: var(--wt-color-surface);
+    padding: var(--wt-space-2) 0;
+    border: 0;
+    background: transparent;
     color: var(--wt-color-text);
   }
 
-  .item.state-queued,
-  .line.state-queued {
-    border-left-color: var(--wt-color-text-muted);
-  }
-
-  .item.state-preparing,
-  .line.state-preparing {
-    border-left-color: var(--wt-color-primary);
-  }
-
-  .item.state-ready,
-  .line.state-ready {
-    border-left-color: var(--wt-color-success);
+  .item + .item,
+  .lines > li + li {
+    border-top: 1px solid var(--wt-color-border);
   }
 
   .item.held,
   .line.held {
-    border-style: dashed;
-    border-left-style: solid;
-    border-top-color: var(--wt-color-field-line);
-    border-right-color: var(--wt-color-field-line);
-    border-bottom-color: var(--wt-color-field-line);
+    border-top: 1px dashed var(--wt-color-field-line);
   }
 
   .item-name,

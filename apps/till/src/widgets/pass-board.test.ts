@@ -1,13 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import {
-  cleanupWidgets,
-  mountWidget,
-  resetPage,
-  rgbContrast,
-  tokenColour,
-} from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
 import { CARD_COLUMN_TEXT_WIDTHS, OVERVIEW_COLUMN_REMS } from "../state/kitchen-board-fit.js";
 import { type ColumnKey, type ColumnState, PASS_COLUMNS } from "../state/kitchen-columns.js";
 import { overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -226,14 +220,14 @@ describe("A773 pass board widget", () => {
     expect(root(el).querySelector('[data-column="overview"]')).toBeNull();
   });
 
-  it("draws a To fire card's kind, table, group, minutes and captions, and Fire emits its key once", async () => {
+  it("draws a To fire card's table, minutes and captions, and Fire emits its key once", async () => {
     const el = await mountBoard({ board: passBoard({ toFire: [toFireCard] }) });
     const card = cardOf(el, toFireCard.key);
     const text = card.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain(t("pass.kind.new_order"));
+    expect(text).not.toContain("New order");
     expect(text).toContain("T4");
-    expect(text).toContain(t("table.group_n").replace("{n}", "2"));
-    expect(text).toContain("7 min ago");
+    expect(card.querySelector(".group-name")).toBeNull();
+    expect(card.querySelector(".age")!.textContent).toBe("7 min");
     expect(itemOf(el, "req-1").textContent).toContain(t("pass.waiting_for_pass"));
     expect(itemOf(el, "req-1").textContent).toContain("Grill");
 
@@ -366,7 +360,7 @@ describe("A773 pass board widget", () => {
     const card = cardOf(el, emptied.key);
     expect(card.querySelector(".number")!.textContent).toContain("15");
     expect(card.querySelector(".label")!.textContent).toBe("T7");
-    expect(card.querySelector(".age")!.textContent).toBe("9 min ago");
+    expect(card.querySelector(".age")!.textContent).toBe("9 min");
     expect(card.querySelector('[data-group-ready="g2"]')).not.toBeNull();
     expect(card.querySelector('[data-reprint="order-4"]')).not.toBeNull();
     expect(card.querySelectorAll("[data-item]")).toHaveLength(0);
@@ -434,32 +428,6 @@ describe("A773 pass board widget", () => {
     expect(itemOf(el, "held-1").classList.contains("held")).toBe(true);
     expect(getComputedStyle(itemOf(el, "held-1")).borderTopStyle).toBe("dashed");
   });
-
-  it.each(["light", "dark"] as const)(
-    "draws a held card's and its held dishes' dashes in the field-line colour, 3:1 against the card (%s)",
-    async (theme) => {
-      const el = await mountBoard({ board: passBoard({ held: [heldCard], toFire: [toFireCard] }) });
-      const host = el.parentElement!;
-      host.setAttribute("data-theme", theme);
-      const line = tokenColour(host, "--wt-color-field-line");
-      const border = tokenColour(host, "--wt-color-border");
-      expect(line).not.toBe(border);
-      const style = getComputedStyle(cardOf(el, heldCard.key));
-      expect(style.borderTopStyle).toBe("dashed");
-      expect(style.borderLeftStyle).toBe("solid");
-      for (const side of ["Top", "Right", "Bottom", "Left"] as const)
-        expect(style[`border${side}Color`]).toBe(line);
-      expect(rgbContrast(line, style.backgroundColor)).toBeGreaterThanOrEqual(3);
-      const other = getComputedStyle(cardOf(el, toFireCard.key));
-      for (const side of ["Top", "Right", "Bottom"] as const)
-        expect(other[`border${side}Color`]).toBe(border);
-      expect(other.borderLeftColor).not.toBe(line);
-      const heldDish = getComputedStyle(itemOf(el, "held-1"));
-      expect(heldDish.borderTopStyle).toBe("dashed");
-      expect(heldDish.borderTopColor).toBe(line);
-      expect(heldDish.borderLeftColor).not.toBe(line);
-    },
-  );
 
   it("draws the owner's column order and leaves the columns they hid out", async () => {
     const el = await mountBoard({
@@ -552,18 +520,7 @@ describe("A773 pass board widget", () => {
   it("dates a Ready card by when it was ready, in whole minutes passed", async () => {
     const halfPast = passCard({ ...readyCard, key: "bill:order-8", readyAt: minutesAgo(3.5) });
     const el = await mountBoard({ board: passBoard({ ready: [halfPast] }) });
-    expect(cardOf(el, halfPast.key).querySelector(".age")!.textContent!.trim()).toBe(
-      "Ready 3 min ago",
-    );
-  });
-
-  it("draws a dimmed dish in a dotted box and its own dish in a solid one", async () => {
-    const card = passCard({
-      items: [passItem({ id: "dim-1", informational: true }), passItem({ id: "own-1" })],
-    });
-    const el = await mountBoard({ board: passBoard({ inProgress: [card] }) });
-    expect(getComputedStyle(itemOf(el, "dim-1")).borderTopStyle).toBe("dotted");
-    expect(getComputedStyle(itemOf(el, "own-1")).borderTopStyle).toBe("solid");
+    expect(cardOf(el, halfPast.key).querySelector(".age")!.textContent!.trim()).toBe("Ready 3 min");
   });
 
   describe("in Spanish", () => {
@@ -574,7 +531,7 @@ describe("A773 pass board widget", () => {
     });
     afterEach(() => setLocale(previous));
 
-    it("reads the column headings and kind words from the Spanish menu", async () => {
+    it("reads the column headings from the Spanish menu", async () => {
       const el = await mountBoard({
         board: passBoard({ held: [heldCard], toFire: [toFireCard], inProgress: [billInProgress] }),
       });
@@ -585,26 +542,7 @@ describe("A773 pass board widget", () => {
       ).toContain(t("pass.column.held", "es-ES"));
       expect(heading("toFire")).toContain(t("pass.column.to_fire", "es-ES"));
       expect(heading("inProgress")).toContain(t("pass.column.in_progress", "es-ES"));
-      expect(cardOf(el, toFireCard.key).textContent).toContain(t("pass.kind.new_order", "es-ES"));
-      expect(cardOf(el, billInProgress.key).textContent).toContain(
-        t("pass.kind.new_order", "es-ES"),
-      );
       expect(t("pass.column.to_fire", "es-ES")).not.toBe(t("pass.column.to_fire", "en"));
-    });
-
-    it("rewords a card's kind on the next draw after the language changes, the board unchanged", async () => {
-      setLocale("en");
-      const el = await mountBoard({ board: passBoard({ toFire: [toFireCard] }) });
-      expect(cardOf(el, toFireCard.key).querySelector(".kind")!.textContent).toBe(
-        t("pass.kind.new_order", "en"),
-      );
-      setLocale("es-ES");
-      el.requestUpdate();
-      await el.updateComplete;
-      expect(cardOf(el, toFireCard.key).querySelector(".kind")!.textContent).toBe(
-        t("pass.kind.new_order", "es-ES"),
-      );
-      expect(t("pass.kind.new_order", "es-ES")).not.toBe(t("pass.kind.new_order", "en"));
     });
   });
 

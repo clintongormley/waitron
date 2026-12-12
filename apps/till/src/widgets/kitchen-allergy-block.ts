@@ -18,8 +18,12 @@ export const kitchenAllergyStyles = css`
     display: block;
   }
   .kitchen-allergy-marker {
-    color: var(--wt-color-danger);
-    font-weight: var(--wt-font-weight-bold);
+    background: var(--wt-color-danger);
+    color: var(--wt-color-on-danger);
+    border-radius: calc((var(--wt-radius-sm) + var(--wt-radius-md)) / 2);
+    padding: var(--wt-space-1) var(--wt-space-2);
+    font-weight: var(--wt-font-weight-kitchen-allergy);
+    text-transform: uppercase;
   }
 `;
 
@@ -36,7 +40,7 @@ export function kitchenAllergyMarker(visible: boolean): TemplateResult | typeof 
         data-allergy-marker
         role="img"
         aria-label=${t("kitchen_allergy.marker", allergyLanguage())}
-        >!</span
+        >${t("kitchen_allergy.label", allergyLanguage())}</span
       >`
     : nothing;
 }

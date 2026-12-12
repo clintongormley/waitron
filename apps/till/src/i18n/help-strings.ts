@@ -47,7 +47,7 @@ export const helpEn = {
   "help.kitchen.merge":
     "Switches between a board for each station and one board for all of them, where each dish names its station. This device remembers the choice.",
   "help.pass.card":
-    "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. A dashed card is held: the waiter hasn't asked for it yet. A card's left edge changes colour, then turns red, the longer its dishes wait.",
+    "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. A dashed card is held: the waiter hasn't asked for it yet. The whole border turns amber, then red, as the dishes wait.",
   "help.pass.ready":
     "Marks the food on this card ready at every station, including dishes this screen doesn't show. Dishes not yet sent to cook stay as they are.",
 } as const;
@@ -98,7 +98,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.kitchen.merge":
     "Cambia entre un tablero por estación y un solo tablero para todas, donde cada plato indica su estación. Este dispositivo recuerda la elección.",
   "help.pass.card":
-    "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Una tarjeta con borde discontinuo está en espera: el camarero aún no la ha pedido. El borde izquierdo de una tarjeta cambia de color y luego pasa a rojo cuanto más esperan sus platos.",
+    "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Una tarjeta con borde discontinuo está en espera: el camarero aún no la ha pedido. Todo el borde pasa a ámbar y luego a rojo mientras esperan los platos.",
   "help.pass.ready":
     "Marca como lista la comida de esta tarjeta en todas las estaciones, también los platos que esta pantalla no muestra. Los platos que aún no se han mandado a preparar se quedan como están.",
 };
@@ -130,7 +130,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.merge":
       "Canvia entre una vista per estació i una de sola per a totes, on cada plat indica l’estació. El dispositiu recorda la tria.",
     "help.pass.card":
-      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Una vora discontínua indica que la comanda és en espera: el personal de sala encara no l’ha demanada. La vora esquerra canvia de color i acaba en vermell com més esperen els plats.",
+      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seves estacions perquè els preparin. Una vora discontínua indica que la comanda és en espera: el personal de sala encara no l’ha demanada. Tota la vora passa a ambre i després a vermell mentre esperen els plats.",
     "help.pass.ready":
       "Marca els plats d’aquesta targeta com a preparats a totes les estacions, també els que no es mostren en aquesta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.label": "Ajuda",
@@ -169,7 +169,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.notices":
       "Llig cada canvi, que indica la comanda, i toca «D’acord». Això lleva l’avís de totes les pantalles d’esta estació sense canviar la targeta.",
     "help.pass.card":
-      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seues estacions perquè els preparen. Una vora discontínua indica que la comanda està en espera: el personal de sala encara no l’ha demanada. La vora esquerra canvia de color i acaba en roig com més esperen els plats.",
+      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seues estacions perquè els preparen. Una vora discontínua indica que la comanda està en espera: el personal de sala encara no l’ha demanada. Tota la vora passa a ambre i després a roig mentre esperen els plats.",
     "help.pass.ready":
       "Marca els plats d’esta targeta com a preparats en totes les estacions, també els que no es mostren en esta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.floor.tables_map":

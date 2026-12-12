@@ -205,22 +205,21 @@ Si en una estación hay platos en espera o en preparación, el selector muestra 
 **en cocina**.
 
 La pantalla de estación muestra una tarjeta por cada grupo de platos que envió una mesa, y una por
-cada pedido de mostrador. Una tarjeta nombra su mesa por su nombre corto; un pedido de mostrador sin
-mesa dice **Mostrador #12**. Busca el nombre que se escribió junto al número de pedido o la mesa
-de entrega. La cabecera de la tarjeta de un pedido para llevar, y su comanda
+cada pedido de mostrador. Arriba verás el nombre corto de la mesa o **Mostrador**. Debajo está el
+número de pedido. Si hay varias cuentas, busca cada número junto a su mesa o nombre. La cabecera de la tarjeta de un pedido para llevar, y su comanda
 impresa, dicen **Para llevar**, para que lo empaquetes. Una tarjeta está en la columna de su plato
 menos avanzado, **En cola**, **Preparando** o **Listo**, y primero va la que lleva más tiempo
-esperando. Sus minutos cuentan desde que su primer plato se envió a esta estación para prepararlo, o se pasó a
-ella. Toca la cabecera de una columna, que muestra cuántas tarjetas tiene, para plegarla en una
+esperando. Los minutos cuentan desde que se envió su primer plato a esta estación. En **Listo**,
+cuentan desde la última hora registrada en que un plato quedó listo. Toca la cabecera de una columna, que muestra cuántas tarjetas tiene, para plegarla en una
 franja estrecha que conserva su nombre y su número (**Listo · 3**); tócala otra vez para abrirla.
 Toca un plato para avanzarlo un paso, o toca la cabecera de la tarjeta para avanzar la tarjeta: solo
 avanzan los platos que la retienen, así que un plato que ya va más adelante se queda donde está.
 Toca un plato **Listo** para devolverlo a **Preparando**, por ejemplo tras un toque por error; se
 puede hasta que se sirve. En una tarjeta de **Toda la comanda**, un toque en un plato avanza los
-platos de la tarjeta que están en la misma fase. El borde superior de una tarjeta pasa de verde a
-ámbar mientras espera, y después todo el borde a rojo, según los avisos de demora de la estación, y
-el borde de una tarjeta olvidada late; en un dispositivo configurado para reducir el movimiento se
-queda quieto.
+platos de la tarjeta que están en la misma fase. Fíjate en todo el borde y en la etiqueta de
+minutos. Pasan de ámbar a rojo mientras esperan los platos. El verde indica **Listo** mientras
+la tarjeta esté dentro de su límite de demora. El borde de una tarjeta olvidada late si el dispositivo
+permite el movimiento.
 
 Una tarjeta cuyos platos están todos en espera tiene el borde discontinuo y no muestra minutos. Dice
 **En espera, sin marchar** hasta que el camarero [pida la
@@ -303,14 +302,12 @@ curso** mientras sus platos están en sus estaciones y en **Listo** cuando todos
 platos atenuados y cuenta los demás como el de la pantalla de estación, con los que están en espera o
 esperan al pase tras el **+**.
 
-La cabecera de una tarjeta dice qué envió el camarero, **Nuevo pedido**, **Siguiente orden del plato** o
-**Añadido** (una tarjeta en espera no dice ninguno), y después su número de pedido, su mesa y su
-grupo. Nombra la mesa por su [nombre corto](table-service.md#short-names), como **M4**, o **M4+M5**
-para mesas unidas. El tiempo cuenta desde que el camarero lo envió. En una tarjeta en **Listo**,
-**Listo hace 3 min** cuenta desde que su último plato estuvo listo. Una tarjeta en espera no muestra
-el tiempo. El borde izquierdo de la tarjeta toma el color de marca y luego pasa a rojo a medida que
-pasa el tiempo desde que se enviaron sus platos, según los avisos de demora de sus estaciones. Un
-plato listo sigue contando, así que una tarjeta en **Listo** también pasa a rojo. Un plato enviado
+Arriba verás el [nombre corto](table-service.md#short-names) de la mesa, como **M4** o **M4+M5**
+para mesas unidas. Debajo está el número de pedido. Si hay varias cuentas, cada número aparece
+junto a su mesa o nombre. Los minutos cuentan desde que el camarero pidió los platos.
+**Listo 3 min** cuenta desde que el último plato quedó listo. Una tarjeta en espera tiene el borde
+discontinuo y no muestra minutos. Fíjate en el borde y en la etiqueta de minutos, que pasan de ámbar
+a rojo mientras esperan los platos. Una tarjeta **Listo** con retraso también pasa a rojo. Un plato enviado
 hace demasiado tiempo dice **Olvidado**, y la fila encima de las columnas cuenta las tarjetas en
 rojo (**2 con retraso**). Cada plato muestra su estado y su estación, como **Preparando ·
 Parrilla**; un plato en espera no muestra ninguno de los dos.

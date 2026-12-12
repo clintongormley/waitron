@@ -21,6 +21,7 @@ export const catalanKitchen = {
   "expo.watcher_empty": "Res pendent aquí",
   "expo.zone_not_allowed": "El perfil d’aquest dispositiu no permet treballar en aquesta zona.",
   "kitchen_allergy.clash": "Conté {allergens} — s’ha enviat igualment",
+  "kitchen_allergy.label": "Al·lèrgia",
   "kitchen_allergy.line": "AL·LÈRGIA · {who}: {allergens}",
   "kitchen_allergy.marker": "Al·lèrgia en aquesta comanda",
   "kitchen_screen.choose_again": "Aquest dispositiu no té cap estació ni zona per mostrar aquí.",
@@ -41,9 +42,6 @@ export const catalanKitchen = {
   "pass.column.to_fire": "Per enviar",
   "pass.columns_held_to_fire": "En espera + Per enviar",
   "pass.fire": "Envia ara",
-  "pass.kind.added": "Afegit",
-  "pass.kind.new_order": "Comanda nova",
-  "pass.kind.next_course": "Torn de plats següent",
   "pass.other_pass": "{station}: pendent del seu passe",
   "pass.station_closed_dish": "{station} està tancada per avui: aquest plat no es pot enviar",
   "pass.station_closed_extra":

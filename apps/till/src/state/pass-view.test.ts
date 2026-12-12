@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { OverviewFact, PassCard, PassCardItem } from "../api/kitchen-api.js";
-import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   PASS_NOW,
@@ -162,20 +161,6 @@ describe("A773 pass view", () => {
         closed: "extra",
       },
     });
-  });
-
-  it("words each card's kind from the menu, and a held card's not at all", () => {
-    setLocale("es");
-    expect(onlyView("held", passCard({ kind: "held", items: [heldItem()] })).kindWord).toBeNull();
-    expect(onlyView("toFire", passCard({ kind: "new_order" })).kindWord).toBe(
-      es["pass.kind.new_order"],
-    );
-    expect(onlyView("toFire", passCard({ kind: "next_course" })).kindWord).toBe(
-      es["pass.kind.next_course"],
-    );
-    expect(onlyView("inProgress", passCard({ kind: "added" })).kindWord).toBe(
-      es["pass.kind.added"],
-    );
   });
 
   it("ages cards from their request or readiness and bands every dish in view on the clock", () => {

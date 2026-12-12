@@ -1,4 +1,4 @@
-import { commands, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setContentLanguages, setHelpMode } from "@waitron/ui";
 import { type StationThresholds, allergenLabel, allergenName } from "@waitron/shared";
@@ -11,9 +11,7 @@ import {
   pageAt,
   PHONE_FONT,
   resetPage,
-  rgbContrast,
   textRects,
-  tokenColour,
   segmentedButton,
   segmentedButtons,
 } from "./test-helpers.js";
@@ -1265,16 +1263,16 @@ describe("till-station-queue — courses & fire", () => {
     expect(getComputedStyle(held.querySelector(".line-name")!).color).toBe("rgb(4, 5, 6)");
   });
 
-  it("a held line is dashed, keeping the solid left edge every dish row's state colours", async () => {
+  it("a held line starts with a dashed rule and has no box around it", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [coursedOrder],
       stationId: "st-1",
     });
     const style = getComputedStyle(el.shadowRoot!.querySelector('[data-item="it-main"]')!);
-    expect(style.borderLeftStyle).toBe("solid");
+    expect(style.borderLeftStyle).toBe("none");
     expect(style.borderTopStyle).toBe("dashed");
-    expect(style.borderRightStyle).toBe("dashed");
-    expect(style.borderBottomStyle).toBe("dashed");
+    expect(style.borderRightStyle).toBe("none");
+    expect(style.borderBottomStyle).toBe("none");
   });
 
   it("rail: a held line does not emit an advance when clicked (it is not a bump target)", async () => {
@@ -1957,9 +1955,7 @@ describe("till-station-queue — a seated party's groups", () => {
     const [moved, held, , fired] = cards(el);
     expect(moved!.querySelector(".group-name")).toBeNull();
     expect(moved!.querySelector('[data-item="it-moved"]')).not.toBeNull();
-    expect(fired!.querySelector(".ticket-head")!.textContent).toContain(
-      t("table.group_n").replace("{n}", "2"),
-    );
+    expect(fired!.querySelector(".group-name")).toBeNull();
     expect(
       [...held!.querySelectorAll<HTMLElement>("[data-item]")].map((i) => i.dataset.item),
     ).toEqual(["it-steak", "it-fish"]);
@@ -2991,18 +2987,13 @@ describe("the board's cards", () => {
     expect(cards.map((card) => card.dataset.cardGroup)).toEqual(["g-1", "none", "g-2"]);
     expect(cards.map(dishesOn)).toEqual([["first"], ["moved"], ["late"]]);
     expect(cards.map((card) => flat(card.querySelector(".ticket-head .age")!))).toEqual([
-      "45 min ago",
-      "25 min ago",
-      "3 min ago",
+      "45 min",
+      "25 min",
+      "3 min",
     ]);
     expect(cards[0]!.classList.contains("age-forgotten")).toBe(true);
     expect(cards[2]!.classList.contains("age-fresh")).toBe(true);
-    expect(flat(cards[0]!.querySelector(".ticket-head")!)).toContain(
-      t("table.group_n").replace("{n}", "1"),
-    );
-    expect(flat(cards[2]!.querySelector(".ticket-head")!)).toContain(
-      t("table.group_n").replace("{n}", "2"),
-    );
+    expect(cards.every((card) => card.querySelector(".group-name") === null)).toBe(true);
   });
 
   it("draws one card for a group sent across two bills, with both bills' numbers", async () => {
@@ -3025,7 +3016,10 @@ describe("the board's cards", () => {
     expect(card!.dataset.cardGroup).toBe("g-2");
     expect([...card!.querySelectorAll(".ticket-head .number")].map(flat)).toEqual(["#12", "#13"]);
     expect([...card!.querySelectorAll(".ticket-head .label")].map(flat)).toEqual(["Table 7"]);
-    expect(flat(card!.querySelector(".ticket-head")!)).toContain("#12 · #13");
+    expect([...card!.querySelectorAll(".ticket-order")].map(flat)).toEqual([
+      "Table 7 · #12",
+      "Table 7 · #13",
+    ]);
     expect(dishesOn(card!)).toEqual(["bill-1-dish", "bill-2-dish"]);
     const label = (id: string) =>
       card!.querySelector(`button[data-item="${id}"] .visually-hidden`)!.textContent;
@@ -3063,44 +3057,8 @@ describe("the board's cards", () => {
     // The control: a card with one dish fired is timed by it and drawn solid.
     expect(mixed!.classList.contains("held")).toBe(false);
     expect(getComputedStyle(mixed!).borderTopStyle).toBe("solid");
-    expect(flat(mixed!.querySelector(".ticket-head .age")!)).toBe("7 min ago");
+    expect(flat(mixed!.querySelector(".ticket-head .age")!)).toBe("7 min");
   });
-
-  it.each(["light", "dark"] as const)(
-    "draws a held card's and its held dishes' dashes in the field-line colour, 3:1 against the card (%s)",
-    async (theme) => {
-      const { el, host } = await mountWidget<TillStationQueue>(
-        "till-station-queue",
-        {
-          groups: [
-            bill("wo-1", 5, [
-              dish("held-1", null, { group: sent("g-3", 3, "held") }),
-              dish("fired", "2026-08-17T10:00:00.000Z", { group: sent("g-4", 4) }),
-            ]),
-          ],
-          stationId: "st-1",
-          now: Date.parse("2026-08-17T10:07:00.000Z"),
-        },
-        theme,
-      );
-      const [mixed, held] = cardsIn(column(el, "queued"));
-      const line = tokenColour(host, "--wt-color-field-line");
-      const style = getComputedStyle(held!);
-      expect(style.borderTopStyle).toBe("dashed");
-      for (const side of ["Top", "Right", "Bottom", "Left"] as const)
-        expect(style[`border${side}Color`]).toBe(line);
-      expect(rgbContrast(line, style.backgroundColor)).toBeGreaterThanOrEqual(3);
-      const heldDish = getComputedStyle(held!.querySelector('[data-item="held-1"]')!);
-      expect(heldDish.borderTopStyle).toBe("dashed");
-      expect(heldDish.borderTopColor).toBe(line);
-      expect(heldDish.borderLeftColor).not.toBe(line);
-      // The control: a timed card keeps its age band and its ordinary border.
-      expect(getComputedStyle(mixed!).borderTopColor).not.toBe(line);
-      expect(getComputedStyle(mixed!).borderRightColor).toBe(
-        tokenColour(host, "--wt-color-border"),
-      );
-    },
-  );
 
   // A recall un-fires a fired group's dishes; a bill taken to the counter then leaves its group.
   it("says a card is held whenever every dish on it is, in a fired group or in none", async () => {
@@ -3263,7 +3221,7 @@ describe("the board's cards", () => {
     });
     const [card] = cardsIn(el.shadowRoot!);
     const head = flat(card!.querySelector(".ticket-head")!);
-    expect(head).toContain(t("table.group_n").replace("{n}", "2"));
+    expect(card!.querySelector(".group-name")).toBeNull();
     expect(head).toContain("Mains");
     expect(card!.querySelector(".course-head")).toBeNull();
     expect(dishesOn(card!)).toEqual(["steak", "fish"]);
@@ -3467,97 +3425,27 @@ function ageBill(
   };
 }
 
-// At 10:20: 2, 7, 12 and 20 minutes old, and one never fired.
+// At 10:20: 2 and 12 minutes old, and one never fired.
 const fresh = ageBill(1, [ageDish("fresh", 18)]);
-const warm = ageBill(2, [ageDish("warm", 13)]);
 const overdue = ageBill(3, [ageDish("overdue", 8)]);
-const forgotten = ageBill(4, [ageDish("forgotten", 0)]);
 const heldBill = ageBill(5, [ageDish("held", 0, { firedAt: null })]);
 
 const cardOf = (el: TillStationQueue, orderNumber: number) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-card][data-order="${orderNumber}"]`)!;
 
-const paint = (el: TillStationQueue) => {
-  el.style.setProperty("--wt-color-success", "rgb(1, 2, 3)");
-  el.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
-  el.style.setProperty("--wt-color-danger", "rgb(7, 8, 9)");
-  el.style.setProperty("--wt-color-danger-pulse-dim", "rgb(10, 11, 12)");
-  el.style.setProperty("--wt-color-border", "rgb(13, 14, 15)");
-  el.style.setProperty("--wt-color-field-line", "rgb(16, 17, 18)");
-};
-
 describe("till-station-queue: a card's age band", () => {
-  afterEach(() => commands.emulateReducedMotion(false));
-
-  it("a card's band is green, then amber, then red as it ages", async () => {
-    await commands.emulateReducedMotion(false);
+  it("ages a Ready card from the last dish to become ready", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [fresh, warm, overdue, heldBill],
+      groups: [
+        ageBill(1, [
+          ageDish("first-ready", 17, { state: "ready", readyAt: "2026-08-17T10:18:00.000Z" }),
+          ageDish("last-ready", 17, { state: "ready", readyAt: "2026-08-17T10:19:00.000Z" }),
+        ]),
+      ],
       stationId: "st-1",
       now: AGE_NOW,
-      reducedMotion: false,
     });
-    paint(el);
-    expect(getComputedStyle(cardOf(el, 1)).borderTopColor).toBe("rgb(1, 2, 3)");
-    expect(getComputedStyle(cardOf(el, 1)).borderLeftColor).toBe("rgb(13, 14, 15)");
-    expect(getComputedStyle(cardOf(el, 2)).borderTopColor).toBe("rgb(4, 5, 6)");
-    expect(getComputedStyle(cardOf(el, 2)).borderLeftColor).toBe("rgb(13, 14, 15)");
-    expect(getComputedStyle(cardOf(el, 3)).borderTopColor).toBe("rgb(7, 8, 9)");
-    expect(getComputedStyle(cardOf(el, 3)).borderLeftColor).toBe("rgb(7, 8, 9)");
-    expect(getComputedStyle(cardOf(el, 5)).borderTopColor).toBe("rgb(16, 17, 18)");
-  });
-
-  it("a forgotten card's band pulses to the dim red at the fast pulse token", async () => {
-    await commands.emulateReducedMotion(false);
-    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [forgotten],
-      stationId: "st-1",
-      now: AGE_NOW,
-      reducedMotion: false,
-    });
-    paint(el);
-    const card = cardOf(el, 4);
-    expect(getComputedStyle(card).animationName).toBe("age-forgotten-flash");
-    expect(getComputedStyle(card).animationDuration).toBe("1s");
-    const [animation] = card.getAnimations();
-    animation!.pause();
-    animation!.currentTime = 500;
-    expect(getComputedStyle(card).borderTopColor).toBe("rgb(10, 11, 12)");
-    expect(getComputedStyle(card).borderLeftColor).toBe("rgb(10, 11, 12)");
-    animation!.currentTime = 0;
-    expect(getComputedStyle(card).borderTopColor).toBe("rgb(7, 8, 9)");
-    el.style.setProperty("--wt-duration-pulse-fast", "3000ms");
-    expect(getComputedStyle(card).animationDuration).toBe("3s");
-  });
-
-  it("under reduced motion a forgotten card holds still and stays red", async () => {
-    const still = (el: TillStationQueue) => {
-      paint(el);
-      const card = cardOf(el, 4);
-      expect(getComputedStyle(card).animationName).toBe("none");
-      expect(getComputedStyle(card).borderTopColor).toBe("rgb(7, 8, 9)");
-    };
-    const mount = async (reducedMotion: boolean | undefined) =>
-      (
-        await mountWidget<TillStationQueue>("till-station-queue", {
-          groups: [forgotten],
-          stationId: "st-1",
-          now: AGE_NOW,
-          reducedMotion,
-        })
-      ).el;
-    await commands.emulateReducedMotion(false);
-    still(await mount(true));
-    cleanupWidgets();
-    await commands.emulateReducedMotion(true);
-    still(await mount(undefined));
-    cleanupWidgets();
-    // Turned on after the card was drawn, with no redraw: the stylesheet's own gate stops it.
-    await commands.emulateReducedMotion(false);
-    const drawn = await mount(undefined);
-    expect(getComputedStyle(cardOf(drawn, 4)).animationName).toBe("age-forgotten-flash");
-    await commands.emulateReducedMotion(true);
-    still(drawn);
+    expect(cardOf(el, 1).querySelector(".age")!.textContent!.trim()).toBe("Ready 1 min");
   });
 });
 
@@ -3743,7 +3631,7 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
     const advance = `${t("station.bump_ticket")} #7`;
     await expect
       .element(page.elementLocator(button))
-      .toHaveAccessibleName(new RegExp(`^Counter #7 Table 7 .*${advance.replace("#", "\\#")}$`));
+      .toHaveAccessibleName(new RegExp(`^Counter Table 7 .*#7 ${advance.replace("#", "\\#")}$`));
     const hidden = button.querySelector(".visually-hidden")!;
     expect(hidden.textContent).toBe(advance);
     expect(hidden.getBoundingClientRect().width).toBeLessThanOrEqual(1);
@@ -3854,18 +3742,17 @@ describe("till-station-queue: a card's layout", () => {
     });
     const head = cardOf(el, 7).querySelector<HTMLElement>(".ticket-head")!;
     const number = head.querySelector(".number")!;
-    const group = head.querySelector(".group-name")!;
+    const meta = head.querySelector(".ticket-meta")!;
     const age = head.querySelector(".age")!;
     expect(head.matches("button")).toBe(true);
     const space3 = token(head, "--wt-space-3");
-    expect(space3).toBeGreaterThan(0);
-    expect(rect(group).left - rect(number).right).toBeGreaterThanOrEqual(0);
-    expect(rect(group).left - rect(number).right).toBeLessThanOrEqual(space3);
+    expect(rect(number).left).toBeCloseTo(rect(meta).left, 0);
+    expect(rect(meta).top).toBeGreaterThanOrEqual(rect(age).bottom);
     const style = getComputedStyle(head);
     const contentRight =
       rect(head).right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
     expect(Math.abs(rect(age).right - contentRight)).toBeLessThanOrEqual(1);
-    expect(rect(age).left - rect(group).right).toBeGreaterThan(space3);
+    expect(rect(age).left - rect(number).right).toBeGreaterThan(space3);
   });
 
   it.each(["en-GB", "es"])(
@@ -3892,11 +3779,13 @@ describe("till-station-queue: a card's layout", () => {
         const head = card.querySelector<HTMLElement>(".ticket-head")!;
         expect(head.querySelectorAll(".number")).toHaveLength(2);
         expect(head.querySelector(".label")).not.toBeNull();
-        expect(head.querySelector(".group-name")).not.toBeNull();
+        expect(
+          [...head.querySelectorAll(".ticket-order")].map((line) =>
+            line.textContent!.replace(/\s+/g, " ").trim(),
+          ),
+        ).toEqual(["T1 · #9", locale === "es" ? "#11 (antes 9)" : "#11 (was 9)"]);
         const age = head.querySelector<HTMLElement>(".age")!;
-        expect(age.textContent!.replace(/\s+/g, " ").trim()).toBe(
-          locale === "es" ? "hace 20 min" : "20 min ago",
-        );
+        expect(age.textContent!.trim()).toBe("20 min");
         const style = getComputedStyle(head);
         const contentRight =
           rect(head).right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
@@ -3970,30 +3859,22 @@ describe("till-station-queue: a card's layout", () => {
     return { el: mounted.el, head };
   };
 
-  it("a heading button's words sit at its vertical centre", async () => {
+  it("a heading button puts the table above its order number and contains both", async () => {
     const { head } = await twoCards();
-    const words = [...head(7).querySelectorAll(":scope > :not(.visually-hidden)")].map(rect);
-    const middle =
-      (Math.min(...words.map((w) => w.top)) + Math.max(...words.map((w) => w.bottom))) / 2;
-    const box = rect(head(7));
-    expect(box.height).toBeGreaterThan(Math.max(...words.map((w) => w.height)) + 2);
-    expect(Math.abs(middle - (box.top + box.bottom) / 2)).toBeLessThanOrEqual(1);
+    const place = rect(head(7).querySelector(".label")!);
+    const number = rect(head(7).querySelector(".number")!);
+    expect(place.bottom).toBeLessThan(number.top);
+    expect(number.bottom).toBeLessThan(rect(head(7)).bottom);
   });
 
-  it("a Ready card's heading is as tall as a Waiting card's", async () => {
-    const { head } = await twoCards();
-    expect(Math.abs(rect(head(8)).height - rect(head(7)).height)).toBeLessThanOrEqual(1);
-  });
-
-  it("a heading is ruled off from its dishes in the card's border colour and width", async () => {
+  it("a heading is ruled off from its dishes by a neutral hairline", async () => {
     const { el, head } = await twoCards();
     el.style.setProperty("--wt-color-border", "rgb(13, 14, 15)");
     for (const order of [7, 8]) {
       const style = getComputedStyle(head(order));
-      const card = getComputedStyle(cardOf(el, order));
       expect(style.borderBottomStyle).toBe("solid");
       expect(style.borderBottomColor).toBe("rgb(13, 14, 15)");
-      expect(style.borderBottomWidth).toBe(card.borderLeftWidth);
+      expect(style.borderBottomWidth).toBe("1px");
     }
   });
 });
@@ -4024,7 +3905,7 @@ describe("till-station-queue: a card's place", () => {
   it("reads Counter before a counter order's number, in each language", async () => {
     const counter = { ...groupA, label: null };
     const el = await mount([counter]);
-    expect(flat(headOf(el)).startsWith("Counter #5")).toBe(true);
+    expect(flat(headOf(el).querySelector(".ticket-title")!)).toBe("Counter");
     expect(flat(headOf(el).querySelector(".number")!)).toBe("#5");
     cleanupWidgets();
     const previousLocale = currentLocale();
@@ -4034,21 +3915,20 @@ describe("till-station-queue: a card's place", () => {
       const word = flat(headOf(spanish).querySelector(".counter")!);
       expect(word).toBe(t("station.counter"));
       expect(word).not.toBe("Counter");
-      expect(flat(headOf(spanish)).startsWith(`${word} #5`)).toBe(true);
+      expect(flat(headOf(spanish).querySelector(".ticket-title")!)).toBe(word);
     } finally {
       setLocale(previousLocale);
     }
   });
 
-  it("keeps a counter order's label after its number", async () => {
+  it("keeps a counter order's label in its title", async () => {
     const el = await mount([{ ...groupA, label: "Ana" }]);
-    expect(flat(headOf(el)).startsWith("Counter #5 Ana")).toBe(true);
+    expect(flat(headOf(el).querySelector(".ticket-title")!)).toBe("Counter Ana");
   });
 
   it("shows a delivered counter order's table and typed name", async () => {
     const el = await mount([{ ...groupA, label: "Riley", tableShortNames: ["G4"] }]);
     expect(headOf(el).querySelector(".counter")).toBeNull();
-    expect(flat(headOf(el)).startsWith("#5 G4")).toBe(true);
     expect(placesOf(el)).toEqual(["G4", "Riley"]);
   });
 

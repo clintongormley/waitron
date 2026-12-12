@@ -105,6 +105,7 @@ describe("A669 boards station", () => {
       ).toBeNull();
       const markers = el.shadowRoot!.querySelectorAll("[data-allergy-marker]");
       expect(markers).toHaveLength(1);
+      expect(markers[0]!.textContent).toBe(language === "es" ? "Alergia" : "Allergy");
       expect(markers[0]!.getAttribute("aria-label")).toBe(t("kitchen_allergy.marker"));
       expect(
         line.closest("[data-card]")!.querySelector(".ticket-head [data-allergy-marker]"),

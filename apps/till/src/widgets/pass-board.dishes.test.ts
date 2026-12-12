@@ -453,52 +453,23 @@ describe("A773 pass board widget: dishes", () => {
     expect(names(el)).toEqual(["1 × Chips", "1 × Chips"]);
   });
 
-  it("draws each dish's left edge in its kitchen state's colour, held and dimmed dishes included", async () => {
-    const el = await mountBoard(
-      passBoard({
-        held: [
-          passCard({
-            key: "bill:held",
-            kind: "held",
-            requestedAt: null,
-            items: [passItem({ id: "held", phase: "held", firedAt: null, requestedAt: null })],
-          }),
-        ],
-        inProgress: [
-          passCard({
-            items: [
-              passItem({ id: "queued", name: "Soup" }),
-              passItem({ id: "preparing", name: "Fish", state: "preparing", phase: "preparing" }),
-              passItem({ id: "ready", name: "Salad", state: "ready", phase: "ready" }),
-              passItem({
-                id: "dimmed",
-                name: "Wine",
-                stationName: "Bar",
-                state: "preparing",
-                phase: "preparing",
-                informational: true,
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
-    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
-    el.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
-    el.style.setProperty("--wt-color-success", "rgb(7, 8, 9)");
-    el.style.setProperty("--wt-space-1", "5px");
-    const stripe = (id: string) => {
-      const style = getComputedStyle(itemOf(el, id));
-      return [style.borderLeftColor, style.borderLeftStyle, style.borderLeftWidth];
-    };
-    expect(stripe("queued")).toEqual(["rgb(1, 2, 3)", "solid", "5px"]);
-    expect(stripe("preparing")).toEqual(["rgb(4, 5, 6)", "solid", "5px"]);
-    expect(stripe("ready")).toEqual(["rgb(7, 8, 9)", "solid", "5px"]);
-    expect(stripe("held")).toEqual(["rgb(1, 2, 3)", "solid", "5px"]);
-    expect(stripe("dimmed")).toEqual(["rgb(4, 5, 6)", "solid", "5px"]);
+  it("separates adjacent dishes with a hairline without boxing either dish", async () => {
+    const el = await inProgress([
+      passItem({ id: "first" }),
+      passItem({ id: "second", name: "Fish" }),
+    ]);
+    const first = getComputedStyle(itemOf(el, "first"));
+    const second = getComputedStyle(itemOf(el, "second"));
+    expect(first.borderTopWidth).toBe("0px");
+    expect([
+      second.borderTopWidth,
+      second.borderRightWidth,
+      second.borderBottomWidth,
+      second.borderLeftWidth,
+    ]).toEqual(["1px", "0px", "0px", "0px"]);
   });
 
-  it("keeps a held dish's dashed box when the dish belongs to another station", async () => {
+  it("keeps a held reference dish muted with its dashed hairline", async () => {
     const el = await mountBoard(
       passBoard({
         held: [
@@ -538,22 +509,7 @@ describe("A773 pass board widget: dishes", () => {
       box.borderRightStyle,
       box.borderBottomStyle,
       box.borderLeftStyle,
-    ]).toEqual(["dashed", "dashed", "dashed", "solid"]);
-  });
-
-  it("draws a dimmed dish's dotted box in the muted text colour, not the faint border colour", async () => {
-    const el = await inProgress([
-      passItem({ id: "dimmed", stationName: "Bar", informational: true }),
-      passItem({ id: "own" }),
-    ]);
-    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
-    el.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
-    const box = (id: string) => {
-      const style = getComputedStyle(itemOf(el, id));
-      return [style.borderTopColor, style.borderRightColor, style.borderBottomColor];
-    };
-    expect(box("dimmed")).toEqual(["rgb(1, 2, 3)", "rgb(1, 2, 3)", "rgb(1, 2, 3)"]);
-    expect(box("own")).toEqual(["rgb(4, 5, 6)", "rgb(4, 5, 6)", "rgb(4, 5, 6)"]);
+    ]).toEqual(["dashed", "none", "none", "none"]);
   });
 
   it("keeps notes and option answers muted on dishes shown for reference", async () => {
