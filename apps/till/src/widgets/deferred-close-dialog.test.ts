@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
+import { catalanCorrections, valencianCorrections } from "../i18n/strings/corrections.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./deferred-close-dialog.js";
 import type { DeferredCloseBill, TillDeferredCloseDialog } from "./deferred-close-dialog.js";
@@ -48,16 +49,16 @@ function count(el: TillDeferredCloseDialog, type: string): { n: number } {
 
 describe("till-deferred-close-dialog", () => {
   it.each([
-    ["ca-ES", "El client pagarà més endavant."],
-    ["ca-ES-valencia", "El client pagarà més avant."],
-  ])("explains the deferred payment when the till uses %s", async (locale, later) => {
+    ["ca-ES", catalanCorrections["deferred_close.final"]],
+    ["ca-ES-valencia", valencianCorrections["deferred_close.final"]],
+  ])("explains the deferred payment when the till uses %s", async (locale, confirmation) => {
     setLocale(locale);
     const el = await mount();
     expect(text(root(el).querySelector("[data-deferred-close-summary]"))).toContain(
-      "Factura simplificada",
+      catalanCorrections["deferred_close.simplified"],
     );
-    expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toContain(later);
-    expect(text(confirmButton(el))).toBe("Emet factura i tanca");
+    expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toBe(confirmation);
+    expect(text(confirmButton(el))).toBe(catalanCorrections["deferred_close.issue_and_close"]);
   });
 
   it("shows the total, a simplified invoice and the final-close sentence, with Issue invoice and close", async () => {

@@ -23,6 +23,7 @@ import { deepActive } from "../../test/cash-pay.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
+import { valencianCorrections } from "../i18n/strings/corrections.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
@@ -719,8 +720,8 @@ function closingProps(state: ClosingState, email = false) {
 }
 
 it.each([
-  [false, "En tancar, s’imprimix el tiquet."],
-  [true, "En tancar, s’imprimix el tiquet si no l’envies per correu."],
+  [false, valencianCorrections["settlement.closing_prints_no_email"]],
+  [true, valencianCorrections["settlement.closing_prints"]],
 ])("uses a Valencian print note when email is %s", async (email, note) => {
   setLocale("ca-ES-valencia");
   const { el } = await mountWidget<TillSettlementDocumentDialog>(

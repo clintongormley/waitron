@@ -11,6 +11,7 @@ import {
 } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { catalanCorrections } from "../i18n/strings/corrections.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
@@ -132,10 +133,10 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount choice in %s", asy
   setLocale(locale);
   const el = await mount();
   expect(text(root(el).querySelector("[data-refund-how-much] legend"))).toBe(
-    "Quin import vols retornar?",
+    catalanCorrections["bill_refund.how_much"],
   );
   await pick(el, "part");
-  expect(field(el, "amount")?.label).toBe("Import per retornar");
+  expect(field(el, "amount")?.label).toBe(catalanCorrections["bill_refund.amount"]);
 });
 
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {

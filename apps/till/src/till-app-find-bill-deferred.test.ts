@@ -14,6 +14,7 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
+import { catalanCorrections } from "./i18n/strings/corrections.js";
 import type { TillApp } from "./till-app.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { CloseDeferredResult } from "./api/deferred-close-types.js";
@@ -190,8 +191,12 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     await confirm(el);
     await vi.waitFor(() => {
       const dialog = documents(el)?.shadowRoot;
-      expect(dialog?.querySelector("wt-dialog")?.heading).toBe("Document per al client");
-      expect(dialog?.querySelector("[data-settlement-done]")?.textContent?.trim()).toBe("Fet");
+      expect(dialog?.querySelector("wt-dialog")?.heading).toBe(
+        catalanCorrections["settlement.document"],
+      );
+      expect(dialog?.querySelector("[data-settlement-done]")?.textContent?.trim()).toBe(
+        catalanCorrections["settlement.done"],
+      );
     });
   },
 );
