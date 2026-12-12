@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { recordReplacement } from "@waitron/core";
 import { invoiceDeliveries, readLiveSeriesIdTx } from "@waitron/db";
 import {
   filedInvoiceOf,
   filedRecipientsOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Hono } from "hono";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -268,7 +272,10 @@ describe("the deposit's card refund failing, then File now", () => {
 
     /** {@link filedForOwnMoney}, both receipts emailed and the till printing receipts, then €5.50
      * more pressed on the deposit's card. */
-    async function emailedThenPressed(beforePress: () => void = () => {}) {
+    async function emailedThenPressed(
+      beforePress: () => void = () => {},
+      beforePreview: (advanceId: string) => Promise<void> = () => Promise.resolve(),
+    ) {
       const { saleId, advanceId, card } = await filedForOwnMoney();
       venue().db.run(sql`update print_jobs set status = 'done' where status = 'queued'`);
       const printer = await letTheTillPrintReceipts(venue());
@@ -277,6 +284,7 @@ describe("the deposit's card refund failing, then File now", () => {
         medium: "email",
         recipient: "deposit@example.test",
       });
+      await beforePreview(advanceId);
       const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
       const printedBefore = printJobCount();
       beforePress();
@@ -289,6 +297,36 @@ describe("the deposit's card refund failing, then File now", () => {
       );
       expect(given.status, JSON.stringify(given.json)).toBe(200);
       return { saleId, advanceId, printer, printedBefore };
+    }
+
+    /** The deposit's card answers the next refund uncertainly, though it made it. */
+    const leaveRefundUncertain = () =>
+      venue().card.scriptNextRefund({
+        made: "completed",
+        answer: { kind: "uncertain", reason: "timeout" },
+      });
+
+    /** Records the replacement of the receipt `saleId` once AEAT has refused it, delivered to
+     * nobody; the replacement's id. */
+    function replace(saleId: string): Promise<string> {
+      return inTx(venue(), async (tx) => {
+        await refusedByAeat(tx, saleId);
+        const session = await loginWithPin(tx, {
+          deviceId: venue().deviceId,
+          personId: venue().adminId,
+          pin: "1234",
+        });
+        const replaced = await recordReplacement(tx, venue().backend, {
+          operationDescription: "Restaurante",
+          origin: venue().cfg.origin,
+          nodeId: venue().cfg.nodeId,
+          seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue().cfg.nodeId, "corrective")),
+          correctsSaleId: brandSaleId(saleId),
+          authz: { sessionId: session.id },
+          clock: venue().clock,
+        });
+        return replaced.saleId;
+      });
     }
 
     it("prints the deposit's credit once, emailing nothing, when a person's press files it", async () => {
@@ -307,12 +345,7 @@ describe("the deposit's card refund failing, then File now", () => {
     });
 
     it("emails the deposit's credit once to where its receipt went, printing nothing, when the background check files it", async () => {
-      const { saleId, advanceId, printedBefore } = await emailedThenPressed(() =>
-        venue().card.scriptNextRefund({
-          made: "completed",
-          answer: { kind: "uncertain", reason: "timeout" },
-        }),
-      );
+      const { saleId, advanceId, printedBefore } = await emailedThenPressed(leaveRefundUncertain);
       expect((await correctionsOf(saleId)).map(({ state }) => state)).toEqual(["filed", "open"]);
       expect(await correctivesAgainst(advanceId)).toEqual([]);
 
@@ -329,6 +362,29 @@ describe("the deposit's card refund failing, then File now", () => {
       expect(deliveriesOf(change!.id)).toEqual([
         { medium: "email", recipient: "table@example.test" },
       ]);
+      expect(printJobCount()).toBe(printedBefore);
+    });
+
+    it("emails the credit of the deposit's replacement, itself never sent, to where the deposit's receipt went, printing nothing, when the background check files it", async () => {
+      let replacementId = "";
+      const { saleId, printedBefore } = await emailedThenPressed(
+        leaveRefundUncertain,
+        async (advanceId) => {
+          replacementId = await replace(advanceId);
+        },
+      );
+      expect(deliveriesOf(replacementId)).toEqual([]);
+      expect(await correctivesAgainst(replacementId)).toEqual([]);
+
+      await paymentCheck();
+      expect((await correctionsOf(saleId)).map(({ state }) => state)).toEqual(["filed", "filed"]);
+
+      const credits = await correctivesAgainst(replacementId);
+      expect(credits).toHaveLength(1);
+      expect(deliveriesOf(credits[0]!.id)).toEqual([
+        { medium: "email", recipient: "deposit@example.test" },
+      ]);
+      expect(printJobsOf(credits[0]!.id)).toEqual([]);
       expect(printJobCount()).toBe(printedBefore);
     });
   });
