@@ -131,6 +131,24 @@ describe("answerReader", () => {
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith("sale.unconfirmed");
   });
 
+  it.each([
+    ["disk_full", "recorded_later"],
+    ["clock_unusable", "recorded_later"],
+    ["clock_unconfirmed", "recorded_later"],
+    ["partial_refund", "box"],
+  ])("a card charged but not recorded for %s marks the outcome %s", async (reason, unanswered) => {
+    const host = hostOf();
+
+    await answerReader(
+      host,
+      "wo-1",
+      false,
+      sending({ code: "sale.charged_not_recorded", reason, status: 507 }, true),
+    );
+
+    expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", unanswered);
+  });
+
   it("a send that failed before any submission went out marks nothing", async () => {
     const host = hostOf({ sendEnded: vi.fn(() => true) });
 
@@ -325,6 +343,19 @@ describe("noteCardOutcome", () => {
 
     noteCardOutcome(marks, "wo-1", "sub-2", "pending");
     expect(marks.get("wo-1")!.checkedAgain).toBeUndefined();
+  });
+
+  it("a card the box records once its disk or clock is right keeps that note through later answers, until another submission", () => {
+    const marks = new Map<string, CardOutcomeMark>();
+    noteCardOutcome(marks, "wo-1", "sub-1", "recorded_later");
+    expect(marks.get("wo-1")).toEqual({ submissionId: "sub-1", recordedLater: true });
+
+    noteCardOutcome(marks, "wo-1", "sub-1", "pending");
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
+    expect(marks.get("wo-1")!.recordedLater).toBe(true);
+
+    noteCardOutcome(marks, "wo-1", "sub-2", "box");
+    expect(marks.get("wo-1")!.recordedLater).toBeUndefined();
   });
 
   it("Pay's card answered on a bill whose window card is unknown drops Pay's Check again", () => {

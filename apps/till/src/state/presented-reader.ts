@@ -4,7 +4,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import { isPaymentsReceived, refusedBeforeRoute } from "./bill-payment.js";
+import { isPaymentsReceived, recordedLater, refusedBeforeRoute } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import { isReaderRefusal, wholeTabErrorOf } from "./sale-refusals.js";
@@ -25,10 +25,11 @@ export type ReaderEnd =
   | null;
 
 /** What left a card's outcome unknown: the box answered that the reader had not, the box gave no
- * usable answer itself, or the box answered only that the payment is still `pending`. */
-type Unanswered = "reader" | "box" | "pending";
+ * usable answer itself, the box answered only that the payment is still `pending`, or the card was
+ * charged and the box records it once its disk or clock is right. */
+type Unanswered = "reader" | "box" | "pending" | "recorded_later";
 /** The causes a mark keeps; with none, the box gave no usable answer. */
-type Cause = Exclude<Unanswered, "box">;
+type Cause = Extract<Unanswered, "reader" | "pending">;
 
 export interface PresentedReaderHost {
   /** Still on the Pay that sent the card, for its bill. */
@@ -56,6 +57,8 @@ export interface CardOutcomeMark {
   cause?: Cause;
   /** The box answered Pay's Check again with the payment still pending. */
   checkedAgain?: true;
+  /** An answer to Pay's card said the box records it once its disk or clock is right. */
+  recordedLater?: true;
   fromWindow?: true;
   windowCause?: Cause;
 }
@@ -76,14 +79,17 @@ export function noteCardOutcome(
   submissionId: string | undefined,
   unanswered: Unanswered | false,
 ): void {
-  const { checkedAgain, ...mark } = marks.get(billId) ?? {};
+  const { checkedAgain, recordedLater, ...mark } = marks.get(billId) ?? {};
   const resent = submissionId !== undefined && mark.submissionId === submissionId;
   if (unanswered)
     marks.set(billId, {
       ...mark,
       submissionId,
-      cause: unanswered === "box" ? undefined : unanswered,
+      cause: unanswered === "reader" || unanswered === "pending" ? unanswered : undefined,
       ...(resent && (checkedAgain || unanswered === "pending") ? { checkedAgain: true } : {}),
+      ...(unanswered === "recorded_later" || (resent && recordedLater)
+        ? { recordedLater: true }
+        : {}),
     });
   else if (mark.submissionId === undefined) return;
   else if (mark.fromWindow)
@@ -119,7 +125,8 @@ export async function answerReader(
           wholeBillSendUnanswered(error) &&
           !refusedBeforeRoute(error) &&
           submissionId !== undefined;
-        if (marked) host.cardOutcome(billId, submissionId, "box");
+        if (marked)
+          host.cardOutcome(billId, submissionId, recordedLater(error) ? "recorded_later" : "box");
         throw error;
       },
     );
