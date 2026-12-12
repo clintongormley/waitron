@@ -545,12 +545,12 @@ export class TillTicketView extends LitElement {
     this.dispatchEvent(new CustomEvent("open-drawer", { bubbles: true, composed: true }));
   }
 
-  protected renderDrawer() {
+  protected renderDrawer(size: "md" | "lg" = "lg") {
     return !this.historical && this.canOpenDrawer
       ? html`<wt-button
           class="open-drawer"
           variant="secondary"
-          size="lg"
+          size=${size}
           data-test="open-drawer"
           @click=${() => this.#openDrawer()}
         >
@@ -717,6 +717,7 @@ export class TillTicketView extends LitElement {
   protected renderReceiptRetry(
     failedButSuperseded: boolean,
     variant: "secondary" | "primary" = "secondary",
+    size: "md" | "lg" = "lg",
   ) {
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const printerName = this.#retainedReceiptPrinterName();
@@ -728,7 +729,7 @@ export class TillTicketView extends LitElement {
       ? html`<wt-button
           variant=${variant}
           data-test="retry-receipt"
-          size="lg"
+          size=${size}
           ?disabled=${receiptBusy}
           @click=${() => this.dispatchEvent(new CustomEvent("retry-receipt", { bubbles: true, composed: true }))}
           >${

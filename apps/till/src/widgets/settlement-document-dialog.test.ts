@@ -204,6 +204,29 @@ it.each([
   expect(el.shadowRoot!.querySelector('[data-test="refresh-receipt"]')).toBeNull();
 });
 
+it("draws Retry original at Print's size in the window and large on the paid delivery screen", async () => {
+  const props = {
+    result: { ...invoiceOf("30.00"), invoiceType: "F2" },
+    invoicePrintersEnabled: true,
+    originalReceiptPrint: { status: "failed", jobId: "original", canRetry: true },
+  } as const;
+  const retrySize = (el: TillSettlementDocumentDialog) =>
+    el.shadowRoot!.querySelector("[data-test=retry-receipt]")!.getAttribute("size");
+  const { el: windowed } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    props,
+  );
+  expect(retrySize(windowed)).toBe("md");
+  cleanupWidgets();
+  const { el: paid } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    { ...props, paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" } },
+  );
+  paid.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
+  await paid.updateComplete;
+  expect(retrySize(paid)).toBe("lg");
+});
+
 it.each([
   ["en-GB", "The printer was deleted. Waitron won't retry the original there.", "Print/Reprint"],
   ["es-ES", es["invoice.print_failed_deleted"], es["document.print"]],

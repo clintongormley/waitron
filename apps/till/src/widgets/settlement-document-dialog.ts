@@ -132,6 +132,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .payment-slip {
         margin-block: var(--wt-space-2);
       }
+
+      [data-settlement-choice] {
+        margin-block-end: var(--wt-space-2);
+      }
     `,
   ];
 
@@ -188,6 +192,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       !this.invoicePrinterReadFailed &&
       this.#closingState() !== null;
     return closingSaysWhy ? nothing : super.renderReceiptPrinterNote(designation);
+  }
+
+  protected override renderReceiptRetry(
+    failedButSuperseded: boolean,
+    variant: "secondary" | "primary" = "secondary",
+  ) {
+    return super.renderReceiptRetry(failedButSuperseded, variant, this.paid === null ? "md" : "lg");
   }
 
   protected override closingQueuesOriginal(): boolean {
@@ -617,7 +628,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? nothing
           : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
       }
-      ${this.renderDrawer()} ${this.#closingLine()}
+      ${this.renderDrawer("md")} ${this.#closingLine()}
       <wt-form-actions slot="footer">
         <wt-button
           data-settlement-done
