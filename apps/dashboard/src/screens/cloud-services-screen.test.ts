@@ -721,6 +721,9 @@ for (const locale of ["en", "es"] as const)
     click(el, "stop-access");
     await flush(el);
     expect(calls.filter((v) => v.endsWith("/revoke"))).toHaveLength(0);
+    expect(el.shadowRoot!.textContent).toContain(
+      locale === "en" ? "Connect again later" : "Si vuelves a conectar más tarde",
+    );
     click(el, "cancel-stop");
     await flush(el);
     expect(el.shadowRoot!.querySelector("#confirm-stop")).toBeNull();
@@ -1208,13 +1211,13 @@ it("warns that stopping a Cloud Demo permanently ends its Cloud access", async (
   const confirmation = el.shadowRoot!.querySelector(
     '[role="group"][aria-label="Stop Cloud access"]',
   );
-  expect(confirmation?.textContent).toContain("This permanently ends Cloud access for this Demo.");
+  expect(confirmation?.textContent).toContain("This permanently ends Cloud access for this demo.");
   expect(confirmation?.textContent).not.toContain("Connect again");
 });
 it.each([
   ["en", true, "Cloud demo expired."],
   ["es", true, "La demo de Cloud ha caducado."],
-  ["en", false, "Cloud access for this Demo has ended."],
+  ["en", false, "Cloud access for this demo has ended."],
 ] as const)("shows a revoked Cloud Demo in %s (expired: %s)", async (locale, expired, message) => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
@@ -1237,27 +1240,47 @@ it.each([
   expect(el.shadowRoot!.textContent).not.toContain("as a new venue");
 });
 it.each([
-  ["en", "Cloud says another box took over; this box could not confirm it."],
-  ["es", "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo."],
-])("shows the unconfirmed Cloud takeover in %s", async (locale, message) => {
-  const previous = currentLocale();
-  onTestFinished(() => setLocale(previous));
-  setLocale(locale);
-  const api = new DashboardApi("", async () =>
-    Response.json({
-      state: "complete",
-      configured: true,
-      isPrimary: true,
-      code: "",
-      installation: { state: "revoked", emergencyChartUnconfirmed: true, services: [] },
-    }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect
-    .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
-    .toBe(message);
-  expect(el.shadowRoot!.querySelector("#connect-again")).not.toBeNull();
-});
+  ["en", false, "Cloud says another box took over; this box could not confirm it."],
+  [
+    "es",
+    false,
+    "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo.",
+  ],
+  [
+    "es",
+    true,
+    "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo.",
+  ],
+] as const)(
+  "shows the unconfirmed Cloud takeover in %s (Demo: %s)",
+  async (locale, demo, message) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: true,
+        code: "",
+        ...(demo && { demo: true }),
+        installation: {
+          state: "revoked",
+          emergencyChartUnconfirmed: true,
+          ...(demo && { demoExpired: true }),
+          services: [],
+        },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect
+      .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+      .toBe(message);
+    expect(el.shadowRoot!.querySelector("#connect-again") !== null).toBe(!demo);
+  },
+);
 it("says Cloud access has ended without offering to connect again on a box that is not the primary", async () => {
   setLocale("en");
   const api = new DashboardApi("", async () =>

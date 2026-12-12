@@ -761,7 +761,7 @@ export const en = {
   "cloud.business": "Legal business",
   "cloud.connected": "Connected",
   "cloud.demo_expired": "Cloud demo expired.",
-  "cloud.demo_ended": "Cloud access for this Demo has ended.",
+  "cloud.demo_ended": "Cloud access for this demo has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
   "cloud.takeover_unconfirmed": "Cloud says another box took over; this box could not confirm it.",
   "cloud.ended_help": "Connect again to add this venue to Waitron Cloud as a new venue.",
@@ -781,7 +781,7 @@ export const en = {
   "cloud.confirm_stop": "Confirm stop",
   "cloud.cancel_stop": "Keep Cloud access",
   "cloud.demo_stop_help":
-    "This permanently ends Cloud access for this Demo. You can still use the Demo on the box.",
+    "This permanently ends Cloud access for this demo. You can still use the demo on the box.",
   "cloud.stop_help":
     "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
   "cloud.state_unconfigured": "Not configured",
