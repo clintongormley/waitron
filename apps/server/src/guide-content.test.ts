@@ -29,6 +29,18 @@ function isPage(name: string): name is Page {
 }
 
 describe("the user guides", () => {
+  it.each(GUIDE_LANGUAGES)("renders the Devices guide and its four sections in %s", (lang) => {
+    expect(GUIDE_PAGES).toContain("devices");
+    const markdown = readGuide(root, lang, "devices");
+    expect(markdown).toBeDefined();
+    expect(renderGuide(markdown!, GUIDE_PAGES).sections.map(({ id }) => id)).toEqual([
+      "add-a-device",
+      "no-matching-number",
+      "deleted-device",
+      "device-profile",
+    ]);
+  });
+
   it.each(GUIDE_LANGUAGES)(
     "serves the purchase invoice guide and its year section in %s",
     (lang) => {

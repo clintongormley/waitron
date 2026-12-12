@@ -13,6 +13,8 @@ it("resolves offered rows through passive lists and encodes device addresses", a
     { ...device, id: "d/+", label: "Pass", active: false, kitchenScreens: [savedScreen("pass")] },
     { ...device, id: "kds", deviceProfileId: "kds", kitchenScreens: [savedScreen("station")] },
     { ...device, id: "gone", deviceProfileId: null },
+    { ...device, id: "drawer", deviceProfileId: "drawer" },
+    { ...device, id: "reader", deviceProfileId: "reader" },
     {
       ...device,
       id: "empty",
@@ -22,8 +24,10 @@ it("resolves offered rows through passive lists and encodes device addresses", a
   const answers = deviceResponses({
     devices: rows,
     profiles: [
-      { ...deviceProfile, capabilities: ["show-expo", "show-station"] },
+      { ...deviceProfile, capabilities: ["show-expo", "show-station", "print-receipt"] },
       { ...deviceProfile, id: "kds", formFactor: "kds" },
+      { ...deviceProfile, id: "drawer", capabilities: ["open-cash-drawer"] },
+      { ...deviceProfile, id: "reader", capabilities: ["integrated-card-payment"] },
     ],
     kitchen: [{ profileId: "kds", screens: { station: { stationIds: null, zoneIds: null } } }],
   });
@@ -44,17 +48,31 @@ it("resolves offered rows through passive lists and encodes device addresses", a
     label: "Pass",
     path: "/devices/device/d%2F%2B",
   });
-  expect((await resolve("madeHereStationIds")).map((row) => row.id)).toEqual(["d/+", "empty"]);
-  expect((await resolve("name")).map((row) => row.id)).toEqual(["d/+", "kds", "gone", "empty"]);
-  expect(await resolve("approvedProfileIds")).toEqual([]);
+  expect((await resolve("madeHereStationIds")).map((row) => row.id)).toEqual([
+    "d/+",
+    "drawer",
+    "reader",
+    "empty",
+  ]);
+  expect((await resolve("name")).map((row) => row.id)).toEqual([
+    "d/+",
+    "kds",
+    "gone",
+    "drawer",
+    "reader",
+    "empty",
+  ]);
+  expect((await resolve("approvedProfileIds")).map((row) => row.id)).toEqual([
+    "d/+",
+    "drawer",
+    "reader",
+    "empty",
+  ]);
   for (const read of reads) expect(read).toHaveBeenCalledTimes(4);
-  for (const name of [
-    "receiptPrinterId",
-    "paymentSlipPrinterId",
-    "cashDrawerPrinterId",
-    "invoicePrinterId",
-  ]) {
-    expect((await resolve(name)).map((row) => row.id)).toEqual(["d/+", "gone", "empty"]);
+  for (const name of ["receiptPrinterId", "paymentSlipPrinterId", "invoicePrinterId"]) {
+    expect((await resolve(name)).map((row) => row.id)).toEqual(["d/+", "empty"]);
   }
+  expect((await resolve("cashDrawerPrinterId")).map((row) => row.id)).toEqual(["drawer"]);
+  expect((await resolve("defaultReaderId")).map((row) => row.id)).toEqual(["reader"]);
   vi.restoreAllMocks();
 });

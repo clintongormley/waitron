@@ -13,12 +13,12 @@ Para repartir un cobro del mostrador entre varias personas, sigue [Repartir una 
 
 Después del último pago, sigue [Elegir documentos después de cobrar](table-service.md#settlement-document) para imprimir o enviar un ticket por correo.
 
-## Elige dónde se preparan los pedidos de un dispositivo {#device-station}
+## Estación de preparación {#device-station}
 
-En **Dispositivos**, edita el dispositivo con el que tomas pedidos. En **Este dispositivo está en**,
-elige una estación de preparación o **Ningún sitio** para enviar su trabajo a cocina como siempre.
-Los artículos que envíes desde ese dispositivo a su estación se preparan aquí, sin comanda ni
-entrada en las pantallas de cocina. Configura cada dispositivo por separado, aunque compartan perfil.
+En **Dispositivos**, edita la caja con la que tomas pedidos. En **¿Está esta caja en una
+estación de preparación?**, elige una estación. Sus platos se preparan allí mismo. No se
+imprime comanda y los platos no aparecen en las pantallas de cocina. Elige **No** para
+enviar los platos a cocina como siempre. Configura cada caja por separado, aunque compartan perfil.
 
 En las pantallas de cocina, lee por porción las cantidades de los extras que aparecen debajo de
 un plato. Esto incluye **Preparar ahora** y la vista previa del mostrador. Si ves **2 × Lima** y

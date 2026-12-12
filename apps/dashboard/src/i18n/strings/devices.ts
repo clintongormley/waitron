@@ -30,13 +30,16 @@ export const catalanDevices = {
   "devices.default_reader": "Lector de targetes",
   "devices.approved_profiles": "Perfils que el personal pot triar",
   "devices.approved_profiles_hint":
-    "Qui hagi iniciat la sessió en aquest dispositiu pot canviar a un perfil marcat que li permeti iniciar sessió. El perfil de dispositiu de dalt sempre està permès.",
-  "devices.made_here": "On és aquest dispositiu",
-  "devices.nowhere": "Enlloc",
+    "Qui hagi iniciat la sessió aquí pot canviar el dispositiu a un perfil marcat, si hi pot iniciar la sessió.",
+  "devices.made_here": "És aquesta caixa en una estació de preparació?",
+  "devices.nowhere": "No",
   "devices.made_here_hint":
     "Aquí es preparen els plats d’aquesta estació. No se n’imprimeix cap tiquet ni es mostren a les pantalles de cuina.",
   "devices.add": "Afegeix un dispositiu",
   "devices.add_title": "Afegeix un dispositiu",
+  "devices.add_help":
+    "El dispositiu apareix a les sol·licituds d’aparellament quan envies la sol·licitud des de la seva pantalla.",
+  "devices.number_help": "Busca el número a la pantalla del dispositiu que demana aparellar-se.",
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obre {address} al seu navegador i demana l’aparellament.",
   "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",
@@ -87,8 +90,9 @@ export const catalanDevices = {
   "devices.delete_unknown": "{names} ({count})",
   "devices.from_profile": "del perfil",
   "devices.equipment_from_profile_note": "ve del perfil del dispositiu.",
-  "devices.section.identity": "Nom i perfil",
-  "devices.section.station": "Es prepara aquí",
+  "devices.section.station": "Estació de preparació",
+  "devices.section.equipment": "Equipament",
+  "devices.section.printers_and_reader": "Impressores i lector de targetes",
   "devices.cash_drawer_now": "Calaix de caixa",
   "devices.err_equipment_held": "{device} l’està fent servir.",
   "devices.err_reader_busy": "Hi ha un pagament en curs en aquest lector de targetes.",
@@ -314,7 +318,7 @@ export const valencianDevices = {
   "form.name_required": "Introduïx un nom",
   "devices.approved_profiles_hint":
     "Qui haja iniciat la sessió en este dispositiu pot canviar a un perfil marcat que li permeta iniciar sessió. El perfil de dispositiu de dalt sempre està permés.",
-  "devices.made_here": "On és este dispositiu",
+  "devices.made_here": "És esta caixa en una estació de preparació?",
   "devices.made_here_hint":
     "Ací es preparen els plats d’esta estació. No se n’imprimix cap tiquet ni es mostren a les pantalles de cuina.",
   "devices.add": "Afig un dispositiu",
@@ -339,7 +343,6 @@ export const valencianDevices = {
   "devices.delete_removes": "Configuració que es trau",
   "devices.delete_kept":
     "Es conserven l’historial i la configuració. Per a tornar a usar este dispositiu, tria «Afig un dispositiu». Les sessions tancades continuen tancades.",
-  "devices.section.station": "Es prepara ací",
   "devices.err_equipment_held": "{device} l’està usant.",
   "devices.err_reader_busy": "Hi ha un pagament en curs en este lector de targetes.",
   "devices.err_reader_not_allowed":

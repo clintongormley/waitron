@@ -46,7 +46,7 @@ const EQUIPMENT_COLUMNS = [
   { key: "reader", role: "card_terminal", label: "devices.default_reader" },
 ] as const satisfies readonly { key: string; role: EquipmentRole; label: StringKey }[];
 
-const EQUIPMENT_CAPABILITIES = {
+export const EQUIPMENT_CAPABILITIES = {
   receipt: "print-receipt",
   payment_slip: "print-receipt",
   cash_drawer: "open-cash-drawer",

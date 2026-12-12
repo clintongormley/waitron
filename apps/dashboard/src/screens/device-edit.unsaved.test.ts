@@ -40,7 +40,7 @@ const profile: DeviceProfile = {
   id: "p1",
   name: "Counter",
 
-  capabilities: [],
+  capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
   formFactor: "pos",
   inactivityTimeoutSeconds: null,
   receiptPrinterIds: [],

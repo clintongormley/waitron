@@ -5,6 +5,7 @@ import { LeaveController } from "@waitron/ui";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ReaderRow } from "../api/payments-api.js";
 import type { PagePrinterRow, Printer } from "../api/printing-api.js";
@@ -84,7 +85,8 @@ const profile = (id: string, name: string, extra: Partial<DeviceProfile> = {}): 
   admittedStaffRoleIds: ["job-waiter", "job-chef"],
   ...extra,
 });
-const tillLists = {
+const tillLists: Partial<DeviceProfile> = {
+  capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
   receiptPrinterIds: ["pr3", "pr1", "pr2"],
   paymentSlipPrinterIds: ["pr2", "pr1"],
   cashDrawerPrinterIds: ["pr4"],
@@ -108,7 +110,7 @@ const profiles = [
   profile("pa", "Counter till", tillLists),
   profile("pc", "Bar till", tillLists),
   profile("pd", "Deli till", tillLists),
-  profile("pk", "Pass screen", { formFactor: "kds", ...tillLists }),
+  profile("pk", "Pass screen", { formFactor: "kds" }),
   profile("pl", "Grill screen", { formFactor: "kds" }),
 ];
 
@@ -344,17 +346,17 @@ async function noComplaint(el: DevicesScreen) {
   expect((await formMessageOf(actions))?.textContent?.trim() ?? "").toBe("");
 }
 
-async function openEdit(id = "t1", api: DashboardApi = stubApi()) {
+async function openEdit(id = "t1", api: DashboardApi = stubApi(), reader = true) {
   const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api, panels: [] });
   await vi.waitFor(() => expect(q(el, `[data-test=edit-device-${id}]`)).not.toBeNull());
   q(el, `[data-test=edit-device-${id}]`)!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=edit-save]")).not.toBeNull());
-  // The reader arrives on its own read; Save covers it only once it is there.
-  await vi.waitFor(() =>
-    expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=edit-reader]")!.disabled).toBe(
-      false,
-    ),
-  );
+  if (reader)
+    await vi.waitFor(() =>
+      expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=edit-reader]")?.disabled).toBe(
+        false,
+      ),
+    );
   await settle(el);
   return { el, api };
 }
@@ -392,7 +394,7 @@ describe("the Edit dialog's Save", () => {
   });
 
   it.each(["k1", "k2"])("opens quiet on kitchen display %s without screen choices", async (id) => {
-    const { el, api } = await openEdit(id);
+    const { el, api } = await openEdit(id, stubApi(), false);
     expect(q(el, "[data-test=edit-screen]")).toBeNull();
     for (const test of [
       "edit-receipt-printer",
@@ -401,7 +403,7 @@ describe("the Edit dialog's Save", () => {
       "edit-invoice-printer",
     ])
       expect(q(el, `[data-test=${test}]`)).toBeNull();
-    expect(checked(el, "edit-approved-profiles")).toEqual([["pl", true]]);
+    expect(q(el, "[data-test=edit-approved-profiles]")).toBeNull();
     expect(await state(el, "edit-save")).toEqual(quiet);
     await press(el, "edit-save");
     await settle(el);
@@ -476,6 +478,53 @@ describe("the Edit dialog's Save", () => {
       madeHereStationIds: ["s2"],
     });
     expect(api.setDeviceReader).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "renames a till with hidden equipment (profile round trip: %s)",
+    async (roundTrip) => {
+      const api = stubApi({
+        listDeviceProfiles: vi.fn().mockResolvedValue([
+          { ...profiles[0], capabilities: [] },
+          { ...profiles[1], capabilities: ["print-receipt", "integrated-card-payment"] },
+        ]),
+      });
+      const { el } = await openEdit("t1", api, false);
+      if (roundTrip) {
+        await choose(el, "edit-profile", "pc");
+        await choose(el, "edit-profile", "pa");
+      }
+      expect(await state(el, "edit-save")).toEqual(quiet);
+      await typeName(el, "Till 2");
+      await press(el, "edit-save");
+      await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
+      expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", {
+        name: "Till 2",
+        profileId: "pa",
+        receiptPrinterId: "pr3",
+        paymentSlipPrinterId: "pr2",
+        madeHereStationIds: ["s2"],
+      });
+      expect(api.setDeviceReader).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a refusal about a hidden printer appears by Save", async () => {
+    const api = stubApi({
+      listDeviceProfiles: vi.fn().mockResolvedValue([{ ...profiles[0], capabilities: [] }]),
+      updateDevice: vi.fn().mockRejectedValue({
+        code: "management.request_invalid",
+        params: { field: "receiptPrinterId" },
+      }),
+    });
+    const { el } = await openEdit("t1", api, false);
+    await typeName(el, "Till 2");
+    await press(el, "edit-save");
+    const actions = q<HTMLElementTagNameMap["wt-form-actions"]>(el, "[data-test=edit-actions]")!;
+    expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
+      codeMessage("management.request_invalid"),
+    );
+    expect(await state(el, "edit-save")).toEqual(ready);
   });
 
   it("a reader change alone is saved", async () => {

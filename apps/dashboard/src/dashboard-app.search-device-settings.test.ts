@@ -29,11 +29,7 @@ it.each(["en-GB", "es-ES"])(
     expect(searchResult(app, "dashboard:device:name")).toBeTruthy();
     await userEvent.click(searchResult(app, "dashboard:device:name")!);
     const screen = deviceScreen(app);
-    await expect
-      .poll(() =>
-        screen.shadowRoot!.querySelector("[name=defaultReaderId]")?.hasAttribute("disabled"),
-      )
-      .toBe(false);
+    await expect.poll(() => screen.shadowRoot!.querySelector("[name=profileId]")).toBeTruthy();
     expect(screen.shadowRoot!.querySelector("[name=name]")).toHaveProperty("value", "Counter till");
     expect(location.pathname).toBe("/devices/device/d1");
     const modal = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
@@ -69,12 +65,8 @@ it("chooses a device row and Cancel does not pair or write", async () => {
     settingChooser(app)!.querySelector<HTMLElement>("[data-test=setting-open]")!,
   );
   await expect
-    .poll(() =>
-      deviceScreen(app)
-        .shadowRoot!.querySelector("[name=defaultReaderId]")
-        ?.hasAttribute("disabled"),
-    )
-    .toBe(false);
+    .poll(() => deviceScreen(app).shadowRoot!.querySelector("[name=profileId]"))
+    .toBeTruthy();
   expect(location.pathname).toBe("/devices/device/d1");
   expect(fetchImpl.mock.calls.slice(start).filter(([, init]) => init.method !== "GET")).toEqual([]);
 });
