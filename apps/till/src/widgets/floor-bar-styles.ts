@@ -260,10 +260,6 @@ export const floorBarStyles = css`
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(sheet) {
     box-shadow: none;
   }
-  .floor-bar wt-row-actions[data-sheet-panel]::part(sheet) {
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-block-end: 0;
-  }
   .floor-menu[data-more-above] {
     --fade-top: var(--wt-space-5);
   }

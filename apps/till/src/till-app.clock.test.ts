@@ -686,6 +686,11 @@ describe("till clocking integration", () => {
         expect(getComputedStyle(confirm.shadowRoot!.querySelector("button")!).fontSize).toBe(
           "16px",
         );
+        const dialog = clockOutSheet(f.el)!
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
+        const frost = getComputedStyle(dialog, "::backdrop");
+        expect([frost.backdropFilter, frost.paddingInline]).toEqual(["blur(4px)", "0px"]);
         await vi.waitFor(() => {
           const rect = panel.getBoundingClientRect();
           expect([rect.left, rect.right, rect.bottom]).toEqual([0, 390, 844]);

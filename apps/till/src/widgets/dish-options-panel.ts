@@ -1,6 +1,7 @@
 import { styleMap } from "lit/directives/style-map.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { css, html, nothing } from "lit";
+import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -55,6 +56,11 @@ export const dishOptionsPanelStyles = [
   css`
     wt-dialog[data-order-sheet] {
       --wt-dialog-surface: transparent;
+    }
+
+    wt-dialog[data-order-sheet]::part(dialog)::backdrop {
+      ${sheetBackdropStyles}
+      padding-inline-end: var(--dish-options-end-inset);
     }
 
     wt-dialog[data-order-sheet]::part(body) {

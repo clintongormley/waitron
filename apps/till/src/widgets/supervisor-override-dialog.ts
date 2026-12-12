@@ -11,6 +11,7 @@ import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
+import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -130,6 +131,10 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
       .approval-sheet {
         --wt-dialog-surface: transparent;
+      }
+
+      .approval-sheet::part(dialog)::backdrop {
+        ${sheetBackdropStyles}
       }
 
       .approval-sheet::part(body) {

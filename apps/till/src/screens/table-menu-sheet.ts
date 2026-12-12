@@ -1,5 +1,6 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
+import { sheetVeilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import {
   MENU_WIDE_SCREEN,
   menuTileHeight,
@@ -56,7 +57,7 @@ export const tableMenuSheetStyles = [
 
     .menu-sheet-scrim {
       inset-block-start: 0;
-      background: var(--wt-color-scrim);
+      ${sheetVeilStyles}
     }
 
     :is(.menu-sheet, .menu-sheet-scrim).embedded {

@@ -2374,9 +2374,7 @@ describe("sending", () => {
       .shadowRoot!.querySelector("wt-dialog")!
       .shadowRoot!.querySelector("dialog")!;
     expect(originalBackdrop()).toBe("rgba(0, 0, 0, 0)");
-    expect(getComputedStyle(approvalDialog, "::backdrop").backgroundColor).toBe(
-      "rgba(0, 0, 0, 0.4)",
-    );
+    expect(getComputedStyle(approvalDialog, "::backdrop").backdropFilter).toBe("blur(4px)");
     await expect
       .element(page.getByRole("heading", { name: "Supervisor approval required" }))
       .toHaveTextContent("Supervisor approval required");
@@ -4022,7 +4020,9 @@ describe("a give-back still under way", () => {
     const sheet = page.getByRole("dialog", { name: "Supervisor approval required" });
     await expect.element(sheet).toBeVisible();
     expect(backdrop(refundDialog)).toBe("rgba(0, 0, 0, 0)");
-    expect(backdrop(sheet.element() as HTMLDialogElement)).toBe("rgba(0, 0, 0, 0.4)");
+    expect(
+      getComputedStyle(sheet.element() as HTMLDialogElement, "::backdrop").backdropFilter,
+    ).toBe("blur(4px)");
 
     await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
     await expect.element(sheet).not.toBeInTheDocument();

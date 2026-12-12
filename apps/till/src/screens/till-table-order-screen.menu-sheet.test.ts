@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { daily } from "../../test/set-menu-widgets.js";
+import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -101,12 +102,12 @@ async function inShell(
   return { shell, el, drill, notice, host };
 }
 
-/** The sheet's rise, paused at its start; transitions started later get their own length back. */
+/** The sheet's rise, paused near its end, its box in view; transitions started later get their own length back. */
 function heldRise(el: TillTableOrderScreen): Animation[] {
   const rises = sheet(el)!.getAnimations();
   for (const rise of rises) {
     rise.pause();
-    rise.currentTime = 0;
+    rise.currentTime = Number(rise.effect!.getTiming().duration) * 0.9;
   }
   el.style.removeProperty("--wt-duration-move");
   return rises;
@@ -123,6 +124,8 @@ async function risen(el: TillTableOrderScreen): Promise<void> {
       .map((rise) => rise.finished),
   );
 }
+
+const hostOf = (element: Element) => (element.getRootNode() as ShadowRoot).host ?? null;
 
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
 function covers(outer: Element, inner: Element | null): boolean {
@@ -149,6 +152,26 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(box.bottom).toBeCloseTo(area.bottom, 0);
   });
 
+  it("slides up its full height over a veil that fades in, each time it opens, without scrolling the page, and closes at once", async () => {
+    const { el } = await inShell();
+    el.style.setProperty("--wt-duration-move", "9s");
+    const scrim = () => el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
+    for (let time = 0; time < 2; time++) {
+      await showView(el, "order");
+      expect([sheet(el)!, scrim()].map((each) => getComputedStyle(each).display)).toEqual([
+        "none",
+        "none",
+      ]);
+      await showView(el, "menu");
+      expect(transitionsOf(sheet(el)!)).toMatchObject([
+        { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
+      ]);
+      expect(transitionsOf(scrim())).toMatchObject([{ property: "opacity", path: ["0", "1"] }]);
+      for (let at: Element | null = sheet(el); at; at = at.parentElement ?? hostOf(at))
+        expect(at.scrollTop, at.tagName).toBe(0);
+    }
+  });
+
   it("keeps the panel's own layout, its grab handle centred", async () => {
     const { el } = await inShell();
     const panel = sheet(el)!;
@@ -162,13 +185,14 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     ).toBeLessThanOrEqual(1);
   });
 
-  it("reaches the screen's edges over the dimmed order, with the frame's picker, search, Last added and foot", async () => {
+  it("reaches the screen's edges over the veiled order, with the frame's picker, search, Last added and foot", async () => {
     const { el, drill, host } = await inShell();
     // The page's padding, which index.html gives the till, and tokens to tell apart.
     for (const [name, value] of [
       ["--wt-page-padding", "8px"],
       ["--wt-color-surface", "rgb(4, 5, 6)"],
-      ["--wt-color-scrim", "rgb(7, 8, 9)"],
+      ["--wt-color-veil", "rgb(7, 8, 9)"],
+      ["--wt-blur-veil", "7px"],
       ["--wt-font-size-lg", "19px"],
     ])
       host.style.setProperty(name, value);
@@ -186,7 +210,8 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
     const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
-    expect(getComputedStyle(scrim).backgroundColor).toBe("rgb(7, 8, 9)");
+    const veil = getComputedStyle(scrim);
+    expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(7, 8, 9)", "blur(7px)"]);
 
     const switcher = browser(el).querySelector("till-menu-switcher")!;
     const picker = menuBox(switcher);
