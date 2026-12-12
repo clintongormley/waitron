@@ -307,8 +307,7 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   }
   if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
     throw invalid("cashInstead");
-  if (body.overpaid !== undefined && (body.overpaid !== true || /[1-9]/.test(tipAmount)))
-    throw invalid("overpaid");
+  if (body.overpaid !== undefined && body.overpaid !== true) throw invalid("overpaid");
   return {
     submissionId,
     appliedAmount,

@@ -10,6 +10,7 @@ import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@wa
 import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
 import { AppError, centsToDecimal, decimal, decimalToCents, isAppError } from "@waitron/shared";
 import { invalid, money, ZERO } from "./bill-allocation.js";
+import { isCancelled } from "./cancelled-bill.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
 import { excessOnIssuedSale } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -214,8 +215,8 @@ async function readRefundSubject(
 
 /**
  * Give back a bill payment before invoicing, or the extra applied money on an issued, unsettled
- * bill, under {@link refundNeedsOf}'s answer. When a refund leaves the bill exactly paid, issue it
- * or settle its existing receipt.
+ * bill, with its tip when the bill was cancelled, under {@link refundNeedsOf}'s answer. When a
+ * refund leaves the bill exactly paid, issue it or settle its existing receipt.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
  * first and writes nothing, except that a card refund still pending is resumed; the id with another
@@ -238,6 +239,8 @@ export async function refundBillPayment(
   const applied = decimalToCents(decimal(req.appliedAmount));
   const tip = decimalToCents(decimal(req.tipAmount));
   const cashInstead = req.cashInstead === true;
+  if (req.overpaid && tip > 0 && !(await isCancelled(deps.db, workingOrderId)))
+    throw invalid("overpaid");
   let release: (() => void) | undefined;
   try {
     const needed = async () =>
@@ -268,8 +271,11 @@ export async function refundBillPayment(
           req,
           reading.instant,
         );
+        const cancelled = await isCancelled(tx, workingOrderId);
         const issuedExtra =
-          earlier.refund === undefined ? await excessOnIssuedSale(tx, workingOrderId) : undefined;
+          earlier.refund === undefined
+            ? await excessOnIssuedSale(tx, workingOrderId, cancelled)
+            : undefined;
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
@@ -344,7 +350,7 @@ export async function refundBillPayment(
           issuedExtra === undefined
             ? paymentLimit
             : Math.min(paymentLimit, decimalToCents(issuedExtra));
-        const tipLimit = issuedExtra === undefined ? decimalToCents(refundableTip) : 0;
+        const tipLimit = issuedExtra === undefined || cancelled ? decimalToCents(refundableTip) : 0;
         if (!refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
           throw new AppError("bill.refund_exceeds_payment", {
             paymentId,

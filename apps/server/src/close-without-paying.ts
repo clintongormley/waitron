@@ -54,6 +54,7 @@ import {
   readStored,
   type BillFiling,
 } from "./cancellation-refund-value.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { cancelBill } from "./close-without-paying-cancel.js";
 import { readShownCorrectiveDelivery, type CorrectiveDelivery } from "./corrective-delivery.js";
@@ -322,7 +323,8 @@ export async function prepareCloseWithoutPaying(
     throw new AppError("bill.reopened", { workingOrderId: billId });
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  if (!billOwes(bill)) throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
+  if (!billOwes(bill) || (await isCancelled(tx, billId)))
+    throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
   await requireOpenParty(tx, partyId);
   const revision = await partyRevision(tx, partyId);
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
@@ -710,7 +712,7 @@ export async function closeWithoutPaying(
       if (revision !== req.expectedPartyRevision)
         throw new AppError("party.out_of_date", { partyId, revision });
       if (cancels) {
-        await refuseBillHoldingMoney(tx, [billId]);
+        if (prepared.saleId === null) await refuseBillHoldingMoney(tx, [billId]);
         approvedBy = await approved(prepared.rights[0]!);
       }
       await bumpPartyRevision(tx, partyId);

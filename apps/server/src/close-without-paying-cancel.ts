@@ -1,20 +1,21 @@
-import { eq } from "drizzle-orm";
 import { recordVoid } from "@waitron/core";
-import { workingOrders, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import type { Override } from "@waitron/identity";
-import { clearBillRequestIfPaid } from "./bill-request.js";
-import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
+import { billsHoldingMoney } from "./bill-payment-rows.js";
+import { creditToZero, creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
+import { endCancelledBill } from "./cancelled-bill.js";
 import type { CloseDeps, PreparedClose } from "./close-without-paying.js";
-import { ensureFamilyBill } from "./parties.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { stopDepartureKitchen } from "./unpaid-departure.js";
 import { recordPlacedOrderCancelled } from "./working-order-counter.js";
 
 /**
- * Ends the bill, with nothing served and no money held, as cancelled, leaving its table a bill. Its
- * receipt, when it has one, is annulled under `sale.void` or credited whole under `sale.rectify`,
- * and its dishes stopped; with none, the dishes are already off the bill. The PIN in `authz` must
- * already have been checked under a wrong-PIN limit.
+ * Cancels the bill, with nothing served. Its receipt, when it has one, is annulled under `sale.void`
+ * or credited whole under `sale.rectify`, and its dishes stopped; with none, the dishes are already
+ * off the bill and it holds no money. It ends now ({@link endCancelledBill}) unless it holds money:
+ * then its receipt stays unsettled and it waits, and `issueIfFullyPaid` ends it once the last of the
+ * money has been given back. The PIN in `authz` must already have been checked under a wrong-PIN
+ * limit.
  */
 export async function cancelBill(
   tx: Transaction,
@@ -27,18 +28,17 @@ export async function cancelBill(
 ): Promise<void> {
   const billId = bill.workingOrderId;
   const invoice = await readOrderInvoice(tx, billId);
+  const waits = (await billsHoldingMoney(tx, [billId])).has(billId);
   if (invoice !== undefined) {
     if (rights[0] === "sale.void")
       await recordVoid(tx, deps.backend, invoice.id, reason, authz, cfg.nodeId);
     else
-      await creditWholeInvoice(tx, deps, cfg, invoice, authz, {
+      await (waits ? creditToZero : creditWholeInvoice)(tx, deps, cfg, invoice, authz, {
         reason: "article_80",
         personId: operatorId,
       });
     await stopDepartureKitchen(tx, cfg, [billId], operatorId, true);
   }
   await recordPlacedOrderCancelled(tx, deps, cfg, billId, operatorId, reason);
-  await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
-  await clearBillRequestIfPaid(tx, billId, deps.log);
-  await ensureFamilyBill(tx, cfg, partyId);
+  if (!waits) await endCancelledBill(tx, cfg, { billId, partyId }, deps.log);
 }

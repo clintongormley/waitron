@@ -524,11 +524,38 @@ describe("cancelling it", () => {
     await refuses(bill, await requestFor(bill), moneyHeld(bill));
   });
 
-  it("a receipt and 5.00 held: refused, filing nothing", async () => {
+  it("a full invoice and 5.00 held: one R1 at once, printed as the invoice was, then the refund ends it", async () => {
     const bill = await nothingServed();
-    await payCash(bill, "5.00");
-    await print(bill);
-    await refuses(bill, await requestFor(bill), moneyHeld(bill));
+    await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
+    const giveBack = await payFive(bill);
+    const saleId = await print(bill);
+    const request = await requestFor(bill);
+    const before = { records: (await records()).length, jobs: (await jobs()).length };
+    expect(await post(bill, request)).toMatchObject({ status: 200 });
+
+    const filed = await records(before.records);
+    expect(filed).toHaveLength(1);
+    const corrective = filed[0]!.saleId!;
+    expect(filedInvoiceOf(venue.db, corrective)).toMatchObject({
+      kind: "R1",
+      correctionKind: "I",
+      total: "-18.00",
+      corrects: [{ number: await numberOf(saleId) }],
+    });
+    expect(filedRecipientsOf(venue.db, corrective)).toEqual([
+      { name: BAR_SOL.legalName, taxId: BAR_SOL.taxId },
+    ]);
+    const printed = await jobs(before.jobs);
+    const [slips, receipts] = [true, false].map((kitchen) =>
+      printed.filter((job) => (job.printerId === kitchenPrinter) === kitchen),
+    );
+    expect(receipts).toMatchObject([{ saleId: corrective }]);
+    expect(slips!.map((job) => printedLines(job.payload).join("\n")).join("\n")).toContain("BURG");
+    expect(await statusOf(venue, bill.tabId)).toBe("placed");
+
+    await giveBack();
+    expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+    expect(await records(before.records)).toHaveLength(1);
   });
 
   it("a payment on account: refused, receipt or not", async () => {
