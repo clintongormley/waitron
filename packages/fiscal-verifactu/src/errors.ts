@@ -391,7 +391,11 @@ declare module "@waitron/shared" {
      * The same ongoing check: `count` filing cases (./filing-cases.ts) have no resolution yet. Never
      * thrown.
      */
-    "fiscal.filing_cases_open": { count: number; registroId?: string };
+    "fiscal.filing_cases_open": {
+      count: number;
+      registroId?: string;
+      openCaseRecordIds?: string[];
+    };
 
     /**
      * The same ongoing check, one per chain: AEAT refused `count` records of the chain in a row

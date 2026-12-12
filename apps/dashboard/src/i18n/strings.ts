@@ -1485,6 +1485,7 @@ export const en = {
   "alerts.col_alert": "Alert",
   "alerts.single_filing_case":
     "This {case} needs a decision. Any answer from AEAT is on Fiscal filing.",
+  "alerts.incident_filing_case": "This record has a {case}.",
   "alerts.filing_case": "filing case",
   "alerts.col_area": "Area",
   "alerts.col_since": "Since",
@@ -7021,6 +7022,7 @@ export const es: Record<StringKey, string> = {
   "alerts.col_alert": "Aviso",
   "alerts.single_filing_case":
     "Este {case} requiere una decisión. La respuesta de la AEAT, si la hay, está en Remisión a la AEAT.",
+  "alerts.incident_filing_case": "Este registro tiene un {case}.",
   "alerts.filing_case": "caso",
   "alerts.col_area": "Área",
   "alerts.col_since": "Desde",

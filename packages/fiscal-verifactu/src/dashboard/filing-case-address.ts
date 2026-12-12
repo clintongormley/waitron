@@ -31,6 +31,23 @@ export function filingAlertCaseHref(
   return undefined;
 }
 
+export function filingIncidentCaseHref(
+  alert: Pick<Alert, "kind" | "code" | "params">,
+  openIds: ReadonlySet<unknown>,
+): string | undefined {
+  const { registroId } = alert.params;
+  if (
+    alert.kind === "event" &&
+    alert.code.startsWith("fiscal.") &&
+    typeof registroId === "string" &&
+    registroId !== "" &&
+    openIds.has(registroId)
+  ) {
+    return filingCaseHref(registroId);
+  }
+  return undefined;
+}
+
 export function caseView(): DataTableColumn<FilingCaseView> {
   return {
     key: "view",
