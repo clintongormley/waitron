@@ -1,0 +1,474 @@
+import {
+  addDecimal,
+  compareDecimal,
+  decimal,
+  type BillSetMenuState,
+  type Decimal,
+} from "@waitron/shared";
+import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import type { PartyBill } from "../api/floor-api.js";
+import type { TabLine } from "../api/kitchen-api.js";
+import type { BillBalance } from "../api/payments-api.js";
+import { fill, t } from "../i18n/t.js";
+import { billGross } from "../state/adjust-target.js";
+import { itemsPayLines } from "../state/bill-payment.js";
+import {
+  billLabel,
+  canCloseRefundedZeroBill,
+  overpaidOf,
+  owing,
+  paidInPart,
+  reservedOf,
+} from "../state/bill-state.js";
+import { openBillTotal } from "../state/bill-total.js";
+import { billHasUnsent } from "../state/bill-unsent.js";
+import {
+  footPayAmount,
+  stillToPayShows,
+  tableStillToPay,
+  unsentAdds,
+  unsentLines,
+} from "../state/foot-amounts.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
+import type { PayWay } from "../widgets/bill-pay-dialog.js";
+import "../widgets/tender-pay.js";
+import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
+import {
+  beingPaidNotice,
+  bookingPaymentNotice,
+  billOrderTotals,
+  draftBillDue,
+  retryBillBalance,
+  TabPayStore,
+} from "./bill-money-notice.js";
+import type { BillPayDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+
+interface TableOrderPayOptions {
+  readonly draftStore: WorkingOrderStore | null;
+  readonly shownBill: PartyBill | undefined;
+  readonly setMenus: BillSetMenuState | undefined;
+  readonly selecting: boolean;
+  readonly payPending: boolean;
+  readonly quotedTotal: string | undefined;
+  payUnsentFor: { billId: string | undefined } | null;
+  nameForLine(line: TabLine): string;
+  money(amount: string): string;
+  finishRefusal(): TemplateResult | typeof nothing;
+  mealEndOutcome(): TemplateResult | typeof nothing;
+  discountFoot(): TemplateResult | typeof nothing;
+  retryQuote(): void;
+  dispatch(type: string, detail: unknown): void;
+}
+
+/** The pay section's controls by what a tap on one starts: the tender's Cash and Card, the
+ * bill-payment ways and Pay the rest, or the handheld's Pay. */
+type PayControl = "tender" | "bill-pay" | "sheet";
+
+export class TableOrderPaySummary {
+  #payStore?: TabPayStore;
+
+  constructor(
+    private readonly screen: TillTableOrderScreen,
+    private readonly options: TableOrderPayOptions,
+  ) {}
+
+  get store(): TabPayStore | undefined {
+    return this.#payStore;
+  }
+
+  refreshStore(
+    changed: PropertyValues<TillTableOrderScreen>,
+    lineGross: (line: TabLine) => Decimal,
+  ): void {
+    if (
+      (["lines", "bills", "revision", "orderId"] as const).some((key) => changed.has(key)) ||
+      this.#payStore === undefined
+    ) {
+      const total = openBillTotal(
+        billGross(this.screen.lines, lineGross),
+        this.options.shownBill,
+        this.screen.revision,
+      );
+      // The tender starts its tip and guests again for a new store, so a bills read that leaves
+      // the charge as it was keeps the one it has.
+      if (
+        this.#payStore === undefined ||
+        changed.has("lines") ||
+        changed.has("orderId") ||
+        compareDecimal(total, this.#payStore.total) !== 0
+      )
+        this.#payStore = new TabPayStore(total, this.screen.lines.length);
+    }
+  }
+
+  clearPayUnsent(): void {
+    if (
+      this.options.payUnsentFor !== null &&
+      (this.options.payUnsentFor.billId !== this.screen.orderId || !this.billHasUnsent())
+    )
+      this.options.payUnsentFor = null;
+  }
+
+  footControls(store: WorkingOrderStore | null) {
+    return {
+      pays: this.footPays(),
+      payOffered: () => this.payOffered(),
+      payAmount: () => this.#draftBillDue(store) ?? this.payEstimate(store),
+      payAmountPending: () => this.payQuoteOut(store),
+      payPrimary: () => !this.billHasUnsent(),
+      payUnavailable: () => this.#payQuiet("sheet"),
+      onPay: () => {
+        if (this.payQuoteOut(store)) this.options.retryQuote();
+        this.openPay();
+      },
+    };
+  }
+
+  /** `stopPropagation` keeps the inner `confirm-payment` from reaching the app's counter
+   * `#onConfirmPayment`, which would save and pay the counter basket instead of the tab. */
+  #onTenderConfirm(event: Event): void {
+    event.stopPropagation();
+    const detail = (event as CustomEvent<ConfirmPaymentDetail>).detail;
+    this.screen.dispatchEvent(
+      new CustomEvent("pay-tab", { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  orderSummary(draft: WorkingOrderStore | null): TemplateResult {
+    const docked = draft !== null || this.footPays();
+    const totals = this.#billTotals(draft);
+    const actions = this.options.selecting ? nothing : this.#paySection(docked, totals !== nothing);
+    return html`${this.options.finishRefusal()} ${this.options.mealEndOutcome()}
+      ${beingPaidNotice(this.balanceShown())} ${bookingPaymentNotice(this.balanceShown())}
+      ${this.options.discountFoot()} ${this.#billAmount(draft, totals !== nothing)}
+      ${docked ? nothing : this.stillToPay(draft)} ${totals}
+      <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
+  }
+
+  footPays(): boolean {
+    return this.payOffered() && this.#paysOnSheet(this.options.shownBill);
+  }
+
+  billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {
+    return unsentLines(draft?.lines ?? null, this.screen.otherDrafts);
+  }
+
+  /** The bill has unsent dishes and the box has not priced them (`#payPending`). */
+  payQuoteOut(draft: WorkingOrderStore | null): boolean {
+    return this.options.payPending && this.billDraftLines(draft).length > 0;
+  }
+
+  /** Pay's amount, or `null` while {@link payQuoteOut}. */
+  payAmount(draft: WorkingOrderStore | null): string | null {
+    return this.payQuoteOut(draft) ? null : this.payEstimate(draft);
+  }
+
+  /** What the unsent dishes of the bill on screen add, as Pay counts them; undefined while Pay could
+   * not say, with the draft unread or the box's price still to come. */
+  unsentAdds(): string | undefined {
+    const draft = this.options.draftStore;
+    if (draft === null || this.payQuoteOut(draft)) return undefined;
+    return unsentAdds(
+      this.options.shownBill,
+      this.#payStore!.total,
+      this.billDraftLines(draft),
+      this.options.quotedTotal,
+    );
+  }
+
+  payEstimate(draft: WorkingOrderStore | null): string {
+    return footPayAmount(
+      this.options.shownBill,
+      this.#payStore!.total,
+      this.billDraftLines(draft),
+      this.options.quotedTotal,
+    );
+  }
+
+  #billAmount(
+    draft: WorkingOrderStore | null,
+    totalsShown: boolean,
+  ): TemplateResult | typeof nothing {
+    if (this.screen.canSettle || !this.chargeable() || this.#overpaidHere() !== null)
+      return nothing;
+    if (this.screen.paymentConfirmation !== undefined) return nothing;
+    if (totalsShown && this.billHasUnsent()) return nothing;
+    const pay = this.payAmount(draft);
+    if (
+      pay !== null &&
+      compareDecimal(decimal(pay), decimal("0")) === 0 &&
+      this.screen.lines.length === 0 &&
+      !this.billHasUnsent()
+    )
+      return nothing;
+    const outstanding = totalsShown ? this.balanceShown()?.outstanding : undefined;
+    if (
+      pay !== null &&
+      outstanding !== undefined &&
+      compareDecimal(decimal(outstanding), decimal("0")) > 0 &&
+      compareDecimal(decimal(pay), decimal(outstanding)) === 0
+    )
+      return nothing;
+    return html`<div class="total-row" data-order-summary>
+      <span class="label">${t("bill_pay.quiet_amount")}</span>
+      <span class="amount" data-order-amount
+        >${pay === null ? nothing : this.options.money(pay)}</span
+      >
+    </div>`;
+  }
+
+  stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+    const estimate = this.payEstimate(draft);
+    if (
+      this.screen.party === null ||
+      !stillToPayShows(this.screen.bills, this.screen.orderId, estimate)
+    )
+      return nothing;
+    const owed = this.tableOwes(draft);
+    return html`<div class="total-row" data-order-summary data-party-outstanding-row>
+      <span class="label">${t("table.still_to_pay")}</span>
+      <span class="amount" data-party-outstanding
+        >${owed === null ? nothing : this.options.money(owed)}</span
+      >
+    </div>`;
+  }
+
+  tableOwes(draft: WorkingOrderStore | null): string | null {
+    const pay = this.payAmount(draft);
+    return pay === null ? null : tableStillToPay(this.screen.bills, this.screen.orderId, pay);
+  }
+
+  chargeable(): boolean {
+    if (this.screen.paymentConfirmation !== undefined) return true;
+    if (this.options.shownBill !== undefined) return owing(this.options.shownBill);
+    return !this.screen.linesRead?.settled || this.screen.linesRead.billId !== this.screen.orderId;
+  }
+
+  payOffered(): boolean {
+    if (!this.screen.canSettle || !this.chargeable()) return false;
+    const draftDue = this.#draftBillDue(this.options.draftStore);
+    return draftDue === undefined
+      ? this.#overpaidHere() === null
+      : compareDecimal(draftDue, decimal("0")) > 0;
+  }
+
+  #overpaidHere(): string | null {
+    return overpaidOf(this.balanceShown() ?? this.options.shownBill ?? null);
+  }
+
+  #draftBillTotal(
+    draft: WorkingOrderStore | null,
+    balance: BillBalance | null,
+  ): string | null | undefined {
+    const unsent = this.billDraftLines(draft);
+    if (balance === null || unsent.length === 0) return undefined;
+    if (this.options.payPending) return null;
+    return addDecimal(
+      decimal(balance.total),
+      decimal(
+        unsentAdds(this.options.shownBill, this.#payStore!.total, unsent, this.options.quotedTotal),
+      ),
+    );
+  }
+
+  #draftBillDue(draft: WorkingOrderStore | null): Decimal | undefined {
+    const balance = this.balanceShown();
+    if (reservedOf(balance) !== null) return;
+    return draftBillDue(balance, this.#draftBillTotal(draft, balance));
+  }
+
+  #billTotals(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+    const balance = this.balanceShown();
+    if (balance === null && this.#overpaidHere() !== null) {
+      return this.screen.billBalanceFailed
+        ? retryBillBalance(() => this.options.dispatch("bill-balance-retry", {}))
+        : html`<div class="bill-order-totals"><p>${t("bill_pay.reading")}</p></div>`;
+    }
+    return billOrderTotals({
+      balance,
+      draftTotal: this.#draftBillTotal(draft, balance),
+      closeLabel:
+        this.options.shownBill &&
+        !this.options.shownBill.invoiceNumber &&
+        !this.billHasUnsent() &&
+        !this.screen.billPaymentHeld &&
+        !this.screen.paymentConfirmation
+          ? fill(t("bill_refund.table_bill"), { bill: billLabel(this.options.shownBill) })
+          : undefined,
+      refundOutcome: this.screen.refundOutcome,
+      // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
+      tipsEnabled: this.screen.tipsEnabled && this.screen.takesPayment,
+      busy: this.screen.overpaidBusy,
+      onGiveBack: (excess) => this.options.dispatch("table-give-back", { excess }),
+      onKeepAsTip: (overpaid, tip) => this.options.dispatch("keep-as-tip", { overpaid, tip }),
+    });
+  }
+
+  billHasUnsent(): boolean {
+    return billHasUnsent(this.options.draftStore, this.screen.otherDrafts);
+  }
+
+  /** Whether a tap on `control` reopens a payment already sent on the bill on screen. The tender's
+   * confirmation view, drawn for an unanswered whole payment, has no Cash or Card and reads no
+   * quiet; while one is unanswered the handheld's Pay is drawn only on a presented bill
+   * (`#paysOnSheet`), whose locked sheet it reopens. */
+  #recovers(control: PayControl): boolean {
+    if (control === "tender") return false;
+    return (
+      this.screen.billPaymentHeld ||
+      (control === "sheet" && this.screen.paymentConfirmation !== undefined)
+    );
+  }
+
+  #payQuiet(control: PayControl): boolean {
+    return this.billHasUnsent() && !this.#recovers(control);
+  }
+
+  /** True, after saying why, when `control` is quiet and the tap must start nothing; a tap that
+   * goes ahead takes down the sentence an earlier quiet tap showed. */
+  #payQuietTap(control: PayControl): boolean {
+    if (!this.#payQuiet(control)) {
+      this.options.payUnsentFor = null;
+      return false;
+    }
+    this.options.payUnsentFor = { billId: this.screen.orderId };
+    void this.#revealPayUnsent();
+    return true;
+  }
+
+  async #revealPayUnsent(): Promise<void> {
+    await this.screen.updateComplete;
+    this.screen.renderRoot
+      .querySelector<HTMLElement>("[data-pay-unsent]")
+      ?.scrollIntoView({ block: "nearest" });
+  }
+
+  payUnsent(): TemplateResult | typeof nothing {
+    if (this.options.payUnsentFor === null) return nothing;
+    return html`<p class="pay-unsent" role="alert" data-pay-unsent>${t("bill_pay.unsent")}</p>`;
+  }
+
+  /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
+   * dock when there is one. */
+  #paySection(docked: boolean, totalsShown: boolean): TemplateResult | typeof nothing {
+    if (
+      !this.payOffered() &&
+      (this.screen.canSettle || this.screen.paymentConfirmation === undefined)
+    )
+      return nothing;
+    const shown = this.options.shownBill;
+    const partlyPaid =
+      this.screen.paymentConfirmation === undefined &&
+      shown !== undefined &&
+      paidInPart(shown) &&
+      !canCloseRefundedZeroBill(shown, this.balanceShown())
+        ? shown
+        : undefined;
+    const sheet = this.screen.canSettle && this.#paysOnSheet(shown);
+    const unsent = docked ? nothing : this.payUnsent();
+    if (partlyPaid === undefined && !sheet)
+      return html`<section
+        class="pay"
+        @confirm-payment=${(event: Event) => this.#onTenderConfirm(event)}
+        @pay-quiet-tap=${(event: Event) => {
+          event.stopPropagation();
+          this.#payQuietTap("tender");
+        }}
+      >
+        <till-tender-pay
+          .store=${this.#payStore}
+          .sendingTender=${this.screen.sendingTender}
+          .busy=${this.screen.busy}
+          .takesCash=${this.screen.takesCash}
+          .parks=${false}
+          .payQuiet=${this.#payQuiet("tender")}
+          .confirmation=${this.screen.paymentConfirmation}
+          .resends=${this.screen.canSettle}
+        ></till-tender-pay>
+        ${unsent}
+      </section>`;
+    if (partlyPaid === undefined) return unsent;
+    if (totalsShown && sheet) return unsent;
+    return html`<section class="pay" data-bill-payments>
+      ${
+        totalsShown
+          ? nothing
+          : html`<p class="amount">
+              ${t("table.bill_to_pay").replace("{amount}", () => this.options.money(partlyPaid.outstanding))}
+            </p>`
+      }
+      ${
+        sheet
+          ? nothing
+          : html`<wt-button
+              variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
+              .unavailable=${this.#payQuiet("bill-pay")}
+              data-pay-rest
+              .disabled=${this.screen.busy}
+              @click=${() => {
+                if (!this.#payQuietTap("bill-pay"))
+                  this.#payPart("contribution", partlyPaid.outstanding);
+              }}
+            >
+              ${t("bill.take_rest")}
+            </wt-button>`
+      }
+      ${unsent}
+    </section>`;
+  }
+
+  /** A retained whole payment keeps its existing confirmation. Zero-total completion uses the
+   * whole-sale path rather than creating a bill payment with no money, and only while the tender
+   * would charge that zero too: its amount is the box's figure only for an open bill read at the
+   * lines' revision ({@link openBillTotal}), and the lines' sum otherwise. */
+  #paysOnSheet(shown: PartyBill | undefined): boolean {
+    const zero = decimal("0");
+    if (
+      shown !== undefined &&
+      ((!this.screen.handheld &&
+        compareDecimal(decimal(shown.total), zero) === 0 &&
+        compareDecimal(this.#payStore!.total, zero) === 0) ||
+        canCloseRefundedZeroBill(shown, this.balanceShown()))
+    )
+      return false;
+    if (this.screen.paymentConfirmation !== undefined)
+      return this.screen.handheld && shown?.status === "placed";
+    return shown === undefined || shown.status === "open" || shown.status === "placed";
+  }
+
+  openPay(way: "items" | "whole" = "whole"): void {
+    const shown = this.options.shownBill;
+    if (
+      this.screen.busy ||
+      !this.payOffered() ||
+      !this.#paysOnSheet(shown) ||
+      this.#payQuietTap("sheet")
+    )
+      return;
+    // The presented sheet takes the whole amount only; a printed bill also takes part payments.
+    if (shown?.status === "placed" && shown.invoiceNumber === undefined)
+      this.options.dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
+    else this.#payPart(way);
+  }
+
+  /** The balance read, when it is the bill on screen's. */
+  balanceShown(): BillBalance | null {
+    const balance = this.screen.billBalance;
+    return balance !== null && balance.workingOrderId === this.screen.orderId ? balance : null;
+  }
+
+  #payPart(way: PayWay, amount?: string): void {
+    const detail: BillPayDetail = {
+      way,
+      lines: itemsPayLines(
+        this.screen.lines,
+        (line) => this.options.nameForLine(line),
+        this.options.setMenus,
+        this.options.shownBill?.discounts ?? NO_DISCOUNTS,
+      ),
+      ...(amount === undefined ? {} : { amount }),
+    };
+    this.options.dispatch("bill-pay", detail);
+  }
+}
