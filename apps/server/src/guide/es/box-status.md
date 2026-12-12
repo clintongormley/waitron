@@ -58,7 +58,7 @@ Cada parte tiene una fila con un punto de color:
   servidor es tan incorrecta que no se puede registrar una venta, o los cobros esperan a que se
   confirme la hora del servidor. Cualquiera de ellos pone también en rojo **Ventas**.
 
-Cada fila muestra los mismos avisos que la campana para esa parte, con las mismas palabras. Las
+Cada fila muestra los avisos de esa parte. Las
 filas **Copia continua**, **Servidor de reserva**, **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**,
 como **Ir a Copias de seguridad**, que abre su propia página cuando puedes abrirla, y un aviso que
 tiene su propia página añade un botón para esa página. Los avisos que no corresponden a ninguna fila
