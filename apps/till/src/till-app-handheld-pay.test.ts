@@ -7100,7 +7100,7 @@ describe("the document choice on a handheld", () => {
     });
     expect(inChoice(el, "[data-paid-delivery]")).toBeNull();
     await userEvent.click(documentsBack(el));
-    await flush(el);
+    await expect.poll(() => documentChoice(el)).toBeNull();
     emit(shell(el), "find-bill");
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", { row });
