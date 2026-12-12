@@ -71,7 +71,7 @@ class TillManagerPinStaff extends LitElement {
         --wt-action-background: initial;
       }
       .first-read-notice {
-        margin-inline: var(--wt-space-6);
+        margin-inline: var(--wt-space-5);
       }
       .read-list-shapes {
         border: 0;

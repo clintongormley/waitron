@@ -104,10 +104,13 @@ it("keeps the failed roster's retry outlined and centres the empty result", asyn
     formFactor: "phone-portrait",
     managerPin: { session: 1, api: { listManagerPinStaff, putManagerPin: async () => {} } },
   });
-  await openTillMore(el);
+  const more = await openTillMore(el);
   await page.getByRole("button", { name: "Set someone's PIN" }).click();
   const retry = page.getByRole("button", { name: t("server.try_again") });
   await expect.element(retry).toBeVisible();
+  const roster = more.querySelector("till-manager-pin-staff")!;
+  const notice = roster.shadowRoot!.querySelector(".first-read-notice")!;
+  expect.soft(notice.getBoundingClientRect().left - roster.getBoundingClientRect().left).toBe(24);
   expect.soft(parseFloat(getComputedStyle(retry.element()).borderTopWidth)).toBeGreaterThan(0);
   await retry.click();
   const empty = page.getByText(t("login.no_staff"), { exact: true });

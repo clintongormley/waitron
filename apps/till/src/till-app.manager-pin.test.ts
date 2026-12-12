@@ -8,6 +8,7 @@ import {
   openMore,
   resetDraftServer,
   shell,
+  till,
   toCounter,
 } from "../test/till-app-fixture.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -27,6 +28,7 @@ async function openRoster() {
   const logout = vi.fn(async () => {});
   const putManagerPin = vi.fn(async () => {});
   const { el } = await mountApp({
+    getTill: async () => ({ ...till, locale: "en-GB" }),
     logout,
     putManagerPin,
     listManagerPinStaff: async () => [
@@ -84,7 +86,9 @@ it("confirms a first PIN on the sign-in screen and ends the manager's session", 
   await userEvent.keyboard("2468");
   await page.getByRole("button", { name: t("visit.save"), exact: true }).click();
   await expect.poll(() => lock(el)).not.toBeNull();
-  await expect.element(page.getByText(/^(PIN saved|PIN guardado)$/)).toBeVisible();
+  await expect
+    .poll(() => lock(el)?.shadowRoot?.querySelector(".pin-changed")?.textContent?.trim())
+    .toBe("PIN saved");
   expect(logout).toHaveBeenCalledOnce();
   expect(putManagerPin).toHaveBeenCalledExactlyOnceWith("staff-1", "2468");
 });
