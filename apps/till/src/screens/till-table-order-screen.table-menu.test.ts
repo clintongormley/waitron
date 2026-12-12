@@ -761,7 +761,7 @@ describe("Table and bill actions", () => {
     }
   });
 
-  it("keeps a wide sheet on the order side while dimming the whole display", async () => {
+  it("keeps a wide sheet, and the frost behind it, on the order side", async () => {
     await pageAt(390, 844);
     try {
       const el = await mountScreen();
@@ -773,8 +773,15 @@ describe("Table and bill actions", () => {
         const { left, right } = element.getBoundingClientRect();
         return [Math.round(left), Math.round(right)];
       };
+      const frost = () => {
+        const { left, marginLeft, width } = getComputedStyle(backdrop, "::before");
+        const start =
+          backdrop.getBoundingClientRect().left + parseFloat(left) + parseFloat(marginLeft);
+        return [start, start + parseFloat(width)].map(Math.round);
+      };
       expect(edges(popup)).toEqual([0, 390]);
       expect(edges(backdrop)).toEqual([0, 390]);
+      expect(frost()).toEqual([0, 390]);
       for (const [width, height] of [
         [844, 390],
         [1920, 1080],
@@ -783,6 +790,8 @@ describe("Table and bill actions", () => {
         await expect.poll(() => edges(order())[0]).toBeGreaterThan(0);
         await expect.poll(() => edges(popup)).toEqual(edges(order()));
         expect(edges(backdrop)).toEqual([0, width]);
+        const [start, end] = edges(order());
+        expect(frost(), "past the line the column opens with").toEqual([start! + 1, end]);
       }
       await page.viewport(390, 844);
       await expect.poll(() => edges(popup)).toEqual([0, 390]);

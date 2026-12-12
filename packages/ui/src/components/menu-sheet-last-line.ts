@@ -2,10 +2,11 @@ import { drawnElements } from "../tabbable.js";
 
 const watched = new WeakMap<HTMLElement, ResizeObserver>();
 
-/** Keeps `data-ends-in-line` on a sheet's rows, the element listening for `slotchange`, while the
- * last thing drawn in them ends in a line of its own with nothing under it: a row's divider, not a
- * box's bottom edge. `menuSheetRowsStyles` then covers it, so a row needs no knowledge of where it
- * is. Told by what is drawn, as a row can be in a group or a component of the page's own. */
+/** Marks a sheet's rows, the element listening for `slotchange`, `data-ends-in-line` where the last
+ * thing drawn in them ends in a line of its own with nothing under it: a row's divider, not a box's
+ * bottom edge. `menuSheetRowsStyles` then covers it, so a row needs no knowledge of where it is.
+ * Told by what is drawn, as a row can be in a group or a component of the page's own, and measured
+ * only on `slotchange` and when the rows or an element slotted in them change size. */
 export function watchLastLine({ currentTarget }: Event): void {
   const rows = currentTarget as HTMLElement;
   watched.get(rows)?.disconnect();

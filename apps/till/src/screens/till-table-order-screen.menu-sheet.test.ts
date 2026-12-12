@@ -822,6 +822,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     const ten = Array.from({ length: 10 }, (_, n) => dish(`dish-${n}`, `Long dish name ${n}`));
     const { el, host } = await phone({}, ten);
     await tap(el, "Long dish name 0");
+    await risen(el);
     const oneLine = foot(el)!.getBoundingClientRect().height;
 
     host.style.width = "360px";

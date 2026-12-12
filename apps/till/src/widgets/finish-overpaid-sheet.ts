@@ -26,10 +26,6 @@ export const finishOverpaidStyles = css`
     --wt-menu-row-padding-end: 0;
   }
 
-  .finish-overpaid-bills wt-menu-row:last-child {
-    --wt-sheet-row-divider-width: 0px;
-  }
-
   .finish-overpaid-block {
     display: grid;
     gap: calc(var(--wt-space-4) + var(--wt-space-1));
