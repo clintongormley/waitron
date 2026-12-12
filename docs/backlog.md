@@ -437,8 +437,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 _Formerly the kitchen entries in the opening part of the old Track A (before A1), and kitchen entries elsewhere; part of A9._ Detail: [backlog/kitchen.md](backlog/kitchen.md).
 
-- **A2008. Kitchen boards that read from across the kitchen (owner, 2026-12-11).** One header row with the Waitron logo and a ⋮ menu, visible forward buttons and whole-card Undo, held cards showing the table's allergies, station tabs or station-tagged merged cards, a
-  per-device text size, and the dashboard's Pass switch reworded. Approved drawings.
+- **A2008. Kitchen boards that read from across the kitchen (owner, 2026-12-11).** One header row with
+  the Waitron logo and a ⋮ menu, visible forward buttons and whole-card Undo, held cards showing the
+  table's allergies, station tabs or station-tagged merged cards, a per-device text size, and the
+  dashboard's Pass switch reworded. Approved drawings.
   [Spec](superpowers/specs/2026-12-11-a2008-kitchen-boards-design.md)
 
 - **Held paper followups** (1 entry, size M). [Detail](backlog/kitchen.md#bundle-held-paper-followups)

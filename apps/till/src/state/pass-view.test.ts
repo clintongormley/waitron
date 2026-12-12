@@ -87,10 +87,11 @@ describe("A773 pass view", () => {
 
   it.each([
     { companions: [] },
-    { companions: [requestedItem()] },
+    { companions: [requestedItem({ informational: true })] },
+    { companions: [requestedItem({ visible: false })] },
     { companions: [passItem({ phase: "preparing", state: "preparing", informational: true })] },
     { companions: [passItem({ phase: "preparing", state: "preparing", visible: false })] },
-  ])("leaves a held row uncaptioned with no visible cooking work (%#)", ({ companions }) => {
+  ])("leaves a held row uncaptioned without visible work for this pass (%#)", ({ companions }) => {
     const card = passCard({ items: [heldItem(), ...companions] });
     expect(onlyView("toFire", card).items[0]!.caption).toEqual({ kind: "none" });
   });
@@ -101,6 +102,14 @@ describe("A773 pass view", () => {
   ])("labels a held row beside a sent dish that is $sent.phase", ({ sent }) => {
     const card = passCard({ items: [heldItem(), sent] });
     expect(onlyView("toFire", card).items[0]!.caption).toEqual({ kind: "held" });
+  });
+
+  it("labels a held row beside a dish waiting for the pass", () => {
+    const card = passCard({ items: [heldItem(), requestedItem()] });
+    expect(onlyView("toFire", card).items.map(({ caption }) => caption)).toEqual([
+      { kind: "held" },
+      { kind: "waitingForPass", station: "Grill" },
+    ]);
   });
 
   it("captions and dims each dish by its phase and whether it is this pass's work", () => {

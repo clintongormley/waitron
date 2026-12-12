@@ -3340,7 +3340,7 @@ describe("the board's cards", () => {
     expect(flat(ready)).toBe("Ready");
     expect(getComputedStyle(ready).fontSize).toBe("16px");
     expect(getComputedStyle(ready).fontWeight).toBe("700");
-    const name = english.querySelector('[data-item="plated"] .line-name')!;
+    const name = english.querySelector('[data-item="plated"] .dish-name')!;
     expect(ready.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       name.getBoundingClientRect().bottom,
     );
@@ -5162,6 +5162,93 @@ describe("A803 portion grouping: the station queue", () => {
     ]);
   });
 
+  it.each(["preparing", "ready"] as const)(
+    "fits a %s dish name within the edge of a weighed tablet card",
+    async (state) => {
+      await pageAt(1024, 844);
+      const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [
+          order([
+            portion("weighed", {
+              name: "Fish",
+              quantity: "0.375",
+              unitName: { "en-GB": "kg" },
+              unitPrecision: 3,
+              soldInEach: false,
+              state: "preparing",
+            }),
+            portion("long", { name: "HAMBURGUESAS", state }),
+            portion("prawns", { name: "LANGOSTINOS", state }),
+            portion("cockles", { name: "BERBERECHOS", state }),
+            portion("mushrooms", { name: "CHAMPIÑONES", state }),
+          ]),
+        ],
+        stationId: "st-1",
+        now: Date.parse("2026-08-17T10:02:00.000Z"),
+        columns: {
+          order: [...STATION_COLUMNS.order],
+          hidden: [...STATION_COLUMNS.hidden, "overview"],
+          collapsed: [],
+        },
+      });
+      host.style.paddingInline = "var(--wt-space-4)";
+      el.requestUpdate();
+      await el.updateComplete;
+      await document.fonts.ready;
+      const row = el.shadowRoot!.querySelector('[data-item="long"]')!;
+      const name = row.querySelector(".dish-name")!;
+      const rects = textRects(name);
+      expect(rects[0]!.left).toBe(
+        textRects(el.shadowRoot!.querySelector('[data-item="weighed"] .dish-name')!)[0]!.left,
+      );
+      const card = row.closest("[data-card]")!.getBoundingClientRect();
+      expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(card.right - 4);
+      for (const id of ["prawns", "cockles", "mushrooms"]) {
+        const whole = el.shadowRoot!.querySelector(`[data-item="${id}"] .dish-name`)!;
+        expect.soft(textRects(whole.lastChild!), id).toHaveLength(1);
+      }
+      if (state === "ready") {
+        const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+        expect(undo.top).toBeGreaterThanOrEqual(rects.at(-1)!.bottom);
+      }
+    },
+  );
+
+  it("keeps Undo beside a finished name that can wrap between words", async () => {
+    await pageAt(1024, 844);
+    const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion("cooking", { state: "preparing" }),
+          portion("finished", { name: "FISH CAKE PAELLA", state: "ready" }),
+        ]),
+      ],
+      stationId: "st-1",
+      columns: {
+        order: [...STATION_COLUMNS.order],
+        hidden: [...STATION_COLUMNS.hidden, "overview"],
+        collapsed: [],
+      },
+    });
+    host.style.paddingInline = "var(--wt-space-4)";
+    el.requestUpdate();
+    await el.updateComplete;
+    await document.fonts.ready;
+    const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+    const text = row.querySelector(".dish-name")!.lastChild!;
+    const name = textRects(text);
+    const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(name.length).toBeGreaterThan(1);
+    const word = document.createRange();
+    for (const match of text.textContent!.matchAll(/\S+/gu)) {
+      word.setStart(text, match.index);
+      word.setEnd(text, match.index + match[0].length);
+      expect(word.getClientRects().length, match[0]).toBe(1);
+    }
+    expect(undo.left).toBeGreaterThan(Math.max(...name.map(({ right }) => right)));
+    expect(undo.top).toBeLessThan(name.at(-1)!.bottom);
+  });
+
   it.each([
     { name: "MERLUZA", weighed: true },
     { name: "CROQUETTES", weighed: false },
@@ -5201,6 +5288,142 @@ describe("A803 portion grouping: the station queue", () => {
       Number.parseFloat(getComputedStyle(label).lineHeight),
       0,
     );
+  });
+
+  it("keeps short counted names together and longer names readable on a narrow tablet card", async () => {
+    await pageAt(1024, 844);
+    const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion("cooking", {
+            name: "Octopus",
+            quantity: "0.375",
+            unitName: { "en-GB": "kg" },
+            soldInEach: false,
+            state: "preparing",
+          }),
+          portion("hake", { name: "HAKE", quantity: "2.000", state: "ready" }),
+          portion("cooking-croquettes", {
+            name: "CROQUETTES",
+            quantity: "2.000",
+            state: "preparing",
+          }),
+          portion("ready-croquettes", { name: "CROQUETTES", quantity: "2.000", state: "ready" }),
+          portion("cooking-burgers", {
+            name: "HAMBURGUESAS",
+            quantity: "2.000",
+            state: "preparing",
+          }),
+          portion("ready-burgers", { name: "HAMBURGUESAS", quantity: "2.000", state: "ready" }),
+        ]),
+      ],
+      columns: STATION_COLUMNS,
+      stationId: "st-1",
+    });
+    host.style.paddingInline = "var(--wt-space-4)";
+    el.requestUpdate();
+    await el.updateComplete;
+    const row = (id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[data-item="${id}"]`)!;
+    const hake = row("hake");
+    const name = hake.querySelector(".line-name")!;
+    const [count] = textRects(name.querySelector(".row-qty")!);
+    const dishName = name.querySelector(".dish-name")!;
+    const [dish] = textRects(dishName.lastChild!);
+    expect(hake.closest("[data-card]")!.getBoundingClientRect().width).toBeLessThan(300);
+    expect(`${name.querySelector(".row-qty")!.textContent}${dishName.textContent}`).toBe(
+      "2 × HAKE",
+    );
+    expect(dish!.top).toBe(count!.top);
+    expect(dish!.left).toBeGreaterThan(count!.right);
+    const undo = hake.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(undo.top >= dish!.bottom || undo.left >= dish!.right).toBe(true);
+    for (const id of ["cooking-croquettes", "ready-croquettes"]) {
+      expect.soft(textRects(row(id).querySelector(".dish-name")!.lastChild!)).toHaveLength(1);
+    }
+    for (const id of ["cooking-burgers", "ready-burgers"]) {
+      const line = row(id);
+      const edge = line.closest("[data-card]")!.getBoundingClientRect().right;
+      const rects = textRects(line.querySelector(".dish-name")!.lastChild!);
+      expect.soft(rects).toHaveLength(1);
+      expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(edge - 4);
+    }
+  });
+
+  it.each([true, false])(
+    "fits a finished dish's note and extra on a tablet with Overview visible: %s",
+    async (overview) => {
+      await pageAt(1024, 844);
+      const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [
+          order([
+            portion("cooking", { state: "preparing" }),
+            portion("finished", {
+              name: "HAKE",
+              state: "ready",
+              quantity: "2.000",
+              modifiers: [{ name: "POTATOES", perDish: 2 }],
+              note: "Sauce on the side",
+            }),
+          ]),
+        ],
+        columns: {
+          order: [...STATION_COLUMNS.order],
+          hidden: [...STATION_COLUMNS.hidden, ...(overview ? [] : ["overview" as const])],
+          collapsed: [],
+        },
+        stationId: "st-1",
+      });
+      host.style.paddingInline = "var(--wt-space-4)";
+      el.requestUpdate();
+      await el.updateComplete;
+      await document.fonts.ready;
+      const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+      const cardRight = row.closest("[data-card]")!.getBoundingClientRect().right;
+      const extra = row.querySelector(".modifier")!;
+      expect(extra.textContent).toBe("+ 2 × POTATOES");
+      const label = [...extra.childNodes].find((node) => node.textContent === "2 × POTATOES")!;
+      const potatoes = document.createRange();
+      potatoes.setStart(label, "2 × ".length);
+      potatoes.setEnd(label, "2 × POTATOES".length);
+      expect.soft(potatoes.getClientRects().length, "POTATOES stays whole").toBe(1);
+      expect.soft(potatoes.getBoundingClientRect().right).toBeLessThan(cardRight);
+      const note = row.querySelector("[data-note] > span")!.lastChild!;
+      expect(note.textContent).toBe("Sauce on the side");
+      const noteRects = textRects(note);
+      expect.soft(noteRects, "note fits across the available width").toHaveLength(1);
+      expect.soft(Math.max(...noteRects.map(({ right }) => right))).toBeLessThan(cardRight);
+    },
+  );
+
+  it("keeps Undo beside a short counted name with a long note on a narrow card", async () => {
+    await pageAt(1180, 844);
+    const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion("cooking", { state: "preparing" }),
+          portion("finished", {
+            name: "HAKE",
+            state: "ready",
+            quantity: "2.000",
+            note: "The table asked for the dish with the sauce on the side",
+          }),
+        ]),
+      ],
+      columns: STATION_COLUMNS,
+      stationId: "st-1",
+    });
+    host.style.paddingInline = "var(--wt-space-4)";
+    el.requestUpdate();
+    await el.updateComplete;
+    await document.fonts.ready;
+    const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+    const card = row.closest("[data-card]")!.getBoundingClientRect();
+    const body = row.querySelector(".line-copy")!.getBoundingClientRect();
+    const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(row.querySelector("[data-note]")?.textContent).toContain("with the sauce on the side");
+    expect(card.width).toBeLessThan(300);
+    expect(undo.left).toBeGreaterThanOrEqual(body.right);
+    expect(undo.top).toBeLessThan(body.bottom);
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {

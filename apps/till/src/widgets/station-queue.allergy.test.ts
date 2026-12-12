@@ -8,6 +8,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  textRects,
 } from "./test-helpers.js";
 import { TillStationQueue } from "./station-queue.js";
 import {
@@ -149,7 +150,7 @@ describe("A669 boards station", () => {
   );
 
   it.each([true, false])(
-    "keeps a finished dish's allergy readable with Overview %s",
+    "gives a finished dish's allergy and its note room above Undo with Overview %s",
     async (overview) => {
       setLocale("en");
       await pageAt(1024, 844);
@@ -159,7 +160,7 @@ describe("A669 boards station", () => {
       finished.allergy = {
         who: "Seat 2",
         allergens: { gluten: { kinds: ["wheat"] } },
-        note: null,
+        note: "Check the sauce ingredients before plating.",
         clashes: {},
         labels: {
           en: { avoids: ["Cereals containing gluten (Wheat)"], clashes: [] },
@@ -176,7 +177,7 @@ describe("A669 boards station", () => {
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("[data-overview]") !== null).toBe(overview);
       const row = el.shadowRoot!.querySelector('[data-item="unticked"]')!;
-      expect(row.querySelector("[data-undo-dish]")).not.toBeNull();
+      const undo = row.querySelector("[data-undo-dish]")!;
       const warning = row.querySelector("[data-kitchen-allergy]")!;
       expect(getComputedStyle(warning).fontSize).toBe("19px");
       expect(getComputedStyle(warning).fontWeight).toBe("800");
@@ -195,6 +196,15 @@ describe("A669 boards station", () => {
         expect(bounds.left, word[0]).toBeGreaterThanOrEqual(card.left);
         expect(bounds.right, word[0]).toBeLessThanOrEqual(card.right);
       }
+
+      const note = warning.querySelector(".kitchen-allergy-note")!;
+      expect(note.textContent).toBe("Check the sauce ingredients before plating.");
+      for (const bounds of textRects(note)) {
+        expect(bounds.right).toBeLessThanOrEqual(card.right);
+      }
+      expect(undo.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        note.getBoundingClientRect().bottom,
+      );
     },
   );
 

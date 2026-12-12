@@ -845,11 +845,10 @@ export class TillStationQueue extends LitElement {
     const name = members.length === 1 ? item.name : label;
     const station =
       group.stationId === undefined ? undefined : this.stationNames?.get(group.stationId);
-    const main = html`${kitchenDishName(parts, "line")}${state}${
+    const stationTag =
       station === undefined
         ? nothing
-        : html`<span class="line-station" data-line-station>${station}</span>`
-    }`;
+        : html`<span class="line-station" data-line-station>${station}</span>`;
     const move = item.lastMove;
     const attribution =
       move === undefined
@@ -872,14 +871,17 @@ export class TillStationQueue extends LitElement {
     const held = item.firedAt === null;
     const undo = !held && item.state === "ready" && card.column !== "ready";
     const next = () => this.#bump(card, group, members, NEXT[item.state]);
-    const content = html`${main}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}`;
+    const details = html`${state}${stationTag}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}`;
+    const content = undo
+      ? html`<span class="line-copy">${kitchenDishName(parts, "line", details)}</span>`
+      : html`${kitchenDishName(parts, "line")}${details}`;
     const line =
       held || undo
         ? html`<span
             class="line state-${item.state} ${held ? "held" : "undoable"}"
             data-item=${item.id}
           >
-            ${undo ? html`<span class="line-copy">${content}</span>` : content}
+            ${content}
             ${
               undo
                 ? html`<wt-button
