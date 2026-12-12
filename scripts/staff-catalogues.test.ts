@@ -1890,11 +1890,20 @@ it.each([
     expect(text["removedSpare.notice"]).toContain(`«${dashboard["servers.remove"]}»`);
     expect(text["removedSpare.servers"]).toBe(setup["done.joining.ended_help"]);
     expect(text["removedSpare.startAgain"]).toBe(startAgain);
-    expect(text["removedSpare.confirmHeading"]).toBe(`${startAgain}?`);
+    expect(text["removedSpare.confirmHeading"]).toBe("Vols tornar a començar?");
     expect(text["removedSpare.stop"]).toBe(dashboard["servers.handover_stop"]);
-    expect(text["removedSpare.stopHelp"]).toMatch(new RegExp(`^${text["removedSpare.stop"]} `));
+    expect(text["removedSpare.stopHelp"]).toMatch(new RegExp(`^«${text["removedSpare.stop"]}» `));
   },
 );
+
+it("states why Start again is unavailable without instructions", () => {
+  expect(startupText("en-GB")["removedSpare.unavailable"]).toBe(
+    "Nothing changed. Start again here is only for a removed box before its first copy arrives.",
+  );
+  expect(startupText("es-ES")["removedSpare.unavailable"]).toBe(
+    "No ha cambiado nada. Aquí solo puedes empezar de nuevo si el servidor fue retirado antes de recibir su primera copia.",
+  );
+});
 
 it.each(["es-ES", "ca-ES", "ca-ES-valencia"] as const)(
   "translates each public handover message for %s",
