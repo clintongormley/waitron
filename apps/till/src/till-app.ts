@@ -2042,7 +2042,7 @@ export class TillApp extends LitElement {
     onState: () => undefined,
   });
   @state() private pinClockNotice?: StaffNotice;
-  @state() private ownPinChanged = false;
+  @state() private ownPinChangedFor?: string;
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
@@ -3691,7 +3691,7 @@ export class TillApp extends LitElement {
   }
 
   async #onLoggedIn(event: Event): Promise<void> {
-    this.ownPinChanged = false;
+    this.ownPinChangedFor = undefined;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
     this.#preLoginChoice = undefined;
@@ -11821,7 +11821,7 @@ export class TillApp extends LitElement {
 
   /** Keeps the basket: it belongs to the till. */
   async #onLogout(endServerSession = true, pinChanged = false): Promise<void> {
-    this.ownPinChanged = pinChanged;
+    this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const owedReceipt = this.#askForOwedReceipt();
     // Lock locally first: a rejecting or hanging `api.logout()` (offline, failover) must never leave
     // the till unlocked. The server logout is best-effort.
@@ -12802,7 +12802,7 @@ export class TillApp extends LitElement {
         @start-in-cloud=${() => void this.#onStartInCloud()}
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
-        .changedOwnPin=${this.ownPinChanged}
+        .changedOwnPinFor=${this.ownPinChangedFor}
         .notices=${this.pinNotices}
         @check-again=${() => void this.router?.checkNow()}
         @box-answers-again=${this.#onSalesWait}

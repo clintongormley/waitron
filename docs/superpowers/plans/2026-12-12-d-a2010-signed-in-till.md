@@ -45,12 +45,14 @@ Time and dates keep their current formatters.
    show the existing PIN changed notice in `till-lock-screen.ts`. Pass the current
    person and callbacks from `till-app.ts` through `till-shell.ts`. Keep editor
    state and handlers in the editor and menu host so the app stays within its cap.
+   The signed-in PIN editor opens outside More so it can open after Discard closes the sheet
+   (watcher, 12 December 08:07).
    Keep t3's PIN copy as drawn, including its omission of the previous sign-out warning.
 4. Write failing checks first. `till-shell.test.ts` owns the count with and without
    schedule, spoken name and Back focus. `till-app.hours.test.ts` owns navigation,
    details read and retry, private values hidden on refusal, ignoring a reply
    from a previous person, Phone save and PIN exit. `till-app.unsaved-changes.test.ts`
-   owns cancelling before a PIN change with an unsaved draft. Keep visit assertions
+   owns keeping a draft on Cancel and opening Change PIN after Discard. Keep visit assertions
    in `till-lock-screen.test.ts`. `till-api.session-resume.test.ts` checks the
    matching session, phone and email for a normal session, and no email for a visit.
    Update the old path in `till-shell.device-zones.test.ts`.

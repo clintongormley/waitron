@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, openTillMore, pageAt, resetPage } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import {
   clockApp,
@@ -130,6 +130,31 @@ it("returns to sign-in with PIN changed after changing a signed-in person's PIN"
   expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
   expect(putPin).toHaveBeenCalledExactlyOnceWith("1234", "5678");
   expect(f.api.logout).not.toHaveBeenCalled();
+  await page.getByRole("button", { name: fill(t("login.not_person"), { name: "Ana" }) }).click();
+  await page.getByRole("button", { name: "Luis", exact: true }).click();
+  await expect
+    .element(page.getByText(t("login.enter_pin"), { exact: true }), {
+      timeout: 1_000,
+    })
+    .toBeVisible();
+  expect(page.getByText(t("visit.pin_changed"), { exact: true }).query()).toBeNull();
+});
+
+it("Escape at the new PIN step returns to the current PIN step", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  await openYou(f.el);
+  await page.getByRole("button", { name: t("visit.change_pin"), exact: true }).click();
+  await userEvent.keyboard("1234");
+  await page.getByRole("button", { name: t("visit.next"), exact: true }).click();
+  await expect.element(page.getByRole("heading", { name: t("visit.new_pin") })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .element(page.getByRole("heading", { name: t("visit.current_pin") }), {
+      timeout: 1_000,
+    })
+    .toBeVisible();
 });
 
 async function open(el: TillApp) {

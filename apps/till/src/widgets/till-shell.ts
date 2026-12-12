@@ -167,6 +167,7 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) drillEdge = false;
   @property() operatorName = "";
   @property({ attribute: false }) ownAccount?: SignedInAccount;
+  @state() private pinAccount?: SignedInAccount;
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
   readonly #clock = new TickingClock(this, undefined, () => {
@@ -413,6 +414,7 @@ export class TillShell extends LitElement {
   }
 
   override render(): TemplateResult {
+    const pin = this.pinAccount;
     const menus: ShellMenus = {
       shell: this,
       emit: (type, detail) => this.#emit(type, detail),
@@ -426,6 +428,13 @@ export class TillShell extends LitElement {
         ),
       clockNow: this.#clock.now,
       logo: this.#venueLogo.state,
+      openPin: () => {
+        const account = this.ownAccount;
+        account?.confirmPinChange(() => {
+          if (this.isConnected && this.ownAccount?.session === account.session)
+            this.pinAccount = account;
+        });
+      },
     };
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
@@ -515,6 +524,17 @@ export class TillShell extends LitElement {
               : nothing
         }
       </div>
+      ${
+        pin !== undefined && pin.session === this.ownAccount?.session
+          ? html`<till-own-account-editor
+              signedIn
+              .api=${pin.api}
+              .view=${"pin"}
+              .done=${() => (this.pinAccount = undefined)}
+              .pinChanged=${pin.pinChanged}
+            ></till-own-account-editor>`
+          : nothing
+      }
       <till-guide-sheet
         .href=${this.guideHref}
         .heading=${this.guideAbout === undefined ? "" : aboutHeading(this.guideAbout)}

@@ -27,6 +27,7 @@ export interface ShellMenus {
   aboutOption(): TemplateResult;
   clockNow: number;
   logo: VenueLogoState;
+  openPin(): void;
 }
 
 export function brandMark(state: VenueLogoState, legalName: string): TemplateResult {
@@ -198,6 +199,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
                   .account=${shell.ownAccount}
                   .displayName=${shell.operatorName}
                   .rows=${rows}
+                  .openPin=${context.openPin}
                 ></till-signed-in-account>`
               : rows,
           }

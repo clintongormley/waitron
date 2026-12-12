@@ -939,8 +939,10 @@ the mark, a tap on the dropdown's trigger closes the sheet, as any action does.
 For **You**, give `accountTimeRows` the available hours and schedule actions and
 `accountSettingsRows` the callback that opens a setting. Pass `undefined` for Phone while
 details are unavailable, or `null` for a known empty number. In `till-own-account-editor`,
-`done` returns to the group, `phoneSaved` receives the saved value, and `pinChanged` ends
-the local sign-in. The `signedIn` editor passes a language pick to the till's leave check.
+`done` closes the editor, `phoneSaved` receives the saved value, and `pinChanged` ends
+the local sign-in. The `signedIn` editor opens full screen and passes a language pick to the
+till's leave check. Open signed-in Change PIN from the shell after its sign-out check, so an
+unsaved-changes dialog can close More before showing the editor.
 
 When you supply a native button with its own role or checked state, include `actionChoiceStyles`
 and give the button `data-row-choice`, with a labelled `wt-menu-row` inside it. For a leading icon, put a decorative `wt-icon` in the row’s `leading` slot. The outer button

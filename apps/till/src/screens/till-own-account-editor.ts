@@ -9,6 +9,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
+import { trackDialog } from "../widgets/track-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
@@ -221,7 +222,7 @@ export class TillOwnAccountEditor extends LitElement {
   }
 
   #editor(heading: string, content: unknown, pin = false) {
-    return html`<wt-full-screen-panel>
+    const panel = html`<wt-full-screen-panel>
       <wt-top-bar
         slot="header"
         class=${pin ? "pin-back" : nothing}
@@ -232,7 +233,29 @@ export class TillOwnAccountEditor extends LitElement {
       ></wt-top-bar>
       <div class=${pin ? "editor pin" : "editor"}>${content}</div>
     </wt-full-screen-panel>`;
+    return this.signedIn
+      ? html`<wt-dialog
+          ${trackDialog()}
+          full-screen
+          data-keep-open
+          .open=${true}
+          .ariaLabel=${heading || t("visit.change_pin")}
+          .beforeClose=${pin ? this.#beforePinClose : undefined}
+          @wt-close=${this.done}
+          @keydown=${this.#onDialogKey}
+          >${panel}</wt-dialog
+        >`
+      : panel;
   }
+
+  #onDialogKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" || event.key === "Tab") event.stopPropagation();
+  };
+
+  #beforePinClose = async (): Promise<boolean> => {
+    this.#backFromPin();
+    return false;
+  };
 
   override render() {
     switch (this.view) {
