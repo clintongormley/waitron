@@ -805,6 +805,11 @@ inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
   left unpaid → `bill.left_unpaid`; a paid Counter order → reopens; a bill whose party Finish closed →
   reopens, stays in that party, and a discount on it is accepted while a discount on that party's
   other, not reopened, bill is refused; a bill corrected to zero → `bill.closed_at_zero`.
+  (2026-12-12, found building this task: a discount on a bill whose payments equal its total is
+  refused `sale.already_settled` until Task 2a.5 changes `readyToIssue`, so this task's discount and
+  cancel tests use a bill whose payments do not equal its total, and the fully paid case is Task
+  2a.5's. A discount on a closed party's other, closed, bill is refused `tab.not_open`, by the bill's
+  own status; cancel and dish moves there answer `party.not_open`.)
 - [ ] **Step 2–4:** run → FAIL; implement; pass. **Step 5:** commit `-s`.
 
 ### Task 2a.4: Close — no changes, print, email
@@ -945,8 +950,13 @@ treats an `open` bill as "no receipt yet" must learn about it.
     today answers a bill that is not `placed` as sent (`:431`) and goes on to move its dishes to a
     new bill (`moveItemsToNewBill`, `:257-276`, whose `refuseClosedBill` passes an `open` bill,
     `apps/server/src/bill-actions.ts:69-73`).
+- Modify (2026-12-12, found building Task 2a.3): `heldDiscountBillRevision`
+  (`apps/server/src/bill-discounts-give.ts:160`) refuses any bill that has a sale with
+  `tab.not_open`, so removing a discount from a reopened bill is refused; it accepts a reopened one.
 - Test: one case per route in its existing test file, plus `bill-reopen.test.ts`: a discount that
-  leaves a reopened bill exactly paid files nothing and leaves it reopened. For the routes above,
+  leaves a reopened bill exactly paid files nothing and leaves it reopened.
+  On a fully paid bill reopened in a closed party, giving a discount, removing it, cancelling a dish
+  and moving a dish each work. For the routes above,
   each on a reopened bill: Print the bill → `bill.reopened`, `sales` count unchanged; Make it a full
   invoice (preview and reissue) → `bill.reopened`, nothing filed; Change customer on a reopened
   settled full-invoice bill → the read carries the refusal `bill.reopened` and the press refuses it,
