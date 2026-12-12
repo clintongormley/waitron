@@ -8,7 +8,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { floorChaseTitle, MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
+import { latenessJob, MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
@@ -270,19 +270,15 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
           other,
           (job) => ("table" in job ? `${job.kind}:${job.table.id}` : `counter:${job.id}`),
           (job) => {
-            if (!("table" in job))
+            if (!("table" in job)) {
+              const { text, time } = latenessJob(job.kind, job.since, now);
               return html`<li class="floor-job" data-job=${job.kind}>
                 <button
                   class="floor-job-open"
                   type="button"
                   @click=${() => actions.openCounter(job.zoneId)}
                 >
-                  ${jobTitle(
-                    job.kind === "forgotten"
-                      ? floorChaseTitle(job.preparationTiming.forgottenStationName)
-                      : t("floor.job_overdue"),
-                    Number.isFinite(job.since) ? elapsedAgo(job.since, now) : undefined,
-                  )}
+                  ${jobTitle(text, time)}
                   <span class="floor-job-detail"
                     ><strong>${namedOrderNumber(job.orderNumber, job.label, job)}</strong> ·
                     ${job.name}</span
@@ -290,6 +286,7 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                 </button>
                 <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
               </li>`;
+            }
             const { table, kind, name, text, time } = job;
             const label = name;
             if (kind === "reserved" && table.nextReservation?.due) {

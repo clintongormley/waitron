@@ -11,8 +11,8 @@ type WaitBand = Extract<TableSignal, { kind: "long_wait" }>["band"];
 
 const WAIT_WORDS: Record<WaitBand, { words: StringKey; tone: FloorChipTone }> = {
   warm: { words: "signal.wait_warm", tone: "warning" },
-  overdue: { words: "signal.wait_overdue", tone: "danger" },
-  forgotten: { words: "signal.wait_forgotten", tone: "danger" },
+  overdue: { words: "signal.wait_overdue", tone: "warning" },
+  forgotten: { words: "floor.forgotten", tone: "danger" },
 };
 
 /**

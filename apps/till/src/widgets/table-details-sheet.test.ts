@@ -774,7 +774,7 @@ describe("till-table-details-sheet", () => {
         ]),
       ).toEqual([
         ["Forgotten", null],
-        ["Check the table · 5 min ago", "Snooze 5 min"],
+        ["Check the table · 5 min", "Snooze 5 min"],
       ]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
       expect(find(el, '[data-chip="long-wait"]')).toBeNull();
@@ -784,7 +784,7 @@ describe("till-table-details-sheet", () => {
       expect(text(el, '[data-chip="long-wait"]')).toBe("Forgotten");
     });
 
-    it("keeps the Overdue chip only when the strip does not already say Overdue", async () => {
+    it("keeps the Late chip only when the strip does not already say Late", async () => {
       const overdue = { kind: "long_wait", band: "overdue" } as const;
       const table = { ...warned, timingBand: "overdue" as const, signals: [overdue] };
       const el = await mount({
@@ -797,15 +797,15 @@ describe("till-table-details-sheet", () => {
       });
       const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
       expect(bands.map((strip) => strip.firstElementChild?.textContent?.trim())).toEqual([
-        "Overdue",
-        "Check the table · 5 min ago",
+        "Late",
+        "Check the table · 5 min",
       ]);
       expect(find(el, '[data-chip="long-wait"]')).toBeNull();
 
       el.table = table;
       await el.updateComplete;
       expect(find(el, "[data-table-warning-band]")).toBeNull();
-      expect(text(el, '[data-chip="long-wait"]')).toBe("Overdue");
+      expect(text(el, '[data-chip="long-wait"]')).toBe("Late");
     });
 
     it("shows the warning to a device that cannot answer it", async () => {

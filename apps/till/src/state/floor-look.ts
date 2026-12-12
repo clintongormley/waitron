@@ -6,6 +6,7 @@ import type {
   FloorMapOutline,
   FloorMapPulse,
 } from "@waitron/ui";
+import { formatDayLength } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -18,8 +19,10 @@ import {
   reminderDueAt,
 } from "./release-reminder.js";
 import {
+  elapsedMinutes,
   signalOf,
   tableWarning,
+  warningElapsed,
   warningLabel,
   warningWords,
   type TableWarning,
@@ -215,7 +218,7 @@ export function kindCue(
     case "table-warning":
       return {
         icon: "floor-timer",
-        text: elapsedAgo(warningStart(members), now),
+        text: warningElapsed(earliestWarning(members)!, now),
       };
     case "delivery": {
       const count = String(totalDeliveries(members));
@@ -261,15 +264,21 @@ function stamp(value: string | null | undefined): number {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 }
 
-const elapsedMinutes = (since: number, now: number) =>
-  Math.max(0, Math.floor((now - since) / 60_000));
 const compactMinutes = (m: number) => t("floor.cue_minutes").replace("{m}", String(m));
 
-function timedJob(text: string, compact: string, since: number, now: number): FloorMapJob {
+const lengthOfTime = (since: number, now: number) => formatDayLength(elapsedMinutes(since, now));
+
+function timedJob(
+  text: string,
+  compact: string,
+  since: number,
+  now: number,
+  say: (since: number, now: number) => string = elapsedAgo,
+): FloorMapJob {
   if (!Number.isFinite(since)) return { text, compact };
   return {
     text,
-    time: elapsedAgo(since, now),
+    time: say(since, now),
     compact,
     compactTime: compactMinutes(elapsedMinutes(since, now)),
   };
@@ -311,10 +320,10 @@ function oldestLateDish(tables: readonly TableState[], kind: "forgotten" | "over
     .sort((a, b) => stamp(a.waitingSince) - stamp(b.waitingSince))[0];
 }
 
-export function floorChaseTitle(station: string | undefined) {
-  return station === undefined
-    ? t("floor.job_chase")
-    : t("floor.job_chase_station").replace("{station}", () => station);
+/** A late or forgotten job: its state's one word and how long it has lasted. */
+export function latenessJob(kind: "overdue" | "forgotten", since: number, now: number) {
+  const word = t(FIXED_WORDS[kind]!);
+  return timedJob(word, word, since, now, lengthOfTime);
 }
 
 export function floorJob(
@@ -338,25 +347,14 @@ export function floorJob(
     }
     case "forgotten":
     case "overdue":
-    case "waiting": {
-      const dish = oldestLateDish(members, kind);
-      const text =
-        kind === "forgotten"
-          ? floorChaseTitle(dish?.waitingStationName)
-          : t(kind === "overdue" ? "floor.job_overdue" : "floor.job_waiting");
+      return latenessJob(kind, stamp(oldestLateDish(members, kind)?.waitingSince), now);
+    case "waiting":
       return timedJob(
-        text,
-        t(
-          kind === "forgotten"
-            ? "floor.job_chase_short"
-            : kind === "overdue"
-              ? "floor.job_overdue_short"
-              : "floor.job_waiting_short",
-        ),
-        stamp(dish?.waitingSince),
+        t("floor.job_waiting"),
+        t("floor.job_waiting_short"),
+        stamp(oldestLateDish(members, kind)?.waitingSince),
         now,
       );
-    }
     case "bill":
       return timedJob(
         t("floor.job_bill"),
@@ -374,7 +372,7 @@ export function floorJob(
     case "table-warning": {
       const warning = earliestWarning(members)!;
       const label = warningLabel(warning);
-      return timedJob(label, label, stamp(warning.dueAt), now);
+      return timedJob(label, label, stamp(warning.dueAt), now, () => warningElapsed(warning, now));
     }
     case "fire": {
       const reminder = oldestDueReminder(members, now);

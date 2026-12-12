@@ -59,7 +59,7 @@ export function warningChip(
     ><span class="step-title"><wt-icon name="floor-timer" size="sm"></wt-icon>${label}</span
     ><span class="step-time"
       ><span class="step-separator" aria-hidden="true"> · </span
-      >${warningElapsed(Date.parse(warning.dueAt), now)}</span
+      >${warningElapsed(warning, now)}</span
     ></span
   >`;
   const click = (reply: WarningReply) => (event: Event) => {

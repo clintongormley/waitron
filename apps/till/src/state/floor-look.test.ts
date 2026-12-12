@@ -126,6 +126,9 @@ describe("MAP_PRECEDENCE", () => {
 });
 
 describe("mapLook", () => {
+  const startLocale = currentLocale();
+  afterEach(() => setLocale(startLocale));
+
   it("names the longest-waiting collection station on the map and pin while keeping the danger paint", () => {
     const members = [
       table({
@@ -194,23 +197,43 @@ describe("mapLook", () => {
       waitingStationName: "Grill",
     });
     expect(mapLook([warm, forgotten], now).job).toMatchObject({
-      text: "Chase the Bar",
-      compact: "Chase",
-      time: "17 min ago",
+      text: "Forgotten",
+      compact: "Forgotten",
+      time: "17 min",
+      compactTime: "17′",
     });
     const noMatchingTime = table({ ...warm, signals: [wait("forgotten")] });
     expect(mapLook([noMatchingTime], now).job).toEqual({
-      text: "Chase the kitchen",
-      compact: "Chase",
+      text: "Forgotten",
+      compact: "Forgotten",
     });
   });
 
   it.each([
-    ["overdue", "Late"],
-    ["warm", "On its way"],
-  ] as const)("shortens the %s job without reusing the state name", (timingBand, compact) => {
-    const row = table({ timingBand, waitingSince: inMinutes(-11) });
-    expect(mapLook([row], now).job).toMatchObject({ compact, compactTime: "11′" });
+    ["en", "overdue", "Late", "72′", "1 h 12 min", "Late"],
+    ["en", "forgotten", "Forgotten", "72′", "1 h 12 min", "Forgotten"],
+    ["en", "warm", "Food on its way", "72′", "1 h 12 min ago", "On its way"],
+    ["es", "overdue", "Retraso", "72′", "1 h 12 min", "Retraso"],
+    ["es", "forgotten", "Olvidado", "72′", "1 h 12 min", "Olvidado"],
+    ["es", "warm", "Platos en camino", "72′", "hace 1 h 12 min", "En camino"],
+    ["ca-ES", "overdue", "Retard", "72′", "1 h 12 min", "Retard"],
+    ["ca-ES", "forgotten", "Oblidat", "72′", "1 h 12 min", "Oblidat"],
+  ] as const)(
+    "in %s says how long a %s table has waited, and how long ago only for food on its way",
+    (locale, timingBand, text, compactTime, time, compact) => {
+      setLocale(locale);
+      const row = table({ timingBand, waitingSince: inMinutes(-72) });
+      expect(mapLook([row], now).job).toEqual({ text, time, compact, compactTime });
+    },
+  );
+
+  it("says how long the table has needed checking, without ago", () => {
+    const tbl = table({ signals: [{ kind: "quiet_table", dueAt: inMinutes(-14) }] });
+    expect(mapLook([tbl], now)).toMatchObject({
+      cue: { icon: "floor-timer", text: "14 min" },
+      job: { text: "Check the table", time: "14 min", compactTime: "14′" },
+      description: "Seated, Check the table · 14 min",
+    });
   });
 
   it("counts a fire job's age from its due time and schedules its next minute", () => {
