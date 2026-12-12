@@ -115,6 +115,10 @@ export interface StaffMember {
   personId: string;
   displayName: string;
 }
+export interface ManagerPinStaff extends StaffMember {
+  firstNames: string | null;
+  hasPin: boolean;
+}
 /**
  * `POST /api/session` success. `permissions` is the server's list for the operator's role, so the
  * client never mirrors the role→permission map. Display only: the server checks each permission
@@ -348,6 +352,12 @@ export class DeviceSessionApi extends MenuApi {
   }
   async putPin(currentPin: string, pin: string): Promise<void> {
     await this.#request("/api/session/pin", "PUT", { currentPin, pin });
+  }
+  listManagerPinStaff(signal?: AbortSignal): Promise<ManagerPinStaff[]> {
+    return this.#request("/api/session/manager-pin", "GET", undefined, signal);
+  }
+  async putManagerPin(personId: string, pin: string): Promise<void> {
+    await this.#request("/api/session/manager-pin", "PUT", { personId, pin });
   }
   /** `GET /api/session` — whether `personId` still holds this device's session, and as whom. */
   resume(personId: string): Promise<ResumedSession> {

@@ -7,6 +7,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { outgoingMail } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { PERSON_HEADER } from "@waitron/shared";
 import {
   PIN_THROTTLE_FREE_ATTEMPTS,
   createPinThrottle,
@@ -15,6 +18,7 @@ import {
 } from "@waitron/identity";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { mountTillApi } from "./till-api.js";
+import { SESSION_COOKIE } from "./till-session.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
 import {
@@ -90,6 +94,103 @@ async function signIn(app: Hono, cookie: string, body: Record<string, unknown>):
 }
 
 const THROTTLED = { error: { code: "pin.throttled", params: { retryAfterSeconds: 2 } } };
+
+async function signedHeaders(app: Hono, personId: string, pin: string) {
+  const cookie = await tillCookie();
+  const response = await signIn(app, cookie, { personId, pin });
+  expect(response.status).toBe(200);
+  const session = response.headers
+    .getSetCookie()
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`));
+  return {
+    cookie: `${cookie}; ${session!.split(";")[0]}`,
+    [PERSON_HEADER]: personId,
+    "content-type": "application/json",
+  };
+}
+
+it("only lists active people the signed-in manager can set a PIN for", async () => {
+  const app = mountApp();
+  const [manager, administrator, pending, colleague] = await seedPersons(suite.db, [
+    { displayName: `Manager ${randomUUID()}`, role: "manager", pinHash: hashPin("1234") },
+    { displayName: `Owner ${randomUUID()}`, role: "admin", pinHash: hashPin("1234") },
+    { displayName: `Pending ${randomUUID()}`, role: "staff", status: "pending" },
+    { displayName: `Colleague ${randomUUID()}`, role: "staff" },
+  ]);
+  const headers = await signedHeaders(app, manager!.id, "1234");
+  const response = await app.request("/api/session/manager-pin", { headers });
+  expect(response.status).toBe(200);
+  const rows = await response.json();
+  expect(rows).toContainEqual({
+    personId: colleague!.id,
+    displayName: colleague!.displayName,
+    firstNames: colleague!.firstNames,
+    hasPin: false,
+  });
+  expect(rows.map((row: { personId: string }) => row.personId)).not.toContain(administrator!.id);
+  expect(rows.map((row: { personId: string }) => row.personId)).not.toContain(pending!.id);
+  const refusal = await app.request("/api/session/manager-pin", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ personId: administrator!.id, pin: "2468" }),
+  });
+  expect(await refusal.json()).toMatchObject({ error: { code: "person.holds_more" } });
+});
+
+it("replaces the PIN with no mail transport and ends the colleague's old till session", async () => {
+  const app = mountApp();
+  const [manager, colleague] = await seedPersons(suite.db, [
+    { displayName: `Manager ${randomUUID()}`, role: "manager", pinHash: hashPin("1234") },
+    {
+      displayName: `Colleague ${randomUUID()}`,
+      email: `colleague-${randomUUID()}@example.test`,
+      role: "staff",
+      pinHash: hashPin("4321"),
+    },
+  ]);
+  const headers = await signedHeaders(app, manager!.id, "1234");
+  const old = await signedHeaders(app, colleague!.id, "4321");
+  const update = await app.request("/api/session/manager-pin", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ personId: colleague!.id, pin: "2468" }),
+  });
+  expect(update.status).toBe(204);
+  expect((await app.request("/api/session", { headers: old })).status).toBe(401);
+  await signedHeaders(app, colleague!.id, "2468");
+  const notices = await suite.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.personId, colleague!.id));
+  expect(notices).toMatchObject([
+    {
+      kind: "security_change",
+      status: "pending",
+      params: { change: "pin_changed_by_manager", editorName: manager!.displayName },
+    },
+  ]);
+});
+
+it("keeps the manager's own PIN outside the handover", async () => {
+  const app = mountApp();
+  const [manager] = await seedPersons(suite.db, {
+    displayName: `Manager ${randomUUID()}`,
+    role: "manager",
+    pinHash: hashPin("1234"),
+  });
+  const headers = await signedHeaders(app, manager!.id, "1234");
+  const offered = await app.request("/api/session/manager-pin", { headers });
+  expect(offered.status).toBe(200);
+  expect
+    .soft(await offered.json())
+    .not.toContainEqual(expect.objectContaining({ personId: manager!.id }));
+  const save = await app.request("/api/session/manager-pin", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ personId: manager!.id, pin: "2468" }),
+  });
+  expect.soft(save.status).toBe(403);
+});
 
 describe("POST /api/session PIN checks", () => {
   afterEach(async () => {

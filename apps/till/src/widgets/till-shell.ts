@@ -49,6 +49,7 @@ import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
+import type { ManagerPinOptions } from "./till-manager-pin.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
 import { signedInAccountStyles, type SignedInAccount } from "./till-signed-in-account.js";
@@ -66,6 +67,8 @@ export type ShellAffordance = "station" | "expo" | "schedule" | "find-bill";
  */
 @customElement("till-shell")
 export class TillShell extends LitElement {
+  @property({ attribute: false }) managerPin?: ManagerPinOptions;
+
   constructor() {
     super();
     new LocaleChangeController(this);

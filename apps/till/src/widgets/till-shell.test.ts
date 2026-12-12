@@ -14,6 +14,47 @@ const loadLocales = async () => [
 
 afterEach(cleanupWidgets);
 
+it("hands over the PIN pad and saves only after the two entries match", async () => {
+  const listManagerPinStaff = async () => [
+    { personId: "staff-1", displayName: "Lucy Lane", firstNames: "Lucy", hasPin: true },
+  ];
+  const putManagerPin = vi.fn(async () => {});
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "phone-portrait",
+    activeScreen: "floor",
+    operatorName: "Alex Reed",
+  });
+  const more = await openTillMore(el);
+  expect(more.querySelector('[data-floor-layer-link="manager-pin"]')).toBeNull();
+  el.managerPin = { api: { listManagerPinStaff, putManagerPin }, session: 1 };
+  await el.updateComplete;
+  await page.getByRole("button", { name: "Set someone's PIN" }).click();
+  await page.getByRole("button", { name: /Lucy Lane.*Has a PIN/ }).click();
+  await expect.element(page.getByRole("heading", { name: "Lucy, choose your PIN" })).toBeVisible();
+  await expect.element(page.getByText("Set up by Alex Reed")).toBeVisible();
+  const firstKey = page.getByRole("button", { name: "1", exact: true }).element();
+  const style = getComputedStyle(firstKey);
+  expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect.soft(style.justifyContent).toBe("center");
+  expect
+    .soft(parseFloat(style.borderRadius))
+    .toBeGreaterThan(firstKey.getBoundingClientRect().height / 2);
+  const type = async (pin: string) => {
+    for (const digit of pin) await page.getByRole("button", { name: digit, exact: true }).click();
+  };
+  await type("2468");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  expect(putManagerPin).not.toHaveBeenCalled();
+  await type("2460");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(page.getByText("The PINs do not match.")).toBeVisible();
+  expect(putManagerPin).not.toHaveBeenCalled();
+  await type("2468");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(putManagerPin).toHaveBeenCalledExactlyOnceWith("staff-1", "2468");
+  await expect.element(page.getByRole("dialog", { name: /repeat/i })).not.toBeInTheDocument();
+});
+
 describe("the Point of Sale shell", () => {
   it("unknown clock state offers Retry and disables clock writes", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {

@@ -247,6 +247,7 @@ export function floorMenuLayers(
 export function floorMoreLayers(options: {
   account: FloorMenuLayer | undefined;
   operator: TemplateResult;
+  managerPin?: FloorMenuLayer;
   bills: readonly [findBill: Row, cash: Row, closeDrawer: Row];
   transfer: (hasOtherActions: boolean) => Row;
   settings: TemplateResult;
@@ -301,6 +302,7 @@ export function floorMoreLayers(options: {
     [
       ...(options.account ? [options.account] : []),
       ...(bills.length > 1 ? [billsLayer] : []),
+      ...(options.managerPin ? [options.managerPin] : []),
       phone,
     ],
     (link) => html`
@@ -317,7 +319,8 @@ export function floorMoreLayers(options: {
           : nothing
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
-      ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)} ${link(phone)}
+      ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
+      ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}
       ${options.help === nothing ? nothing : html`<wt-menu-row .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
       ${options.logout} ${options.poweredBy}
     `,
