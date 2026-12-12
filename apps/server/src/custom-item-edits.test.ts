@@ -668,6 +668,31 @@ describe("the kitchen checks and a custom line", () => {
     expect(lookups).toEqual([]);
   });
 
+  it("checks a custom dish switched to takeaway before asking for its rate", async () => {
+    const v = await counterVenue();
+    await deactivatePastry(v);
+    const fallback = await switchOffDefault(v);
+    const basket = {
+      zoneId: v.zoneId,
+      dining: "takeaway",
+      lines: [custom("Soup", "5.00", { makeAt: v.stationId })],
+    };
+    const check = await send(v.venue.app, v.venue.cookie, "POST", "/api/dead-ends/sale", {
+      ...basket,
+      step: "pay",
+    });
+    expect(check.status, JSON.stringify(check.json)).toBe(200);
+    expect(check.json.deadEnds).toEqual([
+      expect.objectContaining({ name: "Soup", stationId: fallback }),
+    ]);
+    const save = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
+      ...basket,
+      id: randomUUID(),
+    });
+    expect(save.status).toBe(400);
+    expect(save.json.params).toEqual({ field: "takeawayRateBp" });
+  });
+
   it("the sale's check refuses a new custom line the send would refuse", async () => {
     const v = await counterVenue();
     for (const [line, field] of [

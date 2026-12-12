@@ -270,6 +270,8 @@ export const ON_SENT_DISH = Symbol("onSentDish");
  */
 export const STORED_RISE = Symbol("storedRise");
 export const STORED_DEPARTMENT = Symbol("storedDepartment");
+// Routing a saved line must not require its menu to be running now.
+export const STORED_ROUTE = Symbol("storedRoute");
 // Answers an edit has already settled: symbols, so no JSON body can set them.
 export const FROZEN_OPTIONS = Symbol("frozenOptions");
 export const FROZEN_EXTRAS = Symbol("frozenExtras");
@@ -288,6 +290,7 @@ type RequestedLine = {
   [FROZEN_OPTIONS]?: OptionSnapshot[];
   [FROZEN_EXTRAS]?: ExtraChild[];
   [ADDED_EXTRAS_ONLY]?: true;
+  [STORED_ROUTE]?: true;
   [ON_SENT_DISH]?: { stationId: string | null };
   [STORED_DEPARTMENT]?: string;
   [STORED_RISE]?: true;
@@ -417,7 +420,7 @@ export async function priceOrderLines(
   let alsoSold: ReadonlySet<string> = new Set();
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
-    line[ADDED_EXTRAS_ONLY] !== true || line[ON_SENT_DISH] !== undefined;
+    !line[STORED_ROUTE] && (line[ADDED_EXTRAS_ONLY] !== true || line[ON_SENT_DISH] !== undefined);
   // Extras added to a stored dish are not new service, so a closed zone does not refuse them;
   // after a sent dish's period they are late like a new dish of it. A custom line is new service.
   const newService =
@@ -551,6 +554,7 @@ export async function priceOrderLines(
       service !== null &&
       selected?.fromRecordedCopy !== true &&
       line[ADDED_EXTRAS_ONLY] !== true &&
+      !line[STORED_ROUTE] &&
       !service.orderableMenuIds.includes(offer.menuId)
     ) {
       throw new AppError("menu_period.not_running", {

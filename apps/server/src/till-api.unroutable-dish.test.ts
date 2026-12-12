@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  devices,
   refunds,
   billPayments,
   incidents,
@@ -23,7 +24,7 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { payments } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
-import { setRoutingCell, setStationToday } from "@waitron/venue-service";
+import { setRoutingCell, setStationToday, setZoneSalePolicyOverride } from "@waitron/venue-service";
 import {
   billRefundFields,
   billShare,
@@ -68,8 +69,9 @@ const noopLog: Logger = () => {};
 let v: PartyVenue;
 let app: Hono;
 let session: string;
+let operatorId: string;
 
-async function enrolTill(): Promise<string> {
+async function enrolTill(makes?: string): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
     formFactor: "pos",
@@ -79,6 +81,14 @@ async function enrolTill(): Promise<string> {
     name: `Counter till ${randomUUID()}`,
     profileId: profile!.id,
   });
+  if (makes) {
+    await inTx(v, (tx) =>
+      tx
+        .update(devices)
+        .set({ madeHereStationIds: [makes] })
+        .where(eq(devices.id, dev.deviceId)),
+    );
+  }
   return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
 }
 
@@ -99,7 +109,7 @@ beforeEach(async () => {
     },
     noopLog,
   );
-  const operatorId = await inTx(v, async (tx) => {
+  operatorId = await inTx(v, async (tx) => {
     const [person] = await seedPersons(tx, {
       displayName: "Cashier",
       pinHash: fixturePinHash("5555"),
@@ -107,15 +117,19 @@ beforeEach(async () => {
     });
     return person!.id;
   });
-  const deviceCookie = await enrolTill();
+  session = await signIn();
+});
+
+async function signIn(makes?: string): Promise<string> {
+  const deviceCookie = await enrolTill(makes);
   const login = await app.request("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json", cookie: deviceCookie },
     body: JSON.stringify({ personId: operatorId, pin: "5555" }),
   });
   expect(login.status).toBe(200);
-  session = `${login.headers.get("set-cookie")!.split(";")[0]!}; ${deviceCookie}`;
-});
+  return `${login.headers.get("set-cookie")!.split(";")[0]!}; ${deviceCookie}`;
+}
 
 async function station(name: string): Promise<string> {
   const [row] = await inTx(v, (tx) =>
@@ -1093,6 +1107,32 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     },
   );
 
+  it("checks preparation at the sending till, including a replacement and a chosen station", async () => {
+    const { dish: drink, stationId: bar } = await routedDish("Lemonade");
+    const kitchen = await station("Kitchen");
+    const local = await signIn(bar);
+    const ask = async (cookie: string, changes = {}) => {
+      const response = await app.request("/api/dead-ends/sale", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({
+          step: "pay",
+          zoneId: v.counter.zoneId,
+          lines: [{ menuItemId: drink.counterOffer, quantity: "1", ...changes }],
+        }),
+      });
+      expect(response.status, await response.clone().text()).toBe(200);
+      return response.json();
+    };
+    expect(await ask(session)).toMatchObject({ sends: true, needsPreparation: true });
+    expect(await ask(local)).toMatchObject({ sends: true, needsPreparation: false });
+    await inTx(v, async (tx) =>
+      setStationToday(tx, bar, "closed", new Date(), await seedActivityActor(tx), kitchen),
+    );
+    expect(await ask(local)).toMatchObject({ needsPreparation: true, deadEnds: [] });
+    expect(await ask(local, { makeAt: bar })).toMatchObject({ needsPreparation: false });
+  });
+
   it("asks a new sale that names no zone in the zone its new orders start in", async () => {
     const made = await strandedDish("Zoneless question");
     const response = await app.request("/api/dead-ends/sale", {
@@ -1105,6 +1145,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     });
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await response.json()).toMatchObject({
+      numbered: false,
       sends: true,
       deadEnds: [{ key: "0", name: made.name, why: "switched_off" }],
     });
@@ -1119,6 +1160,10 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         productIds: [made.productId],
       }),
     );
+    await inTx(v, async (tx) => {
+      await setZoneSalePolicyOverride(tx, v.tables.zoneId, "collectionNumber", "numbered");
+      await setZoneSalePolicyOverride(tx, v.counter.zoneId, "collectionNumber", "none");
+    });
     const tableStation = await station("Table bar");
     const counterStation = await station("Counter bar");
     await routeTo(made.productId, tableStation, v.tables.zoneId);
@@ -1143,6 +1188,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       });
       expect(question.status, await question.clone().text()).toBe(200);
       expect(await question.json()).toMatchObject({
+        numbered: true,
         sends: true,
         deadEnds: [{ key: "0", name: made.name, stationId: tableStation }],
       });
@@ -1579,7 +1625,11 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       }),
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ sends: false, deadEnds: [] });
+    expect(await response.json()).toMatchObject({
+      sends: false,
+      needsPreparation: false,
+      deadEnds: [],
+    });
   });
 
   it("puts added units of a sent dish at the station named on the patch", async () => {

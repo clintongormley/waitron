@@ -232,6 +232,54 @@ function keptStamps(
     ? { ...stamps, requestedAt: first }
     : stamps;
 }
+export async function extraRoutes(
+  resolver: MakerResolver,
+  zoneId: string | null,
+  byDish: ReadonlyMap<string, Pick<DishKitchenPlace, "productId" | "stationId" | "chosenStation">>,
+  fresh: readonly {
+    id: string;
+    productId: string | null;
+    parentLineId: string | null;
+    lateStationId: string | null;
+    latePeriodId: string | null;
+  }[],
+) {
+  // An extra that shared the dish's route for its period follows the dish to the agreed station.
+  const periodDishRoutes = await makersByLine(
+    resolver,
+    zoneId,
+    fresh.flatMap(({ id, parentLineId, latePeriodId, lateStationId }) =>
+      latePeriodId === null || lateStationId === null || byDish.get(parentLineId!)!.chosenStation
+        ? []
+        : [
+            {
+              id,
+              productId: byDish.get(parentLineId!)!.productId,
+              latePeriodId,
+              lateStationId: null,
+              menuId: null,
+              offerDepartmentId: null,
+            },
+          ],
+    ),
+  );
+  return resolver.extraMakers(
+    zoneId,
+    fresh.map((extra) => {
+      const original = periodDishRoutes.get(extra.id);
+      return {
+        key: extra.id,
+        productId: extra.productId!,
+        dishStationId:
+          original?.kind === "made" && original.route.kind === "station"
+            ? original.route.stationId
+            : byDish.get(extra.parentLineId!)!.stationId,
+        periodId: extra.latePeriodId,
+      };
+    }),
+  );
+}
+
 /** Insert records only for extra lines whose own station differs from their dish's destination. */
 export async function insertSplitExtras(
   tx: Transaction,
@@ -283,40 +331,7 @@ export async function insertSplitExtras(
     .filter((extra) => extra.quantity > 0 && extra.ticketId === null && extra.productId !== null);
   if (fresh.length === 0) return [];
   const resolver = await routing();
-  // An extra that shared the dish's route for its period follows the dish to the agreed station.
-  const periodDishRoutes = await makersByLine(
-    resolver,
-    zoneId,
-    fresh.flatMap(({ id, parentLineId, latePeriodId, lateStationId }) =>
-      latePeriodId === null || lateStationId === null || byDish.get(parentLineId!)!.chosenStation
-        ? []
-        : [
-            {
-              id,
-              productId: byDish.get(parentLineId!)!.productId,
-              latePeriodId,
-              lateStationId: null,
-              menuId: null,
-              offerDepartmentId: null,
-            },
-          ],
-    ),
-  );
-  const decisions = await resolver.extraMakers(
-    zoneId,
-    fresh.map((extra) => {
-      const original = periodDishRoutes.get(extra.id);
-      return {
-        key: extra.id,
-        productId: extra.productId!,
-        dishStationId:
-          original?.kind === "made" && original.route.kind === "station"
-            ? original.route.stationId
-            : byDish.get(extra.parentLineId!)!.stationId,
-        periodId: extra.latePeriodId,
-      };
-    }),
-  );
+  const decisions = await extraRoutes(resolver, zoneId, byDish, fresh);
   const madeHere = await readMadeHereStations(tx, cfg.sendingDeviceId);
   const waiting = await passWaitingStations(
     tx,

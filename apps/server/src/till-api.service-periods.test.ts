@@ -20,6 +20,7 @@ import {
   workingOrderLines,
   workingOrders,
   withTransaction,
+  devices,
   type Transaction,
   nextInvoiceNumberOf,
 } from "@waitron/db";
@@ -1384,6 +1385,24 @@ describe("service periods gate only added dishes and added stored quantities", (
     expect(after).toHaveLength(2);
   });
 
+  it("checks a saved lunch dish alongside a fresh breakfast dish the next day", async () => {
+    at(mondayAt("13:00"));
+    const v = await setupVenue({ timetable: true });
+    const held = await park(v, v.diningZone, v.toast.midday);
+    const [line] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
+    at(new Date("2026-10-06T10:00:00+02:00"));
+    expect(
+      await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+        workingOrderId: held.id,
+        step: "place",
+        lines: [
+          { workingOrderLineId: line!.id, menuItemId: v.toast.midday, quantity: "1" },
+          { menuItemId: v.toast.breakfast, quantity: "1" },
+        ],
+      }),
+    ).toMatchObject({ status: 200, body: { sends: true, deadEnds: [] } });
+  });
+
   it("previews routing of an unchanged stored line when its periods have been cleared", async () => {
     at(mondayAt("13:50"));
     const v = await mealVenue();
@@ -2226,6 +2245,74 @@ describe("a dish whose period ended earlier today", () => {
       );
     });
 
+    it("keeps the Lunch route for Butter when the parked Toast needs no preparation at Pay", async () => {
+      at(mondayAt("13:50"));
+      const v = await mealVenue();
+      const { extraId, listId } = await butterOnMiddayToast(v);
+      const periodId = await lunchId(v);
+      await withTransaction(suite.db, async (tx) => {
+        const stationId = (await createStation(tx, { name: "Bar" })).id;
+        await setRoutingCell(
+          tx,
+          { row: { kind: "all" }, zoneId: v.diningZone },
+          { kind: "station", stationId },
+          [{ periodId, target: { kind: "no_preparation" } }],
+        );
+      });
+      const line = {
+        menuItemId: v.toast.midday,
+        quantity: "1",
+        extras: [{ listId, picks: [{ productId: extraId, quantity: 1 }] }],
+      };
+      const held = await parkWith(v, v.toast.midday, { lines: [line] });
+      expect(held.status).toBe(200);
+      const [dish] = await suite.db
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, held.id),
+            sql`${workingOrderLines.parentLineId} is null`,
+          ),
+        );
+      at(mondayAt("14:05"));
+      expect(
+        await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+          step: "pay",
+          workingOrderId: held.id,
+          lines: [{ ...line, workingOrderLineId: dish!.id }],
+        }),
+      ).toMatchObject({ status: 200, body: { sends: true, needsPreparation: false } });
+    });
+
+    it.each([false, true])(
+      "checks a parked lunch at Pay with prior agreement: %s",
+      async (agreed) => {
+        const { v, stationId, id, lineId } = agreed
+          ? await parkedAtLunch("14:05", (venue) => ({
+              lateSend: { menuIds: [venue.menus["Midday menu"]] },
+            }))
+          : await parkedAtLunch();
+        await splitToastRoutes(v, stationId, "lunch");
+        const deviceId = v.cookie.split("; ")[1]!.split("=")[1]!.split(".")[0]!;
+        await suite.db
+          .update(devices)
+          .set({ madeHereStationIds: [stationId] })
+          .where(eq(devices.id, deviceId));
+        at(mondayAt("14:05"));
+        expect(
+          await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+            step: "pay",
+            workingOrderId: id,
+            lines: [
+              { workingOrderLineId: lineId, menuItemId: v.toast.midday, quantity: "1" },
+              ...(!agreed ? [{ menuItemId: v.toast.midday, quantity: "1" }] : []),
+            ],
+          }),
+        ).toMatchObject({ status: 200, body: { sends: true, needsPreparation: !agreed } });
+      },
+    );
+
     it("is sent when paid at 14:05 without asking, marked with no confirmer on the line, its ticket and its station's queue, never as agreed", async () => {
       const { v, printerId, stationId, id } = await parkedAtLunch();
       await splitToastRoutes(v, stationId, "base");
@@ -2988,6 +3075,44 @@ describe("kitchen routing for current and confirmed late dishes", () => {
       return { listId: list.id, mintId: mint.id };
     });
   };
+
+  it("checks a late drink at Lunch's bar and its extra at the other bar", async () => {
+    at(mondayAt("13:00"));
+    const c = await cocktailVenue();
+    const { listId, mintId } = await mintExtra(c);
+    const deviceId = c.v.cookie.split("; ")[1]!.split("=")[1]!.split(".")[0]!;
+    await suite.db
+      .update(devices)
+      .set({ madeHereStationIds: [c.downstairs.stationId] })
+      .where(eq(devices.id, deviceId));
+    const held = await park(c.v, c.v.diningZone, c.offer);
+    expect(held.status, JSON.stringify(held.body)).toBe(200);
+    const [stored] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
+    at(mondayAt("14:05"));
+    const ask = (withMint: boolean) =>
+      sendAsTill(c.v, "POST", "/api/dead-ends/sale", {
+        step: "place",
+        zoneId: c.v.diningZone,
+        lines: [
+          {
+            menuItemId: c.offer,
+            quantity: "1",
+            ...(withMint
+              ? { extras: [{ listId, picks: [{ productId: mintId, quantity: 1 }] }] }
+              : {}),
+          },
+        ],
+      });
+    expect(await ask(false)).toMatchObject({ status: 200, body: { needsPreparation: false } });
+    expect(await ask(true)).toMatchObject({ status: 200, body: { needsPreparation: true } });
+    expect(
+      await sendAsTill(c.v, "POST", "/api/dead-ends/sale", {
+        step: "place",
+        workingOrderId: held.id,
+        lines: [{ workingOrderLineId: stored!.id, menuItemId: c.offer, quantity: "1" }],
+      }),
+    ).toMatchObject({ status: 200, body: { needsPreparation: false } });
+  });
 
   const lateMintGroup = async (
     c: Awaited<ReturnType<typeof cocktailVenue>>,
