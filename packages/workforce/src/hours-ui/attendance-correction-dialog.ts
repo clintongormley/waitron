@@ -286,7 +286,8 @@ export class AttendanceCorrectionDialog extends LitElement {
      * neither moved. */
     const moved = (later: number, earlier: number) =>
       asRecorded(rows[later]!) && !asRecorded(rows[earlier]!) ? earlier : later;
-    const spans: { start: number; end: number; index: number }[] = [];
+    const typed = (index: number) => !isSkipped(rows[index]!) && !asRecorded(rows[index]!);
+    const spans: { start: number; end: number; inIndex: number; outIndex: number }[] = [];
     for (const indices of this.#shifts().values()) {
       const inIndex = indices.find((index) => rows[index]!.kind === "in");
       const outIndex = indices.find((index) => rows[index]!.kind === "out");
@@ -297,7 +298,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         errors[moved(outIndex, inIndex)]!.time = this.#t(shiftOrder);
         continue;
       }
-      spans.push({ start, end, index: inIndex });
+      spans.push({ start, end, inIndex, outIndex });
       const breaks: { start: number; end?: number; from: number; until: number }[] = [];
       for (const index of indices) {
         const { kind, added } = rows[index]!;
@@ -331,10 +332,16 @@ export class AttendanceCorrectionDialog extends LitElement {
         latest = next;
       }
     }
-    let latestEnd = -Infinity;
-    for (const { start, end, index } of spans.sort((a, b) => a.start - b.start)) {
-      if (start < latestEnd) errors[index]!.time = this.#t("hours.shift_overlap");
-      latestEnd = Math.max(latestEnd, end);
+    let latest: (typeof spans)[number] | undefined;
+    for (const next of spans.sort((a, b) => a.start - b.start)) {
+      if (latest && next.start < latest.end) {
+        const atFault = [next.inIndex, latest.outIndex, latest.inIndex].find(typed);
+        const index = (this.managerDay ? undefined : atFault) ?? next.inIndex;
+        errors[index]!.time = this.#t(
+          index === latest.outIndex ? "hours.before_next_shift" : "hours.shift_overlap",
+        );
+      }
+      if (!latest || next.end > latest.end) latest = next;
     }
   }
   #errors(): { rows: { date: string; time: string; offset: string }[]; reason: string } {

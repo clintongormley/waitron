@@ -27,6 +27,15 @@ const withBreak = () =>
     ["out", "2026-11-26T21:20"],
   ]);
 
+type Times = Parameters<typeof fixDay>[0];
+const twoShifts: Times = [
+  ["in", "2026-11-26T12:05"],
+  ["out", "2026-11-26T15:30"],
+  ["in", "2026-11-26T19:10"],
+  ["out", "2026-11-26T21:20"],
+];
+const firstStillOpen = twoShifts.filter((_, index) => index !== 1);
+
 const mount = (props: Partial<AttendanceCorrectionDialog>) =>
   mountDialog({ initialChanges: [], ...props });
 const root = (el: AttendanceCorrectionDialog) => el.shadowRoot!;
@@ -193,6 +202,34 @@ describe("Fix my hours window", () => {
       );
       el.remove();
     }
+  });
+
+  const OVERLAP = "This shift overlaps another shift.";
+  const PAST_NEXT = "The clock-out must be before the next clock-in.";
+  it.each<[string, Times, Record<number, string>, number, string]>([
+    ["the earlier shift's clock-out", twoShifts, { 1: "20:00" }, 1, PAST_NEXT],
+    ["the later shift's clock-in", twoShifts, { 2: "15:00" }, 2, OVERLAP],
+    ["both of those", twoShifts, { 1: "20:00", 2: "18:00" }, 2, OVERLAP],
+    ["a clock-in moved before the other shift", twoShifts, { 2: "11:00" }, 2, OVERLAP],
+    ["neither, the earlier shift having no clock-out", firstStillOpen, { 3: "22:00" }, 2, OVERLAP],
+    [
+      "a clock-in past its own clock-out",
+      twoShifts,
+      { 0: "16:00" },
+      0,
+      "The clock-out must be after the clock-in.",
+    ],
+  ])("refuses overlapping shifts on the time typed: %s", async (_, day, typed, marked, words) => {
+    const el = await mount({ workerDay: fixDay(day) });
+    const sent = watch(el);
+    for (const [index, value] of Object.entries(typed))
+      await fill(el, `attendanceTime${index}`, value);
+    await fill(el, "attendanceReason", "Typed it wrong");
+    await userEvent.click(send(el));
+    expect(sent).toEqual([]);
+    expect(times(el).map(({ error }) => error)).toEqual(
+      times(el).map((_, index) => (index === marked ? words : "")),
+    );
   });
 
   it("keeps an untouched clock-out where it was, refusing a clock-in typed after it on the clock-in", async () => {
