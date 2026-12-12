@@ -1758,7 +1758,8 @@ its whole border and duration label, and adds a divider when an action is presen
 
 On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
 `--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for
-option answers, extras, dish notes and guest allergy warnings. Extras use muted ink and
+option answers, extras, dish notes and guest allergy warnings. The warning uses
+`--wt-font-weight-kitchen-allergy` at every dish state. Extras use muted ink and
 `kitchenExtraAllergens` draws their named icons. Use `dishNote` for the recorded note with its
 speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Draw options and extras
 before the note, other-station references, Contains and the warning. Align these with the name

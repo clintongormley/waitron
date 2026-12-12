@@ -236,7 +236,7 @@ export const kitchenBoardStyles = css`
     min-width: 0;
   }
 
-  [data-item] > .kitchen-allergy {
+  [data-item] .kitchen-allergy {
     font-size: var(--wt-font-size-kitchen-detail);
     font-weight: var(--wt-font-weight-kitchen-allergy);
   }

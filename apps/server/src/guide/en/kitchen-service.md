@@ -39,6 +39,8 @@ For example, Alex avoids Milk and asks for a separate pan. Alex's dish shows tha
 and its ticket or screen card has an allergy marker. A separately routed extra carries the same
 guest's instructions to its own station.
 
+On Station, you can still read the warning under the dish after you mark it **Ready**.
+
 If the dish or an active extra declares an allergen the guest avoids, the block also names that
 clash and says it was sent anyway. A printed ticket lists the allergens each dish declares on a
 **Contains** line beneath it. An extra made with the dish lists its own after the extra's name; an extra made at another

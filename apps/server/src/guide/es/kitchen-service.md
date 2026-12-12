@@ -39,6 +39,8 @@ Por ejemplo, Alex evita Leche y pide una sartén aparte. Su plato muestra ese bl
 ticket o la tarjeta de la pantalla lleva una marca de alergia. Un extra enviado a otra estación
 lleva las mismas instrucciones de la persona a su propia estación.
 
+En la estación, puedes seguir leyendo el aviso debajo del plato después de marcarlo como **Listo**.
+
 Si el plato o un extra activo declara un alérgeno que la persona evita, el bloque también indica
 ese conflicto y que se ha enviado igualmente. Un ticket impreso indica los alérgenos que declara
 cada plato en una línea **Contiene** debajo de él. Un extra que se prepara con el plato indica los
