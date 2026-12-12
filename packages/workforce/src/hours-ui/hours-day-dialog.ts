@@ -33,16 +33,16 @@ export class HoursDayDialog extends LitElement {
     firstReadNoticeStyles,
     css`
       .body {
-        inline-size: min(100%, var(--wt-form-max-width));
+        inline-size: 100%;
         margin-inline: auto;
+      }
+      :host([dashboard]) .body {
+        inline-size: 100%;
       }
       wt-foot-button-bar > wt-button {
         inline-size: 100%;
         max-inline-size: var(--wt-form-max-width);
         justify-self: center;
-      }
-      :host([dashboard]) .body {
-        inline-size: 100%;
       }
       wt-amount-block,
       .waiting,
@@ -50,18 +50,19 @@ export class HoursDayDialog extends LitElement {
         margin: var(--wt-space-3) var(--wt-space-4);
       }
       :host([dashboard]) wt-amount-block {
-        margin-inline: 0;
+        margin: var(--wt-space-3) 0;
+      }
+      :host([dashboard]) .waiting {
+        margin: var(--wt-space-3) var(--wt-space-4);
       }
       .times {
         margin: 0;
       }
       :host([dashboard]) .times:has(> .time-row) {
         ${cardFrameStyles}
+        margin: 0;
         padding: 0;
         overflow: clip;
-      }
-      :host([dashboard]) .time-row:first-child {
-        border-block-start: 0;
       }
       .dashboard-actions {
         display: flex;
@@ -77,11 +78,75 @@ export class HoursDayDialog extends LitElement {
       }
       .time-row {
         display: grid;
-        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
+        grid-template-columns:
+          calc(4 * var(--wt-space-5) + var(--wt-space-3) + var(--wt-space-1) / 2)
+          minmax(0, 1fr);
         gap: var(--wt-space-1) var(--wt-space-2);
-        padding: var(--wt-space-3) var(--wt-space-4);
+        padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2)
+          calc(var(--wt-space-4) + var(--wt-space-1));
+        line-height: 1.45;
+        align-items: baseline;
         border-block-start: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
+      }
+      :host([dashboard]) .time-row {
+        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
+        padding: var(--wt-space-3) var(--wt-space-4);
+        line-height: inherit;
+      }
+      :host([dashboard]) .time-row:first-child {
+        border-block-start: 0;
+      }
+      .time-row:last-child {
+        border-block-end: 1px solid var(--wt-color-border);
+      }
+      :host([dashboard]) .time-row:last-child {
+        border-block-end: 0;
+      }
+      dt {
+        color: var(--wt-color-text-muted);
+      }
+      :host([dashboard]) dt {
+        color: inherit;
+      }
+      .time-row time {
+        font-size: var(--wt-menu-row-label-size);
+      }
+      :host([dashboard]) .time-row time {
+        font-size: inherit;
+      }
+      .time-row small {
+        margin-block-start: calc(var(--wt-space-1) / 2);
+        text-wrap: pretty;
+      }
+      :host([dashboard]) .time-row small {
+        margin-block-start: 0;
+      }
+      @media (min-width: 800px) {
+        .body {
+          inline-size: min(100%, var(--wt-form-max-width));
+        }
+        wt-amount-block {
+          margin: calc(2 * var(--wt-space-3)) 0 var(--wt-space-4);
+        }
+        .waiting {
+          margin: var(--wt-space-4) 0;
+        }
+        .times:has(> .time-row) {
+          ${cardFrameStyles}
+          padding: 0;
+          border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
+          overflow: clip;
+        }
+        .times:first-child:has(> .time-row) {
+          margin-block-start: calc(2 * var(--wt-space-3));
+        }
+        .time-row:first-child {
+          border-block-start: 0;
+        }
+        .time-row:last-child {
+          border-block-end: 0;
+        }
       }
       dt,
       wt-amount-block time {
@@ -441,7 +506,7 @@ export class HoursDayDialog extends LitElement {
                 <wt-top-bar
                   data-close
                   .heading=${title}
-                  .backLabel=${this.#t("hours.mine")}
+                  .backLabel=${this.#t("hours.day_back")}
                   .backDisabled=${this.busy}
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>
