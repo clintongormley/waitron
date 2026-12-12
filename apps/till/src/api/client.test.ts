@@ -1965,6 +1965,101 @@ describe("TillApi", () => {
     expect(submissions).toEqual([first.submissionId, first.submissionId]);
   });
 
+  it.each([
+    [undefined, "eat_in", true],
+    ["eat_in", undefined, true],
+    ["eat_in", "takeaway", false],
+  ] as const)(
+    "a placed bill's reader payment for dining %s left unanswered, pressed again for dining %s, is resent as it was: %s",
+    async (sent, pressed, same) => {
+      const fetchStub = wholeBillReplies("placed", "10.00", undefined, () => {
+        throw new TypeError("Failed to fetch");
+      });
+      const api = new TillApi("", fetchStub);
+      const pay = (dining: Dining | undefined) =>
+        api.pay(
+          {
+            id: "wo1",
+            lines: [],
+            expectedEdit: null,
+            readerId: "r2",
+            shownInvoice: null,
+            ...(dining === undefined ? {} : { dining }),
+          },
+          { owed: "10.00" },
+        );
+
+      await expect(pay(sent)).rejects.toThrow(TypeError);
+      await pay(pressed);
+
+      expect(fetchStub.mock.calls.map(([, init]) => init.method)).toEqual(
+        same ? ["GET", "POST", "POST"] : ["GET", "POST", "GET", "POST"],
+      );
+      const bodies = fetchStub.mock.calls.flatMap(([, init]) =>
+        init.method === "POST" ? [init.body as string] : [],
+      );
+      expect(bodies[1] === bodies[0]).toBe(same);
+      const [first, next] = postedBodies(fetchStub);
+      expect(next.submissionId === first.submissionId).toBe(same);
+    },
+  );
+
+  it("a placed bill's payment resent from a window naming no dining is still for the dining it was sent with", async () => {
+    const fetchStub = wholeBillReplies("placed", "10.00");
+    const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+    const balance = { status: "placed", total: "10.00", outstanding: "10.00", payments: [] };
+    fetchStub
+      .mockResolvedValueOnce(jsonResponse(balance))
+      .mockImplementationOnce(lost)
+      .mockImplementationOnce(lost);
+    const api = new TillApi("", fetchStub);
+    const pay = (dining?: Dining) =>
+      api.pay(
+        { id: "wo1", lines: [], expectedEdit: null, shownInvoice: null, dining },
+        { owed: "10.00" },
+      );
+
+    await expect(pay("eat_in")).rejects.toThrow(TypeError);
+    await expect(pay()).rejects.toThrow(TypeError);
+    await pay("takeaway");
+
+    const [first, resent, next] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(next.dining).toBe("takeaway");
+    expect(next.submissionId).not.toBe(first.submissionId);
+  });
+
+  it.each([
+    ["eat_in", undefined],
+    [undefined, "eat_in"],
+  ] as const)(
+    "a Counter sale left unanswered for dining %s is not resent for dining %s",
+    async (sent, pressed) => {
+      const fetchStub = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(
+          jsonResponse({ outcome: "received", balance: {}, invoice: { invoiceNumber: "A/1" } }),
+        );
+      const api = new TillApi("", fetchStub);
+      const pay = (dining: Dining | undefined) =>
+        api.pay({
+          id: "wo1",
+          lines: [{ menuItemId: "mi-p", quantity: "1" }],
+          expectedEdit: null,
+          shownInvoice: null,
+          dining,
+        });
+
+      await expect(pay(sent)).rejects.toThrow(TypeError);
+      await pay(pressed);
+
+      const [first, next] = postedBodies(fetchStub);
+      expect(next.dining).toBe(pressed);
+      expect(next.submissionId).not.toBe(first.submissionId);
+    },
+  );
+
   it("answers a Counter sale's card sent again after no answer, under its first submission, as still pending when the box says so", async () => {
     const balance = { status: "open", total: "4.00", outstanding: "4.00", payments: [] };
     const answers = [

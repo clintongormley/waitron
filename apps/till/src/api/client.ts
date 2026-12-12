@@ -634,15 +634,20 @@ export class TillApi extends FindBillApi {
       tender.otherCardMachineId,
       tender.readerId,
       tender.simulationOutcome,
-      tender.dining,
       tender.receiptLanguage,
       tender.shownInvoice,
       basket === undefined ? null : basketFields,
     ]);
     const pending = this.#unansweredWholeBills.get(id);
+    const sentDining = pending?.request.dining;
+    // Find a bill's Pay names no dining for a placed bill; the table's Pay names the bill's.
+    const sameDining =
+      sentDining === tender.dining ||
+      (status === "placed" && (sentDining === undefined || tender.dining === undefined));
     const matched =
       pending?.person === person &&
       pending.key === key &&
+      sameDining &&
       (answers === undefined || pending.answers === answers) &&
       (pending.agreed === agreed ||
         pending.needsZoneAnswer ||
