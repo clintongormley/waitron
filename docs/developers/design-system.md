@@ -840,7 +840,8 @@ What each element sends, and what its code does not show at a glance:
   over what lies there, moving nothing. In a window's footer it never rises above the window's
   heading: a taller message scrolls inside the holder, which is then a tab stop. The same holds for
   a row in a window's body, but a message there always gets at least 96 px, over the heading where
-  the body is shorter. A row holding only that message counts as empty
+  the body is shorter; and where the window's content draws its own top bar (`wt-full-screen-panel`),
+  the limit is the window's top. A row holding only that message counts as empty
   (`data-actions-empty`) and takes no room. `footMessage(message)` gives the drawing, or
   `formMessage` where no app set one; its shadow root also includes `footMessageStyles`. The
   Dashboard and setup set no drawing and keep the red line.
