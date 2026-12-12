@@ -1,7 +1,7 @@
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { escapeHtml } from "./html-page.js";
 import { Hono } from "hono";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { spareReadGate } from "./spare-read-gate.js";
 import { formatDuration } from "@waitron/shared";
 import { SPARE_WORDS } from "./i18n/spare.js";
@@ -9,6 +9,17 @@ import type { MainSilenceState } from "./main-silence-watch.js";
 import { readOnlyGate } from "./read-only-gate.js";
 import { isReadOnlyExempt } from "./read-only-exemptions.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
+
+const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) =>
+      previewLocales.find((locale) => locale === args[0]) ?? actual.resolveLoginLocale(...args),
+  };
+});
 
 const NOW = 1_800_000_000_000;
 const ANSWERING: MainSilenceState = { silentSinceMs: null, reached: true, silent: false };
@@ -179,6 +190,36 @@ it("serves the handover page and its built assets while private reads remain clo
 
 const VENUE = "https://waitron.local";
 const OWN = "https://box-bbbb.waitron.local";
+
+it.each([
+  ["ca-ES", "Obre"],
+  ["ca-ES-valencia", "Obri"],
+])("shows the silent main box’s duration and switch link in %s", async (locale, open) => {
+  const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
+  const response = await app.request(`${OWN}/servers`, { headers: { "Accept-Language": locale } });
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toMatch(/El servidor principal no respon des de fa 1\s+minut\b/);
+  expect(html).toContain(`<a href="/handover/emergency">${open} la pàgina de canvi</a>`);
+});
+
+it.each(previewLocales)(
+  "answers in %s when the main box is back or a spare refuses an API read",
+  async (locale) => {
+    const app = fixture();
+    const headers = { "Accept-Language": locale };
+    const page = await app.request(`${VENUE}/servers`, { headers });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(`<html lang="${locale}">`);
+    expect(html).toContain("El servidor principal torna a respondre.");
+    const refusal = await app.request(`${OWN}/api/box/status`, { headers });
+    expect(refusal.status).toBe(403);
+    expect(await refusal.json()).toEqual({
+      error: { code: "node.spare", params: {}, message: "És el servidor de reserva del local." },
+    });
+  },
+);
 
 it("at the venue's name a silent main server's spare sends pages to the switch page", async () => {
   const app = fixture(SILENT);

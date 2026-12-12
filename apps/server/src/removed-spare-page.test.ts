@@ -5,6 +5,15 @@ import { expect, it, vi } from "vitest";
 import { REMOVED_SPARE_WORDS } from "./i18n/removed-spare.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
 
+vi.mock("@waitron/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@waitron/shared")>();
+  return {
+    ...actual,
+    isSupportedLocale: (locale: Parameters<typeof actual.isSupportedLocale>[0]) =>
+      locale === "ca-ES" || locale === "ca-ES-valencia" || actual.isSupportedLocale(locale),
+  };
+});
+
 it("links the whole Servers instruction when the main box has an HTTPS address", async () => {
   const app = new Hono();
   mountRemovedSparePage(app, {
@@ -42,39 +51,63 @@ it("offers the box's secure address and keeps the selected language on a connect
   );
 });
 
-it("keeps the language chosen in setup for the confirmation and the restart answer", async () => {
-  const app = new Hono();
-  const stage = vi.fn(async () => true);
-  mountRemovedSparePage(app, { removed: () => true, stage, restart: () => {}, log: () => {} });
-  const origin = "https://spare.waitron.local";
-  const url = `${origin}/join-ended/start-again?lang=es-ES`;
-  const socket = new TLSSocket(new Socket());
-  const env = { incoming: { socket } };
-  const headers = { "Accept-Language": "en-GB", Origin: origin };
-  try {
-    const confirm = await app.request(url, { headers }, env);
-    expect(confirm.status).toBe(200);
-    const body = await confirm.text();
-    expect(body).toContain('<html lang="es">');
-    expect(body).toContain('action="/join-ended/start-again?lang=es-ES"');
-    expect(body).toContain('name="lang" value="es-ES"');
-    expect(body).toContain(REMOVED_SPARE_WORDS["es-ES"].confirm);
-    expect(body).toMatch(
-      /<button[^>]+formmethod="get"[^>]*>[^<]+<\/button>\s*<button[^>]+value="reset"/,
-    );
-    expect(stage).not.toHaveBeenCalled();
-    const answer = await app.request(
-      url,
-      { method: "POST", headers, body: new URLSearchParams({ choice: "reset" }) },
-      env,
-    );
-    expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain('<html lang="es">');
-    expect(stage).toHaveBeenCalledOnce();
-  } finally {
-    socket.destroy();
-  }
-});
+it.each([
+  ["es-ES", "en-GB", "es", "Parar", "Empezar de nuevo", "Este servidor se está reiniciando."],
+  ["ca-ES", "es-ES", "ca-ES", "Atura", "Torna a començar", "Aquest servidor s’està reiniciant."],
+  [
+    "ca-ES-valencia",
+    "es-ES",
+    "ca-ES-valencia",
+    "Para",
+    "Torna a començar",
+    "Este servidor s’està reiniciant.",
+  ],
+] as const)(
+  "keeps the %s language chosen in setup through the notice, confirmation and restart",
+  async (locale, browser, lang, stop, startAgain, restarting) => {
+    const app = new Hono();
+    const stage = vi.fn(async () => true);
+    mountRemovedSparePage(app, { removed: () => true, stage, restart: () => {}, log: () => {} });
+    const origin = "https://spare.waitron.local";
+    const action = `/join-ended/start-again?lang=${locale}`;
+    const url = `${origin}${action}`;
+    const socket = new TLSSocket(new Socket());
+    const env = { incoming: { socket } };
+    const headers = { "Accept-Language": browser, Origin: origin };
+    try {
+      const notice = await app.request(`${origin}/?lang=${locale}`, { headers }, env);
+      expect(notice.status).toBe(200);
+      const noticeHtml = await notice.text();
+      expect(noticeHtml).toContain(`<html lang="${lang}">`);
+      expect(noticeHtml).toContain(`<a href="${action}">${startAgain}</a>`);
+      const confirm = await app.request(url, { headers }, env);
+      expect(confirm.status).toBe(200);
+      const body = await confirm.text();
+      expect(body).toContain(`<html lang="${lang}">`);
+      expect(body).toContain(`action="${action}"`);
+      expect(body).toContain(`name="lang" value="${locale}"`);
+      expect(body).toContain(REMOVED_SPARE_WORDS[locale].confirm);
+      expect(body).toContain(`formaction="/" formmethod="get">${stop}</button>`);
+      expect(body).toContain(`value="reset">${startAgain}</button>`);
+      expect(body).toMatch(
+        /<button[^>]+formmethod="get"[^>]*>[^<]+<\/button>\s*<button[^>]+value="reset"/,
+      );
+      expect(stage).not.toHaveBeenCalled();
+      const answer = await app.request(
+        url,
+        { method: "POST", headers, body: new URLSearchParams({ choice: "reset" }) },
+        env,
+      );
+      expect(answer.status).toBe(200);
+      const answerHtml = await answer.text();
+      expect(answerHtml).toContain(`<html lang="${lang}">`);
+      expect(answerHtml).toContain(restarting);
+      expect(stage).toHaveBeenCalledOnce();
+    } finally {
+      socket.destroy();
+    }
+  },
+);
 
 it.each([
   [

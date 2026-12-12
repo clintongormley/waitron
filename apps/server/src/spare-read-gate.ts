@@ -1,15 +1,10 @@
 import type { MiddlewareHandler } from "hono";
 import { codeOf } from "@waitron/server-kit";
-import {
-  AppError,
-  isDashboardAssetPath,
-  isDashboardPath,
-  formatDuration,
-  type SupportedLocale,
-} from "@waitron/shared";
+import { AppError, isDashboardAssetPath, isDashboardPath, formatDuration } from "@waitron/shared";
 import { resolveLoginLocale } from "./login-locale.js";
 import { SAFE_METHODS } from "./read-only-gate.js";
 import { SPARE_WORDS } from "./i18n/spare.js";
+import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { BOX_HOSTNAME } from "./box-name.js";
 import { escapeHtml, httpsLinkLine } from "./html-page.js";
 import { boxPageAnswer, renderBoxPage, renderLogoBoxPage } from "./guide-pages.js";
@@ -18,7 +13,7 @@ import type { Logger } from "./logger.js";
 import "./errors.js";
 
 export function renderSparePage(
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   main: MainSilenceState | undefined,
   nowMs: number,
   mainUrl: string | null,
@@ -48,7 +43,7 @@ ${httpsLinkLine(mainUrl, words.openMain)}`,
  * withdrawn answer. It reloads the same address and never names the main server's own: a till left
  * there could not find this spare at its next reload.
  */
-export function renderMainBackPage(locale: SupportedLocale): string {
+export function renderMainBackPage(locale: WaitingUiLocale): string {
   const words = SPARE_WORDS[locale];
   return renderBoxPage(locale, "Waitron", `<p>${escapeHtml(words.mainBack)}</p>`, "", {
     documentTitle: "Waitron",

@@ -7,6 +7,17 @@ import { corsForVenue } from "./cors.js";
 import { createHandoverGate, type HandoverGate } from "./handover-gate.js";
 import { STANDING_DOWN_PAGE_WORDS } from "./i18n/restricted-page.js";
 
+const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) =>
+      previewLocales.find((locale) => locale === args[0]) ?? actual.resolveLoginLocale(...args),
+  };
+});
+
 function hold() {
   let release!: () => void;
   let arrive!: () => void;
@@ -371,6 +382,23 @@ describe("a closed gate's page for a person", () => {
         .slice(1);
       expect(scriptSrc).toContain(`'sha256-${hash}'`);
       expect(scriptSrc).toHaveLength(2);
+    },
+  );
+
+  it.each(previewLocales)(
+    "shows the %s standing-down page and names a known successor",
+    async (locale) => {
+      const headers = { "Accept-Language": locale };
+      const known = await closedApp().request("/pos/", { headers });
+      expect(known.status).toBe(503);
+      const html = await known.text();
+      expect(html).toContain(`<html lang="${locale}">`);
+      expect(html).toContain("<p>Un altre servidor ha pres el relleu del local.</p>");
+      const unknown = await closedApp({ successorKnown: false }).request("/pos/", { headers });
+      expect(unknown.status).toBe(503);
+      const withoutSuccessor = await unknown.text();
+      expect(withoutSuccessor).toContain("<p>S’està reiniciant…</p>");
+      expect(withoutSuccessor).not.toContain("ha pres el relleu");
     },
   );
 
