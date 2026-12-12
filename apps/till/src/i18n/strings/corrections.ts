@@ -1,6 +1,8 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCorrections = {
+  "adjust.no_reasons": "Encara no hi ha cap motiu disponible.",
+  "adjust.note": "Nota",
   "adjust.note_required": "Aquest motiu requereix una nota",
   "adjust.reason": "Motiu",
   "adjust.reason_required": "Tria un motiu",
@@ -380,7 +382,7 @@ export const catalanCorrections = {
   "customer_change.invoice_emailed": "Factura nova: s’envia per correu a {address}",
   "customer_change.invoice_emailed_customer": "Factura nova: s’envia per correu al client",
   "customer_change.invoice_not_sent":
-    "La factura nova queda sense enviar, disponible a Cerca un compte",
+    "La factura nova queda sense enviar, disponible a «Cerca un compte»",
   "invoice.retry_original": "Torna a provar d’imprimir l’original",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original a {printer}",
   "invoice.receipt_instead_on": "Imprimeix a {printer}",
@@ -651,7 +653,7 @@ export const valencianCorrections = {
   "customer_change.invoice_printed_receipt_on":
     "Factura nova: s’imprimix en la impressora de tiquets · {printer}",
   "customer_change.invoice_not_sent":
-    "La factura nova queda sense enviar, disponible a Busca un compte",
+    "La factura nova queda sense enviar, disponible en «Busca un compte»",
   "invoice.receipt_instead_on": "Imprimix a {printer}",
   "invoice.print_original": "Imprimix l’original",
   "invoice.print_failed_check": "No s’ha pogut imprimir. Pot ser que la factura ja s’haja lliurat.",

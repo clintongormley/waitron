@@ -1046,7 +1046,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This ticket or invoice{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
     "ca-ES":
-      "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia.",
+      "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més sí que es pot retornar.",
   },
   "bill.refund_of_advance": {
     en: "This payment was taken on account and has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
@@ -2166,12 +2166,12 @@ const GIVE_BACK_NOT_RECORDED_NOW = {
   receipt: {
     en: "The refund cannot be recorded on this receipt now, so Finish is not offered.",
     es: "El dinero devuelto no se puede registrar ahora en este ticket, así que no se ofrece Terminar.",
-    "ca-ES": "Ara no es pot registrar la devolució al tiquet.",
+    "ca-ES": "Ara no es pot registrar ni donar per acabada la devolució al tiquet.",
   },
   fullInvoice: {
     en: "The refund cannot be recorded on this full invoice now, so Finish is not offered.",
     es: "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar.",
-    "ca-ES": "Ara no es pot registrar la devolució a la factura completa.",
+    "ca-ES": "Ara no es pot registrar ni donar per acabada la devolució a la factura completa.",
   },
 };
 
