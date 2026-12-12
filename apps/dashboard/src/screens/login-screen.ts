@@ -24,7 +24,7 @@ import {
   requestPasskeyAssertion,
   supportsPasskeyAutofill,
 } from "@waitron/ui/src/passkey-sign-in.js";
-import { passwordVisibility, fill, t } from "../i18n/t.js";
+import { passwordVisibility, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
@@ -715,33 +715,6 @@ export class LoginScreen extends LitElement {
     }
   }
 
-  async #requestAccountLink(): Promise<void> {
-    if (this.busy) return;
-    const generation = this.#generation;
-    const connection = this.#connection;
-    const email = this.email;
-    if (!isValidEmail(email)) {
-      await this.#cancelAccountAction();
-      return;
-    }
-    this.busy = true;
-    this.errorKey = null;
-    try {
-      await this.api.requestPasswordReset(email);
-      if (!this.#current(generation)) return;
-      await this.#cancelAccountAction();
-      if (!this.isConnected || this.#connection !== connection || this.token !== null) return;
-      this.#cancelPasskeyCeremony();
-      this.email = email;
-      this.#markResetSent();
-    } catch (error) {
-      if (!this.#current(generation)) return;
-      this.errorKey = codeOf(error);
-    } finally {
-      if (this.#current(generation)) this.busy = false;
-    }
-  }
-
   async #submit(): Promise<void> {
     if (this.busy) return;
     this.errorKey = null;
@@ -802,29 +775,38 @@ export class LoginScreen extends LitElement {
   async #requestPasswordReset(): Promise<void> {
     if (this.busy) return;
     this.errorKey = null;
-    if (this.#resetSeconds() > 0) {
+    const fromLink = this.token !== null;
+    const email = this.email;
+    if (fromLink && !isValidEmail(email)) {
+      await this.#cancelAccountAction();
+      return;
+    }
+    if (!fromLink && this.#resetSeconds() > 0) {
       this.#showResetForm();
       return;
     }
     const generation = this.#generation;
+    const connection = this.#connection;
     this.busy = true;
     try {
-      await this.api.requestPasswordReset(this.email);
+      await this.api.requestPasswordReset(email);
       if (!this.#current(generation)) return;
-      this.#markResetSent();
+      if (fromLink) {
+        await this.#cancelAccountAction();
+        if (!this.isConnected || this.#connection !== connection || this.token !== null) return;
+        this.#cancelPasskeyCeremony();
+        this.email = email;
+      }
+      this.resetDeadlines.set(email.trim().toLowerCase(), Date.now() + 60_000);
+      this.#resetClock.stop();
+      this.#resetClock.start();
+      this.#showResetForm();
     } catch (error) {
       if (!this.#current(generation)) return;
       this.errorKey = codeOf(error);
     } finally {
       if (this.#current(generation)) this.busy = false;
     }
-  }
-
-  #markResetSent(): void {
-    this.resetDeadlines.set(this.email.trim().toLowerCase(), Date.now() + 60_000);
-    this.#resetClock.stop();
-    this.#resetClock.start();
-    this.#showResetForm();
   }
 
   #showResetForm(): void {
@@ -1361,7 +1343,7 @@ export class LoginScreen extends LitElement {
                           variant="ghost"
                           data-test="resend-account-link"
                           ?disabled=${this.busy}
-                          @click=${() => void this.#requestAccountLink()}
+                          @click=${() => void this.#requestPasswordReset()}
                           >${t("account.resend_email")}</wt-button
                         >`
                       : nothing

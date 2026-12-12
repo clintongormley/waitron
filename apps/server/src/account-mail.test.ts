@@ -7,6 +7,7 @@ import { CORE_MIGRATIONS, personRoles, roles, withTransaction } from "@waitron/d
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   completeAccountAction,
+  completePasswordResetByCode,
   queueAccountMail,
   saveOwnProfile,
   startManagementSession,
@@ -28,6 +29,12 @@ describe("account mail owner", () => {
   let time: Date, deps: MailSenderDeps;
   let messages: string[];
   let connections: string[];
+  const mailSettings = {
+    emailChangeUrl: "https://box.test/",
+    venueLocale: "en-GB",
+    readTimeZone: async () => "Europe/Madrid",
+    readPrivacyNoticeUrl: async () => null,
+  };
   beforeEach(async () => {
     time = new Date("2026-11-09T12:00:00.000Z");
     messages = [];
@@ -43,14 +50,7 @@ describe("account mail owner", () => {
       isPrimary: () => true,
       signal: new AbortController().signal,
       log: vi.fn(),
-      owners: [
-        accountActionMail({
-          emailChangeUrl: "https://box.test/",
-          venueLocale: "en-GB",
-          readTimeZone: async () => "Europe/Madrid",
-          readPrivacyNoticeUrl: async () => null,
-        }),
-      ],
+      owners: [accountActionMail(mailSettings)],
       resolveDelivery: async (_, rule) => ({
         mode: "smtp",
         smtp: {
@@ -79,6 +79,8 @@ describe("account mail owner", () => {
   it.each(["invitation", "password_reset"] as const)(
     "sends a usable %s through Cloud instead of capture",
     async (purpose) => {
+      const keyRing = { current: { version: 1, key: Buffer.alloc(32, 21) } };
+      deps.owners = [accountActionMail({ ...mailSettings, keyRing })];
       if (purpose === "invitation")
         await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
       await queue(purpose);
@@ -108,75 +110,42 @@ describe("account mail owner", () => {
       await runMailPass(deps);
       expect(connections).toEqual([]);
       expect(messageId).toMatch(/^[0-9a-f-]{36}$/);
-      expect(submitted).toMatchObject({
+      expect(submitted).toEqual({
         class: purpose,
         recipient: "person@example.test",
         displayName: "Recipient",
         locale: "en-GB",
         timeZone: "Europe/Madrid",
+        ...(purpose === "invitation"
+          ? { token: expect.any(String), expiresAt: "2026-11-10T12:00:00.000Z" }
+          : { code: expect.stringMatching(/^\d{6}$/), expiresAt: "2026-11-09T12:10:00.000Z" }),
       });
       expect(suite.db.get<{ status: string }>(sql`select status from outgoing_mail`)?.status).toBe(
         "sent",
       );
       expect(JSON.stringify(suite.db.all(sql`select * from outgoing_mail`))).not.toContain(
-        submitted!.token,
+        submitted!.code ?? submitted!.token,
       );
       expect(
-        await withTransaction(suite.db, (tx) =>
-          completeAccountAction(tx, {
-            token: submitted!.token!,
-            purpose,
-            password: "a new secure password",
-            pin: "123456",
-            now: time,
-          }),
-        ),
+        await withTransaction(suite.db, (tx) => {
+          const credentials = { password: "a new secure password", now: time };
+          return purpose === "invitation"
+            ? completeAccountAction(tx, {
+                ...credentials,
+                token: submitted!.token!,
+                purpose,
+                pin: "123456",
+              })
+            : completePasswordResetByCode(tx, {
+                ...credentials,
+                code: submitted!.code!,
+                email: submitted!.recipient,
+                keyRing,
+              });
+        }),
       ).toMatchObject({ personId });
     },
   );
-  it("submits the reset code and its expiry using Cloud's password reset format", async () => {
-    deps.owners = [
-      accountActionMail({
-        keyRing: { current: { version: 1, key: Buffer.alloc(32, 21) } },
-        emailChangeUrl: "https://box.test/",
-        venueLocale: "es-ES",
-        readTimeZone: async () => "Europe/Madrid",
-        readPrivacyNoticeUrl: async () => null,
-      }),
-    ];
-    deps.resolveAccountRelay = async () => ({
-      id: randomUUID(),
-      revision: 1,
-      enabled: true,
-      expiresAt: new Date(time.getTime() + 3600000).toISOString(),
-    });
-    const submit = vi.fn<NonNullable<MailSenderDeps["sendCloudEmail"]>>().mockResolvedValue({
-      status: "sent",
-    });
-    deps.resolveDelivery = async () => ({
-      mode: "local_capture",
-      smtp: { url: "smtp://capture.test", from: "sender" },
-    });
-    deps.sendCloudEmail = submit;
-    vi.mocked(randomInt).mockImplementationOnce(() => 12345);
-    await queue();
-    await runMailPass(deps);
-    expect(submit).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      expect.any(String),
-      {
-        class: "password_reset",
-        recipient: "person@example.test",
-        displayName: "Recipient",
-        locale: "es-ES",
-        timeZone: "Europe/Madrid",
-        expiresAt: "2026-11-09T12:10:00.000Z",
-        code: "012345",
-      },
-      expect.any(AbortSignal),
-    );
-    expect(connections).toEqual([]);
-  });
   it("ends an ambiguous Cloud claim without retry or SMTP fallback", async () => {
     await queue();
     deps.resolveAccountRelay = async () => ({

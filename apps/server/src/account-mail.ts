@@ -63,14 +63,12 @@ export function accountActionMail(deps: {
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          ...(resetCode === undefined
-            ? {
-                expiresAt: issued.expiresAt,
-                ...(issued.purpose === "email_change"
-                  ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
-                  : { token: issued.token }),
-              }
-            : { code: resetCode, expiresAt: issued.codeExpiresAt! }),
+          expiresAt: resetCode === undefined ? issued.expiresAt : issued.codeExpiresAt!,
+          ...(issued.purpose === "email_change"
+            ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
+            : resetCode === undefined
+              ? { token: issued.token }
+              : { code: resetCode }),
         },
       };
     },

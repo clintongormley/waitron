@@ -685,44 +685,62 @@ describe("Management API staff + session routes", () => {
     );
   });
 
-  it("redeems a password reset code delivered by mail and leaves sign-in to the usual flow", async () => {
-    const { staffId } = await setupVenue();
-    const log: Logger = () => {};
-    const app = mountApp(undefined, undefined, undefined, log, async () => "smtp");
-    expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
-    await app.settle();
-    const messages: string[] = [];
-    await flushAccountMail(suite.db, {
-      keyRing: { current: { version: 1, key: TOTP_KEY } },
-      log,
-      send: async (_, message) => {
-        messages.push(message.text);
-        return { status: "sent" };
-      },
-    });
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).not.toContain("/account?");
-    expect(messages[0]).toMatch(/^The Clerk\n\nReset your Waitron password\n/);
-    const sentCode = /^Code: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
-    expect(sentCode).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+  it.each([0, 5])(
+    "redeems a mailed reset code only within its attempt limit (%i prior refusals)",
+    async (guesses) => {
+      const { staffId } = await setupVenue();
+      const log: Logger = () => {};
+      const app = mountApp(undefined, undefined, undefined, log, async () => "smtp");
+      expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
+      await app.settle();
+      const messages: string[] = [];
+      await flushAccountMail(suite.db, {
+        keyRing: { current: { version: 1, key: TOTP_KEY } },
+        log,
+        send: async (_, message) => {
+          messages.push(String(message.text));
+          return { status: "sent" };
+        },
+      });
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).not.toContain("/account?");
+      expect(messages[0]).toMatch(/^The Clerk\n\nReset your Waitron password\n/);
+      const sentCode = /^Code: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
+      expect(sentCode).toEqual(expect.stringMatching(/^[0-9]{6}$/));
 
-    const completed = await app.request("/management-api/account-actions/complete", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        purpose: "password_reset",
-        email: STAFF_EMAIL,
-        code: sentCode,
-        password: "a replacement password",
-      }),
-    });
-    expect(completed.status).toBe(200);
-    expect(await completed.json()).toEqual({ personId: staffId, authenticated: false });
-    expect(completed.headers.get("set-cookie")).toContain("waitron_management_session=; Max-Age=0");
-    await expect(login(app, STAFF_EMAIL, "a replacement password")).resolves.toMatch(
-      /^waitron_management_session=/,
-    );
-  });
+      const complete = (code: string, email = STAFF_EMAIL) =>
+        app.request("/management-api/account-actions/complete", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            purpose: "password_reset",
+            email,
+            code,
+            password: "a replacement password",
+          }),
+        });
+      for (const email of ["unknown@example.test", ...Array<string>(guesses).fill(STAFF_EMAIL)]) {
+        const started = performance.now();
+        expect((await complete(sentCode === "654321" ? "012345" : "654321", email)).status).toBe(
+          400,
+        );
+        expect(performance.now() - started).toBeGreaterThanOrEqual(15);
+      }
+      const completed = await complete(sentCode!);
+      if (guesses === 5) {
+        expect(completed.status).toBe(400);
+        return;
+      }
+      expect(completed.status).toBe(200);
+      expect(await completed.json()).toEqual({ personId: staffId, authenticated: false });
+      expect(completed.headers.get("set-cookie")).toContain(
+        "waitron_management_session=; Max-Age=0",
+      );
+      await expect(login(app, STAFF_EMAIL, "a replacement password")).resolves.toMatch(
+        /^waitron_management_session=/,
+      );
+    },
+  );
 
   it("uses the same recovery acknowledgement for pending and unknown accounts", async () => {
     const sent: Parameters<MailSink>[0][] = [];

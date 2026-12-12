@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
@@ -188,10 +189,15 @@ export function mountManagementAccountRoutes(
       ) {
         const { email, code, password } = body;
         completionRateLimiter.check(email.trim().toLowerCase());
+        // A missing reset skips the attempt write. Use one refusal deadline outside the write lock.
+        const refusalReady = delay(20);
         const reset = await withTransaction(deps.db, (tx) =>
           completePasswordResetByCode(tx, { email, code, password, keyRing: credentialKeyRing }),
         );
-        if (reset === null) throw new AppError("account_action.invalid", {});
+        if (reset === null) {
+          await refusalReady;
+          throw new AppError("account_action.invalid", {});
+        }
         clearManagementCookie(c);
         return c.json({ personId: reset.personId, authenticated: false });
       }
