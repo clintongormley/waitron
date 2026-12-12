@@ -453,11 +453,14 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **A1974. One alert per table, in its own zone, naming its bill (owner, 2026-12-09).** One
-  forgotten order shows as three alerts on the table screen and up to four rows in the floor list;
-  the map's notice shows another zone's job; an alert from another bill does not name it; "Check the
-  table" gets a Checked answer that restarts its countdown. Design first: mock-ups to the owner.
+- **A1974. One alert per table, in its own zone, naming its bill (owner, 2026-12-09).** One table
+  takes up to four rows in the floor list, the map's notice shows another zone's job, and lateness
+  has a different word on each view. The order screen's alerts are A1984's.
   [Detail](backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill).
+
+- **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Built after
+  A1974 PR 3; it changes how bills move.
+  [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   menus that slide in on frosted glass, menu sections that say what they hold, and no table-shortcut

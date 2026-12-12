@@ -302,11 +302,19 @@ async function writeServed(
     }
   }
   if (changes.some(({ line, served }) => served > line.servedQuantity)) {
-    await tx
-      .update(parties)
-      .set({ quietActivityAt: sql`max(coalesce(${parties.quietActivityAt}, ${at}), ${at})` })
-      .where(eq(parties.id, partyId));
+    await restartQuietCountdown(tx, partyId, at);
   }
+}
+
+export async function restartQuietCountdown(
+  tx: Transaction,
+  partyId: string,
+  at: string,
+): Promise<void> {
+  await tx
+    .update(parties)
+    .set({ quietActivityAt: sql`max(coalesce(${parties.quietActivityAt}, ${at}), ${at})` })
+    .where(eq(parties.id, partyId));
 }
 /**
  * Mark part or all of each named dish line of the party served. `quantity` is how much THIS command

@@ -3,6 +3,7 @@ import type { TableSignal } from "@waitron/shared";
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { onShownBill, readReleaseReminders } from "./order-group-reads.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
+import { restartQuietCountdown } from "./working-order-serving.js";
 
 type TableWarning = Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>;
 
@@ -130,11 +131,33 @@ export async function snoozeTableWarning(
   dueAt: string,
   nowMs: number,
 ): Promise<void> {
-  const warning = (await readTableWarnings(tx, [tableId], nowMs)).get(partyId);
-  if (warning?.kind !== kind || warning.dueAt !== dueAt) return;
+  if (!(await isWarningDue(tx, tableId, partyId, kind, dueAt, nowMs))) return;
   const until = new Date(nowMs + 5 * 60_000).toISOString();
   await tx
     .update(parties)
     .set(kind === "no_order_yet" ? { noOrderSnoozedUntil: until } : { quietSnoozedUntil: until })
     .where(eq(parties.id, partyId));
+}
+
+export async function checkQuietTable(
+  tx: Transaction,
+  tableId: string,
+  partyId: string,
+  dueAt: string,
+  nowMs: number,
+): Promise<void> {
+  if (!(await isWarningDue(tx, tableId, partyId, "quiet_table", dueAt, nowMs))) return;
+  await restartQuietCountdown(tx, partyId, new Date(nowMs).toISOString());
+}
+
+async function isWarningDue(
+  tx: Transaction,
+  tableId: string,
+  partyId: string,
+  kind: TableWarning["kind"],
+  dueAt: string,
+  nowMs: number,
+): Promise<boolean> {
+  const warning = (await readTableWarnings(tx, [tableId], nowMs)).get(partyId);
+  return warning?.kind === kind && warning.dueAt === dueAt;
 }

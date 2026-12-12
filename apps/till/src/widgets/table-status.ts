@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { type WtToast, baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
@@ -21,7 +22,13 @@ import {
   type TableWarning,
 } from "../state/table-signals.js";
 import { delayUntil } from "../state/release-reminder.js";
-import { snoozeWarningDetail } from "./step-chip.js";
+import {
+  answeringWarning,
+  warningAnswerDetail,
+  warningReplies,
+  warningReplyText,
+  type WarningReply,
+} from "./step-chip.js";
 
 /** The party's tables in its table order. */
 function partyRows(tables: readonly TableState[], party: TableParty): TableState[] {
@@ -78,53 +85,53 @@ export const tableWarningBandStyles = css`
   .table-warning-band wt-icon {
     flex: none;
   }
-  .table-warning-band button {
-    margin-inline-start: auto;
-    min-height: var(--wt-tap-min);
-    padding-inline: var(--wt-space-3);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    font: inherit;
-    cursor: pointer;
+  .table-warning-answers {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: var(--wt-space-2);
   }
-  .table-warning-band button:focus-visible {
-    outline: var(--wt-focus-ring);
+  .table-warning-band > span:has(wt-icon) + .table-warning-answers {
+    padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-2));
   }
 `;
 
-type WarningTarget = { table: TableState; warning: TableWarning };
+type WarningTarget = { table: TableState; warning: TableWarning; pending: ReadonlySet<string> };
 
 export function showsTableWarningBand(fill: PinLook["fill"]): boolean {
   return fill === "warning" || fill === "danger" || fill === "bill" || fill === "ready";
 }
 
-export function tableWarningBand(tables: readonly TableState[], now: number, canSnooze: boolean) {
+export function tableWarningBand(
+  tables: readonly TableState[],
+  now: number,
+  canAnswer: boolean,
+  pending: ReadonlySet<string> = new Set(),
+) {
   const primary = pinLook(tables, now);
   const { fill, top } = primary;
   if (!showsTableWarningBand(fill)) return nothing;
   const target = tables
     .flatMap((table) => {
       const warning = table.party === null ? undefined : tableWarning(table.signals);
-      return warning === undefined ? [] : [{ table, warning }];
+      return warning === undefined ? [] : [{ table, warning, pending }];
     })
     .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
-  const snooze = canSnooze ? target : undefined;
+  const answers = canAnswer ? target : undefined;
   return html`<div class="table-warning-bands">
-    ${warningStrip(primary, top === "table-warning" ? snooze : undefined)}
+    ${warningStrip(primary, top === "table-warning" ? answers : undefined)}
     ${
       top === "table-warning" || target === undefined
         ? nothing
         : warningStrip(
             { fill: "warning", icon: "floor-timer", text: warningWords(target.warning, now) },
-            snooze,
+            answers,
           )
     }
   </div>`;
 }
 
-function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, snooze?: WarningTarget) {
+function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, answers?: WarningTarget) {
   return html`<div
     class="table-warning-band"
     data-table-warning-band
@@ -134,27 +141,32 @@ function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, snooze?: Warni
     <span
       >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
     >
-    ${
-      snooze === undefined
-        ? nothing
-        : html`<button
-            type="button"
-            data-warning-snooze
-            aria-label=${`${t("floor.snooze_warning")} · ${warningLabel(snooze.warning)}`}
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              event.currentTarget!.dispatchEvent(
-                new CustomEvent("table-warning-snooze", {
-                  detail: snoozeWarningDetail(snooze.table, snooze.warning),
-                  bubbles: true,
-                  composed: true,
-                }),
-              );
-            }}
-          >
-            ${t("floor.snooze_warning")}
-          </button>`
-    }
+    ${answers === undefined ? nothing : warningAnswers(answers)}
+  </div>`;
+}
+
+function warningAnswers({ table, warning, pending }: WarningTarget) {
+  const answer = (text: string, reply: WarningReply) =>
+    html`<wt-button
+      variant="secondary"
+      ?disabled=${answeringWarning(pending, table, warning)}
+      ?data-warning-snooze=${reply.answer === "snooze"}
+      ?data-warning-checked=${reply.answer === "checked"}
+      aria-label=${`${text} · ${warningLabel(warning)}`}
+      @click=${(event: Event) => {
+        event.stopPropagation();
+        event.currentTarget!.dispatchEvent(
+          new CustomEvent("table-warning-answer", {
+            detail: warningAnswerDetail(table, reply),
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }}
+      >${text}</wt-button
+    >`;
+  return html`<div class="table-warning-answers">
+    ${warningReplies(warning).map((reply) => answer(warningReplyText(reply), reply))}
   </div>`;
 }
 
@@ -172,7 +184,8 @@ export class TillTableWarningBand extends LitElement {
 
   @property({ attribute: false }) tables: readonly TableState[] = [];
   @property({ attribute: false }) party: TableParty | null = null;
-  @property({ attribute: false }) canSnoozeWarnings = false;
+  @property({ attribute: false }) canAnswerWarnings = false;
+  @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
 
   #timer?: ReturnType<typeof setTimeout>;
 
@@ -197,7 +210,7 @@ export class TillTableWarningBand extends LitElement {
     const next = Math.min(...tables.map((table) => nextMapJobMinute(table, now, "table-warning")));
     if (this.isConnected && Number.isFinite(next))
       this.#timer = setTimeout(() => this.requestUpdate(), delayUntil(next));
-    const band = tableWarningBand(tables, now, this.canSnoozeWarnings);
+    const band = tableWarningBand(tables, now, this.canAnswerWarnings, this.answeringWarnings);
     this.toggleAttribute("data-warning-visible", band !== nothing);
     return band;
   }

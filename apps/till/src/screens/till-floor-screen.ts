@@ -64,9 +64,9 @@ import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
-import { type TableWarning } from "../state/table-signals.js";
 import { signalChipStyles } from "../widgets/signal-chips.js";
-import { snoozeWarningDetail, stepChipStyles, warningCardStyles } from "../widgets/step-chip.js";
+import { stepChipStyles, warningAnswerDetail, warningCardStyles } from "../widgets/step-chip.js";
+import type { WarningReply } from "../widgets/step-chip.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
   floorJobList,
@@ -136,6 +136,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) offlineAt?: number;
   @property({ attribute: false }) offlineRetrying = false;
+  @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
   @property({ attribute: false }) showOfflineNotice = true;
   @property({ attribute: false }) rememberedPlan?: ReadonlyMap<string, PlanRect[]>;
   @property({ attribute: false }) knownZones?: readonly Pick<FloorZone, "id" | "name">[];
@@ -148,7 +149,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) operatorSession = 0;
   @property({ attribute: false }) personId = "";
   @property({ attribute: false }) canChangeToday = false;
-  @property({ attribute: false }) canSnoozeWarnings = false;
+  @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) pendingDraftSave?: FloorDetailsOptions["pendingDraftSave"];
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
@@ -666,9 +667,10 @@ export class TillFloorScreen extends LitElement {
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
-            snooze: this.canSnoozeWarnings
-              ? (table, warning) => this.#onWarningSnooze(table, warning)
+            answer: this.canAnswerWarnings
+              ? (table, reply) => this.#onWarningAnswer(table, reply)
               : undefined,
+            answering: this.answeringWarnings,
           });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
@@ -892,20 +894,21 @@ export class TillFloorScreen extends LitElement {
       drawnAt: this.#drawnAt,
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),
-      canSnoozeWarnings: this.canSnoozeWarnings,
+      canAnswerWarnings: this.canAnswerWarnings,
+      answering: this.answeringWarnings,
       prefersReducedMotion: () => this.#prefersReducedMotion(),
       fireDue: (shown) => this.#fireDue(shown),
       actsOn: (kind) => this.#tableDialogs.actsOn(kind),
       open: (shown) => this.#tableDialogs.openTable(shown),
       leaveHere: (shown) => this.#tableDialogs.leaveHere(shown),
       markWaiting: (kind, shown) => this.#tableDialogs.markWaiting(kind, shown),
-      snooze: (shown, warning) => this.#onWarningSnooze(shown, warning),
+      answer: (shown, reply) => this.#onWarningAnswer(shown, reply),
     });
   }
 
-  #onWarningSnooze(table: TableState, warning: TableWarning): void {
+  #onWarningAnswer(table: TableState, reply: WarningReply): void {
     if (this.offlineAt !== undefined) return;
-    this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning));
+    this.#emit("table-warning-answer", warningAnswerDetail(table, reply));
   }
 }
 

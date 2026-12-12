@@ -28,6 +28,12 @@ import { orderLabel } from "../widgets/order-label.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
+import {
+  answeringWarning,
+  warningReplies,
+  warningReplyText,
+  type WarningReply,
+} from "../widgets/step-chip.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -47,7 +53,8 @@ interface ListActions {
   moveDelivery?: (table: TableState) => void;
   moveBooking?: FloorBookingMove;
   moving: (table: TableState) => boolean;
-  snooze?: (table: TableState, warning: TableWarning) => void;
+  answer?: (table: TableState, reply: WarningReply) => void;
+  answering: ReadonlySet<string>;
 }
 
 type RowActions = Pick<ListActions, "open" | "rooms" | "offline">;
@@ -329,8 +336,10 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                         () => actions.move!(table),
                         actions.moving(table),
                       )
-                    : warning && actions.snooze
-                      ? actionFor(t("floor.snooze_warning"), () => actions.snooze!(table, warning))
+                    : warning && actions.answer
+                      ? warningAnswers(table, warning, actions.answer, (text, run) =>
+                          actionFor(text, run, answeringWarning(actions.answering, table, warning)),
+                        )
                       : kind === "delivery" &&
                           actions.moveDelivery &&
                           table.movableDeliveries?.length
@@ -340,6 +349,18 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
           },
         )}
       </ul> `;
+}
+
+function warningAnswers(
+  table: TableState,
+  warning: TableWarning,
+  answer: NonNullable<ListActions["answer"]>,
+  actionFor: (text: string, run: () => void) => TemplateResult,
+): TemplateResult {
+  const buttons = warningReplies(warning).map((reply) =>
+    actionFor(warningReplyText(reply), () => answer(table, reply)),
+  );
+  return buttons.length === 1 ? buttons[0]! : html`<div class="floor-job-answers">${buttons}</div>`;
 }
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
@@ -580,8 +601,17 @@ export const floorJobListStyles = css`
   .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }
-  .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
+  .floor-job[data-job="reserved"] > wt-button {
     --wt-button-padding-inline: var(--wt-space-2);
+  }
+  .floor-job:has(> .floor-job-answers) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .floor-job-answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    padding: 0 var(--wt-space-3) var(--wt-space-2);
   }
   .floor-job-open {
     align-self: stretch;

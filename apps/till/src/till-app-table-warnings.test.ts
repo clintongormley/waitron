@@ -1,6 +1,7 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { deferred } from "../test/clock-app.js";
 import { noOrderWarning } from "../test/table-warning.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -10,6 +11,7 @@ import type { FloorZone, TableState } from "./api/floor-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillApp } from "./till-app.js";
+import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import "./till-app.js";
 import {
   mountApp,
@@ -76,12 +78,12 @@ function seated(signals: TableState["signals"]): TableState {
 }
 
 function floorUntilSnoozed(
-  snoozeTableWarning: ReturnType<typeof vi.fn>,
+  answers: ReturnType<typeof vi.fn>[],
   readFailsAfterSnooze: boolean,
   kind: "no_order_yet" | "quiet_table",
 ) {
   return vi.fn(async () => {
-    if (snoozeTableWarning.mock.calls.length === 0)
+    if (answers.every((answer) => answer.mock.calls.length === 0))
       return [seated([{ ...noOrderWarning(), kind }])];
     if (readFailsAfterSnooze) throw { code: "server.internal" };
     return [seated([])];
@@ -94,8 +96,10 @@ async function mount(
     capabilities?: string[];
     readFailsAfterSnooze?: boolean;
     kind?: "no_order_yet" | "quiet_table";
+    checkQuietTable?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
+  const checkQuietTable = options.checkQuietTable ?? vi.fn();
   setLocale("en-GB");
   await pageAt(390, 844);
   const api = {
@@ -138,11 +142,12 @@ async function mount(
     listSentDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
     listZones: vi.fn().mockResolvedValue([room]),
     getTablesState: floorUntilSnoozed(
-      snoozeTableWarning,
+      [snoozeTableWarning, checkQuietTable],
       options.readFailsAfterSnooze ?? false,
       options.kind ?? "no_order_yet",
     ),
     snoozeTableWarning,
+    checkQuietTable,
     logout: vi.fn().mockResolvedValue(undefined),
     putLocale: vi.fn().mockResolvedValue(undefined),
   };
@@ -169,6 +174,31 @@ const warningRow = (floor: TillFloorScreen | null) =>
 const snoozeButton = (floor: TillFloorScreen | null) =>
   warningRow(floor)?.querySelector("wt-button") ?? null;
 
+/** Sends an answer as a pressed button would, whether or not one is on screen and enabled. */
+function answerDirectly(floor: TillFloorScreen, answer: "snooze" | "checked", tableId = "t9") {
+  floor.dispatchEvent(
+    new CustomEvent<TableWarningAnswer>("table-warning-answer", {
+      detail: {
+        tableId,
+        partyId: "p9",
+        dueAt: "2000-01-01T00:00:00.000Z",
+        kind: "quiet_table",
+        answer,
+      },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
+async function press(floor: TillFloorScreen, answer: "snooze" | "checked"): Promise<void> {
+  if (answer === "snooze") return userEvent.click(snoozeButton(floor)!);
+  const checked = [...warningRow(floor)!.querySelectorAll("wt-button")].find(
+    (button) => button.textContent!.trim() === t("floor.checked_warning"),
+  );
+  return userEvent.click(checked!);
+}
+
 it.each(["no_order_yet", "quiet_table"] as const)(
   "sends Snooze on %s to the server, then reads the floor without it",
   async (kind) => {
@@ -190,33 +220,108 @@ it.each(["no_order_yet", "quiet_table"] as const)(
   },
 );
 
-it.each([
-  [
-    "a zone the device does not serve",
-    { code: "service_zone.not_allowed" },
-    () => codeMessage("service_zone.not_allowed"),
-  ],
-  [
-    "a device whose profile does not allow it",
-    { code: "device.forbidden_action" },
-    () => codeMessage("device.forbidden_action"),
-  ],
-  ["a failure with no code", new Error("offline"), () => t("table.error")],
-])(
-  "says why Snooze was refused for %s, and still reads the floor",
-  async (_name, refusal, said) => {
-    const snoozeTableWarning = vi.fn().mockRejectedValue(refusal);
-    const { el, floor, api } = await mount(snoozeTableWarning);
-    const reads = api.getTablesState.mock.calls.length;
+it("sends Checked on a quiet table to the server, then reads the floor without it", async () => {
+  const snoozeTableWarning = vi.fn();
+  const checkQuietTable = vi.fn().mockResolvedValue(undefined);
+  const { floor, api } = await mount(snoozeTableWarning, {
+    kind: "quiet_table",
+    checkQuietTable,
+  });
+  const reads = api.getTablesState.mock.calls.length;
 
-    await userEvent.click(snoozeButton(floor)!);
+  await press(floor, "checked");
 
-    await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
-    );
-  },
-);
+  expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
+  expect(snoozeTableWarning).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+  await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
+});
+
+it("sends no second answer to a warning until the first answer's floor refresh has finished", async () => {
+  const snoozed = deferred<undefined>();
+  const snoozeTableWarning = vi.fn(() => snoozed.promise);
+  const checkQuietTable = vi.fn().mockResolvedValue(undefined);
+  const { floor, api } = await mount(snoozeTableWarning, { kind: "quiet_table", checkQuietTable });
+  const answers = () => [...warningRow(floor)!.querySelectorAll("wt-button")];
+  const checkedAgain = () => answerDirectly(floor, "checked");
+
+  await press(floor, "snooze");
+  await vi.waitFor(() => expect(answers().map((button) => button.disabled)).toEqual([true, true]));
+  checkedAgain();
+  expect(checkQuietTable).not.toHaveBeenCalled();
+
+  const read = deferred<undefined>();
+  api.getTablesState.mockImplementation(async () => {
+    await read.promise;
+    return [seated([])];
+  });
+  const reads = api.getTablesState.mock.calls.length;
+  snoozed.resolve(undefined);
+  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+  checkedAgain();
+  expect(checkQuietTable).not.toHaveBeenCalled();
+
+  read.resolve(undefined);
+  await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
+  await new Promise((resolve) => setTimeout(resolve));
+  checkedAgain();
+  expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t9", "p9", "2000-01-01T00:00:00.000Z");
+  expect(snoozeTableWarning).toHaveBeenCalledOnce();
+});
+
+it("sends no second answer from another table of the same party while the first is pending", async () => {
+  const snoozed = deferred<undefined>();
+  const snoozeTableWarning = vi.fn(() => snoozed.promise);
+  const checkQuietTable = vi.fn().mockResolvedValue(undefined);
+  const { floor } = await mount(snoozeTableWarning, { kind: "quiet_table", checkQuietTable });
+
+  await press(floor, "snooze");
+  expect(snoozeTableWarning).toHaveBeenCalledOnce();
+  answerDirectly(floor, "checked", "t10");
+
+  expect(checkQuietTable).not.toHaveBeenCalled();
+  snoozed.resolve(undefined);
+  await vi.waitFor(() => expect(warningRow(floor)).toBeNull());
+});
+
+describe.each(["snooze", "checked"] as const)("%s", (answer) => {
+  it.each([
+    [
+      "a zone the device does not serve",
+      { code: "service_zone.not_allowed" },
+      () => codeMessage("service_zone.not_allowed"),
+    ],
+    [
+      "a device whose profile does not allow it",
+      { code: "device.forbidden_action" },
+      () => codeMessage("device.forbidden_action"),
+    ],
+    ["a failure with no code", new Error("offline"), () => t("table.error")],
+  ])(
+    "says why the answer was refused for %s, still reads the floor, and takes another answer",
+    async (_name, refusal, said) => {
+      const refused = vi.fn().mockRejectedValue(refusal);
+      const { el, floor, api } =
+        answer === "snooze"
+          ? await mount(refused)
+          : await mount(vi.fn(), { kind: "quiet_table", checkQuietTable: refused });
+      const reads = api.getTablesState.mock.calls.length;
+
+      await press(floor, answer);
+
+      expect(refused).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
+      );
+      await api.getTablesState.mock.results[reads]!.value;
+      await new Promise((resolve) => setTimeout(resolve));
+
+      answerDirectly(floor, answer);
+      expect(refused).toHaveBeenCalledTimes(2);
+    },
+  );
+});
 
 it("shows no error when Snooze succeeds and the floor read after it fails", async () => {
   const snoozeTableWarning = vi.fn().mockResolvedValue(undefined);
@@ -261,5 +366,29 @@ it("snoozes from the order and removes its warning after the Floor refresh", asy
   await expect.poll(() => button()?.textContent?.trim()).toBe("Snooze 5 min");
   await userEvent.click(button()!);
   expect(snooze).toHaveBeenCalledExactlyOnceWith("t4", "quiet_table", "v1", warning.dueAt);
+  await expect.poll(() => band()?.querySelector("[data-table-warning-band]")).toBeNull();
+});
+
+it("shows the order's warning answers disabled while its Snooze is pending", async () => {
+  resetAllergyFixture();
+  await pageAt(390, 844);
+  const warning = { ...noOrderWarning(), kind: "quiet_table" as const };
+  const snoozed = deferred<undefined>();
+  const snooze = vi.fn(() => snoozed.promise);
+  const { el } = await mountApp({
+    getTill: vi.fn().mockResolvedValue({ ...till("pos"), capabilities: ["take-orders"] }),
+    snoozeTableWarning: snooze,
+    getTablesState: vi.fn(async () => [
+      { ...table4, signals: snooze.mock.calls.length === 0 ? [warning] : [] },
+    ]),
+  });
+  const order = await openTable(el);
+  await showView(order, "order");
+  const band = () => order.shadowRoot?.querySelector("till-table-warning-band")?.shadowRoot;
+  const answers = () => [...(band()?.querySelectorAll<HTMLButtonElement>("wt-button") ?? [])];
+  await expect.poll(() => answers().map((button) => button.disabled)).toEqual([false, false]);
+  await userEvent.click(answers()[0]!);
+  await expect.poll(() => answers().map((button) => button.disabled)).toEqual([true, true]);
+  snoozed.resolve(undefined);
   await expect.poll(() => band()?.querySelector("[data-table-warning-band]")).toBeNull();
 });

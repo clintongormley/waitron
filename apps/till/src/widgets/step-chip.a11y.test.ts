@@ -10,7 +10,7 @@ class StepChipA11yHost extends LitElement {
   declare step: TableWarning;
   declare now: number;
   override render() {
-    return html`${warningChip(this.step, this.now, () => {})}`;
+    return html`${warningChip(this.step, "T4", this.now, () => {})}`;
   }
 }
 customElements.define("step-chip-a11y-host", StepChipA11yHost);

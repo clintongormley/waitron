@@ -179,6 +179,7 @@ export const catalanFloor = {
   "floor.take_order": "Pren nota",
   "floor.check_table": "Passa per la taula",
   "floor.snooze_warning": "Ajorna 5 min",
+  "floor.checked_warning": "Revisada",
   "floor.job_held": "En espera",
   "floor.job_fire_in": "envia d’aquí a {m} min",
   "floor.job_unavailable": "Exhaurit: avisa la taula",

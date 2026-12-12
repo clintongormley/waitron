@@ -28,7 +28,8 @@ export interface FloorDetailsOptions {
   now: number;
   primary: FloorMenuPrimary | undefined;
   actions: boolean;
-  canSnoozeWarnings: boolean;
+  canAnswerWarnings: boolean;
+  answeringWarnings: ReadonlySet<string>;
   tables: readonly TableState[];
   offersJoinWith: boolean;
   api: TillApi | undefined;
@@ -51,7 +52,8 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .savedName=${options.savedName}
     .now=${options.now}
     .actions=${options.actions}
-    .canSnoozeWarnings=${options.canSnoozeWarnings}
+    .canAnswerWarnings=${options.canAnswerWarnings}
+    .answeringWarnings=${options.answeringWarnings}
     .tables=${options.tables}
     .offersJoinWith=${options.offersJoinWith}
     .api=${options.api}
@@ -136,7 +138,8 @@ export function floorTableHeader(
   now: number,
   jobs: TemplateResult | typeof nothing,
   outstanding?: string | null,
-  canSnoozeWarnings = false,
+  canAnswerWarnings = false,
+  answeringWarnings: ReadonlySet<string> = new Set(),
 ): TemplateResult {
   return html`<header class="table-menu-header">
       <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
@@ -148,7 +151,7 @@ export function floorTableHeader(
         ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
       </div>
     </header>
-    ${table.party === null ? nothing : tableWarningBand([table], now, canSnoozeWarnings)}`;
+    ${table.party === null ? nothing : tableWarningBand([table], now, canAnswerWarnings, answeringWarnings)}`;
 }
 
 export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {

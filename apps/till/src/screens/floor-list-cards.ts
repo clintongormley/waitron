@@ -15,7 +15,7 @@ import {
 import { signalOf, tableWarning, type TableWarning } from "../state/table-signals.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { chipState } from "../widgets/signal-chips.js";
-import { warningChip } from "../widgets/step-chip.js";
+import { answeringWarning, warningChip, type WarningReply } from "../widgets/step-chip.js";
 import { paidWords, partyPaid, unsentText } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import {
@@ -41,14 +41,15 @@ interface CardOptions {
   drawnAt: number;
   offline: boolean;
   pendingAction: TodayAction | undefined;
-  canSnoozeWarnings: boolean;
+  canAnswerWarnings: boolean;
+  answering: ReadonlySet<string>;
   prefersReducedMotion(): boolean;
   fireDue(table: TableState): boolean;
   actsOn(kind: Waiting): boolean;
   open(table: TableState): void;
   leaveHere(table: TableState): void;
   markWaiting(kind: Waiting, table: TableState): void;
-  snooze(table: TableState, warning: TableWarning): void;
+  answer(table: TableState, reply: WarningReply): void;
 }
 
 interface CardMark {
@@ -203,7 +204,7 @@ export function floorListCard(table: TableState, options: CardOptions): Template
   const moving = !options.prefersReducedMotion();
   const edge = top === "forgotten" && !moving ? " edge-forgotten" : "";
   const calm = top === "held" || top === "nothing-needed" ? " calm" : "";
-  if (snoozeOffered(table, options.canSnoozeWarnings)) {
+  if (answerOffered(table, options.canAnswerWarnings)) {
     return html`<div
       class="card state-${table.state}${edge}${calm} step-card"
       data-table=${table.id}
@@ -248,8 +249,8 @@ function cardBody(
     >`;
 }
 
-function snoozeOffered(table: TableState, canSnoozeWarnings: boolean): TableWarning | undefined {
-  return canSnoozeWarnings && table.party !== null ? tableWarning(table.signals) : undefined;
+function answerOffered(table: TableState, canAnswerWarnings: boolean): TableWarning | undefined {
+  return canAnswerWarnings && table.party !== null ? tableWarning(table.signals) : undefined;
 }
 
 function marks(
@@ -301,7 +302,7 @@ function marks(
       >`,
     });
   }
-  const warning = snoozeOffered(table, options.canSnoozeWarnings);
+  const warning = answerOffered(table, options.canAnswerWarnings);
   for (const chip of tableChips(table, options.drawnAt)) {
     const kind = chipState(chip, table.signals);
     if (warning !== undefined && chip.key === "table-warning") {
@@ -309,9 +310,10 @@ function marks(
         kind,
         mark: warningChip(
           warning,
+          spokenName(table),
           options.drawnAt,
-          () => options.snooze(table, warning),
-          options.offline,
+          (reply) => options.answer(table, reply),
+          options.offline || answeringWarning(options.answering, table, warning),
         ),
       });
     } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });

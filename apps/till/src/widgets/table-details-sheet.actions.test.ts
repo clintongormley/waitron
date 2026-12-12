@@ -4,6 +4,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-details-sheet.js";
 import type { TillTableDetailsSheet } from "./table-details-sheet.js";
+import { warningAnswerKey } from "./step-chip.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 
 afterEach(() => {
@@ -104,12 +105,12 @@ it.each([
   async ({ kind, title }) => {
     const dueAt = "2026-11-28T20:05:00.000Z";
     const el = await mount({
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now: Date.parse("2026-11-28T20:07:00.000Z"),
       table: table({ party, signals: [{ kind, dueAt }] }),
     });
     const heard: unknown[] = [];
-    el.addEventListener("table-warning-snooze", (event) => {
+    el.addEventListener("table-warning-answer", (event) => {
       expect(event.bubbles && event.composed).toBe(true);
       heard.push((event as CustomEvent).detail);
     });
@@ -117,9 +118,56 @@ it.each([
     expect(button?.textContent?.trim()).toBe("Snooze 5 min");
     expect(button?.getAttribute("aria-label")).toBe(`Snooze 5 min · ${title}`);
     await userEvent.click(button!);
-    expect(heard).toEqual([{ tableId: "t1", partyId: "p1", kind, dueAt }]);
+    expect(heard).toEqual([{ tableId: "t1", partyId: "p1", kind, dueAt, answer: "snooze" }]);
   },
 );
+
+it("disables both answers while an answer to the party's shown deadline is pending", async () => {
+  const dueAt = "2026-11-28T20:05:00.000Z";
+  const el = await mount({
+    canAnswerWarnings: true,
+    answeringWarnings: new Set([
+      warningAnswerKey({ partyId: "p1", dueAt: "2026-11-28T20:00:00.000Z" }),
+    ]),
+    now: Date.parse("2026-11-28T20:07:00.000Z"),
+    table: table({ party, signals: [{ kind: "quiet_table", dueAt }] }),
+  });
+  const disabled = () =>
+    [
+      ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-table-warning-band] wt-button"),
+    ].map((each) => each.disabled);
+  expect(disabled()).toEqual([false, false]);
+  el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p1", dueAt })]);
+  await el.updateComplete;
+  expect(disabled()).toEqual([true, true]);
+});
+
+it("offers Checked after Snooze 5 min only for the Check the table warning", async () => {
+  const dueAt = "2026-11-28T20:05:00.000Z";
+  const el = await mount({
+    canAnswerWarnings: true,
+    now: Date.parse("2026-11-28T20:07:00.000Z"),
+    table: table({ party, signals: [{ kind: "quiet_table", dueAt }] }),
+  });
+  const heard: unknown[] = [];
+  el.addEventListener("table-warning-answer", (event) => heard.push((event as CustomEvent).detail));
+  const band = el.shadowRoot!.querySelector("[data-table-warning-band]")!;
+  const answers = [...band.querySelectorAll<HTMLElement>("wt-button")];
+  expect(answers.map((each) => each.textContent?.trim())).toEqual(["Snooze 5 min", "Checked"]);
+  const words = band.querySelector(":scope > span")!.getBoundingClientRect();
+  expect(answers[0]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
+  const checked = band.querySelector<HTMLElement>("[data-warning-checked]")!;
+  expect(checked.getAttribute("aria-label")).toBe("Checked · Check the table");
+  await userEvent.click(checked);
+  expect(heard).toEqual([
+    { tableId: "t1", partyId: "p1", kind: "quiet_table", dueAt, answer: "checked" },
+  ]);
+
+  el.table = table({ party, signals: [{ kind: "no_order_yet", dueAt }] });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-warning-snooze]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-warning-checked]")).toBeNull();
+});
 
 describe("till-table-details-sheet's actions for today", () => {
   it("shows no actions unless asked", async () => {

@@ -200,8 +200,9 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) tables: readonly TableState[] = [];
   /** False leaves Join with… out. */
   @property({ attribute: false }) offersJoinWith = true;
-  /** The device's profile allows `take-orders`, so a warning can be snoozed. */
-  @property({ attribute: false }) canSnoozeWarnings = false;
+  /** The device's profile allows `take-orders`, so a warning can be answered. */
+  @property({ attribute: false }) canAnswerWarnings = false;
+  @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
   @property({ attribute: false }) primary?: FloorMenuPrimary;
   @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
 
@@ -420,7 +421,7 @@ export class TillTableDetailsSheet extends LitElement {
       class="floor-table-menu"
       ?data-occupied=${table.party !== null}
       bottom-sheet
-      ?focus-sheet=${this.canSnoozeWarnings && table.party !== null && tableWarning(table.signals) !== undefined}
+      ?focus-sheet=${this.canAnswerWarnings && table.party !== null && tableWarning(table.signals) !== undefined}
       panel
       sheet-label=${heading}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
@@ -428,7 +429,15 @@ export class TillTableDetailsSheet extends LitElement {
         if (!event.detail.open && this.isConnected) this.#emit("details-close");
       }}
     >
-      ${floorTableHeader(table, heading, now, details, this.#outstanding, this.canSnoozeWarnings)}
+      ${floorTableHeader(
+        table,
+        heading,
+        now,
+        details,
+        this.#outstanding,
+        this.canAnswerWarnings,
+        this.answeringWarnings,
+      )}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
       ${
         this.moveDelivery && table.movableDeliveries?.length

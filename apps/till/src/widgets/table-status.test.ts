@@ -5,6 +5,7 @@ import { setLocale } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import { CLOSED_NOTICE_GUARD_MS } from "./table-status.js";
 import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
+import { warningAnswerKey } from "./step-chip.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { WtToast } from "@waitron/ui";
 
@@ -87,8 +88,8 @@ async function settled(el: TillTableStatus): Promise<void> {
 }
 
 it.each([true, false])(
-  "puts the quiet-table warning below Forgotten with Snooze permission %s",
-  async (canSnoozeWarnings) => {
+  "puts the quiet-table warning below Forgotten with answer permission %s",
+  async (canAnswerWarnings) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
     const p = party();
@@ -100,21 +101,61 @@ it.each([true, false])(
           signals: [{ kind: "quiet_table", dueAt: "2026-10-10T11:00:00Z" }],
         }),
       ],
-      canSnoozeWarnings,
+      canAnswerWarnings,
     });
     const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
     expect(
       bands.map((strip) => [
         strip.getAttribute("data-fill"),
         strip.firstElementChild?.textContent?.trim(),
-        strip.querySelector("button")?.textContent?.trim() ?? null,
+        strip.querySelector("wt-button")?.textContent?.trim() ?? null,
       ]),
     ).toEqual([
       ["danger", "Forgotten", null],
-      ["warning", "Check the table · 10 min ago", canSnoozeWarnings ? "Snooze 5 min" : null],
+      ["warning", "Check the table · 10 min ago", canAnswerWarnings ? "Snooze 5 min" : null],
     ]);
   },
 );
+
+it("keeps the answers on their own line under the words in a wide band", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
+  const p = party();
+  const { el, host } = await mountBand({
+    party: p,
+    tables: [row(p, { signals: [{ kind: "quiet_table", dueAt: "2026-10-10T11:00:00Z" }] })],
+    canAnswerWarnings: true,
+  });
+  host.style.width = "900px";
+  await el.updateComplete;
+  const strip = band(el)!;
+  const text = strip.firstElementChild!.getBoundingClientRect();
+  const answers = [...strip.querySelectorAll("wt-button")];
+  expect(answers).toHaveLength(2);
+  for (const answer of answers)
+    expect(answer.getBoundingClientRect().top).toBeGreaterThanOrEqual(text.bottom - 1);
+});
+
+it("disables both answers while an answer to the party's shown deadline is pending", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
+  const p = party();
+  const dueAt = "2026-10-10T11:00:00Z";
+  const { el } = await mountBand({
+    party: p,
+    tables: [row(p, { signals: [{ kind: "quiet_table", dueAt }] })],
+    canAnswerWarnings: true,
+    answeringWarnings: new Set([
+      warningAnswerKey({ partyId: "p1", dueAt: "2026-10-10T10:55:00Z" }),
+    ]),
+  });
+  const disabled = () =>
+    [...band(el)!.querySelectorAll<HTMLButtonElement>("wt-button")].map((each) => each.disabled);
+  expect(disabled()).toEqual([false, false]);
+  el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p1", dueAt })]);
+  await el.updateComplete;
+  expect(disabled()).toEqual([true, true]);
+});
 
 it("updates the warning’s elapsed minutes while the order stays open", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });

@@ -539,7 +539,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     );
     const list = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
-      { zones, tables: signalled, canOpenStation: true, canSnoozeWarnings: true },
+      { zones, tables: signalled, canOpenStation: true, canAnswerWarnings: true },
       theme,
     );
     expect(list.el.shadowRoot!.querySelectorAll("[data-chip]").length).toBeGreaterThan(5);

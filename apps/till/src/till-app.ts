@@ -4,7 +4,7 @@ import {
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
 import { listedMachineName } from "./widgets/outside-card.js";
-import type { TableWarningSnooze } from "./widgets/step-chip.js";
+import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
@@ -39,7 +39,6 @@ import {
   isPartyOutOfDate,
   lineWriteError,
   refusedBillIn,
-  tableWarningError,
   tableWriteError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
@@ -84,6 +83,7 @@ import {
 } from "./state/first-read.js";
 import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { FloorRead } from "./state/floor-read.js";
+import { TableWarningAnswers } from "./state/table-warning-answers.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
@@ -7118,6 +7118,13 @@ export class TillApp extends LitElement {
     setOrderParty: (party) => (this.orderParty = party),
   });
 
+  readonly #warningAnswers = new TableWarningAnswers({
+    api: () => this.api,
+    setError: (error) => (this.errorKey = error),
+    refresh: () => this.#floorRead.refresh(),
+    redraw: () => this.requestUpdate(),
+  });
+
   #reloadTables(splitRead = false): Promise<void> {
     const refusal = this.#tableSplit.splitRefusalReading;
     return this.#floorRead.reload(
@@ -9515,17 +9522,6 @@ export class TillApp extends LitElement {
       await this.api.markTableCleared(tableId);
     } catch (error) {
       this.errorKey = tableWriteError(error);
-    }
-    await this.#floorRead.refresh();
-  }
-
-  async #onTableWarningSnooze(event: Event): Promise<void> {
-    const { tableId, partyId, dueAt, kind } = (event as CustomEvent<TableWarningSnooze>).detail;
-    this.errorKey = undefined;
-    try {
-      await this.api.snoozeTableWarning(tableId, kind, partyId, dueAt);
-    } catch (error) {
-      this.errorKey = tableWarningError(error);
     }
     await this.#floorRead.refresh();
   }
@@ -12152,7 +12148,8 @@ export class TillApp extends LitElement {
         .personId=${signingIn ? "" : this.operatorPersonId}
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
-        .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
+        .canAnswerWarnings=${!signingIn && this.capabilities.includes("take-orders")}
+        .answeringWarnings=${this.#warningAnswers.pending}
         .pendingDraftSave=${this.#tableDraftFlow.pendingFloorDraft}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
@@ -12176,7 +12173,8 @@ export class TillApp extends LitElement {
       .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
       .sendPending=${this.#tableAllergy.sendPending(draft)}
       .allergyAsking=${this.#tableAllergy.open}
-      .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
+      .canAnswerWarnings=${this.capabilities.includes("take-orders")}
+      .answeringWarnings=${this.#warningAnswers.pending}
       .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#menuOffers.tableProductSelectable}
@@ -12418,7 +12416,8 @@ export class TillApp extends LitElement {
           .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
           .sendPending=${this.#tableAllergy.sendPending(draft)}
           .allergyAsking=${this.#tableAllergy.open}
-          .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
+          .canAnswerWarnings=${this.capabilities.includes("take-orders")}
+          .answeringWarnings=${this.#warningAnswers.pending}
           .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#menuOffers.tableProductSelectable}
@@ -13066,7 +13065,7 @@ export class TillApp extends LitElement {
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}
         @reprint-kitchen-tickets=${(event: Event) => void this.#onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}
-        @table-warning-snooze=${(event: Event) => void this.#onTableWarningSnooze(event)}
+        @table-warning-answer=${(event: CustomEvent<TableWarningAnswer>) => void this.#warningAnswers.answer(event.detail)}
         @pay-tab=${(event: Event) => void this.#onPayTab(event)}
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}

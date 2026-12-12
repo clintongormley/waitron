@@ -232,7 +232,9 @@ the action rows' text, chevrons and divider do not line up with **Open the order
 
 - The swatch's top lines up with the name's; the details line under the name as today.
 - A warning gets its own full-width band in the warning's light fill: its icon and words ("Check the
-  table · 34 min") with **Snooze 5 min** as a button at its end.
+  table · 34 min") with **Snooze 5 min** as a button at its end. _2026-12-12: A1974 puts the answers on
+  a second line under the words and adds **Checked** for Check the table
+  ([plan, PR 1](../plans/2026-12-11-a1974-one-alert-per-table.md#pr-1--checked))._
 - **Open the order** as today, full width.
 - The actions (`sheetActions`, `apps/till/src/state/floor-today.ts:363`) in one white group whose
   edges match the button, rows as the menu sheets' (decision 4 of the menu spec), today's labels.

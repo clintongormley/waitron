@@ -730,7 +730,7 @@ describe("till-table-details-sheet", () => {
     });
 
     it("draws a single warning with its elapsed time and action beside the other chips", async () => {
-      const el = await mount({ table: warned, canSnoozeWarnings: true, now });
+      const el = await mount({ table: warned, canAnswerWarnings: true, now });
       const bands = el.shadowRoot!.querySelectorAll("[data-table-warning-band]");
       expect(bands).toHaveLength(1);
       const [band] = bands;
@@ -741,11 +741,11 @@ describe("till-table-details-sheet", () => {
     });
 
     it("opens with focus on the sheet so Enter does not snooze the warning", async () => {
-      const el = await mount({ table: warned, canSnoozeWarnings: true, now });
+      const el = await mount({ table: warned, canAnswerWarnings: true, now });
       const menu = find(el, "wt-row-actions")!;
       const surface = actionSheetPart(menu.shadowRoot!, "sheet");
       const snooze = vi.fn();
-      el.addEventListener("table-warning-snooze", snooze);
+      el.addEventListener("table-warning-answer", snooze);
       await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
       await userEvent.keyboard("{Enter}");
       expect(snooze).not.toHaveBeenCalled();
@@ -762,14 +762,14 @@ describe("till-table-details-sheet", () => {
             { kind: "long_wait", band: "forgotten" },
           ],
         },
-        canSnoozeWarnings: true,
+        canAnswerWarnings: true,
         now,
       });
       const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
       expect(
         bands.map((strip) => [
           strip.firstElementChild?.textContent?.trim(),
-          strip.querySelector("button")?.textContent?.trim() ?? null,
+          strip.querySelector("wt-button")?.textContent?.trim() ?? null,
         ]),
       ).toEqual([
         ["Forgotten", null],
@@ -791,7 +791,7 @@ describe("till-table-details-sheet", () => {
           ...table,
           signals: [overdue, { kind: "quiet_table", dueAt: "2026-10-22T20:00:00.000Z" }],
         },
-        canSnoozeWarnings: true,
+        canAnswerWarnings: true,
         now,
       });
       const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
@@ -807,8 +807,8 @@ describe("till-table-details-sheet", () => {
       expect(text(el, '[data-chip="long-wait"]')).toBe("Overdue");
     });
 
-    it("shows the warning to a device that cannot snooze it", async () => {
-      const el = await mount({ table: warned, canSnoozeWarnings: false, now });
+    it("shows the warning to a device that cannot answer it", async () => {
+      const el = await mount({ table: warned, canAnswerWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();
       const band = find(el, "[data-table-warning-band]")!;
       expect(band.textContent!.trim()).toBe("Take the order · 5 min ago");

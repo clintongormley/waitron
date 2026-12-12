@@ -543,17 +543,20 @@ the owner's redesign.
   only, not queued to a lane.
   [Detail](till.md#a1013-online-booking-for-customers-owner-2026-10-22)
 
-## Counter delivery to a table (dropped from the till redesign, kept for later)
+## A Counter order sent to a table becomes that table's bill
 
-**Owner, 2026-11-26** (TILL-REDESIGN pass 2): "drop it for now, keep this solution in the backlog in
-case we need it in the future". Today a counter order reaches a table only through a department
-transfer that the other department accepts, choosing the table; the redesign's screens do not carry
-it ([spec §9.8](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md)). The solution kept:
-one line on a counter order, "Deliver to a table · Choose", picks the table from the map with no
-accept step, and delivering always means the guests are at that table, so a free table is seated
-with the counter order as its party's first, paid bill, and a seated table's party gets it as one
-more paid bill; when ready, the floor shows "Deliver to T3 · No. 44" under its station. Pictures
-`ae` and `al` in `~/waitron-campaign-shared/mockups/2026-11-26-till-handheld-redesign/`.
+**Owner, 2026-12-10 15:57.** Choosing a table in a department transfer's destination table picker
+attaches the bill to that table: a free table gets a new party, and a seated table's party gains the
+bill. The bill keeps its payments; a paid bill shows as paid with food still to serve, its receipt
+kept and nothing left to pay. These orders then follow the floor's ordinary kitchen states, and the
+Key's "Or dishes to deliver" note on Not sent (`floor.key_unsent_detail`) goes in the same change.
+Today accepting a transfer sets the bill's delivery table
+(`packages/venue-service/src/department-transfers.ts`) and refuses a bill that already has a party
+(`department_transfer.structure_unsupported`); deliveries feed the map's delivery state, the floor's
+Move delivery, Find a bill and the handover return (`rg -n "deliveryTableId|delivery_table_id"`).
+It changes how bills move, so it takes the full review. What happens to deliveries already open when
+it ships is still to decide. Built after A1974 PR 3 (one row per table). Scope:
+[the A1974 plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md#a-counter-order-sent-to-a-table-owner-10-dec-1557-if-it-comes-to-a1974).
 
 The transfer’s destination table picker stays (owner, 2026-12-01; see Decisions and deliberate
 limits).
@@ -595,37 +598,30 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 ## A1974. One alert per table, in its own zone, naming its bill
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". Mock-ups go to the owner before anything is built. Check the
-table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
+same table" and "less is more". The map, Key and All zones pictures for PR 2 go to the owner before
+PR 2 is built. Check the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
 6 December: with one zone chosen, the floor lists that zone's jobs only).
 
-- **One alert per table, everywhere.** One forgotten order on the table screen is announced three
-  times: a red "Forgotten" band, a beige "Check the table · 8 min ago" band with Snooze, and a
-  "Forgotten order" pop-up over the bill (`apps/till/src/widgets/table-status.ts`, its
-  `warningStrip` and `flashMessage`). In the floor list one table takes up to four rows (Chase,
+- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Chase,
   Check the table, Not sent, Held). Show each table once with its most urgent job, and the rest as
   small marks on that row. The same goes for the map view's notices.
 - **A list row says only the table and its job**, with no guests, total, bill number or person's
   name.
-- **One word and one colour for each lateness state** on the map, the list and the table screen.
+- **One word and one colour for each lateness state** on the map, the list, the Key and the All zones headers.
   Today the map says "Late 10′", the list "Running late", the table screen "Forgotten", and a
   forgotten table on the map is solid red with its time gone.
-- **The table screen's alert appears at late and changes tone at forgotten.** Today nothing shows
-  from 10 to 14 minutes late, then three alerts appear at once.
-- **An alert about another bill at the table names that bill** ("Forgotten · Bill 2") and opens it
-  when tapped. The owner marked every dish on Bill 1 served and "Forgotten" stayed, because it came
-  from another bill.
 - **The map view's notice shows another zone's job.** On the phone the notice under the Terrace plan
   read "Dining room · Chase the Downstairs bar prep 21 h 2 min ago", and the Dining room's map did not
   show it. Its list showed it correctly.
 - **On the map, a diamond table's text spills outside its shape** at 390 and 360 px ("Dining 5 /
   Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
   ("Bar 9′").
-- **"Check the table" gets a "Checked" answer beside Snooze** (owner, 9 December: "if you check and
-  they don't want anything, there is nothing to say 'ok, reset the countdown'"). Today its only
-  answer is "Snooze 5 min" (`floor.snooze_warning`), so after a check it returns five minutes later.
-  Checked clears the warning and restarts the department's full quiet-table countdown
-  (`quietWarnMinutes`, 10 to 60 minutes), as if the table had just ordered.
+- **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
+  cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
+  that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the
+  list's folded "nothing needed" and "free" groups draw them, and no table there has a warning.
+  Many floor screen tests mount the screen without the till's frame and read these cards: move what
+  staff can still reach to the jobs list or the whole till first.
 
 ## A1975. Calmer phone till screens
 
@@ -722,6 +718,10 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
+- **Alerts on the order screen (PR 5):** lateness on the course heading, another bill's line
+  ("Forgotten · Bill 2", opening that bill) and Check the table's line with Snooze 5 min and Checked;
+  it needs the box to send each course's lateness first, as its own fully reviewed PR (watcher,
+  2026-12-11 19:12).
 
 ## A1988. The Counter on the new order column
 

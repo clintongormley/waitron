@@ -1,7 +1,7 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { held, seated, table, zone } from "../../test/party-app-fixture.js";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
 import type { TableSignal } from "@waitron/shared";
 import { countText, currentLocale, setLocale, t } from "../i18n/t.js";
@@ -184,7 +184,7 @@ it.each([
       wideFloor: width === 1024,
       useFloorFooter: true,
       canChangeToday: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     host.id = "app";
@@ -711,7 +711,7 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
       tables: [seated({ signals: [noOrderWarning()] }, { guestCount: 2, outstanding: "32.00" })],
       zones: [zone],
       useFloorFooter: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     host.id = "app";
@@ -747,7 +747,7 @@ it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async
       zones: [zone],
       handheld: true,
       useFloorFooter: true,
-      canSnoozeWarnings: true,
+      canAnswerWarnings: true,
       now,
     });
     host.id = "app";
@@ -862,4 +862,137 @@ it("sends Mark moved from the row of a table that needs moving and holds its but
   await expect.element(button()).toBeDisabled();
   send.answer.settle({ zoneId: "z1", revision: 7 });
   await expect.element(button()).not.toBeDisabled();
+});
+
+describe.each([
+  [390, 844],
+  [1024, 768],
+] as const)("a table warning's answers at %ix%i", (width, height) => {
+  async function mountWarnings() {
+    await pageAt(width, height);
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tables: [
+        seated({ id: "t4", label: "4", signals: [quietWarning()] }),
+        seated({ id: "t5", label: "5", signals: [noOrderWarning()] }, { id: "p5" }),
+      ],
+      tablesAnswered: true,
+      handheld: width === 390,
+      allZones: true,
+      wideFloor: width === 1024,
+      useFloorFooter: true,
+      canAnswerWarnings: true,
+      now,
+    });
+    return el;
+  }
+  const rowOf = (el: TillFloorScreen, id: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-job-table="${id}"]`)!;
+
+  it("draws Snooze 5 min then Checked below a quiet table's words, level with them", async () => {
+    try {
+      const el = await mountWarnings();
+      const row = rowOf(el, "t4");
+      await expect.element(page.getByRole("button", { name: /Checked · 4/ })).toBeVisible();
+      const buttons = [...row.querySelectorAll("wt-button")];
+      expect(buttons.map((button) => button.textContent!.trim())).toEqual([
+        t("floor.snooze_warning"),
+        t("floor.checked_warning"),
+      ]);
+      const detail = row.querySelector(".floor-job-detail")!.getBoundingClientRect();
+      const title = row.querySelector(".floor-job-title")!;
+      const words = document.createRange();
+      words.selectNodeContents(title);
+      const wordsLeft = [...words.getClientRects()].find(({ width }) => width > 0)!.left;
+      for (const button of buttons) {
+        const bounds = button.getBoundingClientRect();
+        expect.soft(bounds.top).toBeGreaterThanOrEqual(detail.bottom);
+        expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
+      }
+      expect.soft(buttons[0]!.getBoundingClientRect().left).toBeCloseTo(wordsLeft, 0);
+      expect
+        .soft(row.querySelector(".floor-job-open")!.getBoundingClientRect().right)
+        .toBeCloseTo(row.querySelector(".floor-job-answers")!.getBoundingClientRect().right, 0);
+      expect
+        .soft(buttons[1]!.getBoundingClientRect().left)
+        .toBeGreaterThan(buttons[0]!.getBoundingClientRect().right);
+      el.offlineAt = Date.now();
+      await el.updateComplete;
+      await expect.element(page.getByRole("button", { name: /Snooze 5 min · 4/ })).toBeDisabled();
+      await expect.element(page.getByRole("button", { name: /Checked · 4/ })).toBeDisabled();
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  });
+
+  it("sends each answer with the quiet table's warning", async () => {
+    try {
+      const el = await mountWarnings();
+      const sent: unknown[] = [];
+      el.addEventListener("table-warning-answer", (event) =>
+        sent.push((event as CustomEvent).detail),
+      );
+      await page.getByRole("button", { name: /Snooze 5 min · 4/ }).click();
+      await page.getByRole("button", { name: /Checked · 4/ }).click();
+      expect(sent).toEqual([
+        {
+          tableId: "t4",
+          partyId: expect.any(String),
+          kind: "quiet_table",
+          dueAt: quietWarning().dueAt,
+          answer: "snooze",
+        },
+        {
+          tableId: "t4",
+          partyId: expect.any(String),
+          kind: "quiet_table",
+          dueAt: quietWarning().dueAt,
+          answer: "checked",
+        },
+      ]);
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  });
+
+  it("keeps Take the order's Snooze 5 min alone at the row's end", async () => {
+    try {
+      const el = await mountWarnings();
+      const row = rowOf(el, "t5");
+      await expect.element(page.getByRole("button", { name: /Snooze 5 min · 5/ })).toBeVisible();
+      const buttons = [...row.querySelectorAll("wt-button")];
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0]!.parentElement).toBe(row);
+      const open = row.querySelector(".floor-job-open")!.getBoundingClientRect();
+      const bounds = buttons[0]!.getBoundingClientRect();
+      expect.soft(bounds.left).toBeGreaterThanOrEqual(open.right);
+      expect.soft(bounds.top).toBeLessThan(open.bottom);
+      expect.soft(row.getBoundingClientRect().right - bounds.right).toBeLessThan(20);
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  });
+
+  it.each(["en-GB", "es-ES"])(
+    "draws Snooze 5 min at one width on Take the order's row and Check the table's (%s)",
+    async (locale) => {
+      const priorLocale = currentLocale();
+      try {
+        setLocale(locale);
+        const el = await mountWarnings();
+        const snooze = (id: string) => rowOf(el, id).querySelector("wt-button")!;
+        await expect.element(page.getByRole("button", { name: /· 5$/ })).toBeVisible();
+        const alone = snooze("t5").getBoundingClientRect().width;
+        expect(alone).toBeGreaterThan(44);
+        expect(snooze("t4").getBoundingClientRect().width).toBeCloseTo(alone, 1);
+      } finally {
+        cleanupWidgets();
+        setLocale(priorLocale);
+        await resetPage();
+      }
+    },
+  );
 });

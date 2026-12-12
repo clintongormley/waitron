@@ -42,7 +42,7 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { requestBill } from "./bill-request.js";
 import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { readBillSignals } from "./table-signals.js";
-import { snoozeTableWarning } from "./table-warnings.js";
+import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import type { Logger } from "./logger.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import { republishMenus } from "./testing/publish-menu.js";
@@ -77,7 +77,12 @@ import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { listHeldOrders } from "./working-order-held-read.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
-import { markGroupServed, markServed, unmarkServed } from "./working-order-serving.js";
+import {
+  markGroupServed,
+  markServed,
+  restartQuietCountdown,
+  unmarkServed,
+} from "./working-order-serving.js";
 import "./errors.js";
 
 // The floor's attention signals (service spec §1; plan Task 10): several on one table at once, each
@@ -1635,6 +1640,149 @@ it.each([
 });
 
 describe("Check the table", () => {
+  const quietAt = async (v: PartyVenue, table: string) =>
+    (await floorRow(v, table)).signals.find(({ kind }) => kind === "quiet_table");
+
+  async function orderedQuietly(v: PartyVenue, table: string) {
+    await inTx(v, (tx) => tx.update(departments).set({ quietWarnMinutes: 10 }));
+    const { partyId, tabId } = await seat(v, table);
+    await orderForParty(v, partyId, ["Burger"], tabId);
+    return partyId;
+  }
+
+  it("Checked restarts the full quiet countdown instead of a five-minute snooze", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const partyId = await orderedQuietly(v, table);
+      const warning = { kind: "quiet_table", dueAt: "2026-11-28T20:10:00.000Z" };
+      vi.setSystemTime(new Date("2026-11-28T20:25:00.000Z"));
+      expect(await quietAt(v, table)).toEqual(warning);
+      await inTx(v, (tx) => checkQuietTable(tx, table, partyId, warning.dueAt, Date.now()));
+      vi.setSystemTime(new Date("2026-11-28T20:30:00.000Z"));
+      expect(await quietAt(v, table)).toBeUndefined();
+      vi.setSystemTime(new Date("2026-11-28T20:34:59.999Z"));
+      expect(await quietAt(v, table)).toBeUndefined();
+      vi.setSystemTime(new Date("2026-11-28T20:35:00.000Z"));
+      expect(await quietAt(v, table)).toEqual({
+        kind: "quiet_table",
+        dueAt: "2026-11-28T20:35:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Checked with a deadline that is no longer due changes nothing", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const partyId = await orderedQuietly(v, table);
+      vi.setSystemTime(new Date("2026-11-28T20:25:00.000Z"));
+      await inTx(v, (tx) =>
+        checkQuietTable(tx, table, partyId, "2026-11-28T20:09:00.000Z", Date.now()),
+      );
+      expect(await quietAt(v, table)).toEqual({
+        kind: "quiet_table",
+        dueAt: "2026-11-28T20:10:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Checked on one joined table clears both and both return together", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const inside = await v.table("Mesa 1");
+    const outside = await inTx(v, async (tx) => {
+      const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+      const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+      await tx
+        .update(departments)
+        .set({ noOrderWarnMinutes: 2, quietWarnMinutes: 10 })
+        .where(eq(departments.id, department.id));
+      return (await createTable(tx, { label: "Outside 1", zoneId: zone.id })).id;
+    });
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const into = await seat(v, inside);
+      const from = await seat(v, outside);
+      await orderForParty(v, into.partyId, ["Burger"], into.tabId);
+      await inTx(v, (tx) =>
+        combineParties(tx, v.cfg, {
+          from: from.partyId,
+          into: into.partyId,
+          tables: "join",
+          operatorId: OPERATOR,
+        }),
+      );
+      const warning = { kind: "quiet_table", dueAt: "2026-11-28T20:10:00.000Z" };
+      vi.setSystemTime(new Date("2026-11-28T20:25:00.000Z"));
+      expect(await quietAt(v, inside)).toEqual(warning);
+      expect(await quietAt(v, outside)).toEqual(warning);
+      await inTx(v, (tx) => checkQuietTable(tx, outside, into.partyId, warning.dueAt, Date.now()));
+      vi.setSystemTime(new Date("2026-11-28T20:34:59.999Z"));
+      expect(await quietAt(v, inside)).toBeUndefined();
+      expect(await quietAt(v, outside)).toBeUndefined();
+      vi.setSystemTime(new Date("2026-11-28T20:35:00.000Z"));
+      const returned = { kind: "quiet_table", dueAt: "2026-11-28T20:35:00.000Z" };
+      expect(await quietAt(v, inside)).toEqual(returned);
+      expect(await quietAt(v, outside)).toEqual(returned);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Checked after a Snooze restarts the countdown from the moment of Checked", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const partyId = await orderedQuietly(v, table);
+      vi.setSystemTime(new Date("2026-11-28T20:12:00.000Z"));
+      await inTx(v, (tx) =>
+        snoozeTableWarning(
+          tx,
+          table,
+          partyId,
+          "quiet_table",
+          "2026-11-28T20:10:00.000Z",
+          Date.now(),
+        ),
+      );
+      vi.setSystemTime(new Date("2026-11-28T20:18:00.000Z"));
+      const snoozed = { kind: "quiet_table", dueAt: "2026-11-28T20:17:00.000Z" };
+      expect(await quietAt(v, table)).toEqual(snoozed);
+      await inTx(v, (tx) => checkQuietTable(tx, table, partyId, snoozed.dueAt, Date.now()));
+      vi.setSystemTime(new Date("2026-11-28T20:27:59.999Z"));
+      expect(await quietAt(v, table)).toBeUndefined();
+      vi.setSystemTime(new Date("2026-11-28T20:28:00.000Z"));
+      expect(await quietAt(v, table)).toEqual({
+        kind: "quiet_table",
+        dueAt: "2026-11-28T20:28:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Checked never moves the quiet activity time backwards", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    const { partyId } = await seat(v, table);
+    const later = "2026-11-28T20:30:00.000Z";
+    await inTx(v, (tx) =>
+      tx.update(parties).set({ quietActivityAt: later }).where(eq(parties.id, partyId)),
+    );
+    await inTx(v, (tx) => restartQuietCountdown(tx, partyId, "2026-11-28T20:25:00.000Z"));
+    const [row] = await inTx(v, (tx) =>
+      tx.select({ at: parties.quietActivityAt }).from(parties).where(eq(parties.id, partyId)),
+    );
+    expect(row!.at).toBe(later);
+  });
+
   it("starts at the quiet deadline when No order yet is off, and stops when Quiet is off", async () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Mesa 1");

@@ -209,7 +209,7 @@ it("aligns the phone allergy summary with the warning strip below the title", as
     lines: [],
     orderId: footerBill.workingOrderId,
     tables: [{ ...seated, readyToServe: 0, signals: [noOrderWarning()] }],
-    canSnoozeWarnings: true,
+    canAnswerWarnings: true,
     allergyView: allergic,
   });
   await showView(el, "order");
@@ -221,7 +221,7 @@ it("aligns the phone allergy summary with the warning strip below the title", as
   const allergy = box(root(el).querySelector("[data-allergy-heading] .allergy-summary")!);
   const draft = box(root(el).querySelector("#draft-title")!);
   const start = box(strip.querySelector("span")!).left;
-  const end = box(strip.querySelector("button")!).right;
+  const end = box(strip).right - parseFloat(getComputedStyle(strip).paddingInlineEnd);
   expect(start).toBeGreaterThan(box(strip).left);
   expect(end).toBeLessThan(box(strip).right);
   expect(allergy.left).toBe(start);
