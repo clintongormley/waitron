@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import { formatTimeRange } from "@waitron/shared";
 import type { AttendanceDayView } from "../attendance-contract.js";
-import type { FixRow } from "./fix-my-hours-rows.js";
+import { openedRows, type FixRow } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
 import { shortAttendanceLabel, storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -13,7 +13,7 @@ interface WallTime {
 
 export interface RotaButton {
   range: string;
-  /** The indices of the clock-in and clock-out rows the button fills. */
+  /** The indices, among the opened rows, of the clock-in and clock-out rows the button fills. */
   in: number;
   out: number;
   starts: WallTime;
@@ -76,7 +76,8 @@ export function rotaButtons(
 export function rotaPressed(rows: FixRow[], button: RotaButton): boolean {
   const same = (row: FixRow | undefined, rota: WallTime) =>
     row?.date === rota.date && row.time === rota.time;
-  return same(rows[button.in], button.starts) && same(rows[button.out], button.ends);
+  const opened = openedRows(rows);
+  return same(opened[button.in], button.starts) && same(opened[button.out], button.ends);
 }
 
 export function rotaPills(

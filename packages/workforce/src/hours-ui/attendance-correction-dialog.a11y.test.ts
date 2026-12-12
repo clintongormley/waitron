@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { fixDay } from "../../test/fix-my-hours-fixtures.js";
@@ -84,4 +85,31 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
       }
     },
   );
+
+  it("an added break, empty and refused", async () => {
+    const el = (await mountThemed(
+      "<workforce-attendance-correction-dialog></workforce-attendance-correction-dialog>",
+      theme,
+    )) as AttendanceCorrectionDialog;
+    const workerDay = fixDay([
+      ["in", "2026-11-26T17:10"],
+      ["out", "2026-11-26T21:20"],
+    ]);
+    Object.assign(el, { open: true, timeZone: "Europe/Madrid", workerDay });
+    await el.updateComplete;
+    await userEvent.click(page.getByRole("button", { name: "Add a break" }));
+    await expectNoA11yViolations(host);
+    await userEvent.fill(page.getByLabelText("Break start"), "20:15");
+    await userEvent.fill(page.getByLabelText("Why"), "Forgot my break.");
+    await userEvent.click(page.getByRole("button", { name: "Send for approval" }));
+    await expect
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+            '[name="attendanceTime2"]',
+          )!.error,
+      )
+      .toBe("Enter a valid time.");
+    await expectNoA11yViolations(host);
+  });
 });
