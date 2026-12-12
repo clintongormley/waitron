@@ -5,7 +5,7 @@ import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { mapTables } from "../state/floor-map.js";
 import type { ZoneJob } from "../widgets/floor-bar.js";
-import { floorOtherZoneStyles, floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
+import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { floorZoneDot } from "../widgets/floor-zone-dot.js";
 import { floorCounterCards, floorCounterCardStyles } from "./floor-counter-cards.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
@@ -76,7 +76,6 @@ export function floorOverview(
       </div>
     </div>`,
     jobs,
-    nothing,
     null,
   );
 }
@@ -84,17 +83,15 @@ export function floorOverview(
 export function floorColumns(
   map: TemplateResult,
   jobs: TemplateResult | typeof nothing,
-  otherZone: TemplateResult | typeof nothing,
   zone: string | null | undefined,
 ): TemplateResult {
   return html`<div data-floor-columns ?data-floor-overview=${zone === null}>
-    ${map} ${keyed(zone, html`<div class="floor-work">${otherZone}${jobs}</div>`)}
+    ${map} ${keyed(zone, html`<div class="floor-work">${jobs}</div>`)}
   </div>`;
 }
 
 export const floorOverviewStyles = css`
   ${floorZoneMarkStyles}
-  ${floorOtherZoneStyles}
   ${floorCounterCardStyles}
 
   [data-floor-columns] {

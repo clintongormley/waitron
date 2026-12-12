@@ -13,13 +13,9 @@ export function counterZoneAlertDot(alert: CounterPreparationAlert | undefined) 
     : floorZoneDot(alert, false, counterPreparationAlertText(alert));
 }
 
-export function floorZoneDot(kind: MapKind, warning: boolean | undefined, words?: string) {
-  return html`<span
-    data-floor-alert-dot
-    data-mark=${kind}
-    ?data-mark-warning=${warning}
-    aria-hidden=${words === undefined ? "true" : nothing}
-    >${words === undefined ? nothing : html`<span class="floor-alert-text">${words}</span>`}</span
+export function floorZoneDot(kind: MapKind, warning: boolean | undefined, words: string) {
+  return html`<span data-floor-alert-dot data-mark=${kind} ?data-mark-warning=${warning}
+    ><span class="floor-alert-text">${words}</span></span
   >`;
 }
 

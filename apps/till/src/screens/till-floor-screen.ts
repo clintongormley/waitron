@@ -2,7 +2,6 @@ import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
-  floorOtherZone,
   pendingFloorControls,
   floorZoneControls,
   type FloorChooserActions,
@@ -590,19 +589,6 @@ export class TillFloorScreen extends LitElement {
     );
   }
 
-  otherZoneLine(openCounter = this.openCounterFromCue ?? this.#openCounterFloor) {
-    if (!this.#zone || this.collectionStation || this.#showAllZones) return nothing;
-    const { tabs, marks, activeKey } = this.#zone;
-    return floorOtherZone(
-      tabs,
-      marks,
-      activeKey,
-      (key) => this.#selectZone(key),
-      this.counterReady,
-      openCounter,
-    );
-  }
-
   coversDraft(tableId: string): boolean {
     const table = this.#zone?.listed.find(({ id }) => id === tableId);
     return (
@@ -881,7 +867,7 @@ export class TillFloorScreen extends LitElement {
       onDragEnd: (event) => this.#layoutEdits.onDragEnd(event),
       onBinDrop: (event) => this.#layoutEdits.onTodayAction(event),
     });
-    return jobs === undefined ? map : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
+    return jobs === undefined ? map : floorColumns(map, jobs, activeKey);
   }
 
   #prefersReducedMotion(): boolean {
