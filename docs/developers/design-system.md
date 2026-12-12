@@ -966,8 +966,9 @@ wide panel joined to a bar (`dock-to-bar`), slides its own height. Any other wid
 form `modal` only fades in. A step that takes the place of its open menu does not move, nor does the
 menu when it takes its place back; a veil still fading in goes on with its fade. The same holds for a
 `wt-row-actions` that is a row of another one's sheet, as the table menu is in the till's bill menu:
-the other sheet stays open under it, not drawn, and its veil is the only one. With
-`prefers-reduced-motion: reduce` nothing moves or fades.
+the other sheet stays open under it, not drawn, and its veil is the only one. So does a step opened
+from that inner menu; put the step in the other sheet's rows with `data-keep-open`, or a tap in it
+closes that sheet. With `prefers-reduced-motion: reduce` nothing moves or fades.
 Closing has no motion: the sheet and the veil go at once.
 
 A `wt-step-sheet`'s `floor` and

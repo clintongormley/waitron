@@ -3404,6 +3404,156 @@ describe("how a menu sheet comes in", () => {
       await frames(2);
       expect(getComputedStyle(surface).opacity).toBe("1");
     });
+
+    describe("and a step opened from that menu", () => {
+      /** The inner menu open, and a step of its, closed, put on the page or in the outer menu's
+       * rows. A tap in one on the page closes the outer menu, as any tap outside that does. */
+      async function stepFromInner(width: number, into: "page" | "outer menu" = "page") {
+        const menus = await menuInMenu(width);
+        const { outer, el, popup, open, surface } = menus;
+        settle(outer.popup);
+        const step = document.createElement("wt-step-sheet");
+        step.setAttribute("style", "--wt-duration-move: 9s");
+        step.setAttribute("data-keep-open", "");
+        step.backLabel = "Table";
+        step.anchor = el;
+        step.innerHTML = "<button>Table 5</button>";
+        (into === "page" ? host : outer.el).append(step);
+        await step.updateComplete;
+        await open();
+        const layer = step.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+        const sheet = step.shadowRoot!.querySelector<HTMLElement>(".sheet")!;
+        const shown = (each: HTMLElement) => each.matches(":popover-open");
+        const frosts = () =>
+          Object.entries({ outer: outer.popup, inner: popup, step: layer })
+            .filter(([, each]) => shown(each) && drawsVeil(each))
+            .map(([name, each]) => `${name} ${getComputedStyle(each, "::before").opacity}`);
+        const surfaceDrawn = () => shown(outer.popup) && getComputedStyle(surface).opacity !== "0";
+        /** Every different state drawn from now on: the frosts, and whether the outer menu shows. */
+        const watch = () => {
+          const seen = new Set<string>();
+          let running = true;
+          const look = () => {
+            if (!running) return;
+            seen.add([...frosts(), surfaceDrawn() ? "outer drawn" : "outer undrawn"].join(", "));
+            requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+          return () => {
+            running = false;
+            return [...seen];
+          };
+        };
+        const setOpen = async (to: boolean) => {
+          step.open = to;
+          await step.updateComplete;
+          await frames(3);
+        };
+        return { ...menus, step, layer, sheet, shown, frosts, surfaceDrawn, watch, setOpen };
+      }
+      const UNDER_ONE_FROST = ["outer 1, outer undrawn"];
+
+      it.each([390, 1280])(
+        "at %i wide, it takes the menu's place under the one veil, Back gives it back, and Back again the other",
+        async (width) => {
+          const { outer, el, popup, step, layer, sheet, surface, shown, watch } =
+            await stepFromInner(width, "outer menu");
+          const before = actionSheetPart(popup).getBoundingClientRect();
+          step.addEventListener("wt-step-sheet-back", () => {
+            el.show();
+            step.open = false;
+          });
+          for (const opened of ["first", "again"]) {
+            const opening = watch();
+            step.open = true;
+            await frames(5);
+            expect(opening(), opened).toEqual(UNDER_ONE_FROST);
+            expect([shown(popup), shown(layer)], opened).toEqual([false, true]);
+            expect(transitionsOf(sheet), opened).toEqual([]);
+            expect(sheet.getBoundingClientRect().left, opened).toBe(before.left);
+
+            const back = watch();
+            await userEvent.click(step.querySelector("button")!);
+            await userEvent.click(step.shadowRoot!.querySelector(".back")!);
+            await frames(5);
+            expect(back(), opened).toEqual(UNDER_ONE_FROST);
+            expect([shown(popup), shown(layer)], opened).toEqual([true, false]);
+            expect(transitionsOf(actionSheetPart(popup)), opened).toEqual([]);
+            expect(actionSheetPart(popup).getBoundingClientRect(), opened).toEqual(before);
+          }
+
+          const toOuter = watch();
+          el.hide({ restoreFocus: true });
+          await frames(3);
+          expect(toOuter()).toEqual(["outer 1, outer drawn"]);
+          expect(transitionsOf(surface)).toEqual([]);
+          await userEvent.click(outer.el.querySelector("button")!);
+          expect(shown(outer.popup)).toBe(false);
+        },
+      );
+
+      it.each([
+        [390, "closed"],
+        [1280, "closed"],
+        [390, "taken off the page"],
+      ])("at %i wide, the step %s draws the other menu again", async (width, leaves) => {
+        const { outer, step, surface, shown, frosts, surfaceDrawn, watch, setOpen } =
+          await stepFromInner(width);
+        await setOpen(true);
+        expect(frosts()).toEqual(["outer 1"]);
+        const leaving = watch();
+        if (leaves === "closed") step.open = false;
+        else step.remove();
+        await frames(3);
+        expect(leaving()).toEqual(["outer 1, outer drawn"]);
+        expect(transitionsOf(surface)).toEqual([]);
+        await userEvent.click(outer.el.querySelector("button")!);
+        expect(shown(outer.popup)).toBe(false);
+        await userEvent.click(outer.trigger);
+        await frames(2);
+        settle(outer.popup);
+        expect(surfaceDrawn()).toBe(true);
+      });
+
+      it.each([390, 1280])(
+        "at %i wide, opened as the menu closes, the step still takes its place under the one veil",
+        async (width) => {
+          const { el, step, sheet, frosts, surfaceDrawn } = await stepFromInner(width);
+          el.hide();
+          step.open = true;
+          await frames(4);
+          expect([frosts(), surfaceDrawn()]).toEqual([["outer 1"], false]);
+          expect(transitionsOf(sheet)).toEqual([]);
+        },
+      );
+
+      it.each(["a tap in the step", "the page", "leaving the page"])(
+        "when %s closes the other menu, the step veils the page at once, and that menu opens drawn",
+        async (by) => {
+          const { outer, step, layer, shown, surfaceDrawn, watch, setOpen } =
+            await stepFromInner(390);
+          const menu = outer.el as WtRowActions;
+          await setOpen(true);
+          const closing = watch();
+          if (by === "a tap in the step") await userEvent.click(step.querySelector("button")!);
+          else if (by === "the page") menu.hide();
+          else menu.remove();
+          await frames(3);
+          expect([shown(outer.popup), shown(layer)]).toEqual([false, true]);
+          const states = closing();
+          expect(states.at(-1)).toBe("step 1, outer undrawn");
+          expect(states.filter((state) => state !== states.at(-1))).toEqual(
+            by === "a tap in the step" ? UNDER_ONE_FROST : [],
+          );
+
+          await setOpen(false);
+          if (!menu.isConnected) host.append(menu);
+          menu.show();
+          await frames(2);
+          expect(surfaceDrawn()).toBe(true);
+        },
+      );
+    });
   });
 
   it("is in place at once under reduced motion", async () => {

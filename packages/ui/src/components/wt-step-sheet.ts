@@ -344,7 +344,9 @@ export class WtStepSheet extends LitElement {
   #carried?: MenuPanelPlace;
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
+  // The open menu sheet this one is over, from one of its rows, and the sheets open over this one.
   #under?: WtStepSheet | undefined;
+  readonly #over = new Set<WtStepSheet>();
   // The control this step last remembered its own place against; a menu's is its host's.
   #rememberedOn: Element | null = null;
   // Rows added after opening can outgrow the panel's side, or a bottom sheet's room below its
@@ -386,6 +388,7 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.#rowsWatch.disconnect();
+    this.#leaveUnder();
     this.#stopWatching();
     window.removeEventListener("resize", this.#place);
     this.#forgetPlace();
@@ -462,6 +465,8 @@ export class WtStepSheet extends LitElement {
   #show(): void {
     if (!this.isConnected) return;
     const actions = this.#actionMenu;
+    const anchor = actions?.host ?? this.anchor;
+    const under = anchor ? openSheetAround(anchor) : undefined;
     this.#swipe?.disconnect();
     if (this.grip)
       this.#swipe = new Gestures(this.grip, {
@@ -487,21 +492,24 @@ export class WtStepSheet extends LitElement {
       this.#opener = active instanceof HTMLElement ? active : null;
       this.#menu =
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
-      this.layer.toggleAttribute("data-over-menu", this.#menu !== null);
       if (this.anchor) stepsFrom.set(this.anchor, this);
       this.layer.showPopover();
-      this.#setInPlace(this.#menu);
+      this.#setInPlace(this.#menu ?? (under ? under.#openLayer : null));
       surfaceShown(this.layer);
       windowToggled(this, true);
     }
+    if (under) {
+      this.#under = under;
+      under.#over.add(this);
+      // Not the toggle event, which can come a frame after that menu is gone.
+      under.#openLayer.addEventListener("beforetoggle", under.#uncover, { once: true });
+    }
+    this.#openLayer.toggleAttribute("data-over-menu", !!(this.#menu ?? under));
     this.#panelPlace = undefined;
-    const anchor = actions?.host ?? this.anchor;
     this.#carried =
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
     // Back to a menu whose step is still open.
     const step = actions && stepsFrom.get(actions.host);
-    const under = (this.#under = actions && openSheetAround(actions.host));
-    if (under) this.#openLayer.toggleAttribute("data-over-menu", true);
     const replaced = step !== undefined && step.#isShown() ? step : under;
     if (actions) this.#setInPlace(replaced ? replaced.#openLayer : null);
     this.#place();
@@ -560,6 +568,23 @@ export class WtStepSheet extends LitElement {
     if (!this.#under) this.#openLayer.removeAttribute("data-over-menu");
     for (const mark of ["data-covered", "data-in-place"]) this.#under?.toggleAttribute(mark, true);
   }
+
+  /** Draws the menu sheet this one was over again, once no other is over it. */
+  #leaveUnder(): void {
+    const under = this.#under;
+    if (!under) return;
+    this.#under = undefined;
+    under.#over.delete(this);
+    if (under.#over.size === 0) under.removeAttribute("data-covered");
+  }
+
+  /** As this menu closes, the sheets over it veil the page themselves. */
+  readonly #uncover = (): void => {
+    for (const sheet of this.#over) {
+      sheet.#openLayer.removeAttribute("data-over-menu");
+      sheet.#leaveUnder();
+    }
+  };
 
   readonly #place = (): void => {
     if (this.modal) {
@@ -750,8 +775,8 @@ export class WtStepSheet extends LitElement {
     this.removeAttribute("data-centered");
     this.#setInPlace(null);
     this.#menu = null;
-    this.#under?.removeAttribute("data-covered");
-    this.#under = undefined;
+    this.#leaveUnder();
+    this.#uncover();
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
     this.#forgetPlace();

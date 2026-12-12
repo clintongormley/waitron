@@ -14,9 +14,10 @@ export function carryVeilOn(from: Element, to: Element): void {
   to.animate(effect.getKeyframes(), timing).currentTime = run.currentTime;
 }
 
-/** The sheet of the open row menu that `menu` is a row of, which stays open under `menu`'s own. */
-export function openSheetAround(menu: Element): WtStepSheet | undefined {
-  const around = menu.parentElement?.closest("wt-row-actions")?.shadowRoot;
+/** The sheet of the open row menu that `control` is a row of, which stays open under `control`'s own
+ * menu or a step opened from it. */
+export function openSheetAround(control: Element): WtStepSheet | undefined {
+  const around = control.parentElement?.closest("wt-row-actions")?.shadowRoot;
   const sheet = around?.querySelector<WtStepSheet>("wt-step-sheet[action-sheet]");
   return sheet?.open ? sheet : undefined;
 }
