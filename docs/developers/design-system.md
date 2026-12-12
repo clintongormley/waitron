@@ -2815,12 +2815,14 @@ Drawn plain, with neither `step` nor `sheet`, the same parts stand in a `wt-dial
 asking, while the step's **Cancel** asks.
 In every form, focus goes to the PIN pad when the **Who approves** list closes with somebody chosen
 who is not waiting, so a keyboard can choose, type the PIN and press Enter.
-After a refusal, where the rows around the step scroll, it scrolls them so the buttons' top edge
-cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the empty dots row to
-the top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far
+In every form, a refused PIN that brings no wait puts focus back on the PIN pad if the pad or
+**Authorise** held it. A wait moves focus to **Who approves** in the step only; in the window and the
+sheet the pad takes the digits typed once the wait ends. Where the rows scroll, they scroll so the edge above the
+buttons cuts no key row. With no wait running (a wrong PIN, say) the empty dots row first scrolls to
+the top of the rows, as far as they scroll. Then, where a key row is cut, they scroll back just far
 enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
-just far enough that it lies wholly above; while the approver waits out too many wrong PINs it
-always scrolls on. While the refusal's line shows, it repeats that last check whenever the rows
+just far enough that it lies wholly above; while the approver waits out too many wrong PINs they
+always scroll on. While the refusal's line shows, that last check repeats whenever the rows
 change size, as when the device turns.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:

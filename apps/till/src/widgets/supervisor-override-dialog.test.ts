@@ -1144,6 +1144,93 @@ describe("every form of the prompt draws alike", () => {
     },
   );
 
+  describe("after a refusal, the buttons cut no key row", () => {
+    const drawings = [
+      ["window", forms.window],
+      ["window with a reason", { reason: "This discount is above your limit." }],
+      ["sheet", forms.sheet],
+    ] as const;
+    const frames = async (count: number) => {
+      for (let frame = 0; frame < count; frame++)
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+    const rowsOf = (el: TillSupervisorOverrideDialog) =>
+      (
+        root(el).querySelector("wt-full-screen-panel") ?? root(el).querySelector("wt-dialog")!
+      ).shadowRoot!.querySelector<HTMLElement>(".body")!;
+
+    /** The key rows the bottom edge of the scrolling contents cuts. */
+    function cutKeys(el: TillSupervisorOverrideDialog): string[] {
+      const edge = rowsOf(el).getBoundingClientRect().bottom;
+      return [...pad(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]")].flatMap(
+        (key) => {
+          const { top, bottom } = key.getBoundingClientRect();
+          return top < edge - 0.5 && bottom > edge + 0.5
+            ? [`${key.dataset.key}: ${edge - top} of ${bottom - top}`]
+            : [];
+        },
+      );
+    }
+
+    async function refused(
+      props: Partial<TillSupervisorOverrideDialog>,
+      scrolled: boolean,
+      retryAfterSeconds?: number,
+    ) {
+      const { el } = await mount(props);
+      await chooseApprover(el, "sup-1");
+      await expect.poll(() => root(el).activeElement).toBe(pad(el));
+      await typePin(el, "9876");
+      rowsOf(el).scrollTop = scrolled ? rowsOf(el).scrollHeight : 0;
+      await userEvent.click(page.getByRole("button", { name: "Authorise" }));
+      el.error = {
+        code: retryAfterSeconds === undefined ? "pin.invalid" : "pin.throttled",
+        personId: "sup-1",
+        retryAfterSeconds,
+      };
+      await el.updateComplete;
+      await frames(3);
+      return el;
+    }
+
+    for (const [width, height] of [
+      [844, 390],
+      [390, 844],
+    ] as const)
+      for (const [name, props] of drawings)
+        for (const scrolled of [false, true])
+          it(`${name}, ${width} x ${height}, ${scrolled ? "scrolled to the end" : "unscrolled"}`, async () => {
+            await pageAt(width, height);
+            try {
+              let el = await refused(props, scrolled);
+              const { scrollHeight, clientHeight } = rowsOf(el);
+              if (height > width) expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+              else expect(scrollHeight).toBeGreaterThan(clientHeight);
+              expect(cutKeys(el)).toEqual([]);
+              expect(root(el).activeElement).toBe(pad(el));
+              cleanupWidgets();
+
+              el = await refused(props, scrolled, 30);
+              expect(cutKeys(el)).toEqual([]);
+            } finally {
+              await resetPage();
+            }
+          });
+
+    it.each(drawings)("%s, when the phone is turned sideways", async (_name, props) => {
+      await pageAt(390, 844);
+      try {
+        const el = await refused(props, false);
+        await page.viewport(844, 390);
+        await frames(3);
+        expect(rowsOf(el).scrollHeight).toBeGreaterThan(rowsOf(el).clientHeight);
+        expect(cutKeys(el)).toEqual([]);
+      } finally {
+        await resetPage();
+      }
+    });
+  });
+
   it("names the window's main button Authorise, as the sheet and the step do", async () => {
     await chosen("window");
     await expect.element(page.getByRole("button", { name: "Authorise" })).toBeVisible();
