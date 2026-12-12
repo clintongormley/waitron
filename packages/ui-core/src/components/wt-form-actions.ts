@@ -425,7 +425,7 @@ export class WtFormActions extends LitElement {
     this.#measured = scroller;
   }
 
-  /** With no slotted element and no message shown, the row takes no room and covers nothing. */
+  /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
     const said = this.showError && this.error !== "";
     const drawn = said && footMessageDrawn();

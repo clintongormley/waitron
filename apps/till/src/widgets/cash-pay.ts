@@ -283,7 +283,7 @@ export const cashPayStyles = css`
   }
 
   /* Under 380 px tall, frame D's 44 px tiles and a 4 px change panel keep the change above the
-     foot while a message shows there. */
+     foot. */
   @media ${unsafeCSS(SHORT_SIDEWAYS)} {
     .cash-tiles wt-choice-tile::part(button) {
       min-block-size: var(--wt-tap-min);

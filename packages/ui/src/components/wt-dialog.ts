@@ -424,7 +424,7 @@ export class WtDialog extends LitElement {
   private readonly headingId = uniqueId("wt-dialog-heading");
   private readonly descriptionId = uniqueId("wt-dialog-description");
 
-  /** The messages of the `wt-form-actions` rows in the footer, shown once on its own line above
+  /** The messages of the `wt-form-actions` rows in the footer, shown once, above
    * the footer's content rather than inside each row. */
   @state() private footerMessage: string | TemplateResult = "";
   private footerActions: WtFormActions[] = [];
