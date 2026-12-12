@@ -930,7 +930,8 @@ are 48 tall, 8 corners, outlined, under a muted 13 label; a required field's lab
 `--wt-color-danger`; "Why" is 76 tall. "Worked would be …" is a muted 14 line under the time. The
 waiting request is a box, 12 corners, a 2 border in the warning tint's colour on the surface: small
 capitals "Waiting for a manager", the request 15 with its time bold, "Sent to the managers at 17:05"
-muted 13.
+muted 13. _2026-12-12: A1979 P1b redrew the day's rows on the till as frame h3 of
+`2026-12-09-check-your-times` (owner-approved 11 Dec): see that frame for the current look._
 
 **To approve** (`cc` 1). A muted 14 line under the app bar. Each part has a small-capitals heading
 with its count; "Approve all 6" sits at its right end as a bold 14 text link in the primary text
