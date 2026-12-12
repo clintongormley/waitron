@@ -712,6 +712,8 @@ think: less is more". Approved drawings and every decision are in the spec
   a collapsed Done after 10 seconds; while a new order is built everything above folds to its heading.
 - **Alerts:** lateness sits on its course heading in place of the Forgotten band.
 - **Courses/Bill:** remove the switch once Pay opens the guest's bill.
+- **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker and dish
+  sheet icon sizes against b2 frame 6 and b4 when working on the dish sheet.
 - **A tap on a dish opens its sheet**, new or sent, with – n +, Serve buttons for sent dishes and
   Options without a course field. Nothing opens inside the list.
 - **One check at Send** in place of two dialogs.

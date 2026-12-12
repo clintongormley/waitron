@@ -233,7 +233,7 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   ).toEqual([
     "info",
     "pencil",
-    "menu-account",
+    "menu-guests",
     "menu-rename",
     "floor-bill",
     "menu-move",
