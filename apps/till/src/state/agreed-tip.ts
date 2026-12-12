@@ -164,11 +164,6 @@ export class TableTip {
       if (this.#items.has(payment.id)) this.#items.set(payment.id, payment);
   }
 
-  /** Whether the rest of bill `billId` is asked about: dishes were paid for since its agreement. */
-  restAsked(billId: string | undefined): boolean {
-    return this.on(billId) !== null && [...this.#items.values()].some(live);
-  }
-
   /** The tips of those dishes' payments. */
   get itemsTips(): Decimal {
     return tipsOn([...this.#items.values()]);

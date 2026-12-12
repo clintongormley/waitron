@@ -1580,7 +1580,7 @@ any supplements and paid extras. Choose every dish in a set menu to pay for it t
 Tap **Pay for …** when it shows the price of the selected dishes. At a venue that takes tips, on a
 device that can take a card, turn the screen to the guest first: they can leave a tip on their dishes.
 If the table already chose a tip on the whole bill, that guest's part is chosen for them to keep or
-change, and so is what is left of it on **Pay the rest**. Under **Paying for**, check how
+change. Under **Paying for**, check how
 their new bill groups and prices them. A set menu shows its price once, with any supplements or paid
 extras beside the dishes. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.

@@ -5,9 +5,8 @@ import type { GuestTipPercent } from "../state/guest-tip.js";
 import type { ShareRun } from "../state/share-run.js";
 import type { GuestShare } from "./guest-share.js";
 
-/** What the guest being asked pays: a share, dishes, or the rest of a bill some dishes of were paid
- * for. */
-export type AskedOn = "share" | "items" | "rest";
+/** What the guest being asked pays: a share or dishes. */
+export type AskedOn = "share" | "items";
 
 /** One Pay window's guests asked for a tip on their share of a bill, on the tip the table agreed on
  * the whole of it, which `table` keeps. */
@@ -97,8 +96,7 @@ export class ShareGuests {
     };
   }
 
-  /** The dishes one guest pays for, priced `dishes`, or the rest of the bill, which is offered all
-   * that is left of the agreed tip whatever the box prices it at. */
+  /** The dishes one guest pays for, priced `dishes`. */
   items(dishes: string | null, balance: BillBalance | null): GuestShare {
     const table = this.#table();
     return {
@@ -106,7 +104,7 @@ export class ShareGuests {
       items: true,
       opens: agreedItemsTip(table.on(balance?.workingOrderId), {
         dishes,
-        outstanding: this.#asking === "rest" ? dishes : (balance?.outstanding ?? null),
+        outstanding: balance?.outstanding ?? null,
         payments: balance?.payments ?? [],
         itemsTips: table.itemsTips,
       }),

@@ -339,8 +339,6 @@ export class TillBillPayDialog extends LitElement {
    * closing. */
   @property({ attribute: false }) tableTip = new TableTip();
   readonly #guests = new ShareGuests(() => this.tableTip);
-  /** Whether this Pay has looked, on its bill's first balance, for a rest of it to ask about. */
-  #restLooked = false;
   /** The bill this Pay last showed: one the box has since replaced it with may already hold the
    * table's tip while this still shows the bill replaced. */
   #shownBill: string | undefined;
@@ -580,10 +578,6 @@ export class TillBillPayDialog extends LitElement {
     )
       this.#retireSecondCard();
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
-    if (!this.#restLooked && this.balance !== null) {
-      this.#restLooked = true;
-      if (this.tableTip.restAsked(this.balance.workingOrderId)) this.#askGuest();
-    }
     if (this.handheld) {
       const offered = this.#methods();
       if (changed.has("handheld") || !offered.includes(this.method))
@@ -1205,7 +1199,7 @@ export class TillBillPayDialog extends LitElement {
           this.cardTip = tip;
           this.#changedDraft();
         }
-        if (share === null || this.guestBill !== null) return this.#emit("bill-pay-guest-done");
+        if (share === null) return this.#emit("bill-pay-guest-done");
         this.requestUpdate();
         void this.#focusButton("wt-top-bar");
       },
@@ -1222,10 +1216,8 @@ export class TillBillPayDialog extends LitElement {
   /** Asks the guest whose share it now is, starting from no tip: one chosen at an earlier price, or
    * by an earlier guest, is not theirs. */
   #askGuest(): void {
-    const items = this.#itemsChild() === "items-review";
-    const on = this.chosenWay === "whole" ? "rest" : items ? "items" : "share";
+    const on = this.#itemsChild() === "items-review" ? "items" : "share";
     if (!this.#splitsOnScreen || (on === "share" && this.chosenWay !== "share")) return;
-    if (on === "rest" && !this.tableTip.restAsked(this.balance?.workingOrderId)) return;
     if (this.guestFacts === null || !this.#tipByCard) return;
     [this.cardTip, this.quietTip] = ["", false];
     this.#guests.ask(on);
@@ -1245,9 +1237,7 @@ export class TillBillPayDialog extends LitElement {
 
   /** Whether Pay is still on what a guest asked `on` pays. */
   #paysOn(on: AskedOn): boolean {
-    if (on === "share") return this.#sharePay;
-    if (on === "items") return this.#itemsChild() === "items-review";
-    return this.#splitsOnScreen && this.chosenWay === "whole";
+    return on === "share" ? this.#sharePay : this.#itemsChild() === "items-review";
   }
 
   #stopAsking(next?: "split"): void {

@@ -45,7 +45,6 @@ describe("the language a guest picked on the bill", () => {
     table.showing("wo-5");
     expect(table.language).toBe("en-GB");
     expect(table.on("wo-5")).toBeNull();
-    expect(table.restAsked("wo-5")).toBe(false);
     expect(table.itemsTips).toBe("0");
 
     table.showing("wo-11");
@@ -95,18 +94,6 @@ describe("the tip agreed on the whole bill", () => {
     expect(opens(guests)).toEqual({ tip: "1.77" });
   });
 
-  it("carries to the rest of the bill once dishes are paid for since it, in cash or by card", () => {
-    const guests = agreed(10);
-    guests.table.itemsPaid("wo-4", dishes("1.00", "declined"), "wo-4");
-    expect(guests.table.restAsked("wo-4")).toBe(false);
-    guests.table.itemsPaid("wo-4", dishes(null), "wo-4");
-    expect(guests.table.restAsked("wo-4")).toBe(true);
-    expect(guests.table.restAsked("wo-9")).toBe(false);
-    expect(guests.table.restAsked(undefined)).toBe(false);
-    guests.agree("5.00", null, []);
-    expect(guests.table.restAsked("wo-4")).toBe(false);
-  });
-
   it("goes when the waiter changes the tip on the whole bill, not on a share", () => {
     const guests = agreed(10);
     guests.waiterTip(false);
@@ -128,12 +115,10 @@ describe("the dishes paid for under the agreed tip", () => {
     const guests = agreed(null);
     const late = dishes("1.62", "pending");
     guests.table.itemsPaid("wo-4", late, "wo-4");
-    expect(guests.table.restAsked("wo-4")).toBe(true);
     expect(opens(guests)).toEqual({ tip: "1.70" });
 
     guests.table.seen([{ ...late, state: "failed" }]);
     expect(opens(guests)).toEqual({ tip: "2.24" });
-    expect(guests.table.restAsked("wo-4")).toBe(false);
   });
 
   it("count a tip given back as unpaid again, and payments of other bills not at all", () => {
@@ -153,14 +138,12 @@ describe("the dishes paid for under the agreed tip", () => {
     guests.table.itemsPaid("wo-9", dishes("1.62"), "wo-9");
 
     expect(opens(guests)).toEqual({ tip: "2.24" });
-    expect(guests.table.restAsked("wo-4")).toBe(false);
   });
 
   it("are not counted with nothing agreed", () => {
     const table = new TableTip();
     table.showing("wo-4");
     table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
-    expect(table.restAsked("wo-4")).toBe(false);
     table.agree({ kind: "total", tip: "6.70", before: [] });
 
     expect(table.itemsTips).toBe("0");
@@ -192,7 +175,6 @@ describe("the dishes paid for under the agreed tip", () => {
     guests.table.showing(reopened.workingOrderId);
 
     expect(opens(guests, reopened)).toEqual({ tip: "1.70" });
-    expect(guests.table.restAsked("wo-5")).toBe(true);
     expect(opens(guests)).toBeNull();
   });
 });
@@ -242,18 +224,6 @@ describe("the dishes one guest pays for", () => {
     guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
     after(guests);
     expect(items(guests)?.opens).toEqual({ tip: "1.62" });
-  });
-});
-
-describe("the rest of a bill some dishes of were paid for", () => {
-  it("is offered all that is left of a typed total, whatever the box prices the rest at", () => {
-    const guests = agreed(null);
-    guests.table.itemsPaid("wo-4", dishes("1.62"), "wo-4");
-    guests.ask("rest");
-    const rest = { ...bill, outstanding: "55.50" };
-
-    expect(guests.items("55.50", rest).opens).toEqual({ tip: "5.08" });
-    expect(guests.items("50.00", rest).opens).toEqual({ tip: "5.08" });
   });
 });
 

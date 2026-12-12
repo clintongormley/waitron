@@ -1676,8 +1676,8 @@ fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. E
 platos del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos
 elegidos. En un local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, gira
 antes la pantalla hacia el comensal: puede dejar propina sobre sus platos. Si la mesa ya eligió una
-propina para toda la cuenta, la parte de ese comensal aparece elegida para que la deje o la cambie,
-y también lo que quede de ella en **Pagar el resto**. En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta.
+propina para toda la cuenta, la parte de ese comensal aparece elegida para que la deje o la cambie.
+En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta.
 Pulsa **Atrás** para cambiar la selección en **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
 los platos que elegiste siguen seleccionados. Si eliges todos los platos que quedan por pagar, se cobra toda
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
