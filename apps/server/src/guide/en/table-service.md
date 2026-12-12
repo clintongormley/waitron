@@ -676,9 +676,10 @@ already have succeeded.
 ## Take the order {#service-steps}
 
 Look for **Take the order** on **Tables** when a seated table is still waiting for its first order.
-Open the table to take the order. If the guests need more time, tap **Snooze 5 min** next to
-**Take the order**, on its card on Tables, in the table menu or at the top of the order. Send the
-order to clear the warning, including when you hold dishes for later.
+Open the table to take the order. If the guests need more time, tap **Snooze 5 min** with
+**Take the order**, in its row in the list on Tables, in the menu that opens when you hold the table
+on Tables, or at the top of the order. Send the order to clear the warning, including when you hold
+dishes for later.
 
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
 your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,
@@ -694,8 +695,9 @@ In the dashboard, open **Tables** for a department that takes orders at tables. 
 
 Look for **Check the table** on **Tables** when a seated party has been quiet. Open the table to
 check on the guests. Tap **Snooze 5 min** under **Check the table**, in its row in the list on
-Tables, in the table menu or at the top of the order to come back later. Tap **Checked** in the same
-places once you have seen the guests; the warning comes back only after the full quiet time.
+Tables, in the menu that opens when you hold the table on Tables, or at the top of the order to come
+back later. Tap **Checked** in the same places once you have seen the guests; the warning comes back
+only after the full quiet time.
 
 To change how long the table can go quiet, set **Quiet table** on the department's **Tables** tab in
 the dashboard. Choose **Off** to turn the warning off there, then select **Save**.
