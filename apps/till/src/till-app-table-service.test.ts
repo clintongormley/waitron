@@ -355,9 +355,11 @@ async function flush(el: TillApp): Promise<void> {
   await el.updateComplete;
 }
 
-/** A table dish's Move to station sheet, while the app draws one. */
+/** A table dish's open Move to station sheet: one sliding away is inert. */
 function stationSheet(el: TillApp): WtStepSheet | null {
-  return el.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet[data-move-station-sheet]");
+  return el.shadowRoot!.querySelector<WtStepSheet>(
+    "wt-step-sheet[data-move-station-sheet]:not([inert])",
+  );
 }
 
 /** Taps `stationId`'s row in `sheet`. */
@@ -1710,7 +1712,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
   /** The app's cancel dialog, or null when none is open. */
   const cancelDialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+    el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
 
   it("applies the retained line-edit command with its opening revision and shows the note at the same price", async () => {
     const getTabLines = vi

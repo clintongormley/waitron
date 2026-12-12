@@ -2955,7 +2955,7 @@ describe("till-app: comping a stored counter order", () => {
     const getCancellation = vi.fn().mockResolvedValue(consent);
     const cancelItem = vi.fn().mockResolvedValue({ revision: 5 });
     const el = await retrieved({ getCancellation, cancelItem });
-    const open = () => el.shadowRoot!.querySelector("till-cancel-sheet");
+    const open = () => el.shadowRoot!.querySelector("till-cancel-sheet:not([inert])");
     await press(el, inBasket(el, '[data-cancel-line="0"]')!);
     expect(open()).not.toBeNull();
     expect(getCancellation).toHaveBeenCalledWith({ billId: "wo-9" }, "l-1", expect.anything());
@@ -2991,7 +2991,7 @@ describe("till-app: comping a stored counter order", () => {
 
   describe("the Counter's Cancel sheet", () => {
     const cancelSheet = (el: TillApp) =>
-      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
     async function opened(
       overrides: Record<string, unknown> = {},
       options?: Parameters<typeof retrieved>[1],
@@ -3675,7 +3675,7 @@ describe("till-app: comping a stored counter order", () => {
 
   describe("focus once the Counter's Cancel sheet closes", () => {
     const cancelSheet = (el: TillApp) =>
-      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
     async function openedByTap(overrides: Record<string, unknown> = {}) {
       const el = await retrieved({
         getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
@@ -3829,7 +3829,7 @@ describe("till-app: comping a stored counter order", () => {
     await flush(el, 8);
 
     expect(cancelItem).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-cancel-sheet:not([inert])")).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
     expect(documents(el)).toHaveLength(1);
     expect(documents(el)[0]!.result).toEqual(partPaidReceipt);
@@ -3885,7 +3885,7 @@ describe("till-app: comping a stored counter order", () => {
     await press(el, inBasket(el, '[data-cancel-line="0"]')!);
     vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
     const cancelSheet = (app: TillApp) =>
-      app.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+      app.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
     const sheetRoot = () => cancelSheet(el)!.shadowRoot!;
     await cancelSheet(el)!.updateComplete;
     await press(
@@ -3914,7 +3914,7 @@ describe("till-app: comping a stored counter order", () => {
       closeConfirmed: true,
     });
     expect(cancelItem.mock.calls[0]![2]).not.toHaveProperty("closeConfirmed");
-    expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-cancel-sheet:not([inert])")).toBeNull();
     expect(documents(el)).toHaveLength(1);
     expect(documents(el)[0]!.result).toEqual(partPaidReceipt);
     expect(getReceiptPrintStatus).toHaveBeenCalledExactlyOnceWith("wo-9");
@@ -4168,7 +4168,7 @@ describe("till-app: comping a stored counter order", () => {
       });
       await flush(el);
       expect(cancelItem).toHaveBeenCalledTimes(3);
-      expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-cancel-sheet:not([inert])")).toBeNull();
       expect(counter(el).store.revision).toBe(revision);
       expect(banner(el)?.textContent).toBe(t(message));
     },
@@ -5381,7 +5381,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       return { el, getCancellation };
     }
     const sheetOf = (el: TillApp) =>
-      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
     const messageOf = (el: TillApp) =>
       sheetOf(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
 
@@ -5943,7 +5943,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
 
 describe("till-app: an extra's Cancel on the Counter", () => {
   const extraSheet = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillExtraCancelSheet>("till-extra-cancel-sheet");
+    el.shadowRoot!.querySelector<TillExtraCancelSheet>("till-extra-cancel-sheet:not([inert])");
   const inExtra = (el: TillApp, selector: string) =>
     extraSheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
   async function tapExtra(el: TillApp, selector: string): Promise<void> {

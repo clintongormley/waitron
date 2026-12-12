@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatPercent, type PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  discountSheet,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { userEvent } from "vitest/browser";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -617,7 +623,7 @@ describe("answering the sheet", () => {
       replace.focus();
       replace.click();
       await flush(el);
-      const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+      const comp = discountSheet(el);
       return { api, el, comp };
     }
 
@@ -668,7 +674,7 @@ describe("answering the sheet", () => {
       replace().focus();
       replace().click();
       await flush(el);
-      const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+      const comp = discountSheet(el);
       return { api, el, comp, id, replace };
     }
 
@@ -793,7 +799,7 @@ describe("answering the sheet", () => {
         await dismiss(comp!);
         await flush(el, 6);
 
-        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
+        expect(discountSheet(el)).toBeNull();
         expect(api.applyAdjustment).not.toHaveBeenCalled();
         await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
         expect(sentences(el)).toHaveLength(1);
@@ -887,9 +893,7 @@ describe("answering the sheet", () => {
       );
       await save(el, comp!);
       expect(api.applyAdjustment).toHaveBeenCalledOnce();
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull(),
-      );
+      await vi.waitFor(() => expect(discountSheet(el)).toBeNull());
       await flush(el, 8);
       await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
       expect(inSheet(el, "[data-discount-check]").map((row) => row.dataset.discountCheck)).toEqual([
@@ -927,7 +931,7 @@ describe("answering the sheet", () => {
         await dismiss(comp!);
         await flush(el, 6);
 
-        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
+        expect(discountSheet(el)).toBeNull();
         expect(api.applyAdjustment).not.toHaveBeenCalled();
         await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
         expect(sentences(el)).toHaveLength(1);

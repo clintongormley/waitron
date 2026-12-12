@@ -4,6 +4,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import {
   cleanupWidgets,
+  menuOpen,
   mountWidget,
   expectNoA11yViolations,
   loadPhoneFont,
@@ -62,7 +63,7 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
   await userEvent.click(menu!.querySelector<HTMLElement>('[data-floor-counter-zone="shop"]')!);
   expect(changed).toHaveBeenCalledOnce();
   expect(changed.mock.calls[0]![0].detail).toEqual({ zoneId: "shop", counterFloor: true });
-  expect(menu!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(menuOpen(menu!)).toBe(false);
   await el.updateComplete;
   await vi.waitFor(() => expect(getComputedStyle(arrow).rotate).toBe("none"));
   expect(menu!.textContent).toContain("Shop");
@@ -208,7 +209,7 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     el.addEventListener("find-bill", findBill);
     await page.getByRole("button", { name: "Find a bill", exact: true }).click();
     expect(findBill).toHaveBeenCalledOnce();
-    expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
+    expect(menuOpen(menu)).toBe(false);
     el.affordances = [];
     await trigger.click();
     await expect.element(dialog, { timeout: 1_000 }).toBeVisible();
@@ -555,7 +556,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     expect(selected).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ detail: { zoneId: "shop", counterFloor: true } }),
     );
-    expect(chooser.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    expect(menuOpen(chooser)).toBe(false);
     expect(el.shadowRoot!.querySelector(".head [data-counter-orders]")).toBeNull();
     expect(el.shadowRoot!.querySelector(".head [data-counter-zones]")).toBeNull();
   } finally {
@@ -619,7 +620,7 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
     ).toBe("Pass");
     await userEvent.keyboard("{Enter}");
     expect(opened).toHaveBeenCalledOnce();
-    expect(chooser.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    expect(menuOpen(chooser)).toBe(false);
   } finally {
     await page.viewport(1280, 900);
   }

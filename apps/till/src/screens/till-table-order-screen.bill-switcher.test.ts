@@ -2,7 +2,13 @@ import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  menuOpen,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -602,7 +608,6 @@ it("switches the mounted bill by keyboard, updates its label and returns focus t
   const el = await mountScreen(three, "wo-1");
   const host = switcher(el)!;
   const trigger = host.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-  const popup = host.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   const picked = capture(el, "switch-bill");
   el.addEventListener("switch-bill", (event) => {
     const { workingOrderId, keepOrder } = (
@@ -622,7 +627,7 @@ it("switches the mounted bill by keyboard, updates its label and returns focus t
   expect(host.querySelector('[data-switch-bill="wo-2"]')!.getAttribute("aria-checked")).toBe(
     "true",
   );
-  expect(popup.matches(":popover-open")).toBe(false);
+  expect(menuOpen(host)).toBe(false);
   expect(el.shadowRoot!.activeElement).toBe(host);
   await leaveMenuSheet(el);
   trigger.focus();

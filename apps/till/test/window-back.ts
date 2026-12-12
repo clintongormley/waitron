@@ -11,7 +11,8 @@ export function drawn(root: Document | ShadowRoot, selector: string): HTMLElemen
   return found;
 }
 export const openDialogs = (root: Document | ShadowRoot = document) => drawn(root, "dialog[open]");
-export const openPopovers = () => drawn(document, ":popover-open");
+/** The open popovers: one sliding away is closed, though its layer still is one. */
+export const openPopovers = () => drawn(document, ":popover-open:not([data-leaving])");
 
 /** The addresses `pushState` was called with, without the test page's query. */
 export function pushedPaths(push: MockInstance<History["pushState"]>): string[] {

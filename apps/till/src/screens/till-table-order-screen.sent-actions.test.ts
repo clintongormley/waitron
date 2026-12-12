@@ -7,7 +7,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
+import { cleanupWidgets, menuOpen, resizeTestWindow } from "../widgets/test-helpers.js";
 import { flan, menuOf, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -54,8 +54,10 @@ const s = (el: TillTableOrderScreen, selector: string) =>
   panelOf(el).shadowRoot!.querySelector<HTMLElement>(selector)!;
 const sheetOf = (el: TillTableOrderScreen) =>
   s(el, "li[data-open] [data-sent-more]") as WtRowActions;
-const sheetIsOpen = (el: TillTableOrderScreen) =>
-  sheetOf(el)?.shadowRoot!.querySelector("[popover]")!.matches(":popover-open") === true;
+const sheetIsOpen = (el: TillTableOrderScreen) => {
+  const sheet = sheetOf(el);
+  return sheet !== null && menuOpen(sheet);
+};
 const sheetSubtitle = (el: TillTableOrderScreen) =>
   s(el, "[data-sent-facts]").shadowRoot!.querySelector('[part="subtitle"]')?.textContent;
 const sheetActions = (el: TillTableOrderScreen) =>
@@ -250,7 +252,8 @@ it.each(["placed", "settled"] as const)(
     el.bills = [bill(status)];
     unMake.click();
     await el.updateComplete;
-    expect(s(el, "[data-sent-line-unserve]")).toBeNull();
+    expect(sheetIsOpen(el)).toBe(false);
+    await expect.poll(() => s(el, "[data-sent-line-unserve]")).toBeNull();
     expect(q(el, "[data-serve-dialog]").hasAttribute("open")).toBe(false);
     expect(events).toEqual([]);
   },
@@ -689,7 +692,8 @@ it.each(["owner", "loading"] as const)("paid Cancel still refuses the %s lock", 
   cancel.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(s(el, "[data-sent-line-void]")).toBeNull();
+  expect(sheetIsOpen(el)).toBe(false);
+  await expect.poll(() => s(el, "[data-sent-line-void]")).toBeNull();
 });
 
 it("Cancel also respects a plain order store's reload lock", async () => {
@@ -703,7 +707,8 @@ it("Cancel also respects a plain order store's reload lock", async () => {
   cancel.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(s(el, "[data-sent-line-void]")).toBeNull();
+  expect(sheetIsOpen(el)).toBe(false);
+  await expect.poll(() => s(el, "[data-sent-line-void]")).toBeNull();
 });
 
 it("a previous Cancel cannot consume a reopened dish window", async () => {

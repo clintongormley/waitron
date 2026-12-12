@@ -2,7 +2,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, endSlide, frames } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, openTillMore, signedInAccount } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  menuOpen,
+  mountWidget,
+  openTillMore,
+  signedInAccount,
+} from "./test-helpers.js";
 import { TillShell } from "./till-shell.js";
 import type { WtRowActions } from "@waitron/ui";
 
@@ -206,7 +212,7 @@ it("A738 More choices keep their navigation and session events", async () => {
     await userEvent.click(
       more.querySelector<HTMLElement>("." + cls)!.shadowRoot!.querySelector("button")!,
     );
-    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    expect(menuOpen(more)).toBe(false);
   }
   expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
 });

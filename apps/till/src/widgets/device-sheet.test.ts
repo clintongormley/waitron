@@ -6,6 +6,7 @@ import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
+  menuOpen,
   mountWidget,
   PHONE_FONT,
   shownOptions,
@@ -84,7 +85,7 @@ const sheet = (el: TillDeviceSheet) =>
   el.shadowRoot!.querySelector<WtRowActions>("wt-row-actions")!;
 const popup = (el: TillDeviceSheet) =>
   sheet(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-const isOpen = (el: TillDeviceSheet) => popup(el).matches(":popover-open");
+const isOpen = (el: TillDeviceSheet) => menuOpen(sheet(el));
 const scanner = (el: TillDeviceSheet) => el.shadowRoot!.querySelector("till-equipment-scanner");
 const rows = (el: TillDeviceSheet) =>
   [...el.shadowRoot!.querySelectorAll<WtCombobox>("wt-combobox")].map((box) => box.name);

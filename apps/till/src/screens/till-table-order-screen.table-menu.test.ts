@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  menuOpen,
   mountWidget,
   pageAt,
   panelBackButton,
@@ -1008,16 +1009,16 @@ describe("Table and bill actions", () => {
     const events = capture(el, "request-bill");
     const sheet = await openTableActions(el);
     const trigger = sheet.querySelector<HTMLElement>("[data-open-table-menu]")!;
-    const popup = sheet.shadowRoot!.querySelector("[popover]")!;
     const control = sheet.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!;
 
     expect(control.checked).toBe(true);
     await userEvent.click(control);
     expect(focusOnMenu(el, sheet)).toBe(true);
     expect(events).toEqual([{ requested: false }]);
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(menuOpen(sheet)).toBe(false);
 
     await userEvent.click(trigger);
+    expect(menuOpen(sheet)).toBe(true);
     expect(control.checked).toBe(true);
   });
 
@@ -1079,7 +1080,7 @@ describe("Table and bill actions", () => {
       expect(getComputedStyle(label).cursor).toBe("pointer");
       await userEvent.click(label);
       expect(events).toEqual([{ requested: !requested }]);
-      expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+      expect(menuOpen(sheet)).toBe(false);
       expect(focusOnMenu(el, sheet)).toBe(true);
     },
   );
