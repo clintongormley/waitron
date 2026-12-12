@@ -150,8 +150,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   receipts"); another, the end-of-day close issues a bill it does not print (`issueBillAtClose`,
   `apps/server/src/close-of-day.ts`); a third, a receipt's corrective whose email finally fails
   raises no alert (Make a full invoice's credit, or one the background check files, an advance's credit included), because `invoice_delivery.failed`
-  admits only documents naming a customer, and its wording for a receipt's corrective is not decided.
-  Trace every issuing path and close each gap. Left open by A2011 parts 1 and 2.
+  admits only documents naming a customer, and its wording for a receipt's corrective is not decided;
+  a fourth, a bill an edit, a discount, a refund or a zero close finishes on a device that cannot
+  print, with no email chosen (`issueIfFullyPaid`, `closeZeroBill`), issues a receipt neither printed nor
+  listed as undelivered. The box already refuses `receipt.printer_required` where money is taken, a
+  bill is deferred or a receipt is made a full invoice (`requireReceiptWay`,
+  `apps/server/src/receipt-way.ts`); the till does not yet ask for the email first.
+  Trace every issuing path and close each gap. Left open by A2011 parts 1 to 3.
 
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the
   ones that do not test a fiscal regime at `fiscal-none` rather than `fiscal-verifactu`. Left open
