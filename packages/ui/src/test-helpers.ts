@@ -497,6 +497,25 @@ export function expectShownOnlyAt(recorded: readonly DrawnFrame[], final: DOMRec
   }
 }
 
+/** Resolves once `sheet`, opened by now, has its place and has stopped moving in. */
+export async function slidIn(sheet: Element): Promise<void> {
+  await frames(2);
+  await Promise.all(sheet.getAnimations().map((run) => run.finished));
+}
+
+/** Every transition running on `element`, or on its `pseudo`, and the values it runs between. */
+export function transitionsOf(element: Element, pseudo: string | null = null) {
+  return (element.getAnimations({ subtree: true }) as CSSTransition[])
+    .map((run) => ({ run, effect: run.effect as KeyframeEffect }))
+    .filter(({ effect }) => effect.target === element && effect.pseudoElement === pseudo)
+    .map(({ run, effect }) => ({
+      property: run.transitionProperty,
+      path: effect.getKeyframes().map((frame) => frame[run.transitionProperty]),
+      easing: effect.getTiming().easing,
+      duration: effect.getTiming().duration,
+    }));
+}
+
 /** The input's content box, where it lays out the typed text. */
 export function inputContentBox(input: HTMLInputElement) {
   const box = input.getBoundingClientRect();

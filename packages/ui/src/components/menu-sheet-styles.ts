@@ -13,7 +13,8 @@ export const sheetLayerStyles = css`
   max-height: none;
   padding-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
   padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
-  overflow: hidden;
+  /* Not hidden, which focusing a row would scroll while the sheet is still below the edge. */
+  overflow: clip;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -30,6 +31,15 @@ export const sheetLayerStyles = css`
       background: var(--wt-color-veil-solid);
       backdrop-filter: none;
     }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity var(--wt-duration-move) ease-out;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+  &[data-in-place]::before {
+    transition: none;
   }
 `;
 
@@ -140,12 +150,45 @@ export const menuSheetForcedEdgeStyles = css`
   border-block-start: var(--wt-field-line-width) solid CanvasText;
 `;
 
-/** Inside `@media (prefers-reduced-motion: no-preference)`, on the open sheet. */
+/** Inside `@media (prefers-reduced-motion: no-preference)`, on an open window or rising panel. */
 export const sheetEnterStyles = css`
   transition: translate var(--wt-duration-move);
   translate: 0 0;
   @starting-style {
     translate: 0 var(--wt-space-4);
+  }
+`;
+
+/** Whole rules for `wt-step-sheet`. A bottom sheet slides up as soon as it is drawn; a wide panel
+ * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
+ * takes an open one's place (`data-in-place`) does not move. */
+export const stepSheetRules = css`
+  /* The menu it continues still veils the page. */
+  :host([data-over-menu]) [popover]::before {
+    display: none;
+  }
+  :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    wt-dialog[open]::part(dialog) {
+      ${sheetEnterStyles}
+    }
+    :host(:not([modal], [data-in-place])) .sheet {
+      transition:
+        translate var(--wt-duration-move) ease-out,
+        opacity var(--wt-duration-move) ease-out;
+      @starting-style {
+        translate: 0 100%;
+      }
+    }
+    :host([dock-to-bar]) .sheet {
+      transition-property: translate;
+    }
+    :host([data-sheet-panel][data-placing]) .sheet {
+      transition: none;
+      translate: var(--sheet-from, 0 var(--wt-space-4));
+    }
   }
 `;
 

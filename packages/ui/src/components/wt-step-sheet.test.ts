@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, onTestFinished, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, test } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   accessibleDialogs,
@@ -11,6 +11,8 @@ import {
   mount,
   mountInShadowRoot,
   recordFrames,
+  slidIn,
+  transitionsOf,
 } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { applyTokens } from "../tokens/index.js";
@@ -58,7 +60,7 @@ async function openSheet(attributes = "", rows = ROWS) {
   return el;
 }
 
-async function anchoredSheet(place: string, attributes = "") {
+async function openAnchoredSheet(place: string, attributes = "") {
   const el = (await mount(
     `<wt-step-sheet heading="Move to station" ${attributes}>${ROWS}</wt-step-sheet>`,
   )) as WtStepSheet;
@@ -72,10 +74,21 @@ async function anchoredSheet(place: string, attributes = "") {
   return { el, opener: opener.getBoundingClientRect() };
 }
 
+async function anchoredSheet(place: string, attributes = "") {
+  const opened = await openAnchoredSheet(place, attributes);
+  await slidIn(sheet(opened.el));
+  return opened;
+}
+
 function deepActive(): Element | null {
   let active = document.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;
+}
+
+async function stillMotion() {
+  await commands.emulateReducedMotion("reduce");
+  onTestFinished(() => commands.emulateReducedMotion(null));
 }
 
 describe("opening and closing", () => {
@@ -1005,7 +1018,7 @@ describe("continuing a menu sheet from its anchor", () => {
       later.anchor = opener;
       later.open = true;
       await later.updateComplete;
-      await frames(2);
+      await slidIn(sheet(later));
       return sheet(later).getBoundingClientRect().bottom;
     }
 
@@ -1049,7 +1062,7 @@ describe("continuing a menu sheet from its anchor", () => {
       later.anchor = other;
       later.open = true;
       await later.updateComplete;
-      await frames(2);
+      await slidIn(sheet(later));
       expect(sheet(later).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
     });
   });
@@ -1088,6 +1101,7 @@ describe("continuing a menu sheet from its anchor", () => {
     el.align = "end";
     el.open = true;
     await el.updateComplete;
+    await slidIn(sheet(el));
     const box = sheet(el).getBoundingClientRect();
     const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
     expect(box.height).toBeGreaterThan(800 - 352 - 16);
@@ -1116,6 +1130,7 @@ describe("continuing a menu sheet from its anchor", () => {
     el.floor = hidden;
     el.open = true;
     await el.updateComplete;
+    await slidIn(sheet(el));
     const free = sheet(el).getBoundingClientRect();
     expect(free.top).toBeCloseTo(252, 0);
     expect(free.bottom).toBeGreaterThan(720);
@@ -1124,6 +1139,7 @@ describe("continuing a menu sheet from its anchor", () => {
     el.floor = foot;
     el.open = true;
     await el.updateComplete;
+    await slidIn(sheet(el));
     const box = sheet(el).getBoundingClientRect();
     const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
     expect(box.bottom).toBeCloseTo(720 - 8, 0);
@@ -1148,7 +1164,7 @@ describe("continuing a menu sheet from its anchor", () => {
     el.floor = floor;
     el.open = true;
     await el.updateComplete;
-    await frames(2);
+    await slidIn(sheet(el));
     return { el, floor };
   }
   const answerRows = (count: number, from = 1) =>
@@ -1345,7 +1361,7 @@ describe("continuing a menu sheet from its anchor", () => {
     await el.updateComplete;
     el.open = true;
     await el.updateComplete;
-    await frames(2);
+    await slidIn(sheet(el));
     const { height } = sheet(el).getBoundingClientRect();
     opener.style.top = `${792 - height - 8 - 44}px`;
     el.reposition();
@@ -1394,7 +1410,7 @@ describe("continuing a menu sheet from its anchor", () => {
     const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
-    await frames(2);
+    await slidIn(panel);
     const step = document.createElement("wt-step-sheet") as WtStepSheet;
     step.heading = "Move to station";
     step.backLabel = "Sirloin";
@@ -1432,13 +1448,13 @@ describe("continuing a menu sheet from its anchor", () => {
     await step.updateComplete;
     const boxes: Record<string, DOMRect> = {};
     menu.show();
-    await frames(4);
+    await slidIn(actionSheetPart(menu.shadowRoot!));
     boxes.menu = actionSheetPart(menu.shadowRoot!, "sheet").getBoundingClientRect();
     menu.hide();
     step.insertAdjacentHTML("beforeend", answers(4));
     step.open = true;
     await step.updateComplete;
-    await frames(4);
+    await slidIn(sheet(step));
     boxes.answers = sheet(step).getBoundingClientRect();
     step.insertAdjacentHTML("beforeend", answers(2));
     await frames(4);
@@ -1492,6 +1508,7 @@ describe("continuing a menu sheet from its anchor", () => {
     step.open = true;
     await step.updateComplete;
     // Placements started by opening have finished, so only the row can move it now.
+    await slidIn(sheet(step));
     await frames(4);
     expect(sheet(step).getBoundingClientRect().top).toBeCloseTo(168, 0);
     return { step, row };
@@ -1516,7 +1533,8 @@ describe("continuing a menu sheet from its anchor", () => {
     await expect.poll(() => sheet(step).getBoundingClientRect().top).toBeCloseTo(162, 0);
   });
 
-  it("rows its page adds just after it opens: the panel is first shown where it ends up", async () => {
+  it("rows its page adds just after it opens: with nothing moving, the panel is first shown where it ends up", async () => {
+    await stillMotion();
     await page.viewport(1280, 800);
     const { el } = await anchoredSheet("right: 30px; top: 349px", 'align="end"');
     el.open = false;
@@ -1535,7 +1553,8 @@ describe("continuing a menu sheet from its anchor", () => {
     expectShownOnlyAt(recording.stop(), sheet(el).getBoundingClientRect());
   });
 
-  it("opened from its anchor's menu panel, keeps that panel's top edge from its first frame", async () => {
+  it("opened from its anchor's menu panel, keeps that panel's top edge from its first frame with nothing moving", async () => {
+    await stillMotion();
     const { menu, panel, step } = await fromLowMenu();
     const menuTop = panel.getBoundingClientRect().top;
     const recording = recordFrames(() => sheet(step));
@@ -1603,7 +1622,7 @@ describe("continuing a menu sheet from its anchor", () => {
     )) as WtRowActions;
     const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    await frames(3);
+    await slidIn(panel);
     const menuBox = panel.getBoundingClientRect();
     expect(menuBox.bottom).toBeCloseTo(341, 0);
     const step = document.createElement("wt-step-sheet") as WtStepSheet;
@@ -1615,7 +1634,7 @@ describe("continuing a menu sheet from its anchor", () => {
     menu.hide();
     step.open = true;
     await step.updateComplete;
-    await frames(3);
+    await slidIn(sheet(step));
     const box = sheet(step).getBoundingClientRect();
     expect(box.height).toBeGreaterThan(menuBox.height + 50);
     expect(box.bottom).toBeCloseTo(menuBox.bottom, 0);
@@ -1627,7 +1646,7 @@ describe("continuing a menu sheet from its anchor", () => {
     step.insertAdjacentHTML("beforeend", answers(4));
     step.open = true;
     await step.updateComplete;
-    await frames(2);
+    await slidIn(sheet(step));
     const stepTop = sheet(step).getBoundingClientRect().top;
     menu.replaceChildren();
     menu.insertAdjacentHTML("beforeend", menuRows(3));
@@ -1808,12 +1827,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
   async function opened(step: WtStepSheet) {
     step.open = true;
     await step.updateComplete;
-    await frames(2);
-    await Promise.all(
-      sheet(step)
-        .getAnimations()
-        .map((animation) => animation.finished),
-    );
+    await slidIn(sheet(step));
   }
   const box = (element: Element) => element.getBoundingClientRect();
   const rows = (step: WtStepSheet) => step.shadowRoot!.querySelector<HTMLElement>(".rows")!;
@@ -2824,8 +2838,7 @@ describe("the veil over the page", () => {
   });
 
   it("lies under the sheet when nothing moves", async () => {
-    await commands.emulateReducedMotion("reduce");
-    onTestFinished(() => commands.emulateReducedMotion(null));
+    await stillMotion();
     const el = await openSheet();
     host.style.setProperty("--wt-color-veil", "rgb(255, 0, 0)");
     host.style.setProperty("--wt-color-surface", "rgb(0, 0, 255)");
@@ -2860,4 +2873,143 @@ describe("the veil over the page", () => {
       cleanup();
     }
   });
+});
+
+describe("how a sheet comes in", () => {
+  const SLIDE = {
+    property: "translate",
+    path: ["0px 100%", "none"],
+    easing: "ease-out",
+    duration: 9000,
+  };
+  const SLOW = 'style="--wt-duration-move: 9s; --wt-space-4: 23px"';
+  const FADE = { property: "opacity", path: ["0", "1"], easing: "ease-out", duration: 9000 };
+  const move = (from: string) => ({ ...SLIDE, path: [from, "none"] });
+  const veilMoves = (el: Element) => transitionsOf(layer(el), "::before");
+
+  beforeEach(async () => {
+    await commands.emulateReducedMotion("no-preference");
+  });
+  afterEach(async () => {
+    await commands.emulateReducedMotion(null);
+    await page.viewport(1280, 900);
+  });
+
+  it("slides up its own full height from the bottom edge while the veil fades in", async () => {
+    await page.viewport(390, 844);
+    const el = await openSheet(SLOW);
+    expect(transitionsOf(sheet(el))).toEqual([SLIDE]);
+    expect(veilMoves(el)).toEqual([FADE]);
+    expect(deepActive()).toBe(el.querySelectorAll("button")[2]);
+    expect(layer(el).scrollTop, "focusing a row does not pull the sheet up").toBe(0);
+    expect(sheet(el).getBoundingClientRect().top).toBeGreaterThan(800);
+    for (const run of layer(el).getAnimations({ subtree: true })) run.finish();
+    expect(sheet(el).getBoundingClientRect().bottom).toBe(844);
+  });
+
+  it("slides up again each time it opens", async () => {
+    await page.viewport(390, 844);
+    const el = await openSheet(SLOW);
+    el.open = false;
+    await el.updateComplete;
+    expect(transitionsOf(sheet(el))).toEqual([]);
+    el.open = true;
+    await el.updateComplete;
+    expect(transitionsOf(sheet(el))).toEqual([SLIDE]);
+    expect(veilMoves(el)).toEqual([FADE]);
+  });
+
+  it.each([390, 1280])("is in place at once under reduced motion at %i wide", async (width) => {
+    await commands.emulateReducedMotion("reduce");
+    await page.viewport(width, 844);
+    const { el } = await openAnchoredSheet("left: 600px; top: 600px");
+    await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
+    expect(layer(el).getAnimations({ subtree: true })).toEqual([]);
+    expect(getComputedStyle(sheet(el)).translate).toBe("none");
+    expect(getComputedStyle(sheet(el)).opacity).toBe("1");
+    expect(veil(el).opacity).toBe("1");
+  });
+
+  it.each([
+    ["above its anchor, up from it", "left: 600px; top: 800px", "0px 23px"],
+    ["below its anchor, down from it", "left: 600px; top: 20px", "0px -23px"],
+    ["in the middle, its anchor not drawn, up", "visibility: hidden", "0px 23px"],
+  ])("a wide panel %s, moves a little and fades in", async (_, place, from) => {
+    await page.viewport(1280, 900);
+    const { el } = await openAnchoredSheet(place, SLOW);
+    await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
+    expect(transitionsOf(sheet(el))).toEqual(expect.arrayContaining([move(from), FADE]));
+    expect(transitionsOf(sheet(el))).toHaveLength(2);
+    expect(veilMoves(el)).toEqual([FADE]);
+  });
+
+  it("a wide panel beside the row it keeps clear comes in from that row", async () => {
+    await page.viewport(1280, 900);
+    const row = document.createElement("div");
+    row.style.cssText = "position: fixed; left: 800px; right: 0; top: 300px; height: 60px";
+    const { el } = await openAnchoredSheet("right: 20px; top: 310px", SLOW);
+    el.open = false;
+    host.append(row);
+    el.clear = row;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
+    expect(transitionsOf(sheet(el))).toContainEqual(move("23px"));
+  });
+
+  it("a wide panel moved to its anchor's other side by rows that arrive as it opens comes in from that side", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await openAnchoredSheet("left: 600px; top: 300px", SLOW);
+    el.open = false;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect(el.hasAttribute("data-placing")).toBe(true);
+    el.insertAdjacentHTML("beforeend", "<button style='height: 60px'>More</button>".repeat(6));
+    await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
+    expect(transitionsOf(sheet(el))).toContainEqual(move("0px -23px"));
+  });
+
+  it("a wide panel joined to the bar slides up its full height without fading", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await openAnchoredSheet("left: 600px; bottom: 0", `dock-to-bar ${SLOW}`);
+    await expect.poll(() => el.hasAttribute("data-placing")).toBe(false);
+    expect(transitionsOf(sheet(el))).toEqual([SLIDE]);
+    expect(veilMoves(el)).toEqual([FADE]);
+  });
+
+  it.each([390, 1280])(
+    "taking over from its anchor's open menu at %i wide, appears in place under a full veil",
+    async (width) => {
+      await page.viewport(width, 900);
+      const menu = (await mount(
+        '<wt-row-actions label="Dish" bottom-sheet style="position: fixed; top: 600px; left: 20px; --wt-duration-move: 9s"><button>Cancel</button></wt-row-actions>',
+      )) as WtRowActions;
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const step = document.createElement("wt-step-sheet") as WtStepSheet;
+      step.setAttribute("style", "--wt-duration-move: 9s");
+      step.anchor = menu;
+      step.innerHTML = ROWS;
+      host.append(step);
+      await step.updateComplete;
+      step.open = true;
+      await step.updateComplete;
+      await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
+      const menuLayer = menu.shadowRoot!.querySelector("[popover]")!;
+      expect(menuLayer.matches(":popover-open")).toBe(false);
+      expect(menuLayer.getAnimations({ subtree: true })).toEqual([]);
+      expect(layer(step).getAnimations({ subtree: true })).toEqual([]);
+      expect(getComputedStyle(sheet(step)).translate).toBe("none");
+      expect([veiled(veil(step)), veil(step).opacity]).toEqual([true, "1"]);
+
+      step.open = false;
+      await step.updateComplete;
+      step.open = true;
+      await step.updateComplete;
+      await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
+      expect(transitionsOf(sheet(step)), "opened later with no menu open").not.toEqual([]);
+      expect(veilMoves(step)).toEqual([FADE]);
+    },
+  );
 });

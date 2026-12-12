@@ -17,6 +17,7 @@ import {
   menuPanelWide,
   placeMenuPanel,
   rememberMenuPanel,
+  setPanelStart,
 } from "./menu-panel-placement.js";
 import {
   menuSheetBackIconStyles,
@@ -26,10 +27,10 @@ import {
   menuSheetHeadingStyles,
   menuSheetMessageStyles,
   menuSheetRowsStyles,
-  sheetEnterStyles,
   sheetLayerOpenStyles,
   sheetLayerStyles,
   sheetSurfaceStyles,
+  stepSheetRules,
 } from "./menu-sheet-styles.js";
 
 const SWIPE_CLOSE_PX = 60;
@@ -91,10 +92,6 @@ export class WtStepSheet extends LitElement {
       /* The panel's placement reads this padding as the highest its top may go, less a gap. */
       :host([data-sheet-panel]) [popover] {
         padding-block-start: max(var(--wt-keyboard-top), var(--wt-step-sheet-panel-top, 0px));
-      }
-      /* The menu it continues still veils the page. */
-      :host([data-over-menu]) [popover]::before {
-        display: none;
       }
       .sheet {
         display: flex;
@@ -216,9 +213,6 @@ export class WtStepSheet extends LitElement {
         border-radius: var(--wt-radius-lg);
         box-shadow: var(--wt-shadow-2);
       }
-      :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-      }
       :host([dock-to-bar][data-sheet-panel]) .sheet {
         border-end-start-radius: 0;
         border-end-end-radius: 0;
@@ -293,14 +287,8 @@ export class WtStepSheet extends LitElement {
           border: var(--wt-field-line-width) solid CanvasText;
         }
       }
-      @media (prefers-reduced-motion: no-preference) {
-        wt-dialog[open]::part(dialog),
-        :host([action-sheet][open]:not([data-sheet-panel])) .sheet,
-        :host(:not([data-sheet-panel])) [popover]:is(:popover-open, .\\:popover-open) .sheet {
-          ${sheetEnterStyles}
-        }
-      }
     `,
+    stepSheetRules,
   ];
 
   @property({ type: Boolean, reflect: true }) open = false;
@@ -501,6 +489,7 @@ export class WtStepSheet extends LitElement {
       this.#menu =
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
       this.toggleAttribute("data-over-menu", this.#menu !== null);
+      this.#setInPlace(this.#menu !== null);
       this.layer.showPopover();
       surfaceShown(this.layer);
       windowToggled(this, true);
@@ -509,6 +498,8 @@ export class WtStepSheet extends LitElement {
     const anchor = actions?.host ?? this.anchor;
     this.#carried =
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
+    // Back to a menu whose step is still open.
+    if (actions) this.#setInPlace(this.#carried !== undefined);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {
@@ -545,9 +536,15 @@ export class WtStepSheet extends LitElement {
     if (!this.hasAttribute("data-placing")) return;
     this.#panelPlace = undefined;
     if (this.#isShown()) this.#place();
+    // The panel moves from the place it was last drawn at, so draws it where this one starts.
+    void getComputedStyle(this.sheet).translate;
     this.#carried = undefined;
     this.removeAttribute("data-placing");
     this.#takeOver();
+  }
+
+  #setInPlace(inPlace: boolean): void {
+    for (const each of [this, this.#openLayer]) each?.toggleAttribute("data-in-place", inPlace);
   }
 
   /** Closes the anchor's menu in the frame this step is first seen, so no frame shows neither. */
@@ -603,6 +600,7 @@ export class WtStepSheet extends LitElement {
         Math.abs(this.#panelPlace.top - trigger.top) < 0.5,
     );
     if (!this.#panelPlace) return;
+    setPanelStart(this.sheet, this.#panelPlace, actions?.trigger ?? anchor!, this.dockToBar);
     if (this.#rememberedOn !== anchor) this.#forgetPlace();
     rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
     this.#rememberedOn = anchor;
@@ -747,6 +745,7 @@ export class WtStepSheet extends LitElement {
     this.removeAttribute("data-placing");
     this.removeAttribute("data-over-menu");
     this.removeAttribute("data-centered");
+    this.#setInPlace(false);
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();

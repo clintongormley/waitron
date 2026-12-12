@@ -1,6 +1,6 @@
 import { registerIcons } from "./wt-icon.js";
 import { html, nothing, render } from "lit";
-import { afterEach, describe, expect, it, onTestFinished, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
@@ -16,6 +16,8 @@ import {
   mount,
   mountInShadowRoot,
   recordFrames,
+  slidIn,
+  transitionsOf,
 } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
@@ -581,6 +583,7 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
   const panel = actionSheetPart(popup, "sheet");
   const rows = actionSheetPart(popup, "rows");
   const edge = trigger.getBoundingClientRect().top - 8;
+  await slidIn(panel);
   expect(panel.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
   expect(panel.getBoundingClientRect().left).toBe(8);
   el.insertAdjacentHTML("beforeend", "<button>View a bill</button>".repeat(30));
@@ -590,6 +593,7 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
 
   await userEvent.keyboard("{Escape}");
   await userEvent.click(trigger);
+  await slidIn(panel);
   expect(panel.getBoundingClientRect().top).toBeCloseTo(
     trigger.getBoundingClientRect().bottom + 8,
     0,
@@ -624,6 +628,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const box = panel.getBoundingClientRect();
     const button = trigger.getBoundingClientRect();
     expect(box.height).toBeGreaterThan(button.top - 16);
@@ -643,6 +648,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const box = panel.getBoundingClientRect();
     expect(rows.scrollHeight).toBe(rows.clientHeight);
     expect(box.top).toBeCloseTo(8, 0);
@@ -658,6 +664,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     expect(panel.getBoundingClientRect().bottom).toBeCloseTo(
       trigger.getBoundingClientRect().top - 8,
       0,
@@ -677,6 +684,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const button = trigger.getBoundingClientRect();
     expect(panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
     el.insertAdjacentHTML("beforeend", group(4));
@@ -702,7 +710,9 @@ describe("a panel taller than the room on either side of its trigger", () => {
     return { el, trigger, panel };
   }
 
-  test("rows its page adds as it opens: the panel is first shown where it ends up", async () => {
+  test("rows its page adds as it opens: with nothing moving, the panel is first shown where it ends up", async () => {
+    await commands.emulateReducedMotion("reduce");
+    onTestFinished(() => commands.emulateReducedMotion(null));
     const { trigger, panel } = await lateRows(9);
     const recording = recordFrames(() => panel);
     await userEvent.click(trigger);
@@ -765,6 +775,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const box = panel.getBoundingClientRect();
     expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
     expect(box.bottom).toBeCloseTo(792, 0);
@@ -790,7 +801,7 @@ describe("a wide panel whose rows grow after it opened", () => {
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
-    await frames(2);
+    await slidIn(panel);
     const { height } = panel.getBoundingClientRect();
     const tall = trigger.getBoundingClientRect().height;
     el.style.top = `${792 - height - 8 - tall}px`;
@@ -831,6 +842,7 @@ test.each(["display", "visibility"])(
     el.show();
     const panel = actionSheetPart(el.shadowRoot!, "sheet");
     await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await slidIn(panel);
     const { left, right, top, bottom } = panel.getBoundingClientRect();
     expect((left + right) / 2).toBeCloseTo(900, 0);
     expect((top + bottom) / 2).toBeCloseTo(450, 0);
@@ -3259,4 +3271,71 @@ it("paints a disabled trigger at the disabled opacity", async () => {
   const el = await mount('<wt-row-actions label="Devices" disabled></wt-row-actions>');
   host.style.setProperty("--wt-opacity-disabled", "0.3");
   expect(getComputedStyle(el.shadowRoot!.querySelector("button")!).opacity).toBe("0.3");
+});
+
+describe("how a menu sheet comes in", () => {
+  const SLIDE = {
+    property: "translate",
+    path: ["0px 100%", "none"],
+    easing: "ease-out",
+    duration: 9000,
+  };
+  const SLOW = 'style="--wt-duration-move: 9s"';
+  const FADE = { property: "opacity", path: ["0", "1"], easing: "ease-out", duration: 9000 };
+  const ROLE_MENU =
+    '<div role="menu"><button role="menuitemradio" aria-checked="true">Bill 1</button><button role="menuitemradio" aria-checked="false">Bill 2</button></div>';
+
+  beforeEach(async () => {
+    await commands.emulateReducedMotion("no-preference");
+  });
+  afterEach(async () => {
+    await commands.emulateReducedMotion(null);
+    await page.viewport(1280, 900);
+  });
+
+  it.each([
+    ["actions", "", "<button>Edit</button>"],
+    ["a menu of choices opened at its top", "starts-at-top", ROLE_MENU],
+  ])("with %s, slides up its full height while the veil fades in", async (_, attributes, rows) => {
+    await page.viewport(390, 844);
+    const { el, popup, trigger } = await menuSheet(
+      rows,
+      `style="--wt-duration-move: 9s; --wt-menu-sheet-bottom-offset: 80px" ${attributes}`,
+    );
+    const sheet = actionSheetPart(popup);
+    for (const opened of ["first", "again"]) {
+      expect(transitionsOf(sheet), opened).toEqual([SLIDE]);
+      expect(transitionsOf(popup, "::before"), opened).toEqual([FADE]);
+      expect(document.activeElement, opened).toBe(el.querySelector("button"));
+      expect(popup.scrollTop, opened).toBe(0);
+      expect(sheet.getBoundingClientRect().top, opened).toBeGreaterThan(700);
+      (el as WtRowActions).hide();
+      expect(popup.getAnimations({ subtree: true }), opened).toEqual([]);
+      await userEvent.click(trigger);
+    }
+  });
+
+  it("opened wide and then narrow, slides up its full height the second time", async () => {
+    const { el, popup } = await menuSheet("<button>Edit</button>", SLOW);
+    await frames(2);
+    (el as WtRowActions).hide();
+    await page.viewport(390, 844);
+    (el as WtRowActions).show();
+    expect(transitionsOf(actionSheetPart(popup))).toEqual([SLIDE]);
+  });
+
+  it("joined to the bar, a wide one slides up its full height without fading", async () => {
+    const { popup } = await menuSheet("<button>Edit</button>", `dock-to-bar ${SLOW}`);
+    await frames(2);
+    expect(transitionsOf(actionSheetPart(popup))).toEqual([SLIDE]);
+  });
+
+  it("is in place at once under reduced motion", async () => {
+    await commands.emulateReducedMotion("reduce");
+    await page.viewport(390, 844);
+    const { popup } = await menuSheet("<button>Edit</button>");
+    expect(popup.getAnimations({ subtree: true })).toEqual([]);
+    expect(actionSheetPart(popup).getBoundingClientRect().bottom).toBe(844);
+    expect(getComputedStyle(popup, "::before").opacity).toBe("1");
+  });
 });
