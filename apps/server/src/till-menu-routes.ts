@@ -358,6 +358,9 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         }
         return {
           sends,
+          numbered:
+            zoneId !== undefined &&
+            (await VENUE_SERVICE.resolveSalePolicy(tx, zoneId)).collectionNumber === "numbered",
           deadEnds: sends ? await findDeadEnds(tx, zoneId ?? null, asked, at) : [],
           stations: await availableStations(tx, at),
         };

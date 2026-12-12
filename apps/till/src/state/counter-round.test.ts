@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
-import type { DeadEndAnswer } from "../api/drafts-api.js";
+import type { SaleDeadEndAnswer } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { askCounterDeadEnds, readCounterLines } from "./counter-round.js";
 import { WorkingOrderStore } from "./working-order.js";
@@ -22,9 +22,10 @@ const soup = { product: dish("soup", "Soup"), quantity: "1" };
 const chips = { product: dish("chips", "Chips"), quantity: "1" };
 const pie = { product: dish("pie", "Pie"), quantity: "1" };
 
-function unavailable(...dishes: [key: string, name: string][]): DeadEndAnswer {
+function unavailable(...dishes: [key: string, name: string][]): SaleDeadEndAnswer {
   return {
     sends: true,
+    numbered: false,
     deadEnds: dishes.map(([key, name]) => ({
       key,
       name,
@@ -110,8 +111,8 @@ it("discards a routing answer for the previous opening of the same order", async
   const store = new WorkingOrderStore();
   store.loadFrom("order", [bread, soup]);
   const api = new TillApi();
-  let answer!: (result: DeadEndAnswer) => void;
-  const pending = new Promise<DeadEndAnswer>((resolve) => (answer = resolve));
+  let answer!: (result: SaleDeadEndAnswer) => void;
+  const pending = new Promise<SaleDeadEndAnswer>((resolve) => (answer = resolve));
   vi.spyOn(api, "askSaleDeadEnds").mockReturnValue(pending);
   const open = vi.fn(async () => ({ choices: {}, removed: ["0"] }));
   const result = askCounterDeadEnds(api, store, "counter", {

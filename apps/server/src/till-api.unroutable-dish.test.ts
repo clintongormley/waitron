@@ -23,7 +23,7 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { payments } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
-import { setRoutingCell, setStationToday } from "@waitron/venue-service";
+import { setRoutingCell, setStationToday, setZoneSalePolicyOverride } from "@waitron/venue-service";
 import {
   billRefundFields,
   billShare,
@@ -1105,6 +1105,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     });
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await response.json()).toMatchObject({
+      numbered: false,
       sends: true,
       deadEnds: [{ key: "0", name: made.name, why: "switched_off" }],
     });
@@ -1119,6 +1120,10 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         productIds: [made.productId],
       }),
     );
+    await inTx(v, async (tx) => {
+      await setZoneSalePolicyOverride(tx, v.tables.zoneId, "collectionNumber", "numbered");
+      await setZoneSalePolicyOverride(tx, v.counter.zoneId, "collectionNumber", "none");
+    });
     const tableStation = await station("Table bar");
     const counterStation = await station("Counter bar");
     await routeTo(made.productId, tableStation, v.tables.zoneId);
@@ -1143,6 +1148,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       });
       expect(question.status, await question.clone().text()).toBe(200);
       expect(await question.json()).toMatchObject({
+        numbered: true,
         sends: true,
         deadEnds: [{ key: "0", name: made.name, stationId: tableStation }],
       });
