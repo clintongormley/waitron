@@ -21,12 +21,14 @@ guide while you add a device or match its number.
   profile. Check search against the mounted form. In `devices-screen.save-state.test.ts`, check
   an equipment-free profile's name-only save and a round trip back to it with a hidden stored
   choice. The round trip stays quiet and keeps the choice. Keep supported equipment save and
-  refusal tests. Give fixtures the capabilities their existing assertions rely on.
-- [ ] In `devices-screen.ts`, reuse the role map from `devices-list-presentation.ts` for Edit
-  and search. Receipt, slip and invoice use `print-receipt`, drawer `open-cash-drawer`, reader
+  refusal tests. Rewrite the equipment expectations in `device-setting-search.test.ts` to
+  exercise each capability once. Give fixtures the capabilities their existing assertions rely on.
+- [ ] In `devices-screen.ts`, export and reuse `EQUIPMENT_CAPABILITIES` from
+  `devices-list-presentation.ts` for Edit and search. Receipt, slip and invoice use `print-receipt`, drawer `open-cash-drawer`, reader
   `integrated-card-payment` plus its permission and read checks. While the profile is unknown,
   offer Name and Device profile. Use m6's bare identity fields with profile name and kind,
-  the full-size switch group only where staff can sign in, and “Is this till at a prep station?”
+  the full-size switch group only for a till, phone or tablet profile with another of
+  the same kind, and “Is this till at a prep station?”
   with “No” and the existing station choices and eligibility. Use “Printers and card reader”
   when both show, “Printers” for printer fields without a reader, and “Equipment” for a
   reader or drawer without printers. Clear the bordered group styling and localize the changed
@@ -41,8 +43,8 @@ guide while you add a device or match its number.
   via `devices-screen.ts` and `help-guide.ts`: Add a device links to `#add-a-device` and explains
   when a request appears. The number step links to `#no-matching-number` and explains where the
   number appears. Keep the approved prompt. Cover revisiting a verified request, deleted devices
-  and what a profile decides, including prep. Link to these instructions from both
-  `table-service.md` and `kitchen-service.md` language pairs. Remove A1851 from the backlog.
+  and what a profile decides, including prep. Replace the pairing walkthrough in both `table-service.md` files with a link to Add a device.
+  Rewrite both `kitchen-service.md` prep-station sections using m6's wording and keep `#device-station`. Remove A1851 from the backlog.
 - [ ] Run the changed suites plus `devices-screen.a11y.test.ts`, `device-edit.unsaved.test.ts`,
   `dashboard-app.search-device-settings.test.ts` and `device-setting-search.test.ts` with focused
   Vitest runs. Run the guide links and size guards and both package typechecks. Capture m6 and
