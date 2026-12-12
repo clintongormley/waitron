@@ -394,6 +394,7 @@ describe("a closed gate's page for a person", () => {
       expect(known.status).toBe(503);
       const html = await known.text();
       expect(html).toContain(`<html lang="${locale}">`);
+      expect(html).toContain(`<h1>${words.title}</h1>`);
       expect(html).toContain(`<p>${words.body}</p>`);
       const unknown = await closedApp({ successorKnown: false }).request("/pos/", { headers });
       expect(unknown.status).toBe(503);

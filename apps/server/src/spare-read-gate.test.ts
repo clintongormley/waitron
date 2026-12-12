@@ -192,23 +192,6 @@ const VENUE = "https://waitron.local";
 const OWN = "https://box-bbbb.waitron.local";
 
 it.each(previewLocales)(
-  "shows the silent main box’s duration and switch link in %s",
-  async (locale) => {
-    const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
-    const response = await app.request(`${OWN}/servers`, {
-      headers: { "Accept-Language": locale },
-    });
-    expect(response.status).toBe(200);
-    const html = await response.text();
-    const words = SPARE_WORDS[locale];
-    const duration = formatDuration(65_000, locale);
-    expect(html).toContain(escapeHtml(words.mainSilent.replace("{duration}", duration)));
-    expect(html).toMatch(/\b1\s+minut\b/);
-    expect(html).toContain(`<a href="/handover/emergency">${escapeHtml(words.openSwitch)}</a>`);
-  },
-);
-
-it.each(previewLocales)(
   "answers in %s when the main box is back or a spare refuses an API read",
   async (locale) => {
     const app = fixture();
@@ -282,9 +265,14 @@ it.each([
   }
 });
 
-it.each(["en-GB", "es-ES"] as const)(
+it.each([
+  ["en-GB", /\b1\s+minute\b/],
+  ["es-ES", /\b1\s+minuto\b/],
+  ["ca-ES", /\b1\s+minut\b/],
+  ["ca-ES-valencia", /\b1\s+minut\b/],
+] as const)(
   "the closed page says for how long a silent main server has not answered and links to the switch: %s",
-  async (locale) => {
+  async (locale, minute) => {
     const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
     for (const path of ["/", "/devices", "/servers", "/pos/tabs/counter"]) {
       const body = await (
@@ -293,6 +281,7 @@ it.each(["en-GB", "es-ES"] as const)(
       expect(body).toContain(
         SPARE_WORDS[locale].mainSilent.replace("{duration}", () => formatDuration(65_000, locale)),
       );
+      expect(body).toMatch(minute);
       expect(body).toContain(`<a href="/handover/emergency">${SPARE_WORDS[locale].openSwitch}</a>`);
       expect(body).not.toContain(SPARE_WORDS[locale].mainUnreached);
       expect(body).not.toContain(SPARE_WORDS[locale].mainBack);

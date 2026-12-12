@@ -1896,7 +1896,7 @@ it.each([
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+it.each(["es-ES", "ca-ES", "ca-ES-valencia"] as const)(
   "translates each public handover message for %s",
   (locale) => {
     const localized = startupText(locale);
