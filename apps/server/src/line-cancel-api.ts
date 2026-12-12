@@ -36,7 +36,7 @@ import { readCancellationContext } from "./line-cancel-context.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import type { Logger } from "./logger.js";
-import { madeHereSinkFor, replayPrepayMadeHere, sendingCfg } from "./made-here.js";
+import { replayPrepayMadeHere, sendingCfg } from "./made-here.js";
 import { partyRevision } from "./parties.js";
 import {
   freeItemRefund,
@@ -94,7 +94,6 @@ export async function cancelCompletingBill<T>(
     fiscal: Parameters<typeof issueIfFullyPaid>[1];
     cfg: Parameters<typeof issueIfFullyPaid>[2];
     operatorId: string;
-    madeHereSink: ReturnType<typeof madeHereSinkFor>;
   },
   ask: boolean,
   cancel: (complete: (billId: string) => ReturnType<typeof issueIfFullyPaid>) => Promise<T>,
@@ -115,7 +114,7 @@ export async function cancelCompletingBill<T>(
             }
           : {},
       );
-      await replayPrepayMadeHere(tx, { madeHereSink: deps.madeHereSink }, billId);
+      await replayPrepayMadeHere(tx, deps.cfg, billId);
       return invoice;
     });
   if (!ask) return run();
@@ -434,7 +433,7 @@ export function mountLineCancelApi(
                 : undefined;
             return cancelCompletingBill(
               tx,
-              { fiscal, cfg, operatorId: session.personId, madeHereSink: madeHereSinkFor(c) },
+              { fiscal, cfg, operatorId: session.personId },
               !closeConfirmed && ask.outcome === "remove_charge",
               (completeAdjustment) =>
                 cancelItem(

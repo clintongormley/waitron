@@ -26,7 +26,7 @@ import {
 } from "./line-cancel-input.js";
 import type { Logger } from "./logger.js";
 import { requestLocale } from "./login-locale.js";
-import { madeHereSinkFor, sendingCfg } from "./made-here.js";
+import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -49,10 +49,7 @@ function parseDishes(raw: unknown): CancelDish[] {
       expectedContext: parseCancellationContext(dish.expectedContext),
     };
   });
-  const named = dishes.flatMap(({ lineId, lineIds }) => [
-    ...(lineIds?.includes(lineId) === true ? [] : [lineId]),
-    ...(lineIds ?? []),
-  ]);
+  const named = dishes.flatMap(({ lineId, lineIds }) => lineIds ?? [lineId]);
   if (new Set(named).size !== named.length) throw invalid("dishes");
   return dishes;
 }
@@ -146,7 +143,7 @@ export function mountCancelItemsApi(
             await checkZones(tx, current, [{ partyId }]);
             return cancelCompletingBill(
               tx,
-              { fiscal, cfg, operatorId: session.personId, madeHereSink: madeHereSinkFor(c) },
+              { fiscal, cfg, operatorId: session.personId },
               !closeConfirmed && ask.outcome === "remove_charge",
               (complete) =>
                 cancelItems(

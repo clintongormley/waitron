@@ -1,11 +1,13 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { adjustments } from "@waitron/adjustments";
-import { persons, ticketItems } from "@waitron/db";
+import { kitchenPrintJobs, kitchenStations, orderEvents, persons, ticketItems } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createPrinter } from "@waitron/printing";
+import { attachPrinterToStation } from "./station-printers.js";
 import { send } from "./testing/bill-venue.js";
 import {
   CANCEL_REASON,
@@ -18,14 +20,15 @@ import {
   sendSpecDishes,
   setupSetMenuSpecVenue,
   specBill,
+  specDeps,
   specGrouping,
   specLineId,
   specRows,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
-import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
+import { advanceTicketItem } from "./working-order-kitchen-service.js";
 
 let spec: SpecVenue;
 let app: Hono;
@@ -38,6 +41,16 @@ useVenueDb({
   setup: async (db) => {
     spec = await setupSetMenuSpecVenue(db);
     const { venue } = spec;
+    await inTx(venue, async (tx) => {
+      const stations = await tx.select({ id: kitchenStations.id }).from(kitchenStations);
+      const printer = await createPrinter(tx, {
+        name: "Kitchen printer",
+        transport: "cloud_poll",
+        pollId: `poll-${crypto.randomUUID()}`,
+      });
+      for (const { id } of stations)
+        await attachPrinterToStation(tx, { stationId: id, printerId: printer.id });
+    });
     const { token } = await inTx(venue, async (tx) => {
       const [admin] = await tx
         .select({ id: persons.id })
@@ -53,15 +66,7 @@ useVenueDb({
     app = new Hono();
     mountTillApi(
       app,
-      {
-        db,
-        backend: venue.backend,
-        clock: venue.clock,
-        cfg: venue.cfg,
-        venueLocale: "es-ES",
-        secureCookies: false,
-        admission: testTradingAdmission(),
-      },
+      { ...specDeps(spec), cfg: venue.cfg, venueLocale: "es-ES", secureCookies: false },
       () => {},
     );
   },
@@ -89,9 +94,9 @@ const soupsOf = async (billId: string) =>
 async function cancel(
   billId: string,
   dishes: Parameters<typeof cancelItemsRequest>[2],
-  overrides: object = {},
+  overrides?: Record<string, unknown>,
 ) {
-  const { path, body } = await cancelItemsRequest(spec.venue.db, billId, dishes, { ...overrides });
+  const { path, body } = await cancelItemsRequest(spec.venue.db, billId, dishes, overrides);
   return send(app, cookie, "POST", path, body);
 }
 
@@ -170,6 +175,77 @@ describe("cancelling several dishes of a bill with set menus", () => {
       for (const { quantity } of recorded) expect(quantity).toBe(1000);
     },
   );
+
+  it("cancels a broken-up row's portions in line order, whatever order the request lists them in", async () => {
+    const { venue } = spec;
+    const bill = await soupsAndHake();
+    const soups = await soupsOf(bill.tabId);
+    const inMenu = soups.find(({ setMenuLineId }) => setMenuLineId !== null)!;
+    const row = soups
+      .filter(({ setMenuLineId }) => setMenuLineId === null)
+      .sort((a, b) => a.lineNo - b.lineNo)
+      .map(({ id }) => id);
+    expect(row).toHaveLength(2);
+    const answer = await cancel(bill.tabId, [inMenu.id, [...row].reverse()], {
+      preparationStarted: true,
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const removed = await venue.db
+      .select({ lineId: orderEvents.lineId })
+      .from(orderEvents)
+      .where(and(eq(orderEvents.fromOrderId, bill.tabId), eq(orderEvents.kind, "dish.cancelled")))
+      .orderBy(sql`rowid`);
+    expect(removed.map(({ lineId }) => lineId)).toEqual([inMenu.id, ...row]);
+  });
+
+  it("takes off a broken-up row's portions, recording only the one the kitchen started", async () => {
+    const { venue } = spec;
+    const bill = await soupsAndHake();
+    const soups = await soupsOf(bill.tabId);
+    const inMenu = soups.find(({ setMenuLineId }) => setMenuLineId !== null)!;
+    const row = soups.filter(({ setMenuLineId }) => setMenuLineId === null).map(({ id }) => id);
+    const started = row[1]!;
+    await inTx(venue, async (tx) => {
+      const [ticket] = await tx
+        .select({ id: ticketItems.id })
+        .from(ticketItems)
+        .where(eq(ticketItems.workingOrderLineId, started));
+      await advanceTicketItem(tx, ticket!.id, "preparing");
+    });
+    const others = (await specRows(spec, bill.tabId))
+      .filter(
+        ({ setMenuRole, id }) => setMenuRole !== "set_menu" && ![inMenu.id, ...row].includes(id),
+      )
+      .map(({ id }) => id);
+    expect(others).toHaveLength(1);
+    const slipIds = async () =>
+      (
+        await venue.db
+          .select({ id: kitchenPrintJobs.printJobId })
+          .from(kitchenPrintJobs)
+          .where(
+            and(
+              eq(kitchenPrintJobs.workingOrderId, bill.tabId),
+              eq(kitchenPrintJobs.correctionSlip, true),
+            ),
+          )
+      ).map(({ id }) => id);
+    expect(await slipIds()).toEqual([]);
+    const answer = await cancel(bill.tabId, [inMenu.id, row], {
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const left = (await specRows(spec, bill.tabId)).filter(
+      ({ setMenuRole }) => setMenuRole !== "set_menu",
+    );
+    expect(left.map(({ id }) => id)).toEqual(others);
+    expect(await recordsOf(bill.tabId)).toMatchObject([
+      { action: "cancel", quantity: 1000, chargeKept: false },
+    ]);
+    expect(await recordsOf(bill.tabId)).toHaveLength(1);
+    expect(await slipIds()).toHaveLength(3);
+  });
 
   it("leaves out a portion of a broken-up row whose charge was kept before", async () => {
     const { venue } = spec;

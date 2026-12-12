@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { workingOrderLines, type Transaction } from "@waitron/db";
-import { AppError, decimal, decimalToThousandths, thousandthsToDecimal } from "@waitron/shared";
+import { AppError, stringToThousandths, thousandthsToDecimal } from "@waitron/shared";
 import type { CheckedApprover } from "./adjustments-apply.js";
 import {
   orderedCancellationContext,
@@ -10,12 +10,12 @@ import {
   type CancellationContext,
 } from "./line-cancel-context.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
-import { partyRevision, runServiceCommand } from "./parties.js";
+import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireReopenedBillParty } from "./reopened-party-guard.js";
 import { assertTabOpen } from "./stored-order-lines.js";
-import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
+import type { TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
 import { readOrderRevision, type OrderAttendance } from "./working-order-context.js";
 import "./errors.js";
@@ -63,9 +63,7 @@ function cancellable({ lineId, lineIds }: Named, context: CancellationContext): 
     .filter((row) => ids.includes(row.lineId))
     .reduce(
       (total, { quantity, cancelledQuantity }) =>
-        total +
-        decimalToThousandths(decimal(quantity)) -
-        decimalToThousandths(decimal(cancelledQuantity)),
+        total + stringToThousandths(quantity) - stringToThousandths(cancelledQuantity),
       0,
     );
 }
@@ -73,62 +71,68 @@ function cancellable({ lineId, lineIds }: Named, context: CancellationContext): 
 export const cancellableQuantity = (dish: Named, context: CancellationContext) =>
   thousandthsToDecimal(cancellable(dish, context));
 
-/** Whether the kitchen was sent any of the dish. */
-const wasSent = (context: CancellationContext) =>
+/** Whether any of the dish was fired to the kitchen. */
+const wasFired = (context: CancellationContext) =>
   context.components.some((component) => component.firedAt !== null);
 
 /** Whether cancelling the dish counts as preparation started: `preparationStarted` says nothing of
- * a dish the kitchen was never sent. */
+ * a dish never fired. */
 export const cancelsStarted = (context: CancellationContext, preparationStarted?: boolean) =>
-  context.stage === "started" || (preparationStarted === true && wasSent(context));
+  context.stage === "started" || (preparationStarted === true && wasFired(context));
 
-/** Every dish `ask` names, in line order, once the bill, both revisions and each dish are still as
- * `ask` read them. Reads only. */
-async function requireUnchanged(tx: Transaction, partyId: string, ask: CancelItemsCommand) {
+/** Every dish `ask` names, in line order and each row's portions too, once the bill, both
+ * revisions and each dish are still as `ask` read them. Reads only. */
+async function requireUnchanged(
+  tx: Transaction,
+  partyId: string,
+  ask: CancelItemsCommand,
+): Promise<Named[]> {
   const { billId } = ask.expectedEdit;
   const billRevision = await assertTabOpen(tx, billId);
-  const revision = await partyRevision(tx, partyId);
-  if (revision !== ask.expectedPartyRevision)
-    throw new AppError("party.out_of_date", { partyId, revision });
+  await checkPartyRevision(tx, partyId, ask.expectedPartyRevision, "any");
   if (billRevision !== ask.expectedBillRevision)
     throw new AppError("working_order.out_of_date", {
       workingOrderId: billId,
       revision: billRevision,
     });
   const rows = await tx
-    .select({
-      id: workingOrderLines.id,
-      lineNo: workingOrderLines.lineNo,
-      billId: workingOrderLines.workingOrderId,
-    })
+    .select({ id: workingOrderLines.id, lineNo: workingOrderLines.lineNo })
     .from(workingOrderLines)
     .where(
-      inArray(
-        workingOrderLines.id,
-        ask.dishes.map(({ lineId }) => lineId),
+      and(
+        eq(workingOrderLines.workingOrderId, billId),
+        inArray(
+          workingOrderLines.id,
+          ask.dishes.map(({ lineId }) => lineId),
+        ),
       ),
     );
-  const lineNoOf = new Map(
-    rows.filter((row) => row.billId === billId).map(({ id, lineNo }) => [id, lineNo]),
-  );
+  const lineNoOf = new Map(rows.map(({ id, lineNo }) => [id, lineNo]));
+  const dishes: Named[] = [];
   for (const { lineId, lineIds, expectedContext } of ask.dishes) {
     if (!lineNoOf.has(lineId)) throw new AppError("tab.line_not_found", { tabId: billId, lineId });
-    await requireRowCancellationContext(tx, partyId, lineId, expectedContext, lineIds);
+    const { dishIds } = await requireRowCancellationContext(
+      tx,
+      partyId,
+      lineId,
+      expectedContext,
+      lineIds,
+    );
+    dishes.push({ lineId, ...(lineIds === undefined ? {} : { lineIds: dishIds }) });
   }
-  return [...ask.dishes].sort((a, b) => lineNoOf.get(a.lineId)! - lineNoOf.get(b.lineId)!);
+  return dishes.sort((a, b) => lineNoOf.get(a.lineId)! - lineNoOf.get(b.lineId)!);
 }
 
-/** The dish as it now stands, or its portions still to cancel one by one where they no longer make
- * one row: cancelling an earlier dish can move one of them into a set menu. */
-async function readAsItStands(
+/** The row's context as it now stands, or undefined where its portions no longer make one row:
+ * cancelling an earlier dish can move one of them into a set menu. */
+async function readRow(
   tx: Transaction,
   partyId: string,
-  { lineId, lineIds }: CancelDish,
-): Promise<Named[]> {
-  if (lineIds === undefined) return [{ lineId }];
+  lineId: string,
+  lineIds: readonly string[],
+): Promise<CancellationContext | undefined> {
   try {
-    await readCancellationContext(tx, partyId, lineId, lineIds);
-    return [{ lineId, lineIds }];
+    return await readCancellationContext(tx, partyId, lineId, lineIds);
   } catch (error) {
     if (
       !(error instanceof AppError) ||
@@ -136,15 +140,12 @@ async function readAsItStands(
       (error.params as { field?: string }).field !== "lineIds"
     )
       throw error;
-    const portions = [];
-    for (const id of lineIds)
-      if (cancellable({ lineId: id }, await readCancellationContext(tx, partyId, id)) > 0)
-        portions.push({ lineId: id });
-    return portions;
+    return undefined;
   }
 }
 
-/** Cancels every dish `ask` names, or none. `complete` runs once, after the last dish. */
+/** Cancels every dish `ask` names; a refusal undoes them all with the caller's transaction. When the
+ * charges come off, `complete` runs once, after the last dish. */
 export async function cancelItems(
   tx: Transaction,
   cfg: TradingContext,
@@ -157,7 +158,6 @@ export async function cancelItems(
     complete: (billId: string) => Promise<TillSaleResult | null>;
   },
 ): Promise<CancelItemsAnswer> {
-  await requireEconomicWrite(tx, cfg, ask.admission);
   const { billId } = ask.expectedEdit;
   return runServiceCommand(
     tx,
@@ -169,6 +169,7 @@ export async function cancelItems(
       dishes: ask.dishes
         .map((dish) => ({
           ...dish,
+          ...(dish.lineIds === undefined ? {} : { lineIds: [...dish.lineIds].sort() }),
           expectedContext: orderedCancellationContext(dish.expectedContext),
         }))
         .sort((a, b) => (a.lineId < b.lineId ? -1 : 1)),
@@ -181,10 +182,10 @@ export async function cancelItems(
       approverId: ask.approver?.personId,
     },
     async () => {
-      const cancelOne = async (dish: Named) => {
+      let revision = ask.expectedPartyRevision;
+      const cancelOne = async (dish: Named, context: CancellationContext) => {
         const { lineId, lineIds } = dish;
-        const context = await readCancellationContext(tx, partyId, lineId, lineIds);
-        await cancelItem(
+        ({ revision } = await cancelItem(
           tx,
           cfg,
           partyId,
@@ -192,13 +193,13 @@ export async function cancelItems(
           {
             admission: ask.admission,
             expectedEdit: ask.expectedEdit,
-            expectedPartyRevision: await partyRevision(tx, partyId),
+            expectedPartyRevision: revision,
             expectedBillRevision: await readOrderRevision(tx, billId),
             expectedContext: context,
             ...(lineIds === undefined ? {} : { lineIds }),
             quantity: cancellableQuantity(dish, context),
             outcome: ask.outcome,
-            preparationStarted: wasSent(context) ? ask.preparationStarted : undefined,
+            preparationStarted: wasFired(context) ? ask.preparationStarted : undefined,
             submissionId: createHash("sha256")
               .update(JSON.stringify([ask.submissionId, lineId]))
               .digest("hex"),
@@ -209,10 +210,20 @@ export async function cancelItems(
           operatorId,
           attendance,
           { fallbackLocale: policy.fallbackLocale },
-        );
+        ));
       };
-      for (const dish of await requireUnchanged(tx, partyId, ask))
-        for (const standing of await readAsItStands(tx, partyId, dish)) await cancelOne(standing);
+      for (const { lineId, lineIds } of await requireUnchanged(tx, partyId, ask)) {
+        const row = lineIds && (await readRow(tx, partyId, lineId, lineIds));
+        if (row !== undefined) {
+          await cancelOne({ lineId, lineIds }, row);
+          continue;
+        }
+        for (const id of lineIds ?? [lineId]) {
+          const context = await readCancellationContext(tx, partyId, id);
+          if (lineIds === undefined || cancellable({ lineId: id }, context) > 0)
+            await cancelOne({ lineId: id }, context);
+        }
+      }
       const invoice = ask.outcome === "remove_charge" ? await policy.complete(billId) : null;
       return {
         revision: await partyRevision(tx, partyId),

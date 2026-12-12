@@ -8,6 +8,7 @@ import {
   deviceProfiles,
   devices,
   lineServiceCancellations,
+  orderDrafts,
   orderEvents,
   parties,
   printJobs,
@@ -24,7 +25,9 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPinThrottle } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listDepartments, setProfileServiceAccess } from "@waitron/venue-service";
+import { readBillEditState } from "./bill-editing.js";
 import { storePrepayMadeHere } from "./made-here.js";
+import { saveDraft } from "./order-drafts.js";
 import {
   billWith,
   inTx,
@@ -47,6 +50,7 @@ import {
   watchedOrder,
 } from "./testing/watched-scrypt.js";
 import { mountTillApi } from "./till-api.js";
+import type { TillApiDeps } from "./till-api-deps.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 
 vi.mock("node:crypto", async (importOriginal) =>
@@ -112,6 +116,19 @@ async function hold(bill: { partyId: string; billId: string }, ...names: string[
   return (await dishesOf(bill.billId)).map(({ id }) => id).filter((id) => !known.has(id));
 }
 
+/** Saves a draft on the bill as `personId`, who then holds its editing. */
+async function draftBy(personId: string, { partyId, billId }: { partyId: string; billId: string }) {
+  return inTx(venue, async (tx) =>
+    saveDraft(tx, partyId, personId, {
+      billId,
+      expectedEdit: await readBillEditState(tx, billId),
+      draftId: null,
+      revision: 0,
+      lines: [{ menuItemId: venue.item("Bread"), quantity: "1" }],
+    }),
+  );
+}
+
 async function contribute(billId: string, amount: string) {
   const path = `/api/working-orders/${billId}/payments`;
   const body = await observedPaymentBody(venue.db, path, {
@@ -143,10 +160,33 @@ const setCapabilities = (capabilities: (typeof deviceProfiles.$inferSelect)["cap
   });
 
 type Ask = Awaited<ReturnType<typeof cancelItemsRequest>>;
-const ask = (billId: string, ...rest: [Parameters<typeof cancelItemsRequest>[2], object?]) =>
-  cancelItemsRequest(venue.db, billId, rest[0], { ...rest[1] });
+const ask = (
+  billId: string,
+  dishes: Parameters<typeof cancelItemsRequest>[2],
+  overrides?: Record<string, unknown>,
+) => cancelItemsRequest(venue.db, billId, dishes, overrides);
 const post = ({ path, body }: Ask, cookie = venue.cookie.staff, app = venue.app) =>
   send(app, cookie, "POST", path, body);
+
+/** The till API over the same venue, with a setting of its own. */
+function appWith(own: Partial<TillApiDeps>) {
+  const app = new Hono();
+  mountTillApi(
+    app,
+    {
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      cfg: venue.cfg,
+      venueLocale: venue.venueLocale,
+      secureCookies: false,
+      ...own,
+    },
+    () => {},
+  );
+  return app;
+}
 
 async function everything() {
   return {
@@ -160,6 +200,7 @@ async function everything() {
       .orderBy(lineServiceCancellations.lineId),
     adjustments: await venue.db.select().from(adjustments).orderBy(adjustments.id),
     commands: await venue.db.select().from(serviceCommands).orderBy(serviceCommands.id),
+    drafts: await venue.db.select().from(orderDrafts).orderBy(orderDrafts.id),
     events: await venue.db.select().from(orderEvents).orderBy(orderEvents.id),
     jobs: await venue.db.select().from(printJobs).orderBy(printJobs.id),
     sales: await venue.db.select().from(sales).orderBy(sales.id),
@@ -224,7 +265,7 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(jobs).toHaveLength(2);
   });
 
-  it("lets a never-sent dish just come off beside a started and a fired one", async () => {
+  it("lets a never-fired dish just come off beside a started and a fired one", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     const [pizza, burger] = bill.ids;
     const [salad] = await hold(bill, "Salad");
@@ -288,7 +329,7 @@ describe("cancelling several sent dishes of one bill", () => {
     );
   });
 
-  it("refuses to keep the charge when one dish was never sent, changing nothing", async () => {
+  it("refuses to keep the charge when one dish was never fired, changing nothing", async () => {
     const bill = await sent(["Pizza"]);
     const [salad] = await hold(bill, "Salad");
     await start(bill.ids[0]!);
@@ -484,6 +525,37 @@ describe("a repeated request", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it("answers the same whatever order it lists a row's portions in", async () => {
+    const bill = await billWith(venue, [{ name: "Burger", quantity: "3" }, { name: "Pizza" }]);
+    const [a, b, c, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
+    const request = await ask(bill.billId, [[a!, b!, c!], pizza!]);
+    const first = await post(request);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const before = await everything();
+    const [row, ...others] = request.body.dishes as object[];
+    const dishes = [{ ...row, lineIds: [c, a, b] }, ...others];
+    expect(await post({ ...request, body: { ...request.body, dishes } })).toEqual(first);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("is answered while the box waits for a restart, though a fresh request is refused", async () => {
+    const bill = await sent(["Pizza", "Burger", "Water"]);
+    const admission = testTradingAdmission();
+    const app = appWith({ admission });
+    const request = await ask(bill.billId, bill.ids.slice(0, 2));
+    const first = await post(request, venue.cookie.staff, app);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const fresh = await ask(bill.billId, [bill.ids[2]!]);
+    const before = await everything();
+    admission.requireRestart();
+    expect(await post(request, venue.cookie.staff, app)).toEqual(first);
+    expect(await post(fresh, venue.cookie.staff, app)).toEqual({
+      status: 409,
+      json: { code: "venue.time_zone_not_ready", params: { reason: "restart_required" } },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
   it("refuses the id with another list of dishes", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     const request = await ask(bill.billId, bill.ids.slice(0, 2));
@@ -571,21 +643,7 @@ describe("the approver's PIN", () => {
       reasonId: venue.reasonId.houseVoid,
       approver: { personId: venue.managerId, pin: "9999" },
     });
-    const app = new Hono();
-    mountTillApi(
-      app,
-      {
-        admission: testTradingAdmission(),
-        db: venue.db,
-        backend: venue.backend,
-        clock: venue.clock,
-        cfg: venue.cfg,
-        venueLocale: venue.venueLocale,
-        secureCookies: false,
-        pinThrottle: createPinThrottle({ now: () => 1_000_000 }),
-      },
-      () => {},
-    );
+    const app = appWith({ pinThrottle: createPinThrottle({ now: () => 1_000_000 }) });
     const before = await everything();
     // Four wrong attempts are let through and the fifth request is not.
     for (let i = 0; i < 4; i++) {
@@ -694,7 +752,63 @@ describe("a request refused whole", () => {
     expect(await everything()).toEqual(before);
   });
 
-  it("takes from 1 to 100 dishes", async () => {
+  it("refuses a row that leaves out the line it goes by", async () => {
+    const bill = await billWith(venue, [{ name: "Burger", quantity: "3" }, { name: "Pizza" }]);
+    const [a, b, c] = (await dishesOf(bill.billId)).map(({ id }) => id);
+    const request = await ask(bill.billId, [[a!, b!, c!]]);
+    const [row] = request.body.dishes as object[];
+    const before = await everything();
+    const dishes = [{ ...row, lineIds: [b, c] }];
+    expect(await post({ ...request, body: { ...request.body, dishes } })).toEqual(
+      badRequest("lineIds"),
+    );
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses while a colleague is editing the bill", async () => {
+    const bill = await sent(["Pizza", "Burger"]);
+    const { edit } = await draftBy(venue.managerId, bill);
+    const request = await ask(bill.billId, bill.ids);
+    const before = await everything();
+    expect(await post(request)).toMatchObject({
+      status: 409,
+      json: {
+        code: "draft.taken_over",
+        params: { billId: bill.billId, ownerId: venue.managerId, edit },
+      },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses an observation of who is editing the bill that is out of date", async () => {
+    const bill = await sent(["Pizza", "Burger"]);
+    const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, bill.billId));
+    const { edit } = await draftBy(venue.staffId, bill);
+    const request = await ask(bill.billId, bill.ids, { expectedEdit });
+    const before = await everything();
+    expect(await post(request)).toMatchObject({
+      status: 409,
+      json: { code: "draft.out_of_date", params: { billId: bill.billId, edit } },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("cancels none when the second dish's reason needs a note", async () => {
+    const bill = await sent(["Pizza", "Burger", "Water"]);
+    await start(bill.ids[1]!);
+    const request = await ask(bill.billId, bill.ids.slice(0, 2), {
+      reasonId: venue.reasonId.mistake,
+      approver: manager(),
+    });
+    const before = await everything();
+    expect(await post(request)).toMatchObject({
+      status: 400,
+      json: { code: "adjustment.note_required" },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses 0 or 101 dishes, and lets 100 past the count check", async () => {
     const bill = await sent(["Pizza"]);
     const request = await ask(bill.billId, bill.ids);
     const [{ expectedContext }] = request.body.dishes as [{ expectedContext: unknown }];
@@ -715,7 +829,7 @@ describe("a request refused whole", () => {
     expect(await everything()).toEqual(before);
   });
 
-  it("needs a reason when preparation started, even for dishes never sent", async () => {
+  it("needs a reason when preparation started, even for dishes never fired", async () => {
     const bill = await sent(["Pizza", "Burger"], "hold");
     const flagged = await ask(bill.billId, bill.ids, { preparationStarted: true });
     const fired = await sent(["Pizza", "Burger"]);

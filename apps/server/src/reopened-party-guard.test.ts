@@ -201,6 +201,8 @@ describe("a bill reopened in a party Finish table closed", () => {
   it("cancels its dishes together in one request", async () => {
     const ids = (await dishesOf(venue, party.reopened)).map(({ id }) => id);
     expect(ids).toHaveLength(2);
+    // Taking the Tarta's whole charge off fails: docs/backlog/fiscal.md, "Taking the whole charge of
+    // a dish off a reopened bill whose receipt lists it fails".
     const { path, body } = await cancelItemsRequest(venue.db, party.reopened, ids, {
       outcome: "keep_charge",
     });
