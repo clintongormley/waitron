@@ -283,7 +283,7 @@ Watch the whole border and the minutes label for amber and red as dishes wait. A
 also turns red. A dish sent too long ago says
 **Forgotten**, and the row above the columns counts the red cards (**2 overdue**). Each dish shows
 its state and station, such as **Preparing · Grill**. A dish still on hold says **Held**
-when another dish on the card has been sent to prepare.
+when another dish on the card has been sent to prepare or is waiting for the pass.
 
 A dish whose [station waits for the pass](kitchen-service.md#station-waits) is not cooked until
 the pass fires it. When the waiter

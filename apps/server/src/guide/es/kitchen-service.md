@@ -313,8 +313,8 @@ cuenta desde que el último plato quedó listo. Fíjate en el borde y en la etiq
 a rojo mientras esperan los platos. Una tarjeta **Listo** con retraso también pasa a rojo. Un plato enviado
 hace demasiado tiempo dice **Olvidado**, y la fila encima de las columnas cuenta las tarjetas en
 rojo (**2 con retraso**). Cada plato muestra su estado y su estación, como **Preparando ·
-Parrilla**. Un plato pendiente de marchar dice **En espera** cuando ya se ha enviado otro plato de la
-tarjeta a preparar.
+Parrilla**. Un plato pendiente de marchar dice **En espera** cuando otro plato de la tarjeta ya se
+ha enviado a preparar o está esperando al pase.
 
 Un plato cuya [estación espera al pase](kitchen-service.md#station-waits) no se prepara hasta que
 el pase lo marcha. Cuando el camarero

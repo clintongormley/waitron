@@ -93,10 +93,9 @@ export const kitchenBoardStyles = css`
   }
 
   .item,
-  .line,
-  .line-copy {
+  .line {
     display: grid;
-    grid-template-columns: max-content minmax(min-content, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     align-items: start;
     gap: var(--wt-space-1);
   }
@@ -135,8 +134,14 @@ export const kitchenBoardStyles = css`
     overflow-wrap: break-word;
   }
 
+  :is(.item, .line:not(.undoable)) > :is(.item-name, .line-name) {
+    margin-inline-end: calc(-1 * var(--wt-space-3));
+  }
+
   .row-qty {
     ${quantityCell}
+    /* The finished row must reserve the quantity's displayed width when placing Undo. */
+    inline-size: max-content;
     max-inline-size: calc(0.4 * (100cqi - 2 * var(--card-inset)));
     padding-inline-end: var(--wt-space-3);
     font-variant-numeric: tabular-nums;
@@ -155,15 +160,14 @@ export const kitchenBoardStyles = css`
   @container kitchen-ticket (300px <= inline-size < 360px) {
     .row-qty {
       inline-size: min-content;
-      overflow-wrap: normal;
+      overflow-wrap: break-word;
     }
   }
 
   @container kitchen-ticket (inline-size < 300px) {
     .item,
-    .line,
-    .line-copy {
-      grid-template-columns: minmax(min-content, 1fr);
+    .line {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     :is(.item, .line, .line-copy) > * {
@@ -501,9 +505,17 @@ export function heldPart(count: number): TemplateResult {
 export function kitchenDishName(
   dish: ReturnType<typeof dishLineParts>,
   prefix: string,
+  stationDetails?: TemplateResult,
 ): TemplateResult {
+  const name = html`<span class="dish-name"> ${dish.name}</span>`;
   return html`<span class="${prefix}-name"
-    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"> ${dish.name}</span></span
+    >${rowQuantity(dish.quantity, dish.unit)}${
+      stationDetails === undefined
+        ? name
+        : html`<span class="dish-name-copy"
+            >${name}<span class="dish-name-details">${stationDetails}</span></span
+          >`
+    }</span
   >`;
 }
 

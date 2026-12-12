@@ -100,14 +100,70 @@ export const stationQueueStyles = css`
     display: flex;
     flex-flow: row wrap;
     align-items: center;
+    column-gap: var(--wt-space-4);
   }
 
   .line-copy {
     flex: 1 1 min-content;
+    margin-inline-end: calc(-1 * var(--wt-space-3));
+  }
+
+  .line-copy > .line-name {
+    display: flex;
+    align-items: start;
+    gap: var(--wt-space-1);
+  }
+
+  .line-copy .row-qty {
+    flex: none;
+  }
+
+  .dish-name-copy {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 min-content;
+    min-inline-size: 0;
+    gap: var(--wt-space-1);
+  }
+
+  .dish-name-details {
+    display: grid;
+    /* Reserve a whole word beside Undo, then wrap details in the space the row gives them. */
+    inline-size: min-content;
+    min-inline-size: 100%;
+    gap: var(--wt-space-1);
+    padding-inline-end: var(--wt-space-3);
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-normal);
+    line-height: normal;
+    overflow-wrap: normal;
+  }
+
+  @container kitchen-ticket (inline-size < 300px) {
+    .line-copy > .line-name {
+      display: block;
+    }
+
+    .line-copy:has(> .line-name > .row-qty:not([data-unit])) {
+      /* Give the counted title room before placing Undo. */
+      flex-basis: max-content;
+    }
+
+    .dish-name-copy {
+      display: contents;
+    }
+
+    .dish-name-details {
+      margin-block-start: var(--wt-space-1);
+    }
   }
 
   .line-copy .kitchen-allergy {
     overflow-wrap: break-word;
+  }
+
+  .line.undoable:has(.kitchen-allergy) > .line-copy {
+    flex-basis: 100%;
   }
 
   .undoable .line-name :is(.row-qty, .dish-name) {

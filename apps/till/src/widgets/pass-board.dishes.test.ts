@@ -3,7 +3,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setContentLanguages } from "@waitron/ui";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { allergenLabel, allergenName } from "@waitron/shared";
-import { cleanupWidgets, mountWidget, namedIcons, resetPage, tokenColour } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  namedIcons,
+  pageAt,
+  resetPage,
+  textRects,
+  tokenColour,
+} from "./test-helpers.js";
 import { PASS_COLUMNS } from "../state/kitchen-columns.js";
 import type { PassBoard, PassCard, PassCardItem } from "../api/kitchen-api.js";
 import {
@@ -74,6 +82,30 @@ async function expectLargerThanDefault(el: TillPassBoard, within: Element): Prom
 }
 
 describe("A773 pass board widget: dishes", () => {
+  it("keeps HAMBURGUESAS within a weighed card on a tablet and aligns the names", async () => {
+    await pageAt(1024, 844);
+    const el = await inProgress([
+      portion("long", { name: "HAMBURGUESAS" }),
+      portion("weighed", {
+        name: "Fish",
+        qty: "0.375",
+        unitName: { "en-GB": "kilograms" },
+        unitPrecision: 3,
+        soldInEach: false,
+      }),
+    ]);
+    el.parentElement!.style.paddingInline = "var(--wt-space-4)";
+    const row = itemOf(el, "long");
+    const rects = textRects(row.querySelector(".dish-name")!);
+    const card = row.closest("[data-card]")!.getBoundingClientRect();
+    expect(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(card.right);
+    const weighed = itemOf(el, "weighed");
+    const nameStart = textRects(weighed.querySelector(".dish-name")!)[0]!.left;
+    expect(rects[0]!.left).toBe(nameStart);
+    const quantity = textRects(weighed.querySelector(".row-qty")!);
+    expect(Math.max(...quantity.map(({ right }) => right))).toBeLessThan(nameStart);
+  });
+
   it("aligns option answers, the note and Contains with the dish name, and indents only extras", async () => {
     const el = await inProgress([
       passItem({
