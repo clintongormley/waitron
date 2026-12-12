@@ -233,34 +233,18 @@ export const printAgainSheetStyles = css`
     padding-inline: var(--wt-space-4);
   }
 
-  .print-again-content wt-form-actions[data-refused] {
-    margin-block-start: 0;
-  }
-
   .print-again-content [data-print-again] {
     --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-5) - var(--wt-space-1));
     --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
 
-  /* A sideways phone's panel may end at the window's foot: with a refusal the spacing tightens, and
-     the fields above scroll behind the row when they still do not fit. */
+  /* A sideways phone's panel may end at the window's foot: the fields above scroll behind the row
+     when they do not fit. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     /* Whole pixels: scrolled to its end, rows a fraction of a pixel taller than they scroll leave
        the row counted as held, so it keeps its line. */
     .print-again-content h2 {
       line-height: round(down, var(--wt-font-size-lg) * 1.35, 1px);
-    }
-
-    .print-again:has(wt-form-actions[data-refused])::part(rows) {
-      padding-block-start: var(--wt-space-2);
-    }
-
-    .print-again-content:has(wt-form-actions[data-refused]) h2 {
-      padding-block: 0 var(--wt-space-1);
-    }
-
-    .print-again-content wt-form-actions[data-refused] [data-print-again] {
-      --wt-tap-min: unset;
     }
   }
 `;
@@ -411,7 +395,7 @@ export class PrintAgainSheet {
               ></wt-combobox>`
         }
         ${view.note === nothing ? nothing : html`<div class="note">${view.note}</div>`}
-        <wt-form-actions stacked .error=${this.#refusal} ?data-refused=${this.#refusal !== ""}>
+        <wt-form-actions stacked .error=${this.#refusal}>
           <wt-button
             variant="primary"
             icon="printer"

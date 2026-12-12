@@ -413,7 +413,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     async (view) => {
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const tallView = footViews[view]!.tall === true;
-      await page.viewport(390, tallView ? 600 : 900);
+      await page.viewport(390, tallView ? 480 : 900);
       try {
         expect(window.innerWidth).toBe(390);
         const { el } = await footViews[view]!.setup();
@@ -452,7 +452,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
             buttonInFooter,
             buttonTop: button?.top ?? null,
             buttonBottom: button?.bottom ?? null,
-            footerMessages: dialog.shadowRoot!.querySelectorAll(".footer > .form-message").length,
+            footerMessages: dialog.shadowRoot!.querySelectorAll("[data-foot-message]").length,
             background,
           }),
         );

@@ -176,7 +176,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     @wt-step-sheet-dismiss=${view.close}
   >
     <h2 class="sheet-title" slot="heading">${title}</h2>
-    <div class="finish-overpaid-bills">
+    <div class="finish-overpaid-bills" data-refusal-steps>
       ${view.paid.map(
         ({ label, total }) =>
           html`<wt-menu-row
@@ -188,7 +188,11 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
       ${view.blocks.map(
         (block) =>
           html`<wt-card
-            >${overpaidSettlementBlock(block, block === waiting ? retry : nothing)}</wt-card
+            >${overpaidSettlementBlock(
+              // The box over the foot says it, or did until the person closed it.
+              block.status === view.error ? { ...block, status: "" } : block,
+              block === waiting ? retry : nothing,
+            )}</wt-card
           >`,
       )}
       ${waiting === undefined ? retry : nothing}

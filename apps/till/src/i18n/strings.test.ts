@@ -409,9 +409,30 @@ describe("clock-stopped payment guidance", () => {
     expect(es[key]).toContain("Registrar este pago no vuelve a cobrar la tarjeta.");
   });
   it.each(["bill_pay.charged_clock_unusable"] as const)("keeps %s on automatic recovery", (key) => {
-    expect(es[key]).toContain("Cobrado con tarjeta, pero el pago no se ha registrado:");
-    expect(es[key]).toContain("registra automáticamente");
+    expect(es[key]).toContain("Cobrado con tarjeta");
+    expect(es[key]).toContain("no se registra hasta que se arregle la hora del servidor");
     expect(es[key]).not.toContain("vuelve a intentar");
+  });
+  it.each([
+    [
+      "ca-ES",
+      "S’ha cobrat la targeta, però el pagament no es registra fins que es confirmi l’hora del servidor.",
+      "S’ha cobrat la targeta, però el pagament no es registra fins que es corregeixi l’hora del servidor.",
+    ],
+    [
+      "ca-ES-valencia",
+      "S’ha cobrat la targeta, però el pagament no es registra fins que es confirme l’hora del servidor.",
+      "S’ha cobrat la targeta, però el pagament no es registra fins que es corregisca l’hora del servidor.",
+    ],
+  ])(
+    "says in one sentence that a charged card waits for the clock in %s",
+    (locale, time, clock) => {
+      expect(t("bill_pay.charged_clock_unconfirmed", locale)).toBe(time);
+      expect(t("bill_pay.charged_clock_unusable", locale)).toBe(clock);
+    },
+  );
+  it("says in Galician only that the PIN was wrong too many times", () => {
+    expect(t("pin.throttled", "gl-ES")).toBe("Demasiados intentos cun PIN incorrecto.");
   });
 });
 

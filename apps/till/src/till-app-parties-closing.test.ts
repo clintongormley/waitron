@@ -2,7 +2,7 @@ import { balanceOf, cardPaymentOf, paymentOf } from "../test/bill-pay-app.js";
 import { openRefundMethod } from "./widgets/give-back-dialog.test-helpers.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
 import {
@@ -48,6 +48,7 @@ import {
   closingEdits,
   held,
 } from "../test/party-app-fixture.js";
+import { shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
 
 describe("till-app: cancelling an invoiced bill", () => {
   const invoiced: PartyBill = {
@@ -2959,6 +2960,79 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .toEqual(["v1", 5]);
     expect(api.finishTable).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["bill.refund_in_progress", {}, 390, 844],
+    ["order.payment_in_flight", { reserved: "1.00" }, 390, 844],
+    ["bill.refund_in_progress", {}, 844, 390],
+  ] as const)(
+    "says %s once in Finish, in a box clear of Try again, when Keep as tip finds it (%o, %i×%i)",
+    async (code, held, width, height) => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const card = cardPaymentOf({ id: "card", applied: "19.00" });
+      const free = balanceOf({
+        total: "14.00",
+        received: "19.00",
+        outstanding: "-5.00",
+        overpaid: "5.00",
+        payments: [card],
+      });
+      const refund: BillRefundView = {
+        id: "refund-1",
+        paymentId: "card",
+        submissionId: "submission-1",
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Overpaid",
+        state: "pending",
+        createdAt: "2026-09-30T20:02:00.000Z",
+        completedAt: null,
+      };
+      const waiting: BillBalance =
+        "reserved" in held
+          ? { ...free, ...held }
+          : { ...free, payments: [{ ...card, refunds: [refund] }] };
+      let balance = free;
+      const { el } = await mountFinish({
+        getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: true }),
+        finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            { ...tabBill, outstanding: "-5.00", overpaid: "5.00", hasPayments: true },
+          ]),
+        getBillBalance: vi.fn(async () => balance),
+        keepOverpaidAsTip: vi.fn(async () => {
+          balance = waiting;
+          throw { code, status: 409 };
+        }),
+      });
+      await openFinish(el);
+      const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
+      const tip = () =>
+        sheet()?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
+      await expect.poll(() => tip()?.disabled).toBe(false);
+      tip()!.click();
+      await expect
+        .poll(() => sheet()?.querySelector("wt-form-actions")?.error)
+        .toBe(codeMessage(code));
+      const retry = () => sheet()!.querySelector<HTMLElement>("[data-finish-retry]");
+      await expect.poll(retry).not.toBeNull();
+      expect(sheet()!.textContent).not.toContain(codeMessage(code));
+
+      const box = await shownFootRefusal(sheet()!);
+      expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        retry()!.getBoundingClientRect().bottom + 15.5,
+      );
+
+      retry()!.click();
+      await expect
+        .poll(() => sheet()!.querySelector("[role=status]")?.textContent)
+        .toBe(codeMessage(code));
+      expect(sheet()!.querySelector("wt-form-actions")!.error).toBe("");
+    },
+  );
 
   it("offers only the card portion as a tip in Finish while offering the whole excess for refund", async () => {
     const balance = balanceOf({

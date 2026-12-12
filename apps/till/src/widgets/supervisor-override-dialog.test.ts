@@ -959,7 +959,8 @@ describe("every form of the prompt draws alike", () => {
     },
   );
 
-  it.each(["sheet", "step"] as const)(
+  // The sheet's floats above the line: `foot-refusal.test.ts`, "in the approval window".
+  it.each(["step"] as const)(
     "draws the refusal under the button row's dividing line, above its buttons, in the %s",
     async (form) => {
       const el = await chosen(form);

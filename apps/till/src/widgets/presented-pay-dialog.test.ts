@@ -1147,6 +1147,8 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       await openCash(el);
       await pressCashKeys(el, ["5", "0"]);
       expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+      await settled(el);
+      const without = keyBoxes(el).map((key) => key.toJSON());
       if (code !== null) {
         el.refusal = { code };
         await el.updateComplete;
@@ -1155,13 +1157,14 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
             "[data-cash-pay] wt-form-actions",
           )!.error,
         ).toBe(refusalText({ code }));
+        await settled(el);
       }
-      await settled(el);
 
       expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
-      // Full-size keys would end under the foot here, so they turn compact.
-      if (code !== null)
-        expect(keyBoxes(el).map(({ height }) => height)).toEqual(Array(12).fill(46));
+      if (code !== null) {
+        for (const { height } of keyBoxes(el)) expect(height).toBeCloseTo(69.1, 1);
+        expect(keyBoxes(el).map((key) => key.toJSON())).toEqual(without);
+      }
     },
   );
 

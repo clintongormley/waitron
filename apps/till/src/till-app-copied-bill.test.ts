@@ -452,7 +452,8 @@ it.each([
         (locale === "en" ? en : es)[key],
       );
       expect(es[key]).not.toBe(en[key]);
-      expect(en[key]).not.toBe(codeMessage(code, "en"));
+      // Only the card refund's words match `codeMessage`'s.
+      expect(en[key] === codeMessage(code, "en")).toBe(code === "bill.refund_in_progress");
     }
   },
 );

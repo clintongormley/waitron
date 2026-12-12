@@ -10,6 +10,7 @@ import "./wt-button.js";
 import "./wt-data-table.js";
 import "./wt-help-tooltip.js";
 import "./wt-form-actions.js";
+import { type FootMessageDrawing, setFootMessageDrawing } from "./wt-form-actions.js";
 import "./wt-input.js";
 import "./wt-modal.js";
 import "./wt-row-actions.js";
@@ -3572,4 +3573,214 @@ test("aligns a table with the surrounding dialog content", async () => {
   expect(rows.width).toBeGreaterThan(0);
   expect(rows.left).toBe(text.left);
   expect(rows.right).toBe(text.right);
+});
+
+/** A stand-in for an app's drawing of a foot message. */
+const standInBox: FootMessageDrawing = (message, { closable }) =>
+  html`<div data-box ?data-closable=${closable} style="padding: 8px; background: white">
+    ${message}
+  </div>`;
+
+function drawFootMessages(): void {
+  setFootMessageDrawing(standInBox);
+  onTestFinished(() => setFootMessageDrawing(undefined));
+}
+
+async function footed(body: string, error = ""): Promise<Openable> {
+  const el = (await mount(`<wt-dialog heading="Pay">
+    ${body}
+    <wt-form-actions slot="footer"><button slot="cancel">Back</button><button>Charge</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = error;
+  await actions.updateComplete;
+  await el.updateComplete;
+  return el;
+}
+
+const boxesIn = (el: Element) => [
+  ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-box]"),
+  ...el.querySelector("wt-form-actions")!.shadowRoot!.querySelectorAll<HTMLElement>("[data-box]"),
+];
+
+test("with no drawing set, the window's foot keeps its red line and draws no floating holder", async () => {
+  const el = await footed("<p>Choose how this is paid</p>", "The card was declined.");
+  const line = el.shadowRoot!.querySelector(".footer > .form-message[role=alert]")!;
+  expect(line.textContent).toBe("The card was declined.");
+  expect(el.shadowRoot!.querySelector(".foot-message")).toBeNull();
+});
+
+test("with a drawing set, the window's foot shows the message once, 8 px above its line and 12 px in, moving nothing", async () => {
+  drawFootMessages();
+  const el = await footed('<p style="height: 200px">Choose how this is paid</p>');
+  const footer = el.shadowRoot!.querySelector<HTMLElement>(".footer")!;
+  const places = () =>
+    [footer, ...el.querySelectorAll("button")].map((each) => each.getBoundingClientRect().toJSON());
+  const before = places();
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = "The card was declined.";
+  await actions.updateComplete;
+  await el.updateComplete;
+
+  const boxes = boxesIn(el);
+  expect(boxes).toHaveLength(1);
+  expect(boxes[0]!.textContent!.trim()).toBe("The card was declined.");
+  expect(boxes[0]!.hasAttribute("data-closable")).toBe(true);
+  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
+  const box = boxes[0]!.getBoundingClientRect();
+  const frame = el.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+  expect(footer.getBoundingClientRect().top - box.bottom).toBe(8);
+  expect(box.left - frame.left).toBe(12);
+  expect(frame.right - box.right).toBe(12);
+  expect(places()).toEqual(before);
+
+  actions.error = "";
+  await actions.updateComplete;
+  await el.updateComplete;
+  expect(boxesIn(el)).toHaveLength(0);
+  expect(places()).toEqual(before);
+});
+
+test("a footer message that ends by itself is drawn with no ✕", async () => {
+  drawFootMessages();
+  const el = await footed("<p>Enter your PIN</p>");
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.errorEndsItself = true;
+  actions.error = "PIN entry is locked for 12 seconds.";
+  await actions.updateComplete;
+  await el.updateComplete;
+  expect(boxesIn(el)[0]!.hasAttribute("data-closable")).toBe(false);
+});
+
+test("a long drawn message in a one-line window is capped at the room above the foot, scrolls by keyboard, and leaves every button pressable", async () => {
+  drawFootMessages();
+  const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+  const el = await footed("<p>Choose how this is paid</p>", words.join(" "));
+  const frame = el.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+  const holder = el.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(holder.tabIndex).toBe(0));
+  expect(holder.scrollHeight).toBeGreaterThan(holder.clientHeight);
+  const visible = holder.getBoundingClientRect();
+  expect(visible.top).toBeGreaterThanOrEqual(frame.top);
+  const footer = el.shadowRoot!.querySelector(".footer")!.getBoundingClientRect();
+  expect(footer.top - visible.bottom).toBe(8);
+  holder.focus();
+  await userEvent.keyboard("{PageDown}");
+  await vi.waitFor(() => expect(holder.scrollTop).toBeGreaterThan(0));
+  for (const button of el.querySelectorAll("button")) {
+    const { left, top, width, height } = button.getBoundingClientRect();
+    expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(button);
+  }
+});
+
+test.each([false, true])(
+  "a long drawn message never rises above the window's heading (fixed heading: %s), and scrolls in the room under it",
+  async (fixed) => {
+    drawFootMessages();
+    const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+    const el = await footed("<p>Choose how this is paid</p>", words.join(" "));
+    el.toggleAttribute("fixed-heading", fixed);
+    await el.updateComplete;
+    const holder = el.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+    const heading = el.shadowRoot!.querySelector(".heading-row")!;
+    await vi.waitFor(() =>
+      expect(holder.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        heading.getBoundingClientRect().bottom,
+      ),
+    );
+    expect(holder.tabIndex).toBe(0);
+    expect(holder.scrollHeight).toBeGreaterThan(holder.clientHeight);
+    const footer = el.shadowRoot!.querySelector(".footer")!.getBoundingClientRect();
+    expect(footer.top - holder.getBoundingClientRect().bottom).toBe(8);
+  },
+);
+
+async function bodyRow(error: string, over = "", height = 120): Promise<WtDialog> {
+  const el = (await mount(`<wt-dialog heading="Pay">
+    <p style="height: ${height}px">Choose how this is paid</p>
+    <wt-form-actions><button slot="cancel">Back</button><button>Charge</button></wt-form-actions>
+    ${over}
+  </wt-dialog>`)) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = error;
+  await actions.updateComplete;
+  return el;
+}
+
+test("a long drawn message of a row in the window's body stays under the window's heading and scrolls by keyboard", async () => {
+  drawFootMessages();
+  const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+  const el = await bodyRow(words.join(" "));
+  const row = el.querySelector("wt-form-actions")!;
+  const holder = row.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(holder.tabIndex).toBe(0));
+  expect(holder.scrollHeight).toBeGreaterThan(holder.clientHeight);
+  const heading = el.shadowRoot!.querySelector(".heading-row")!.getBoundingClientRect();
+  expect(holder.getBoundingClientRect().top).toBeGreaterThanOrEqual(heading.bottom);
+  expect(row.getBoundingClientRect().top - holder.getBoundingClientRect().bottom).toBe(8);
+
+  row.error = "The card was declined.";
+  await row.updateComplete;
+  await vi.waitFor(() => expect(holder.hasAttribute("data-scrolls")).toBe(false));
+  expect(holder.hasAttribute("tabindex")).toBe(false);
+});
+
+test("an ordinary drawn message of a row right under the heading is shown whole", async () => {
+  drawFootMessages();
+  const el = await bodyRow("The card was declined and nothing was taken.", "", 0);
+  const holder = el
+    .querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() =>
+    expect(holder.style.getPropertyValue("--wt-foot-message-room")).not.toBe(""),
+  );
+  expect(holder.clientHeight).toBeGreaterThan(0);
+  expect(holder.scrollHeight).toBe(holder.clientHeight);
+  expect(holder.hasAttribute("data-scrolls")).toBe(false);
+});
+
+test("a window leaves the message of a row in a window nested in it to that window", async () => {
+  drawFootMessages();
+  const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+  const el = await bodyRow(words.join(" "), `<wt-dialog heading="Nested"></wt-dialog>`);
+  const holder = el
+    .querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(holder.tabIndex).toBe(0));
+  const room = holder.style.getPropertyValue("--wt-foot-message-room");
+  const nested = el.querySelector<Openable>("wt-dialog")!;
+  const row = document.createElement("wt-form-actions");
+  nested.append(row);
+  nested.open = true;
+  await nested.updateComplete;
+  row.error = words.join(" ");
+  await row.updateComplete;
+  const inner = row.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(inner.tabIndex).toBe(0));
+  holder.style.removeProperty("--wt-foot-message-room");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(holder.style.getPropertyValue("--wt-foot-message-room")).toBe(room);
+});
+
+test("a sticky element with z-index 1 in the window's body does not paint over the drawn message", async () => {
+  drawFootMessages();
+  const el = await footed(
+    `<div style="height: 400px"></div>
+    <div data-sticky style="position: sticky; bottom: 0; z-index: 1; height: 80px; background: black"></div>`,
+    "The card was declined.",
+  );
+  const box = boxesIn(el)[0]!.getBoundingClientRect();
+  const sticky = el.querySelector<HTMLElement>("[data-sticky]")!.getBoundingClientRect();
+  expect(sticky.bottom).toBeGreaterThan(box.top);
+  const x = box.left + box.width / 2;
+  const y = (Math.max(box.top, sticky.top) + Math.min(box.bottom, sticky.bottom)) / 2;
+  let hit = document.elementFromPoint(x, y);
+  while (hit?.shadowRoot?.elementFromPoint(x, y) && hit.shadowRoot.elementFromPoint(x, y) !== hit)
+    hit = hit.shadowRoot.elementFromPoint(x, y);
+  expect(hit?.closest("[data-box]")).not.toBeNull();
 });

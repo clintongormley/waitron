@@ -19,11 +19,22 @@ import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
+  footMessage,
+  footMessageDrawn,
+  footMessageStyles,
   formMessage,
   formMessageLinkStyles,
   formMessageStyles,
   WtFormActions,
 } from "./wt-form-actions.js";
+
+/** The space a drawn foot message keeps below it, above the foot's line, and above it, under the
+ * window's heading. */
+const FOOT_MESSAGE_ENDS = 16;
+
+/** The least room given to the drawn message of a row in the body, which can sit right under the
+ * heading: an ordinary message covers the heading there rather than scroll in a slit. */
+const BODY_MESSAGE_LEAST = 96;
 
 @customElement("wt-dialog")
 export class WtDialog extends LitElement {
@@ -31,6 +42,7 @@ export class WtDialog extends LitElement {
     baseStyles,
     formMessageStyles,
     formMessageLinkStyles,
+    footMessageStyles,
     css`
       :host {
         --wt-table-max: none;
@@ -215,6 +227,15 @@ export class WtDialog extends LitElement {
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
+      }
+
+      /* Measured from the window's outer edge: less its border. */
+      .foot-anchor {
+        --wt-foot-message-inset: calc(var(--wt-space-3) - 1px);
+      }
+
+      :host([full-screen]) .foot-anchor {
+        --wt-foot-message-inset: var(--wt-space-3);
       }
 
       .footer-row {
@@ -407,7 +428,7 @@ export class WtDialog extends LitElement {
   private readonly headingId = uniqueId("wt-dialog-heading");
   private readonly descriptionId = uniqueId("wt-dialog-description");
 
-  /** The messages of the `wt-form-actions` rows in the footer, shown once on its own line above
+  /** The messages of the `wt-form-actions` rows in the footer, shown once, above
    * the footer's content rather than inside each row. */
   @state() private footerMessage: string | TemplateResult = "";
   private footerActions: WtFormActions[] = [];
@@ -663,15 +684,50 @@ export class WtDialog extends LitElement {
 
   private readonly messageResize = new ResizeObserver(() => this.syncMessageTabStop());
   private observedMessage: HTMLElement | null = null;
+  /** The last of the body's rows to say something. */
+  private bodyActions?: WtFormActions;
 
-  /** The footer's message scrolls once it is taller than the room left to it, and is then a tab
-   * stop, so it can be scrolled from the keyboard where the browser does not make it one itself. */
+  /** Where the window's heading ends, as it stands with its body scrolled to the top. */
+  private headingBottom(): number {
+    const fixed = this.renderRoot.querySelector(".header");
+    if (fixed) return fixed.getBoundingClientRect().bottom;
+    const body = this.renderRoot.querySelector<HTMLElement>(".body")!;
+    const heading = [...body.querySelectorAll(":scope > .heading-row, :scope > .description")].at(
+      -1,
+    );
+    if (heading) return heading.getBoundingClientRect().bottom + body.scrollTop;
+    return this.dialog.getBoundingClientRect().top + this.dialog.clientTop;
+  }
+
+  /** The footer's message, or the body row's drawn one, scrolls once it is taller than the room left
+   * to it, and is then a tab stop, so it can be scrolled from the keyboard where the browser does
+   * not make it one itself. A drawn message's room is the window between its heading and its foot, or
+   * its row, less a space at each end; the window and the box are watched rather than the holder,
+   * whose size that room sets. */
   private syncMessageTabStop(): void {
-    const message = this.renderRoot.querySelector<HTMLElement>(".footer > .form-message");
+    const message =
+      this.renderRoot.querySelector<HTMLElement>(".footer > .form-message, .foot-message") ??
+      this.bodyActions?.shadowRoot!.querySelector<HTMLElement>(".foot-message") ??
+      null;
     if (message !== this.observedMessage) {
       this.messageResize.disconnect();
-      if (message) this.messageResize.observe(message);
+      const box = message?.classList.contains("foot-message") ? message.firstElementChild : message;
+      if (box) this.messageResize.observe(box);
+      if (box !== message) this.messageResize.observe(this.dialog);
       this.observedMessage = message;
+    }
+    if (message?.classList.contains("foot-message")) {
+      const room = Math.max(
+        message.parentElement!.getBoundingClientRect().top -
+          this.headingBottom() -
+          FOOT_MESSAGE_ENDS,
+        message.getRootNode() === this.shadowRoot ? 0 : BODY_MESSAGE_LEAST,
+      );
+      message.style.setProperty("--wt-foot-message-room", `${room}px`);
+      message.toggleAttribute(
+        "data-scrolls",
+        ((message.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0) > room,
+      );
     }
     if (message && message.scrollHeight > message.clientHeight) message.tabIndex = 0;
     else message?.removeAttribute("tabindex");
@@ -746,6 +802,11 @@ export class WtDialog extends LitElement {
     );
   }
 
+  /** A drawn footer message has a ✕ unless a row whose message ends by itself says it. */
+  private footerMessageClosable(): boolean {
+    return !this.footerActions.some((each) => each.error !== "" && each.errorEndsItself);
+  }
+
   /** Every footer row's message, so one row's change cannot hide or clear another's. */
   private readFooterMessage(): void {
     this.footerMessage = bottomMessage(...this.footerActions.map((each) => each.error));
@@ -754,10 +815,15 @@ export class WtDialog extends LitElement {
   /** A body row's own message is out of view once the body is scrolled past the row.
    * The row dispatches the event once it has rendered, so the message is already there. */
   private onBodyMessage(event: FormErrorEvent): void {
-    const row = event.composedPath()[0];
-    if (row instanceof WtFormActions && !this.editing) {
-      row.shadowRoot!.querySelector("[data-error]")?.scrollIntoView({ block: "nearest" });
+    const path = event.composedPath();
+    const row = path[0];
+    if (!(row instanceof WtFormActions)) return;
+    if (path.find((node) => node instanceof WtDialog) === this) {
+      if (event.detail.message !== "") this.bodyActions = row;
+      this.syncMessageTabStop();
     }
+    if (!this.editing)
+      row.shadowRoot!.querySelector("[data-error]")?.scrollIntoView({ block: "nearest" });
   }
 
   private renderHeading() {
@@ -783,6 +849,7 @@ export class WtDialog extends LitElement {
   }
 
   override render() {
+    const drawn = footMessageDrawn();
     return html`
       <dialog
         part="dialog"
@@ -824,8 +891,9 @@ export class WtDialog extends LitElement {
           ${this.fixedHeading ? nothing : this.renderHeading()}
           <slot @wt-form-error=${this.onBodyMessage} @slotchange=${this.observeBody}></slot>
         </div>
+        ${drawn ? footMessage(this.footerMessage, { closable: this.footerMessageClosable() }) : nothing}
         <div class="footer">
-          ${formMessage(this.footerMessage)}
+          ${drawn ? nothing : formMessage(this.footerMessage)}
           <div class="footer-row">
             <slot
               name="footer"

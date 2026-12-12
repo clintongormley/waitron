@@ -3,8 +3,13 @@ import { userEvent } from "vitest/browser";
 import { css, html, render } from "lit";
 import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
-import type { WtFormActions } from "./wt-form-actions.js";
-import { formMessage, formMessageStyles } from "./wt-form-actions.js";
+import type { FootMessageDrawing, WtFormActions } from "./wt-form-actions.js";
+import {
+  footMessage,
+  formMessage,
+  formMessageStyles,
+  setFootMessageDrawing,
+} from "./wt-form-actions.js";
 import "./wt-form-actions.js";
 
 afterEach(cleanup);
@@ -1004,4 +1009,88 @@ test("formMessage puts its line in the slot it is given, and in none otherwise",
   expect(root.querySelector(".form-message")!.getAttribute("slot")).toBe("message");
   render(formMessage("The bill could not be closed."), root);
   expect(root.querySelector(".form-message")!.hasAttribute("slot")).toBe(false);
+});
+
+/** A stand-in for an app's drawing: a box with the message and whether it has a ✕. */
+const standIn: FootMessageDrawing = (message, { closable }) =>
+  html`<div data-box ?data-closable=${closable} style="padding: 8px; background: white">
+    ${message}
+  </div>`;
+
+function drawFootMessages(): void {
+  setFootMessageDrawing(standIn);
+  onTestFinished(() => setFootMessageDrawing(undefined));
+}
+
+const drawnBoxes = (el: Element) => [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-box]")];
+
+test("with no drawing set, a row's message is today's red line and footMessage is formMessage", async () => {
+  const el = (await mount(
+    '<wt-form-actions error="Check the name."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  const line = el.shadowRoot!.querySelector(".bar > .form-message[role=alert]")!;
+  expect(line.textContent).toBe("Check the name.");
+  expect(el.shadowRoot!.querySelector(".foot-message")).toBeNull();
+  const root = document.createElement("div");
+  render(footMessage("Check the name."), root);
+  expect(root.querySelector(".form-message")!.textContent).toBe("Check the name.");
+});
+
+test("with a drawing set, a row shows its message once, drawn, 8 px above its line, moving nothing", async () => {
+  drawFootMessages();
+  const el = (await mount(
+    '<wt-form-actions><wt-button slot="cancel">Back</wt-button><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  const places = () =>
+    [el, ...el.querySelectorAll("wt-button")].map((each) => each.getBoundingClientRect().toJSON());
+  const before = places();
+  el.error = "Check the name.";
+  await el.updateComplete;
+  const boxes = drawnBoxes(el);
+  expect(boxes).toHaveLength(1);
+  expect(boxes[0]!.textContent!.trim()).toBe("Check the name.");
+  expect(boxes[0]!.hasAttribute("data-closable")).toBe(true);
+  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
+  const line = el.shadowRoot!.querySelector("[data-bar]")!.getBoundingClientRect().top;
+  expect(line - boxes[0]!.getBoundingClientRect().bottom).toBe(8);
+  expect(places()).toEqual(before);
+  el.error = "";
+  await el.updateComplete;
+  expect(drawnBoxes(el)).toHaveLength(0);
+  expect(places()).toEqual(before);
+});
+
+test("a row's message that ends by itself is drawn with no ✕", async () => {
+  drawFootMessages();
+  const el = (await mount(
+    '<wt-form-actions error-ends-itself error="Locked for 12 seconds."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  expect(drawnBoxes(el)[0]!.hasAttribute("data-closable")).toBe(false);
+});
+
+test("a row holding only a drawn message counts as empty, takes no room, and still shows it", async () => {
+  drawFootMessages();
+  const el = (await mount(
+    '<wt-form-actions error="Card declined."></wt-form-actions>',
+  )) as WtFormActions;
+  expect(el.hasAttribute("data-actions-empty")).toBe(true);
+  expect(el.getBoundingClientRect().height).toBe(0);
+  const box = drawnBoxes(el)[0]!;
+  expect(box.checkVisibility()).toBe(true);
+  expect(el.getBoundingClientRect().top - box.getBoundingClientRect().bottom).toBe(8);
+  el.error = "";
+  await el.updateComplete;
+  expect(el.hasAttribute("data-actions-empty")).toBe(true);
+  expect(getComputedStyle(el).display).toBe("none");
+});
+
+test("a row whose container shows its message draws none itself", async () => {
+  drawFootMessages();
+  const el = (await mount(
+    '<wt-form-actions error="Check the name."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  el.showError = false;
+  await el.updateComplete;
+  expect(drawnBoxes(el)).toHaveLength(0);
+  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
 });

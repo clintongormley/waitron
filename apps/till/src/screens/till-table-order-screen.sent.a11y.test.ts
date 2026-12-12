@@ -103,7 +103,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
       await userEvent.click(change);
       await el.updateComplete;
       const sentence = () =>
-        dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message");
+        dialog.shadowRoot!.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]');
       await expect.poll(() => count.error).toBe(t("line.quantity_invalid"));
       expect(sentence()?.checkVisibility() ?? false).toBe(false);
       await expectNoA11yViolations(host);

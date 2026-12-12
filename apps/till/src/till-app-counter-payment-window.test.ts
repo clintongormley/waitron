@@ -3,6 +3,8 @@ import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { COUNTER_PAID_PANES } from "../test/counter-paid-pane.js";
 import { TillApp } from "./till-app.js";
@@ -214,6 +216,10 @@ it("offers no zero close for a Counter set menu with payment history", async () 
   expect(confirm.query()).toBeNull();
 });
 
+/** The box above Pay's foot. */
+const payRefusal = (el: TillApp) =>
+  formMessageOf(inDialog(el, "wt-form-actions") as unknown as WtFormActions);
+
 it.each([
   [{ code: "clock.unconfirmed" }, "sale.clock_unconfirmed"],
   [new TypeError("Network request failed"), "deferred_close.unanswered"],
@@ -222,8 +228,9 @@ it.each([
   closeZeroBill.mockRejectedValue(refusal);
   await confirm.click();
   await expect
-    .element(page.getByText(t(message), { exact: true }), { timeout: 1000 })
-    .toBeVisible();
+    .poll(async () => (await payRefusal(el))?.textContent, { timeout: 1000 })
+    .toBe(t(message));
+  expect((await payRefusal(el))!.checkVisibility()).toBe(true);
   expect(dialog(el)?.balance?.workingOrderId).toBe(id);
   await expect.element(confirm).toBeEnabled();
 });
@@ -246,8 +253,9 @@ it("asks staff to reopen Pay when the changed zero bill cannot be read again", a
   closeZeroBill.mockRejectedValue({ code: "management.request_invalid", field: "amount" });
   await confirm.click();
   await expect
-    .element(page.getByText(t("bill_pay.read_failed"), { exact: true }), { timeout: 1000 })
-    .toBeVisible();
+    .poll(async () => (await payRefusal(el))?.textContent, { timeout: 1000 })
+    .toBe(t("bill_pay.read_failed"));
+  expect((await payRefusal(el))!.checkVisibility()).toBe(true);
   expect(inDialog(el, "[data-pay-balance]")).toBeNull();
 });
 

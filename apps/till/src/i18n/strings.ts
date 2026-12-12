@@ -1258,7 +1258,8 @@ export const en = {
   "profile.switch": "Switch",
   "tender.tip_not_recorded":
     "This bill cannot take a tip. Any charge made on the card terminal still stands.",
-  "profile.payment_recovery": "The profile cannot be switched until the card payment is resolved.",
+  "profile.payment_recovery":
+    "The profile cannot be switched while a card payment on this device is in progress.",
   "profile.order_open": "The profile cannot be switched while an order is open.",
   "profile.draft_unsaved": "The order's last change could not be saved.",
   "profile.draft_replaced": "The order's last change was refused. The saved order is shown.",
@@ -1305,6 +1306,7 @@ export const en = {
   "equipment.taken": "{item} was taken by {device}",
   "equipment.taken_person": "{item} was taken by {device} ({person})",
   "equipment.close": "Close",
+  "refusal.close_message": "Close message",
   "equipment.picked_up": "Picked up {item}",
   "equipment.picked_up_receipt_only": "Picked up {item} for receipts",
   "equipment.picked_up_slip_only": "Picked up {item} for payment slips",
@@ -2212,9 +2214,9 @@ export const en = {
   "sale.charged_clock_unconfirmed":
     "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Recording this payment does not charge the card again.",
   "bill_pay.charged_clock_unconfirmed":
-    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Once it is confirmed, the payment is recorded automatically.",
+    "Card charged, but the payment is not recorded until the box's time is confirmed.",
   "bill_pay.charged_clock_unusable":
-    "Card charged, but the payment is not recorded: the box's clock is wrong. Once it is fixed, the payment is recorded automatically.",
+    "Card charged, but the payment is not recorded until the box's clock is fixed.",
   "take_payment.not_permitted": "You do not have permission to take payments",
   "reprint.error": "Could not reprint the receipt.",
   "reprint_language.title": "Reprint receipt",
@@ -4341,7 +4343,7 @@ export const es: Record<StringKey, string> = {
   "tender.tip_not_recorded":
     "Esta cuenta no admite propina. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "profile.payment_recovery":
-    "No se puede cambiar de perfil hasta que se resuelva el cobro con tarjeta.",
+    "No se puede cambiar de perfil durante un cobro con tarjeta en este dispositivo.",
   "profile.order_open": "No se puede cambiar de perfil mientras hay un pedido abierto.",
   "profile.draft_unsaved": "No se pudo guardar el último cambio del pedido.",
   "profile.draft_replaced":
@@ -4389,6 +4391,7 @@ export const es: Record<StringKey, string> = {
   "equipment.taken": "{device} se ha llevado {item}",
   "equipment.taken_person": "{device} ({person}) se ha llevado {item}",
   "equipment.close": "Cerrar",
+  "refusal.close_message": "Cerrar mensaje",
   "equipment.picked_up": "Ahora usas {item}",
   "equipment.picked_up_receipt_only": "Ahora usas {item} para tickets",
   "equipment.picked_up_slip_only": "Ahora usas {item} para justificantes de pago",
@@ -5287,9 +5290,9 @@ export const es: Record<StringKey, string> = {
   "sale.charged_clock_unconfirmed":
     "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. Registrar este pago no vuelve a cobrar la tarjeta.",
   "bill_pay.charged_clock_unconfirmed":
-    "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. Cuando esté confirmada, el pago se registra automáticamente.",
+    "Cobrado con tarjeta, pero el pago no se registra hasta que se confirme la hora del servidor.",
   "bill_pay.charged_clock_unusable":
-    "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. Cuando se arregle, el pago se registra automáticamente.",
+    "Cobrado con tarjeta, pero el pago no se registra hasta que se arregle la hora del servidor.",
   "take_payment.not_permitted": "No tienes permiso para cobrar",
   "reprint.error": "No se pudo reimprimir el ticket.",
   "reprint_language.title": "Reimprimir ticket",

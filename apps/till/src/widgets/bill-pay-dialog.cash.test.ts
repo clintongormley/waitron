@@ -859,15 +859,65 @@ it("measures nothing once the dialog leaves the page with Cash showing", async (
   expect(measured.count).toBe(0);
 });
 
+/** Every element matching `selector` under `root`, through every shadow root. */
+function deepAll(root: ParentNode, selector: string): HTMLElement[] {
+  const found = [...root.querySelectorAll<HTMLElement>(selector)];
+  for (const each of root.querySelectorAll("*"))
+    if (each.shadowRoot) found.push(...deepAll(each.shadowRoot, selector));
+  return found;
+}
+
+const shownBoxes = () =>
+  deepAll(document, "till-foot-refusal").filter(
+    (box) => !box.hidden && box.getBoundingClientRect().height > 0,
+  );
+
+it("moves nothing in Cash while the box refuses the payment, and leaves no box and no error when Cash closes", async () => {
+  setLocale("es-ES");
+  await page.viewport(414, 896);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({ handheld: true });
+  el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+  await el.updateComplete;
+  await typeCash(el, true);
+  await settled(el);
+  const errors: string[] = [];
+  const record = (event: ErrorEvent) => errors.push(event.message);
+  addEventListener("error", record);
+  onTestFinished(() => removeEventListener("error", record));
+  const measured = fitMeasurements();
+  const layout = () => ({
+    keys: keyBoxes(el).map((key) => key.toJSON()),
+    field: cashField(el).getBoundingClientRect().toJSON(),
+    foot: footTop(el),
+    crowded: find(el, ".cash-pay")?.hasAttribute("data-crowded"),
+  });
+  const without = layout();
+  expect(shownBoxes()).toEqual([]);
+
+  const refusal = { code: "clock.unconfirmed" } as const;
+  const said = refusalText(refusal, { billPayment: true });
+  el.refusal = refusal;
+  await settled(el);
+  await expect.poll(() => shownBoxes().length).toBe(1);
+  const cashBox = shownBoxes()[0]!;
+  expect(find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.contains(cashBox)).toBe(true);
+  expect(text(cashBox)).toBe(said);
+  expect(layout()).toEqual(without);
+
+  find(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(
+    new CustomEvent("wt-back", { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect(find(el, "[data-cash-pay]")).toBeNull();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(cashBox.isConnected).toBe(false);
+  expect(shownBoxes().map(text)).toEqual([said]);
+  expect(measured.count).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 it.each([
-  [
-    "the box refuses the payment",
-    414,
-    896,
-    async (el: TillBillPayDialog) => {
-      el.refusal = { code: "clock.unconfirmed" };
-    },
-  ],
   [
     "the screen widens, which takes the steps again from full-size keys",
     390,
@@ -918,7 +968,7 @@ it.each([
       };
       requestAnimationFrame(tick);
     });
-    await change(el);
+    await change();
     await closed;
     await el.updateComplete;
     expect(find(el, "[data-cash-pay]")).toBeNull();
@@ -1012,12 +1062,15 @@ async function refuseCash(
   el.refusal = refusal;
   await el.updateComplete;
   const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-    "[data-error]",
+    '[data-foot-message] > [role="alert"]',
   )!;
   expect(text(message)).toBe(refusalText(refusal, { billPayment: true }));
+  expect(message.checkVisibility()).toBe(true);
   const range = document.createRange();
   range.selectNodeContents(message);
-  expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(lines);
+  await expect
+    .poll(() => new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size)
+    .toBe(lines);
   if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
 }
 
@@ -1026,7 +1079,7 @@ const chargedClockRefusal = {
   reason: "clock_unconfirmed",
 };
 const refusals = [
-  ["one line", { code: "bill.nothing_outstanding" }, 1],
+  ["one line", { code: "bill.paid" }, 1],
   ["three lines", chargedClockRefusal, 3],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
@@ -1695,7 +1748,7 @@ describe("in a phone's font", () => {
       [false, true].map((short) => [width, locale, short] as const),
     ),
   )(
-    "shows the clock's long refusal whole at %i×360, and scrolls every key into view above a foot that stays put (%s, short cash: %s)",
+    "shows the clock's long refusal whole above the foot at %i×360, and every key above a foot that stays put (%s, short cash: %s)",
     async (width, locale, short) => {
       setLocale(locale);
       await page.viewport(width, 360);
@@ -1707,17 +1760,15 @@ describe("in a phone's font", () => {
       await settled(el);
 
       const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-        "[data-error]",
+        '[data-foot-message] > [role="alert"]',
       )!;
       expect(text(message)).toBe(refusalText(chargedClockRefusal, { billPayment: true }));
-      const range = document.createRange();
-      range.selectNodeContents(message);
-      expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(2);
-      expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(footTop(el));
-      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
-      // Over one line it leaves less room than four rows of 44 px keys need, so the lowest row
-      // scrolls into view.
-      expect(lowestKey(el)).toBeGreaterThan(footTop(el));
+      expect(message.checkVisibility()).toBe(true);
+      const cap = message.parentElement!;
+      expect(cap.scrollHeight).toBeLessThanOrEqual(cap.clientHeight);
+      expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(topBarBottom(el));
+      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
       await expectEveryKeyReachable(el);
       if (short) {
         const shortMessage = cashField(el).shadowRoot!.querySelector("[data-error]")!;
@@ -1944,9 +1995,8 @@ describe("in a phone's font", () => {
       expect(change.top).toBeGreaterThanOrEqual(topBarBottom(el));
       expect(change.bottom).toBeLessThanOrEqual(footTop(el));
       expect(change.labelLines).toBe(1);
-      // 568×320 is too short for the keys; at 640×360 a message above the foot takes their room.
-      if (width === 667 || (width === 640 && !changed))
-        expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+      // 568×320 is too short for the keys.
+      if (width !== 568) expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
     },
   );
 });

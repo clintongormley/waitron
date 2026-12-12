@@ -197,8 +197,9 @@ export const cashPayStyles = css`
     padding-block-end: 0;
   }
 
-  /* A message above the foot takes part of its room from the foot's bottom margin. */
-  .cash-pay-footer:has(> wt-form-actions:not([data-actions-empty])) wt-foot-button-bar {
+  /* The recovery link above the foot takes part of its room from the foot's bottom margin; the
+     refusal itself floats and takes none. */
+  .cash-pay-footer:has(> wt-form-actions > [data-recovery]) wt-foot-button-bar {
     --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 
@@ -282,7 +283,7 @@ export const cashPayStyles = css`
   }
 
   /* Under 380 px tall, frame D's 44 px tiles and a 4 px change panel keep the change above the
-     foot while a message shows there. */
+     foot. */
   @media ${unsafeCSS(SHORT_SIDEWAYS)} {
     .cash-tiles wt-choice-tile::part(button) {
       min-block-size: var(--wt-tap-min);

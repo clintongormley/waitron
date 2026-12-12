@@ -20,6 +20,7 @@ import {
   resetAllergyFixture,
   till,
 } from "../test/allergy-app-fixture.js";
+import { closeRefusalBox } from "./widgets/refusal-box.test-helpers.js";
 
 const locale = currentLocale();
 beforeEach(() => {
@@ -639,6 +640,7 @@ describe("A669 counter-to-table allergy confirmation", () => {
     await vi.waitFor(() => expect(dialog(el)?.view.partyId).toBe("v1"));
     expect(write).toHaveBeenCalledOnce();
     const form = dialog(el)!;
+    await closeRefusalBox();
     await userEvent.click(form.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")!);
     await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));

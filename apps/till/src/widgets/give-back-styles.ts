@@ -86,6 +86,7 @@ export const giveBackDialogStyles = css`
     max-inline-size: var(--wt-dialog-max-width);
     margin-inline: auto;
     padding: var(--wt-space-4);
+    --wt-form-actions-surface: var(--wt-color-bg);
   }
 
   wt-foot-button-bar {

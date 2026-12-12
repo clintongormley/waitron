@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./cancel-credit-dialog.js";
@@ -453,6 +454,24 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(root(el).querySelector("[data-cancel-credit-next]")).toBeNull();
     expect(text(root(el).querySelector(".body"))).not.toContain("PIN");
   });
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)(
+    "at %i×%i a refused Reopen bill leaves what it will do in sight above the refusal",
+    async (width, height) => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      setLocale("es-ES");
+      const el = await mount({ mode: "split", refusal: { code: "storage.disk_full" } });
+      const box = await shownFootRefusal(root(el).querySelector("wt-dialog")!);
+      expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        root(el).querySelector("[data-cancel-credit-scope]")!.getBoundingClientRect().bottom,
+      );
+      expect(box.parentElement!.hasAttribute("data-scrolls")).toBe(false);
+    },
+  );
 
   it("says a reopen refused for Take payments as the payment refusals do, in English and Spanish", async () => {
     const refusal = { code: "authorization.not_permitted", permission: "payment.take" };

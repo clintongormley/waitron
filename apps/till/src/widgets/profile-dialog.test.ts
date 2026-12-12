@@ -91,7 +91,7 @@ describe("till-profile-dialog", () => {
     const el = await mountDialog({ notice: { code: "device.payment_in_progress" } });
     expect(picker(el).error).toBe("");
     expect(await bottom(el)).toBe(
-      `${codeMessage("device.payment_in_progress")} ${t("profile.payment_recovery")}`,
+      "The profile cannot be switched while a card payment on this device is in progress.",
     );
     expect(codeMessage("device.payment_in_progress")).not.toBe(codeMessage("nope.unknown"));
   });
