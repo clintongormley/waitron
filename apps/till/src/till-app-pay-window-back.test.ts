@@ -34,11 +34,14 @@ import {
 } from "../test/bill-pay-app.js";
 import {
   openDialogs,
+  pageEntry,
   pressBack,
   pressForward,
   pushedPaths,
   settledAt,
   trackHistory,
+  whileUndoingBack,
+  type Entry,
 } from "../test/window-back.js";
 import {
   fill,
@@ -64,7 +67,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-type Pay = { el: TillApp; pay: { index: number; pathname: string } };
+type Pay = { el: TillApp; pay: Entry };
 const guard = () => navigationGuardFor(window)!;
 const chooser = (el: TillApp) => el.shadowRoot!.querySelector("till-reprint-language-dialog");
 const receipt = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-document-dialog");
@@ -150,9 +153,7 @@ async function counterPay(): Promise<Pay> {
 }
 
 async function settledOnPay(el: TillApp): Promise<Pay> {
-  await expect.poll(() => location.pathname).toMatch(/\/payment\/pay$/);
-  await expect.poll(() => guard().hasPendingNavigation).toBe(false);
-  return { el, pay: { index: guard().position.index, pathname: location.pathname } };
+  return { el, pay: await pageEntry(/\/payment\/pay$/) };
 }
 
 /** Presses Change on Pay's receipt language and waits for its window. */
@@ -319,17 +320,12 @@ describe("till-app: a window over Pay", () => {
     const { el, pay, answer } = await cardOut();
     const window = standIn();
     await settledAt(pay.index + 1, `${pay.pathname}/window/1`);
-    const go = history.go.bind(history);
-    const moves = vi.spyOn(history, "go").mockImplementation((delta) => {
-      // The guard's first move undoes the Back; the answer comes before the browser has made it.
-      if (moves.mock.calls.length === 1) answer();
-      go(delta);
+
+    const moves = await whileUndoingBack(async () => {
+      answer();
+      await expect.poll(() => receipt(el)).not.toBeNull();
     });
-    onTestFinished(() => moves.mockRestore());
 
-    history.back();
-
-    await expect.poll(() => receipt(el)).not.toBeNull();
     await settledAt(pay.index, at(pay, "receipt"));
     expect(window.open).toBe(false);
     expect(moves.mock.calls).toEqual([[1], [-1]]);

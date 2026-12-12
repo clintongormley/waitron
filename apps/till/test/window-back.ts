@@ -27,6 +27,15 @@ export async function settledAt(index: number, pathname: string): Promise<void> 
     .toEqual([false, index, pathname]);
 }
 
+export type Entry = { index: number; pathname: string };
+
+/** The page's own entry, once history is at rest on an address ending `ending`. */
+export async function pageEntry(ending: RegExp): Promise<Entry> {
+  const guard = navigationGuardFor(window)!;
+  await expect.poll(() => !guard.hasPendingNavigation && location.pathname).toMatch(ending);
+  return { index: guard.position.index, pathname: location.pathname };
+}
+
 /** Spies on the entries the till adds, rewrites or moves over from now on, until the test ends. */
 export function trackHistory() {
   const push = vi.spyOn(history, "pushState");
@@ -70,4 +79,22 @@ export async function whileStepRemoval(
     replaced.mockRestore();
   }
   go(-1);
+}
+
+/** Presses Back, which the till refuses, and runs `act` while the browser has yet to undo it.
+ * Returns the spy on every move the till asks for, until the test ends. */
+export async function whileUndoingBack(act: () => Promise<void>) {
+  const go = history.go.bind(history);
+  let holding = true;
+  const moves = vi.spyOn(history, "go").mockImplementation((delta) => {
+    if (!holding) go(delta);
+  });
+  onTestFinished(() => moves.mockRestore());
+  history.back();
+  await expect.poll(() => moves.mock.calls).toEqual([[1]]);
+  await act();
+  expect(moves.mock.calls).toEqual([[1]]);
+  holding = false;
+  go(1);
+  return moves;
 }
