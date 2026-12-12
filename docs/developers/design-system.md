@@ -1924,8 +1924,7 @@ editor, below):
   in its window, sheet and step forms, disabled while no PIN is typed or a wait after wrong PINs
   runs; while the PIN is checked it shows a spinner instead (watcher, 2026-12-11 21:02, A1762 PR 7).
   Guard: "draws an unavailable Authorise in the main colour in the %s" in
-  `apps/till/src/widgets/supervisor-override-dialog.test.ts`, the sheet and step forms as they open
-  only.
+  `apps/till/src/widgets/supervisor-override-dialog.test.ts`, the three forms as they open only.
 
 The forms that follow the rule are listed in the A331
 [backlog](../backlog/dashboard.md#a-forms-save-stays-quiet-and-disabled-until-something-changes-a331-owner-2026-10-07)
@@ -2811,6 +2810,11 @@ both bubble and compose, so the host stops `override-confirm` where it handles i
 app's own `override-confirm` listener, the cash drawer's approval, hears it too.
 `requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
 digits before calling `proceed`; with none typed it does not ask.
+Drawn plain, with neither `step` nor `sheet`, the same parts stand in a `wt-dialog` headed
+**Approval needed**. There **Escape** asks about typed digits and **Cancel** drops them without
+asking, while the step's **Cancel** asks.
+In every form, focus goes to the PIN pad when the **Who approves** list closes with somebody chosen
+who is not waiting, so a keyboard can choose, type the PIN and press Enter.
 After a refusal, where the rows around the step scroll, it scrolls them so the buttons' top edge
 cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the empty dots row to
 the top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far

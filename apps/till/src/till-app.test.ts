@@ -127,7 +127,6 @@ import type { ServiceZoneSummary, TillProduct, ZoneOffers } from "./api/menu-api
 import { DEV_DEVICE_STORAGE_KEY } from "./api/dev-device.js";
 import type { WorkingOrderStore } from "./state/working-order.js";
 import type { RefundableTender } from "./api/tender-refund-types.js";
-import type { ApproverRefusal } from "./widgets/supervisor-override-dialog.js";
 import {
   coffee,
   counter,
@@ -154,6 +153,7 @@ import {
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
+import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
 /** Every name on the menu grid but the Counter's custom item tile, which is no dish. */
 const DISH_NAMES = '.name:not([data-kind="custom_item"] *)';
@@ -409,9 +409,7 @@ async function printAgain(el: TillApp, choose: Record<string, string> = {}) {
 }
 
 const overrideDialog = (el: TillApp) =>
-  el.shadowRoot!.querySelector<
-    HTMLElement & { authorizers: unknown; error: ApproverRefusal | null }
-  >("till-supervisor-override-dialog");
+  el.shadowRoot!.querySelector("till-supervisor-override-dialog");
 
 const activeTabGrid = (el: TillApp) => counter(el) ?? el;
 const selectTab = (el: TillApp, key: string): void =>
@@ -6661,17 +6659,12 @@ describe("till-app", () => {
     await toTicket(el);
     emit(ticket(el)!, "open-drawer");
     await flush(el);
-    overrideDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
-    await flush(el);
+    await chooseApprover(overrideDialog(el)!, overrideDialog(el)!.authorizers[0]!.personId);
 
     emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
     await flush(el);
 
-    const actions = overrideDialog(el)!.shadowRoot!.querySelector<
-      HTMLElement & { error: string; updateComplete: Promise<unknown> }
-    >("wt-form-actions")!;
-    await actions.updateComplete;
-    expect(actions.error).toBe(t("override.throttled").replace("{n}", "5"));
+    expect(shownRefusal(overrideDialog(el)!)).toBe(t("override.throttled").replace("{n}", "5"));
   });
 
   it("does not lock out the next approver with the first one's late refusal in the drawer's PIN prompt", async () => {
@@ -6702,15 +6695,13 @@ describe("till-app", () => {
       }
     };
 
-    inPrompt('[data-person="sup-1"]').click();
+    await chooseApprover(prompt, "sup-1");
     await flush(el);
     await typePin("1111");
     inPrompt(".authorize").click();
     await flush(el);
     expect(openDrawer).toHaveBeenLastCalledWith({ personId: "sup-1", pin: "1111" });
-    inPrompt(".back").click();
-    await flush(el);
-    inPrompt('[data-person="sup-2"]').click();
+    await chooseApprover(prompt, "sup-2");
     await flush(el);
     await typePin("2222");
 
@@ -6718,11 +6709,7 @@ describe("till-app", () => {
     await flush(el);
 
     expect(overrideDialog(el)).toBe(prompt);
-    const actions = prompt.shadowRoot!.querySelector<
-      HTMLElement & { error: string; updateComplete: Promise<unknown> }
-    >("wt-form-actions")!;
-    await actions.updateComplete;
-    expect(actions.error).toBe("");
+    expect(shownRefusal(prompt)).toBe("");
     expect(inPrompt(".pad-wrap").hasAttribute("inert")).toBe(false);
     expect(inPrompt(".authorize").disabled).toBe(false);
   });
@@ -7078,8 +7065,7 @@ describe("till-app", () => {
     emit(ticket(el)!, "open-drawer");
     await flush(el);
     const proof = el.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
-    proof.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
-    await proof.updateComplete;
+    await chooseApprover(proof, proof.authorizers[0]!.personId);
     const pad = proof.shadowRoot!.querySelector("till-numeric-pad")!;
     await pad.updateComplete;
     pad.shadowRoot!.querySelector<HTMLElement>("[data-key='0']")!.click();

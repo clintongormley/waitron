@@ -86,6 +86,7 @@ import {
   sentServeButton,
   serveSentRow,
 } from "../test/open-sent-row.js";
+import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
 
 const NO_BILLS = { wholeBillIds: [], loose: [] };
 const oneBill = (billId: string) => ({ wholeBillIds: [billId], loose: [] });
@@ -11700,8 +11701,7 @@ describe("till-app: recording an unpaid departure", () => {
     await confirmDeparture(el);
     const parent = dialog(el)!;
     const child = approval(el)!;
-    child.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
-    await child.updateComplete;
+    await chooseApprover(child, child.authorizers[0]!.personId);
     const pad = child.shadowRoot!.querySelector("till-numeric-pad")!;
     pad.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "0042" }, bubbles: true, composed: true }),

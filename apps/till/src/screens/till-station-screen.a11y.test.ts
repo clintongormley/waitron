@@ -12,6 +12,7 @@ import "./till-station-screen.js";
 import type { TillStationScreen } from "./till-station-screen.js";
 import type { KitchenNotice, StationQueueGroup, TillApi } from "../api/client.js";
 import type { Station } from "../api/kitchen-api.js";
+import { chooseApprover } from "../widgets/approval-step.test-helpers.js";
 
 const stations: Station[] = [
   {
@@ -749,8 +750,7 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
       .not.toBeNull();
     const dialog = control.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
     await dialog.updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
-    await dialog.updateComplete;
+    await chooseApprover(dialog, dialog.authorizers[0]!.personId);
     await expectNoA11yViolations(host);
   });
 });

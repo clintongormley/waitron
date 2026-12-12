@@ -87,6 +87,8 @@ import type {
 } from "./api/item-payment-types.js";
 import type { CapabilityFlag } from "./layout.js";
 import { setMenuCopyOf, type BillSetMenuState } from "@waitron/shared";
+import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
 let api: TillApi;
 
@@ -4422,7 +4424,9 @@ describe("till-app: giving back money just taken on this bill", () => {
   const inRefund = (el: TillApp, selector: string) =>
     refundDialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
   const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector("till-supervisor-override-dialog[data-refund-approval]");
+    el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
+      "till-supervisor-override-dialog[data-refund-approval]",
+    );
   const refunds = () => vi.mocked(api.refundBillPayment).mock.calls.map(([, , request]) => request);
 
   /** wo-4 holding `keyed` with `overpaid` over its total: the Refund window opened on `keyed` by
@@ -4473,9 +4477,8 @@ describe("till-app: giving back money just taken on this bill", () => {
   }
 
   async function pinPad(el: TillApp, digits: string): Promise<void> {
-    const override = approval(el)! as HTMLElement & { updateComplete: Promise<unknown> };
-    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await override.updateComplete;
+    const override = approval(el)!;
+    await chooseApprover(override, "m-1");
     for (const digit of digits) {
       override
         .shadowRoot!.querySelector("till-numeric-pad")!

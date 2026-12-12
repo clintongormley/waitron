@@ -7,7 +7,8 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { TillNumericPad } from "./widgets/numeric-pad.js";
-import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
+import { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import {
   cleanupWidgets,
   declareTouchScreen,
@@ -17,7 +18,6 @@ import {
 import { daily } from "../test/set-menu-widgets.js";
 import "./screens/till-lock-screen.js";
 import "./widgets/menu-browser.js";
-import "./widgets/supervisor-override-dialog.js";
 
 const ana = { personId: "ana", displayName: "Ana" };
 const SLIDE = { x: 0, y: 60 };
@@ -62,9 +62,12 @@ async function slideThenTap(at: string): Promise<void> {
 }
 
 async function choosePerson(el: TillLockScreen | TillSupervisorOverrideDialog): Promise<void> {
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-person=ana]")).not.toBeNull();
-  el.shadowRoot!.querySelector<HTMLElement>("[data-person=ana]")!.click();
-  await el.updateComplete;
+  if (el instanceof TillSupervisorOverrideDialog) await chooseApprover(el, "ana");
+  else {
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-person=ana]")).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-person=ana]")!.click();
+    await el.updateComplete;
+  }
   clicks = 0;
 }
 

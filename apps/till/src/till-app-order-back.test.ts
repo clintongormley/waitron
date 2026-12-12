@@ -681,8 +681,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     const sent = pins.length;
     await expect.poll(() => pinWindow(el)).not.toBeNull();
     await flush(el);
-    const manager = pinButton(el, '[data-person="m-1"]');
-    if (manager) await userEvent.click(manager);
+    await chooseApprover(pinWindow(el)!, "m-1");
     await flush(el);
     const pad = pinWindow(el)!.shadowRoot!.querySelector("till-numeric-pad")!.shadowRoot!;
     for (const digit of pin)

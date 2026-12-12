@@ -1,4 +1,3 @@
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { page } from "vitest/browser";
@@ -9,6 +8,7 @@ import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { TillStationToday } from "./station-today.js";
 import type { TillStationTodayDialog } from "./station-today-dialog.js";
 import "./station-today.js";
+import { chooseApprover, shownRefusal } from "./approval-step.test-helpers.js";
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 const station = {
@@ -191,8 +191,7 @@ it.each(["pin.invalid", "pin.throttled"])(
     await override.updateComplete;
     expect(override.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Approval needed");
     expect(override.authorizers).toEqual([{ personId: "manager", displayName: "Ana" }]);
-    override.shadowRoot!.querySelector<HTMLElement>("[data-person=manager]")!.click();
-    await override.updateComplete;
+    await chooseApprover(override, "manager");
     const enterPin = async (pin: string) => {
       const pad = override.shadowRoot!.querySelector("till-numeric-pad")!;
       for (const digit of pin) {
@@ -206,9 +205,7 @@ it.each(["pin.invalid", "pin.throttled"])(
     await expect.poll(() => override.error?.code).toBe(pinCode);
     expect(changed).toBe(0);
     await override.updateComplete;
-    expect(
-      (await formMessageOf(override.shadowRoot!.querySelector("wt-form-actions")!))!.textContent,
-    ).toContain(pinCode === "pin.invalid" ? "Wrong PIN" : "Too many");
+    expect(shownRefusal(override)).toContain(pinCode === "pin.invalid" ? "Wrong PIN" : "Too many");
     await enterPin("5678");
     await expect.poll(() => changed).toBe(1);
     expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
@@ -241,8 +238,7 @@ it("counts the manager's wait down in the PIN prompt after too many wrong PINs",
   );
   act(el);
   const override = await pinStep(el);
-  override.shadowRoot!.querySelector<HTMLElement>("[data-person=manager]")!.click();
-  await override.updateComplete;
+  await chooseApprover(override, "manager");
   const pad = override.shadowRoot!.querySelector("till-numeric-pad")!;
   await pad.updateComplete;
   for (const digit of "1234")
@@ -251,9 +247,7 @@ it("counts the manager's wait down in the PIN prompt after too many wrong PINs",
   override.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
   await expect.poll(() => override.error?.code).toBe("pin.throttled");
   await override.updateComplete;
-  expect(
-    (await formMessageOf(override.shadowRoot!.querySelector("wt-form-actions")!))!.textContent,
-  ).toContain(t("override.throttled").replace("{n}", "30"));
+  expect(shownRefusal(override)).toContain(t("override.throttled").replace("{n}", "30"));
 });
 it("a closed close-for-today dialog goes away, writes nothing and frees the action", async () => {
   const { el, calls } = await mount();

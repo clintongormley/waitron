@@ -218,7 +218,7 @@ describe("CancelCredit refusals", () => {
       .mockReturnValueOnce(approved.promise);
     const { host, credit, fire } = setUp({
       cancelOrder,
-      listCancelCreditAuthorizers: async () => [{ id: "s1", name: "Ana" }],
+      listCancelCreditAuthorizers: async () => [{ personId: "s1", displayName: "Ana" }],
     } as unknown as Partial<TillApi>);
     opened(credit, "cancel");
     fire("cancel-credit-continue", { reason: "wrong table" });
