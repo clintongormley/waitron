@@ -17,11 +17,10 @@ export async function assignReceiptPrinter(db: Database, deviceId: string): Prom
   });
 }
 
-/** Runs `body` while the device can print receipts: on a printer of its own if it has none. */
-export async function whileTheTillPrintsReceipts<T>(
-  { db, deviceId }: { db: Database; deviceId: string },
-  body: () => Promise<T>,
-): Promise<T> {
+type Till = { db: Database; deviceId: string };
+
+/** The device's receipt printing as it stands, and how to change it and put it back. */
+async function receiptPrinting({ db, deviceId }: Till) {
   const [till] = await db
     .select({
       profileId: deviceProfiles.id,
@@ -33,77 +32,64 @@ export async function whileTheTillPrintsReceipts<T>(
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .leftJoin(printers, and(eq(printers.id, devices.receiptPrinterId), isNull(printers.deletedAt)))
     .where(eq(devices.id, deviceId));
-  const capabilities = till!.capabilities as string[];
-  const set = (to: string[]) =>
-    db
-      .update(deviceProfiles)
-      .set({ capabilities: to })
-      .where(eq(deviceProfiles.id, till!.profileId));
-  await set([...new Set([...capabilities, "print-receipt"])]);
-  if (till!.printerId === null) await assignReceiptPrinter(db, deviceId);
+  if (till === undefined) throw new Error(`no device ${deviceId} with a profile`);
+  const { profileId, chosenId, printerId } = till;
+  const capabilities = till.capabilities as string[];
+  const others = capabilities.filter((action) => action !== "print-receipt");
+  const setCapabilities = (to: string[]) =>
+    db.update(deviceProfiles).set({ capabilities: to }).where(eq(deviceProfiles.id, profileId));
+  return {
+    allowed: others.length < capabilities.length,
+    hasPrinter: printerId !== null,
+    allow: () => setCapabilities([...others, "print-receipt"]),
+    forbid: () => setCapabilities(others),
+    restoreRight: () => setCapabilities(capabilities),
+    restorePrinter: () =>
+      db.update(devices).set({ receiptPrinterId: chosenId }).where(eq(devices.id, deviceId)),
+  };
+}
+
+/** Runs `body` while the device can print receipts: on a printer of its own if it has none. */
+export async function whileTheTillPrintsReceipts<T>(
+  { db, deviceId }: Till,
+  body: () => Promise<T>,
+): Promise<T> {
+  const till = await receiptPrinting({ db, deviceId });
+  await till.allow();
+  if (!till.hasPrinter) await assignReceiptPrinter(db, deviceId);
   try {
     return await body();
   } finally {
-    await set(capabilities);
-    await db
-      .update(devices)
-      .set({ receiptPrinterId: till!.chosenId })
-      .where(eq(devices.id, deviceId));
+    await till.restoreRight();
+    await till.restorePrinter();
   }
 }
 
 /** Runs `body` while the till's profile may not print receipts, which its fixture otherwise allows. */
 export async function whileTheTillPrintsNoReceipts<T>(
-  { db, deviceId }: { db: Database; deviceId: string },
+  { db, deviceId }: Till,
   body: () => Promise<T>,
 ): Promise<T> {
-  const [till] = await db
-    .select({ profileId: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
-    .from(devices)
-    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-    .where(eq(devices.id, deviceId));
-  const capabilities = till!.capabilities as string[];
-  if (!capabilities.includes("print-receipt")) throw new Error("the till prints no receipts");
-  const set = (to: string[]) =>
-    db
-      .update(deviceProfiles)
-      .set({ capabilities: to })
-      .where(eq(deviceProfiles.id, till!.profileId));
-  await set(capabilities.filter((action) => action !== "print-receipt"));
+  const till = await receiptPrinting({ db, deviceId });
+  if (!till.allowed) throw new Error("the till prints no receipts");
+  await till.forbid();
   try {
     return await body();
   } finally {
-    await set(capabilities);
+    await till.restoreRight();
   }
 }
 
 /**
- * Gives `venue`'s till a new receipt printer and adds `print-receipt` to its profile until the
- * case ends; the printer.
+ * Gives `venue`'s till a new receipt printer and lets its profile print receipts until the case
+ * ends; the printer's id.
  */
-export async function letTheTillPrintReceipts(venue: { db: Database; deviceId: string }) {
-  const printer = await withTransaction(venue.db, (tx) =>
-    createPrinter(tx, { name: "Receipts", transport: "cloud_poll", pollId: randomUUID() }),
-  );
-  const [till] = await venue.db
-    .select({
-      profileId: deviceProfiles.id,
-      capabilities: deviceProfiles.capabilities,
-      receiptPrinterId: devices.receiptPrinterId,
-    })
-    .from(devices)
-    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-    .where(eq(devices.id, venue.deviceId));
-  if (till === undefined) throw new Error(`no device ${venue.deviceId} with a profile`);
-  const capabilities = till.capabilities as string[];
-  const set = async (to: string[], receiptPrinterId: string | null) => {
-    await venue.db
-      .update(deviceProfiles)
-      .set({ capabilities: to })
-      .where(eq(deviceProfiles.id, till.profileId));
-    await venue.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, venue.deviceId));
-  };
-  onTestFinished(() => set(capabilities, till.receiptPrinterId));
-  await set([...capabilities, "print-receipt"], printer.id);
-  return printer;
+export async function letTheTillPrintReceipts({ db, deviceId }: Till): Promise<{ id: string }> {
+  const till = await receiptPrinting({ db, deviceId });
+  onTestFinished(async () => {
+    await till.restoreRight();
+    await till.restorePrinter();
+  });
+  await till.allow();
+  return { id: await assignReceiptPrinter(db, deviceId) };
 }

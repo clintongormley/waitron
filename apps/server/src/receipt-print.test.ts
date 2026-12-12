@@ -1445,17 +1445,8 @@ describe("receipt commands and cash drawer jobs after filing", () => {
     expect(await drawerOpensFor()).toEqual([]);
   });
 
-  it("files a cash sale without printing when the profile's default receipt printer is an office printer", async () => {
-    const { cfg, each, zoneId } = await setupVenue();
-    const orderId = randomUUID();
-    await payFreshCounterInCash(
-      { ...deps(), admission: testTradingAdmission() },
-      cfg,
-      await counterOperator(cfg),
-      orderId,
-      { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
-      "1.50",
-    );
+  /** Leaves the device its profile's default receipt printer, an office printer. */
+  async function defaultToOfficePrinter(cfg: DeviceRequestConfig): Promise<void> {
     await configureReceipt(cfg, { printerId: null });
     await withTransaction(suite.db, async (tx) => {
       const printerId = await insertA4Printer(tx);
@@ -1467,6 +1458,41 @@ describe("receipt commands and cash drawer jobs after filing", () => {
         receipt: { ids: [printerId], defaultId: printerId },
       });
     });
+  }
+
+  it("refuses a cash sale when the profile's default receipt printer is an office printer", async () => {
+    const { cfg, each, zoneId } = await setupVenue();
+    await defaultToOfficePrinter(cfg);
+
+    await expect(
+      payFreshCounterInCash(
+        { ...deps(), admission: testTradingAdmission() },
+        cfg,
+        await counterOperator(cfg),
+        randomUUID(),
+        { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
+        "1.50",
+      ),
+    ).rejects.toMatchObject({ code: "receipt.printer_required" });
+
+    expect(await fiscalRecordCount()).toBe(0);
+    expect(await printJobsFor()).toEqual([]);
+    expect(await drawerOpensFor()).toEqual([]);
+  });
+
+  it("refuses to print a sale's receipt when the profile's default receipt printer is an office printer", async () => {
+    const { cfg, each, zoneId } = await setupVenue();
+    const orderId = randomUUID();
+    await payFreshCounterInCash(
+      { ...deps(), admission: testTradingAdmission() },
+      cfg,
+      await counterOperator(cfg),
+      orderId,
+      { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
+      "1.50",
+    );
+    await defaultToOfficePrinter(cfg);
+
     await expect(printSaleReceipt(deps(), cfg, orderId, "original")).rejects.toMatchObject({
       code: "receipt.no_printer",
     });
@@ -1679,9 +1705,31 @@ describe("every device whose profile allows the drawer opens its chosen drawer",
       .where(eq(devices.id, device.id));
     const display = { ...cfg, origin: deviceOrigin(device!.id) };
 
-    await expect(sale(display, product, "cash")).rejects.toMatchObject({
-      code: "receipt.printer_required",
+    const orderId = randomUUID();
+    await parkOrder({ db: suite.db }, display, {
+      id: orderId,
+      zoneId: product.zoneId,
+      lines: [{ menuItemId: product.menuItemId, quantity: "1" }],
     });
+    await suite.db
+      .update(workingOrders)
+      .set({
+        invoiceDelivery: {
+          medium: "email",
+          recipient: "customer@example.test",
+          personId: OPERATOR,
+        },
+      })
+      .where(eq(workingOrders.id, orderId));
+
+    await paySavedBillInCash(
+      { ...deps(), admission: testTradingAdmission() },
+      display,
+      await counterOperator(display),
+      orderId,
+      "1.50",
+    );
+    expect(await fiscalRecordCount()).toBe(1);
     expect((await jobKinds()).filter((job) => job.kick)).toEqual([]);
     expect(await drawerOpensFor()).toEqual([]);
 

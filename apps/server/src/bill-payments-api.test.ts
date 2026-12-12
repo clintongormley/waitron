@@ -6578,62 +6578,47 @@ describe("simplified invoice original HTTP requests", () => {
       expect((await contribute(billId, "120.00")).status).toBe(200);
       const invoices = await saleOf(billId);
       const sale = invoices[0]!;
-      const [profile] = await suite.db
-        .select()
-        .from(deviceProfiles)
-        .where(eq(deviceProfiles.id, venue.profileId));
-      await suite.db
-        .update(deviceProfiles)
-        .set({ capabilities: [...(profile!.capabilities as string[]), "print-receipt"] })
-        .where(eq(deviceProfiles.id, venue.profileId));
-      try {
-        if (queuedAtIssue)
-          await printSaleReceipt(
-            { db: suite.db, backend },
-            { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
-            billId,
-            "original",
-          );
-        const before = await inTx((tx) =>
-          tx.select().from(printJobs).where(eq(printJobs.saleId, sale.id)),
+      if (queuedAtIssue)
+        await printSaleReceipt(
+          { db: suite.db, backend },
+          { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+          billId,
+          "original",
         );
-        const drawer = await suite.db.select().from(drawerOpens);
-        const replies = await Promise.all([
-          request("POST", `/api/sales/${billId}/receipt`),
-          request("POST", `/api/sales/${billId}/receipt`),
-        ]);
-        expect(replies.map((response) => response.status)).toEqual([200, 200]);
-        const requested = await inTx((tx) =>
-          tx.select().from(printJobs).where(eq(printJobs.saleId, sale.id)),
-        );
-        if (queuedAtIssue) expect(requested).toEqual(before);
-        else expect(requested.filter((job) => job.receiptCopy === false)).toHaveLength(1);
-        expect((await request("POST", `/api/sales/${billId}/reprint`, {})).status).toBe(200);
-        const jobs = await inTx((tx) =>
-          tx.select().from(printJobs).where(eq(printJobs.saleId, sale.id)),
-        );
-        const originals = jobs.filter((job) => job.receiptCopy === false);
-        const copies = jobs.filter((job) => job.receiptCopy === true);
-        expect(originals).toHaveLength(1);
-        expect(copies).toHaveLength(1);
-        const marker = receiptLabelsFor(sale.locale).duplicate;
-        expect(printedLines(originals[0]!.payload).join("\n")).not.toContain(marker);
-        const copy = printedLines(copies[0]!.payload).join("\n");
-        expect(copy).toContain(marker);
-        const [series] = await suite.db
-          .select(seriesWithNextNumber)
-          .from(invoiceSeries)
-          .where(eq(invoiceSeries.id, sale.seriesId));
-        expect(copy).toContain(`${series!.code}/${sale.invoiceNumber}`);
-        expect(await suite.db.select().from(drawerOpens)).toEqual(drawer);
-        expect(await saleOf(billId)).toEqual(invoices);
-        expect(fiscalRecordCount(billId)).toBe(1);
-      } finally {
-        await suite.db
-          .update(deviceProfiles)
-          .set({ capabilities: profile!.capabilities })
-          .where(eq(deviceProfiles.id, venue.profileId));
-      }
+      const before = await inTx((tx) =>
+        tx.select().from(printJobs).where(eq(printJobs.saleId, sale.id)),
+      );
+      const drawer = await suite.db.select().from(drawerOpens);
+      const replies = await Promise.all([
+        request("POST", `/api/sales/${billId}/receipt`),
+        request("POST", `/api/sales/${billId}/receipt`),
+      ]);
+      expect(replies.map((response) => response.status)).toEqual([200, 200]);
+      const requested = await inTx((tx) =>
+        tx.select().from(printJobs).where(eq(printJobs.saleId, sale.id)),
+      );
+      if (queuedAtIssue) expect(requested).toEqual(before);
+      else expect(requested.filter((job) => job.receiptCopy === false)).toHaveLength(1);
+      expect((await request("POST", `/api/sales/${billId}/reprint`, {})).status).toBe(200);
+      const jobs = await inTx((tx) =>
+        tx.select().from(printJobs).where(eq(printJobs.saleId, sale.id)),
+      );
+      const originals = jobs.filter((job) => job.receiptCopy === false);
+      const copies = jobs.filter((job) => job.receiptCopy === true);
+      expect(originals).toHaveLength(1);
+      expect(copies).toHaveLength(1);
+      const marker = receiptLabelsFor(sale.locale).duplicate;
+      expect(printedLines(originals[0]!.payload).join("\n")).not.toContain(marker);
+      const copy = printedLines(copies[0]!.payload).join("\n");
+      expect(copy).toContain(marker);
+      const [series] = await suite.db
+        .select(seriesWithNextNumber)
+        .from(invoiceSeries)
+        .where(eq(invoiceSeries.id, sale.seriesId));
+      expect(copy).toContain(`${series!.code}/${sale.invoiceNumber}`);
+      expect(await suite.db.select().from(drawerOpens)).toEqual(drawer);
+      expect(await saleOf(billId)).toEqual(invoices);
+      expect(fiscalRecordCount(billId)).toBe(1);
     },
   );
 });
