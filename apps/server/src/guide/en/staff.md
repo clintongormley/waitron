@@ -294,13 +294,15 @@ also withdraws offers waiting for a manager’s decision.
 
 ## Hours and breaks {#hours}
 
-If **Check your times** appears, answer each question. Choose **That's right** if the clock-out
-Waitron added is right, or **Fix my hours** to change or add a time.
-If a manager proposes missing times, check them and choose **Accept** or **Disagree**.
+When you sign in, check your shift on **Clock in** if one is shown and choose **Clock in**. If you
+sign in during a break, choose **End break** to resume. Choose **Not now** to open the till without
+recording either action.
 
-Choose **Answer later** to leave the questions for another sign-in. On **Clock in**, check your
-shift if one is shown and choose **Clock in**. If you sign in during a break, choose **End break**
-to resume. Choose **Not now** to open the till without recording either action.
+If Waitron has questions about your times, **Check your times** appears when you choose
+**Clock in**. Choose **That's right** if the clock-out Waitron added is right, or **Fix my hours** to
+change or add a time. If a manager proposes missing times, check them and choose **Accept** or
+**Disagree**. Choose **Answer later** to clock in now; the questions come back at your next clock-in,
+and until then **Your time** and **My hours** in the menu show how many are waiting.
 
 Use **Start break** and **End break** for a pause during your shift. Choose **Clock out** when your work ends, review your day and confirm. To leave the till while staying clocked in, use **Log out**.
 

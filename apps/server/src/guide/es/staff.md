@@ -314,14 +314,16 @@ solicitudes pendientes de aprobación.
 
 ## Horas y descansos {#hours}
 
-Si aparece **Comprueba tus horas**, responde a cada pregunta. Pulsa **Es correcto** si la salida
-que añadió Waitron es correcta, o **Corregir mis horas** para cambiar o añadir un fichaje.
-Si un responsable propone fichajes que faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**.
+Cuando inicies sesión y aparezca **Fichar entrada**, comprueba tu turno si aparece y pulsa
+**Fichar entrada**. Si inicias sesión durante un descanso, pulsa **Terminar descanso** para reanudar
+el trabajo. Pulsa **Ahora no** para abrir el TPV sin registrar ninguna de estas acciones.
 
-Pulsa **Responder más tarde** para dejar las preguntas para otro inicio de sesión. Cuando aparezca
-**Fichar entrada**, comprueba tu turno si aparece y pulsa **Fichar entrada**. Si inicias sesión
-durante un descanso, pulsa **Terminar descanso** para reanudar el trabajo. Pulsa **Ahora no** para
-abrir el TPV sin registrar ninguna de estas acciones.
+Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece al pulsar
+**Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
+**Corregir mis horas** para cambiar o añadir un fichaje. Si un responsable propone fichajes que
+faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**. Pulsa **Responder más tarde** para
+fichar ya; las preguntas vuelven en tu próxima entrada y, mientras tanto, **Tu jornada** y
+**Mis horas** en el menú muestran cuántas quedan.
 
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 

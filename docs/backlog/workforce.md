@@ -148,10 +148,6 @@ are the go-ahead to change them. Mock-ups go to the owner.
 - **"Clocked out 21:20 · added automatically" and "You answered 21:20"** repeat each other on a
   missing-times card, and "answered" does not say what the question was. Show one clear line.
 - **"Fix my hours" opens with every field blank.** Fill in the times the screen already knows.
-- **"Answer later" lasts only until the next login**, so it is pressed at every login. After it,
-  login no longer stops on the question; My hours in the ☰ menu carries a reminder mark until the
-  times are checked ("it can be a reminder in the menu for my hours"), and the full screen comes back
-  once at the next clock-in ("it should last until my next shift i think").
 
 ## Decisions and deliberate limits
 
