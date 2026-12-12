@@ -2594,20 +2594,28 @@ passwords, PINs, pairing codes and unsaved form contents out of the URL.
 
 Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for sent orders, moved bills
 and parked orders on the Counter. Pass the order's label and open action, its action or amount,
-and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing.
+and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing. In Preparing, pass
+`preparationTiming` so the row can colour the minutes and give screen readers the same alert.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
 A tap on the row opens the order. The action and move menu handle their own taps.
 Pass an expanded preview for a paid order or one closed with payment deferred. The shortened dish
 list shows while the preview is closed. Opening the preview shows the full list below the heading.
 
-Use `floorCounterCards(counters, select)` and `floorCounterCardStyles` in **All zones**. Pass the
+Use `floorCounterCards(counters, select, now)` and `floorCounterCardStyles` in **All zones**. Pass the
 device's allowed counters with their Ready orders and Preparing and Parked counts. `select` opens
 that counter's list. Use `counterZoneSummaries` so the counts and the list use the same order rows.
+Pass the same summaries to `floorJobs` in **All zones** to include late Preparing orders in
+`floorJobList`. It uses the table jobs' alert title and elapsed time, with the order number and
+counter name below. A Counter's Chase title names the station that reached its forgotten threshold
+first. Chase jobs come before Running late jobs, oldest first within each.
 The cards keep each ready order number together and share row heights with neighbouring counter
-cards. On a phone they use the floor's side inset.
+cards. A card's name and count labels start at the same inset. On a phone the cards use the floor's
+side inset. Pass the most urgent preparation alert to
+`counterZoneAlertDot` for the same dot as the zone chooser.
 
-Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room-card
-alerts. The chooser sizes the dot to 12 px in `floorBarStyles`. Pass `words` when the dot conveys the
+Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room- or counter-card
+alerts. The chooser sizes the dot to 12 px in `floorBarStyles` and places it after the Ready count
+on a Counter row. Pass `words` when the dot conveys the
 alert on its own. Omit them when nearby text already names the alert, as in the other-zone strip.
 
 ### The order's sent rows (till)

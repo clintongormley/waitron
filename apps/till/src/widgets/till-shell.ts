@@ -166,15 +166,15 @@ export class TillShell extends LitElement {
   @property() operatorName = "";
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
-  readonly #clock = new TickingClock(
-    this,
-    undefined,
-    () =>
-      this.#floorControls !== undefined &&
-      this.clockAvailable &&
-      this.clockState !== null &&
-      this.clockState.state !== "out",
-  );
+  readonly #clock = new TickingClock(this, undefined, () => {
+    if (this.#floorControls === undefined) return false;
+    if (this.clockAvailable && this.clockState !== null && this.clockState.state !== "out")
+      return true;
+    const counters =
+      this.counterFloorContext?.counters ??
+      this.querySelector<TillFloorScreen>(":scope > till-floor-screen")?.counterCards;
+    return counters?.some(({ timedPreparing }) => timedPreparing?.length) ?? false;
+  });
 
   @property({ attribute: false }) clockState: TillClockState | null = null;
   @property({ type: Boolean }) clockAvailable = false;

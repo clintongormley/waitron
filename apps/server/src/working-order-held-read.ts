@@ -50,7 +50,7 @@ import {
 } from "./parties.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { soldProduct } from "./stored-order-lines.js";
-import { readBillSignals } from "./table-signals.js";
+import { readBillKitchen, type CounterPreparationTiming } from "./table-signals.js";
 import { paysAfterSending, type WorkingOrderDeps } from "./working-order-context.js";
 import { optional } from "./working-order-station-queue.js";
 import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
@@ -83,6 +83,7 @@ export interface HeldOrderSummary {
   billName: string | null;
   openedAt: string;
   sentAt: string | null;
+  preparationTiming?: CounterPreparationTiming;
   readyAt: string | null;
   /** The service zone the order is recorded in; null for one with none. */
   zoneId: string | null;
@@ -234,7 +235,12 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
     const ids = rows.map((row) => row.id);
     const places = await readOrderPlaces(tx, ids);
     const { received, holding } = await readPaymentsByBill(tx, ids);
-    const signals = await readBillSignals(tx, ids, Date.now());
+    const { signals, preparation } = await readBillKitchen(
+      tx,
+      ids,
+      Date.now(),
+      rows.filter((row) => row.partyId === null).map((row) => row.id),
+    );
     const former = await readFormerNumbers(tx, ids);
     const items = await readOrderPreviewItems(tx, ids);
     const progress = await readOrderProgress(tx, ids);
@@ -270,6 +276,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         outstanding: outstandingOf(total, received.get(row.id)),
         hasPayments: holding.has(row.id),
         signals: signals.get(row.id)!,
+        ...optional("preparationTiming", preparation.get(row.id)),
         ...optional("formerNumbers", former.get(row.id)),
       };
     });

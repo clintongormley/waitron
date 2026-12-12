@@ -730,9 +730,7 @@ match the handheld design". Six boards approved the same evening; every decision
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
 - The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
-  the one check and allergies (§5) and the joined receipt (§8). The
-  [zones and alerts plan](../superpowers/plans/2026-12-11-f-a1988-counter-zones.md) tracks the
-  remaining Counter preparation alerts (§3).
+  the one check and allergies (§5) and the joined receipt (§8).
 - After A1984's shared column exists, use it for the Counter's order screen (§4) with the Counter's
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.

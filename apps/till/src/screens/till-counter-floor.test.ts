@@ -105,6 +105,52 @@ it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("sorts Counter orders in %s", asyn
   expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);
 });
 
+it("marks only this Counter's Preparing orders as they cross their kitchen deadlines", async () => {
+  setLocale("en-GB");
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  const now = Date.parse("2026-12-05T10:15:45Z");
+  const preparationTiming = {
+    overdueAt: now + 15_000,
+    forgottenAt: now + 30_000,
+    forgottenStationName: "Bar",
+  };
+  vi.setSystemTime(now);
+  try {
+    const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+      zoneId: "zone-counter",
+      waiting: [
+        { ...open, sentAt: "2026-12-05T10:01:00Z", preparationTiming },
+        { ...ready, sentAt: "2026-12-05T10:01:00Z", preparationTiming },
+        { ...open, id: "elsewhere", zoneId: "zone-other", preparationTiming },
+      ],
+      parked: [
+        { ...movedReady, readyAt: null, counts: open.counts, preparationTiming },
+        { ...movedReady, id: "parked", sentAt: null, readyAt: null, preparationTiming },
+      ],
+    });
+    const lists = el.shadowRoot!.querySelectorAll<TillCounterWaiting | TillHeldOrders>(
+      "till-counter-waiting, till-held-orders",
+    );
+    const elapsed = async (id: string) => {
+      const list = [...lists].find((row) => row.slot === id)!;
+      await list.updateComplete;
+      return list.shadowRoot!.querySelector(".elapsed");
+    };
+    expect((await elapsed(open.id))?.hasAttribute("data-preparation-alert")).toBe(false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect((await elapsed(open.id))?.getAttribute("data-preparation-alert")).toBe("overdue");
+    expect((await elapsed(open.id))?.textContent).toContain("15 min");
+    expect((await elapsed(movedReady.id))?.getAttribute("data-preparation-alert")).toBe("overdue");
+    expect((await elapsed(ready.id))?.hasAttribute("data-preparation-alert")).toBe(false);
+    expect(await elapsed("parked")).toBeNull();
+    expect([...lists].map(({ slot }) => slot)).not.toContain("elsewhere");
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect((await elapsed(open.id))?.getAttribute("data-preparation-alert")).toBe("forgotten");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("A1891 opening an order in one Counter list closes the order open in the other", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",

@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
+import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
 
 const zone = (id: string, name: string, displayOrder: number): FloorZone => ({
   id,
@@ -76,6 +78,7 @@ const counters = [
 
 afterEach(async () => {
   cleanupWidgets();
+  vi.useRealTimers();
   setLocale("en");
   await resetPage();
 });
@@ -165,6 +168,7 @@ describe("till-floor-screen: the map's Key", () => {
     const el = await mount({
       wideFloor: true,
       allZones: true,
+      now: 2_000,
       counterCards: [
         {
           id: "bar",
@@ -172,6 +176,30 @@ describe("till-floor-screen: the map's Key", () => {
           ready: [{ orderNumber: 42, label: "Anna" }],
           preparing: 1,
           parked: 2,
+          timedPreparing: [
+            {
+              id: "waiting-43",
+              orderNumber: 43,
+              label: null,
+              since: 0,
+              preparationTiming: {
+                overdueAt: 500,
+                forgottenAt: 1_500,
+                forgottenStationName: "Bar",
+              },
+            },
+            {
+              id: "waiting-44",
+              orderNumber: 44,
+              label: null,
+              since: 0,
+              preparationTiming: {
+                overdueAt: 1_500,
+                forgottenAt: 3_000,
+                forgottenStationName: "Bar",
+              },
+            },
+          ],
         },
         { id: "shop", name: "Upstairs bar", ready: [], preparing: 0, parked: 0 },
       ],
@@ -189,6 +217,10 @@ describe("till-floor-screen: the map's Key", () => {
     ).toEqual(["z1", "z2", "bar", "shop"]);
     const [bar, shop] = root.querySelectorAll("[data-floor-overview-counter]");
     expect(bar!.textContent).toContain("Anna");
+    const dot = bar!.querySelector("[data-floor-alert-dot]");
+    expect(dot?.getAttribute("data-mark")).toBe("forgotten");
+    expect(dot?.textContent?.trim()).toBe("Forgotten");
+    expect(shop!.querySelector("[data-floor-alert-dot]")).toBeNull();
     const counts = (card: Element) =>
       [...card.querySelectorAll("dl > div > dd:first-of-type")].map((count) => count.textContent);
     expect(counts(bar!)).toEqual(["1", "1", "2"]);
@@ -199,6 +231,115 @@ describe("till-floor-screen: the map's Key", () => {
     );
     await userEvent.click(page.elementLocator(bar!.querySelector("button")!));
     expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
+  });
+
+  it("puts late preparation in All zones' jobs and opens the affected counter", async () => {
+    await pageAt(390, 844);
+    const sentAt = "2026-12-11T12:00:00.000Z";
+    const overdueAt = Date.parse("2026-12-11T12:08:00.000Z");
+    const forgottenAt = Date.parse("2026-12-11T12:12:00.000Z");
+    const order: CounterWaitingOrder = {
+      id: "waiting-43",
+      orderNumber: 43,
+      label: "Anna",
+      status: "settled",
+      openedAt: "2026-12-11T11:58:00.000Z",
+      settledAt: sentAt,
+      sentAt,
+      readyAt: null,
+      collectedAt: null,
+      zoneId: "bar",
+      total: "7.80",
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+      canHandOver: true,
+      serviceMode: null,
+      movableDishes: [],
+      items: [],
+      preparationTiming: { overdueAt, forgottenAt, forgottenStationName: "Cold bar" },
+    };
+    const counterCards = counterZoneSummaries(
+      counters,
+      [
+        order,
+        {
+          ...order,
+          id: "waiting-44",
+          orderNumber: 44,
+          readyAt: sentAt,
+          counts: { ...order.counts, waiting: 0, ready: 1 },
+          preparationTiming: {
+            overdueAt: overdueAt - 60_000,
+            forgottenAt: overdueAt - 5_000,
+            forgottenStationName: "Cold bar",
+          },
+        },
+      ],
+      [],
+      "",
+    );
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(overdueAt - 30_000);
+    const el = await mount({
+      allZones: true,
+      counterCards,
+      viewMemory: { read: () => "list", remember: () => {} },
+    });
+    const root = el.shadowRoot!;
+    const mark = () =>
+      root
+        .querySelector('[data-floor-overview-counter="bar"] [data-floor-alert-dot]')
+        ?.getAttribute("data-mark");
+    expect(mark()).toBeUndefined();
+    expect(root.querySelector("[data-floor-calm]")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(mark()).toBe("overdue");
+    const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["overdue"]);
+    await expect
+      .element(
+        page.getByRole("button", { name: /Running late.*8 min.*No\. 43 · Anna · Downstairs bar/ }),
+        { timeout: 2_000 },
+      )
+      .toBeVisible();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(jobs()[0]?.querySelector(".floor-job-time")?.textContent).toBe("9 min ago");
+    await vi.advanceTimersByTimeAsync(forgottenAt - overdueAt - 60_000);
+    expect(mark()).toBe("forgotten");
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
+    const button = page.getByRole("button", {
+      name: /Chase the Cold bar.*12 min.*No\. 43 · Anna · Downstairs bar/,
+    });
+    await expect.element(button, { timeout: 2_000 }).toBeVisible();
+    const selected: unknown[] = [];
+    el.addEventListener("counter-zone-selected", (event) =>
+      selected.push((event as CustomEvent).detail),
+    );
+    await button.click({ timeout: 2_000 });
+    expect(selected).toEqual([{ zoneId: "bar", counterFloor: true }]);
+    const late = (
+      base: TableState,
+      timingBand: TableState["timingBand"],
+      waitingSince: string,
+    ) => ({ ...base, timingBand, waitingSince });
+    el.tables = [
+      { ...tables[0]!, signals: [{ kind: "bill_requested", requestedAt: sentAt }] },
+      late(tables[1]!, "forgotten", "2026-12-11T11:58:00.000Z"),
+      late(tables[2]!, "forgotten", "2026-12-11T12:02:00.000Z"),
+      late(table("t4", "z2", 6), "overdue", "2026-12-11T11:55:00.000Z"),
+    ];
+    await el.updateComplete;
+    expect(
+      jobs().map((job) => [job.getAttribute("data-job"), job.getAttribute("data-job-table")]),
+    ).toEqual([
+      ["forgotten", "t2"],
+      ["forgotten", null],
+      ["forgotten", "t3"],
+      ["overdue", "t4"],
+      ["bill", "t1"],
+    ]);
+    el.allZones = false;
+    await el.updateComplete;
+    expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten", "bill"]);
   });
 
   it("keeps the counter cards inside the phone floor's margins", async () => {
@@ -231,7 +372,26 @@ describe("till-floor-screen: the map's Key", () => {
         tables: [...tables, ...barTables],
         allZones: true,
         wideFloor: true,
-        counterCards: counters,
+        now: 2_000,
+        counterCards: [
+          {
+            ...counters[0]!,
+            timedPreparing: [
+              {
+                id: "waiting-43",
+                orderNumber: 43,
+                label: null,
+                since: 0,
+                preparationTiming: {
+                  overdueAt: 500,
+                  forgottenAt: 1_500,
+                  forgottenStationName: "Bar",
+                },
+              },
+            ],
+          },
+          counters[1]!,
+        ],
       });
       await document.fonts.ready;
       const root = el.shadowRoot!;
@@ -252,8 +412,12 @@ describe("till-floor-screen: the map's Key", () => {
         return range.getBoundingClientRect().top;
       };
       const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
+      expect(busy!.querySelector('[data-floor-alert-dot][data-mark="forgotten"]')).not.toBeNull();
       for (const card of [busy!, quiet!]) {
-        const title = card.querySelector<HTMLElement>("button span")!;
+        const title = card.querySelector<HTMLElement>(".floor-counter-title")!;
+        expect
+          .soft(card.querySelector("wt-icon")!.getBoundingClientRect().right)
+          .toBeLessThan(card.getBoundingClientRect().right);
         expect.soft(getComputedStyle(title).fontSize).toBe(roomTitleStyle.fontSize);
         expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitleStyle.fontWeight);
         expect.soft(Math.abs(firstLineTop(title) - firstLineTop(roomTitle))).toBeLessThanOrEqual(2);
@@ -261,6 +425,11 @@ describe("till-floor-screen: the map's Key", () => {
           .soft(card.getBoundingClientRect().bottom)
           .toBeCloseTo(room.getBoundingClientRect().bottom);
         expect.soft(title.scrollWidth).toBe(title.clientWidth);
+        for (const label of card.querySelectorAll("dt")) {
+          expect
+            .soft(title.getBoundingClientRect().left)
+            .toBeCloseTo(label.getBoundingClientRect().left);
+        }
         for (const text of [title, ...card.querySelectorAll("dt")]) {
           const range = document.createRange();
           range.selectNodeContents(text);

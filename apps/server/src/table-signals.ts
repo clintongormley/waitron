@@ -307,14 +307,61 @@ function kitchenSignals(
   return signals;
 }
 
-/** Each bill's `ready` and `long_wait` signals, keyed by bill; the counter's tab list draws only `long_wait`. */
+export interface CounterPreparationTiming {
+  overdueAt: number;
+  forgottenAt: number;
+  forgottenStationName: string;
+}
+
+function counterPreparationTiming(
+  lines: readonly KitchenLine[],
+): CounterPreparationTiming | undefined {
+  let timing: CounterPreparationTiming | undefined;
+  for (const line of lines) {
+    if (line.state === "ready") continue;
+    const queuedAt = Date.parse(line.queuedAt);
+    if (!Number.isFinite(queuedAt)) continue;
+    const forgottenAt = queuedAt + line.forgottenAfterMinutes * 60_000;
+    const firstForgotten =
+      timing === undefined || forgottenAt < timing.forgottenAt
+        ? { forgottenAt, forgottenStationName: line.stationName }
+        : { forgottenAt: timing.forgottenAt, forgottenStationName: timing.forgottenStationName };
+    timing = {
+      overdueAt: Math.min(
+        timing?.overdueAt ?? Infinity,
+        queuedAt + line.overdueAfterMinutes * 60_000,
+      ),
+      ...firstForgotten,
+    };
+  }
+  return timing;
+}
+
+export async function readCounterPreparationTiming(tx: Transaction, billIds: readonly string[]) {
+  const lines = groupBy(await readKitchenLines(tx, billIds), (line) => line.billId);
+  return new Map([...lines].map(([id, ownLines]) => [id, counterPreparationTiming(ownLines)]));
+}
+
 export async function readBillSignals(
   tx: Transaction,
   billIds: readonly string[],
   nowMs: number,
 ): Promise<Map<string, KitchenSignal[]>> {
+  return (await readBillKitchen(tx, billIds, nowMs, [])).signals;
+}
+
+export async function readBillKitchen(
+  tx: Transaction,
+  billIds: readonly string[],
+  nowMs: number,
+  counterIds: readonly string[],
+) {
   const lines = groupBy(await readKitchenLines(tx, billIds), (line) => line.billId);
-  return new Map(billIds.map((billId) => [billId, kitchenSignals(lines.get(billId) ?? [], nowMs)]));
+  const signals = new Map(billIds.map((id) => [id, kitchenSignals(lines.get(id) ?? [], nowMs)]));
+  const preparation = new Map(
+    counterIds.map((id) => [id, counterPreparationTiming(lines.get(id) ?? [])]),
+  );
+  return { signals, preparation };
 }
 
 /** The rows grouped by `key`, each group in the rows' own order. */

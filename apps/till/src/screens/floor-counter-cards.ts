@@ -1,6 +1,8 @@
 import { css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { cardFrameStyles } from "@waitron/ui";
+import { counterZoneAlert } from "../state/counter-ready.js";
+import { counterZoneAlertDot } from "../widgets/floor-zone-dot.js";
 import { t } from "../i18n/t.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import { namedOrderNumber, orderNumberStyles } from "../widgets/order-number.js";
@@ -8,16 +10,21 @@ import { namedOrderNumber, orderNumberStyles } from "../widgets/order-number.js"
 export function floorCounterCards(
   counters: readonly CounterZoneSummary[],
   select: (id: string) => void,
+  now: number,
 ) {
   if (counters.length === 0) return nothing;
   return html`<div class="floor-counter-cards">
     ${repeat(
       counters,
       ({ id }) => id,
-      ({ id, name, ready, preparing, parked }) => html`
+      ({ id, name, ready, preparing, parked, timedPreparing }) => html`
         <article data-floor-overview-counter=${id} class="floor-counter-card">
           <button type="button" @click=${() => select(id)}>
-            <span>${name}</span><wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+            <span class="floor-counter-heading">
+              <span class="floor-counter-title">${name}</span>
+              ${counterZoneAlertDot(counterZoneAlert(timedPreparing, now))}
+            </span>
+            <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
           </button>
           <dl>
             <div>
@@ -72,7 +79,9 @@ export const floorCounterCardStyles = css`
     ${cardFrameStyles}
     display: grid;
     grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
     grid-row: span 4;
+    min-inline-size: 0;
     row-gap: 0;
     position: relative;
     padding: 0;
@@ -81,10 +90,11 @@ export const floorCounterCardStyles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--wt-space-1);
+    gap: var(--counter-card-heading-gap, var(--wt-space-1));
     inline-size: 100%;
     min-block-size: var(--wt-tap-min);
-    padding: var(--wt-space-2) var(--counter-card-inset, var(--wt-space-4));
+    padding-block: var(--wt-space-2);
+    padding-inline: var(--counter-card-compact-inset, var(--counter-card-inset, var(--wt-space-4)));
     border: 0;
     background: transparent;
     color: inherit;
@@ -92,11 +102,21 @@ export const floorCounterCardStyles = css`
     text-align: start;
     cursor: pointer;
   }
+  :host(:not([data-wide-floor])) .floor-counter-card button {
+    gap: 0;
+    padding-inline-end: var(--wt-space-1);
+  }
   :host([data-wide-floor]) .floor-counter-card button {
     align-items: start;
     padding-block: var(--counter-card-inset) 0;
   }
-  .floor-counter-card button span {
+  .floor-counter-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--counter-card-heading-gap, var(--wt-space-2));
+    min-inline-size: 0;
+  }
+  .floor-counter-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -128,6 +148,10 @@ export const floorCounterCardStyles = css`
     align-content: start;
     gap: var(--wt-space-1) var(--wt-space-2);
     padding: var(--wt-space-2) var(--counter-card-inset, var(--wt-space-4));
+    padding-inline-start: var(
+      --counter-card-compact-inset,
+      var(--counter-card-inset, var(--wt-space-4))
+    );
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
   }
   .floor-counter-card dd {

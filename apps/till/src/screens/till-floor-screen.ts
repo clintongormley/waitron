@@ -11,7 +11,11 @@ import {
 import { floorScreenLayoutStyles } from "../widgets/floor-bar-styles.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "../state/live-gate.js";
-import { watchCounterOrders, type CounterReadyZone } from "../state/counter-ready.js";
+import {
+  counterAlertAt,
+  watchCounterOrders,
+  type CounterReadyZone,
+} from "../state/counter-ready.js";
 import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
@@ -73,7 +77,7 @@ import {
   transferJobs,
 } from "./floor-job-list.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { floorJobs, nextCollectionMinute, nextTransferJobMinute } from "../state/floor-jobs.js";
+import { floorJobs, nextJobMinute, nextTransferJobMinute } from "../state/floor-jobs.js";
 import {
   FloorJobActions,
   type FloorBillRequest,
@@ -422,11 +426,11 @@ export class TillFloorScreen extends LitElement {
   #fireDue(table: TableState): boolean {
     return reminderDueAt(table.party?.reminder) <= this.#drawnAt;
   }
-
   #watchReminders(): void {
     clearTimeout(this.#reminderTimer);
     if (this.now !== undefined || !this.isConnected) return;
     let next = nextTransferJobMinute(this.incomingTransfers, this.#drawnAt, this.#jobChange);
+    next = Math.min(next, counterAlertAt(this.counterCards, this.#drawnAt));
     const zone = this.#zone;
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
@@ -639,7 +643,7 @@ export class TillFloorScreen extends LitElement {
       firstRead === undefined &&
       empty === nothing &&
       (!this.#showAllZones || this.tablesAnswered)
-        ? floorJobs(listed, this.#drawnAt)
+        ? floorJobs(listed, this.#drawnAt, this.#showAllZones ? this.counterCards : [])
         : null;
     const jobList =
       jobs === null
@@ -779,6 +783,7 @@ export class TillFloorScreen extends LitElement {
                       jobList,
                       this.#showAllZones ? this.counterCards : [],
                       this.openCounterFromCue ?? this.#openCounterFloor,
+                      this.#drawnAt,
                     )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
@@ -791,7 +796,7 @@ export class TillFloorScreen extends LitElement {
   #renderStation(station: FloorCollectionChoice) {
     const retry = () => this.#requestFloorRefresh({ zones: true });
     const rows = this.#zone.collection.find(([row]) => row!.station.stationId === station.id) ?? [];
-    this.#jobChange = nextCollectionMinute(rows, this.#drawnAt);
+    this.#jobChange = nextJobMinute(rows, this.#drawnAt);
     const content =
       this.firstRead !== undefined
         ? firstFloorRead(this.firstRead, retry)

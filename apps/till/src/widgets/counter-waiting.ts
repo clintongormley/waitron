@@ -136,6 +136,7 @@ export class TillCounterWaiting extends LitElement {
       ...(pay
         ? {}
         : { preview: { expanded, content: html`${orderPreview(order.items)}${actions}` } }),
+      preparationTiming: this.ready ? undefined : order.preparationTiming,
       minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
     });
   }

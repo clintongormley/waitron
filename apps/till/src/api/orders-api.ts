@@ -55,6 +55,12 @@ export interface OrderPreviewItem {
   note: string | null;
   extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
 }
+export interface CounterPreparationTiming {
+  overdueAt: number;
+  forgottenAt: number;
+  forgottenStationName: string;
+}
+
 /** `GET /api/orders/counter-waiting`: a counter order the counter is still waiting on. A `placed`
  * order was sent and still needs paying. A `settled` order was paid or closed as a deferred payment
  * (`closedDeferred`) and still needs handing over.
@@ -70,6 +76,7 @@ export interface CounterWaitingOrder {
   openedAt: string;
   settledAt: string | null;
   sentAt?: string | null;
+  preparationTiming?: CounterPreparationTiming;
   readyAt: string | null;
   zoneId: string | null;
   collectedAt: string | null;
@@ -122,6 +129,7 @@ export interface HeldOrderSummary {
   billName: string | null;
   openedAt: string;
   sentAt?: string | null;
+  preparationTiming?: CounterPreparationTiming;
   readyAt?: string | null;
   /** The service zone the order is recorded in; null for one with none. */
   zoneId: string | null;

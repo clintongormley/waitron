@@ -311,6 +311,12 @@ function oldestLateDish(tables: readonly TableState[], kind: "forgotten" | "over
     .sort((a, b) => stamp(a.waitingSince) - stamp(b.waitingSince))[0];
 }
 
+export function floorChaseTitle(station: string | undefined) {
+  return station === undefined
+    ? t("floor.job_chase")
+    : t("floor.job_chase_station").replace("{station}", () => station);
+}
+
 export function floorJob(
   kind: MapKind | undefined,
   members: readonly TableState[],
@@ -334,12 +340,9 @@ export function floorJob(
     case "overdue":
     case "waiting": {
       const dish = oldestLateDish(members, kind);
-      const station = dish?.waitingStationName;
       const text =
         kind === "forgotten"
-          ? station === undefined
-            ? t("floor.job_chase")
-            : t("floor.job_chase_station").replace("{station}", () => station)
+          ? floorChaseTitle(dish?.waitingStationName)
           : t(kind === "overdue" ? "floor.job_overdue" : "floor.job_waiting");
       return timedJob(
         text,
@@ -410,7 +413,11 @@ export function floorJob(
   }
 }
 
-function jobMinuteStart(table: TableState, now: number, kind = mapKinds(table, now)[0]): number {
+export function jobMinuteStart(
+  table: TableState,
+  now: number,
+  kind = mapKinds(table, now)[0],
+): number {
   switch (kind) {
     case "ready":
       return stamp(oldestStation([table])?.oldestReadyAt);

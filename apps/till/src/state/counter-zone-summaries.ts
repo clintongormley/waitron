@@ -1,4 +1,8 @@
-import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import type {
+  CounterPreparationTiming,
+  CounterWaitingOrder,
+  HeldOrderSummary,
+} from "../api/orders-api.js";
 import { readyToHandOver } from "./counter-ready.js";
 
 export type CounterFloorOrder = CounterWaitingOrder | HeldOrderSummary;
@@ -50,8 +54,17 @@ export interface CounterZoneSummary {
   name: string;
   ready: readonly Pick<CounterFloorOrder, "orderNumber" | "label" | "formerNumbers">[];
   preparing: number;
+  timedPreparing?: readonly TimedCounterOrder[];
   parked: number;
 }
+
+type TimedCounterOrder = Pick<
+  CounterFloorOrder,
+  "id" | "orderNumber" | "label" | "formerNumbers"
+> & {
+  since: number;
+  preparationTiming: CounterPreparationTiming;
+};
 
 export function counterZoneSummaries(
   zones: readonly Pick<CounterZoneSummary, "id" | "name">[],
@@ -64,7 +77,24 @@ export function counterZoneSummaries(
     const rows = counterFloorRows(id, waiting, otherHeld);
     const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
     const parked = rows.filter(({ kind }) => kind === "parked").length;
+    const preparing = rows.filter(({ kind }) => kind === "preparing");
+    const timedPreparing = preparing.flatMap(({ order }) => {
+      const { id, orderNumber, label, formerNumbers, sentAt, preparationTiming } = order;
+      const sent = Date.parse(sentAt ?? "");
+      return preparationTiming === undefined
+        ? []
+        : [
+            {
+              id,
+              orderNumber,
+              label,
+              formerNumbers,
+              since: Number.isFinite(sent) ? sent : Infinity,
+              preparationTiming,
+            },
+          ];
+    });
     sortCounterSection(ready, "ready");
-    return { id, name, ready, preparing: rows.length - ready.length - parked, parked };
+    return { id, name, ready, preparing: preparing.length, timedPreparing, parked };
   });
 }

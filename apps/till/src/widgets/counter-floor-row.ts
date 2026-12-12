@@ -1,5 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatDayLength, formatMoney, formatQuantityName } from "@waitron/shared";
+import { visuallyHiddenStyles } from "@waitron/ui";
+import { counterPreparationAlert, counterPreparationAlertText } from "../state/counter-ready.js";
+import type { CounterPreparationTiming } from "../api/orders-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 import { quantityText } from "./dish-format.js";
@@ -21,6 +24,7 @@ interface CounterFloorRowOptions {
   menu?: TemplateResult;
   preview?: { expanded: boolean; content: TemplateResult };
   minutesSince?: string | null;
+  preparationTiming?: CounterPreparationTiming;
   unpaid?: boolean;
 }
 
@@ -38,7 +42,10 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
     minutesSince == null
       ? null
       : formatDayLength(Math.max(0, Math.floor((now - Date.parse(minutesSince)) / 60_000)));
-  const meta = [unpaid ? t("counter.floor_not_paid") : null, minutes].filter(Boolean).join(" · ");
+  const alert =
+    minutes === null ? undefined : counterPreparationAlert(options.preparationTiming, now);
+  const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
+  const hasMeta = unpaidText !== null || minutes !== null;
   const previewId = `preview-${order.id}`;
   return html`<div
     class="order counter-list-row"
@@ -66,11 +73,15 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
         }</span
       >
       ${
-        dishes === null && !meta
+        dishes === null && !hasMeta
           ? nothing
           : html`<span class="state">
               ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
-                meta ? html`<span class="elapsed">${dishes ? " · " : ""}${meta}</span>` : nothing
+                hasMeta
+                  ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
+                      >${dishes ? " · " : ""}${unpaidText ?? nothing}${unpaidText && minutes ? " · " : ""}${minutes === null ? nothing : html`<span class="elapsed-minutes">${minutes}</span>`}${alert === undefined ? nothing : html`<span class="preparation-alert-text"> · ${counterPreparationAlertText(alert)}</span>`}</span
+                    >`
+                  : nothing
               }
             </span>`
       }
@@ -161,6 +172,15 @@ export const counterListRowStyles = css`
   .counter-list-row .elapsed {
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
+  }
+  .preparation-alert-text {
+    ${visuallyHiddenStyles}
+  }
+  [data-preparation-alert="overdue"] .elapsed-minutes {
+    color: var(--wt-color-warning);
+  }
+  [data-preparation-alert="forgotten"] .elapsed-minutes {
+    color: var(--wt-color-danger);
   }
   .counter-list-row .meta {
     font-variant-numeric: tabular-nums;

@@ -8,7 +8,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { readyText } from "../state/floor-look.js";
+import { floorChaseTitle, MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
@@ -25,6 +25,7 @@ import {
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
+import { namedOrderNumber } from "../widgets/order-number.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 
@@ -247,14 +248,42 @@ export function floorStationList(
   </div>`;
 }
 
-function otherRows(other: Jobs["other"], actions: ListActions) {
+function otherRows(jobs: Jobs, now: number, actions: ListActions) {
+  const other = [...jobs.other, ...jobs.counterJobs];
+  if (jobs.counterJobs.length > 0)
+    other.sort((a, b) => {
+      const byKind = MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind);
+      if (byKind !== 0) return byKind;
+      return a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0;
+    });
   return other.length === 0
     ? nothing
     : html`<ul>
         ${repeat(
           other,
-          ({ kind, table }) => `${kind}:${table.id}`,
-          ({ table, kind, name, text, time }) => {
+          (job) => ("table" in job ? `${job.kind}:${job.table.id}` : `counter:${job.id}`),
+          (job) => {
+            if (!("table" in job))
+              return html`<li class="floor-job" data-job=${job.kind}>
+                <button
+                  class="floor-job-open"
+                  type="button"
+                  @click=${() => actions.openCounter(job.zoneId)}
+                >
+                  ${jobTitle(
+                    job.kind === "forgotten"
+                      ? floorChaseTitle(job.preparationTiming.forgottenStationName)
+                      : t("floor.job_overdue"),
+                    Number.isFinite(job.since) ? elapsedAgo(job.since, now) : undefined,
+                  )}
+                  <span class="floor-job-detail"
+                    ><strong>${namedOrderNumber(job.orderNumber, job.label, job)}</strong> ·
+                    ${job.name}</span
+                  >
+                </button>
+                <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+              </li>`;
+            const { table, kind, name, text, time } = job;
             const label = name;
             if (kind === "reserved" && table.nextReservation?.due) {
               const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
@@ -321,6 +350,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     jobs.stations.length === 0 &&
     jobs.other.length === 0 &&
     actions.counters.length === 0 &&
+    jobs.counterJobs.length === 0 &&
     actions.transfers.length === 0 &&
     collectedName === undefined;
   const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
@@ -362,9 +392,9 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
               )}
             </ul>`
     }
-    ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${jobs.other.length > 0 || actions.transfers.length > 0 || jobs.counterJobs.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${otherRows(jobs.other, actions)} ${tableCount(jobs.calm, seated, actions.card)}
+    ${otherRows(jobs, now, actions)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }

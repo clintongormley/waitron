@@ -1258,6 +1258,26 @@ describe("the counter's tab list", () => {
     await inTx(v, (tx) =>
       moveBill(tx, v.cfg, counterBill, { counter: { zoneId: v.counter.zoneId } }, moving),
     );
+    const drink = await lineId(v, counterBill, 1);
+    await inTx(v, (tx) =>
+      tx
+        .update(ticketItems)
+        .set({ queuedAt: "2026-12-05T10:06:00.000Z" })
+        .where(eq(ticketItems.workingOrderLineId, drink)),
+    );
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    const { preparing, statements } = await listHeldOrders({ db: v.db })
+      .then((rows) => ({
+        preparing: rows.find((row) => row.id === counterBill),
+        statements: prepare.mock.calls.map(([statement]) => statement),
+      }))
+      .finally(() => prepare.mockRestore());
+    expect(statements.filter((statement) => statement.includes('"signal_dish"'))).toHaveLength(1);
+    expect(preparing?.preparationTiming).toEqual({
+      overdueAt: Date.parse("2026-12-05T10:16:00.000Z"),
+      forgottenAt: Date.parse("2026-12-05T10:21:00.000Z"),
+      forgottenStationName: "Barra",
+    });
     await makeReady(v, counterBill, "Caña");
     await queuedAgo(v, counterBill, 20);
 
@@ -1265,6 +1285,7 @@ describe("the counter's tab list", () => {
     const counterTab = listed.find((row) => row.id === counterBill)!;
 
     expect(counterTab).toMatchObject({ label: "Ana", partyId: null });
+    expect(counterTab).not.toHaveProperty("preparationTiming");
     expect(counterTab.signals).toEqual([
       {
         kind: "ready",
