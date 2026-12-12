@@ -42,8 +42,8 @@ usar el menú de enlaces del navegador.
 Los códigos y las huellas que puede pedirte tu asesor fiscal están en
 **Detalles técnicos**.
 
-Si un aviso de la campana o de las pestañas **Abiertos** o **Resueltos** de **Avisos** enlaza
-a un caso, selecciona **caso** para abrirlo aquí. En [Estado del servidor](box-status.md#rows),
+Si un aviso emergente, de la campana o de las pestañas **Abiertos** o **Resueltos** de **Avisos**
+enlaza a un caso, selecciona **caso** para abrirlo aquí. En [Estado del servidor](box-status.md#rows),
 el mismo enlace aparece cuando el resumen o el motivo corresponde a un solo caso abierto.
 Puedes abrirlo en otra pestaña con Ctrl o Cmd al hacer clic, o con el menú de enlaces del navegador.
 Si un aviso o motivo abarca varios registros, **Ir a Remisión a la AEAT** abre la lista.

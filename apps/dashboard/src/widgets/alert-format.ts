@@ -76,15 +76,20 @@ export function renderAlertMessage(
   renderLink: (href: string, label: string) => TemplateResult,
 ) {
   if (caseLink === undefined) return wholeTimes(alertMessage(alert.code, alert.params));
-  const { message, href } = caseLink;
-  const [before, after] = t(message).split("{case}");
-  const label = t("alerts.filing_case");
-  const item = href === null ? label : renderLink(href, label);
   return html`${
-    message === "alerts.incident_filing_case"
+    caseLink.message === "alerts.incident_filing_case"
       ? html`${wholeTimes(alertMessage(alert.code, alert.params))} `
       : nothing
-  }${before}${item}${after}`;
+  }${renderFilingCaseSentence(caseLink, renderLink)}`;
+}
+
+export function renderFilingCaseSentence(
+  { message, href }: FilingCaseLink,
+  renderLink: (href: string, label: string) => TemplateResult,
+): TemplateResult {
+  const [before, after] = t(message).split("{case}");
+  const label = t("alerts.filing_case");
+  return html`${before}${href === null ? label : renderLink(href, label)}${after}`;
 }
 
 export function incidentIdOf(alert: Pick<AlertView, "key" | "kind">): string | null {
