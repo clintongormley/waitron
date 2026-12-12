@@ -23,7 +23,7 @@ export async function recordReceiptUndelivered(
   personId: string | null,
 ): Promise<void> {
   await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
-    if (await hasDelivery(tx, saleId)) return;
+    if ((await deliveryStatuses(tx, saleId)).length > 0) return;
     // A key of its own: `issuance:<saleId>` would stop the bill's settlement reserving a staged
     // delivery its issuance could not.
     await recordUnsentInvoiceDelivery(tx, saleId, {
@@ -58,7 +58,8 @@ export async function recordUndeliveredUnlessPrintable(
 /**
  * Prints the receipt of a bill a departure has just issued on the device that recorded it, a
  * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
- * staged email or A4 delivery stands. The job that prints owed receipts skips a departure's.
+ * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
+ * skips a departure's.
  */
 export async function deliverDepartureReceipt(
   tx: Transaction,
@@ -71,7 +72,7 @@ export async function deliverDepartureReceipt(
   }: { workingOrderId: string; saleId: string; personId: string },
 ): Promise<void> {
   const printed = await optionalDocument(tx, "enqueueDepartureReceipt", saleId, async () => {
-    if (await hasDelivery(tx, saleId)) return false;
+    if ((await deliveryStatuses(tx, saleId)).some((status) => status !== "failed")) return false;
     const printers = await issuingPrinters(
       tx,
       cfg,
@@ -86,13 +87,12 @@ export async function deliverDepartureReceipt(
   if (printed !== true) await recordReceiptUndelivered(tx, saleId, personId);
 }
 
-async function hasDelivery(tx: Transaction, saleId: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: invoiceDeliveries.id })
+async function deliveryStatuses(tx: Transaction, saleId: string) {
+  const rows = await tx
+    .select({ status: invoiceDeliveries.status })
     .from(invoiceDeliveries)
-    .where(eq(invoiceDeliveries.saleId, saleId))
-    .limit(1);
-  return row !== undefined;
+    .where(eq(invoiceDeliveries.saleId, saleId));
+  return rows.map(({ status }) => status);
 }
 
 /** The sale's printer lookup when its device may print receipts and has a printer for this one,

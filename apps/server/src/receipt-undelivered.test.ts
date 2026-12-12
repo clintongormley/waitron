@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import {
   billPayments,
@@ -14,6 +14,7 @@ import {
   taxpayer,
   workingOrders,
 } from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { deviceOrigin } from "@waitron/shared";
@@ -103,6 +104,13 @@ beforeEach(async () => {
   await withActions(ACTIONS);
   await printerSwitched(true);
 });
+
+/** Every document the server reports it failed to make, from here to the end of the test. */
+function failedDocuments() {
+  const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => warned.mockRestore());
+  return () => warned.mock.calls.filter(([event]) => event === "receipt.optional_document_failed");
+}
 
 const post = (path: string, body: unknown) => send(app, venue.cookie, "POST", path, body);
 
@@ -448,6 +456,7 @@ describe("a bill that closes", () => {
   });
 
   it("as a full invoice to be emailed is emailed, and not listed", async () => {
+    const failed = failedDocuments();
     const sale = await closedBy(closings["a discount"]!, async (billId) => {
       await withPrinter(false);
       await chooseFullInvoice(billId, { medium: "email", recipient: "guest@example.test" });
@@ -457,6 +466,7 @@ describe("a bill that closes", () => {
       { ...notDelivered(), medium: "email", status: "queued" },
     ]);
     expect(await alertsOf(sale.id)).toEqual([]);
+    expect(failed()).toEqual([]);
   });
 
   it("as a full invoice for a receipt printer staff chose is left to print there, and not listed", async () => {
@@ -620,6 +630,7 @@ describe("a table gone without paying", () => {
   });
 
   it("emails a full invoice whose customer chose email, printing nothing", async () => {
+    const failed = failedDocuments();
     const { sale } = await depart((billId) =>
       chooseFullInvoice(billId, { medium: "email", recipient: "guest@example.test" }),
     );
@@ -628,6 +639,26 @@ describe("a table gone without paying", () => {
     expect(await deliveriesOf(sale.id)).toEqual([
       { ...notDelivered(), medium: "email", status: "queued" },
     ]);
+    expect(failed()).toEqual([]);
+  });
+
+  it("prints a full invoice whose office printer is switched off on the till's receipt printer", async () => {
+    const pagePrinterId = await inTx(venue, async (tx) => {
+      const id = await insertA4Printer(tx);
+      await listInvoicePrinter(tx, { profileId, isDefault: false, pagePrinterId: id });
+      return id;
+    });
+    const { sale } = await depart(async (billId) => {
+      await chooseFullInvoice(billId, { medium: "a4", pagePrinterId });
+      await venue.db.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId));
+    });
+
+    expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    expect(await deliveriesOf(sale.id)).toEqual([
+      { ...notDelivered(), medium: "a4" },
+      { ...notDelivered(), status: "queued" },
+    ]);
+    expect(await alertsOf(sale.id)).toEqual([]);
   });
 
   it("prints nothing and lists nothing for a bill whose receipt was issued before", async () => {
