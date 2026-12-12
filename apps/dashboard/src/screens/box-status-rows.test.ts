@@ -522,7 +522,7 @@ describe("boxStatusRows", () => {
     expect(row(unsent, "tax").line).toBe(fill("box_status.tax.unsent", { count: "12" }));
     const held = notice("fiscal.records_unsent", "warning", { count: 12, held: 1 });
     expect(row(boxStatusRows(quietHealth({ notices: [held] }), []).rows, "tax").line).toBe(
-      "12 registros sin enviar · al menos uno está retenido",
+      es["box_status.tax.unsent_held"].replace("{count}", "12"),
     );
     setLocale("en");
     expect(row(unsent, "tax").line).not.toBe(fill("box_status.tax.unsent", { count: "12" }));
