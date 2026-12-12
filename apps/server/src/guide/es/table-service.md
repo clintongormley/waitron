@@ -1166,7 +1166,7 @@ elige **Comprobar de nuevo** para continuar ese mismo cobro antes de cobrar otro
 registrado, puede cobrar la tarjeta o registrar el efectivo.
 Si un pago sigue pendiente, o la tarjeta ya se ha cobrado pero el pago no se ha registrado, abre
 **Comprobar pagos con tarjeta** en **Ventas e impuestos** del panel. No vuelvas a cobrar una tarjeta ya cobrada.
-Consulta o registra allí el resultado confirmado por el proveedor en **Pagos de cuentas**. Después
+Allí, en **Pagos de cuentas**, consulta o registra el resultado confirmado por el proveedor. Después
 de registrarlo, vuelve a abrir la cuenta y cobra solo su saldo pendiente.
 
 Si falla esa comprobación, sigue [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed).
@@ -1910,9 +1910,8 @@ Si el pago figura como no cobrado o la caja indica que la tarjeta anterior no se
 puedes cobrar ese pago de nuevo. Si sigue pendiente, o la tarjeta se
 cobró pero el pago no se registró, abre **Comprobar pagos con tarjeta** en **Ventas e impuestos**
 del panel y sigue
-[Comprobar un pago con tarjeta antes de cancelar](table-service.md#cancel-pending-card). No vuelvas
-a cobrar una tarjeta que sabes que ya se ha cobrado. Si falla la comprobación, sigue
-[Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed).
+[Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed). No vuelvas
+a cobrar una tarjeta que sabes que ya se ha cobrado.
 
 ## Descontar el pago de una reserva {#booking-payment}
 
