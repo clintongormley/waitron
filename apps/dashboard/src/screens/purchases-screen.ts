@@ -7,6 +7,10 @@ import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { fill, t } from "../i18n/t.js";
@@ -32,13 +36,13 @@ export class PurchasesScreen extends LitElement {
     FirstListRead.styles,
     emptyReadMessageStyles,
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
+      .load-error {
+        margin-block-end: var(--wt-space-3);
       }
     `,
   ];
@@ -47,9 +51,8 @@ export class PurchasesScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => this.#showReadError(error),
-    () => {
-      this.readErrorKey = null;
+    (error) => {
+      this.readError = error;
     },
   );
 
@@ -58,10 +61,11 @@ export class PurchasesScreen extends LitElement {
     this,
     () => this.invoices === undefined && !this.#queries.failing("listPurchaseInvoices"),
   );
+  #latestReload: Promise<void> | undefined;
   @state() private formOpen = false;
   #formOpening = {};
   @state() private editingInvoice: PurchaseInvoice | null = null;
-  @state() private readErrorKey: string | null = null;
+  @state() private readError: unknown;
   @state() private deleteRefusalKey: string | null = null;
   readonly #listRefusal = new ListRefusalActions(this, "dashboard-purchase-list", () => {
     this.deleteRefusalKey = null;
@@ -86,6 +90,7 @@ export class PurchasesScreen extends LitElement {
    * shows either otherwise, or no invoice, closes it unless its delete is being sent, and a refusal
    * the closed question held is said on the page. */
   override willUpdate(changed: PropertyValues): void {
+    this.#keepRetryFocus();
     const asked = this.deleting;
     if (!(changed.has("invoices") || changed.has("busy")) || asked === null || this.busy) return;
     const current = this.invoices?.find((i) => i.id === asked.id);
@@ -94,38 +99,44 @@ export class PurchasesScreen extends LitElement {
       current.supplierName === asked.supplierName
     )
       return;
-    if (this.deleteError !== null) {
-      this.readErrorKey = null;
-      this.deleteRefusalKey = this.deleteError;
-    }
+    if (this.deleteError !== null) this.deleteRefusalKey = this.deleteError;
     this.deleting = null;
   }
 
   async #load(): Promise<void> {
-    this.readErrorKey = null;
     this.#listRefusal.clear();
-    try {
-      await this.#queries.watch("listPurchaseInvoices", [], (value) => {
+    await this.#reload();
+  }
+
+  /** A failed read does not reject: the queries' error callback has already kept its error. */
+  #reload(): Promise<void> {
+    this.#latestReload = this.#queries
+      .watch("listPurchaseInvoices", [], (value) => {
         this.invoices = value;
-      });
-    } catch (error) {
-      this.#showReadError(error);
-    }
+      })
+      .catch(() => {});
+    return this.#latestReload;
   }
 
-  #showReadError(error: unknown): void {
-    if (this.deleteRefusalKey === null) this.readErrorKey = codeOf(error);
+  /** A retry first waits for a read already in flight, and asks again only if the list is still
+   * failing. A reload started during that wait, as a finished write does, is waited for instead. */
+  async #retry(): Promise<void> {
+    const reload = this.#latestReload;
+    await this.#queries.settled("listPurchaseInvoices");
+    if (this.#latestReload !== reload) await this.#latestReload;
+    else if (this.#queries.failing("listPurchaseInvoices")) await this.#reload();
   }
 
-  async #reload(): Promise<void> {
-    await this.#queries.watch("listPurchaseInvoices", [], (value) => {
-      this.invoices = value;
-    });
+  #keepRetryFocus(): void {
+    if (
+      !this.#queries.failing("listPurchaseInvoices") &&
+      this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry")
+    )
+      this.renderRoot.querySelector("h1")?.focus();
   }
 
   #openForm(): void {
     this.#formOpening = {};
-    this.readErrorKey = null;
     this.#listRefusal.clear();
     this.formErrors = {};
     this.editingInvoice = null;
@@ -137,7 +148,6 @@ export class PurchasesScreen extends LitElement {
     const invoice = this.invoices?.find((i) => i.id === event.detail.id);
     if (invoice === undefined) return;
     this.#formOpening = {};
-    this.readErrorKey = null;
     this.#listRefusal.clear();
     this.formErrors = {};
     this.editingInvoice = invoice;
@@ -168,12 +178,7 @@ export class PurchasesScreen extends LitElement {
 
   async #afterWrite(completeWrite: () => boolean): Promise<void> {
     if (completeWrite()) this.formOpen = false;
-    this.readErrorKey = null;
-    try {
-      await this.#reload();
-    } catch (error) {
-      this.#showReadError(error);
-    }
+    await this.#reload();
   }
 
   async #onUpdate(event: CustomEvent<UpdatePurchaseDetail>): Promise<void> {
@@ -222,11 +227,7 @@ export class PurchasesScreen extends LitElement {
         return;
       }
       if (this.deleting === invoice) this.deleting = null;
-      try {
-        await this.#reload();
-      } catch (error) {
-        this.#showReadError(error);
-      }
+      await this.#reload();
       await this.updateComplete;
       if (
         this.isConnected &&
@@ -282,9 +283,10 @@ export class PurchasesScreen extends LitElement {
 
   override render(): TemplateResult {
     const invoices = this.invoices;
+    const readFailed = this.#queries.failing("listPurchaseInvoices");
     return html`
       <div class="heading">
-        <h1>${t("purchase.title")}</h1>
+        <h1 tabindex="-1">${t("purchase.title")}</h1>
         <wt-button variant="primary" data-test="add-purchase" @click=${() => this.#openForm()}
           >${t("purchase.add")}</wt-button
         >
@@ -294,8 +296,15 @@ export class PurchasesScreen extends LitElement {
         t("action.close"),
       )}
       ${
+        readFailed && this.deleteRefusalKey === null
+          ? html`<div class="load-error" data-test="load-error">
+              ${dashboardReadNotice(this.readError, () => this.#retry(), t("purchase.load_error"))}
+            </div>`
+          : nothing
+      }
+      ${
         invoices === undefined
-          ? this.#queries.failing("listPurchaseInvoices")
+          ? readFailed
             ? nothing
             : this.#invoiceRead.render()
           : invoices.length > 0
@@ -308,7 +317,6 @@ export class PurchasesScreen extends LitElement {
                 >${emptyReadMessage(t("purchase.empty"))}</wt-card
               >`
       }
-      ${this.readErrorKey ? html`<p class="error" role="alert">${codeMessage(this.readErrorKey)}</p>` : nothing}
       ${this.#renderDeleteDialog()}
 
       <dashboard-purchase-form

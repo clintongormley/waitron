@@ -804,8 +804,6 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard forms, Till,
   Setup and other staff surfaces onto shared feedback. Till waits for #5709.
-- **A1915. Shared failed-load panel.** Use the shared panel for the Modifiers usage read and the
-  Purchases list read.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
@@ -1288,6 +1286,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Clock in, Kitchen startup, device zones and the cash-float read use the same panel. So do the
   menu preview, the set menu editor and the list of menus to copy dishes from. Access roles, the
   Floor plan editor and Box status still need retry controls.
+  After a successful **Try again**, Products, the alerts bell, Purchases and the Modifiers **Used by**
+  window keep keyboard focus off the page body. Check the other Dashboard panels for the same loss.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill
