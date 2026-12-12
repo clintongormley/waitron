@@ -43,6 +43,8 @@ export interface PayRefusal {
   dishName?: string;
   /** The payment refused was a card already charged on a terminal the box does not talk to. */
   manualCard?: true;
+  /** The box answered Check again with this payment still pending. */
+  checkedAgain?: true;
   /** Only the card reader's payment was refused: Cash takes the same payment. */
   cashTakes?: true;
   /** An `adjustment.no_longer_applies`'s discounts, which the Check the discount sheet asks about. */

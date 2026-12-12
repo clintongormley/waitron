@@ -55,7 +55,7 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { payRecoveryLink, recoveryLink } from "./recovery-refusal.js";
+import { orManagerFinalises, recoveryLink } from "./recovery-refusal.js";
 import { PayMessages } from "./bill-pay-messages.js";
 import { showPayingGuest } from "./pay-paying-row.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
@@ -2470,7 +2470,11 @@ export class TillBillPayDialog extends LitElement {
     const cash = asked.pay.method === "cash" ? asked.pay : null;
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
     const errors = this.#messages.fieldErrors(new Map());
-    const bottom = this.#messages.bottom(errors);
+    const checkedAgain = this.#shownRefusal?.checkedAgain === true;
+    const bottom = orManagerFinalises(
+      this.#messages.bottom(errors),
+      checkedAgain ? "pressed" : null,
+    );
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
     const waitsForCard = onReader && this.cardReader !== "simulator";
@@ -2479,7 +2483,7 @@ export class TillBillPayDialog extends LitElement {
       warning: itemsReceiptWarning(preview, this),
       equipment: this.#equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
-      recovery: payRecoveryLink(this.#shownRefusal, this.confirmationLocked),
+      recovery: recoveryLink(this.#shownRefusal),
       bottom,
       readerName: reader?.name,
       collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),

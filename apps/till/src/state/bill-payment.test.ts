@@ -5,6 +5,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import { pickedDishNames, shownPickQuantity } from "../widgets/items-pay.js";
 import {
+  afterCheckAgain,
   confirmationOf,
   isLatestSend,
   itemsPayLines,
@@ -23,6 +24,24 @@ import {
   type Submission,
 } from "./bill-payment.js";
 import { payPortionGroups } from "./items-paid.js";
+
+describe("afterCheckAgain", () => {
+  it.each([{ code: "network" }, { code: "sale.charged_not_recorded", reason: "partial_refund" }])(
+    "notes that Check again came back with no outcome for %j",
+    (refusal) => {
+      expect(afterCheckAgain(refusal)).toEqual({ ...refusal, checkedAgain: true });
+    },
+  );
+
+  it.each([
+    { code: "sale.charged_not_recorded", reason: "disk_full" },
+    { code: "sale.charged_not_recorded", reason: "clock_unusable" },
+    { code: "sale.charged_not_recorded", reason: "clock_unconfirmed" },
+    { code: "sale.charged_not_recorded", recoveryUrl: "/recovery/fiscal-conflict" },
+  ])("leaves %j, which says what the payment waits for, as it is", (refusal) => {
+    expect(afterCheckAgain(refusal)).toBe(refusal);
+  });
+});
 
 describe("isLatestSend", () => {
   it("is true for the bill's current turn", () => {

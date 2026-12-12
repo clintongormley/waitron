@@ -350,6 +350,7 @@ import "./widgets/bill-edit-conflicts-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
+  afterCheckAgain,
   confirmationOf,
   isLatestSend,
   isPaymentsReceived,
@@ -6693,6 +6694,7 @@ export class TillApp extends LitElement {
       .billName=${view.billName}
       .takesCash=${this.#takesCash()}
       .readerOnly=${readerOnly}
+      .checkedAgain=${this.#unknownCardOutcome.get(open.billId)?.checkedAgain === true}
       .capabilities=${this.capabilities}
       .equipment=${this.deviceEquipment}
       .notice=${this.nfcNotice}
@@ -10446,10 +10448,7 @@ export class TillApp extends LitElement {
       const held = {
         ...entry,
         unconfirmed: true,
-        pendingRefusal: {
-          ...refusal,
-          recoveryUrl: refusal.recoveryUrl ?? "/check-card-payments",
-        },
+        pendingRefusal: refusal,
       };
       this.#unansweredPayments.set(billId, held);
       const open = this.billPaying;
@@ -10759,7 +10758,7 @@ export class TillApp extends LitElement {
       this.#sendEndedAt.set(key, ++this.#payTicks);
       let unanswered =
         pending && submission.pendingRefusal !== undefined
-          ? submission
+          ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
           : unansweredAfter(submission, error, noAnswer);
       if (error !== undefined && submission.pendingRefusal?.code === "sale.charged_not_recorded")
         unanswered = { ...submission, unconfirmed: true };
@@ -10774,8 +10773,6 @@ export class TillApp extends LitElement {
             : refusalOf(error, true);
         const manual = asked.pay.method === "card" && asked.card?.entry === "manual";
         if (manual) refusal.manualCard = true;
-        if (refusal.code === "sale.charged_not_recorded")
-          refusal.recoveryUrl ??= "/check-card-payments";
         unanswered = {
           ...unanswered,
           pendingRefusal: refusal,

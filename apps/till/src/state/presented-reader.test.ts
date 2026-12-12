@@ -295,9 +295,46 @@ describe("noteCardOutcome", () => {
     expect(marks.get("wo-1")).toEqual({
       submissionId: "sub-1",
       cause: "pending",
+      checkedAgain: true,
       fromWindow: true,
       windowCause: "reader",
     });
+  });
+
+  it.each(["reader", "box", "pending"] as const)(
+    "a first answer of %s is no Check again",
+    (unanswered) => {
+      const marks = new Map<string, CardOutcomeMark>();
+
+      noteCardOutcome(marks, "wo-1", "sub-1", unanswered);
+
+      expect(marks.get("wo-1")!.checkedAgain).toBeUndefined();
+    },
+  );
+
+  it("a resend the box answers as still pending notes Check again came back with no outcome, until another submission", () => {
+    const marks = new Map<string, CardOutcomeMark>();
+    noteCardOutcome(marks, "wo-1", "sub-1", "reader");
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
+    expect(marks.get("wo-1")!.checkedAgain).toBeUndefined();
+
+    noteCardOutcome(marks, "wo-1", "sub-1", "pending");
+    expect(marks.get("wo-1")!.checkedAgain).toBe(true);
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
+    expect(marks.get("wo-1")!.checkedAgain).toBe(true);
+
+    noteCardOutcome(marks, "wo-1", "sub-2", "pending");
+    expect(marks.get("wo-1")!.checkedAgain).toBeUndefined();
+  });
+
+  it("Pay's card answered on a bill whose window card is unknown drops Pay's Check again", () => {
+    const marks = new Map<string, CardOutcomeMark>([
+      ["wo-1", { submissionId: "sub-1", checkedAgain: true, fromWindow: true }],
+    ]);
+
+    noteCardOutcome(marks, "wo-1", "sub-1", false);
+
+    expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
   });
 
   it("Pay's card left unknown on a bill whose window card is unknown keeps the window's part", () => {

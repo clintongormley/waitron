@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import type { CapabilityFlag } from "../layout.js";
+import { SECOND_READER, twoReaderEquipment } from "../../test/pay-equipment-fixtures.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { TillPresentedPayDialog } from "./presented-pay-dialog.js";
 import "./presented-pay-dialog.js";
@@ -18,34 +20,48 @@ afterEach(async () => {
 });
 for (const locale of ["en", "es"] as const)
   for (const theme of ["light", "dark"] as const) {
-    it(`offers payment checks accessibly in ${locale}/${theme}`, async () => {
-      setLocale(locale);
-      for (const width of [390, 1280]) {
-        await page.viewport(width, 900);
-        const { el, host } = await mountWidget<TillPresentedPayDialog>(
-          "till-presented-pay-dialog",
-          {
-            open: true,
-            amount: "35.00",
-            tableName: "Table 4",
-            takesCash: true,
-            refusal: {
-              code: "sale.charged_not_recorded",
-              reason: "disk_full",
-              recoveryUrl: "/check-card-payments",
+    it.each([
+      { says: "Check again or a manager", capabilities: ["integrated-card-payment"] },
+      { says: "a manager alone", capabilities: [] },
+    ] as { says: string; capabilities: CapabilityFlag[] }[])(
+      `says $says can finalise the payment accessibly in ${locale}/${theme}`,
+      async ({ capabilities }) => {
+        setLocale(locale);
+        for (const width of [390, 1280]) {
+          await page.viewport(width, 900);
+          const { el, host } = await mountWidget<TillPresentedPayDialog>(
+            "till-presented-pay-dialog",
+            {
+              open: true,
+              amount: "35.00",
+              tableName: "Table 4",
+              takesCash: true,
+              capabilities,
+              equipment: twoReaderEquipment(SECOND_READER),
+              readerOnly: true,
+              checkedAgain: true,
             },
-          },
-          theme,
-        );
-        await expectNoA11yViolations(host);
-        const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-recovery]")!;
-        const box = link.getBoundingClientRect();
-        expect(box.width).toBeGreaterThan(0);
-        expect(box.left).toBeGreaterThanOrEqual(0);
-        expect(box.right).toBeLessThanOrEqual(width);
-        cleanupWidgets();
-      }
-    });
+            theme,
+          );
+          await expectNoA11yViolations(host);
+          const words = el
+            .shadowRoot!.querySelector("wt-form-actions")!
+            .shadowRoot!.querySelector("[data-manager-finalises]")!;
+          expect(words.textContent).toBe(
+            t(
+              capabilities.length > 0
+                ? "bill_pay.recheck_or_manager"
+                : "bill_pay.manager_finalises",
+            ),
+          );
+          const box = words.getBoundingClientRect();
+          expect(box.width).toBeGreaterThan(0);
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.right).toBeLessThanOrEqual(width);
+          cleanupWidgets();
+        }
+      },
+    );
   }
 
 for (const locale of ["en", "es"] as const)

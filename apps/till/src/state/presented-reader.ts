@@ -54,6 +54,8 @@ export interface PresentedReaderHost {
 export interface CardOutcomeMark {
   submissionId?: string;
   cause?: Cause;
+  /** The box answered Pay's Check again with the payment still pending. */
+  checkedAgain?: true;
   fromWindow?: true;
   windowCause?: Cause;
 }
@@ -74,14 +76,16 @@ export function noteCardOutcome(
   submissionId: string | undefined,
   unanswered: Unanswered | false,
 ): void {
-  const mark = marks.get(billId);
+  const { checkedAgain, ...mark } = marks.get(billId) ?? {};
+  const resent = submissionId !== undefined && mark.submissionId === submissionId;
   if (unanswered)
     marks.set(billId, {
       ...mark,
       submissionId,
       cause: unanswered === "box" ? undefined : unanswered,
+      ...(resent && (checkedAgain || unanswered === "pending") ? { checkedAgain: true } : {}),
     });
-  else if (mark?.submissionId === undefined) return;
+  else if (mark.submissionId === undefined) return;
   else if (mark.fromWindow)
     marks.set(billId, { ...mark, submissionId: undefined, cause: undefined });
   else marks.delete(billId);

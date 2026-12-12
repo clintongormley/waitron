@@ -23,6 +23,14 @@ link"); a device whose profile takes no card on a reader, so Pay shows no **Chec
 The watcher extended that the same night to the payment confirmation the Counter and the part-payment
 window show (12 Dec 00:45).
 
+**12 Dec 2026, for the owner's answer of 11:58** ("don't link to the dashboard. either add "or ask a
+manager to finalise the payment in the dashboard." or add the ability to do so to the handheld in
+find a bill, and link to that"): the till no longer draws **Check card payments / sign in** anywhere.
+Once the box answers **Check again** with the payment still pending, Pay, Find a bill's Pay and that
+confirmation add "Check again, or ask a manager to finalise the payment in the dashboard."; Pay on a
+device that cannot press **Check again** adds "Ask a manager to finalise the payment in the
+dashboard." A2023 builds the till's own step.
+
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built
 now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
