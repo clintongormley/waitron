@@ -2947,9 +2947,11 @@ const printersOf = (el: PrepStationsScreen) =>
   editorQ<WtCombobox>(el, 'wt-combobox[name="printerIds"]');
 async function openPrinters(el: PrepStationsScreen, stationId = "bar") {
   q(el, `[data-test="edit-${stationId}"]`)!.click();
+  await vi.waitFor(() =>
+    expect(printersOf(el), "the station editor offers the station's printers").not.toBeNull(),
+  );
   await settleEditor(el);
   const combo = printersOf(el);
-  expect(combo, "the station editor offers the station's printers").not.toBeNull();
   await combo!.updateComplete;
   return combo!;
 }
