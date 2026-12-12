@@ -33,11 +33,12 @@ it("matches native Galician date layouts when the runtime lacks Galician date da
     nextMonth: dates.formatDateRange(day, "2026-04-04", locale),
     nextYear: dates.formatDateRange(day, "2027-01-02", locale),
   });
+  expect(Intl.DateTimeFormat.supportedLocalesOf("gl")).toEqual(["gl"]);
   const expected = readings("gl");
   const NativeDateTimeFormat = Intl.DateTimeFormat;
   const DateTimeFormat = class extends NativeDateTimeFormat {
     constructor(locale?: string, options?: Intl.DateTimeFormatOptions) {
-      super(locale === "gl-ES" ? "en-GB" : locale, options);
+      super(locale === "gl-ES" ? "ar-EG" : locale, options);
     }
 
     static override supportedLocalesOf(locales: Intl.LocalesArgument): string[] {
