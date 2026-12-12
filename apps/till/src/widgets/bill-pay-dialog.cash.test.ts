@@ -1995,9 +1995,8 @@ describe("in a phone's font", () => {
       expect(change.top).toBeGreaterThanOrEqual(topBarBottom(el));
       expect(change.bottom).toBeLessThanOrEqual(footTop(el));
       expect(change.labelLines).toBe(1);
-      // 568×320 is too short for the keys; at 640×360 a message above the foot takes their room.
-      if (width === 667 || (width === 640 && !changed))
-        expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+      // 568×320 is too short for the keys.
+      if (width !== 568) expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
     },
   );
 });
