@@ -1,5 +1,6 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
@@ -64,6 +65,8 @@ export async function openTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(false);
   await tapTableMenu(el);
   expect(tableMenuIsOpen(el)).toBe(true);
+  // Fake timers hold the frames the sheet waits for before it is placed.
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(tableMenu(el).shadowRoot!));
 }
 
 export async function chooseInvoiceFromTableMenu(el: TillTableOrderScreen): Promise<void> {
@@ -94,6 +97,7 @@ export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
   await expect
     .poll(() => menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
     .toBe(true);
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
 }
 
 export async function closePartyMenu(el: TillTableOrderScreen): Promise<void> {

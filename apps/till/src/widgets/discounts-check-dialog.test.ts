@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { setLocale } from "../i18n/t.js";
 import { checkWords, checkWording, type NoLongerApplies } from "../state/discount-check-words.js";
@@ -241,7 +242,11 @@ describe("till-discounts-check-dialog", () => {
       host.style.cssText += "; position: fixed; inset: 0";
       const closed = vi.fn();
       el.addEventListener("discount-check-close", closed);
-      await one<HTMLElementTagNameMap["wt-step-sheet"]>(el, "wt-step-sheet").updateComplete;
+      const step = one<HTMLElementTagNameMap["wt-step-sheet"]>(el, "wt-step-sheet");
+      await step.updateComplete;
+      await slidIn(
+        step.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!,
+      );
       expect(
         sheetPart(el, "sheet").getBoundingClientRect().top,
         "the dimmed bill's middle is above the sheet",

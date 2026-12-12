@@ -1,6 +1,7 @@
 import { deviceZonesFixture } from "./device-zones.js";
 import { expect, vi, type Mock } from "vitest";
 import { userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TillApi } from "../src/api/client.js";
 import type { TillClockState } from "../src/api/attendance-api.js";
 import type { TillInfo } from "../src/api/device-session-api.js";
@@ -278,6 +279,8 @@ export async function shellAction(el: TillApp, selector: string) {
   const menu = button.closest("wt-row-actions")!;
   await (menu as unknown as { updateComplete: Promise<unknown> }).updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  // Fake timers hold the frames the sheet waits for before it is placed.
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
   await userEvent.click(button);
 }
 export async function working(el: TillApp) {

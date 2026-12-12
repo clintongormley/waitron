@@ -88,6 +88,7 @@ export async function openUnsentMore(row: ParentNode) {
   if (!more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
     more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
   await more.updateComplete;
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(more.shadowRoot!));
   return more;
 }
 
@@ -114,6 +115,7 @@ export async function chooseCounterInvoice(screen: HTMLElement): Promise<void> {
   const menu = counterTicketMenu(screen);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
+  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
   await userEvent.click(counterInvoiceAction(screen)!);
 }
 
