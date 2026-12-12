@@ -422,12 +422,18 @@ it.each([
   ["R5", "es-ES", "receiptCredit", es["returned_invoices.kind_receipt_credit"]],
   ["F2", "en-GB", "receiptCredit", "Credit of a receipt"],
   ["F2", "es-ES", "receiptCredit", es["returned_invoices.kind_receipt_credit"]],
-  ["R5", "ca-ES", false, regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"], "earlier-ca"],
+  [
+    "R5",
+    "ca-ES",
+    false,
+    regionalDashboardCatalogues["ca-ES"]["returned_invoices.kind_correction_receipt"],
+    "earlier-ca",
+  ],
   [
     "R5",
     "ca-ES-valencia",
     false,
-    regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"],
+    regionalDashboardCatalogues["ca-ES"]["returned_invoices.kind_correction_receipt"],
     "earlier-va",
   ],
 ] as const)(

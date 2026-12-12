@@ -176,7 +176,11 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
       );
       expect(table().shadowRoot!.textContent).toContain("prior-record");
       expect(table().shadowRoot!.textContent).toContain(
-        language === "en-GB" ? "20 Jul 2026" : "20 jul 2026",
+        language === "en-GB"
+          ? "20 Jul 2026"
+          : language === "ca-ES" || language === "ca-ES-valencia"
+            ? "20 de jul. 2026"
+            : "20 jul 2026",
       );
       expect(table().shadowRoot!.textContent).toContain("1:30");
       await expectNoA11yViolations(host);
