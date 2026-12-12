@@ -1392,7 +1392,7 @@ invoice instead. When the payments cover the served dishes, the close is refused
 
 - _No receipt yet: every unserved dish comes off the bill, its set menus are worked out again, as
   cancelling a dish does (watcher, lane C `questions.md`, 9 December 23:45), and one receipt is issued
-  for what is left. A discount that no longer fits refuses the close, as it refuses printing._
+  for what is left, printed on the device that closed the bill or listed as not delivered (A2011). A discount that no longer fits refuses the close, as it refuses printing._
 - _A receipt already: one corrective takes the charged dishes nobody was served off it. A set menu with
   any dish served stays at its whole price, and the close is refused when charged dishes must come off
   a receipt that spreads its amounts across VAT rates, or, depending on the order of its dishes, one

@@ -56,7 +56,7 @@ export async function recordUndeliveredUnlessPrintable(
 }
 
 /**
- * Prints the receipt of a bill a departure has just issued on the device that recorded it, a
+ * Prints the receipt of a bill just issued to be left unpaid, on the device that recorded it, a
  * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
  * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
  * skips a departure's.

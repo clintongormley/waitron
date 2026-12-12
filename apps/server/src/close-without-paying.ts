@@ -823,6 +823,7 @@ export async function closeWithoutPaying(
         bill,
         bills,
         saleId,
+        issuedNow: prepared.saleId === null,
         due,
         owed: await stillOwedOnIssuedBill(tx, billId, due),
         partyId,
