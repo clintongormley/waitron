@@ -21,7 +21,7 @@ import {
   mountWidget,
   showShellDrill,
 } from "./test-helpers.js";
-import { actionSheetPart, lockupFileInks } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, lockupFileInks, slidIn } from "@waitron/ui/src/test-helpers.js";
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -85,6 +85,7 @@ async function openMenu(el: TillShell): Promise<void> {
   await menu.updateComplete;
   menu.shadowRoot!.querySelector<HTMLElement>("button")!.click();
   await vi.waitFor(() => expect(popup(el).matches(":popover-open")).toBe(true));
+  await slidIn(actionSheetPart(menu.shadowRoot!));
   await settle(el);
 }
 
