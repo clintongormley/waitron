@@ -182,6 +182,14 @@ async function withPage(locale: string, run: (page: Page) => Promise<void>) {
   }
 }
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 it.each(["en-GB", "es-ES"] as const)(
   "the page labels the field Master key with no hint, says 'type the master key below' and offers no PDF (%s)",
   (locale) =>
@@ -312,7 +320,7 @@ it("with no readings, explains a slow comparison and disables both clock choices
 it("keeps newer readings when an earlier comparison arrives last", () =>
   withPage("en-GB", async (page) => {
     await open(page, 0);
-    const release = Promise.withResolvers<void>();
+    const release = deferred();
     await page.route(
       "**/restore-clock/compare*",
       async (route) => {
@@ -502,7 +510,7 @@ it("can confirm after a refused clock change while its follow-up comparison is p
     await enterKey(page, KEY);
     const choose = page.getByRole("button", { name: words.thisDevice });
     await expect.poll(() => choose.isEnabled()).toBe(true);
-    const release = Promise.withResolvers<void>();
+    const release = deferred();
     await page.route("**/restore-clock/compare*", async (route) => {
       await release.promise;
       await route.fulfill({ json: { result: "challenge" } });
@@ -552,7 +560,7 @@ it("asks again once the server no longer holds the confirmation, as after a refu
         5_000,
         () => requests.filter((path) => path === "/pos/").length === look,
       );
-    expect(await page.locator("#clock-confirmed").isVisible()).toBe(true);
+    expect(await page.locator("#clock-step").innerText()).toBe(words.confirmed);
     expect(requests.filter((path) => path.endsWith("/compare"))).toEqual([]);
     box.dropConfirmation(box.confirmation()!);
     await runUntil(page, 5_000, async () => !(await page.locator("#clock-confirmed").isVisible()));
@@ -560,6 +568,26 @@ it("asks again once the server no longer holds the confirmation, as after a refu
     await expect
       .poll(() => page.getByRole("button", { name: words.confirm }).isVisible())
       .toBe(true);
+  }));
+
+it("shows a refusal beside Continue if the comparison connection fails after confirmation is dropped", () =>
+  withPage("en-GB", async (page) => {
+    const box = await open(page, 0, { paused: true });
+    await enterKey(page, KEY);
+    const confirm = page.getByRole("button", { name: words.confirm });
+    await confirm.click();
+    await expect.poll(() => page.getByRole("status").innerText()).toBe(words.confirmed);
+    await page.route("**/restore-clock/compare*", (route) => route.abort(), { times: 1 });
+    box.dropConfirmation(box.confirmation()!);
+    await runUntil(page, 5_000, async () => !(await page.locator("#clock-confirmed").isVisible()));
+    await expect
+      .poll(() => page.locator("#clock-key").getByRole("alert").allTextContents())
+      .toEqual([words.setRefused]);
+    expect(await page.locator("#clock-step").getByRole("alert").count()).toBe(0);
+    expect(await confirm.isDisabled()).toBe(true);
+    expect(await page.getByRole("button", { name: words.thisDevice }).isDisabled()).toBe(true);
+    await enterKey(page, KEY);
+    await expect.poll(() => confirm.isEnabled()).toBe(true);
   }));
 
 it("Confirm the time keeps nothing while the times differ (control)", () =>

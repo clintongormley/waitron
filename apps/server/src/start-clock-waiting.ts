@@ -241,7 +241,7 @@ function renderWaitingPage(
 <div id="clock-step" class="box-form" hidden>
 <div id="clock-choices">
 <div id="clock-readings" hidden>
-<p>${escapeHtml(words.waitingForClock)}</p>
+<p>${escapeHtml(words.waitingForClock)} ${escapeHtml(words.deviceClockWrong)}</p>
 <dl>
 <dt>${escapeHtml(words.serverTime)}</dt><dd><strong id="clock-server"></strong></dd>
 <dt>${escapeHtml(words.deviceTime)}</dt><dd><strong id="clock-device"></strong></dd>
@@ -317,20 +317,23 @@ function renderWaitingPage(
         })
       : post(path, reading);
   };
+  const showReadings = (answer) => {
+    const compared = typeof answer?.deviceMs === "number" && typeof answer?.serverMs === "number";
+    $("clock-readings").hidden = !compared;
+    $("clock-confirm").classList.toggle("secondary", answer?.result !== "agrees");
+    $("clock-confirm").disabled = !compared;
+    $("clock-this-device").disabled = !compared;
+    $("clock-device").textContent = compared ? answer.deviceDisplay ?? when(answer.deviceMs) : "";
+    $("clock-server").textContent = compared ? answer.serverDisplay ?? when(answer.serverMs) : "";
+    return compared;
+  };
   const compare = async (fromClock = false, actionReason = null) => {
     const request = ++compares;
     const answer = await timed("compare");
     if (request !== compares || requestError(answer, fromClock) || !confirmed.hidden) return;
     $("clock-step").hidden = false;
-    $("clock-choices").hidden = false;
     $("clock-continue").classList.add("secondary");
-    const compared = typeof answer.deviceMs === "number" && typeof answer.serverMs === "number";
-    $("clock-readings").hidden = !compared;
-    $("clock-confirm").classList.toggle("secondary", answer.result !== "agrees");
-    $("clock-confirm").disabled = !compared;
-    $("clock-this-device").disabled = !compared;
-    $("clock-device").textContent = compared ? answer.deviceDisplay ?? when(answer.deviceMs) : "";
-    $("clock-server").textContent = compared ? answer.serverDisplay ?? when(answer.serverMs) : "";
+    const compared = showReadings(answer);
     if (compared && (actionReason === null || actionReason === "differs")) {
       showRefusal(answer.result === "differs" ? "differs" : null);
     } else if (!compared && refusal.hidden) {
@@ -391,7 +394,9 @@ function renderWaitingPage(
       }
       if (answer.error.params?.confirmed === false && !confirmed.hidden) {
         confirmed.hidden = true;
-        void compare(true);
+        showReadings(null);
+        $("clock-choices").hidden = false;
+        void compare();
       }
     } catch {
     } finally {

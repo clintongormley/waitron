@@ -8,7 +8,8 @@ const catalan = {
   wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
   keyContinue: "Continua",
   waitingForClock:
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu. Si l’hora d’aquest dispositiu és incorrecta, corregeix-la primer.",
+    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
+  deviceClockWrong: "Si l’hora d’aquest dispositiu és incorrecta, corregeix-la primer.",
   deviceTime: "Hora d’aquest dispositiu:",
   serverTime: "Hora del servidor:",
   confirm: "Confirma l’hora",
@@ -46,6 +47,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
       wrongKey: string;
       keyContinue: string;
       waitingForClock: string;
+      deviceClockWrong: string;
       deviceTime: string;
       serverTime: string;
       confirm: string;
@@ -80,7 +82,8 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     wrongKey: "Wrong master key. The expected key is dated {keyName}.",
     keyContinue: "Continue",
     waitingForClock:
-      "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time. If this device's time is wrong, correct it first.",
+      "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
+    deviceClockWrong: "If this device's time is wrong, correct it first.",
     deviceTime: "This device's time:",
     serverTime: "The box's time:",
     confirm: "Confirm the time",
@@ -111,7 +114,8 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     wrongKey: "Clave maestra incorrecta. La clave esperada es la del {keyName}.",
     keyContinue: "Continuar",
     waitingForClock:
-      "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo. Si la hora de este dispositivo está mal, corrígela primero.",
+      "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
+    deviceClockWrong: "Si la hora de este dispositivo está mal, corrígela primero.",
     deviceTime: "Hora de este dispositivo:",
     serverTime: "Hora del servidor:",
     confirm: "Confirmar la hora",
@@ -141,7 +145,8 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirme l’hora.",
     why: "Per a evitar que es repetisca cap sèrie de facturació, el servidor només crea les noves sèries quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes en la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra davall per a confirmar l’hora des d’este dispositiu.",
     waitingForClock:
-      "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu. Si l’hora d’este dispositiu és incorrecta, corregix-la primer.",
+      "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
+    deviceClockWrong: "Si l’hora d’este dispositiu és incorrecta, corregix-la primer.",
     deviceTime: "Hora d’este dispositiu:",
     thisDevice: "Este dispositiu",
     onBox: "Esta pantalla està en el mateix servidor i la seua hora no compta.",
