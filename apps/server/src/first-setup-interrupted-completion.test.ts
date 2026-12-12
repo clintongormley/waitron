@@ -15,7 +15,7 @@ import { readSetupDatabase } from "./first-setup-database-holdings.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { reconcileFirstSetupBeforeMode } from "./first-fiscal-mode.js";
 import { loadConfig } from "./config.js";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { access, copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -97,23 +97,32 @@ it("a setup whose completion record was not saved, and with an invoice beside it
   });
 });
 
-it("a setup whose completion record was not saved, with its database lost as well, is still refused setup.not_ready for the trading settings it cannot check, and nothing changes", async () => {
+it("after interrupted publication with the venue database lost, Start again requires the missing-database confirmation", async () => {
   const f = await heldSetup({ tradingSettings: true, certificate: true });
   await interruptedCompletion(f);
   await loseVenueDatabase(f);
   const { ids, actions } = await withoutSignIn(f);
+  const shown = { reached: "fiscal-finished" } as const;
+  await expect(actions.startAgainSummary(ids)).resolves.toEqual(shown);
+  await expectStartAgainRefused(f, () => actions.startAgainFirstSetup(ids), {
+    code: "setup.not_ready",
+  });
   await expectStartAgainRefused(
     f,
     () =>
       actions.startAgainFirstSetup({
         ...ids,
-        confirmMissingDatabase: { nothingFiledOrSold: true, shown: { reached: "fiscal-finished" } },
+        confirmMissingDatabase: { nothingFiledOrSold: true, shown: { reached: "unknown" } },
       }),
-    { code: "setup.not_ready", reason: "refused artifact: state/trading.env" },
+    { code: "setup.attempt_conflict" },
   );
-  await expectRefused(f, {
-    code: "setup.not_ready",
-    reason: "refused artifact: state/trading.env",
+  await actions.startAgainFirstSetup({
+    ...ids,
+    confirmMissingDatabase: { nothingFiledOrSold: true, shown },
+  });
+  await expectStartAgainDeleted(f.roots);
+  await expect(access(join(f.roots.stateDir, "trading.env"))).rejects.toMatchObject({
+    code: "ENOENT",
   });
 });
 

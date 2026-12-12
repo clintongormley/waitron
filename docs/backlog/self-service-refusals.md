@@ -711,16 +711,24 @@ Remaining from A1158 and Recover from backup: a damaged setup record with an ins
 
 #### A1159: some setup databases the box cannot read still refuse Start again
 
-Left open by A1099. Since A1131bc slice 2 a present `venue.db` the box finds damaged (SQLite code 11
-or 26, or a table a reader expects missing) is deleted after the page says "The previous setup
-process was unsuccessful.". These still refuse `setup.not_ready` (plan, N1); since A1384 (2026-11-06) the page words the
-cause the box gives with it:
+Left open by A1099. Since A1131bc slice 2 the existing warning covers a present database
+that reads as damaged in the cases the box can check. A2028 extends the missing-database warning
+to a setup that stopped at `committed` or `publication`, provided the saved trading settings name
+the same box as the setup record and the venue write-ahead log is missing or empty.
 
-- a `venue.db` the box may not open, or one over 128 MiB;
-- a damaged read while a `-journal` file sits beside the database;
-- a present `venue.db` with a hot rollback journal beside it, damaged or not;
-- a missing `venue.db` with `state/trading.env` saved;
-- a damaged `node.db`.
+These cases still refuse `setup.not_ready`:
+
+- The box cannot open `venue.db`, so it cannot check for sales or fiscal records.
+- `venue.db` exceeds 128 MiB, the per-file limit for the repair snapshot.
+- The database reads as damaged with a rollback journal beside it. The journal can change what
+  the private copy shows, so the read cannot establish what was kept.
+- A present database has a hot rollback journal. The box cannot reconcile the journal's read
+  with the database state it inspected.
+- `node.db` is damaged, so the box cannot check which identity and keys it holds.
+- `venue.db` is missing and `state/trading.env` remains. An earlier or uncertain attempt cannot
+  establish that the box was still publishing this setup. A missing or
+  different node ID cannot tie the settings to this attempt. A damaged setup record cannot
+  establish either fact. A nonempty venue write-ahead log can still hold committed records.
 
 #### A1161: with the database present, a public record or documents file still dead-ends Start again
 
