@@ -101,6 +101,9 @@ export class OrdersScreen extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
+      wt-data-table::part(order-cell) {
+        vertical-align: middle;
+      }
       wt-data-table::part(owed) {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -724,6 +727,7 @@ export class OrdersScreen extends LitElement {
         }}
         .rows=${rows}
         .columns=${this.#columns(rows)}
+        .rowCellParts=${() => "order-cell"}
         .rowKey=${(row: OrderRowDto) => row.id}
         .rowHref=${(row: OrderRowDto) => this.#orderPath(row.id)}
         .rowClick=${(row: OrderRowDto, opener: HTMLElement) => void this.#openDetails(row.id, opener)}

@@ -1508,15 +1508,28 @@ describe("dashboard Orders", () => {
       expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(2);
       const menu = root.querySelector("tbody wt-row-actions")!;
       const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]')!;
-      const heights = [...root.querySelectorAll("tbody tr")].map(
-        (row) => row.getBoundingClientRect().height,
-      );
+      const renderedRows = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+      const heights = renderedRows.map((row) => row.getBoundingClientRect().height);
       expect(
         Math.max(...heights) - Math.min(...heights),
         JSON.stringify(heights),
       ).toBeLessThanOrEqual(1);
       expect(Math.max(...heights)).toBeLessThan(55);
       expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      for (const row of renderedRows) {
+        const opened = [...row.cells[0]!.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        const openedText = document.createRange();
+        openedText.selectNodeContents(opened!);
+        const text = openedText.getBoundingClientRect();
+        const bounds = row.getBoundingClientRect();
+        const offset = text.top + text.height / 2 - (bounds.top + bounds.height / 2);
+        expect(
+          Math.abs(offset),
+          `Opened text offset for ${row.dataset.rowKey}`,
+        ).toBeLessThanOrEqual(2);
+      }
     },
   );
 
