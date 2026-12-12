@@ -1130,7 +1130,7 @@ export class FiscalFilingScreen extends LitElement {
     const index = this.overview.cases.findIndex((row) => row.registroId === id);
     const row = this.overview.cases[index];
     if (!row) {
-      if (!onList || this.readError) return;
+      if (!onList) return;
       if (!fresh) {
         if (!this.loading) void this.#read();
         return;
