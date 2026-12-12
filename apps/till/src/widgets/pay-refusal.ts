@@ -1,10 +1,12 @@
 import { formatMoney } from "@waitron/shared";
+import type { TemplateResult } from "lit";
 import type { BillUnsent } from "../api/payments-api.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { clockReadingOf, clockUnusableText, currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { isTakePaymentRefusal } from "../state/bill-payment.js";
-import { recoveryRefusalText } from "./recovery-refusal.js";
+import { recoveryRefusalOf, recoveryRefusalText } from "./recovery-refusal.js";
+import type { CounterError } from "../state/counter-error.js";
 import type { ListedDiscount } from "../state/discount-check-words.js";
 
 export interface PayRefusal {
@@ -45,6 +47,20 @@ export interface PayRefusal {
   cashTakes?: true;
   /** An `adjustment.no_longer_applies`'s discounts, which the Check the discount sheet asks about. */
   discounts?: ListedDiscount[];
+}
+
+/** A till refusal as Pay shows it: `text` is its banner's words, and a recovery page it names is
+ * kept for Pay's own words and link. */
+export function payRefusalOf(error: CounterError, text: string | TemplateResult): PayRefusal {
+  const { code, manualCard, reason } =
+    typeof error === "string" ? { code: error } : "code" in error ? error : { code: "sale.error" };
+  return {
+    code,
+    text: typeof text === "string" ? text : t("sale.error"),
+    ...recoveryRefusalOf(error),
+    ...(manualCard === undefined ? {} : { manualCard }),
+    ...(reason === undefined ? {} : { reason }),
+  };
 }
 
 function chargeableText(amount: string): string {

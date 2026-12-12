@@ -444,7 +444,6 @@ export class TillPresentedPayDialog extends LitElement {
     const manual = method === "manual" ? this.#manualCard() : undefined;
     if (method === "manual" && (!this.takesManualCard || manual === undefined)) return;
     if (method === "cash" && !this.#cashCheck().ready) return;
-    this.shownRefusal = this.tappedOver = null;
     const reader = method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
     const demoOutcome = simulationOutcome ?? this.pendingSimulationOutcome;
     if (method === "card" && this.fixedReader !== null && demoOutcome === undefined) {
@@ -459,6 +458,7 @@ export class TillPresentedPayDialog extends LitElement {
       });
       return;
     }
+    this.shownRefusal = this.tappedOver = null;
     this.#sent =
       reader === null || demoOutcome !== undefined ? null : sentCard(reader, this.amount);
     const detail: PresentedPayDetail =
