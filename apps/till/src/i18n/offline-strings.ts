@@ -42,7 +42,7 @@ export const offlineGalician: OfflineWords = {
   "offline.already_connected":
     "Se este dispositivo xa está conectado, pode que o servidor estea apagado ou que haxa que volver instalar o seu certificado.",
   "offline.opens_itself": "O Punto de venda ábrese automaticamente cando responde o servidor.",
-  "trust.open_setup": "Móstrame como facelo",
+  "trust.open_setup": "Amósame como facelo",
 };
 
 export const offlinePagesWords = {

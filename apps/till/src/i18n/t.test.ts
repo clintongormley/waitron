@@ -90,9 +90,9 @@ it("explains why the box cannot record a sale while its clock is unconfirmed in 
   );
 });
 
-it("explains that the till follows the main box after a handover in Galician", () => {
-  expect(codeMessage("handover.stepping_down", "gl-ES")).toContain(
-    "A caixa seguirá o servidor principal cando este acepte vendas.",
+it("distinguishes this box from the main box the till follows in Galician", () => {
+  expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
+    "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",
   );
 });
 

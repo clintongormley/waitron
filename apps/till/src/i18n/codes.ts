@@ -1594,7 +1594,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This box is paused for shutdown.",
     es: "Este servidor está en pausa para apagarse.",
     "ca-ES": "El servidor està en pausa mentre s’apaga.",
-    "gl-ES": "O servidor está en pausa mentres se apaga.",
+    "gl-ES": "Este servidor está en pausa mentres se apaga.",
   },
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action. The till follows the main box once that box is taking sales.",
@@ -1604,7 +1604,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia":
       "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció. La caixa seguirà el servidor principal quan este accepte vendes.",
     "gl-ES":
-      "O servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. A caixa seguirá o servidor principal cando este acepte vendas.",
+      "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",
   },
   "server.waiting_sales": {
     en: en["server.waiting_sales"],

@@ -15,8 +15,9 @@ their full text.
   sources and the remaining work for setup, dashboard and till.
 
 - **Galician for Point of Sale (A1998):** sign-in, pairing, shell, recovery and staff notice
-  wording is staged for preview. Before offering Galician, match the till’s pairing instructions to the Dashboard’s
-  device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+  wording is staged for preview. Before offering Galician, match the till’s pairing instructions to
+  the Dashboard’s device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+  Once A2022 supplies Galician dates, check that both dates fit in the till’s clock dialog at phone width.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add
   these interface languages, give Valencian its own translated display name and check the picker.

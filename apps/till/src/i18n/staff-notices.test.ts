@@ -352,7 +352,7 @@ it("distinguishes one unsent sale from several in Galician", () => {
   expect(staffNoticeText({ code: "fiscal.records_unsent", params: { count: 1, held: 0 } })).toEqual(
     {
       main: "1 venda pendente de enviar á Axencia Tributaria",
-      hint: "Vólvese tentar automaticamente",
+      hint: "Téntase de novo automaticamente",
     },
   );
   expect(
