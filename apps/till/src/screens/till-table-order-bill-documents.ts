@@ -28,7 +28,6 @@ import {
 } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
-import { printProblem } from "./table-print-problem.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import type {
@@ -154,12 +153,6 @@ export class TableOrderBillDocuments {
       rows,
       () => this.options.placeOrderPanels(),
       this.options.pay.payAmount(this.options.draftStore),
-    );
-  }
-
-  printProblem(): TemplateResult | typeof nothing {
-    return printProblem(this.options.host.printProblems, (detail) =>
-      this.options.dispatch("reprint-kitchen-tickets", detail),
     );
   }
 

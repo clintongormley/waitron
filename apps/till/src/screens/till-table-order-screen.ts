@@ -166,6 +166,7 @@ import "../widgets/split-picker.js";
 import type { SplitPicks, SplitSelection } from "../state/split-selection.js";
 import type { SplitGuestsDetail } from "../widgets/guest-count.js";
 import { dockSize } from "./table-order-footer-size.js";
+import { printProblem } from "./table-print-problem.js";
 import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
 import { openingTablePane, paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
@@ -1836,7 +1837,7 @@ export class TillTableOrderScreen extends LitElement {
                 ${this.#billDocuments.controls()} ${columns ? nothing : this.#headControls()}
               </div>`
       }
-      ${sheetUp ? nothing : columns ? this.#billDocuments.printProblem() : this.#notices()}
+      ${sheetUp ? nothing : columns ? printProblem(this) : this.#notices()}
       ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },
@@ -2160,7 +2161,7 @@ export class TillTableOrderScreen extends LitElement {
   /** Notices that can arrive while Menu is up: drawn in the menu sheet's header then, since the
    * sheet covers the screen's head. */
   #notices(includePrint = true): TemplateResult | typeof nothing {
-    const problem = includePrint ? this.#billDocuments.printProblem() : nothing;
+    const problem = includePrint ? printProblem(this) : nothing;
     if (this.billGone === null && problem === nothing) return nothing;
     return html`${
       this.billGone === null

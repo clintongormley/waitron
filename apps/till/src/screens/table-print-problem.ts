@@ -3,9 +3,9 @@ import type { PrintProblem } from "../api/kitchen-api.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 
 export function printProblem(
-  printProblems: readonly PrintProblem[],
-  reprint: (detail: { workingOrderIds: string[] }) => void,
+  host: HTMLElement & { readonly printProblems: readonly PrintProblem[] },
 ): TemplateResult | typeof nothing {
+  const { printProblems } = host;
   if (printProblems.length === 0) return nothing;
   const waiting = printProblems.filter((problem) => !problem.reprinting);
   const oldest = waiting.reduce<string | undefined>(
@@ -49,9 +49,15 @@ export function printProblem(
             variant="secondary"
             data-print-problem-reprint
             @click=${() =>
-              reprint({
-                workingOrderIds: [...new Set(waiting.map((problem) => problem.workingOrderId))],
-              })}
+              host.dispatchEvent(
+                new CustomEvent("reprint-kitchen-tickets", {
+                  detail: {
+                    workingOrderIds: [...new Set(waiting.map((problem) => problem.workingOrderId))],
+                  },
+                  bubbles: true,
+                  composed: true,
+                }),
+              )}
             >${t("table.print_problem_reprint")}</wt-button
           >`
     }

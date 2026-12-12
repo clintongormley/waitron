@@ -33,19 +33,39 @@ interface TableOrderSetMenuOptions {
 export class TableOrderSetMenuDisplay {
   constructor(private readonly options: TableOrderSetMenuOptions) {}
 
-  bill?: TableSetMenuBill;
+  #bill?: TableSetMenuBill;
   #setMenuViewsAvailable = false;
   /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
    * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
-  quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
-  quotedDiscounts?: DraftPreview["discounts"];
+  #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
+  #quotedDiscounts?: DraftPreview["discounts"];
   /** False while set menus or discounts could reprice the New order and the box's price is not in. */
-  risePriced = true;
-  /** Pay shows no amount while {@link risePriced} is false on an open bill the box can price: the
+  #risePriced = true;
+  /** Pay shows no amount while {@link #risePriced} is false on an open bill the box can price: the
    * till's own figure could be wrong, and Pay is quiet while unsent dishes wait. */
-  payPending = false;
+  #payPending = false;
   #savedSetMenuBill?: SavedSetMenuBill;
   readonly #draftPreview = new TableDraftPreview(() => this.options.host.requestUpdate());
+
+  get bill() {
+    return this.#bill;
+  }
+
+  get quotedBill() {
+    return this.#quotedBill;
+  }
+
+  get quotedDiscounts() {
+    return this.#quotedDiscounts;
+  }
+
+  get risePriced() {
+    return this.#risePriced;
+  }
+
+  get payPending() {
+    return this.#payPending;
+  }
 
   get courseNames() {
     return Object.fromEntries(this.options.host.courses.map(({ id, name }) => [id, name]));
@@ -79,21 +99,21 @@ export class TableOrderSetMenuDisplay {
     );
     const saved = (this.#savedSetMenuBill = savedSetMenuBill(this.#savedSetMenuBill, bill, host));
     const quote = this.#draftPreview.quote;
-    this.risePriced = !priced || quote !== undefined;
-    this.payPending = !this.risePriced && host.api !== undefined && bill?.status === "open";
-    this.bill =
+    this.#risePriced = !priced || quote !== undefined;
+    this.#payPending = !this.#risePriced && host.api !== undefined && bill?.status === "open";
+    this.#bill =
       saved !== undefined &&
       (saved.bill.setMenus !== undefined || (possible && quote !== undefined))
         ? tableSetMenuBill(saved.bill, saved.lines, draft, quote, kinds, (line) =>
             this.options.nameForLine(line),
           )
         : undefined;
-    this.quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
-    const needsSetMenuPrice = possible && this.payPending && draft.length > 0;
+    this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
+    const needsSetMenuPrice = possible && this.#payPending && draft.length > 0;
     this.#setMenuViewsAvailable =
-      Boolean(this.bill?.menus.length) || (needsSetMenuPrice && this.#setMenuViewsAvailable);
-    this.quotedBill =
-      this.bill ??
+      Boolean(this.#bill?.menus.length) || (needsSetMenuPrice && this.#setMenuViewsAvailable);
+    this.#quotedBill =
+      this.#bill ??
       (saved === undefined || quote === undefined
         ? undefined
         : { total: quote.total, savedTotal: saved.bill.total });
@@ -114,7 +134,7 @@ export class TableOrderSetMenuDisplay {
   rows(store: WorkingOrderStore | null) {
     const { host } = this.options;
     return tableSetMenuRows(
-      this.bill,
+      this.#bill,
       this.showingBill,
       this.#draftPreview.unavailable,
       this.courseNames,
