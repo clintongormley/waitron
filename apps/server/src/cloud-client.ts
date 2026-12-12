@@ -2,6 +2,7 @@ import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   readCloudSignInAttempt,
   readHeldSetupAdmin,
+  readPublicDemoMarker,
   type CloudSignInState,
 } from "./cloud-sign-in.js";
 import { rememberPaidEmailConfiguration } from "./cloud-email.js";
@@ -39,6 +40,7 @@ import {
   randomUUID,
 } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
+import { removeFileDurable } from "./fs-atomic.js";
 import { join, resolve } from "node:path";
 import { AppError } from "@waitron/shared";
 import {
@@ -206,10 +208,14 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     else delete state.emergencyHints;
     return hints;
   }
+  const publicDemoSetup = options.signIn?.setup && options.signIn.publicDemo;
+  const localDemoSignIn = options.signIn?.demo && options.signIn.publicDemo;
+
   async function readState(): Promise<SavedCloudState | CloudSignInState | undefined> {
     try {
       const value = await readPrivateCloudState(path);
       if (record(value) && value.version === 1) {
+        if (publicDemoSetup) throw new Error();
         heldEmergencyHints = undefined;
         return undefined;
       }
@@ -236,11 +242,13 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         heldEmergencyHints = undefined;
         const attempt = readCloudSignInAttempt(value.attempt);
         const setupAdmin = readHeldSetupAdmin(value.setupAdmin);
+        const publicDemo = readPublicDemoMarker(value.publicDemo, attempt, setupAdmin);
         return {
           version: 4,
           origin: options.origin,
           privateKey: value.privateKey,
           publicKey: value.publicKey,
+          ...(publicDemo && { publicDemo }),
           ...(attempt ? { attempt } : {}),
           ...(setupAdmin ? { setupAdmin } : {}),
         };
@@ -270,7 +278,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       if (state.venueId === "" && venueId !== null) state.venueId = venueId;
       if (state.lifecycle !== undefined)
         state.lifecycle = readCloudInstallation(state.lifecycle, state);
-      if (venueId === null && state.venueId !== "") {
+      if (!publicDemoSetup && venueId === null && state.venueId !== "") {
         heldEmergencyHints = undefined;
         return undefined;
       }
@@ -286,7 +294,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     const state = await readState();
     return state?.version === 2 ? state : undefined;
   }
-  async function writeState(state: SavedCloudState | CloudSignInState) {
+  async function writeState(state: SavedCloudState | CloudSignInState | undefined) {
+    if (!state) return removeFileDurable(path);
     await mkdirDurable(join(options.stateDir, CLOUD_DIR), 0o700);
     await writeFileDurable(path, JSON.stringify(state), 0o600);
   }
@@ -312,6 +321,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     heldEmergencyHints = state.emergencyHints;
   }
   function project(state: SavedCloudState | undefined): CloudConnectionStatus {
+    if (!state && localDemoSignIn) return { state: "not_connected", code: "", configured: false };
     if (!state) return { state: "not_connected", code: "", signupUrl: `${options.origin}/signup` };
     const installation = projectCloudInstallation(state);
     const remoteAccessEnabled = remoteAccessEnabledFor(state);
@@ -873,6 +883,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     async start(restart = false, reconnect?: () => Promise<void>) {
       return run(async () => {
         const saved = await readState();
+        if (!saved && localDemoSignIn) throw new AppError("cloud.not_configured", {});
         if (saved?.version === 4) throw new AppError("cloud.binding_conflict", {});
         let state = saved;
         let remoteAccessOff = false;

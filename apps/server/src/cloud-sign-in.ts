@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import {
   isPairingV4Profile,
   type PairingDemoClaims,
@@ -45,8 +45,35 @@ export interface CloudSignInState {
   origin: string;
   privateKey: string;
   publicKey: string;
+  publicDemo?: true;
   attempt?: Attempt;
   setupAdmin?: HeldSetupAdmin;
+}
+
+export function readPublicDemoMarker(
+  value: unknown,
+  attempt: Attempt | undefined,
+  setupAdmin: HeldSetupAdmin | undefined,
+): true | undefined {
+  if (value === undefined) return;
+  if (
+    value !== true ||
+    (attempt && attempt.setupIntent !== "demo") ||
+    (setupAdmin && setupAdmin.setupIntent !== "demo")
+  )
+    throw new AppError("cloud.state_invalid", {});
+  return true;
+}
+
+export function newPublicDemoSignInState(origin: string): CloudSignInState {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  return {
+    version: 4,
+    origin,
+    privateKey: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+    publicKey: publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+    publicDemo: true,
+  };
 }
 
 export const cloudSignInId = (value: unknown): value is string =>

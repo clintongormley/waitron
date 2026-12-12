@@ -1090,6 +1090,13 @@ the wizard, not a file on the box. A box that joins another as its spare takes t
 environment the same way; if `WAITRON_ENV` is set on the joining box, the environment it names
 (`dev` names preproduction) must match the main box's, or the join is refused.
 
+### Offer Cloud sign-up in Demo setup
+
+On a fresh Demo box on your network, set `WAITRON_CLOUD_ORIGIN` to your Cloud sign-up origin
+and `WAITRON_DEMO_CLOUD_SIGN_IN=enabled` in `deploy/.env`. Follow the box's certificate
+guide before you open Setup. After you enter your administrator details, you can sign in to
+Cloud and return to Setup in the same browser tab. Choose **Skip** to set up a local Demo.
+
 ## Building and running the image locally
 
 ```bash

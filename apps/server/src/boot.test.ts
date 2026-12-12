@@ -941,6 +941,46 @@ describe("startServer, against a migrated venue directory", () => {
     await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
   }, 60_000);
 
+  it("offers Cloud Demo sign-up at the opted-in management address before a key exists", async () => {
+    const held = await retainHttpListener();
+    retained.push(held);
+    const adoption = adoptRetainedListeners([held]);
+    const origin = `https://127.0.0.1:${held.port}`;
+    const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-demo-state-"));
+    let server: StartedServer | undefined;
+    try {
+      server = await startConfiguredServer({
+        WAITRON_VENUE_DIR: sharedVenueDir,
+        WAITRON_HTTP_PORT: String(held.port),
+        WAITRON_MIGRATIONS_DIR: migrationsRoot,
+        WAITRON_STATE_DIR: stateDir,
+        WAITRON_ENV: "preproduction",
+        WAITRON_HTTP_LANDING_PORT: "0",
+        WAITRON_MANAGEMENT_ORIGIN: origin,
+        WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        WAITRON_DEMO_CLOUD_SIGN_IN: "enabled",
+      });
+      await adoption.bound;
+      const { via, close } = httpsVia(await readFile(join(stateDir, "tls", "ca.crt")));
+      try {
+        const reply = await fetch(origin + "/setup-api/status", via);
+        expect(reply.status).toBe(200);
+        const status = await reply.json();
+        expect(status).toHaveProperty("demoCloudSignInAvailable", true);
+        expect(status).not.toHaveProperty("cloudSignInAvailable");
+        await expect(readFile(join(stateDir, "cloud/connection.json"))).rejects.toMatchObject({
+          code: "ENOENT",
+        });
+      } finally {
+        await close();
+      }
+    } finally {
+      adoption.restore();
+      await server?.close();
+      await rm(stateDir, { recursive: true, force: true });
+    }
+  });
+
   it("boots in setup mode over HTTPS from a minted self-signed cert, serves /setup-api/status, refuses plain HTTP, and does not mount the trading routes", async () => {
     // A separate state directory keeps the generated setup keys out of the source checkout.
     const port = await freePort();

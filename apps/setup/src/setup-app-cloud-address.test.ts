@@ -28,7 +28,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-it("keeps the Demo draft and administrator when Cloud returns to the setup tab", async () => {
+it.each([false, true])("resumes a Demo in the same tab (%s)", async (publicOffer) => {
   sessionStorage.setItem("waitron-setup-cloud-tab", tab);
   sessionStorage.setItem(
     "waitron-setup-cloud-return",
@@ -42,7 +42,7 @@ it("keeps the Demo draft and administrator when Cloud returns to the setup tab",
           provisioned: false,
           environment: "preproduction",
           needs: ["venue"],
-          cloudSignInAvailable: true,
+          ...(!publicOffer ? { cloudSignInAvailable: true } : { demoCloudSignInAvailable: true }),
         });
       if (path === "/setup-api/provision")
         return Response.json(
@@ -74,10 +74,51 @@ it("keeps the Demo draft and administrator when Cloud returns to the setup tab",
   await expect
     .poll(() => screen("cloud-sign-in")?.shadowRoot?.querySelector("[role=alert]"))
     .toBeTruthy();
-  expect(requests.find(({ path }) => path === "/setup-api/provision")?.body).toMatchObject({
+  const provision = requests.find(({ path }) => path === "/setup-api/provision");
+  expect(provision?.headers.get("X-Waitron-Setup-Cloud-Tab")).toBe(tab);
+  expect(provision?.body).toMatchObject({
     mode: "demo",
     demoCloudSignIn: true,
   });
+});
+
+it("offers the fresh-box sign-up only in Demo and lets you skip it", async () => {
+  const { api, requests } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          demoCloudSignInAvailable: true,
+        });
+    },
+  });
+  const mount = () => {
+    app = new SetupApp();
+    app.api = api;
+    document.body.append(app);
+  };
+  mount();
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  const details = async (choice: "demo" | "prepare") => {
+    await expect.poll(() => screen("mode")).not.toBeNull();
+    await userEvent.click(
+      screen("mode")!.shadowRoot!.querySelector(`[data-test="choose-${choice}"]`)!,
+    );
+    await expect.poll(() => screen("admin")).not.toBeNull();
+    dispatchSetupPatch(screen("admin")!, { venue: { admin: venue.admin } });
+    dispatchSetupGoto(screen("admin")!, "venue");
+  };
+  await details("prepare");
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  app!.remove();
+  mount();
+  await details("demo");
+  await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
+  await userEvent.click(screen("cloud-sign-in")!.shadowRoot!.querySelector('[data-test="skip"]')!);
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  expect(requests.some(({ path }) => path === startRoute)).toBe(false);
 });
 
 it("starts Demo sign-in on the same tab after leaving Prepare and shows Cloud's refusal", async () => {

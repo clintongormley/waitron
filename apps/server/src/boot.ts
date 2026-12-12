@@ -989,6 +989,7 @@ async function bootServer(
   });
   const availableModules = firstSetupHost.modules;
   const cloudOrigin = loadCloudOrigin(env);
+  const publicDemoSignIn = readVariable(env, "WAITRON_DEMO_CLOUD_SIGN_IN") === "enabled";
   const cloudSignInCallback =
     config.environment === "production"
       ? undefined
@@ -996,6 +997,7 @@ async function bootServer(
   const cloudAccountSignIn: CloudConnectionOptions["signIn"] = cloudSignInCallback
     ? {
         callback: cloudSignInCallback,
+        publicDemo: publicDemoSignIn,
         demo: config.onboardingIntent === "demo",
         readProfile: () =>
           withTransaction(db, async (tx) => {
@@ -1322,9 +1324,6 @@ async function bootServer(
     // trading start merges it: an environment key wins, or what setup seals would not open there.
     const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
     setupKeyRing = ring;
-    const persistTrading = async (cfg: TradingConfig): Promise<void> => {
-      await writeTradingEnv(config.stateDir, cfg);
-    };
     // What `provisioning.foreign_taxpayer` names: operator-typed configuration rather than a secret,
     // which is why it may be echoed.
     const ownerDatabaseName = config.venueDir;
@@ -1342,9 +1341,12 @@ async function bootServer(
           })
         : undefined;
     const cloudSignIn =
-      cloudOrigin && cloudAccountSignIn
+      cloudOrigin &&
+      cloudAccountSignIn &&
+      (!publicDemoSignIn || config.installationOrigin !== "usb")
         ? {
             origin: config.managementOrigin,
+            demoOnly: publicDemoSignIn,
             connection: createCloudConnection({
               stateDir: config.stateDir,
               origin: cloudOrigin,
@@ -1355,6 +1357,11 @@ async function bootServer(
             }),
           }
         : undefined;
+    const persistTrading = async (cfg: TradingConfig): Promise<void> => {
+      if (cfg.onboardingIntent !== "demo" && cloudSignIn?.demoOnly)
+        await cloudSignIn.connection.clearSetupAdmin(true);
+      await writeTradingEnv(config.stateDir, cfg);
+    };
     const firstSetupCoordinator = firstSetupHost.coordinator;
     const firstSetupStore = firstSetupHost.store;
     const firstSetup = {
@@ -2389,11 +2396,13 @@ async function bootServer(
   let customerListener: ReturnType<typeof startCustomerMenuListener>;
   const cloudPrimary = () =>
     holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced;
+  const installedCloudSignIn =
+    !publicDemoSignIn || config.onboardingIntent === "demo" ? cloudAccountSignIn : undefined;
   const cloudConnection = createCloudBootConnection(
     config,
     cloudOrigin,
     cloudVenue,
-    cloudAccountSignIn,
+    installedCloudSignIn,
     () => customerListener?.tlsIdentity(),
     { ...peerDeps, log },
     membershipDeps,
@@ -4251,7 +4260,7 @@ async function bootServer(
     {
       db,
       managementOrigin: config.managementOrigin,
-      signInCallback: cloudSignInCallback !== undefined && cloudConnection !== undefined,
+      signInCallback: installedCloudSignIn !== undefined && cloudConnection !== undefined,
       // Roles can change live; fencing takes effect through a server restart.
       isPrimary: cloudPrimary,
       connection: cloudConnection,
