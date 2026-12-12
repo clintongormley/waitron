@@ -20,6 +20,7 @@ import { floorMoreLayers } from "./floor-menu-layers.js";
 import { menuThemeChoices } from "./theme-chooser.js";
 import { waiterFloatMenu } from "./till-waiter-float-menu.js";
 import { accountTimeRows } from "../screens/till-own-account-editor.js";
+import { managerPinLayer } from "./till-manager-pin.js";
 
 export interface ShellMenus {
   shell: TillShell;
@@ -187,6 +188,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
     shell.transferCount,
     shell.clockAvailable && shell.clockState?.state === "on_break",
     floorMoreLayers({
+      managerPin: shell.managerPin && managerPinLayer(shell.managerPin, shell.operatorName),
       account: shell.operatorName
         ? {
             key: "you",

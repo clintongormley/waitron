@@ -14,14 +14,17 @@ type SecurityChange =
 
 export async function queueSecurityChangeMail(
   tx: Transaction,
-  input: { personId: string; change: SecurityChange },
+  input: { personId: string } & (
+    { change: SecurityChange } | { change: "pin_changed_by_manager"; editorName: string }
+  ),
 ): Promise<void> {
   const now = new Date();
+  const { personId, ...params } = input;
   await enqueueMail(tx, {
     kind: "security_change",
     dedupeKey: `security-change:${randomUUID()}`,
-    personId: input.personId,
-    params: { change: input.change },
+    personId,
+    params,
     now,
     notAfter: new Date(now.getTime() + MAIL_LIFETIME_MS.security_change),
   });

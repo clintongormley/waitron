@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
   recordActivity,
   refusalOn,
@@ -37,7 +37,8 @@ import { authorizeManager } from "./manager-login.js";
 import { requireFreshManagementSignIn } from "./fresh-sign-in.js";
 import type { Permission } from "./permissions.js";
 import { queueEmailChangedNotice } from "./email-change-mail.js";
-import { assertActorCovers, assertUsableAdminRemains } from "./admin-anchor.js";
+import { actorCovers, assertActorCovers, assertUsableAdminRemains } from "./admin-anchor.js";
+import { queueSecurityChangeMail } from "./security-change-mail.js";
 import {
   holds,
   readPersonAuthority,
@@ -152,6 +153,16 @@ function requireAdminAuthority(authority: PersonAuthority): void {
   }
 }
 
+async function assertLoginChangeAuthority(
+  tx: Transaction,
+  actor: PersonAuthority,
+  personId: string,
+) {
+  if (actor.personId === personId) return;
+  requireAdminAuthority(actor);
+  assertActorCovers(actor, await readPersonAuthority(tx, personId));
+}
+
 export async function authorizePersonLoginChange(
   tx: Transaction,
   input: { managementSessionId: string; personId: string },
@@ -164,11 +175,82 @@ export async function authorizePersonLoginChange(
     .select({ id: persons.id })
     .from(persons)
     .where(eq(persons.id, settleId(input.personId)));
-  if (person !== undefined && actor.authorizedBy !== person.id) {
-    requireAdminAuthority(actor.authority);
-    assertActorCovers(actor.authority, await readPersonAuthority(tx, person.id));
-  }
+  if (person !== undefined) await assertLoginChangeAuthority(tx, actor.authority, person.id);
   return actor;
+}
+
+async function managerPinAuthority(tx: Transaction, actorId: string) {
+  const actor = await readPersonAuthority(tx, actorId);
+  if (!holds(actor, "person.manage"))
+    throw new AppError("authorization.not_permitted", { permission: "person.manage" });
+  return actor;
+}
+
+export async function listManagerPinStaff(tx: Transaction, actorId: string, locale: string) {
+  const actor = await managerPinAuthority(tx, actorId);
+  if (!holds(actor, "person.admin")) return [];
+  const rows = await tx
+    .select({
+      personId: persons.id,
+      displayName: persons.displayName,
+      firstNames: persons.firstNames,
+      hasPin: isNotNull(persons.pinHash).mapWith(Boolean),
+      role: roles,
+    })
+    .from(persons)
+    .leftJoin(personRoles, eq(personRoles.personId, persons.id))
+    .leftJoin(roles, eq(roles.id, personRoles.roleId))
+    .where(and(eq(persons.status, "active"), ne(persons.id, actorId)));
+  const people = new Map<string, (typeof rows)[number][]>();
+  for (const row of rows) {
+    const members = people.get(row.personId);
+    if (members) members.push(row);
+    else people.set(row.personId, [row]);
+  }
+  const compare = createLabelComparator(locale);
+  return [...people.values()]
+    .filter((members) =>
+      actorCovers(
+        actor,
+        authorityForRoles(
+          members[0]!.personId,
+          members.flatMap(({ role }) => (role === null ? [] : [role])),
+        ),
+      ),
+    )
+    .map(([person]) => {
+      const { personId, displayName, firstNames, hasPin } = person!;
+      return { personId, displayName, firstNames, hasPin };
+    })
+    .sort((a, b) => compare(a.displayName, b.displayName) || a.personId.localeCompare(b.personId));
+}
+
+export async function setManagerPin(
+  tx: Transaction,
+  input: { actorId: string; personId: string; pinHash: string },
+): Promise<void> {
+  const { actorId, personId, pinHash } = input;
+  const actor = await managerPinAuthority(tx, actorId);
+  if (actorId === personId)
+    throw new AppError("authorization.not_permitted", { permission: "person.admin" });
+  const [person] = await tx
+    .select({ hasPin: isNotNull(persons.pinHash).mapWith(Boolean) })
+    .from(persons)
+    .where(and(eq(persons.id, personId), eq(persons.status, "active")));
+  if (person === undefined) throw new AppError("person.not_found", { personId });
+  await assertLoginChangeAuthority(tx, actor, personId);
+  await replacePersonPin(tx, personId, pinHash);
+  if (person.hasPin) {
+    const [editor] = await tx
+      .select({ name: persons.displayName })
+      .from(persons)
+      .where(eq(persons.id, actorId));
+    await queueSecurityChangeMail(tx, {
+      personId,
+      change: "pin_changed_by_manager",
+      editorName: editor!.name,
+    });
+  }
 }
 
 async function invalidatePersonAccountActions(tx: Transaction, personId: string): Promise<void> {
@@ -378,6 +460,22 @@ export async function clearPersonPin(
     .update(tillSessions)
     .set({ endedAt: nowIso() })
     .where(and(eq(tillSessions.personId, settleId(input.personId)), isNull(tillSessions.endedAt)));
+}
+
+/** Write an already authorized PIN change and revoke all prior till credentials. */
+export async function replacePersonPin(
+  tx: Transaction,
+  personId: string,
+  pinHash: string,
+): Promise<void> {
+  await tx
+    .update(persons)
+    .set(withFoldedPersonChanges({ pinHash }))
+    .where(eq(persons.id, personId));
+  await tx
+    .update(tillSessions)
+    .set({ endedAt: nowIso() })
+    .where(and(eq(tillSessions.personId, personId), isNull(tillSessions.endedAt)));
 }
 
 /** Refuses before an invitation is promised that `issueAccountAction` could never send. A

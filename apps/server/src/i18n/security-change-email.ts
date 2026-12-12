@@ -1,6 +1,11 @@
 export const SECURITY_CHANGE_EMAIL_WORDS = {
   en: {
     subject: "Your account security changed",
+    managerPin: {
+      subject: "Your Waitron PIN was changed",
+      text: (editorName: string, venue: string, at: string) =>
+        `${editorName} has changed your PIN at ${venue} on ${at}.`,
+    },
     changes: {
       password_changed: "Your password was changed.",
       passkey_added: "A passkey was added to your account.",
@@ -17,6 +22,11 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
   },
   es: {
     subject: "Cambió la seguridad de tu cuenta",
+    managerPin: {
+      subject: "Se cambió tu PIN de Waitron",
+      text: (editorName: string, venue: string, at: string) =>
+        `${editorName} ha cambiado tu PIN en ${venue} el ${at}.`,
+    },
     changes: {
       password_changed: "Se cambió tu contraseña.",
       passkey_added: "Se añadió una llave de acceso a tu cuenta.",

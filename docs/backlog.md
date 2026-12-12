@@ -757,8 +757,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   2026-12-11).** Add You to the kitchen screen's ⋮ for anyone with a PIN. Add My hours and
   My schedule to the dashboard's account menu. Account
   settings gets one name, one Edit form and a Sign-in tab. Emailed codes replace invitation and
-  reset links; Forgot PIN? on the till; a manager's Set someone's PIN is the offline fallback.
-  Demo people get first and last names.
+  reset links and add Forgot PIN? on the till. The first PIN for pending invitees on a till still
+  needs a decision. Demo people get first and last names.
   [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)
 
 - **A1089: account-access recovery needs an authenticated decision when no offered sign-in works.**
