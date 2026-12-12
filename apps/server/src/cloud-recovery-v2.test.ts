@@ -828,6 +828,17 @@ describe("target-bound snapshot recovery v2", () => {
     expect(f.calls).toEqual([]);
     expect(await readFile(recoveryFile, "utf8")).toBe("{");
   });
+  it("refuses a saved production recovery written in the legacy format", async () => {
+    const f = await fixture();
+    await createCloudRecoveryClient(f.options).start();
+    const saved = await f.saved();
+    delete saved.protocol;
+    delete saved.target;
+    const path = join(f.stateDir, "cloud/recovery.json");
+    await writeFile(path, JSON.stringify({ ...saved, version: 1, environment: "production" }));
+    await expect(v2.readCloudRecoveryState(f.stateDir)).rejects.toThrow(unavailable);
+  });
+
   it("preserves v1 request and completion proof bytes without target fields", async () => {
     const f = await fixture();
     const options = { ...f.options, snapshotProtocol: undefined, target: undefined };

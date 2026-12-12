@@ -321,6 +321,27 @@ it("waits past Cloud's ten-second storage grant for a reservation, then gives up
     await f.close();
   }
 });
+it("refuses Cloud Demo captures when first discovered and when already saved", async () => {
+  const f = await installationFixture(async (v, s, _req, res) => {
+    res.end(JSON.stringify(signedGrant(v, s)));
+  });
+  try {
+    f.patch({ demoExpiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+    const id = randomUUID();
+    await expect(f.client.reserveCapture(id)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    expect(f.requests.some((request) => request[2] === "backup-reserve")).toBe(false);
+    const requests = f.requests.length;
+    await expect(createCloudConnection(f.options).reserveCapture(id)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    expect(f.requests).toHaveLength(requests);
+  } finally {
+    await f.close();
+  }
+});
+
 it("local revocation and missing connection refuse capture without issuing new requests", async () => {
   const f = await installationFixture();
   try {

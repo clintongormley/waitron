@@ -10,6 +10,9 @@ connected test installations. Follow the [current staff-certificate workflow](cl
 for that entrance. The audit below records the manual path exercised on 22 October; it does not
 qualify automatic renewal or a physical reboot on the managed public demo.
 
+**12 December 2026:** A2003 extends managed snapshot recovery and reconnection to production
+boxes. For the current path, use the [Cloud recovery and reconnection guide](cloud-connection.md#recover-a-venue-from-a-cloud-snapshot).
+
 ## Steps exercised on 2026-10-22
 
 2026-11-12, env2: the public address now comes only from `WAITRON_MANAGEMENT_ORIGIN`. The audit
@@ -58,14 +61,11 @@ the replacement's address against these settings. A917 owns chosen local names; 
 failover addressing. Neither a successful database restore nor certificate repair chooses these
 deployment settings for you.
 
-**Cloud replacement has a narrower surface.** Follow
-[Reconnect a restored box](cloud-connection.md#reconnect-a-restored-box-to-its-cloud-venue)
-only for its stated non-production, managed-snapshot path. A completed registration still leaves
+**Cloud replacement.** This audit exercised reconnection after a test venue’s managed snapshot. A
+completed registration still leaves
 the new WireGuard tunnel and staff TLS certificate as operator steps. The same guide's
 [staff-certificate procedure](cloud-connection.md#reissue-staff-tls-after-a-restore) explains why
-the old staff key is excluded. Keep production recovery and final-write handover open under the
-existing Cloud integration backlog; this audit does not extend that protocol to local archives
-or bucket copies.
+the old staff key is excluded. Final-write handover remains in the Cloud integration backlog.
 
 ## Qualification limits
 

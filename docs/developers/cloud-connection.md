@@ -172,7 +172,7 @@ refuses any `configuration` body other than `{}` as an invalid proof (401) (Clou
 any box running this code talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
 request waits for the local worker, rechecks your permission, and saves the stop intent before
 contacting Cloud. Do not delete the state file to reconnect: pairing again with a new key does
-not take over the existing venue. A test server restored from a Cloud snapshot reconnects to its
+not take over the existing venue. A box restored from a Cloud snapshot reconnects to its
 venue through the steps in
 [Reconnect a restored box to its Cloud venue](#reconnect-a-restored-box-to-its-cloud-venue)
 instead.
@@ -558,8 +558,8 @@ not import the old connection. Its contents stay until a reset.
 Reconnecting registers the replacement with Cloud. Installing the new WireGuard tunnel remains
 an operator step. For a test installation using the separate staff entrance, the certificate
 worker requests its new chain after reconnection. Cloud access and backups need their own checks
-afterwards. Cloud owns route placement and fencing. Continuous complete-server recovery, a
-planned handover of the final writes are separate work.
+afterwards. Cloud owns route placement and fencing. Continuous complete-server recovery and
+planned handover of the final writes remain separate work.
 
 ### Reissue staff TLS after a restore
 
