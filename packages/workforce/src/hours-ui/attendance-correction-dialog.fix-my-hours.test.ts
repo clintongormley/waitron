@@ -9,7 +9,7 @@ import {
   save as send,
   watch,
 } from "../../test/attendance-correction-dialog-helpers.js";
-import { hoursText } from "./strings.js";
+import { hoursText, hoursViewCatalan } from "./strings.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
 
 afterEach(cleanup);
@@ -75,6 +75,14 @@ describe("Fix my hours window", () => {
     expect([send(el).disabled, send(el).variant]).toEqual([false, "primary"]);
     await fill(el, "attendanceReason", "");
     expect(send(el).disabled).toBe(true);
+  });
+
+  it("names Send for approval in Valencian with the Catalan words", async () => {
+    for (const locale of ["ca-ES", "ca-ES-valencia"]) {
+      const el = await mount({ workerDay: evening(), locale });
+      expect(send(el).textContent!.trim()).toBe(hoursViewCatalan["hours.send_for_approval"]);
+      el.remove();
+    }
   });
 
   it("shows a time earlier than the clock-in as the next day, under its field and tied to it", async () => {
@@ -146,7 +154,7 @@ describe("Fix my hours window", () => {
     await fill(el, "attendanceReason", "Break earlier");
     await userEvent.click(send(el));
     expect(sent).toEqual([]);
-    expect(times(el)[1]!.error).toBe("Keep the break inside its shift.");
+    expect(times(el)[1]!.error).toBe("The break must be inside its shift.");
   });
 
   it("refuses a clock-out at the clock-in's own minute without asking for dates", async () => {

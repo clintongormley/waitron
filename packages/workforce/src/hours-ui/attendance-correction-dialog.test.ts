@@ -79,11 +79,11 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await edit("attendanceTime2", "10:30");
   await fill(el, "attendanceReason", "Add the missed break and closing shift");
   await userEvent.click(save(el));
-  expect(error("attendanceTime2").error).toBe("End the break after it starts.");
+  expect(error("attendanceTime2").error).toBe("The break must end after it starts.");
   expect(el.shadowRoot!.textContent).not.toContain("to see the new total");
   expect(el.shadowRoot!.querySelector(".spoken-total")!.textContent).toBe("");
   await edit("attendanceTime1", "08:30");
-  expect(error("attendanceTime1").error).toBe("Keep the break inside its shift.");
+  expect(error("attendanceTime1").error).toBe("The break must be inside its shift.");
   await edit("attendanceTime1", "10:15");
   await page.getByRole("button", { name: "Add a shift" }).click();
   await shift(3).getByRole("button", { name: "Remove added shift" }).click();
@@ -514,12 +514,12 @@ describe("a manager's direct edit of an unfinished shift", () => {
     await edit(el, "attendanceTime4", "12:00");
     await fill(el, "attendanceReason", "Add the missed break");
     await userEvent.click(save(el));
-    expect(error(el, "attendanceTime4")).toBe("End the break after it starts.");
+    expect(error(el, "attendanceTime4")).toBe("The break must end after it starts.");
     expect(total(el)).not.toContain("Worked would be");
     await edit(el, "attendanceDate3", "2026-01-05");
     await edit(el, "attendanceTime4", "13:30");
     await edit(el, "attendanceDate4", "2026-01-05");
-    expect(error(el, "attendanceTime3")).toBe("Keep the break inside its shift.");
+    expect(error(el, "attendanceTime3")).toBe("The break must be inside its shift.");
     expect(total(el)).not.toContain("Worked would be");
     expect(sent).toEqual([]);
   });

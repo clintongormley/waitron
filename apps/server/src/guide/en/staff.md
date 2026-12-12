@@ -324,7 +324,7 @@ If **Export working-time record** is available, you can start an export with the
 If the page cannot load your hours, select **Try again**.
 
 On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. The window
-holds all of that day's times: change or fill in the ones that are wrong, say why, and choose
+shows that day's times: change any that are wrong, fill in any that are empty, say why, and choose
 **Send for approval**. Open
 the same day to see the request. If the dashboard says your hours changed, close the editor and choose
 **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your

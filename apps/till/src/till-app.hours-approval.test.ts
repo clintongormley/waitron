@@ -606,11 +606,11 @@ it("groups a day into shifts and sends two breaks with an added overnight shift"
     change(addedBreaks[index]!, value);
   change(root.querySelector("wt-textarea")!, "Add missing breaks and closing shift");
   await send.click();
-  await vi.waitFor(() => expect(addedBreaks[1]!.error).toBe("End the break after it starts."));
+  await vi.waitFor(() => expect(addedBreaks[1]!.error).toBe("The break must end after it starts."));
   await expect.element(send).toBeDisabled();
   expect(root.textContent).not.toContain("Worked would be");
   change(addedBreaks[0]!, "09:30");
-  await vi.waitFor(() => expect(addedBreaks[0]!.error).toBe("Keep the break inside its shift."));
+  await vi.waitFor(() => expect(addedBreaks[0]!.error).toBe("The break must be inside its shift."));
   change(addedBreaks[0]!, "10:45");
   change(addedBreaks[1]!, "11:00");
 
