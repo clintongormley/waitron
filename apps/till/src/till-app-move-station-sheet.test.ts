@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
@@ -98,6 +98,10 @@ async function openStationSheet(el: TillApp) {
   await stationSheet(el)!.updateComplete;
   return stationSheet(el)!;
 }
+
+beforeEach(() => page.viewport(1280, 900));
+
+beforeEach(() => page.viewport(1280, 900));
 
 afterEach(async () => {
   await commands.parkTouch();
