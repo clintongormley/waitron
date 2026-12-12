@@ -1941,6 +1941,7 @@ describe("the menus list's Status column and its changes link", () => {
       const changes = link(el, "menu-lunch")!.getBoundingClientRect();
       const box = lunch.getBoundingClientRect();
       expect(box.top).toBeGreaterThanOrEqual(changes.bottom - 1);
+      expect(changes.height).toBeCloseTo(44, 0);
       expect(box.height).toBeCloseTo(changes.height, 0);
       expect(getComputedStyle(lunch).color).toBe(
         computedColour(el.shadowRoot!, "var(--wt-color-danger)"),
@@ -2647,6 +2648,123 @@ describe("the menus list's Status column and its changes link", () => {
           expect(phoneRowText(el, "menu-brunch")[2]).toBe(t("menus.period_unused"));
           const scroll = scrollBox(el);
           expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+        });
+      },
+    );
+
+    const PROBLEM_WIDTHS = [
+      [390, "side by side"],
+      [320, "one under the other"],
+    ] as const;
+
+    /** Lunch has both problem links and Dinner neither, each with a period in its details. */
+    async function problemRow(width: number) {
+      const el = await phoneList([
+        period("Lunch", "menu-lunch"),
+        period("Dinner", "elsewhere", ["menu-dinner"]),
+      ]);
+      const changes = link(el, "menu-lunch")!;
+      const clashes = clashLink(el, "menu-lunch")!;
+      const stacked = clashes.getBoundingClientRect().top > changes.getBoundingClientRect().top + 1;
+      expect(stacked, "the problems one under the other").toBe(width === 320);
+      const address = row(el, "menu-lunch").querySelector('[part="online-link"]')!;
+      return { el, changes, clashes, details: address.getBoundingClientRect() };
+    }
+
+    it.each(PROBLEM_WIDTHS)(
+      "draws each problem link as tall as its words and a little space, its dot level with them (%i px, %s)",
+      async (width) => {
+        await at([width, 844], "en-GB", async () => {
+          const { el, changes, clashes, details } = await problemRow(width);
+          const space = 8;
+          for (const anchor of [changes, clashes]) {
+            const box = anchor.getBoundingClientRect();
+            const words = firstLine(anchor);
+            expect(box.height).toBeGreaterThanOrEqual(24);
+            expect(Math.abs(box.height - words.height - 2 * space)).toBeLessThanOrEqual(1);
+            expect(box.top, "below the details").toBeGreaterThanOrEqual(details.bottom - 1);
+            for (const x of [box.left + 1, box.right - 1])
+              for (const y of [box.top + 1, box.bottom - 1])
+                expect(
+                  anchor.contains(table(el).shadowRoot.elementFromPoint(x, y)),
+                  "the link takes a tap at each corner",
+                ).toBe(true);
+            const dot = anchor.parentElement!.querySelector("dashboard-status-dot")!;
+            const mark = dot.getBoundingClientRect();
+            const middle = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+            expect(Math.abs(middle(mark) - middle(words)), "the dot's level").toBeLessThanOrEqual(
+              1,
+            );
+            expect(words.left - mark.right, "the dot beside its words").toBeCloseTo(8, 0);
+          }
+          const [first, second] = [changes, clashes].map((anchor) =>
+            anchor.getBoundingClientRect(),
+          );
+          if (width === 320) {
+            expect(second!.top - first!.bottom, "one straight under the other").toBeCloseTo(0, 0);
+            expect(firstLine(clashes).top - firstLine(changes).bottom).toBeLessThanOrEqual(
+              2 * space + 1,
+            );
+          } else expect(second!.left).toBeGreaterThan(first!.right);
+        });
+      },
+    );
+
+    it.each(PROBLEM_WIDTHS)(
+      "draws a problem link's keyboard outline round its own words only (%i px, %s)",
+      async (width) => {
+        await at([width, 844], "en-GB", async () => {
+          const { el, changes, clashes, details } = await problemRow(width);
+          await userEvent.keyboard("{Shift}");
+          for (const [anchor, other] of [
+            [changes, clashes],
+            [clashes, changes],
+          ] as const) {
+            anchor.focus();
+            expect(anchor.matches(":focus-visible")).toBe(true);
+            const style = getComputedStyle(anchor);
+            expect(style.outlineStyle).toBe("solid");
+            const inner = parseFloat(style.outlineOffset);
+            const outer = inner + parseFloat(style.outlineWidth);
+            const box = anchor.getBoundingClientRect();
+            const words = firstLine(anchor);
+            for (const gap of [words.left - box.left, box.right - words.right])
+              expect(gap + inner, "clear of its words").toBeGreaterThanOrEqual(2);
+            expect(words.top - box.top + inner, "clear of its words").toBeGreaterThanOrEqual(2);
+            expect(box.top - outer, "below the details").toBeGreaterThanOrEqual(details.bottom);
+            expect(box.bottom + outer, "inside its row").toBeLessThan(
+              row(el, "menu-lunch").getBoundingClientRect().bottom,
+            );
+            const dots = row(el, "menu-lunch").querySelectorAll("dashboard-status-dot");
+            expect(dots).toHaveLength(2);
+            for (const rect of [
+              firstLine(other),
+              ...[...dots].map((dot) => dot.getBoundingClientRect()),
+            ])
+              expect(
+                rect.right <= box.left - outer ||
+                  rect.left >= box.right + outer ||
+                  rect.bottom <= box.top - outer ||
+                  rect.top >= box.bottom + outer,
+                "clear of the dots and the other link",
+              ).toBe(true);
+          }
+        });
+      },
+    );
+
+    it.each(PROBLEM_WIDTHS)(
+      "leaves the same space under the problem links as under a row without them (%i px, %s)",
+      async (width) => {
+        await at([width, 844], "en-GB", async () => {
+          const { el, clashes } = await problemRow(width);
+          const under = (id: string, last: Element) =>
+            row(el, id).getBoundingClientRect().bottom - firstLine(last).bottom;
+          const dinner = row(el, "menu-dinner").querySelector('[part~="period-link"]')!;
+          // Lunch is the last row, with no line under it, which takes half a pixel off its height.
+          expect(
+            Math.abs(under("menu-lunch", clashes) - under("menu-dinner", dinner)),
+          ).toBeLessThan(1);
         });
       },
     );

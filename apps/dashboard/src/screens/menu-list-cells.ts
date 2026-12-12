@@ -63,12 +63,12 @@ export const menuListCellStyles = css`
     display: block;
     padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
   }
-  /* The links keep their full tap height: the space under them comes out of the row's padding. */
+  /* The space under the links comes out of the row's padding. */
   wt-data-table::part(problems) {
     display: flex;
     flex-wrap: wrap;
     column-gap: var(--wt-space-3);
-    margin-block-end: calc(-1 * var(--wt-space-3));
+    margin-block-end: calc(-1 * var(--wt-space-2));
   }
   wt-data-table::part(changes),
   wt-data-table::part(clashes) {
@@ -90,6 +90,18 @@ export const menuListCellStyles = css`
   wt-data-table::part(clashes-link):focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
+  }
+  /* Shorter than a tap target, so two wrapped links stay together under the details. The outline
+     is drawn inside the padding, clear of the text around the link. */
+  wt-data-table[phone-rows]::part(changes-link),
+  wt-data-table[phone-rows]::part(clashes-link) {
+    min-height: 0;
+    margin-inline: calc(-1 * var(--wt-space-2));
+    padding: var(--wt-space-2);
+  }
+  wt-data-table[phone-rows]::part(changes-link):focus-visible,
+  wt-data-table[phone-rows]::part(clashes-link):focus-visible {
+    outline-offset: calc(-1 * var(--wt-space-1));
   }
 `;
 
