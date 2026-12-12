@@ -5,6 +5,30 @@ export const catalanPay = {
   "action.pay_and_send": "Cobra i envia",
   "action.place": "Envia",
   "action.use_different_reader": "Fes servir un altre lector",
+  "bill.print": "Imprimeix el compte",
+  "bill.issued": "Compte emès",
+  "bill.take_rest": "Cobra la resta",
+  "meal_end.sent_to_kitchen": "Enviat a la cuina",
+  "meal_end.still_held": "Encara en espera",
+  "meal_end.served_named": "Servit: {dish}",
+  "meal_end.print_anyway": "Imprimeix igualment",
+  "meal_end.not_admitted":
+    "El perfil d’aquest dispositiu ja no et permet treballar-hi. No s’ha imprès el compte.",
+  "meal_end.unserved_no_mark":
+    "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits. Aquest dispositiu no pot marcar plats com a servits.",
+  "meal_end.unconfirmed":
+    "El servidor no ha respost a la sol·licitud. Pot ser que el compte s’hagi imprès.",
+  "meal_end.refused": "No s’ha imprès el compte ni s’ha emès cap tiquet. El compte no ha canviat.",
+  "meal_end.ticket_found": "Aquest compte ja té un tiquet.",
+  "meal_end.table_moved": "La taula ha canviat mentre s’obria el compte. No s’ha imprès res.",
+  "meal_end.cannot_file":
+    "El tiquet d’aquest compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emès cap tiquet ni s’ha imprès res. El servidor tornaria a refusar la mateixa sol·licitud.",
+  "meal_end.unserved_full_invoice":
+    "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
+  "sale.over_simplified_limit":
+    "La comanda superaria els {amount}, el límit d’una factura simplificada.",
+  "sale.order_over_simplified_limit":
+    "La comanda supera els {amount}, el límit d’una factura simplificada.",
   "bill.pay_with_bill_payments": "Ja s’ha pagat una part del compte.",
   "bill_pay.amount": "Import",
   "bill_pay.amount_add_tip": "Afegeix una propina",
@@ -449,6 +473,22 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "bill.print": "Imprimix el compte",
+  "bill.issued": "Compte emés",
+  "meal_end.print_anyway": "Imprimix igualment",
+  "meal_end.not_admitted":
+    "El perfil d’este dispositiu ja no et permet treballar-hi. No s’ha imprés el compte.",
+  "meal_end.unserved_no_mark":
+    "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Este dispositiu no pot marcar plats com a servits.",
+  "meal_end.unconfirmed":
+    "El servidor no ha respost a la sol·licitud. Pot ser que el compte s’haja imprés.",
+  "meal_end.refused": "No s’ha imprés el compte ni s’ha emés cap tiquet. El compte no ha canviat.",
+  "meal_end.ticket_found": "Este compte ja té un tiquet.",
+  "meal_end.table_moved": "La taula ha canviat mentre s’obria el compte. No s’ha imprés res.",
+  "meal_end.cannot_file":
+    "El tiquet d’este compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emés cap tiquet ni s’ha imprés res. El servidor tornaria a refusar la mateixa sol·licitud.",
+  "meal_end.unserved_full_invoice":
+    "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
   "bill_pay.amount_add_tip": "Afig una propina",
   "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50",
   "bill_pay.amount_question": "Quant paga este comensal?",

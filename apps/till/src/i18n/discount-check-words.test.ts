@@ -161,6 +161,39 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
   });
 });
 
+it.each([
+  ["ca-ES", "aquest menú ja no és al compte"],
+  ["ca-ES-valencia", "este menú ja no està en el compte"],
+])("describes a percentage and an amount for a named menu in %s", (locale, reason) => {
+  setLocale(locale);
+  const words = checkWords({ ...half, percentBp: 1100 }, null, null);
+  expect(plain(words.sentence)).toBe(
+    `El descompte en Menú del día (11 %) ja no s’aplica: ${reason}.`,
+  );
+  const amount = checkWords(
+    { ...half, action: "discount_amount", percentBp: null, amount: "11.00" },
+    null,
+    null,
+  );
+  expect(plain(amount.sentence)).toBe(
+    `El descompte en Menú del día (11,00 €) ja no s’aplica: ${reason}.`,
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names an unnamed free dish even after removal in %s",
+  (locale) => {
+    setLocale(locale);
+    const free = {
+      ...askedOf("cut_down", "dish", "comp"),
+      on: { kind: "dish", targetName: null },
+    } as const;
+    const words = checkWords(free, "1.50", null);
+    expect(plain(words.sentence)).toBe("El plat de franc supera el preu del plat (1,50 €).");
+    expect(words.removed).toBe("S’ha tret: el plat de franc");
+  },
+);
+
 describe("checkWording in Spanish", () => {
   it("says what was not done and where Back goes", () => {
     setLocale("es-ES");

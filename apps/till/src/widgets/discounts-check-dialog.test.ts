@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { setLocale } from "../i18n/t.js";
-import { checkWords, type NoLongerApplies } from "../state/discount-check-words.js";
+import { checkWords, checkWording, type NoLongerApplies } from "../state/discount-check-words.js";
 import { render } from "lit";
 import type { StaffMember } from "../api/device-session-api.js";
 import "./discounts-check-dialog.js";
@@ -69,6 +69,19 @@ const sheetPart = (el: TillDiscountsCheckDialog, part: string) =>
   one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
 
 describe("till-discounts-check-dialog", () => {
+  it.each([
+    ["ca-ES", "Treu-lo"],
+    ["ca-ES-valencia", "Trau-lo"],
+  ])("opens a blocked payment with the discount action in %s", async (locale, remove) => {
+    setLocale(locale);
+    const pay = checkWording("pay");
+    const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
+      view: viewOf({ heading: pay.heading(1), back: pay.back }),
+    });
+    expect(text(one(el, "[data-check-heading]"))).toBe("Un descompte ha impedit el cobrament");
+    expect(text(one(el, "[data-check-remove]"))).toBe(remove);
+  });
+
   it("opening the question lets staff read it before Enter can remove a discount", async () => {
     const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
       view: viewOf(),

@@ -2248,6 +2248,20 @@ const handheldPrint = {
   getDeviceIdentity: async () => ({ deviceId: "floor-meal-end", formFactor: "pos" }),
 };
 describe("till-app: Print the bill with dishes not served", () => {
+  it.each([
+    ["ca-ES", "Imprimeix igualment"],
+    ["ca-ES-valencia", "Imprimix igualment"],
+  ])("lists the unserved dishes and offers Print anyway in %s", async (locale, printAnyway) => {
+    const { el } = await openBill({ endMeal: vi.fn().mockRejectedValue(unservedRefusal) });
+    setLocale(locale);
+    await printBill(el);
+    const unserved = warning(el)!;
+    expect(text(unserved)).toContain("El compte no s’ha");
+    const sentDish = unserved.querySelector("[data-unserved-dish]");
+    expect(text(sentDish)).toBe("Paella Enviat a la cuina");
+    expect(text(unserved.querySelector("[data-print-anyway]"))).toBe(printAnyway);
+  });
+
   it("opens the full phone panel from one Print tap and Back returns to the bill menu", async () => {
     await pageAt(390, 844);
     const { el, endMeal } = await openBill({

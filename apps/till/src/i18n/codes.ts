@@ -992,14 +992,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "meal_end.unserved_dishes": {
     en: "Some dishes are not marked as served, so the bill was not printed.",
     es: "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta.",
+    "ca-ES": "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits.",
+    "ca-ES-valencia":
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits.",
   },
   "meal_end.already_issued": {
     en: "This bill already has its receipt.",
     es: "Esta cuenta ya tiene su ticket.",
+    "ca-ES": "Aquest compte ja té un tiquet.",
+    "ca-ES-valencia": "Este compte ja té un tiquet.",
   },
   "meal_end.no_printer": {
     en: "This device has no receipt printer.",
     es: "Este dispositivo no tiene impresora de tickets.",
+    "ca-ES": "Aquest dispositiu no té cap impressora de tiquets.",
+    "ca-ES-valencia": "Este dispositiu no té cap impressora de tiquets.",
   },
   "meal_end.delivery_unavailable": {
     en: "This full invoice cannot go where it was chosen to go.",
@@ -1285,46 +1292,68 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "adjustment.action_not_allowed": {
     en: "That reason cannot be used for this.",
     es: "Ese motivo no sirve para esto.",
+    "ca-ES": "Aquest motiu no serveix per a això.",
+    "ca-ES-valencia": "Este motiu no servix per a això.",
   },
   "adjustment.note_required": {
     en: "This reason needs a note.",
     es: "Este motivo necesita una nota.",
+    "ca-ES": "Aquest motiu requereix una nota.",
+    "ca-ES-valencia": "Este motiu requerix una nota.",
   },
   "adjustment.exceeds_amount": {
     en: "That discount is more than the amount it applies to.",
     es: "Ese descuento es mayor que el importe al que se aplica.",
+    "ca-ES": "El descompte supera l’import al qual s’aplica.",
   },
   "adjustment.approval_required": {
     en: "This needs the PIN of someone who can approve it.",
     es: "Esto necesita el PIN de alguien que pueda autorizarlo.",
+    "ca-ES": "Cal el PIN d’algú que ho pugui autoritzar.",
+    "ca-ES-valencia": "Cal el PIN d’algú que ho puga autoritzar.",
   },
   "adjustment.free_not_allowed": {
     en: "This reason can't take everything off.",
     es: "Este motivo no puede quitarlo todo.",
+    "ca-ES": "Aquest motiu no permet descomptar tot l’import.",
+    "ca-ES-valencia": "Este motiu no permet descomptar tot l’import.",
   },
   "adjustment.weighed_partial": {
     en: "Part of an item sold by weight or measure can't be discounted.",
     es: "Parte de un artículo que se vende al peso o por medida no se puede descontar.",
+    "ca-ES":
+      "No es pot aplicar un descompte a una part d’un article que es ven a pes o per mesura.",
   },
   "adjustment.quantity_invalid": {
     en: "That quantity cannot be used on this line. Extras can only be adjusted whole.",
     es: "No se puede usar esa cantidad en esta línea. Los extras solo se pueden ajustar enteros.",
+    "ca-ES":
+      "Aquesta quantitat no es pot aplicar a la línia. Els extres només es poden descomptar sencers.",
+    "ca-ES-valencia":
+      "Esta quantitat no es pot aplicar a la línia. Els extres només es poden descomptar sencers.",
   },
   "adjustment.no_reduction": {
     en: "That takes nothing off.",
     es: "Así no se descuenta nada.",
+    "ca-ES": "El descompte no redueix l’import.",
+    "ca-ES-valencia": "El descompte no reduïx l’import.",
   },
   "adjustment.amount_on_changed_dish": {
     en: "This change would alter the price of a dish with a fixed-amount discount.",
     es: "Este cambio modificaría el precio de un plato con un descuento de importe fijo.",
+    "ca-ES": "El canvi modificaria el preu d’un plat amb un descompte d’import fix.",
   },
   "adjustment.no_longer_applies": {
     en: "A discount on this bill no longer applies.",
     es: "Un descuento de esta cuenta ya no se aplica.",
+    "ca-ES": "Un descompte d’aquest compte ja no s’aplica.",
+    "ca-ES-valencia": "Un descompte d’este compte ja no s’aplica.",
   },
   "adjustment_reason.not_found": {
     en: "That reason no longer exists.",
     es: "Ese motivo ya no existe.",
+    "ca-ES": "Aquest motiu ja no existeix.",
+    "ca-ES-valencia": "Este motiu ja no existix.",
   },
   "product.deleted": {
     en: "This dish or size has been deleted.",

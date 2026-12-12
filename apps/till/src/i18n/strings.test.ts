@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { fill, t } from "./t.js";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { factLines } from "../state/discount-answers.js";
+import { currentLocale, fill, setLocale, t } from "./t.js";
 import { CODE_TABLES, codeMessage } from "./codes.js";
 import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
@@ -304,19 +305,19 @@ describe("the till's comp words follow the Discount sheet's (design D10)", () =>
     "discount_check.",
     "cancel_below_paid.",
   ];
-  const compKeys = (strings: Record<string, string>) =>
+  const compKeys = (strings: Partial<Record<StringKey, string>>) =>
     Object.entries(strings).filter(
       ([key]) =>
         COMP_PREFIXES.some((prefix) => key.startsWith(prefix)) || key === "table.discount_bill",
     );
 
-  it.each([
-    ["en", en],
-    ["es", es],
-  ])("starts Discount the bill with the Discount… word (%s)", (_, strings) => {
-    const word = strings["comp.title"].replace(/…$/, "");
-    expect(strings["table.discount_bill"].startsWith(word)).toBe(true);
-  });
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "starts Discount the bill with the Discount… word (%s)",
+    (locale) => {
+      const word = t("comp.title", locale).replace(/…$/, "");
+      expect(t("table.discount_bill", locale).startsWith(word)).toBe(true);
+    },
+  );
 
   it.each([
     ["en", en],
@@ -327,13 +328,17 @@ describe("the till's comp words follow the Discount sheet's (design D10)", () =>
     }
   });
 
-  it.each([
-    ["en", en],
-    ["es", es],
-  ])("names a free comp with the Free choice's word (%s)", (_, strings) => {
-    const free = strings["comp.free"].toLowerCase();
-    expect(strings["discount.make_free"].toLowerCase()).toContain(free);
-    expect(strings["discount.make_one_free"].toLowerCase()).toContain(free);
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "names a free comp with the Free choice's word (%s)",
+    (locale) => {
+      const free = t("comp.free", locale).toLowerCase();
+      expect(t("discount.make_free", locale).toLowerCase()).toContain(free);
+      expect(t("discount.make_one_free", locale).toLowerCase()).toContain(free);
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"])("has no comp string that says convidar in %s", (locale) => {
+    expect(compKeys(catalogues[locale]!).filter(([, text]) => /convid/i.test(text))).toEqual([]);
   });
 
   it("has no Spanish comp string that says invitar", () => {
@@ -350,10 +355,7 @@ describe("the till's comp words follow the Discount sheet's (design D10)", () =>
 // axe's label-in-name rule: a button whose accessible name is longer than its visible words must
 // still contain them, so speech input can press it by what it shows.
 describe("a discount button's longer name holds the words it shows", () => {
-  it.each([
-    ["en", en],
-    ["es", es],
-  ] as const)("%s", (_, strings) => {
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])("%s", (locale) => {
     const pairs = [
       ["discount_check.remove_named", "discount_check.remove"],
       ["discount_check.replace_named", "discount_check.replace"],
@@ -363,7 +365,7 @@ describe("a discount button's longer name holds the words it shows", () => {
       ["bill_discount.remove_named", "action.remove"],
     ] as const satisfies readonly (readonly [StringKey, StringKey])[];
     for (const [named, shown] of pairs) {
-      expect(fill(strings[named], { name: "X", dish: "X" }), named).toContain(strings[shown]);
+      expect(fill(t(named, locale), { name: "X", dish: "X" }), named).toContain(t(shown, locale));
     }
   });
 });
@@ -644,6 +646,8 @@ describe("Print the bill's own sentences", () => {
   it.each([
     ["en-GB", "Bill issued"],
     ["es-ES", "Cuenta emitida"],
+    ["ca-ES", "Compte emès"],
+    ["ca-ES-valencia", "Compte emés"],
   ])("says the bill was issued, not that paper came out, in %s", (locale, message) => {
     expect(catalogues[locale]?.["bill.issued"]).toBe(message);
   });
@@ -657,12 +661,22 @@ describe("Print the bill's own sentences", () => {
       "es-ES",
       "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Este dispositivo no puede marcar platos como servidos.",
     ],
+    [
+      "ca-ES-valencia",
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Este dispositiu no pot marcar plats com a servits.",
+    ],
   ])(
     "says the bill was not printed and this device cannot mark dishes served, in %s",
     (locale, message) => {
       expect(catalogues[locale]?.["meal_end.unserved_no_mark"]).toBe(message);
     },
   );
+
+  it("says the till held the Valencian print because there are unserved dishes", () => {
+    expect(codeMessage("meal_end.unserved_dishes", "ca-ES-valencia")).toBe(
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits.",
+    );
+  });
 
   it.each([
     [
@@ -676,6 +690,24 @@ describe("Print the bill's own sentences", () => {
   ])("says the profile no longer admits the person, in %s", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.not_admitted"]).toBe(message);
   });
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("describes the discount as pending in %s", (locale) => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale(locale);
+  const facts = factLines(
+    { action: "discount_percent", percentBp: 1000, reasonId: "regular", note: null },
+    {
+      reduction: "1.10",
+      nominalValue: "1.10",
+      billTotal: { before: "11.00", after: "9.90" },
+      needsApproval: null,
+      lines: [],
+    },
+    "9.90",
+  );
+  expect(facts).toEqual(["El compte quedarà en 9,90\u00a0€ (ara suma 11,00\u00a0€)"]);
 });
 
 describe("Print the bill's refused wording", () => {
@@ -701,6 +733,14 @@ describe("Print the bill's refused wording", () => {
       "es-ES",
       "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
     ],
+    [
+      "ca-ES",
+      "El tiquet d’aquest compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emès cap tiquet ni s’ha imprès res. El servidor tornaria a refusar la mateixa sol·licitud.",
+    ],
+    [
+      "ca-ES-valencia",
+      "El tiquet d’este compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emés cap tiquet ni s’ha imprés res. El servidor tornaria a refusar la mateixa sol·licitud.",
+    ],
   ])("says in %s that a bill's ticket cannot be filed", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.cannot_file"]).toBe(message);
   });
@@ -713,6 +753,14 @@ describe("Print the bill's refused wording", () => {
     [
       "es-ES",
       "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Si devuelves el importe de un plato de una factura completa a nombre de un cliente, se emite una factura por la devolución.",
+    ],
+    [
+      "ca-ES",
+      "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
+    ],
+    [
+      "ca-ES-valencia",
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
     ],
   ])(
     "says in %s that the bill was not printed and that refunding a dish on a full invoice naming a customer issues a corrective invoice",
