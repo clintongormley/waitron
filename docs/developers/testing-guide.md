@@ -2941,7 +2941,7 @@ late report is inferred from these runs; the failing runs logged nothing that sh
 So: when the outcome hangs on an observer's report, poll for the outcome. Two frames guarantee only
 the frames.
 
-For a guarded Back or Forward traversal, poll for the resulting screen state: Your profile’s device-editor retention test reproduced an intermediate address with the modal still open when the guard’s restoring `history.go(1)` was held for 200 ms.
+For a guarded Back or Forward traversal, poll for the resulting screen state: Your profile’s device-editor retention test reproduced an intermediate address with the modal still open when the guard’s restoring `history.go(1)` was held for 200 ms. On the till, a closed window's history step goes only after the window has, so the window closing is not the end: wait for the address the test expects, and for the entry too with `settledAt` (`apps/till/test/window-back.ts`) when the test reads the entry or presses Back next.
 
 **Guards that read the whole tree**
 
