@@ -485,9 +485,11 @@ export class WtTabs extends LitElement {
                 <span class="label"
                   ><span class=${item.help ? "tab-label" : nothing}>${item.label}</span
                   ><span class="bold-copy" aria-hidden="true">${item.label}</span></span
-                >${item.marked
-                  ? html`<span class="mark">${dangerPanelIcon("warning")}</span>`
-                  : nothing}
+                >${
+                  item.marked
+                    ? html`<span class="mark">${dangerPanelIcon("warning")}</span>`
+                    : nothing
+                }
               </button>`,
           )}
         </div>
