@@ -989,6 +989,7 @@ async function bootServer(
   });
   const availableModules = firstSetupHost.modules;
   const cloudOrigin = loadCloudOrigin(env);
+  const publicDemoSignIn = readVariable(env, "WAITRON_DEMO_CLOUD_SIGN_IN") === "enabled";
   const cloudSignInCallback =
     config.environment === "production"
       ? undefined
@@ -1345,11 +1346,12 @@ async function bootServer(
       cloudOrigin && cloudAccountSignIn
         ? {
             origin: config.managementOrigin,
+            demoOnly: publicDemoSignIn,
             connection: createCloudConnection({
               stateDir: config.stateDir,
               origin: cloudOrigin,
               onEmergencyChart: undefined,
-              signIn: { ...cloudAccountSignIn, setup: true },
+              signIn: { ...cloudAccountSignIn, setup: true, publicDemo: publicDemoSignIn },
               ...cloudVenue,
               environment: "test",
             }),
@@ -2389,11 +2391,13 @@ async function bootServer(
   let customerListener: ReturnType<typeof startCustomerMenuListener>;
   const cloudPrimary = () =>
     holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced;
+  const installedCloudSignIn =
+    !publicDemoSignIn || config.onboardingIntent === "demo" ? cloudAccountSignIn : undefined;
   const cloudConnection = createCloudBootConnection(
     config,
     cloudOrigin,
     cloudVenue,
-    cloudAccountSignIn,
+    installedCloudSignIn,
     () => customerListener?.tlsIdentity(),
     { ...peerDeps, log },
     membershipDeps,
@@ -4251,7 +4255,7 @@ async function bootServer(
     {
       db,
       managementOrigin: config.managementOrigin,
-      signInCallback: cloudSignInCallback !== undefined && cloudConnection !== undefined,
+      signInCallback: installedCloudSignIn !== undefined && cloudConnection !== undefined,
       // Roles can change live; fencing takes effect through a server restart.
       isPrimary: cloudPrimary,
       connection: cloudConnection,

@@ -133,6 +133,11 @@ For demo setup, the shared package provides `pairingDemoPayload`, `verifyPairing
 and `PairingDemoClaims`. The signed demo marker is `waitron-cloud-pair-demo-v1`.
 See the [action tuples](../../packages/contract/README.md) for what each message signs.
 
+On a fresh on-prem box, set `WAITRON_CLOUD_ORIGIN` and `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`
+to offer Cloud sign-up in Demo setup. The return goes to the box's existing HTTPS management
+origin. The box creates its key after Setup accepts the administrator details and saves the
+key with the first sign-in attempt. A cancelled attempt leaves the key available for a retry.
+
 ## Run the integration proof
 
 The Cloud repository owns the local runner. Build this checkout's dashboard with

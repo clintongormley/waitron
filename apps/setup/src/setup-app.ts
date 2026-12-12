@@ -892,6 +892,7 @@ export class SetupApp extends LitElement {
   #localeChosen = false;
 
   #cloudSignInAvailable = false;
+  #demoCloudSignInAvailable = false;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   #addressLoad?: Promise<AddressLookupProvider | undefined>;
   @state() private cloudStaffEmailCheck?: CloudStaffEmailCheck;
@@ -951,8 +952,17 @@ export class SetupApp extends LitElement {
     });
   }
 
+  #offersCloudSignIn(mode: ProvisionBody["mode"] | undefined): boolean {
+    if (mode === "demo")
+      return (
+        this.installationOrigin !== "usb" &&
+        (this.#cloudSignInAvailable || this.#demoCloudSignInAvailable)
+      );
+    return this.#cloudSignInAvailable;
+  }
+
   get #cloudSignInTab(): string | undefined {
-    if (this.#cloudSignInAvailable)
+    if (this.#offersCloudSignIn(this.draft.mode))
       return sessionStorage.getItem("waitron-setup-cloud-signed-in") ?? undefined;
   }
   @state() private cloudSignInError = false;
@@ -961,13 +971,13 @@ export class SetupApp extends LitElement {
   #cloudOfferedAfterAdmin = false;
 
   #resumeCloudSignIn(): boolean {
-    if (!this.#cloudSignInAvailable) return false;
+    if (!this.#cloudSignInAvailable && !this.#demoCloudSignInAvailable) return false;
     const saved = readSetupCloudReturn(
       sessionStorage,
       this.installationOrigin !== "usb",
       this.developmentMode,
     );
-    if (!saved) return false;
+    if (!saved || !this.#offersCloudSignIn(saved.mode)) return false;
     const { outcome, mode, locale, tab, heldAdmin } = saved;
     if (typeof locale === "string") {
       this.#localeChosen = true;
@@ -1356,6 +1366,7 @@ export class SetupApp extends LitElement {
       ]);
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
+      this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
@@ -1410,6 +1421,7 @@ export class SetupApp extends LitElement {
       const status = await this.api.getStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
+      this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
@@ -1671,12 +1683,12 @@ export class SetupApp extends LitElement {
     this.resetError = undefined;
     this.adminRefusal = undefined;
     if (
-      this.#cloudSignInAvailable &&
+      this.#offersCloudSignIn(this.draft.mode) &&
       this.screen === "admin" &&
       destination === "venue" &&
       !this.#cloudOfferedAfterAdmin &&
       (this.draft.mode === "prepare" ||
-        (this.draft.mode === "demo" && this.installationOrigin !== "usb") ||
+        this.draft.mode === "demo" ||
         (this.draft.mode === "live" && this.developmentMode && !this.draft.configurationImport))
     ) {
       this.cloudSignInError = false;
@@ -1688,7 +1700,10 @@ export class SetupApp extends LitElement {
       this.#cloudAdminTab = undefined;
       this.#cloudOfferedAfterAdmin = false;
     }
-    if (this.#cloudSignInAvailable && (destination === "mode" || destination === "cloud-sign-in"))
+    if (
+      (this.#cloudSignInAvailable || this.#demoCloudSignInAvailable) &&
+      (destination === "mode" || destination === "cloud-sign-in")
+    )
       sessionStorage.removeItem("waitron-setup-cloud-signed-in");
     if (this.#certificateFirst && this.screen === "admin" && destination === "venue")
       destination = "cert";

@@ -33,7 +33,23 @@ export function loadCloudSignInCallback(
 ): string | undefined {
   const variable = "WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK";
   const value = readVariable(env, variable);
-  if (!value || readVariable(env, "WAITRON_ENV") === "production") return undefined;
+  if (readVariable(env, "WAITRON_ENV") === "production") return undefined;
+  if (readVariable(env, "WAITRON_DEMO_CLOUD_SIGN_IN") === "enabled") {
+    const demoVariable = "WAITRON_DEMO_CLOUD_SIGN_IN";
+    const origin = URL.parse(managementOrigin);
+    if (!origin || origin.protocol !== "https:" || origin.origin !== managementOrigin)
+      throw new AppError("server.config_invalid", {
+        variable: demoVariable,
+        reason: "secure_origin_required",
+      });
+    if (value || !readVariable(env, "WAITRON_CLOUD_ORIGIN"))
+      throw new AppError("server.config_invalid", {
+        variable: demoVariable,
+        reason: "cloud_origin_without_test_callback_required",
+      });
+    return new URL(CLOUD_SIGN_IN_CALLBACK, origin).href;
+  }
+  if (!value) return undefined;
   const expected = `${managementOrigin}${CLOUD_SIGN_IN_CALLBACK}`;
   if (!expected.startsWith("https://") || value !== expected)
     throw new AppError("server.config_invalid", { variable, reason: "secure_origin_required" });

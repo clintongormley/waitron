@@ -18,6 +18,7 @@ import { hasLiveLease, installationClient } from "./cloud-installation.js";
 import {
   cloudSignInChallenge,
   newCloudSignInAttempt,
+  newPublicDemoSignInState,
   readCloudSignInReply,
   type CloudSignInBinding,
   type CloudSignInOperation,
@@ -85,12 +86,21 @@ export function createCloudClientSignIn({
       true,
     );
   }
-  async function signInState() {
+  async function findSignInState() {
     if (!options.signIn || options.environment !== "test")
       throw new AppError("cloud.not_configured", {});
     const state = await readState();
+    if (
+      state &&
+      (state.version !== 4 ||
+        (options.signIn.setup && !!options.signIn.publicDemo !== !!state.publicDemo))
+    )
+      throw new AppError("cloud.binding_conflict", {});
+    return state;
+  }
+  async function signInState() {
+    const state = await findSignInState();
     if (!state) throw new AppError("cloud.not_configured", {});
-    if (state.version !== 4) throw new AppError("cloud.binding_conflict", {});
     return state;
   }
   function sameBinding(attempt: CloudSignInBinding, binding: CloudSignInBinding) {
@@ -244,7 +254,11 @@ export function createCloudClientSignIn({
   return {
     recoverSignIn,
     async setupSignInAvailable() {
-      return options.signIn?.setup === true && (await readState())?.version === 4;
+      if (options.signIn?.setup !== true || options.environment !== "test") return false;
+      const state = await readState();
+      if (options.signIn.publicDemo)
+        return !state || (state.version === 4 && state.publicDemo === true);
+      return state?.version === 4 && state.publicDemo !== true;
     },
     async setupStaffEmailStatus(
       binding: CloudSignInBinding,
@@ -347,12 +361,17 @@ export function createCloudClientSignIn({
       prepareAdmin?: (saved: PreparedSetupAdmin | undefined) => PreparedSetupAdmin,
     ) {
       return run(async () => {
-        const state = await signInState();
-        let attempt = state.attempt;
-        await authorize();
+        let state = await findSignInState();
         const setup = binding.kind === "setup";
         if (setup !== (options.signIn!.setup === true))
           throw new AppError("cloud.binding_conflict", {});
+        const publicDemo = setup && options.signIn!.publicDemo === true;
+        if (publicDemo && binding.setupIntent !== "demo")
+          throw new AppError("cloud.not_configured", {});
+        if (!state && (!publicDemo || !prepareAdmin))
+          throw new AppError("cloud.not_configured", {});
+        let attempt = state?.attempt;
+        await authorize();
         if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
           throw new AppError("cloud.request_unavailable", {});
         if (setup && attempt && attempt.setupIntent !== binding.setupIntent) {
@@ -361,11 +380,11 @@ export function createCloudClientSignIn({
             (!sameBinding(attempt, binding) && Date.parse(attempt.expiresAt) > Date.now())
           )
             throw new AppError("cloud.binding_conflict", {});
-          delete state.attempt;
+          delete state!.attempt;
           attempt = undefined;
         }
         if (setup && prepareAdmin) {
-          const held = await liveSetupAdmin(state);
+          const held = state && (await liveSetupAdmin(state));
           if (
             attempt &&
             Date.parse(attempt.expiresAt) > Date.now() &&
@@ -376,17 +395,21 @@ export function createCloudClientSignIn({
             held && sameBinding(held, binding) && held.setupIntent === binding.setupIntent
               ? held.admin
               : undefined;
+          const admin = prepareAdmin(previous);
+          const fresh = state === undefined;
+          state ??= newPublicDemoSignInState(options.origin);
           state.setupAdmin = {
             kind: "setup",
             tab: binding.tab,
             session: hashSessionToken(binding.session),
             ...(binding.setupIntent && { setupIntent: binding.setupIntent }),
             expiresAt: Date.now() + 43_800_000,
-            admin: prepareAdmin(previous),
+            admin,
           };
           await authorize();
-          await writeState(state);
+          if (!fresh) await writeState(state);
         }
+        if (!state) throw new AppError("cloud.not_configured", {});
         const resumeSetup =
           !setup &&
           (attempt?.resumeSetup ||

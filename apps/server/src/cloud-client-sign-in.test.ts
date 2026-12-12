@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
 
-async function installedSignInFixture(setup = false, provisional = false) {
+async function installedSignInFixture(setup = false, provisional = false, publicDemo = false) {
   const callback = "https://box.waitron.test/cloud/pairing/callback";
   const code = randomBytes(32).toString("base64url");
   const key = generateKeyPairSync("ed25519");
@@ -92,13 +92,17 @@ async function installedSignInFixture(setup = false, provisional = false) {
     res.end(JSON.stringify(answer));
   });
   await f.options.forgetVenueId();
-  await mkdir(join(f.stateDir, "cloud"), { mode: 0o700 });
-  const privateKey = key.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url");
-  await writeFile(
-    join(f.stateDir, "cloud/connection.json"),
-    JSON.stringify({ version: 4, origin: f.options.origin, publicKey, privateKey }),
-    { mode: 0o600 },
-  );
+  if (!publicDemo) {
+    await mkdir(join(f.stateDir, "cloud"), { mode: 0o700 });
+    const privateKey = key.privateKey
+      .export({ format: "der", type: "pkcs8" })
+      .toString("base64url");
+    await writeFile(
+      join(f.stateDir, "cloud/connection.json"),
+      JSON.stringify({ version: 4, origin: f.options.origin, publicKey, privateKey }),
+      { mode: 0o600 },
+    );
+  }
   const options = {
     ...f.options,
     readVenueId: async () => {
@@ -108,6 +112,7 @@ async function installedSignInFixture(setup = false, provisional = false) {
     signIn: {
       callback,
       setup,
+      publicDemo,
       readProfile: async () => profile,
       currentNodeId: () => (published ? nodeId : undefined),
     },
@@ -149,6 +154,96 @@ async function installedSignInFixture(setup = false, provisional = false) {
     },
   };
 }
+
+const publicDemoAdmin = {
+  displayName: "Sam",
+  firstNames: null,
+  lastNames: null,
+  email: "admin@example.test",
+  passwordHash: "scrypt$" + "0".repeat(32) + "$" + "0".repeat(64),
+  pinHash: "scrypt$" + "0".repeat(32) + "$" + "0".repeat(64),
+};
+
+it("persists the fresh Demo signing key before Start and reuses it after cancellation and restart", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
+    const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+    const client = f.client();
+    const started = await client.startSignIn(binding, f.authorize, () => publicDemoAdmin);
+    const query = new URL(started.authorizationUrl!).searchParams;
+    const key = f.requests[0]?.[4];
+    expect(f.requests[0]?.slice(0, 3)).toEqual([
+      "waitron-cloud-pair-demo-v1",
+      f.options.origin,
+      "start",
+    ]);
+    await expect(
+      client.returnSignIn(
+        binding,
+        {
+          requestId: query.get("request_id")!,
+          state: query.get("state")!,
+          error: "access_denied",
+        },
+        f.authorize,
+      ),
+    ).rejects.toMatchObject({ code: "cloud.request_unavailable" });
+    expect(JSON.parse(await readFile(path, "utf8"))).not.toHaveProperty("attempt");
+    await f.client().startSignIn(binding, f.authorize, () => publicDemoAdmin);
+    expect(f.requests[1]?.[4]).toBe(key);
+  } finally {
+    await f.close();
+  }
+});
+
+it("leaves a fresh Demo key absent until setup admission and administrator validation succeed", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    const client = f.client();
+    const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+    await expect(
+      client.startSignIn(
+        binding,
+        async () => {
+          throw new AppError("setup.owner_required", {});
+        },
+        () => publicDemoAdmin,
+      ),
+    ).rejects.toMatchObject({ code: "setup.owner_required" });
+    await expect(
+      client.startSignIn(binding, f.authorize, () => {
+        throw new AppError("setup.request_invalid", { field: "admin.email" });
+      }),
+    ).rejects.toMatchObject({ code: "setup.request_invalid" });
+    await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(f.requests).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+it.each(['{"version":1}', "invalid"])(
+  "keeps a legacy or invalid connection file intact (%s)",
+  async (saved) => {
+    const f = await installedSignInFixture(true, false, true);
+    try {
+      const path = join(f.stateDir, "cloud/connection.json");
+      await mkdir(join(f.stateDir, "cloud"), { mode: 0o700 });
+      await writeFile(path, saved, { mode: 0o600 });
+      const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+      await expect(
+        f.client().startSignIn(binding, f.authorize, () => publicDemoAdmin),
+      ).rejects.toMatchObject({ code: "cloud.state_invalid" });
+      expect(await readFile(path, "utf8")).toBe(saved);
+      expect(f.requests).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 async function rememberSetupStaffEmail(stateDir: string) {
   const path = join(stateDir, "cloud/connection.json");

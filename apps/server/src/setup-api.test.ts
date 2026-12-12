@@ -233,6 +233,37 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       const refused = await post("start", { tab, setupIntent: "demo" }, origin, usb);
       expect(await refused.json()).toMatchObject({ error: { code: "setup.mode_not_allowed" } });
       expect(startSignIn).toHaveBeenCalledTimes(2);
+      const demoOnly = new Hono();
+      mountSetup(
+        demoOnly,
+        { ...deps, cloudSignIn: { ...deps.cloudSignIn!, demoOnly: true } },
+        noopLog,
+      );
+      const demoStatus = await demoOnly.request(
+        "https://box.test/setup-api/status",
+        {},
+        { incoming: { socket } },
+      );
+      const offer = await demoStatus.json();
+      expect(offer).toHaveProperty("demoCloudSignInAvailable", true);
+      expect(offer).not.toHaveProperty("cloudSignInAvailable");
+      const prepare = { tab, prepare: true, admin: asRec(prepareBody().venue).admin };
+      expect((await post("start", prepare, origin, demoOnly)).status).toBe(409);
+      expect(startSignIn).toHaveBeenCalledTimes(2);
+      expect(
+        (
+          await post(
+            "start",
+            {
+              tab,
+              setupIntent: "demo",
+              admin: asRec(demoBody().venue).admin,
+            },
+            origin,
+            demoOnly,
+          )
+        ).status,
+      ).toBe(200);
     } finally {
       socket.destroy();
     }

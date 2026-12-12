@@ -206,10 +206,13 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     else delete state.emergencyHints;
     return hints;
   }
+  const publicDemoSetup = options.signIn?.setup && options.signIn.publicDemo;
+
   async function readState(): Promise<SavedCloudState | CloudSignInState | undefined> {
     try {
       const value = await readPrivateCloudState(path);
       if (record(value) && value.version === 1) {
+        if (publicDemoSetup) throw new Error();
         heldEmergencyHints = undefined;
         return undefined;
       }
@@ -232,15 +235,26 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       )
         throw new Error();
       if (value.version === 4) {
-        if (options.environment !== "test") throw new Error();
+        if (
+          options.environment !== "test" ||
+          (value.publicDemo !== undefined && value.publicDemo !== true)
+        )
+          throw new Error();
         heldEmergencyHints = undefined;
         const attempt = readCloudSignInAttempt(value.attempt);
         const setupAdmin = readHeldSetupAdmin(value.setupAdmin);
+        if (
+          value.publicDemo &&
+          ((attempt && attempt.setupIntent !== "demo") ||
+            (setupAdmin && setupAdmin.setupIntent !== "demo"))
+        )
+          throw new Error();
         return {
           version: 4,
           origin: options.origin,
           privateKey: value.privateKey,
           publicKey: value.publicKey,
+          ...(value.publicDemo === true && { publicDemo: true }),
           ...(attempt ? { attempt } : {}),
           ...(setupAdmin ? { setupAdmin } : {}),
         };
@@ -270,7 +284,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       if (state.venueId === "" && venueId !== null) state.venueId = venueId;
       if (state.lifecycle !== undefined)
         state.lifecycle = readCloudInstallation(state.lifecycle, state);
-      if (venueId === null && state.venueId !== "") {
+      if (!publicDemoSetup && venueId === null && state.venueId !== "") {
         heldEmergencyHints = undefined;
         return undefined;
       }

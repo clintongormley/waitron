@@ -191,6 +191,31 @@ it("accepts only the exact HTTPS callback on a test box", () => {
   ).toThrow("server.config_invalid");
 });
 
+it("derives the opted-in Demo callback from the ordinary on-prem HTTPS origin", () => {
+  const box = "https://waitron.local";
+  const env = {
+    WAITRON_DEMO_CLOUD_SIGN_IN: "enabled",
+    WAITRON_CLOUD_ORIGIN: "https://cloud.example",
+  };
+  expect(loadCloudSignInCallback(env, box)).toBe("https://waitron.local/cloud/pairing/callback");
+  expect(loadCloudSignInCallback({ ...env, WAITRON_ENV: "production" }, box)).toBeUndefined();
+  expect(() => loadCloudSignInCallback(env, "http://waitron.local")).toThrow(
+    "server.config_invalid",
+  );
+  expect(() => loadCloudSignInCallback(env, "https://waitron.local/path")).toThrow(
+    "server.config_invalid",
+  );
+  expect(() => loadCloudSignInCallback({ WAITRON_DEMO_CLOUD_SIGN_IN: "enabled" }, box)).toThrow(
+    "server.config_invalid",
+  );
+  expect(() =>
+    loadCloudSignInCallback(
+      { ...env, WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: box + "/cloud/pairing/callback" },
+      box,
+    ),
+  ).toThrow("server.config_invalid");
+});
+
 it("persists before sending, resumes a failed start after restart and never exposes the private key", async () => {
   const f = await fixture();
   try {

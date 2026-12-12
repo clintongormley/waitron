@@ -108,6 +108,9 @@ export const ENVIRONMENT_VARIABLES = {
   WAITRON_TUNNEL_IMAGE: variable("compose", "text", ["compose", "waitron.sh"]),
   WAITRON_CUSTOMER_MENU_SOCKET: variable("compose", "path", server, unset),
   WAITRON_STAFF_SOCKET: variable("compose", "path", server, unset),
+  WAITRON_DEMO_CLOUD_SIGN_IN: variable("compose", "choice", server, {
+    rule: "enabled, outside production only",
+  }),
   WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: variable("compose", "url", server, {
     rule: "HTTPS, outside production only",
   }),
