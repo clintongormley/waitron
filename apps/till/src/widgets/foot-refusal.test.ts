@@ -876,17 +876,33 @@ describe("a next step drawn while the box already shows", () => {
   });
 
   /** `between` px apart, two steps under 2,000 px of the window's content, the first pressed, and
-   * the box then given new words. */
-  const pressFirstOf = async (between: number, last: "primary" | "secondary", goes = false) => {
+   * the box then given new words. `help` is the height of the last step's help line, and `then`
+   * runs between the press and the new words. */
+  const pressFirstOf = async (
+    between: number,
+    last: "primary" | "secondary",
+    {
+      tile = false,
+      help = 0,
+      then,
+    }: { tile?: boolean; help?: number; then?: (first: HTMLElement) => void | Promise<void> } = {},
+  ) => {
     await viewport(390, 844);
     const { host, dialog } = await mountWindow(true, "Refused.", true);
     const steps = document.createElement("div");
     steps.toggleAttribute("data-refusal-steps", true);
     render(
-      html`<wt-button variant="secondary">Cash</wt-button>
+      html`${
+          tile
+            ? html`<wt-choice-tile data-first label="Cash"></wt-choice-tile>`
+            : html`<wt-button data-first variant="secondary">Cash</wt-button>`
+        }
         <div style="height: ${between}px"></div>
         <wt-button variant="secondary">Voucher</wt-button>
-        <wt-button variant=${last}>Card</wt-button>`,
+        <div data-refusal-step style="display: grid">
+          <wt-button data-last variant=${last}>Card</wt-button>
+          <div style="height: ${help}px"></div>
+        </div>`,
       steps,
     );
     const tall = document.createElement("div");
@@ -895,15 +911,15 @@ describe("a next step drawn while the box already shows", () => {
     const box = await shownBox(host);
     await frames(20);
     const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
-    const buttons = [...steps.querySelectorAll<HTMLElement>("wt-button")];
+    const first = steps.querySelector<HTMLElement>("[data-first]")!;
+    const lowest = steps.querySelector<HTMLElement>("[data-last]")!;
     body.scrollTop = 0;
-    body.scrollTop = buttons[0]!.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
-    buttons[0]!.click();
-    if (goes) buttons[0]!.style.display = "none";
+    body.scrollTop = first.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+    first.click();
+    await then?.(first);
     dialog.querySelector<WtFormActions>("wt-form-actions")!.error = "Refused again.";
     await frames(20);
-    const lowest = buttons.sort((a, b) => rect(b).top - rect(a).top)[0]!;
-    return { box, body, first: buttons.find((each) => each.textContent === "Cash")!, lowest };
+    return { box, body, first, lowest };
   };
 
   it("keeps the lowest step clear too where the one pressed stays in view", async () => {
@@ -918,8 +934,61 @@ describe("a next step drawn while the box already shows", () => {
   });
 
   it("keeps the lowest step clear once the one pressed is gone", async () => {
-    const { box, lowest } = await pressFirstOf(1000, "secondary", true);
+    const { box, lowest } = await pressFirstOf(1000, "secondary", {
+      then: (first) => {
+        first.style.display = "none";
+      },
+    });
     expect(clearOfBox(box, lowest)).toBeCloseTo(16, 0);
+  });
+
+  it("keeps the one pressed in view after presses in a window over this one", async () => {
+    const { box, body, first } = await pressFirstOf(1000, "secondary", {
+      then: async () => {
+        const over = await mountWindow(true);
+        over.host.querySelector<HTMLElement>("[data-main]")!.click();
+        over.host.remove();
+      },
+    });
+    expect(rect(first).top).toBeGreaterThanOrEqual(rect(body).top);
+    expect(clearOfBox(box, first)).toBeCloseTo(16, 0);
+  });
+
+  it("keeps a pressed tile in view", async () => {
+    const { box, body, first } = await pressFirstOf(1000, "secondary", { tile: true });
+    expect(rect(first).top).toBeGreaterThanOrEqual(rect(body).top);
+    expect(clearOfBox(box, first)).toBeCloseTo(16, 0);
+  });
+
+  it("keeps the one pressed in view where the lowest step fits but its help line does not", async () => {
+    const { box, body, first } = await pressFirstOf(100, "secondary", { help: 1000 });
+    expect(rect(first).top).toBeGreaterThanOrEqual(rect(body).top);
+    expect(clearOfBox(box, first)).toBeCloseTo(16, 0);
+  });
+
+  it("scrolls nothing for a list that fits above the box only until its words are in", async () => {
+    await viewport(390, 844);
+    const { host, dialog } = await mountWindow(true, "", true);
+    const before = document.createElement("div");
+    before.style.height = "200px";
+    before.style.width = "300px";
+    const steps = document.createElement("div");
+    steps.toggleAttribute("data-refusal-steps", true);
+    render(
+      html`<wt-button variant="secondary">Cash</wt-button>
+        <div style="height: 410px"></div>
+        <wt-button variant="secondary">Card</wt-button>`,
+      steps,
+    );
+    dialog.append(before, steps);
+    await frames(6);
+    const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    dialog.querySelector<WtFormActions>("wt-form-actions")!.error =
+      "The card machine did not answer in time. ".repeat(10);
+    const box = await shownBox(host);
+    await frames(20);
+    expect(rect(steps).height).toBeGreaterThan(rect(box).top - rect(body).top);
+    expect(body.scrollTop).toBe(0);
   });
 
   it("brings a closed box back when it is pressed", async () => {

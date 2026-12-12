@@ -25,19 +25,22 @@ const windows = new WeakMap<Element, Shown>();
 
 const STEPS = "wt-button, wt-choice-tile";
 
-/** The step last pressed in any window: a window's box is first drawn after the press it refuses. */
-let pressed: HTMLElement | undefined;
+/** The step last pressed in each `data-refusal-steps`. Kept apart, so an approver's PIN, typed in
+ * a window over it, does not replace it. */
+const pressedIn = new WeakMap<Element, HTMLElement>();
 globalThis.addEventListener(
   "click",
   (event) => {
-    pressed =
-      event
-        .composedPath()
-        .find((node): node is HTMLElement => node instanceof HTMLElement && node.matches(STEPS)) ??
-      pressed;
+    const path = event.composedPath().filter((node) => node instanceof HTMLElement);
+    const steps = path.find((node) => node.hasAttribute("data-refusal-steps"));
+    const step = path.find((node) => node.matches(STEPS));
+    if (steps && step) pressedIn.set(steps, step);
   },
   { capture: true },
 );
+
+/** The step with its help line, where they share a `data-refusal-step`. */
+const rowOf = (step: HTMLElement) => step.closest<HTMLElement>("[data-refusal-step]") ?? step;
 
 /** The step in `steps` to scroll above `limit`: the lowest main button, else the lowest step. Where
  * that would scroll the step pressed out of view, the one pressed; where none was and it would
@@ -47,6 +50,7 @@ function stepToClear(steps: HTMLElement, limit: number): HTMLElement | undefined
   if (main !== undefined) return main;
   const lowest = nextStepIn(steps, STEPS);
   if (lowest === undefined) return steps;
+  const pressed = pressedIn.get(steps);
   const own =
     pressed !== undefined && composedContains(steps, pressed) && pressed.checkVisibility()
       ? pressed
@@ -58,7 +62,7 @@ function stepToClear(steps: HTMLElement, limit: number): HTMLElement | undefined
     );
   const top = kept?.getBoundingClientRect().top ?? Infinity;
   const room = limit - areaTop(scrollAreaOf(steps));
-  return lowest.getBoundingClientRect().bottom - top > room ? own : lowest;
+  return rowOf(lowest).getBoundingClientRect().bottom - top > room ? own : lowest;
 }
 
 const parentOf = (node: Node): Node | null =>
@@ -288,8 +292,7 @@ export class TillFootRefusal extends LitElement {
     this.#revealed = shown;
     const limit = this.getBoundingClientRect().top - clear;
     const step = stepToClear(steps, limit);
-    // The step with its help line, where they share a `data-refusal-step`.
-    scrollClear(step?.closest<HTMLElement>("[data-refusal-step]") ?? step, limit);
+    scrollClear(step && rowOf(step), limit);
   }
 
   /** Takes away the room but for the part scrolled into, so the box going moves nothing above it. */
