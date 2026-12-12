@@ -2608,7 +2608,8 @@ Pass the same summaries to `floorJobs` in **All zones** to include late Preparin
 counter name below. A Counter's Chase title names the station that reached its forgotten threshold
 first. Chase jobs come before Running late jobs, oldest first within each.
 The cards keep each ready order number together and share row heights with neighbouring counter
-cards. On a phone they use the floor's side inset. Pass the most urgent preparation alert to
+cards. A card's name and count labels start at the same inset. On a phone the cards use the floor's
+side inset. Pass the most urgent preparation alert to
 `counterZoneAlertDot` for the same dot as the zone chooser.
 
 Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room- or counter-card

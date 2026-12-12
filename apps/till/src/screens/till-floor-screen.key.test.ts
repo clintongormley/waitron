@@ -425,6 +425,11 @@ describe("till-floor-screen: the map's Key", () => {
           .soft(card.getBoundingClientRect().bottom)
           .toBeCloseTo(room.getBoundingClientRect().bottom);
         expect.soft(title.scrollWidth).toBe(title.clientWidth);
+        for (const label of card.querySelectorAll("dt")) {
+          expect
+            .soft(title.getBoundingClientRect().left)
+            .toBeCloseTo(label.getBoundingClientRect().left);
+        }
         for (const text of [title, ...card.querySelectorAll("dt")]) {
           const range = document.createRange();
           range.selectNodeContents(text);

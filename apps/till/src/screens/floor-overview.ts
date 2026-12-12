@@ -120,7 +120,7 @@ export const floorOverviewStyles = css`
     }
     .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) {
       column-gap: var(--wt-space-3);
-      --counter-card-heading-inset: var(--wt-space-1);
+      --counter-card-compact-inset: var(--wt-space-1);
       --counter-card-heading-gap: calc(var(--wt-space-1) / 2);
     }
   }
