@@ -120,6 +120,9 @@ export const floorOverviewStyles = css`
       --counter-card-compact-inset: var(--wt-space-1);
       --counter-card-heading-gap: calc(var(--wt-space-1) / 2);
     }
+    .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) button {
+      padding-inline-end: 0;
+    }
   }
   .overview-maps-area {
     display: grid;
