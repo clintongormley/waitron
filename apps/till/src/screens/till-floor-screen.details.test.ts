@@ -4,12 +4,14 @@ import { clockTime, setLocale } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  expectSlidesAway,
   loadPhoneFont,
   mountWidget,
   pageAt,
   PHONE_FONT,
   resetPage,
 } from "../widgets/test-helpers.js";
+import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillTableDetailsSheet } from "../widgets/table-details-sheet.js";
@@ -96,7 +98,7 @@ const mount = (tables: TableState[]) =>
   );
 
 const sheetOf = (el: TillFloorScreen) =>
-  el.shadowRoot!.querySelector<TillTableDetailsSheet>("till-table-details-sheet");
+  el.shadowRoot!.querySelector<TillTableDetailsSheet>("till-table-details-sheet:not([inert])");
 
 async function askDetails(el: TillFloorScreen, tableId: string): Promise<TillTableDetailsSheet> {
   el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
@@ -583,6 +585,23 @@ describe("till-floor-screen's details sheet", () => {
     await el.updateComplete;
     await sheet.updateComplete;
     expect(sheetText(sheet, "[data-kitchen]")).toBe("2 ready");
+  });
+
+  it("opens the order at once from the sheet, which then slides away", async () => {
+    const el = await mount([table("t4", { ...seated, party: party() })]);
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const sheet = await askDetails(el, "t4");
+    const open = page.getByRole("button", { name: "Open the order" });
+    await expect.element(open).toBeVisible();
+    expect(dialogOpenUnder(el)).toBe(true);
+    await slidIn(actionSheetPart(sheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
+    el.style.setProperty("--wt-duration-move", "9s");
+    await userEvent.click(open);
+    await el.updateComplete;
+    expect(opened).toHaveBeenCalledOnce();
+    expect(dialogOpenUnder(el)).toBe(false);
+    await expectSlidesAway(sheet);
   });
 
   it("a re-read without the table closes the sheet", async () => {

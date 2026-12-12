@@ -19,6 +19,7 @@ import {
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import type { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
+import { leavingSheet } from "../widgets/leaving-sheet.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
 import "../widgets/today-name-dialog.js";
 import type {
@@ -431,8 +432,9 @@ export class FloorTableDialogs {
         this.options.setSeating(null);
       },
     )}
-    ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
-    ${layoutEdits.seatsPrompt()} ${layoutEdits.splitJoined()} ${this.#renameWindow()}
-    ${layoutEdits.joinWith()} ${deliveryMove.render()} ${bookingMove.render()}`;
+    ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")}
+    ${leavingSheet(this.#detailsSheet())} ${layoutEdits.seatsPrompt()} ${layoutEdits.splitJoined()}
+    ${this.#renameWindow()} ${layoutEdits.joinWith()} ${deliveryMove.render()}
+    ${bookingMove.render()}`;
   }
 }

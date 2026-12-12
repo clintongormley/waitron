@@ -162,6 +162,7 @@ import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-di
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
+import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
@@ -11995,18 +11996,19 @@ export class TillApp extends LitElement {
               ></till-cloud-emergency-dialog>`
             : nothing
         }
-        ${this.#manualDrawer.renderOverride()} ${this.#renderCancelItem()}
-        ${this.#finishTable.render()} ${this.#tillAdjustments.render()}
+        ${this.#manualDrawer.renderOverride()} ${leavingSheet(this.#renderCancelItem())}
+        ${this.#finishTable.render()} ${leavingSheet(this.#tillAdjustments.render())}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#deferredClose.render()} ${this.#renderPresentedPaying()}
         ${this.#unpaidDeparture.render()} ${this.#renderGiveBack()} ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
-        ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
-        ${this.#renderEditDeadEnds()} ${this.#differentPeople.render(this.#phone.matches)}
-        ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#invoiceRecipient.render()} ${this.#fullInvoice.render()}
-        ${this.#customerChange.render()} ${this.#payItems.render()} ${this.#payOwn.render()}
+        ${leavingSheet(this.#stationChoices.renderMoveStation())}
+        ${this.#stationChoices.renderMakeAt()} ${this.#renderEditDeadEnds()}
+        ${this.#differentPeople.render(this.#phone.matches)} ${this.#rates.render()}
+        ${this.#renderMergeInvoiceQuestion()} ${this.#invoiceRecipient.render()}
+        ${this.#fullInvoice.render()} ${this.#customerChange.render()} ${this.#payItems.render()}
+        ${this.#payOwn.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

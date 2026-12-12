@@ -10,7 +10,7 @@ import {
   type WtRowActions,
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
-import { heldAsItLeaves } from "./held-as-it-leaves.js";
+import { heldAsItLeaves } from "./leaving-sheet.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
 
 export interface ServeItem {

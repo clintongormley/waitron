@@ -4,7 +4,7 @@ import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.j
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
-import { endLeaving, layerGone, layerLeaving } from "../leaving-layer.js";
+import { endLeaving, layerLeaving } from "../leaving-layer.js";
 import { windowToggled } from "../modal-layer.js";
 import { tabbables } from "../tabbable.js";
 import {
@@ -273,12 +273,6 @@ export class WtRowActions extends LitElement {
 
   private get trigger(): HTMLElement {
     return this.openers[0] ?? this.nativeTrigger;
-  }
-
-  /** While the menu's closed sheet slides away, what settles once it has gone. */
-  get sheetGone(): Promise<void> | undefined {
-    const popup = this.popup as HTMLElement | null;
-    return popup === null ? undefined : layerGone(popup);
   }
 
   /** A sheet sliding away has closed, though its layer is still an open popover. */

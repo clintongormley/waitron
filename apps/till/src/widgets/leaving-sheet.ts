@@ -1,0 +1,77 @@
+import { noChange, nothing } from "lit";
+import { AsyncDirective, type ChildPart, directive } from "lit/async-directive.js";
+import { setCommittedValue } from "lit/directive-helpers.js";
+import type { WtRowActions, WtStepSheet } from "@waitron/ui";
+import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
+import { layerGone } from "@waitron/ui/src/leaving-layer.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+
+abstract class HeldAsItGoes extends AsyncDirective {
+  /** What settles once the sheet `part` concerns has slid away; nothing if it has gone. */
+  protected abstract leave(part: ChildPart): Promise<void> | undefined;
+  #gone: Promise<void> | undefined;
+
+  render(content: unknown): unknown {
+    return content;
+  }
+
+  override update(part: ChildPart, [content]: [unknown]): unknown {
+    if (content !== nothing) {
+      // Shown again before the last one had gone: drawn afresh, as it is once that has.
+      if (this.#gone) setCommittedValue(part);
+      this.#gone = undefined;
+      return content;
+    }
+    if (this.#gone) return noChange;
+    const gone = (this.#gone = this.leave(part));
+    if (gone === undefined) return nothing;
+    void gone.then(() => {
+      if (this.#gone !== gone) return;
+      this.#gone = undefined;
+      this.setValue(nothing);
+    });
+    return noChange;
+  }
+}
+
+function goneFrom(sheet: Element | null): Promise<void> | undefined {
+  const layer = menuLayerOf(sheet);
+  return layer === null ? undefined : layerGone(layer);
+}
+
+class HeldAsItLeaves extends HeldAsItGoes {
+  protected override leave(part: ChildPart) {
+    return goneFrom((part.parentNode as Element).closest("wt-row-actions"));
+  }
+}
+
+/** What a `wt-row-actions` sheet holds, for an owner that gives it `nothing` as soon as it closes:
+ * the last content stays until the sheet has slid away. */
+export const heldAsItLeaves = directive(HeldAsItLeaves);
+
+class LeavingSheet extends HeldAsItGoes {
+  protected override leave(part: ChildPart) {
+    const drawn: Element[] = [];
+    for (let at = part.startNode!.nextSibling; at !== part.endNode; at = at!.nextSibling)
+      if (at instanceof Element) drawn.push(at);
+    const [host, ...beside] = drawn;
+    const own = "wt-step-sheet, wt-row-actions";
+    const sheet = (host?.matches(own) ? host : host?.shadowRoot?.querySelector(own)) as
+      WtStepSheet | WtRowActions | null | undefined;
+    if (!host || !sheet || menuLayerOf(sheet) === null) return undefined;
+    // Closing would hand focus back, which is the owner's to place, as for a sheet taken out.
+    const focused = deepActiveElement();
+    if (composedContains(host, focused)) (focused as HTMLElement).blur();
+    sheet.hide();
+    const gone = goneFrom(sheet);
+    if (gone === undefined) return undefined;
+    host.toggleAttribute("inert", true);
+    for (const each of beside) each.remove();
+    return gone;
+  }
+}
+
+/** A step sheet or menu sheet, or the element drawing one, whose owner takes it out by drawing
+ * `nothing`: the sheet closes at once, and stays in the page, inert, until it has slid away.
+ * Anything the owner draws after it, a manager's PIN window, goes at once. */
+export const leavingSheet = directive(LeavingSheet);

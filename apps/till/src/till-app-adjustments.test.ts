@@ -1,5 +1,5 @@
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
-import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
+import { accessibleDialogs, actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -11,6 +11,7 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   cleanupWidgets,
   draftServer,
+  expectSlidesAway,
   mountWidget,
   expectNoA11yViolations,
   type DraftServer,
@@ -351,7 +352,7 @@ const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 const adjustmentSheet = (el: TillApp) =>
-  el.shadowRoot!.querySelector("till-discount-sheet, till-extra-cancel-sheet");
+  el.shadowRoot!.querySelector(":is(till-discount-sheet, till-extra-cancel-sheet):not([inert])");
 const approval = (el: TillApp) => approvalIn(el);
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
@@ -525,6 +526,24 @@ describe("till-app: giving away a dish", () => {
     );
     expect(banner(el)).toBeNull();
   });
+
+  it.each(["confirmed", "dismissed"])(
+    "a discount %s closes its sheet at once, and the sheet then slides away",
+    async (how) => {
+      const { el } = await mountApp();
+      const order = await openTable4(el);
+      await previewComp(el, order);
+      const closing = sheet(el)!;
+      await slidIn(actionSheetPart(closing.shadowRoot!));
+      el.style.setProperty("--wt-duration-move", "9s");
+      if (how === "confirmed") await press(el, confirmSheet(el));
+      else await userEvent.keyboard("{Escape}");
+      await flush(el);
+      expect(closing.shadowRoot!.querySelector("wt-step-sheet")!.open).toBe(false);
+      expect(api.applyAdjustment).toHaveBeenCalledTimes(how === "confirmed" ? 1 : 0);
+      await expectSlidesAway(closing);
+    },
+  );
 
   it("sends nothing when closed", async () => {
     const { el } = await mountApp();
@@ -1679,7 +1698,7 @@ describe("till-app: service cancellation consent", () => {
     },
   });
   const cancelDialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+    el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
   async function openCancel(el: TillApp) {
     emit(tableOrder(el), "cancel-item", { lineId: "line-1" });
     await flush(el);

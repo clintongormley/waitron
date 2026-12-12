@@ -27,6 +27,7 @@ import {
   adjustmentStubs,
   cancellationStubs,
   cancelReason,
+  expectSlidesAway,
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
@@ -83,7 +84,7 @@ const panelOf = (el: TillApp) =>
     .shadowRoot!.querySelector("till-table-order-screen")!
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
 const cancelSheet = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
 const stepSheet = (el: TillApp) =>
   cancelSheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
 const orderColumn = (el: TillApp) =>
@@ -538,6 +539,18 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await flush(el);
     expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+  });
+
+  it("closes on the box's answer, then slides away", async () => {
+    const el = await tableWithSentWine();
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    const sheet = cancelSheet(el)!;
+    const step = stepSheet(el);
+    el.style.setProperty("--wt-duration-move", "9s");
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => step.open).toBe(false);
+    await expectSlidesAway(sheet);
   });
 
   it("closes on Escape, cancelling nothing", async () => {

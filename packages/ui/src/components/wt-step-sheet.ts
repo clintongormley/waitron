@@ -34,6 +34,7 @@ import {
   sheetSurfaceStyles,
   stepSheetRules,
 } from "./menu-sheet-styles.js";
+import { contentEnd, measuredWith, scrollersOf } from "./scroll-measures.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
 import { carryVeilOn, openSheetAround } from "./menu-sheet-veil.js";
 
@@ -452,9 +453,14 @@ export class WtStepSheet extends LitElement {
 
   hideInMenu(): void {
     if (!this.#actionMenu) return;
-    this.open = false;
-    this.#hide();
+    this.hide();
     this.#actionMenu = undefined;
+  }
+
+  /** Closes the sheet now, rather than when it next draws. */
+  hide(): void {
+    this.open = false;
+    if (this.hasUpdated) this.#hide();
   }
 
   reposition(): void {

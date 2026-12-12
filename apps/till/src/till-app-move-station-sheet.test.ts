@@ -3,12 +3,13 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
-import { expectNoA11yViolations } from "./widgets/test-helpers.js";
+import { expectNoA11yViolations, expectSlidesAway } from "./widgets/test-helpers.js";
 import {
   actionSheetPart,
   expectShownOnlyAt,
   frames,
   recordFrames,
+  slidIn,
 } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
@@ -77,7 +78,7 @@ const panelOf = (el: TillApp) =>
     .shadowRoot!.querySelector("till-table-order-screen")!
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
 const stationSheet = (el: TillApp) =>
-  el.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet[data-move-station-sheet]");
+  el.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet[data-move-station-sheet]:not([inert])");
 const stationRow = (el: TillApp, id: string) =>
   stationSheet(el)!.querySelector<WtAnswerRow>(`wt-answer-row[data-station="${id}"]`)!;
 const dishSheetOpen = (el: TillApp) =>
@@ -142,6 +143,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
       await expect
         .poll(() => more.shadowRoot!.querySelector("wt-step-sheet")!.hasAttribute("data-placing"))
         .toBe(false);
+      await slidIn(actionSheetPart(more.shadowRoot!, "sheet"));
       const dish = box(actionSheetPart(more.shadowRoot!, "sheet"));
       await userEvent.click(
         panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
@@ -440,6 +442,17 @@ describe("a table's sent dish moves station in a step sheet", () => {
       expect.any(Object),
     );
     expect(stationSheet(el)).toBeNull();
+  });
+
+  it("closes on the box's answer, then slides away", async () => {
+    const { el, moveDishStation } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    el.style.setProperty("--wt-duration-move", "9s");
+    await userEvent.click(stationRow(el, "bar"));
+    await flush(el);
+    expect(moveDishStation).toHaveBeenCalledOnce();
+    expect(sheet.open).toBe(false);
+    await expectSlidesAway(sheet);
   });
 
   it("sends nothing for a tap on the station already making it", async () => {
