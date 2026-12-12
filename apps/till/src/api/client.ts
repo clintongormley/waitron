@@ -489,10 +489,17 @@ export class TillApi extends FindBillApi {
         return { ...facts, ...slip, outcome: "partial", balance: result.balance };
       if (result.outcome === "pending") return { ...facts, outcome: "timeout", pending: true };
       if (result.outcome === "timeout") return { ...facts, outcome: "timeout" };
+      const owed = options?.owed;
+      const changed =
+        owed !== undefined &&
+        compareDecimal(decimal(owed), decimal(result.balance.outstanding)) !== 0
+          ? { owedChanged: true as const }
+          : {};
       if (result.outcome === "network_unavailable")
-        return { ...facts, outcome: "network_unavailable" };
+        return { ...facts, ...changed, outcome: "network_unavailable" };
       return {
         ...facts,
+        ...changed,
         outcome: "declined",
         ...(result.failureReason === undefined ? {} : { failureReason: result.failureReason }),
       };

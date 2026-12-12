@@ -2984,6 +2984,24 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
+  it("Check again answered as declined, another device having paid part of the bill since, shows what the presented bill still owes", async () => {
+    const pay = readerSend("timeout");
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({ pay, getPartyBills });
+    await takeOnReader(el);
+    getPartyBills.mockResolvedValue([{ ...placedBill, outstanding: "32.00" }]);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-1");
+      return { outcome: "declined", owedChanged: true } as never;
+    });
+
+    await takeOnReader(el);
+
+    await vi.waitFor(() => expect(presented(el)!.amount).toBe("32.00"));
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+    expect(presented(el)!.refusal?.code).toBe("declined");
+  });
+
   /** The table's Pay closed on a reader timeout and opened again, the box then holding that card as
    * `state` and the table's bills as `bills`. */
   async function reopenedOnceEnded(

@@ -2134,6 +2134,29 @@ describe("TillApi", () => {
     ).resolves.toEqual(outcome);
   });
 
+  it.each([
+    ["failed", "declined"],
+    ["declined", "declined"],
+    ["network_unavailable", "network_unavailable"],
+  ])(
+    "says of a card the box answers as %s that the bill owes another amount than Pay sent, only when it does",
+    async (reply, outcome) => {
+      const pay = (outstanding: string) =>
+        new TillApi(
+          "",
+          wholeBillReplies("placed", "10.00", {
+            outcome: reply,
+            balance: { status: "placed", total: "10.00", outstanding, payments: [] },
+          }),
+        ).pay(
+          { id: "wo1", lines: [], expectedEdit: null, dining: "eat_in", shownInvoice: null },
+          { owed: "10.00" },
+        );
+      expect(await pay("10.00")).toEqual({ outcome });
+      expect(await pay("4.00")).toEqual({ outcome, owedChanged: true });
+    },
+  );
+
   it("closes a zero-value bill through the zero payment", async () => {
     const invoice = { invoiceNumber: "A/8", total: "0.00" };
     const fetchStub = wholeBillReplies("placed", "0.00", { outcome: "settled", invoice });

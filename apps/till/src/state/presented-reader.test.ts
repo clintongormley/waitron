@@ -108,6 +108,22 @@ describe("answerReader", () => {
     });
   });
 
+  it.each(["declined", "network_unavailable"] as const)(
+    "a card answered as %s on a bill that owes another amount now says so and has the bill read again",
+    async (outcome) => {
+      const host = hostOf();
+      const ended = await answerReader(
+        host,
+        "wo-1",
+        false,
+        sending({ outcome, owedChanged: true }),
+      );
+      expect(ended).toEqual({ end: "reread" });
+      expect(host.showRefusal).toHaveBeenCalledOnce();
+      expect(host.closePay).not.toHaveBeenCalled();
+    },
+  );
+
   it("an answer once Pay was left shows nothing, though the outcome is still noted", async () => {
     const host = hostOf({ here: vi.fn(() => false) });
 

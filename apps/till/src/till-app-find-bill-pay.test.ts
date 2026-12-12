@@ -137,14 +137,14 @@ const receivedCard = (entry: "reader" | "manual") =>
     balance: settled,
     invoice: invoiceOf("52.00"),
   });
-const readerAnswer = (outcome: "declined" | "timeout" | "pending") =>
+const readerAnswer = (outcome: "declined" | "timeout" | "pending", balance = owing) =>
   json({
     outcome,
     payment: cardPaymentOf({
       applied: "52.00",
       state: outcome === "declined" ? "failed" : "pending",
     }),
-    balance: owing,
+    balance,
   });
 
 interface Post {
@@ -1277,6 +1277,34 @@ it("a reader timeout whose resend the reader then declines leaves S/101 reading 
   await flush(el);
   expect(windowOf(el)!.error).toBeUndefined();
   expect(redLine(await openPay(el))).toBe("");
+});
+
+it("Check again answered as declined, another device having paid part of the bill since, takes nothing until Pay shows what is still owed", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el } = await findBill(
+    [
+      () => readerAnswer("timeout"),
+      () => readerAnswer("declined", { ...owing, received: "20.00", outstanding: "32.00" }),
+    ],
+    {},
+    { getFindBill },
+  );
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  let read!: (row: typeof found) => void;
+  getFindBill.mockReturnValue(new Promise((resolve) => (read = resolve)));
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("declined"));
+  await flush(el);
+  expect(shown.busy).toBe(true);
+  read({ ...found, stillOwed: "32.00" });
+  await vi.waitFor(() => expect(shown.busy).toBe(false));
+  expect(pay(el)).toBe(shown);
+  expect(shown.amount).toBe("32.00");
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
 });
 
 it("the Demo card reader's No answer choice on Pay over the window goes to the box, and Check again resends the same payment with it", async () => {
