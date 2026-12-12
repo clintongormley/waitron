@@ -2,7 +2,7 @@ import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@w
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
-import { onTabPage, switchTab } from "./till-tab-switch.js";
+import { onTabPage, switchTab, writeRoom } from "./till-tab-switch.js";
 import { OrderWindowSteps } from "./order-window-steps.js";
 import { payChildAllowed, payChildBack, payDialogsLocked, withinPay } from "./till-pay-history.js";
 import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
@@ -160,9 +160,9 @@ export class TillNavigation {
     this.#afterRemoval(() => this.#write(changes, replace));
   }
 
-  /** Writes the room shown, in place of a window's step it is on. */
+  /** {@link writeRoom}, once any window step's removal under way has arrived. */
   writeZone = (changes: Record<string, string | null>): void =>
-    this.#afterRemoval(() => this.#write({ ...changes, ...noWindow }, !!this.read(windowKey)));
+    this.#afterRemoval(() => writeRoom(this, changes, (all, replace) => this.#write(all, replace)));
 
   // Programmatic writes already apply their destination; only traversal restores it.
   #write(changes: Record<string, string | null>, replace: boolean): void {

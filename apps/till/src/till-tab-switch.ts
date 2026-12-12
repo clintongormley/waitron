@@ -1,4 +1,5 @@
 import type { BuiltInScreen } from "./built-in-screens.js";
+import { windowKey } from "./till-history-steps.js";
 import type { TillNavigationScreen } from "./till-navigation.js";
 
 /** Shows tab `key` on `screen` and says which tab and zone its address takes: an undefined zone
@@ -56,4 +57,15 @@ export function onTabPage(
     !screen.tableOpening() &&
     !screen.counterPaidOpen()
   );
+}
+
+/** Writes the room chosen in place of the window's step it is on. The room already shown writes
+ * nothing, so closing that window removes its step as any other close does. */
+export function writeRoom(
+  address: { read(key: string): string | null },
+  changes: Record<string, string | null>,
+  write: (changes: Record<string, string | null>, replace: boolean) => void,
+): void {
+  if (Object.entries(changes).every(([key, value]) => address.read(key) === value)) return;
+  write({ ...changes, [windowKey]: null }, !!address.read(windowKey));
 }

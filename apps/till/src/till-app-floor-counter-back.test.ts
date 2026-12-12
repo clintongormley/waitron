@@ -356,7 +356,7 @@ describe("till-app: the till's own moves from a phone's floor with a window", ()
 });
 
 describe("till-app: the room picker on a phone's floor", () => {
-  it("shows the room picked, and Back shows the room before", async () => {
+  async function twoRooms(): Promise<TillApp> {
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp(
@@ -380,6 +380,11 @@ describe("till-app: the room picker on a phone's floor", () => {
     await flush(el);
     await signIn(el);
     await show(el, "floor");
+    return el;
+  }
+
+  it("shows the room picked, and Back shows the room before", async () => {
+    const el = await twoRooms();
     const roomA = await settled();
     const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
     await expect.poll(() => location.pathname).toBe(`${roomA.pathname}/window/1`);
@@ -400,6 +405,21 @@ describe("till-app: the room picker on a phone's floor", () => {
     await pressBack(el);
     expect(await settled()).toEqual(roomA);
     await expect.poll(() => [checked("z1"), checked("z2")]).toEqual(["true", "false"]);
+  });
+
+  it("picking the room already showing removes the chooser step", async () => {
+    const el = await twoRooms();
+    const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
+    await userEvent.click(picker.querySelector<HTMLElement>('[data-floor-zone="z2"]')!);
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z2");
+    const currentRoom = await settled();
+    await openBarMenu(el, "[data-floor-zone-chooser]");
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z2/window/1");
+
+    await userEvent.click(picker.querySelector<HTMLElement>('[data-floor-zone="z2"]')!);
+
+    await expect.poll(openPopovers).toEqual([]);
+    expect(await settled()).toEqual(currentRoom);
   });
 });
 
