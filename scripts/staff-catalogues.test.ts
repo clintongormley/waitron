@@ -1054,6 +1054,19 @@ const topics: {
     ...dashboardAlertTopic(/^clock\./),
   },
   {
+    name: "Catalan and Valencian Dashboard Box status and restart",
+    ...providerReaderTopic(
+      { en: dashboardEnglish, ...regionalDashboardCatalogues },
+      /^box_status\.(?!(?:network|upgrade_settings|shutdown)\.)/,
+    ),
+  },
+  {
+    name: "Catalan and Valencian Dashboard Box status action refusals",
+    english: dashboardBoxStatusCodeText("en"),
+    base: dashboardBoxStatusCodeText("ca-ES"),
+    overrides: dashboardBoxStatusCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian Dashboard kitchen alerts",
     ...dashboardAlertTopic(/^(station|kitchen_screen|route)\./),
   },
@@ -1885,6 +1898,17 @@ function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): String
       )
       .map(([code, words]) => [code, words[locale]!]),
   );
+}
+
+function dashboardBoxStatusCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const messages = Object.fromEntries(
+    Object.entries(dashboardCodes).filter(([code]) =>
+      /^(clock\.(check_expired|set_refused|set_failed)|fiscal\.(not_filing|awaiting_certificate))$/.test(
+        code,
+      ),
+    ),
+  );
+  return localizedCodeText(messages, locale);
 }
 
 function dashboardUsersAndAccessRoles(strings: Strings): Strings {

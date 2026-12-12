@@ -842,6 +842,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
   labels, the box’s startup waiting, public handover and restore clock pages, Dashboard Returned
   invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
+  Stage the remaining Box status controls together: Wi-Fi, shutdown and automatic upgrades.
   Before offering Galician, finish the staged Till wording and C125 release checks.
   [Detail](backlog/languages.md#bundle-regional-languages)
 

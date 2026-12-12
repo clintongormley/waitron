@@ -664,6 +664,25 @@ it("fill inserts each value as written, never reading it as a pattern or a place
   expect(fill("floor_plan_editor.name_range", { first: "X" })).toBe("X to {last}");
 });
 
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "uses visible Dashboard labels in %s Box status guidance",
+  (locale) => {
+    const check = t("box_status.clock.admin.open", locale);
+    expect(t("box_status.clock.confirm_help", locale)).toContain(`«${check}»`);
+    expect(t("box_status.clock.confirm_help_host_silent", locale)).toContain(`«${check}»`);
+    expect(t("box_status.sales.clock_waiting", locale)).toContain(
+      `«${t("box_status.part.clock", locale)}»`,
+    );
+    expect(t("box_status.clock.admin.sign_in_hint", locale)).toContain(
+      `«${t("permission.node.manage", locale)}»`,
+    );
+    expect(t("box_status.fillers", locale)).toContain(`«${t("nav.backup", locale)}»`);
+    expect(codeMessage("fiscal.awaiting_certificate", locale)).toBe(
+      t("box_status.retry_awaiting_certificate", locale),
+    );
+  },
+);
+
 it("words every part of the Box status page in both languages, with the same placeholders", () => {
   const keys = Object.keys(en).filter((key) => key.startsWith("box_status."));
   const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
