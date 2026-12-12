@@ -1,3 +1,4 @@
+import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { sameValue } from "./product-editor-model.js";
 import {
   itemEditLink,
@@ -49,6 +50,7 @@ type OptionListDraft = OptionListInput & { newOption: string };
 export class OptionListForm extends LitElement {
   static override styles = [
     baseStyles,
+    fieldStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
     ListRefusalActions.styles,
@@ -80,13 +82,6 @@ export class OptionListForm extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
         text-transform: uppercase;
-      }
-      .error {
-        color: var(--wt-color-danger);
-      }
-      td p.error {
-        margin: var(--wt-space-1) 0 0;
-        font-size: var(--wt-font-size-sm);
       }
       .option-name {
         display: flex;

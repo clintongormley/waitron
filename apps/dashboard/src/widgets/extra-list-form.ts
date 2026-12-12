@@ -1,3 +1,4 @@
+import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { sameValue } from "./product-editor-model.js";
 import {
@@ -72,6 +73,7 @@ interface DraftItem {
 export class ExtraListForm extends LitElement {
   static override styles = [
     baseStyles,
+    fieldStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
     css`
@@ -109,17 +111,6 @@ export class ExtraListForm extends LitElement {
       }
       .picks-row > wt-number-stepper {
         max-inline-size: 100%;
-      }
-      .required,
-      .error {
-        color: var(--wt-color-danger);
-      }
-      .required {
-        margin-inline-start: var(--wt-space-1);
-      }
-      .error {
-        margin: var(--wt-space-1) 0 0;
-        font-size: var(--wt-font-size-sm);
       }
       .portion-warning {
         color: var(--wt-color-warning);
