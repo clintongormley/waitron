@@ -288,8 +288,8 @@ also withdraws offers waiting for a manager’s decision.
 
 ## Hours and breaks {#hours}
 
-If **Check your times** appears, look at the recorded times for each day. If a day has missing
-times, choose **Add missing times** to enter them.
+If **Check your times** appears, answer each question. Choose **That's right** if the clock-out
+Waitron added is right, or **Fix my hours** to change or add a time.
 If a manager proposes missing times, check them and choose **Accept** or **Disagree**.
 
 Choose **Answer later** to leave the questions for another sign-in. On **Clock in**, check your

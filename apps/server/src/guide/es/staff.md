@@ -308,8 +308,8 @@ solicitudes pendientes de aprobación.
 
 ## Horas y descansos {#hours}
 
-Si aparece **Comprueba tus horas**, revisa los fichajes de cada día. Si falta algún fichaje, pulsa
-**Añadir fichajes que faltan** para introducirlo.
+Si aparece **Comprueba tus horas**, responde a cada pregunta. Pulsa **Es correcto** si la salida
+que añadió Waitron es correcta, o **Corregir mis horas** para cambiar o añadir un fichaje.
 Si un responsable propone fichajes que faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**.
 
 Pulsa **Responder más tarde** para dejar las preguntas para otro inicio de sesión. Cuando aparezca

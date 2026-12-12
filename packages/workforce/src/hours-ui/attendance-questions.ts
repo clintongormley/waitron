@@ -6,8 +6,13 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
+import { effectiveClockEntries } from "../attendance-day-edit.js";
 import { attendanceDateInWords } from "./time.js";
-import { questionAttendanceHistory, questionAttendanceProposal } from "./question-history.js";
+import {
+  questionAttendanceHistory,
+  questionAttendanceProposal,
+  questionSentence,
+} from "./question-history.js";
 import { hoursText } from "./strings.js";
 
 @customElement("workforce-attendance-questions")
@@ -25,7 +30,13 @@ export class AttendanceQuestions extends LitElement {
       main {
         flex: 1;
         overflow: auto;
-        padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-5);
+        padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2)
+          calc(var(--wt-space-4) + var(--wt-space-1)) var(--wt-space-5);
+      }
+      @media (min-width: 800px) {
+        main {
+          padding-inline: var(--wt-space-5);
+        }
       }
       :host([in-dialog]) {
         display: block;
@@ -39,6 +50,7 @@ export class AttendanceQuestions extends LitElement {
       header {
         display: grid;
         gap: var(--wt-space-1);
+        margin-block-end: var(--wt-space-2);
       }
       h1,
       h2,
@@ -47,7 +59,7 @@ export class AttendanceQuestions extends LitElement {
         overflow-wrap: anywhere;
       }
       h1 {
-        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
+        font-size: var(--wt-font-size-xl);
       }
       h2 {
         color: var(--wt-color-text-muted);
@@ -57,11 +69,14 @@ export class AttendanceQuestions extends LitElement {
       }
       article {
         display: grid;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-4);
+        gap: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+        padding: calc(var(--wt-space-4) + var(--wt-space-1));
         border: 1px solid var(--wt-color-border);
         border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
         background: var(--wt-color-surface);
+      }
+      article + article {
+        margin-block-start: var(--wt-space-1);
       }
       ul {
         display: grid;
@@ -69,6 +84,10 @@ export class AttendanceQuestions extends LitElement {
         margin: 0;
         padding: 0;
         list-style: none;
+      }
+      .sentence {
+        font-size: var(--wt-menu-row-label-size);
+        line-height: 1.45;
       }
       .muted {
         color: var(--wt-color-text-muted);
@@ -78,6 +97,7 @@ export class AttendanceQuestions extends LitElement {
       }
       li {
         font-size: var(--wt-menu-row-label-size);
+        line-height: 1.45;
         overflow-wrap: anywhere;
       }
       time {
@@ -85,13 +105,18 @@ export class AttendanceQuestions extends LitElement {
       }
       .actions {
         display: grid;
-        gap: var(--wt-space-2);
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        margin-block-start: calc(var(--wt-space-1) * 1.5);
         --wt-tap-min: calc(var(--wt-field-height) - var(--wt-space-1));
         --wt-action-font-size: var(--wt-menu-row-label-size);
       }
-      wt-foot-button-bar {
-        inline-size: min(100%, var(--wt-form-max-width));
-        margin-inline: auto;
+      wt-foot-button-bar > wt-button:not([slot]) {
+        inline-size: 100%;
+        max-inline-size: var(--wt-form-max-width);
+        justify-self: center;
+      }
+      wt-foot-button-bar[data-link-only]::part(footer) {
+        gap: 0;
       }
       [slot="link"] {
         --wt-action-font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
@@ -129,20 +154,40 @@ export class AttendanceQuestions extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
+  #sentence(prompt: AttendancePrompt) {
+    const { history } = prompt;
+    if (prompt.kind === "automatic-out") {
+      const out = history.find((entry) => entry.entryId === prompt.automaticEntryId);
+      return out && questionSentence(this.locale, "attendance.automatic_out_question", out, prompt);
+    }
+    if (prompt.kind !== "missing-times" || prompt.missingKinds.join() !== "out") return undefined;
+    const clock = effectiveClockEntries(history);
+    const clockIns = clock.filter(({ entryKind }) => entryKind === "in");
+    return clockIns.length === 1 && !clock.some(({ entryKind }) => entryKind === "out")
+      ? questionSentence(this.locale, "attendance.missing_out_question", clockIns[0]!, prompt)
+      : undefined;
+  }
+
   #prompt(prompt: AttendancePrompt, pendingProposalEntries: ReadonlySet<string>) {
     const disabled = this.busy || this.reading || this.blocked;
     const item = this.inbox?.items.find((candidate) => candidate.id === prompt.itemId);
     const proposal = prompt.kind === "proposal";
     const pending = item?.direction === "manager_proposal" && item.status === "waiting-worker";
     const history = prompt.history.filter((entry) => !pendingProposalEntries.has(entry.entryId));
-    const lines =
-      proposal && item
+    const sentence = this.#sentence({ ...prompt, history });
+    const onlyEdit = prompt.kind === "missing-times";
+    const lines = sentence
+      ? questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? [], {
+          clockTimes: false,
+        })
+      : proposal && item
         ? questionAttendanceProposal(this.locale, item, prompt.timeZone)
         : questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? []);
     return html`<article data-prompt=${prompt.id}>
       ${prompt.businessDay ? html`<h2>${attendanceDateInWords(this.locale, prompt.businessDay)}</h2>` : nothing}
       ${proposal && !item ? html`<p>${this.#t("attendance.proposal")}</p>` : nothing}
-      ${prompt.kind === "missing-times" ? html`<p class="muted">${this.#t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
+      ${sentence ? html`<p class="sentence">${sentence}</p>` : nothing}
+      ${prompt.kind === "missing-times" && !sentence ? html`<p class="muted">${this.#t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
       ${
         lines.length
           ? html`<ul role="list">
@@ -154,7 +199,7 @@ export class AttendanceQuestions extends LitElement {
       ${proposal && pending && !item.readyToApply ? html`<p>${this.#t("attendance.sequence_blocked")}</p>` : nothing}
       <div class="actions">
         ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${this.#t("attendance.confirm")}</wt-button>` : nothing}
-        ${!proposal ? html`<wt-button data-edit variant="secondary" .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t(prompt.kind === "automatic-out" ? "attendance.different" : "attendance.add_missing_times")}</wt-button>` : nothing}
+        ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t("attendance.fix_hours")}</wt-button>` : nothing}
         ${
           pending
             ? html`
@@ -193,7 +238,6 @@ export class AttendanceQuestions extends LitElement {
           ? nothing
           : html`<header>
               <h1>${this.#t("attendance.questions")}</h1>
-              ${this.inbox?.prompts.length ? html`<p class="muted">${this.#t("attendance.questions_intro")}</p>` : nothing}
             </header>`
       }
       ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
@@ -205,7 +249,7 @@ export class AttendanceQuestions extends LitElement {
       ${
         this.inDialog && !this.canRetry && !checkResponse
           ? nothing
-          : html`<wt-foot-button-bar>
+          : html`<wt-foot-button-bar ?data-link-only=${!this.canRetry && !checkResponse}>
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
               ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${

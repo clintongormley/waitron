@@ -260,7 +260,7 @@ it("shows the chosen day's rota and returns focus to the day button when closed"
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => hoursRoot(el).activeElement).toBe(opener);
 });
-it("shows both clock stamps in a personal Hours question", async () => {
+it("shows only Waitron's clock-out stamp in a personal Hours question", async () => {
   const value = inbox();
   value.prompts[0]!.history[0]!.eventAt = "2026-01-05T17:00:00.000Z";
   value.prompts[0]!.history.unshift(
@@ -277,13 +277,15 @@ it("shows both clock stamps in a personal Hours question", async () => {
   });
   await ready(el);
   await openQuestions(el);
-  expect(
-    [
-      ...el
-        .shadowRoot!.querySelector("workforce-attendance-questions")!
-        .shadowRoot!.querySelectorAll("article time"),
-    ].map((time) => time.getAttribute("datetime")),
-  ).toEqual(["2026-01-05T09:00:00.000Z", "2026-01-05T17:00:00.000Z"]);
+  const card = el
+    .shadowRoot!.querySelector("workforce-attendance-questions")!
+    .shadowRoot!.querySelector("article")!;
+  expect([...card.querySelectorAll("time")].map((time) => time.getAttribute("datetime"))).toEqual([
+    "2026-01-05T17:00:00.000Z",
+  ]);
+  expect(card.querySelector("p")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "Waitron clocked you out at 19:00, when you last used a till.",
+  );
 });
 it("reads the current own day before fixing and sends a reasoned request without person or manager authority", async () => {
   const { el, sent, paths } = await mount();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
 import { HoursDayDialog } from "./hours-day-dialog.js";
@@ -76,13 +76,25 @@ describe("chosen-day attendance detail", () => {
     expect(time.textContent).toBe("01:30");
     expect(time.getAttribute("title")).toBe("2026-10-14 01:30 +02:00");
     expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
-    expect(el.shadowRoot!.textContent).toContain("Added by Waitron");
-    expect(el.shadowRoot!.textContent).not.toContain("Confirmed by the worker");
+    const notes = () =>
+      Array.from(el.shadowRoot!.querySelectorAll("[data-effective] small"), (note) =>
+        note.textContent!.trim(),
+      );
+    expect(notes()).toEqual(["Added by Waitron"]);
+    expect(getComputedStyle(el.shadowRoot!.querySelector("[data-effective] small")!).fontSize).toBe(
+      "14px",
+    );
     const next = hoursDay();
     next.record.entries[0]!.confirmedByWorker = true;
     el.view = next;
     await el.updateComplete;
-    expect(el.shadowRoot!.textContent).toContain("Confirmed by the worker");
+    expect(notes()).toEqual(["Added by Waitron · you confirmed it"]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(notes()).toEqual([hoursViewSpanish["hours.added_by_waitron_confirmed"]]);
+    el.view = hoursDay();
+    await el.updateComplete;
+    expect(notes()).toEqual([hoursViewSpanish["hours.added_by_waitron"]]);
   });
 
   it("shows the worker a pending request without any manager decision buttons", async () => {
@@ -459,4 +471,30 @@ it("contains the dashboard's recorded times in a rounded card", async () => {
   Object.assign(el, { dashboard: true, view: empty });
   await el.updateComplete;
   expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
+});
+
+it("runs the till's top bar and foot edge to edge, its foot button at the form's width", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1024, 768);
+  try {
+    const { el } = await mount();
+    const root = el.shadowRoot!;
+    const header = root.querySelector('[slot="header"]')!.getBoundingClientRect();
+    const foot = root.querySelector("wt-foot-button-bar")!.getBoundingClientRect();
+    expect([header.left, header.width]).toEqual([0, 1024]);
+    expect([foot.left, foot.width]).toEqual([0, 1024]);
+    const fix = root.querySelector("[data-fix-entry]")!.getBoundingClientRect();
+    expect([fix.left, fix.width]).toEqual([224, 576]);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
+it("draws a request with no row of its own at the size of a row's note", async () => {
+  const view = hoursDay();
+  view.items = [dayRequest({ status: "declined", reason: "Not on the rota" })];
+  const { el } = await mount({ view });
+  const note = el.shadowRoot!.querySelector(".message > small[data-item]")!;
+  expect(note.textContent).toContain("Not on the rota");
+  expect(getComputedStyle(note).fontSize).toBe("14px");
 });

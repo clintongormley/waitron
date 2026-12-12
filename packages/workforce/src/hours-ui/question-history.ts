@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import type { AttendancePrompt, CorrectionItem } from "../attendance-contract.js";
+import { isClockEntry } from "../effective-entries.js";
 import { attendanceStatusKey, hoursText } from "./strings.js";
 import { attendanceDateInWords, attendanceHourArticle, storedAttendanceTime } from "./time.js";
 
@@ -56,8 +57,9 @@ function workerDeclineLabel(entry: AttendanceEntry): QuestionKey | undefined {
 
 export function questionAttendanceHistory(
   locale: string,
-  { history, businessDay, timeZone, automaticEntryId }: AttendancePrompt,
+  { history, businessDay, timeZone }: AttendancePrompt,
   items: readonly CorrectionItem[],
+  { clockTimes = true } = {},
 ) {
   const t = (key: QuestionKey) => hoursText(locale, key);
   const withHourArticle = (key: QuestionKey, at: string, offset: number) =>
@@ -66,12 +68,16 @@ export function questionAttendanceHistory(
   const show = (entry: AttendanceEntry) =>
     questionTime(locale, entry.eventAt, entry.offsetMinutes, businessDay, timeZone, mixed);
   const declineLabels = new Map<string, QuestionKey>();
-  const declinedRequests = new Set<string>();
+  const hidden = new Set<string>();
   for (const entry of history) {
     const label = workerDeclineLabel(entry);
     if (label) {
       declineLabels.set(entry.entryId, label);
-      declinedRequests.add(entry.extension!.respondsToEntryId!);
+      hidden.add(entry.extension!.respondsToEntryId!);
+    }
+    if (!clockTimes && entry.correctionStatus === "approved") {
+      hidden.add(entry.entryId);
+      hidden.add(entry.extension!.respondsToEntryId!);
     }
   }
   const earlierDeclines = new Set(
@@ -79,8 +85,8 @@ export function questionAttendanceHistory(
       item.responseEntryIds.filter((id) => declineLabels.has(id)).slice(0, -1),
     ),
   );
-  return history.map((entry, index) => {
-    if (declinedRequests.has(entry.entryId)) return nothing;
+  const lines = history.map((entry, index) => {
+    if (hidden.has(entry.entryId) || (!clockTimes && isClockEntry(entry))) return nothing;
     const declineLabel = declineLabels.get(entry.entryId);
     if (declineLabel) {
       const reason =
@@ -110,7 +116,7 @@ export function questionAttendanceHistory(
       entry.correctionStatus === "requested"
     ) {
       return html`<li>
-        ${withHourArticle("attendance.you_changed", entry.eventAt, entry.offsetMinutes)}
+        ${withHourArticle("attendance.asked_to_change", entry.eventAt, entry.offsetMinutes)}
         ${show(entry)}: ${entry.correctionReason}
       </li>`;
     }
@@ -122,14 +128,6 @@ export function questionAttendanceHistory(
         ${withHourArticle("attendance.you_answered", entry.eventAt, entry.offsetMinutes)}
         ${show(entry)}
       </li>`;
-    if (entry.entryKind === "out" && entry.entryId === automaticEntryId) {
-      const [before, after] = withHourArticle(
-        "attendance.automatic_out_question",
-        entry.eventAt,
-        entry.offsetMinutes,
-      ).split("{time}");
-      return html`<li>${before}${show(entry)}${after}</li>`;
-    }
     if (entry.entryKind === "in" || entry.entryKind === "out") {
       const note =
         author === "manager" ? "attendance.added_by_manager" : "attendance.added_automatically";
@@ -145,6 +143,29 @@ export function questionAttendanceHistory(
       ${t(historyLabel(entry))}: ${show(entry)} · ${t(`attendance.author_${author}`)}${reason}
     </li>`;
   });
+  return lines.filter((line) => line !== nothing);
+}
+
+export function questionSentence(
+  locale: string,
+  key: "attendance.automatic_out_question" | "attendance.missing_out_question",
+  entry: AttendanceEntry,
+  { history, businessDay, timeZone }: AttendancePrompt,
+) {
+  const mixed = new Set(history.map((other) => other.offsetMinutes)).size > 1;
+  const [before, after] = attendanceHourArticle(
+    hoursText(locale, key),
+    entry.eventAt,
+    entry.offsetMinutes,
+  ).split("{time}");
+  return html`${before}${questionTime(
+    locale,
+    entry.eventAt,
+    entry.offsetMinutes,
+    businessDay,
+    timeZone,
+    mixed,
+  )}${after}`;
 }
 
 export function questionAttendanceProposal(locale: string, item: CorrectionItem, timeZone: string) {

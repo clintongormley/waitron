@@ -30,7 +30,7 @@ it("shows the worker's own pending change with its reason", () => {
         extension: { ...extension, direction: "worker_request" },
       }),
     ),
-  ).toEqual(["You changed it to 12:00: I forgot to clock in."]);
+  ).toEqual(["You asked to change it to 12:00: I forgot to clock in."]);
 });
 
 it("shows a settled correction by its status", () => {

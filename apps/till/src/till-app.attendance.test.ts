@@ -509,7 +509,7 @@ async function saveCorrection(el: TillApp) {
   await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
 }
 describe("till correction editors", () => {
-  it("No, I left at opens the recorded time, submits a reasoned change, then closes before refresh", async () => {
+  it("Fix my hours opens the recorded time, submits a reasoned change, then closes before refresh", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox
       .mockResolvedValueOnce(inbox())

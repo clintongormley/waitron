@@ -32,11 +32,14 @@ export class HoursDayDialog extends LitElement {
     hoursAmountStyles,
     firstReadNoticeStyles,
     css`
-      .body,
-      [slot="header"],
-      wt-foot-button-bar {
+      .body {
         inline-size: min(100%, var(--wt-form-max-width));
         margin-inline: auto;
+      }
+      wt-foot-button-bar > wt-button {
+        inline-size: 100%;
+        max-inline-size: var(--wt-form-max-width);
+        justify-self: center;
       }
       :host([dashboard]) .body {
         inline-size: 100%;
@@ -98,6 +101,10 @@ export class HoursDayDialog extends LitElement {
       }
       small {
         display: block;
+      }
+      .time-row small,
+      .message > small {
+        font-size: var(--wt-font-size-md);
       }
       time {
         font-weight: var(--wt-font-weight-bold);
@@ -231,7 +238,9 @@ export class HoursDayDialog extends LitElement {
       const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
       const author =
         row.author.kind === "automatic"
-          ? this.#t(waiting.length ? "hours.added_by_waitron" : "hours.added_from_last_activity")
+          ? this.#t(
+              row.confirmedByWorker ? "hours.added_by_waitron_confirmed" : "hours.added_by_waitron",
+            )
           : row.author.personId !== view.personId
             ? addedBy
               ? this.#t("hours.added_by_name", { name: addedBy.displayName })
@@ -239,7 +248,9 @@ export class HoursDayDialog extends LitElement {
             : "";
       const notes = [
         author,
-        row.confirmedByWorker && this.#t("attendance.confirmed_by_worker"),
+        row.confirmedByWorker &&
+          row.author.kind !== "automatic" &&
+          this.#t("attendance.confirmed_by_worker"),
         row.selfApproved && this.#t("attendance.self_approved"),
         row.disputed && this.#t("attendance.disputed"),
         row.corrected && this.#t("attendance.corrected"),

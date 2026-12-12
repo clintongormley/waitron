@@ -61,8 +61,8 @@ describe("till clocking integration", () => {
       expect(bar.height).toBeLessThan(screen === "clock-in" ? 125 : 74);
       if (screen === "attendance-questions") {
         const card = shown()!.shadowRoot!.querySelector("article")!.getBoundingClientRect();
-        expect(card.left - phone.left).toBe(16);
-        expect(phone.right - card.right).toBe(16);
+        expect(card.left - phone.left).toBe(20);
+        expect(phone.right - card.right).toBe(20);
       }
     },
   );

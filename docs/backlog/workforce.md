@@ -145,10 +145,9 @@ are the go-ahead to change them. Mock-ups go to the owner.
 
 - **"Some times are missing."** shows above a clock-in of 17:10 and a clock-out of 21:20. Say exactly
   what is missing, or nothing.
-- **"Clocked out 21:20 · added automatically" and "You answered 21:20"** repeat each other, and
-  "answered" does not say what the question was. Show one clear line.
+- **"Clocked out 21:20 · added automatically" and "You answered 21:20"** repeat each other on a
+  missing-times card, and "answered" does not say what the question was. Show one clear line.
 - **"Fix my hours" opens with every field blank.** Fill in the times the screen already knows.
-- **The button says "Add missing times"; the window is "Fix my hours".** One name for both.
 - **"Answer later" lasts only until the next login**, so it is pressed at every login. After it,
   login no longer stops on the question; My hours in the ☰ menu carries a reminder mark until the
   times are checked ("it can be a reminder in the menu for my hours"), and the full screen comes back
@@ -174,7 +173,8 @@ are the go-ahead to change them. Mock-ups go to the owner.
 
 The owner chose the Suggested panel in `.impeccable/shots/mock-check-times.png` on 25 November
 2026 (“Build it that way”), as recorded at `b5425d2ba9`. The card shows the work date in words,
-short recorded times, and one **Add missing times** button for a day with missing times. After
+short recorded times, and one **Add missing times** button for a day with missing times (named
+**Fix my hours** since A1979's first PR, 12 December 2026). After
 seeing the other examples, the owner chose plain wording for breaks, corrections, manager entries
 and proposals, with a date in words for an overnight finish. Offsets identify repeated clock
 times and changes of offset within one card (watcher, 25 November 2026 at 20:39 and 21:15 CET).

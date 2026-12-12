@@ -8,6 +8,7 @@ import {
   attendanceItem,
   attendancePrompt,
 } from "../../test/attendance-questions.js";
+import type { AttendancePrompt } from "../attendance-contract.js";
 import type { AttendanceQuestions } from "./attendance-questions.js";
 import "./attendance-questions.js";
 
@@ -36,12 +37,35 @@ describe("attendance questions before work", () => {
     const time = el.shadowRoot!.querySelector("time")!;
     expect(time).not.toBeNull();
     expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
-    expect(words(time.closest("li")!)).toBe(
-      "Waitron clocked you out at 01:30, Wed 14 Oct, the time of your last recorded activity.",
+    expect(words(time.closest("p")!)).toBe(
+      "Waitron clocked you out at 01:30, Wed 14 Oct, when you last used a till.",
     );
-    expect(words(button(el, "header p"))).toBe("Before you start, check these times.");
+    expect(el.shadowRoot!.querySelector("header p")).toBeNull();
+    expect(words(el.shadowRoot!.querySelector("header")!)).toBe("Check your times");
     expect(Number(getComputedStyle(time).fontWeight)).toBeGreaterThan(
-      Number(getComputedStyle(time.closest("li")!).fontWeight),
+      Number(getComputedStyle(time.closest("p")!).fontWeight),
+    );
+    const sentenceStyle = getComputedStyle(time.closest("p")!);
+    expect(parseFloat(sentenceStyle.lineHeight)).toBeCloseTo(
+      1.45 * parseFloat(sentenceStyle.fontSize),
+      0,
+    );
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(getComputedStyle(card).padding).toBe("20px");
+    const title = el.shadowRoot!.querySelector("h1")!;
+    expect(getComputedStyle(title).fontSize).toBe("22px");
+    expect(getComputedStyle(title).fontWeight).toBe("600");
+    expect(card.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBeCloseTo(
+      20,
+      0,
+    );
+    const sentenceBox = time.closest("p")!.getBoundingClientRect();
+    const actions = card.querySelector(".actions")!;
+    expect(actions.getBoundingClientRect().top - sentenceBox.bottom).toBeCloseTo(20, 0);
+    expect(getComputedStyle(actions).rowGap).toBe("10px");
+    expect(sentenceBox.top - card.querySelector("h2")!.getBoundingClientRect().bottom).toBeCloseTo(
+      14,
+      0,
     );
     expect(el.shadowRoot!.textContent).not.toMatch(/unconfirmed/i);
   });
@@ -50,7 +74,9 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ locale: "es-ES" });
     const time = el.shadowRoot!.querySelector("time")!;
     expect(time.textContent).toBe("01:30");
-    expect(words(time.closest("li")!).split("01:30", 1)[0]).toMatch(/\bla\s*$/u);
+    expect(words(time.closest("p")!)).toBe(
+      "Waitron registró tu salida a la 01:30, mié 14 oct, cuando usaste una caja por última vez.",
+    );
   });
 
   it("heads a question card by its work day and a proposal card by nothing", async () => {
@@ -77,10 +103,28 @@ describe("attendance questions before work", () => {
     const edit = button(el, "[data-edit]").getBoundingClientRect();
     expect(edit.top).toBeGreaterThanOrEqual(confirm.bottom);
     expect(edit.width).toBe(confirm.width);
+    expect(button(el, "[data-confirm]").getAttribute("variant")).toBe("primary");
+    expect(button(el, "[data-edit]").getAttribute("variant")).toBe("secondary");
+    expect(words(button(el, "[data-edit]"))).toBe("Fix my hours");
     const nativeConfirm = button(el, "[data-confirm]").shadowRoot!.querySelector("button")!;
     expect(nativeConfirm.getBoundingClientRect().height).toBe(52);
     expect(getComputedStyle(nativeConfirm).fontSize).toBe("16px");
     expect(words(button(el, "wt-foot-button-bar [data-cancel]"))).toBe("Answer later");
+  });
+
+  it("runs the foot edge to edge with its buttons at the form's width and Answer later alone in it", async () => {
+    const { el } = await mount();
+    el.style.inlineSize = "1024px";
+    const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+    const footer = bar.shadowRoot!.querySelector("footer")!;
+    expect(bar.getBoundingClientRect().width).toBe(1024);
+    expect(getComputedStyle(footer).rowGap).toBe("0px");
+    el.canRetry = true;
+    el.canRetryRead = true;
+    await el.updateComplete;
+    for (const selector of ["[data-retry-command]", "[data-retry]"])
+      expect(button(el, selector).getBoundingClientRect().width).toBe(576);
+    expect(getComputedStyle(footer).rowGap).not.toBe("0px");
   });
 
   it("sends the exact confirmation or edit intent once through real controls", async () => {
@@ -107,7 +151,12 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ inbox: attendanceInbox([prompt]) });
     expect(el.shadowRoot!.querySelector("[data-confirm]")).toBeNull();
     expect(el.shadowRoot!.querySelector("time")).toBeNull();
-    expect(el.shadowRoot!.textContent).toContain("Add missing times");
+    expect(
+      Array.from(el.shadowRoot!.querySelectorAll("wt-button[data-edit]"), (action) => [
+        words(action),
+        action.getAttribute("variant"),
+      ]),
+    ).toEqual([["Fix my hours", "primary"]]);
     expect(el.shadowRoot!.textContent).toContain("Tue 13 Oct");
     const edits = watch(el, "attendance-edit");
     await userEvent.click(button(el, "[data-edit]"));
@@ -118,6 +167,11 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ inbox: attendanceInbox(attendanceMissingTimesPrompts()) });
     const [monday, tuesday] = el.shadowRoot!.querySelectorAll("article");
     const lines = (card: Element) => Array.from(card.querySelectorAll("li"), words);
+    expect(
+      tuesday!.getBoundingClientRect().top - monday!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(16, 0);
+    const line = getComputedStyle(monday!.querySelector("li")!);
+    expect(parseFloat(line.lineHeight)).toBeCloseTo(1.45 * parseFloat(line.fontSize), 0);
     expect(monday!.querySelector("h2")!.textContent).toBe("Mon 23 Nov");
     expect(monday!.querySelector("p")!.textContent).toBe("Some times are missing.");
     expect(lines(monday!)).toEqual([
@@ -134,8 +188,11 @@ describe("attendance questions before work", () => {
     expect(tuesday!.querySelector("p")!.textContent).toBe("No times recorded.");
     for (const card of [monday!, tuesday!]) {
       expect(
-        Array.from(card.querySelectorAll("wt-button"), (action) => action.textContent),
-      ).toEqual(["Add missing times"]);
+        Array.from(card.querySelectorAll("wt-button"), (action) => [
+          action.textContent,
+          action.getAttribute("variant"),
+        ]),
+      ).toEqual([["Fix my hours", "primary"]]);
     }
     el.locale = "es-ES";
     await el.updateComplete;
@@ -146,7 +203,325 @@ describe("attendance questions before work", () => {
       "Respondiste a las 19:35",
     ]);
     expect(tuesday!.querySelector("p")!.textContent).toBe("No hay fichajes.");
-    expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Añadir fichajes que faltan");
+    expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Corregir mis horas");
+  });
+
+  it("says an automatic clock-out in one line, without the day's other times", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const prompt = attendancePrompt({
+      businessDay: "2026-11-26",
+      timeZone: "Europe/Madrid",
+      automaticEntryId: "automatic-out",
+      history: [
+        missing.history[0]!,
+        attendanceEntry({ eventAt: "2026-11-26T20:20:00.000Z", offsetMinutes: 60 }),
+      ],
+    });
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(card.querySelector("ul")).toBeNull();
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "Thu 26 Nov",
+      "Waitron clocked you out at 21:20, when you last used a till.",
+    ]);
+    expect(card.querySelector("p time")!.textContent).toBe("21:20");
+    expect(
+      Array.from(card.querySelectorAll("wt-button"), (action) => [
+        words(action),
+        action.getAttribute("variant"),
+      ]),
+    ).toEqual([
+      ["That's right", "primary"],
+      ["Fix my hours", "secondary"],
+    ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "jue 26 nov",
+      "Waitron registró tu salida a las 21:20, cuando usaste una caja por última vez.",
+    ]);
+    expect(Array.from(card.querySelectorAll("wt-button"), words)).toEqual([
+      "Es correcto",
+      "Corregir mis horas",
+    ]);
+  });
+
+  it("names a missing clock-out in one line with Fix my hours as the only, main answer", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const prompt = { ...missing, history: [missing.history[0]!] };
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(card.querySelector("ul")).toBeNull();
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "Mon 23 Nov",
+      "Clocked in at 19:10, no clock-out.",
+    ]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T18:10:00.000Z");
+    expect(
+      Array.from(card.querySelectorAll("wt-button"), (action) => [
+        words(action),
+        action.getAttribute("variant"),
+      ]),
+    ).toEqual([["Fix my hours", "primary"]]);
+    const edits = watch(el, "attendance-edit");
+    await userEvent.click(button(el, "[data-edit]"));
+    expect(edits.map((e) => e.detail)).toEqual([{ prompt }]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(Array.from(card.querySelectorAll("h2, p"), words)).toEqual([
+      "lun 23 nov",
+      "Entrada a las 19:10, sin salida.",
+    ]);
+    expect(Array.from(card.querySelectorAll("wt-button"), words)).toEqual(["Corregir mis horas"]);
+  });
+
+  function workerRequest(
+    patch: Partial<AttendancePrompt["history"][number]>,
+    decision: "approved" | "declined" | "waiting",
+  ) {
+    const request = attendanceEntry({
+      entryKind: "correction",
+      offsetMinutes: 60,
+      recordedByPersonId: "worker",
+      correctionStatus: "requested",
+      correctionActorId: "worker",
+      ...patch,
+      extension: {
+        ...attendanceEntry().extension!,
+        ...patch.extension,
+        authorKind: "worker",
+        direction: "worker_request",
+      },
+    });
+    const waiting = decision === "waiting";
+    const answers = waiting
+      ? []
+      : [
+          attendanceEntry({
+            ...request,
+            entryId: `${decision}-${request.entryId}`,
+            recordedAt: new Date(Date.parse(request.recordedAt) + 3_600_000).toISOString(),
+            sequenceNo: request.sequenceNo + 1,
+            recordedByPersonId: "manager",
+            correctionStatus: decision,
+            correctionActorId: "manager",
+            extension: {
+              ...request.extension!,
+              selfApproved: false,
+              authorKind: "manager",
+              respondsToEntryId: request.entryId,
+            },
+          }),
+        ];
+    const item = attendanceItem({
+      id: `item-${request.entryId}`,
+      direction: "worker_request",
+      status: waiting ? "waiting-manager" : decision,
+      readyToApply: waiting,
+      requestEntryIds: [request.entryId],
+      responseEntryIds: answers.map((answer) => answer.entryId),
+      changes: [
+        {
+          target: request.correctsEntryId
+            ? { entryId: request.correctsEntryId }
+            : { missingKind: request.extension!.missingEntryKind! },
+          at: request.eventAt,
+          offsetMinutes: request.offsetMinutes,
+        },
+      ],
+      reason: request.correctionReason!,
+      requestedByPersonId: "worker",
+      history: [request, ...answers],
+    });
+    return { request, answers, item };
+  }
+
+  it("keeps a manager's decline under a reopened automatic clock-out's one line", async () => {
+    const clockIn = attendanceEntry({
+      entryId: "clock-in",
+      entryKind: "in",
+      eventAt: "2026-11-26T08:00:00.000Z",
+      recordedAt: "2026-11-26T08:00:00.000Z",
+      offsetMinutes: 60,
+      sequenceNo: 1,
+      recordedByPersonId: "worker",
+      extension: { ...attendanceEntry().extension!, authorKind: "worker" },
+    });
+    const automatic = attendanceEntry({
+      eventAt: "2026-11-26T16:00:00.000Z",
+      recordedAt: "2026-11-27T04:00:00.000Z",
+      offsetMinutes: 60,
+    });
+    const { request, answers, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-26T17:00:00.000Z",
+        recordedAt: "2026-11-27T09:00:00.000Z",
+        sequenceNo: 3,
+        correctsEntryId: automatic.entryId,
+        correctionReason: "Worked later",
+      },
+      "declined",
+    );
+    const prompt = attendancePrompt({
+      businessDay: "2026-11-26",
+      day: {
+        businessDay: "2026-11-26",
+        startAt: "2026-11-26T04:00:00.000Z",
+        endAt: "2026-11-27T04:00:00.000Z",
+      },
+      timeZone: "Europe/Madrid",
+      history: [clockIn, automatic, request, ...answers],
+    });
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual([
+      "Thu 26 Nov",
+      "Waitron clocked you out at 17:00, when you last used a till.",
+      "You asked to change it to 18:00: Worked later · declined by a manager",
+    ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual([
+      "jue 26 nov",
+      "Waitron registró tu salida a las 17:00, cuando usaste una caja por última vez.",
+      "Pediste cambiarlo a las 18:00: Worked later · rechazada por un responsable",
+    ]);
+  });
+
+  it("names the clock-in in force once a manager approved moving it", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const clockIn = attendanceEntry({
+      ...missing.history[0]!,
+      eventAt: "2026-11-23T08:00:00.000Z",
+      recordedAt: "2026-11-23T08:00:00.000Z",
+    });
+    const breakStart = attendanceEntry({
+      ...clockIn,
+      entryId: "break-start",
+      entryKind: "break_start",
+      eventAt: "2026-11-23T19:15:00.000Z",
+      recordedAt: "2026-11-23T19:15:00.000Z",
+      sequenceNo: 2,
+    });
+    const breakEnd = attendanceEntry({
+      ...breakStart,
+      entryId: "break-end",
+      entryKind: "break_end",
+      eventAt: "2026-11-23T19:45:00.000Z",
+      recordedAt: "2026-11-23T19:45:00.000Z",
+      sequenceNo: 3,
+    });
+    const { request, answers, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-23T17:00:00.000Z",
+        recordedAt: "2026-11-23T20:00:00.000Z",
+        sequenceNo: 4,
+        correctsEntryId: clockIn.entryId,
+        correctionReason: "Forgot to clock in",
+      },
+      "approved",
+    );
+    const prompt = {
+      ...missing,
+      history: [clockIn, breakStart, breakEnd, request, ...answers],
+    };
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual(["Mon 23 Nov", "Clocked in at 18:00, no clock-out."]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T17:00:00.000Z");
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual(["lun 23 nov", "Entrada a las 18:00, sin salida."]);
+  });
+
+  it("names a clock-in a manager approved adding, with no other line", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const { request, answers, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-23T17:00:00.000Z",
+        recordedAt: "2026-11-23T20:00:00.000Z",
+        sequenceNo: 1,
+        correctionReason: "Forgot to clock in",
+        extension: { ...attendanceEntry().extension!, missingEntryKind: "in" },
+      },
+      "approved",
+    );
+    const prompt = { ...missing, history: [request, ...answers] };
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual(["Mon 23 Nov", "Clocked in at 18:00, no clock-out."]);
+    expect(card.querySelector("p time")!.getAttribute("datetime")).toBe("2026-11-23T17:00:00.000Z");
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual(["lun 23 nov", "Entrada a las 18:00, sin salida."]);
+  });
+
+  it("keeps a change still waiting for a manager under a missing clock-out's one line", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const clockIn = attendanceEntry({
+      ...missing.history[0]!,
+      eventAt: "2026-11-23T08:00:00.000Z",
+      recordedAt: "2026-11-23T08:00:00.000Z",
+    });
+    const { request, answers, item } = workerRequest(
+      {
+        entryId: "request",
+        eventAt: "2026-11-23T17:00:00.000Z",
+        recordedAt: "2026-11-23T20:00:00.000Z",
+        sequenceNo: 2,
+        correctsEntryId: clockIn.entryId,
+        correctionReason: "Forgot to clock in",
+      },
+      "waiting",
+    );
+    const prompt = { ...missing, history: [clockIn, request, ...answers] };
+    const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    const read = () => Array.from(card.querySelectorAll("h2, p, li"), words);
+    expect(read()).toEqual([
+      "Mon 23 Nov",
+      "Clocked in at 09:00, no clock-out.",
+      "You asked to change it to 18:00: Forgot to clock in",
+    ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(read()).toEqual([
+      "lun 23 nov",
+      "Entrada a las 09:00, sin salida.",
+      "Pediste cambiarlo a las 18:00: Forgot to clock in",
+    ]);
+  });
+
+  it("keeps the list when a missing clock-out's day has no single clock-in in force", async () => {
+    const [missing] = attendanceMissingTimesPrompts();
+    const [clockIn] = missing.history;
+    const prompt = {
+      ...missing,
+      history: [
+        clockIn!,
+        attendanceEntry({
+          ...clockIn!,
+          entryId: "second-clock-in",
+          eventAt: "2026-11-23T19:10:00.000Z",
+          recordedAt: "2026-11-23T19:10:00.000Z",
+          sequenceNo: 2,
+        }),
+      ],
+    };
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const card = el.shadowRoot!.querySelector("article")!;
+    expect(Array.from(card.querySelectorAll("h2, p, li"), words)).toEqual([
+      "Mon 23 Nov",
+      "Some times are missing.",
+      "Clocked in 19:10",
+      "Clocked in 20:10",
+    ]);
   });
 
   it("uses the singular Spanish hour article on clock-outs and answers at one", async () => {
@@ -556,7 +931,7 @@ describe("attendance questions before work", () => {
     el.locale = "es-ES";
     await el.updateComplete;
     expect(button(el, "[data-confirm]").textContent!.trim()).toBe("Es correcto");
-    expect(button(el, "[data-edit]").textContent!.trim()).toBe("No, salí a las…");
+    expect(button(el, "[data-edit]").textContent!.trim()).toBe("Corregir mis horas");
     expect(button(el, "[data-cancel]").textContent!.trim()).toBe("Responder más tarde");
     expect(el.shadowRoot!.textContent).not.toMatch(/My hours|Mis horas|Clock in/);
   });
