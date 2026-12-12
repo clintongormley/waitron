@@ -1640,8 +1640,9 @@ receipt** before choosing **Pay**. When Pay asks for the payer’s choice, selec
 or the option for a separate document. Pay shows **Separate invoice** when it has full invoice
 details for the payment and **Separate receipt** when it has none.
 
-For a full invoice, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
-choose **Use for this payment**. **Full invoice instead**, **Change** and **Receipt instead** appear
+After choosing the separate option, choose **Full invoice instead** to enter the customer's details
+and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
+**Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
 a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose

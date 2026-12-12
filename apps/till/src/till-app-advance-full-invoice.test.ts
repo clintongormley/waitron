@@ -38,7 +38,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { takeCash } from "../test/cash-pay.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
@@ -673,8 +673,16 @@ describe("till-app: a part payer's own full invoice", () => {
 
   it("on a Counter bill, Yes then Full invoice sends the payer's invoice and writes nothing to the bill", async () => {
     const el = await counterAsked();
+    const separateLabel = () =>
+      segmentedButton(
+        dialog(el)!.shadowRoot!,
+        "[data-pay-own-receipt] wt-segmented-control",
+        "separate",
+      )?.textContent?.trim();
+    expect(separateLabel()).toBe("Separate receipt");
     await answerOwnReceipt(el, "yes");
     await chooseGuest(el, "[data-full-invoice-instead]");
+    await expect.poll(separateLabel).toBe("Separate invoice");
 
     await takeCounterPart(el);
     expect(sent()).toHaveLength(1);

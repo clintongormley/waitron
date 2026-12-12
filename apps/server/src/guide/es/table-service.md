@@ -1739,8 +1739,9 @@ factura, pregúntale si quiere su propio ticket o factura por ese importe. En **
 la opción para un documento por separado. Se muestra **Factura propia** si el cobro tiene
 datos de factura completa y **Ticket propio** si no los tiene.
 
-Para darle una factura completa, elige **Factura completa en su lugar**, rellena los datos del cliente y
-cómo se envía, y elige **Usar en este cobro**. **Factura completa en su lugar**, **Cambiar** y
+Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
+para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.
+**Factura completa en su lugar**, **Cambiar** y
 **Ticket en su lugar** solo aparecen en un dispositivo cuyo perfil **Toma pedidos**; en otro
 dispositivo, el documento propio del pago sigue la elección de la cuenta. En una cuenta con factura
 completa, el documento propio del pago parte de una factura completa a nombre del cliente de la
