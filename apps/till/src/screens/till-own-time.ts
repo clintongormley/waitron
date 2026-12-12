@@ -1,5 +1,6 @@
 import type {
   AttendanceCommandPayload,
+  AttendancePrompt,
   OwnAttendanceCommand,
 } from "@waitron/workforce/attendance-contract";
 import { html, nothing, type LitElement } from "lit";
@@ -47,6 +48,7 @@ interface AttendanceEditor {
   kind: "request" | "disagree";
   changes: AttendanceChange[];
   day?: AttendanceDayView;
+  missingKinds?: AttendancePrompt["missingKinds"];
   questionId: string | null;
   itemId: string | null;
   timeZone: string;
@@ -522,7 +524,7 @@ export class TillOwnTime {
     this.attendanceEditor = null;
   }
 
-  #editAttendancePrompt(promptId: string, disagree = false): void {
+  async #editAttendancePrompt(promptId: string, disagree = false): Promise<void> {
     const inbox = this.attendanceSnapshot?.inbox;
     const prompt = inbox?.prompts.find((candidate) => candidate.id === promptId);
     if (
@@ -533,7 +535,16 @@ export class TillOwnTime {
     )
       return;
     const changes: AttendanceChange[] = [];
-    if (!disagree) {
+    const wholeDay =
+      !disagree &&
+      (prompt.kind === "automatic-out" ||
+        (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in")));
+    let day: AttendanceDayView | undefined;
+    if (wholeDay && prompt.businessDay) {
+      const version = ++this.#attendancePanelVersion;
+      day = (await this.#attendance?.readDay(prompt.businessDay)) ?? undefined;
+      if (!day || version !== this.#attendancePanelVersion) return;
+    } else if (!disagree) {
       if (prompt.kind === "automatic-out") {
         const entry = prompt.history.find((entry) => entry.entryId === prompt.automaticEntryId);
         if (!entry) return;
@@ -551,6 +562,8 @@ export class TillOwnTime {
     this.attendanceEditor = {
       kind: disagree ? "disagree" : "request",
       changes,
+      day,
+      missingKinds: prompt.missingKinds,
       questionId: prompt.questionId,
       itemId: prompt.itemId,
       timeZone: prompt.timeZone,
@@ -582,7 +595,7 @@ export class TillOwnTime {
   }
 
   #saveAttendanceCorrection(
-    event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>,
+    event: CustomEvent<{ changes: AttendanceChange[]; reason: string; date?: string }>,
   ): void {
     event.stopPropagation();
     const editor = this.attendanceEditor;
@@ -595,6 +608,7 @@ export class TillOwnTime {
             questionId: editor.questionId,
             changes: event.detail.changes,
             reason: event.detail.reason,
+            ...(event.detail.date && { date: event.detail.date }),
           };
     void this.#sendAttendance(payload, editor.revision);
   }
@@ -646,6 +660,7 @@ export class TillOwnTime {
               .open=${true}
               .initialChanges=${this.attendanceEditor.changes}
               .workerDay=${this.attendanceEditor.day}
+              .missingKinds=${this.attendanceEditor.missingKinds ?? []}
               .timeZone=${this.attendanceEditor.timeZone}
               .reasonOnly=${this.attendanceEditor.kind === "disagree"}
               .busy=${snapshot?.busy ?? false}
@@ -845,7 +860,7 @@ export class TillOwnTime {
       .error=${attendanceMessage}
       @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
         event.stopPropagation();
-        this.#editAttendancePrompt(event.detail.prompt.id);
+        void this.#editAttendancePrompt(event.detail.prompt.id);
       }}
       @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
         event.stopPropagation();
@@ -867,7 +882,7 @@ export class TillOwnTime {
           const prompt = this.attendanceSnapshot?.inbox?.prompts.find(
             (prompt) => prompt.itemId === event.detail.itemId,
           );
-          if (prompt) this.#editAttendancePrompt(prompt.id, true);
+          if (prompt) void this.#editAttendancePrompt(prompt.id, true);
         }
       }}
       @cancel-attendance=${(event: Event) => {

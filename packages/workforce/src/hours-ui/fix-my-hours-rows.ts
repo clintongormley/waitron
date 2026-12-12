@@ -1,0 +1,106 @@
+import type { AttendanceChange, AttendanceDayView } from "../attendance-contract.js";
+import { dayEditorRows } from "../attendance-day-edit.js";
+import { clockKind, type ClockKind } from "./hours-day-editor.js";
+import { timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
+
+export interface FixRow extends TimeDraft {
+  kind?: ClockKind;
+  shift?: number;
+  optional?: boolean;
+}
+
+const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
+  ...timeDraft({ target: { missingKind: kind }, at: "", offsetMinutes: 0 }),
+  kind,
+  shift,
+  ...(optional && { optional }),
+});
+
+function nextDate(date: string): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Every time of the worker's day in time order; a shift with no clock-out gets an empty one,
+ * which only the question's missing kinds make required. A day with no times offers a shift. */
+export function fixMyHoursRows(
+  day: AttendanceDayView,
+  missingKinds: readonly ClockKind[],
+): FixRow[] {
+  const rows: FixRow[] = [];
+  let shift = 0;
+  let open = false;
+  const close = () => {
+    if (open) rows.push(empty("out", shift, !missingKinds.includes("out")));
+    open = false;
+  };
+  for (const change of dayEditorRows(day, [])) {
+    const kind = clockKind({ view: day, name: "" }, change);
+    if (kind === "in") {
+      close();
+      if (rows.length) shift++;
+      open = true;
+    } else if (kind === "out") open = false;
+    rows.push({ ...timeDraft(change), kind, shift });
+  }
+  close();
+  const blank = rows.length === 0;
+  if (blank || (missingKinds.includes("in") && !rows.some(({ kind }) => kind === "in"))) {
+    if (!blank) shift++;
+    rows.push(empty("in", shift, false));
+  }
+  const emptyOut = rows.some(({ kind, target }) => kind === "out" && "missingKind" in target);
+  if (blank || (missingKinds.includes("out") && !emptyOut)) rows.push(empty("out", shift, false));
+  return withShiftDates(rows, day.date);
+}
+
+/** A clock-in keeps its recorded date; every other time is on its clock-in's date, or the next
+ * day when it is earlier than the clock-in. */
+export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
+  let start: FixRow | undefined;
+  return rows.map((row) => {
+    const recorded = wallTime(row.original).slice(0, 10);
+    const fromStart =
+      row.kind !== "in" &&
+      start?.shift === row.shift &&
+      validTime(start!.time) &&
+      validTime(row.time);
+    const date =
+      row.kind === "in"
+        ? recorded || workDate
+        : fromStart
+          ? row.time < start!.time
+            ? nextDate(start!.date)
+            : start!.date
+          : recorded || start?.date || workDate;
+    const dated = { ...row, date };
+    if (row.kind === "in") start = dated;
+    return dated;
+  });
+}
+
+export function isSkipped(row: FixRow): boolean {
+  return !!row.optional && row.time === "";
+}
+
+/** `resolved` holds one change for each row that is not skipped, in row order. */
+export function changedTimes(rows: FixRow[], resolved: AttendanceChange[]): AttendanceChange[] {
+  const kept = rows.filter((row) => !isSkipped(row));
+  return resolved.filter(({ target, at, offsetMinutes }, index) => {
+    const { original } = kept[index]!;
+    return (
+      "missingKind" in target || at !== original.at || offsetMinutes !== original.offsetMinutes
+    );
+  });
+}
+
+export function canSendFix(rows: FixRow[], opened: FixRow[], reason: string): boolean {
+  return (
+    reason.trim() !== "" &&
+    rows.some(
+      ({ time, date, offset }, index) =>
+        time !== opened[index]?.time ||
+        date !== opened[index]?.date ||
+        offset !== opened[index]?.offset,
+    )
+  );
+}

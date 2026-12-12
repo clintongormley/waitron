@@ -301,7 +301,7 @@ it("reads the current own day before fixing and sends a reasoned request without
     .shadowRoot!.querySelector("textarea")!;
   await page.elementLocator(time).fill("19:00");
   await page.elementLocator(reason).fill("Finished stock count");
-  await page.elementLocator(editor).getByRole("button", { name: "Ask a manager" }).click();
+  await page.elementLocator(editor).getByRole("button", { name: "Send for approval" }).click();
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(paths).toContain("/management-api/me/attendance/day?date=2026-01-05");
   expect(sent[0]).toEqual({
@@ -309,6 +309,7 @@ it("reads the current own day before fixing and sends a reasoned request without
     expectedRevision: "day-current",
     action: "request",
     questionId: null,
+    date: "2026-01-05",
     changes: [
       { target: { entryId: "automatic-out" }, at: "2026-01-05T18:00:00.000Z", offsetMinutes: 60 },
     ],
@@ -355,7 +356,7 @@ it("keeps the typed correction when a live update replaces the selected day's re
       .shadowRoot!.querySelector("input")!;
   const time = timeInput();
   await page.elementLocator(time).fill("19:00");
-  const send = editor.getByRole("button", { name: "Ask a manager" });
+  const send = editor.getByRole("button", { name: "Send for approval" });
   await expect.element(send, { timeout: 2000 }).toBeEnabled();
   current = day();
   current.revision = "changed-by-a-manager";
@@ -367,19 +368,13 @@ it("keeps the typed correction when a live update replaces the selected day's re
   await expect.element(editor.getByText("Your hours changed.", { exact: false })).toBeVisible();
   expect(time.value).toBe("19:00");
   await expect.element(reason).toHaveValue("Finished stock count");
-  expect(
-    sharedDialog.shadowRoot!.querySelector("wt-combobox")!.options.map(({ label }) => label),
-  ).toContain("Clocked out · 18:00");
+  expect(sharedDialog.workerDay?.revision).toBe("day-current");
   save(el);
   expect(sent).toEqual([]);
   await editor.getByRole("button", { name: "Cancel" }).click();
   await expect.poll(() => sharedDialog.open).toBe(false);
   await openCorrection(el);
-  await expect
-    .poll(() =>
-      sharedDialog.shadowRoot!.querySelector("wt-combobox")!.options.map(({ label }) => label),
-    )
-    .toContain("Clocked out · 20:00");
+  await expect.poll(() => timeInput().value).toBe("20:00");
   await expect
     .element(editor.getByText("Your hours changed.", { exact: false }))
     .not.toBeInTheDocument();
@@ -389,20 +384,28 @@ it("keeps the typed correction when a live update replaces the selected day's re
   await expect.poll(() => sent[0]?.expectedRevision).toBe("changed-by-a-manager");
   await expect.poll(() => sharedDialog.open).toBe(false);
 });
-it("offers a blank missing shift through the reused worker request form", async () => {
-  const { el } = await mount();
+it("offers a blank shift through the reused worker request form on a day with no times", async () => {
+  const empty = day();
+  empty.record = { ...empty.record, entries: [], sessions: [] };
+  const { el } = await mount({
+    fetch: async (url) =>
+      url.endsWith("/inbox")
+        ? inbox()
+        : url.includes("/day?")
+          ? empty
+          : hoursView({ selection: { kind: "week" } }),
+  });
   await openDay(el);
   await openCorrection(el);
   const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
-  const chooser = editor.shadowRoot!.querySelector("wt-combobox")!;
-  const shift = chooser.options.find(({ label }) => label === "Add missing clock-in and clock-out");
-  expect(shift).toBeDefined();
-  await chooseOption(chooser, shift!.value);
-  await editor.updateComplete;
+  expect(editor.shadowRoot!.querySelector("wt-combobox")).toBeNull();
   const times =
     editor.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]');
-  expect([...times].map(({ value }) => value)).toEqual(["", ""]);
+  expect([...times].map(({ label, value }) => [label, value])).toEqual([
+    ["Clocked in", ""],
+    ["Clocked out", ""],
+  ]);
 });
 it("does not authorise a forged summary target and uses only the current inbox revision for confirmation", async () => {
   const { el, sent } = await mount();
@@ -420,63 +423,71 @@ it("does not authorise a forged summary target and uses only the current inbox r
 it.each([
   {
     kind: "automatic-out" as const,
-    changes: [
-      {
-        target: { entryId: "automatic-out" },
-        at: "2026-01-05T17:00:00.000Z",
-        offsetMinutes: 60,
-      },
-    ],
+    missingKinds: [],
+    field: "attendanceTime0",
+    change: { target: { entryId: "automatic-out" } },
   },
   {
     kind: "missing-times" as const,
-    changes: [{ target: { missingKind: "out" }, at: "", offsetMinutes: 0 }],
+    missingKinds: ["out" as const],
+    field: "attendanceTime1",
+    change: { target: { missingKind: "out" } },
   },
-])("opens an editable correction from a $kind Hours question", async ({ kind, changes }) => {
-  const automatic = kind === "automatic-out";
-  const prompt = attendancePrompt({
-    personId: "p1",
-    businessDay: "2026-01-05",
-    kind,
-    automaticEntryId: automatic ? "automatic-out" : null,
-    missingKinds: automatic ? [] : ["out"],
-    history: automatic
-      ? [attendanceEntry({ eventAt: "2026-01-05T17:00:00.000Z", offsetMinutes: 60 })]
-      : [],
-  });
-  const { el, sent } = await mount({
-    fetch: async (url, method, body) => {
-      if (method === "POST") {
-        return {
-          commandId: (body as OwnAttendanceCommand).commandId,
-          entryIds: ["requested"],
-          replayed: false,
-        };
-      }
-      if (url.endsWith("/inbox")) return { ...inbox(), prompts: [prompt] };
-      if (url.includes("/day?")) return day();
-      return hoursView({ selection: { kind: "week" } });
-    },
-  });
-  await ready(el);
-  await answerQuestion(el, "edit");
-  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
-  await expect.poll(() => editor.open).toBe(true);
-  expect(editor.initialChanges).toEqual(changes);
-  expect(editor.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Request a time change");
-  expect(editor.shadowRoot!.querySelector(".preview")).toBeNull();
-  if (automatic) {
-    save(el);
+])(
+  "opens the whole day's Fix my hours from a $kind Hours question and answers it",
+  async ({ kind, missingKinds, field, change }) => {
+    const automatic = kind === "automatic-out";
+    const prompt = attendancePrompt({
+      personId: "p1",
+      businessDay: "2026-01-05",
+      kind,
+      automaticEntryId: automatic ? "automatic-out" : null,
+      missingKinds,
+      history: automatic
+        ? [attendanceEntry({ eventAt: "2026-01-05T17:00:00.000Z", offsetMinutes: 60 })]
+        : [],
+    });
+    const { el, sent } = await mount({
+      fetch: async (url, method, body) => {
+        if (method === "POST") {
+          return {
+            commandId: (body as OwnAttendanceCommand).commandId,
+            entryIds: ["requested"],
+            replayed: false,
+          };
+        }
+        if (url.endsWith("/inbox")) return { ...inbox(), prompts: [prompt] };
+        if (url.includes("/day?")) return day();
+        return hoursView({ selection: { kind: "week" } });
+      },
+    });
+    await ready(el);
+    await answerQuestion(el, "edit");
+    const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+    await expect.poll(() => editor.open).toBe(true);
+    expect([editor.workerDay?.date, editor.missingKinds]).toEqual(["2026-01-05", missingKinds]);
+    expect(editor.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Fix my hours");
+    const input = (selector: string) =>
+      page.elementLocator(
+        editor
+          .shadowRoot!.querySelector(selector)!
+          .shadowRoot!.querySelector<HTMLElement>("input, textarea")!,
+      );
+    await input(`[name="${field}"]`).fill("19:00");
+    await input('[name="attendanceReason"]').fill("Finished stock count");
+    await page.elementLocator(editor).getByRole("button", { name: "Send for approval" }).click();
     await expect
       .poll(() => sent[0])
       .toMatchObject({
         action: "request",
         questionId: "question",
+        date: "2026-01-05",
         expectedRevision: "inbox-current",
+        changes: [{ ...change, at: "2026-01-05T18:00:00.000Z", offsetMinutes: 60 }],
       });
     await expect.poll(() => editor.open).toBe(false);
-  }
-});
+  },
+);
 
 it("retires a held old person's read and never publishes it in a new owner", async () => {
   const held = deferred<unknown>();

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
+import { fixDay } from "../../test/fix-my-hours-fixtures.js";
 import { hoursDay } from "../../test/hours-view-fixtures.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
 import "./attendance-correction-dialog.js";
@@ -38,6 +39,15 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
           initialChanges: [{ target: { missingKind: "out" as const }, at: "", offsetMinutes: 0 }],
         },
         { dashboard: true, workerDay: hoursDay() },
+        {
+          workerDay: fixDay([
+            ["in", "2026-11-26T20:00"],
+            ["break_start", "2026-11-26T22:00"],
+            ["break_end", "2026-11-26T22:15"],
+            ["out", "2026-11-27T00:30"],
+          ]),
+        },
+        { workerDay: fixDay([["in", "2026-11-26T17:10"]]), missingKinds: ["out" as const] },
         { dashboard: true, managerDay: { name: "Ana", view: openShift() } },
         {
           busy: true,

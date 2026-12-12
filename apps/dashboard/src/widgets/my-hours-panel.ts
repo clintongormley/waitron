@@ -121,6 +121,7 @@ export class MyHoursPanel extends LitElement {
   @state() private editorOpen = false;
   @state() private editorChanges: AttendanceChange[] = [];
   @state() private editorDay?: AttendanceDayView;
+  @state() private editorMissing: AttendanceInbox["prompts"][number]["missingKinds"] = [];
   @state() private exportOptions: AttendanceExportOptions | null = null;
   @state() private exportOpen = false;
   @state() private exportError: { error: unknown } | null = null;
@@ -391,9 +392,15 @@ export class MyHoursPanel extends LitElement {
       return false;
     }
   }
-  #edit(changes: AttendanceChange[], question: string | null = null, item: string | null = null) {
+  #edit(
+    changes: AttendanceChange[],
+    question: string | null = null,
+    item: string | null = null,
+    missing: AttendanceInbox["prompts"][number]["missingKinds"] = [],
+  ) {
     if (!this.day || this.#blocked || this.editorOpen || !this.active || !this.isConnected) return;
     this.editorDay = this.day;
+    this.editorMissing = missing;
     this.#editorRevision = question || item ? this.inbox!.revision : this.day.revision;
     this.#editorQuestion = question;
     this.#editorItem = item;
@@ -449,22 +456,18 @@ export class MyHoursPanel extends LitElement {
       return;
     if (action === "disagree" && pendingProposal) this.#edit([], null, item.id);
     else if (action === "edit" && prompt.kind !== "proposal") {
-      const automatic = prompt.history.find((e) => e.entryId === prompt.automaticEntryId);
+      const wholeDay = prompt.kind === "automatic-out" || !prompt.missingKinds.includes("in");
       this.#edit(
-        automatic
-          ? [
-              {
-                target: { entryId: automatic.entryId },
-                at: automatic.eventAt,
-                offsetMinutes: automatic.offsetMinutes,
-              },
-            ]
+        wholeDay
+          ? []
           : prompt.missingKinds.map((missingKind) => ({
               target: { missingKind },
               at: "",
               offsetMinutes: 0,
             })),
         prompt.questionId,
+        null,
+        wholeDay ? prompt.missingKinds : [],
       );
     }
   }
@@ -722,6 +725,7 @@ export class MyHoursPanel extends LitElement {
         dashboard
         .locale=${currentLocale()}
         .workerDay=${workerDay}
+        .missingKinds=${this.editorMissing}
         .open=${this.editorOpen}
         .initialChanges=${this.editorChanges}
         .timeZone=${this.editorDay?.timeZone ?? "UTC"}

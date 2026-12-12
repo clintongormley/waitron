@@ -3,7 +3,7 @@ import type {
   AttendanceDayView,
   CorrectionItem,
 } from "../attendance-contract.js";
-import { dayEditorRows, effectiveClockEntries, originalEntry } from "../attendance-day-edit.js";
+import { dayEditorRows, originalEntry } from "../attendance-day-edit.js";
 import { hoursText as t } from "./strings.js";
 import { storedAttendanceTime } from "./time.js";
 
@@ -32,7 +32,7 @@ export function recordedDate(
   return entry && storedAttendanceTime(entry.eventAt, entry.offsetMinutes).slice(0, 10);
 }
 
-function clockKind(day: ManagerDay, change: AttendanceChange): ClockKind | undefined {
+export function clockKind(day: ManagerDay, change: AttendanceChange): ClockKind | undefined {
   if ("missingKind" in change.target) return change.target.missingKind;
   const previous = recorded(day, change.target);
   const byId = new Map(day.view.record.entries.map(({ entry }) => [entry.entryId, entry]));
@@ -158,59 +158,4 @@ export function managerDayField(
     notes: [before, proposed, asked].filter(Boolean).join(" · "),
     requested: !!request,
   };
-}
-
-export function workerChoices(day: AttendanceDayView, locale: string) {
-  const entryById = new Map(
-    effectiveClockEntries(day.record.entries.map(({ entry }) => entry)).map((entry) => [
-      entry.entryId,
-      entry,
-    ]),
-  );
-  const recorded = dayEditorRows(day, []).map((change) => {
-    const entry = "entryId" in change.target ? entryById.get(change.target.entryId) : undefined;
-    const kind = entry?.entryKind;
-    const label =
-      kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
-        ? t(locale, `hours.entry_${kind}`)
-        : t(locale, "attendance.original");
-    const time = storedAttendanceTime(change.at, change.offsetMinutes);
-    return {
-      label: `${label} · ${time.slice(11, 16)}${dayOffsetSuffix(time.slice(0, 10), day.date)}`,
-      changes: [change],
-    };
-  });
-  const missing = (missingKind: ClockKind): AttendanceChange => ({
-    target: { missingKind },
-    at: "",
-    offsetMinutes: 0,
-  });
-  return [
-    ...recorded,
-    ...(["in", "out", "break_start", "break_end"] as const).map((kind) => ({
-      label: t(locale, `clock.${kind}`),
-      changes: [missing(kind)],
-    })),
-    { label: t(locale, "attendance.add_shift"), changes: [missing("in"), missing("out")] },
-    {
-      label: t(locale, "attendance.add_break"),
-      changes: [missing("break_start"), missing("break_end")],
-    },
-  ];
-}
-
-export function workerTimeDate(
-  day: AttendanceDayView,
-  original: AttendanceChange,
-  time: string,
-): string | undefined {
-  const at = Date.parse(original.at);
-  const shift = day.record.sessions.find(
-    ({ startedAt, endedAt }) => Date.parse(startedAt) < at && at <= Date.parse(endedAt),
-  );
-  if (!shift) return undefined;
-  const start = storedAttendanceTime(shift.startedAt, shift.startOffsetMinutes);
-  const date = start.slice(0, 10);
-  if (time >= start.slice(11, 16)) return date;
-  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 }

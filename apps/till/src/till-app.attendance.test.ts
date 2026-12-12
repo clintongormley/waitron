@@ -21,6 +21,7 @@ import {
   attendancePrompt,
 } from "../test/attendance-fixtures.js";
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
+import type { TimeEntryRecord } from "@waitron/workforce/projection";
 import type { TillClockState } from "./api/attendance-api.js";
 import { ServerRouter } from "./api/server-router.js";
 import type { TillApp } from "./till-app.js";
@@ -814,12 +815,81 @@ async function saveCorrection(el: TillApp) {
   const dialog = await correction(el);
   await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
 }
+function dayOf(f: Awaited<ReturnType<typeof clockApp>>, entries: TimeEntryRecord[]) {
+  f.api.getAttendanceDay.mockImplementation(async (date: string) => ({
+    personId: "p1",
+    date,
+    revision: "day-revision",
+    timeZone: "Europe/Madrid",
+    record: {
+      entries: entries.map((entry) => ({
+        entry: { ...entry, personId: "p1" },
+        author: { kind: "automatic" as const, personId: null },
+        effective: true,
+        confirmed: true,
+        confirmedByWorker: false,
+        selfApproved: false,
+        corrected: false,
+        disputed: false,
+        closedPeriodIds: [],
+      })),
+      sessions: [],
+      closures: [],
+      closedPeriodImpacts: [],
+    },
+    items: [],
+  }));
+}
 describe("till correction editors", () => {
+  it("Fix my hours on Waitron's clock-out card opens the whole day and sends it with the question", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());
+    dayOf(f, [
+      attendanceEntry({
+        entryId: "in",
+        entryKind: "in",
+        eventAt: "2026-10-13T18:00:00.000Z",
+        extension: null,
+      }),
+      attendanceEntry(),
+    ]);
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-edit]");
+    const editor = await correction(f.el);
+    await vi.waitFor(() =>
+      expect(
+        [...editor.shadowRoot!.querySelectorAll("wt-input")].map((field) => field.value),
+      ).toEqual(["20:00", "01:30"]),
+    );
+    expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-10-13", expect.anything());
+    await fillCorrection(f.el, "attendanceTime1", "02:10");
+    await fillCorrection(f.el, "attendanceReason", "Closed late");
+    await saveCorrection(f.el);
+    await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
+    expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
+      commandId: expect.any(String),
+      expectedRevision: "revision",
+      action: "request",
+      questionId: "question",
+      date: "2026-10-13",
+      changes: [
+        {
+          target: { entryId: "automatic-out" },
+          at: "2026-10-14T00:10:00.000Z",
+          offsetMinutes: 120,
+        },
+      ],
+      reason: "Closed late",
+    });
+  });
+
   it("Fix my hours opens the recorded time, submits a reasoned change, then closes before refresh", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox
       .mockResolvedValueOnce(inbox())
       .mockRejectedValueOnce(new TypeError("refresh offline"));
+    dayOf(f, [attendanceEntry()]);
     await signIn(f.el);
     await askAtClockIn(f);
     await questionButton(f.el, "[data-edit]");
@@ -835,6 +905,7 @@ describe("till correction editors", () => {
         expectedRevision: "revision",
         action: "request",
         questionId: "question",
+        date: "2026-10-13",
         changes: [
           {
             target: { entryId: "automatic-out" },
@@ -929,26 +1000,39 @@ describe("till correction editors", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
-  it("Fix my hours offers both ends of a missing shift", async () => {
+  it("My hours' Fix my hours opens the whole day, offering a shift to fill on a day with no times", async () => {
     const f = await clockApp({ state: clockState("working", "in") });
     await signIn(f.el);
     await working(f.el);
     const day = await openHoursDay(f.el);
     await userEvent.click(day.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]")!);
     const editor = await correction(f.el);
-    const picker = editor.shadowRoot!.querySelector("wt-combobox")!;
-    const choice = picker.options.find(({ label }) => label === t("attendance.add_shift"))!;
-    picker.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: choice.value },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector("wt-combobox")).toBeNull();
     expect(
-      [...editor.shadowRoot!.querySelectorAll("wt-input")].map((field) => field.value),
-    ).toEqual(["2026-01-05", "", "2026-01-05", ""]);
+      [...editor.shadowRoot!.querySelectorAll("wt-input")].map(({ type, label, value }) => [
+        type,
+        label,
+        value,
+      ]),
+    ).toEqual([
+      ["time", "Clocked in", ""],
+      ["time", "Clocked out", ""],
+    ]);
+    await fillCorrection(f.el, "attendanceTime0", "09:00");
+    await fillCorrection(f.el, "attendanceTime1", "13:00");
+    await fillCorrection(f.el, "attendanceReason", "Forgot the clock");
+    await saveCorrection(f.el);
+    await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
+    expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toMatchObject({
+      action: "request",
+      questionId: null,
+      date: "2026-01-05",
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-01-05T08:00:00.000Z", offsetMinutes: 60 },
+        { target: { missingKind: "out" }, at: "2026-01-05T12:00:00.000Z", offsetMinutes: 60 },
+      ],
+      reason: "Forgot the clock",
+    });
   });
 });
 
@@ -1032,6 +1116,7 @@ it.each(["editor", "day"])("retries a lost retime from the %s", async (surface) 
     expectedRevision: "day-revision",
     action: "request",
     questionId: null,
+    date: "2026-01-05",
     reason: "Finished the delivery",
     changes: [
       { target: { entryId: "automatic-out" }, at: "2026-01-05T01:10:00.000Z", offsetMinutes: 60 },
@@ -1042,9 +1127,7 @@ it.each(["editor", "day"])("retries a lost retime from the %s", async (surface) 
   await vi.waitFor(() => expect(editor.busy).toBe(false));
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
   if (surface === "day") {
-    await userEvent.click(
-      editor.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
-    );
+    await userEvent.keyboard("{Escape}");
     const leave = await vi.waitFor(() => {
       const question = f.el.shadowRoot!.querySelector("wt-unsaved-changes");
       expect(question?.open).toBe(true);
@@ -1081,6 +1164,7 @@ it("a submitted correction goes to the manager and the clock-in goes ahead", asy
   f.api.getAttendanceInbox
     .mockResolvedValueOnce(inbox())
     .mockResolvedValue({ ...empty(), items: [item] });
+  dayOf(f, [attendanceEntry()]);
   f.api.sendAttendanceCommand.mockImplementationOnce(async (command) => ({
     commandId: command.commandId,
     entryIds: ["new-request"],

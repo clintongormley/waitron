@@ -24,42 +24,24 @@ export const correctionDialogStyles = css`
   :host([dashboard]) .manager-actions {
     justify-items: center;
   }
-  .worker-fields {
-    padding: var(--wt-space-3) var(--wt-space-4);
-    margin-inline: auto;
-  }
-  :host([dashboard]) .worker-fields {
-    width: min(var(--wt-form-max-width), calc(100vw - 4 * var(--wt-space-5)));
-    box-sizing: border-box;
-    padding: 0;
-  }
-  .worker-fields .time-fields {
-    gap: var(--wt-space-2);
-  }
-  .worker-fields .preview,
   .manager-fields p {
     margin: 0;
     color: var(--wt-color-text-muted);
   }
-  .worker-header,
-  .worker-actions {
-    inline-size: min(100%, var(--wt-form-max-width));
-    margin-inline: auto;
-  }
-  :is(.manager-fields, .worker-fields) wt-input::part(field),
-  :is(.manager-fields, .worker-fields) wt-textarea::part(field),
-  :is(.manager-fields, .worker-fields) wt-combobox::part(field) {
+  .manager-fields wt-input::part(field),
+  .manager-fields wt-textarea::part(field),
+  .manager-fields wt-combobox::part(field) {
     background: var(--wt-color-surface);
   }
-  :is(.manager-fields, .worker-fields) :is(wt-textarea, wt-combobox)::part(field) {
+  .manager-fields :is(wt-textarea, wt-combobox)::part(field) {
     border: var(--wt-field-line-width) solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     box-shadow: none;
   }
-  :is(.manager-fields, .worker-fields) :is(wt-textarea, wt-combobox):focus-within::part(field) {
+  .manager-fields :is(wt-textarea, wt-combobox):focus-within::part(field) {
     border-color: var(--wt-color-primary);
   }
-  :is(.manager-fields, .worker-fields) wt-textarea::part(control) {
+  .manager-fields wt-textarea::part(control) {
     box-sizing: border-box;
     color: var(--wt-color-text);
     field-sizing: content;

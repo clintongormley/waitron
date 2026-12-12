@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import {
-  chooseOption,
-  cleanup,
-  host,
-  mount as mountElement,
-} from "@waitron/ui/src/test-helpers.js";
+import { cleanup, host, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
 import type { AttendanceChange } from "../attendance-contract.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
@@ -299,7 +294,7 @@ it.each([
   }
 });
 
-it("shows separate break choices and sends only the selected correction from a full day", async () => {
+it("shows every time of a full day with its breaks and sends only the changed break end", async () => {
   const day = dayWithShifts();
   const row = day.record.entries[0]!;
   for (const [kind, time] of [
@@ -318,18 +313,21 @@ it("shows separate break choices and sends only the selected correction from a f
     });
   }
   const { el } = await mount({ workerDay: day, initialChanges: [] });
-  const chooser = el.shadowRoot!.querySelector("wt-combobox")!;
-  const labels = chooser.options.map(({ label }) => label);
-  expect(labels).toContain("Break started · 11:00");
-  expect(labels).toContain("Break ended · 11:15");
-  await chooseOption(
-    chooser,
-    chooser.options.find(({ label }) => label === "Break ended · 11:15")!.value,
-  );
+  const times = [
+    ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]'),
+  ];
+  expect(times.map(({ label, value }) => `${label} · ${value}`)).toEqual([
+    "Clocked in · 09:00",
+    "Break start · 11:00",
+    "Break end · 11:15",
+    "Clocked out · 12:00",
+    "Clocked in · 14:00",
+    "Clocked out · 18:00",
+  ]);
   const sent = watch(el);
   await fill(el, "attendanceReason", "Back ten minutes later");
   expect(save(el).hasAttribute("disabled")).toBe(true);
-  await fill(el, "attendanceTime0", "11:25");
+  await fill(el, "attendanceTime2", "11:25");
   await userEvent.click(save(el));
   expect(sent.map((event) => event.detail.changes)).toEqual([
     [{ target: { entryId: "break_end" }, at: "2026-01-05T10:25:00.000Z", offsetMinutes: 60 }],
@@ -356,9 +354,9 @@ it("keeps an unfinished clock-in alongside the worker's requested missing clock-
   expect(sent.map((event) => event.detail.changes)).toEqual([[change]]);
 });
 
-it("uses the trading-day date on the worker’s Back button", async () => {
+it("uses the trading-day date under the worker’s window title", async () => {
   const { el } = await mount({ workerDay: dayWithShifts(), initialChanges: [], locale: "en-GB" });
-  expect(el.shadowRoot!.querySelector("wt-top-bar")?.backLabel).toBe("Mon 5 Jan");
+  expect(el.shadowRoot!.querySelector("wt-dialog")?.description).toBe("Mon 5 Jan");
 });
 
 it("uses the trading-day date in the manager’s correction heading", async () => {
@@ -376,9 +374,10 @@ it("keeps an amended overnight clock-out on the day after the shift starts", asy
   day.record.sessions[1]!.endedAt = end;
   const { el } = await mount({ workerDay: day, initialChanges: [] });
   const sent = watch(el);
-  await fill(el, "attendanceTime0", "00:45");
-  const date = field(el, "attendanceDate0") as HTMLElementTagNameMap["wt-input"];
-  expect(date.value).toBe("2026-01-06");
+  await fill(el, "attendanceTime3", "00:45");
+  expect(el.shadowRoot!.querySelector('wt-input[type="date"]')).toBeNull();
+  const time = field(el, "attendanceTime3") as HTMLElementTagNameMap["wt-input"];
+  expect(time.helpText).toBe("Tue 6 Jan");
   expect(el.shadowRoot!.querySelector(".preview")!.textContent).toBe(
     "Worked would be 13 hours and 45 minutes.",
   );
