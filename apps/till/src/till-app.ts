@@ -3712,6 +3712,7 @@ export class TillApp extends LitElement {
     { personId, displayName, permissions }: Omit<LoggedInDetail, "locale">,
     switched = false,
   ): Promise<void> {
+    this.pinHandover = undefined;
     this.#stopSignInRead();
     if (this.#tenderRefundScope?.personId !== personId) this.#clearTenderRefundSession();
     if (this.deviceId !== undefined) {
@@ -9525,6 +9526,7 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(signingOut = false): void {
+    this.pinHandover = undefined;
     this.#restore.clear();
     this.#kitchenEntryCounts.close();
     this.floorAllZones = false;
@@ -11861,6 +11863,7 @@ export class TillApp extends LitElement {
   async #onLocaleSelected(event: CustomEvent<{ code: string }>): Promise<void> {
     const { code } = event.detail;
     if (this.screen === "lock" || this.deviceMode) {
+      this.pinHandover = undefined;
       if (this.operatorName === "") this.#preLoginChoice = code;
       if (this.deviceMode) this.#saveDisplayLanguage(code);
       this.#lockLanguagePicks += 1;
