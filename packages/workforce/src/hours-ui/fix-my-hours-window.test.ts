@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
+import { formatBusinessDate, formatDuration } from "@waitron/shared";
 import { fixDay } from "../../test/fix-my-hours-fixtures.js";
+import { hoursText } from "./strings.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
 import "./attendance-correction-dialog.js";
 
@@ -96,7 +98,13 @@ describe("Fix my hours window", () => {
   it("shows a time earlier than the clock-in as the next day, under its field and tied to it", async () => {
     for (const [locale, next, worked] of [
       ["en-GB", "Fri 27 Nov", "Worked would be 4 hours and 30 minutes."],
-      ["es-ES", "vie 27 nov", "El tiempo trabajado sería de 4 horas y 30 minutos."],
+      [
+        "es-ES",
+        formatBusinessDate("2026-11-27", "es-ES"),
+        hoursText("es-ES", "hours.worked_would_be", {
+          time: formatDuration(270 * 60_000, "es-ES", "minute"),
+        }),
+      ],
     ] as const) {
       const el = await mount({ workerDay: evening(), locale });
       await fill(el, "attendanceTime1", "00:30");
@@ -166,7 +174,67 @@ describe("Fix my hours window", () => {
     await fill(el, "attendanceReason", "Typed the same time");
     await userEvent.click(send(el));
     expect(sent).toEqual([]);
-    expect(times(el)[1]!.error).toBe("Clock out after you clock in.");
+    expect(times(el)[1]!.error).toBe("The clock-out must be after the clock-in.");
+  });
+
+  it("refuses a break that overlaps the shift's other break, on the time that was moved", async () => {
+    const twoBreaks = () =>
+      fixDay([
+        ["in", "2026-11-26T17:00"],
+        ["break_start", "2026-11-26T18:00"],
+        ["break_end", "2026-11-26T18:15"],
+        ["break_start", "2026-11-26T20:00"],
+        ["break_end", "2026-11-26T20:15"],
+        ["out", "2026-11-26T22:00"],
+      ]);
+    for (const [name, value, moved] of [
+      ["attendanceTime3", "18:10", 3],
+      ["attendanceTime2", "20:05", 2],
+    ] as const) {
+      const el = await mount({ workerDay: twoBreaks() });
+      const sent = watch(el);
+      await fill(el, name, value);
+      await fill(el, "attendanceReason", "Took the breaks at other times");
+      await userEvent.click(send(el));
+      expect(sent).toEqual([]);
+      expect(times(el).map(({ error }) => error)).toEqual(
+        times(el).map((_, index) => (index === moved ? "This break overlaps another break." : "")),
+      );
+      el.remove();
+    }
+  });
+
+  it("keeps an untouched clock-out where it was, refusing a clock-in typed after it on the clock-in", async () => {
+    const el = await mount({
+      workerDay: fixDay([
+        ["in", "2026-11-26T17:10"],
+        ["out", "2026-11-26T21:20"],
+      ]),
+    });
+    const sent = watch(el);
+    await fill(el, "attendanceTime0", "22:00");
+    await fill(el, "attendanceReason", "Started late");
+    expect(times(el)[1]!.helpText).toBe("");
+    expect(root(el).querySelector(".preview")).toBeNull();
+    await userEvent.click(send(el));
+    expect(sent).toEqual([]);
+    expect(times(el).map(({ error }) => error)).toEqual([
+      "The clock-out must be after the clock-in.",
+      "",
+    ]);
+  });
+
+  it("draws the day line, the next-day line and the Worked line at the frames' 14 px", async () => {
+    const el = await mount({ workerDay: evening() });
+    await fill(el, "attendanceTime1", "00:30");
+    const out = times(el)[1]!;
+    await out.updateComplete;
+    const lines = [
+      root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector('[part="description"]')!,
+      out.shadowRoot!.querySelector(".help-text")!,
+      root(el).querySelector(".preview")!,
+    ];
+    expect(lines.map((line) => getComputedStyle(line).fontSize)).toEqual(["14px", "14px", "14px"]);
   });
 
   it("stacks Cancel above Send for approval and the break times on the phone, side by side on the till", async () => {

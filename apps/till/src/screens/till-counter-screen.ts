@@ -40,7 +40,7 @@ import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";

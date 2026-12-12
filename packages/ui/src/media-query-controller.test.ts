@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { html, LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanup, mount } from "./test-helpers.js";
 import { MediaQueryController } from "./media-query-controller.js";
 
 @customElement("media-query-probe")
@@ -23,14 +23,14 @@ async function viewport(width: number): Promise<void> {
 }
 
 afterEach(async () => {
-  cleanupWidgets();
+  cleanup();
   await page.viewport(start.width, start.height);
 });
 
 describe("MediaQueryController", () => {
   it("reads the query when connected, and repaints its host when the answer changes", async () => {
     await viewport(400);
-    const { el } = await mountWidget<MediaQueryProbe>("media-query-probe", {});
+    const el = (await mount("<media-query-probe></media-query-probe>")) as MediaQueryProbe;
     expect(el.shadowRoot!.textContent).toBe("narrow");
 
     await viewport(800);
@@ -44,7 +44,8 @@ describe("MediaQueryController", () => {
 
   it("stops following the query once its host is disconnected, and reads it again on reconnect", async () => {
     await viewport(800);
-    const { el, host } = await mountWidget<MediaQueryProbe>("media-query-probe", {});
+    const el = (await mount("<media-query-probe></media-query-probe>")) as MediaQueryProbe;
+    const host = el.parentElement!;
     expect(el.narrow.matches).toBe(false);
 
     el.remove();
@@ -57,7 +58,8 @@ describe("MediaQueryController", () => {
 
   it("repaints its host on reconnect when the answer changed while it was away", async () => {
     await viewport(800);
-    const { el, host } = await mountWidget<MediaQueryProbe>("media-query-probe", {});
+    const el = (await mount("<media-query-probe></media-query-probe>")) as MediaQueryProbe;
+    const host = el.parentElement!;
     expect(el.shadowRoot!.textContent).toBe("wide");
 
     el.remove();

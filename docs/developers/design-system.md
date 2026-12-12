@@ -1653,6 +1653,15 @@ and a host `.focus()` then lands on the first focusable control inside.
 `grep -n delegatesFocusShadowRootOptions packages/ui/src/components/*.ts` shows which primitives set
 it today.
 
+### Following a media query
+
+`MediaQueryController` (`packages/ui/src/media-query-controller.ts`) takes its host and a media query,
+such as `"(min-width: 800px)"`. Its `matches` holds the answer: read when the host is put in the page,
+followed while it stays there, and read again when it comes back. By default it redraws the host
+when the answer changes; pass a third argument to run something else instead. CSS still lays out
+what it can; use the controller when the markup or a property changes with the width, as in
+`wt-form-actions`'s `stacked`.
+
 ### Help mode
 
 Help mode is one app-wide switch that shows or hides the help badges. It lives in
@@ -2218,7 +2227,9 @@ For a number field whose explanation would be cut short, use `help-text` on `wt-
 `wt-price-input` (A1856). The text wraps below the field and its label stays floated. The input's
 accessible description starts with the help text, followed by any inherited value, error, currency
 sign and fixed unit. Use `placeholder` for a separate short example. If you also set `hint`, it can
-still supply the placeholder, and `help-text` supplies the accessible description.
+still supply the placeholder, and `help-text` supplies the accessible description. `wt-input` draws
+the help text at `--wt-font-size-sm`; a screen sizes it through `::part(help-text)`, as Fix my hours
+does for its next-day line.
 
 In the editors of products, variants, options lists, options and extras lists, a blank prep station
 name, and a blank customer-facing name in the venue's default content language, show the record's

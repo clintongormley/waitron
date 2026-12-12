@@ -18,7 +18,7 @@ import {
 import { floorBarStyles } from "./floor-bar-styles.js";
 import { floorClockStyles } from "./floor-clock-controls.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import { PressBuzzController } from "../press-buzz-choice.js";
 import { HelpIdleController } from "../state/help-idle.js";
 import type { FormFactor } from "../layout.js";

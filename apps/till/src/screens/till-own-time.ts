@@ -41,6 +41,7 @@ import "../widgets/till-attendance-day-dialog.js";
 import { attendanceConnectionRefusal } from "../widgets/server-connection-notice.js";
 import { renderClockOutSheet } from "../widgets/till-clock-out-sheet.js";
 import "@waitron/workforce/attendance-questions";
+import { dayHoldsQuestion } from "@waitron/workforce/attendance-correction-dialog";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
@@ -544,7 +545,9 @@ export class TillOwnTime {
       const version = ++this.#attendancePanelVersion;
       day = (await this.#attendance?.readDay(prompt.businessDay)) ?? undefined;
       if (!day || version !== this.#attendancePanelVersion) return;
-    } else if (!disagree) {
+      if (!dayHoldsQuestion(day, prompt)) day = undefined;
+    }
+    if (!day && !disagree) {
       if (prompt.kind === "automatic-out") {
         const entry = prompt.history.find((entry) => entry.entryId === prompt.automaticEntryId);
         if (!entry) return;

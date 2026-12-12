@@ -1,7 +1,7 @@
 import type { WtDialog } from "@waitron/ui";
 import { css, type LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { StyleInfo } from "lit/directives/style-map.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import type { DeferredClosing } from "../state/deferred-close.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";

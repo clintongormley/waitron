@@ -27,7 +27,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
 import { CashPayHost, cashCheck, cashPayStyles, cashRows, figureRowsStyles } from "./cash-pay.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import { orderColumnWidth } from "../screens/order-column-styles.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";

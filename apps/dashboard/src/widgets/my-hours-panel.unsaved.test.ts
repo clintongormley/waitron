@@ -40,6 +40,17 @@ async function mount(failedRefresh = false) {
     }
     if (written && failedRefresh) throw { code: "connection.lost" };
     const view = hoursView({ selection: { kind: "week" } });
+    const [out] = view.record.entries;
+    const clockIn = {
+      ...out!,
+      entry: {
+        ...out!.entry,
+        entryId: "clock-in",
+        entryKind: "in" as const,
+        eventAt: "2026-01-05T09:05:00.000Z",
+        extension: null,
+      },
+    };
     return (
       url.endsWith("/inbox")
         ? {
@@ -55,7 +66,7 @@ async function mount(failedRefresh = false) {
               date: "2026-01-05",
               timeZone: "Europe/Madrid",
               revision: "day-r",
-              record: view.record,
+              record: { ...view.record, entries: [clockIn, ...view.record.entries] },
               items: [],
             }
           : view
@@ -119,7 +130,7 @@ it("native Escape keeps the worker request draft, then discards it through the e
 it("closes a successfully saved dirty request before a refresh refusal and leaves no unsaved warning", async () => {
   const { app, panel, editor } = await mount(true);
   const time = editor
-    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime0"]')!
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime1"]')!
     .shadowRoot!.querySelector("input")!;
   await page.elementLocator(time).fill("19:00");
   await userEvent.click(editor.shadowRoot!.querySelector("[data-save]")!);

@@ -1,7 +1,7 @@
 import { LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
 import { SHORT_WINDOW } from "../widgets/chooser-styles.js";

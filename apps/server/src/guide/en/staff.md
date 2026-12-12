@@ -323,8 +323,9 @@ Select a day to review it, then choose **Close** to return to the period.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
 If the page cannot load your hours, select **Try again**.
 
-On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. Pick the time to change
-or add, enter the right time and why it needs to change, and choose **Ask a manager**. Open
+On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. The window
+holds all of that day's times: change or fill in the ones that are wrong, say why, and choose
+**Send for approval**. Open
 the same day to see the request. If the dashboard says your hours changed, close the editor and choose
 **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
 times** on the till or in the dashboard’s **My hours**.

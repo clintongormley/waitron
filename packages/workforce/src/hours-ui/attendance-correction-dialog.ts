@@ -9,6 +9,7 @@ import {
   draftScopeFor,
   FormFeedback,
   formMessage,
+  MediaQueryController,
   formMessageStyles,
   saveActionState,
   submitOnEnter,
@@ -33,7 +34,7 @@ import {
   recordedDate,
   type ManagerDay,
 } from "./hours-day-editor.js";
-import { fixMyHoursFields, fixMyHoursStyles, WideScreen } from "./fix-my-hours-fields.js";
+import { fixMyHoursFields, fixMyHoursStyles, WIDE_SCREEN } from "./fix-my-hours-fields.js";
 import { canSendFix, changedTimes, fixMyHoursRows, withShiftDates } from "./fix-my-hours-rows.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -49,6 +50,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
+export { dayHoldsQuestion } from "./fix-my-hours-rows.js";
 
 interface TimeDraft extends RecordedTimeDraft {
   kind?: ClockKind;
@@ -96,7 +98,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property() error = "";
   @state() private draft: Draft = { rows: [], reason: "" };
   readonly #feedback = new FormFeedback(this);
-  readonly #wide = new WideScreen(this);
+  readonly #wide = new MediaQueryController(this, WIDE_SCREEN);
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
   #baseline?: Draft;
@@ -260,6 +262,14 @@ export class AttendanceCorrectionDialog extends LitElement {
     const instants = rows.map((row) =>
       this.#skipped(row) ? NaN : Date.parse(remaining.shift()!.at),
     );
+    const asRecorded = (row: TimeDraft) => {
+      const wall = wallTime(row.original);
+      return wall !== "" && wall.slice(0, 16) === `${row.date}T${row.time}`;
+    };
+    /** Of two times in the wrong order, the one the person moved; the later one when both or
+     * neither moved. */
+    const moved = (later: number, earlier: number) =>
+      asRecorded(rows[later]!) && !asRecorded(rows[earlier]!) ? earlier : later;
     const spans: { start: number; end: number; index: number }[] = [];
     for (const indices of this.#shifts().values()) {
       const inIndex = indices.find((index) => rows[index]!.kind === "in");
@@ -268,10 +278,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       const start = instants[inIndex]!;
       const end = this.#skipped(rows[outIndex]!) ? Infinity : instants[outIndex]!;
       if (end <= start) {
-        errors[outIndex]!.time = this.#t("attendance.time_order");
+        errors[moved(outIndex, inIndex)]!.time = this.#t("attendance.time_order");
         continue;
       }
       spans.push({ start, end, index: inIndex });
+      let breakEnd: number | undefined;
       for (const index of indices) {
         const kind = rows[index]!.kind;
         if (kind !== "break_start" && kind !== "break_end") continue;
@@ -283,6 +294,9 @@ export class AttendanceCorrectionDialog extends LitElement {
           at <= instants[index - 1]!
         )
           errors[index]!.time = this.#t("hours.break_time_order");
+        else if (kind === "break_start" && breakEnd !== undefined && at <= instants[breakEnd]!)
+          errors[moved(index, breakEnd)]!.time = this.#t("hours.break_overlap");
+        if (kind === "break_end") breakEnd = index;
       }
     }
     let latestEnd = -Infinity;
@@ -521,8 +535,6 @@ export class AttendanceCorrectionDialog extends LitElement {
     const worker = this.#fixDay();
     const fullScreen = !!manager;
     const all = manager || worker ? this.#changes() : null;
-    const workerMinutes =
-      worker && all?.length ? previewDayMinutes(worker, dayEditorRows(worker, all)) : undefined;
     const blocked =
       this.busy ||
       this.blocked ||
@@ -552,6 +564,10 @@ export class AttendanceCorrectionDialog extends LitElement {
     const lastNote =
       dayFields?.reduce((last, { notes }, index) => (notes ? index : last), -1) ?? -1;
     const timesInvalid = errors.rows.some(({ date, time, offset }) => date || time || offset);
+    const workerMinutes =
+      worker && all?.length && !timesInvalid
+        ? previewDayMinutes(worker, dayEditorRows(worker, all))
+        : undefined;
     const shiftStillOpen = this.draft.rows.some((row) => this.#skipped(row));
     const minutes =
       manager && all && !timesInvalid && !shiftStillOpen
@@ -741,7 +757,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       : html` <wt-form-actions
           slot=${this.dashboard ? "footer" : nothing}
           .error=${message}
-          .stacked=${!!worker && !this.#wide.wide}
+          .stacked=${!!worker && !this.#wide.matches}
         >
           <wt-button
             slot="cancel"

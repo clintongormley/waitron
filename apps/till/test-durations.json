@@ -332,7 +332,6 @@
   "src/state/live-gate.test.ts": 0.7,
   "src/state/locale-controller.test.ts": 0.8,
   "src/state/meal-end-serving.test.ts": 0.9,
-  "src/state/media-query-controller.test.ts": 1.5,
   "src/state/menu-period.test.ts": 0.7,
   "src/state/menu-refresh.test.ts": 0.8,
   "src/state/menu-state-poll.test.ts": 0.3,

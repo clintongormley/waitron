@@ -1,4 +1,4 @@
-import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
+import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { formatBusinessDate } from "@waitron/shared";
 import type { FixRow } from "./fix-my-hours-rows.js";
@@ -29,22 +29,7 @@ const labels = {
 } as const;
 
 /** The till's layout from this width up; below it the window is drawn for a phone. */
-export class WideScreen implements ReactiveController {
-  readonly #query = matchMedia("(min-width: 800px)");
-  readonly #changed = () => this.host.requestUpdate();
-  constructor(private readonly host: ReactiveControllerHost) {
-    host.addController(this);
-  }
-  get wide(): boolean {
-    return this.#query.matches;
-  }
-  hostConnected(): void {
-    this.#query.addEventListener("change", this.#changed);
-  }
-  hostDisconnected(): void {
-    this.#query.removeEventListener("change", this.#changed);
-  }
-}
+export const WIDE_SCREEN = "(min-width: 800px)";
 
 export function fixMyHoursFields(context: FixFieldsContext) {
   const { rows, locale, errors, attempted, disabled, edit } = context;
@@ -109,7 +94,10 @@ export function fixMyHoursFields(context: FixFieldsContext) {
 export const fixMyHoursStyles = css`
   wt-dialog::part(description) {
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    font-size: var(--wt-font-size-md);
+  }
+  .fix-time wt-input::part(help-text) {
+    font-size: var(--wt-font-size-md);
   }
   .fix-time,
   .fix-break-pair {
@@ -124,6 +112,6 @@ export const fixMyHoursStyles = css`
   .fields > .preview {
     margin: 0;
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    font-size: var(--wt-font-size-md);
   }
 `;

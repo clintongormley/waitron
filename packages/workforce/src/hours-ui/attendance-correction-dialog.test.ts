@@ -192,10 +192,16 @@ it.each([
   expect.soft(root.querySelector(".spoken-total")?.textContent).toBe(expected);
 });
 
-it("shows zero worked minutes when a worker edits an unpaired clock-out", async () => {
+it("leaves out a clock-out that ends the shift of the day before", async () => {
   const { el } = await mount({ workerDay: hoursDay(), initialChanges: [] });
-  await fill(el, "attendanceTime0", "18:00");
-  await expect.element(page.getByRole("status")).toHaveTextContent("Worked would be 0 minutes.");
+  expect(
+    [...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>("wt-input")].map(
+      ({ label, value }) => [label, value],
+    ),
+  ).toEqual([
+    ["Clocked in", ""],
+    ["Clocked out", ""],
+  ]);
 });
 
 describe("a dispute's note names both versions", () => {

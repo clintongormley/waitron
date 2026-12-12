@@ -497,7 +497,7 @@ export class WtInput extends LitElement {
             >`
           : nothing
       }
-      ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} data-hint>${description}</p>` : nothing}
+      ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} part=${this.helpText ? "help-text" : nothing} data-hint>${description}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
       ${hasError ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
     `;

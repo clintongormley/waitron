@@ -419,6 +419,7 @@ test("keeps help text visible and associated with the input after entry", async 
   expect(help?.textContent).toBe("Enter the weight before packing.");
   expect(help!.getBoundingClientRect().height).toBeGreaterThan(1);
   expect(input.getAttribute("aria-describedby")).toBe(help!.id);
+  expect(help!.getAttribute("part")).toBe("help-text");
 });
 
 test("draws no hint line: the description is visually hidden and takes no room", async () => {
@@ -427,6 +428,7 @@ test("draws no hint line: the description is visually hidden and takes no room",
   );
   const plain = await mount('<wt-input label="Price"></wt-input>');
   const hint = hinted.shadowRoot!.querySelector<HTMLElement>("[data-hint]")!;
+  expect(hint.hasAttribute("part")).toBe(false);
   const box = hint.getBoundingClientRect();
   expect(box.width).toBeLessThanOrEqual(1);
   expect(box.height).toBeLessThanOrEqual(1);

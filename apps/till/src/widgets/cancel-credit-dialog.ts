@@ -23,7 +23,7 @@ import {
 } from "./dish-format.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { checkWords, type ListedDiscount } from "../state/discount-check-words.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 
 /** `split` also puts the bill's dishes on a new bill. */
 export type CancelCreditMode = "cancel" | "split";

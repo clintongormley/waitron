@@ -22,7 +22,7 @@ import type {
   PersonHours,
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
-import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { dayHoldsQuestion, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
@@ -456,15 +456,26 @@ export class MyHoursPanel extends LitElement {
       return;
     if (action === "disagree" && pendingProposal) this.#edit([], null, item.id);
     else if (action === "edit" && prompt.kind !== "proposal") {
-      const wholeDay = prompt.kind === "automatic-out" || !prompt.missingKinds.includes("in");
+      const wholeDay =
+        (prompt.kind === "automatic-out" || !prompt.missingKinds.includes("in")) &&
+        dayHoldsQuestion(this.day, prompt);
+      const automatic = prompt.history.find((e) => e.entryId === prompt.automaticEntryId);
       this.#edit(
         wholeDay
           ? []
-          : prompt.missingKinds.map((missingKind) => ({
-              target: { missingKind },
-              at: "",
-              offsetMinutes: 0,
-            })),
+          : automatic
+            ? [
+                {
+                  target: { entryId: automatic.entryId },
+                  at: automatic.eventAt,
+                  offsetMinutes: automatic.offsetMinutes,
+                },
+              ]
+            : prompt.missingKinds.map((missingKind) => ({
+                target: { missingKind },
+                at: "",
+                offsetMinutes: 0,
+              })),
         prompt.questionId,
         null,
         wholeDay ? prompt.missingKinds : [],

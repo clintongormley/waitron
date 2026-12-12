@@ -1,5 +1,9 @@
-import type { AttendanceChange, AttendanceDayView } from "../attendance-contract.js";
-import { dayEditorRows } from "../attendance-day-edit.js";
+import type {
+  AttendanceChange,
+  AttendanceDayView,
+  AttendancePrompt,
+} from "../attendance-contract.js";
+import { dayEditorRows, effectiveClockEntries } from "../attendance-day-edit.js";
 import { clockKind, type ClockKind } from "./hours-day-editor.js";
 import { timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
 
@@ -20,8 +24,9 @@ function nextDate(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Every time of the worker's day in time order; a shift with no clock-out gets an empty one,
- * which only the question's missing kinds make required. A day with no times offers a shift. */
+/** Every time of the worker's day in time order, leaving out a shift clocked in on an earlier day;
+ * a shift with no clock-out gets an empty one, which only the question's missing kinds make
+ * required. A day with no times offers a shift. */
 export function fixMyHoursRows(
   day: AttendanceDayView,
   missingKinds: readonly ClockKind[],
@@ -35,6 +40,7 @@ export function fixMyHoursRows(
   };
   for (const change of dayEditorRows(day, [])) {
     const kind = clockKind({ view: day, name: "" }, change);
+    if (kind !== "in" && !rows.length) continue;
     if (kind === "in") {
       close();
       if (rows.length) shift++;
@@ -53,14 +59,16 @@ export function fixMyHoursRows(
   return withShiftDates(rows, day.date);
 }
 
-/** A clock-in keeps its recorded date; every other time is on its clock-in's date, or the next
- * day when it is earlier than the clock-in. */
+/** A clock-in, and any recorded time still as recorded, keeps its recorded date; every other time
+ * is on its clock-in's date, or the next day when it is earlier than the clock-in. */
 export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
   let start: FixRow | undefined;
   return rows.map((row) => {
-    const recorded = wallTime(row.original).slice(0, 10);
+    const wall = wallTime(row.original);
+    const recorded = wall.slice(0, 10);
     const fromStart =
       row.kind !== "in" &&
+      row.time !== wall.slice(11, 16) &&
       start?.shift === row.shift &&
       validTime(start!.time) &&
       validTime(row.time);
@@ -102,5 +110,23 @@ export function canSendFix(rows: FixRow[], opened: FixRow[], reason: string): bo
         date !== opened[index]?.date ||
         offset !== opened[index]?.offset,
     )
+  );
+}
+
+/** Whether the window for this day shows the time a question is about: its automatic clock-out,
+ * or the latest clock-in in its history. A day is read by calendar date, so a clock-in after
+ * midnight that belongs to the previous business day is not in that day's read. */
+export function dayHoldsQuestion(
+  day: AttendanceDayView,
+  prompt: Pick<AttendancePrompt, "automaticEntryId" | "history">,
+): boolean {
+  const own =
+    prompt.automaticEntryId ??
+    effectiveClockEntries(prompt.history)
+      .filter(({ entryKind }) => entryKind === "in")
+      .sort((a, b) => a.eventAt.localeCompare(b.eventAt))
+      .at(-1)?.entryId;
+  return fixMyHoursRows(day, []).some(
+    ({ target }) => "entryId" in target && target.entryId === own,
   );
 }

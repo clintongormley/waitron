@@ -889,11 +889,19 @@ describe("till correction editors", () => {
     f.api.getAttendanceInbox
       .mockResolvedValueOnce(inbox())
       .mockRejectedValueOnce(new TypeError("refresh offline"));
-    dayOf(f, [attendanceEntry()]);
+    dayOf(f, [
+      attendanceEntry({
+        entryId: "in",
+        entryKind: "in",
+        eventAt: "2026-10-13T18:00:00.000Z",
+        extension: null,
+      }),
+      attendanceEntry(),
+    ]);
     await signIn(f.el);
     await askAtClockIn(f);
     await questionButton(f.el, "[data-edit]");
-    await fillCorrection(f.el, "attendanceTime0", "02:10");
+    await fillCorrection(f.el, "attendanceTime1", "02:10");
     await fillCorrection(f.el, "attendanceReason", "Closed late");
     await saveCorrection(f.el);
     await vi.waitFor(() =>
@@ -921,6 +929,59 @@ describe("till correction editors", () => {
       expect(questions(f.el)?.shadowRoot!.textContent).toContain("could not be read"),
     );
     expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
+  });
+
+  it("a missing clock-out after a clock-in past midnight, outside the day read, keeps the single-time window", async () => {
+    const f = await clockApp();
+    const missing = attendancePrompt({
+      kind: "missing-times",
+      personId: "p1",
+      timeZone: "Europe/Madrid",
+      automaticEntryId: null,
+      history: [
+        attendanceEntry({
+          entryId: "late-in",
+          entryKind: "in",
+          eventAt: "2026-10-13T23:00:00.000Z",
+          extension: null,
+        }),
+      ],
+      missingKinds: ["out"],
+    });
+    f.api.getAttendanceInbox
+      .mockResolvedValueOnce({ ...empty(), prompts: [missing] })
+      .mockResolvedValue(empty());
+    dayOf(f, []);
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-edit]");
+    const editor = await correction(f.el);
+    await vi.waitFor(() =>
+      expect(
+        [...editor.shadowRoot!.querySelectorAll("wt-input")].map(({ type, value }) => [
+          type,
+          value,
+        ]),
+      ).toEqual([
+        ["date", ""],
+        ["time", ""],
+      ]),
+    );
+    await fillCorrection(f.el, "attendanceDate0", "2026-10-14");
+    await fillCorrection(f.el, "attendanceTime0", "03:00");
+    await fillCorrection(f.el, "attendanceReason", "Forgot the clock");
+    await saveCorrection(f.el);
+    await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
+    expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
+      commandId: expect.any(String),
+      expectedRevision: "revision",
+      action: "request",
+      questionId: "question",
+      changes: [
+        { target: { missingKind: "out" }, at: "2026-10-14T01:00:00.000Z", offsetMinutes: 120 },
+      ],
+      reason: "Forgot the clock",
+    });
   });
 
   it("a missing pair opens with blank dates and times, and sends both explicitly chosen entries", async () => {
@@ -1072,22 +1133,30 @@ it.each(["editor", "day"])("retries a lost retime from the %s", async (surface) 
       entries:
         date === "2026-01-05"
           ? [
-              {
-                entry: attendanceEntry({
-                  personId: "p1",
-                  eventAt: "2026-01-05T00:30:00.000Z",
-                  offsetMinutes: 60,
-                }),
-                author: { kind: "automatic", personId: null },
-                effective: true,
-                confirmed: true,
-                confirmedByWorker: false,
-                selfApproved: false,
-                corrected: false,
-                disputed: false,
-                closedPeriodIds: [],
-              },
-            ]
+              attendanceEntry({
+                personId: "p1",
+                entryId: "in",
+                entryKind: "in",
+                eventAt: "2026-01-05T00:00:00.000Z",
+                offsetMinutes: 60,
+                extension: null,
+              }),
+              attendanceEntry({
+                personId: "p1",
+                eventAt: "2026-01-05T00:30:00.000Z",
+                offsetMinutes: 60,
+              }),
+            ].map((entry) => ({
+              entry,
+              author: { kind: "automatic" as const, personId: null },
+              effective: true,
+              confirmed: true,
+              confirmedByWorker: false,
+              selfApproved: false,
+              corrected: false,
+              disputed: false,
+              closedPeriodIds: [],
+            }))
           : [],
       sessions: [],
       closures: [],
@@ -1104,7 +1173,7 @@ it.each(["editor", "day"])("retries a lost retime from the %s", async (surface) 
   const day = await openHoursDay(f.el);
   await vi.waitFor(() => expect(day.shadowRoot!.querySelector("[data-fix-entry]")).not.toBeNull());
   await userEvent.click(day.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]")!);
-  await fillCorrection(f.el, "attendanceTime0", "02:10");
+  await fillCorrection(f.el, "attendanceTime1", "02:10");
   await fillCorrection(f.el, "attendanceReason", "Finished the delivery");
   await saveCorrection(f.el);
   const editor = await correction(f.el);
@@ -1164,7 +1233,15 @@ it("a submitted correction goes to the manager and the clock-in goes ahead", asy
   f.api.getAttendanceInbox
     .mockResolvedValueOnce(inbox())
     .mockResolvedValue({ ...empty(), items: [item] });
-  dayOf(f, [attendanceEntry()]);
+  dayOf(f, [
+    attendanceEntry({
+      entryId: "in",
+      entryKind: "in",
+      eventAt: "2026-10-13T18:00:00.000Z",
+      extension: null,
+    }),
+    attendanceEntry(),
+  ]);
   f.api.sendAttendanceCommand.mockImplementationOnce(async (command) => ({
     commandId: command.commandId,
     entryIds: ["new-request"],
@@ -1173,7 +1250,7 @@ it("a submitted correction goes to the manager and the clock-in goes ahead", asy
   await signIn(f.el);
   await askAtClockIn(f);
   await questionButton(f.el, "[data-edit]");
-  await fillCorrection(f.el, "attendanceTime0", "02:15");
+  await fillCorrection(f.el, "attendanceTime1", "02:15");
   await fillCorrection(f.el, "attendanceReason", "Closed late");
   expect(f.api.clockIn).not.toHaveBeenCalled();
   await saveCorrection(f.el);

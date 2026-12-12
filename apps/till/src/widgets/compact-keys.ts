@@ -1,6 +1,6 @@
 import type { LitElement, ReactiveController, ReactiveControllerHost } from "lit";
 import type { WtPriceInput } from "@waitron/ui";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 
 /** When a keypad takes compact keys by screen size: a screen too short for full-size keys to end

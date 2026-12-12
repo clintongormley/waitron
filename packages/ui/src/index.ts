@@ -230,6 +230,7 @@ export {
 export type { VenueLogoState, VenueThemeReading } from "./venue-theme.js";
 export type { VenueLogoAddresses, VenueThemeAnswer } from "@waitron/ui-core/theme";
 export { mediaAddress, setMediaServer, subscribeMediaServer } from "./media-server.js";
+export { MediaQueryController } from "./media-query-controller.js";
 export {
   HelpModeController,
   currentHelpMode,
