@@ -1497,6 +1497,7 @@ describe("the Edit dialog", () => {
       ...deviceProfiles[0]!,
       id: "pa",
       name: "Counter till",
+      capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
       receiptPrinterIds: ["pr3", "pr1", "pr2"],
       paymentSlipPrinterIds: ["pr2"],
     },
@@ -1504,6 +1505,7 @@ describe("the Edit dialog", () => {
       ...deviceProfiles[1]!,
       id: "pb",
       name: "Waiter handheld",
+      capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
       receiptPrinterIds: ["pr3", "pr2"],
       paymentSlipPrinterIds: [],
     },
@@ -1779,6 +1781,18 @@ describe("the Edit dialog", () => {
     expect(dialog.getBoundingClientRect().width).toBeCloseTo(672, 0);
   });
 
+  it("keeps the Spanish profile-switch hint within the field width", async () => {
+    const viewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
+    const el = await openEdit(editApi());
+    const profileField = field(el, "edit-profile").shadowRoot!.querySelector('[part="field"]')!;
+    const hint = q(el, "#approved-profiles-hint")!;
+    expect(hint.getBoundingClientRect().right).toBeLessThanOrEqual(
+      profileField.getBoundingClientRect().right,
+    );
+  });
+
   it("pre-fills every field of a till from the device", async () => {
     const api = editApi();
     const el = await openEdit(api);
@@ -1799,9 +1813,9 @@ describe("the Edit dialog", () => {
     ]);
     // Required: there is no "no profile" choice.
     expect(profile.options).toEqual([
-      { value: "pa", label: "Counter till" },
-      { value: "pb", label: "Waiter handheld" },
-      { value: "pk", label: "Pass screen" },
+      { value: "pa", label: `Counter till · ${t("device_profiles.kind.pos")}` },
+      { value: "pb", label: `Waiter handheld · ${t("device_profiles.kind.pos")}` },
+      { value: "pk", label: `Pass screen · ${t("device_profiles.kind.kds")}` },
     ]);
     expect(q(el, "[data-test=edit-screen]")).toBeNull();
 
@@ -2147,7 +2161,7 @@ describe("the Edit dialog", () => {
     await vi.waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(reads + 2));
   });
 
-  it("chooses Nowhere to clear the device station", async () => {
+  it("chooses No to clear the prep station", async () => {
     const api = editApi();
     const el = await openEdit(api);
     await chooseOption(q(el, "[data-test=edit-made-here]")!, "");
@@ -2900,9 +2914,16 @@ describe("the Edit dialog", () => {
       expect(text(el, "[data-test=edit-approved-profiles]")).toContain("Waiter");
     });
 
-    it("a kitchen screen is offered only kitchen screen profiles", async () => {
-      const el = await openEdit(approvalApi(), "k1");
-      expect(boxes(el).map((box) => box.value)).toEqual(["pl"]);
+    it("leaves kitchen profile approvals alone when renaming a display", async () => {
+      const api = approvalApi();
+      const el = await openEdit(api, "k1");
+      expect(boxes(el)).toEqual([]);
+      await rename(el, "Display 2");
+      await save(el);
+      expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("k1", {
+        name: "Display 2",
+        profileId: "pk",
+      });
     });
 
     it("Save leaves the approvals out while they and the profile are unchanged", async () => {
@@ -3078,6 +3099,8 @@ describe("the Edit dialog", () => {
       await flush(el);
     }
 
+    const backTill = { ...till, id: "t2", label: "Back till" };
+
     it.each([
       {
         name: "answers",
@@ -3093,6 +3116,7 @@ describe("the Edit dialog", () => {
       async ({ settle }) => {
         const first = deferred<{ readerId: string | null }>();
         const api = editApi({
+          listDevices: vi.fn().mockResolvedValue([till, backTill]),
           getDeviceReader: vi
             .fn()
             .mockImplementation((id: string) =>
@@ -3101,19 +3125,19 @@ describe("the Edit dialog", () => {
         });
         const el = await openEdit(api, "t1");
         await cancelEdit(el);
-        await reopen(el, "k1");
+        await reopen(el, "t2");
         expect(field(el, "edit-reader").value).toBe("r2");
 
         settle(first as ReturnType<typeof deferred>);
         await flush(el);
         await flush(el);
         expect(q(el, "[data-test=edit-device-modal]")!.getAttribute("heading")).toBe(
-          t("devices.edit_title").replace("{name}", "Grill display"),
+          t("devices.edit_title").replace("{name}", "Back till"),
         );
         expect(field(el, "edit-reader").value).toBe("r2");
         // Unchanged, so Save does not write the reader.
         await expectSaveQuiet(el);
-        await rename(el, "Display 2");
+        await rename(el, "Back till 2");
         await save(el);
         await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
         expect(api.setDeviceReader).not.toHaveBeenCalled();
@@ -3160,13 +3184,16 @@ describe("the Edit dialog", () => {
       "a reader save left unanswered when the screen was left, then $name, changes nothing in the next dialog",
       async ({ settle }) => {
         const pending = deferred<undefined>();
-        const api = editApi({ setDeviceReader: vi.fn().mockReturnValueOnce(pending.promise) });
+        const api = editApi({
+          listDevices: vi.fn().mockResolvedValue([till, backTill]),
+          setDeviceReader: vi.fn().mockReturnValueOnce(pending.promise),
+        });
         const el = await openEdit(api, "t1");
         await chooseOption(q(el, "[data-test=edit-reader]")!, "r1");
         await save(el);
         await vi.waitFor(() => expect(api.setDeviceReader).toHaveBeenCalledTimes(1));
         await leaveAndComeBack(el);
-        await reopen(el, "k1");
+        await reopen(el, "t2");
 
         settle(pending as ReturnType<typeof deferred>);
         await flush(el);
@@ -3226,10 +3253,10 @@ describe("the Edit dialog", () => {
         device: "t1",
         shown: ["name", "profile", "receipt", "slip", "reader", "madeHere"],
       },
-      { device: "k1", shown: ["name", "profile", "reader"] },
+      { device: "k1", shown: ["name", "profile"] },
       {
         device: "k2",
-        shown: ["name", "profile", "reader"],
+        shown: ["name", "profile"],
         rows: [
           till,
           {
@@ -3453,7 +3480,7 @@ describe("the Edit dialog", () => {
       ...editProfiles[0]!,
       receiptPrinterDefaultId: "pr1",
       paymentSlipPrinterDefaultId: "pr2",
-      capabilities: ["print-receipt", "open-cash-drawer"],
+      capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
       cashDrawerPrinterIds: ["pr1"],
     };
     const onDefault: DeviceRow = { ...till, receiptPrinterId: null, paymentSlipPrinterId: null };
@@ -3502,36 +3529,40 @@ describe("the Edit dialog", () => {
       expect(receipt.sortValue!(kitchen)).toBe("");
     });
 
-    it("groups the existing device fields under headings without tabs", async () => {
+    it("groups all supported equipment under one heading without tabs", async () => {
       const el = await openEdit(
         equipmentApi({
-          listDeviceProfiles: vi
-            .fn()
-            .mockResolvedValue([
-              withDefaults,
-              { ...withDefaults, id: "pa2", name: "Other counter" },
-              ...editProfiles.slice(1),
-            ]),
+          listDeviceProfiles: vi.fn().mockResolvedValue([
+            {
+              ...withDefaults,
+              capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
+            },
+            { ...withDefaults, id: "pa2", name: "Other counter" },
+            ...editProfiles.slice(1),
+          ]),
         }),
       );
       const modal = q(el, "[data-test=edit-device-modal]")!;
       const groups = [...modal.querySelectorAll<HTMLElement>("[data-edit-section]")];
-      expect(groups.map((group) => group.dataset.editSection)).toEqual([
-        "identity",
-        "printers",
-        "reader",
-        "station",
-      ]);
+      expect(groups.map((group) => group.dataset.editSection)).toEqual(["equipment", "station"]);
       for (const group of groups) {
         const heading = group.querySelector("h3");
         expect(heading?.textContent?.trim()).toBeTruthy();
         expect(group.getAttribute("aria-labelledby")).toBe(heading?.id);
       }
-      expect(groups[0]!.querySelector("[data-test=edit-name]")).not.toBeNull();
-      expect(groups[0]!.querySelector("[data-test=edit-approved-profiles]")).not.toBeNull();
-      expect(groups[1]!.querySelectorAll("wt-combobox")).toHaveLength(4);
-      expect(groups[2]!.querySelector("[data-test=edit-reader]")).not.toBeNull();
-      expect(groups[3]!.querySelector("[data-test=edit-made-here]")).not.toBeNull();
+      expect(modal.querySelector("[data-test=edit-name]")?.closest("section")).toBeNull();
+      expect(modal.querySelector("[data-test=edit-approved-profiles] input")).toBeVisible();
+      expect(groups[0]!.querySelectorAll("wt-combobox")).toHaveLength(5);
+      expect(groups[0]!.querySelector("[data-test=edit-reader]")).not.toBeNull();
+      expect(groups[1]!.querySelector("[data-test=edit-made-here]")).not.toBeNull();
+      const fieldBottom = (test: string) =>
+        field(el, test).shadowRoot!.querySelector("button.trigger")!.getBoundingClientRect().bottom;
+      const switchHeading = modal.querySelector("[data-test=edit-approved-profiles] legend")!;
+      const stationHeading = groups[1]!.querySelector("h3")!;
+      expect(switchHeading.getBoundingClientRect().top - fieldBottom("edit-profile")).toBeCloseTo(
+        stationHeading.getBoundingClientRect().top - fieldBottom("edit-reader"),
+        0,
+      );
       expect(modal.querySelector("wt-tabs, [role=tablist]")).toBeNull();
       expect(q(el, "[data-test=edit-save]")!.hasAttribute("disabled")).toBe(true);
     });
@@ -4030,13 +4061,15 @@ describe("the Edit dialog", () => {
           listDeviceProfiles: vi.fn().mockReturnValue(profiles.promise),
         }),
       );
-      const receipt = field(el, "edit-receipt-printer");
-      expect(receipt.options).toEqual([]);
-      const slip = field(el, "edit-slip-printer");
-      expect(slip.value).toBe("pr2");
-      expect(slip.options).toEqual([]);
+      expect(field(el, "edit-receipt-printer")).toBeNull();
+      expect(field(el, "edit-slip-printer")).toBeNull();
       profiles.resolve([withDefaults]);
-      await vi.waitFor(() => expect(receipt.options[0]).toEqual(inheritOption("Kitchen", "80 mm")));
+      await vi.waitFor(() =>
+        expect(field(el, "edit-receipt-printer")?.options[0]).toEqual(
+          inheritOption("Kitchen", "80 mm"),
+        ),
+      );
+      expect(field(el, "edit-slip-printer").value).toBe("pr2");
     });
 
     it("a reader refusal shows under the reader in its own words", async () => {
@@ -4104,13 +4137,13 @@ describe("the Edit dialog", () => {
         getProfileReaders: vi.fn().mockResolvedValue({ readerIds: ["r2"], defaultReaderId: "r2" }),
       });
       const el = await openEdit(api);
-      for (const [id, none] of [
-        ["edit-receipt-printer", printerNone()],
-        ["edit-slip-printer", printerNone()],
-        ["edit-cash-drawer", useDefaultNone()],
+      for (const id of [
+        "edit-receipt-printer",
+        "edit-slip-printer",
+        "edit-cash-drawer",
+        "edit-reader",
       ])
-        expect(field(el, id).options).toEqual([inheritOption(none)]);
-      expect(field(el, "edit-reader").options).toEqual([]);
+        expect(field(el, id)).toBeNull();
       expect(api.getProfileReaders).not.toHaveBeenCalled();
 
       await chooseOption(q(el, "[data-test=edit-profile]")!, "pa");
@@ -4430,6 +4463,32 @@ describe("add a device", () => {
     expect(qr.naturalWidth).toBe(192);
     expect(await decodeQrImage(qr.src)).toBe("https://waitron.local");
   });
+
+  it("links both pairing steps to the Spanish Devices guide in Help mode", async () => {
+    const el = await openAdd(stubApi());
+    const addHelp = q(el, "[data-test=add-device-modal] > wt-help-tooltip[slot=help]");
+    expect(addHelp?.getAttribute("mode")).toBe("help-mode");
+    expect(addHelp?.getAttribute("guide-href")).toBe("/help/es/devices#add-a-device");
+
+    await openPair(el);
+    const numberHelp = q(el, "[data-test=pair-modal] > wt-help-tooltip[slot=help]");
+    expect(numberHelp?.getAttribute("mode")).toBe("help-mode");
+    expect(numberHelp?.getAttribute("guide-href")).toBe("/help/es/devices#no-matching-number");
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await expect.poll(() => q(el, "[data-test=pair-modal] > wt-help-tooltip")).toBeNull();
+  });
+
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "uses Help to explain when to deny a pairing request in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await openAdd(stubApi());
+      await openPair(el);
+      const deny = text(el, "[data-test=pair-deny]")!;
+      expect(deny).toBeTruthy();
+      expect(text(el, "[data-test=pair-modal] > wt-help-tooltip[slot=help]")).toContain(deny);
+    },
+  );
 
   it("shows a steady notice while the Add window holds pairing open", async () => {
     const el = await openAdd(stubApi());

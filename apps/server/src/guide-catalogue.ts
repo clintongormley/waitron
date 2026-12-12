@@ -26,6 +26,7 @@ export const GUIDE_PAGES = [
   "opening-hours",
   "servers",
   "printers",
+  "devices",
   "card-readers",
   "email",
   "about",

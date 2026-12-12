@@ -12,12 +12,12 @@ To split a Counter payment between guests, follow [Share a Counter bill](table-s
 
 After the final payment, follow [Choose documents after paying](table-service.md#settlement-document) to print or email a receipt.
 
-## Set where a device prepares orders {#device-station}
+## Prep station {#device-station}
 
-In **Devices**, edit the device you use to take orders. Under **This device stands at**, choose a
-prep station or choose **Nowhere** to send its work to the kitchen as usual. Items sent from this
-device to its chosen station are made here, without a ticket or kitchen-screen entry. Set each
-device separately, even when they share a profile.
+In **Devices**, edit the till you use to take orders. Under **Is this till at a prep station?**,
+choose a station. Its dishes are made right there. They don't print a ticket or show on kitchen
+screens. Choose **No** to send dishes to the kitchen as usual. Set this for each till separately,
+even when they share a profile.
 
 On kitchen screens, read the extras listed under a dish per portion. This includes **Make now**
 and the Counter preview.

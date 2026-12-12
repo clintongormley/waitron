@@ -98,7 +98,7 @@ const deviceProfiles: DeviceProfile[] = [
     id: "dp1",
     name: "Counter till",
 
-    capabilities: [],
+    capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
     formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
@@ -119,7 +119,7 @@ const deviceProfiles: DeviceProfile[] = [
     id: "dp2",
     name: "Waiter handheld",
 
-    capabilities: [],
+    capabilities: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
     formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],

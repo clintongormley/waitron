@@ -2362,13 +2362,16 @@ export const en = {
   "devices.default_reader": "Card reader",
   "devices.approved_profiles": "Profiles staff can switch to",
   "devices.approved_profiles_hint":
-    "Someone signed in on this device can switch it to a ticked profile they may sign in on. Its device profile above is always allowed.",
-  "devices.made_here": "This device stands at",
-  "devices.nowhere": "Nowhere",
+    "Someone logged in here can switch the device to a ticked profile, if they may log in on it.",
+  "devices.made_here": "Is this till at a prep station?",
+  "devices.nowhere": "No",
   "devices.made_here_hint":
-    "Items for that station are made here: no ticket, not on kitchen screens.",
+    "If it is, that station’s dishes are made right here. They don’t print a ticket or show on kitchen screens.",
   "devices.add": "Add a device",
   "devices.add_title": "Add a device",
+  "devices.add_help":
+    "A device appears under Asking to pair once you send the request from its own screen.",
+  "devices.number_help": "If none of these numbers match, choose Deny. It may not be your device.",
   "devices.add_hint":
     "Scan this with the device's camera, or open {address} in its browser, then press Ask to pair.",
   "devices.qr_alt": "QR code with the address to pair a device",
@@ -4816,8 +4819,9 @@ export const en = {
   "inherit.none": "None",
   "inherit.value": "Inherit: {value}",
   "inherit.suffix": "inherited",
-  "devices.section.identity": "Name and profile",
-  "devices.section.station": "Made here",
+  "devices.section.station": "Prep station",
+  "devices.section.equipment": "Equipment",
+  "devices.section.printers_and_reader": "Printers and card reader",
   "devices.cash_drawer_now": "Cash drawer",
   "devices.err_equipment_held": "{device} has it now.",
   "devices.err_reader_busy": "A payment is in progress on this card reader.",
@@ -7788,13 +7792,17 @@ export const es: Record<StringKey, string> = {
   "devices.default_reader": "Lector de tarjetas",
   "devices.approved_profiles": "Perfiles a los que el personal puede cambiar",
   "devices.approved_profiles_hint":
-    "Quien haya iniciado sesión en este dispositivo puede cambiarlo a un perfil marcado en el que pueda iniciar sesión. Su perfil de dispositivo de arriba siempre está permitido.",
-  "devices.made_here": "Este dispositivo está en",
-  "devices.nowhere": "Ningún sitio",
+    "Quien haya iniciado sesión aquí puede cambiar el dispositivo a un perfil marcado, si puede iniciar sesión en él.",
+  "devices.made_here": "¿Está esta caja en una estación de preparación?",
+  "devices.nowhere": "No",
   "devices.made_here_hint":
-    "Los artículos de esa estación se preparan aquí: sin comanda ni pantallas de cocina.",
+    "Si es así, los platos de esa estación se preparan aquí mismo. No se imprime comanda y los platos no aparecen en las pantallas de cocina.",
   "devices.add": "Añadir un dispositivo",
   "devices.add_title": "Añadir un dispositivo",
+  "devices.add_help":
+    "El dispositivo aparece en Solicitudes de emparejamiento cuando envías la solicitud desde su propia pantalla.",
+  "devices.number_help":
+    "Si no coincide ningún número, pulsa Rechazar. Puede que no sea tu dispositivo.",
   "devices.add_hint":
     "Escanéalo con la cámara del dispositivo, o abre {address} en su navegador y pulsa «Solicitar emparejamiento».",
   "devices.qr_alt": "Código QR con la dirección para emparejar un dispositivo",
@@ -10313,8 +10321,9 @@ export const es: Record<StringKey, string> = {
   "inherit.none": "Ninguno",
   "inherit.value": "Heredar: {value}",
   "inherit.suffix": "heredado",
-  "devices.section.identity": "Nombre y perfil",
-  "devices.section.station": "Se prepara aquí",
+  "devices.section.station": "Estación de preparación",
+  "devices.section.equipment": "Equipamiento",
+  "devices.section.printers_and_reader": "Impresoras y lector de tarjetas",
   "devices.cash_drawer_now": "Cajón portamonedas",
   "devices.err_equipment_held": "Ahora lo tiene {device}.",
   "devices.err_reader_busy": "Hay un cobro en curso en este lector de tarjetas.",

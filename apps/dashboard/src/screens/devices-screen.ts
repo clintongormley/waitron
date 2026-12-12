@@ -1,3 +1,4 @@
+import { profileAllows } from "@waitron/layouts/src/device-profile.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath, devicesAddress } from "../navigation.js";
@@ -33,6 +34,8 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import { guideHref } from "../help-guide.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -45,6 +48,7 @@ import { titleRowStyles } from "../widgets/title-row.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import {
   devicePairingStyles,
+  deviceProfileKindLabel,
   renderPairConfirmation,
   renderPairMatch,
   renderPairNumbers,
@@ -55,6 +59,7 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import {
   batteryStaleAfter,
+  EQUIPMENT_CAPABILITIES,
   deviceBattery,
   deviceListName,
   deviceEquipmentList,
@@ -86,6 +91,7 @@ import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 import type {
   DeviceProfile,
   DeviceRow,
+  EquipmentRole,
   FormFactor,
   JoinRequestRow,
   PairingModeState,
@@ -143,6 +149,21 @@ const PRINTER_ROLES = [
   },
 ] as const;
 
+type PrinterRole = (typeof PRINTER_ROLES)[number];
+
+function switchableProfiles(
+  profile: DeviceProfile | undefined,
+  profiles: readonly DeviceProfile[],
+): DeviceProfile[] {
+  return profile?.formFactor === "pos"
+    ? profiles.filter((other) => other.id !== profile.id && other.formFactor === profile.formFactor)
+    : [];
+}
+
+function profileOffersEquipment(profile: DeviceProfile | undefined, role: EquipmentRole): boolean {
+  return profile !== undefined && profileAllows(profile, EQUIPMENT_CAPABILITIES[role]);
+}
+
 interface DeviceSettingData {
   deviceProfiles: DeviceProfile[];
 }
@@ -155,7 +176,7 @@ export const deviceSettingFields = [
     labelKey: "devices.default_reader",
   },
   { name: "approvedProfileIds", labelKey: "devices.approved_profiles" },
-  { name: "madeHereStationIds", labelKey: "devices.made_here" },
+  { name: "madeHereStationIds", labelKey: "devices.section.station" },
 ] as const satisfies readonly { name: string; labelKey: StringKey }[];
 export function deviceSettingIsOffered(
   name: string,
@@ -164,19 +185,15 @@ export function deviceSettingIsOffered(
 ): boolean {
   const profileId = device.deviceProfileId ?? "";
   const profile = data.deviceProfiles.find((p) => p.id === profileId);
+  const printer = PRINTER_ROLES.find((role) => role.form === name);
+  if (printer) return profileOffersEquipment(profile, printer.role);
   switch (name) {
     case "approvedProfileIds":
-      return (
-        profile !== undefined &&
-        data.deviceProfiles.some((p) => p.id !== profile.id && p.formFactor === profile.formFactor)
-      );
-    case "receiptPrinterId":
-    case "paymentSlipPrinterId":
-    case "cashDrawerPrinterId":
-    case "invoicePrinterId":
-      return profile?.formFactor !== SHARED_DISPLAY;
+      return switchableProfiles(profile, data.deviceProfiles).length > 0;
+    case "defaultReaderId":
+      return profileOffersEquipment(profile, "card_terminal");
     case "madeHereStationIds":
-      return profile !== undefined && profile.formFactor !== SHARED_DISPLAY;
+      return profile?.formFactor === "pos";
     default:
       return true;
   }
@@ -260,7 +277,6 @@ interface EditForm {
   madeHere: string[];
   /** Ticked profiles staff may switch to; only those {@link DevicesScreen} offers are sent. */
   approved: string[];
-  /** Whether each pass kind shows other stations' dishes; null is the profile's setting. */
 }
 
 function returningHint(returning: NonNullable<JoinRequestRow["returning"]>): string {
@@ -360,18 +376,21 @@ export class DevicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
-      .edit-section > .hint {
-        margin: 0;
+      .edit-section > .hint,
+      .approved-profiles > .hint {
+        max-inline-size: var(--wt-form-max-width);
       }
       .approved-profiles {
         min-inline-size: 0;
-        max-width: var(--wt-form-max-width);
         margin: 0;
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
+        margin-block-start: var(--wt-space-3);
+        padding: 0;
+        border: 0;
       }
       .approved-profiles legend {
+        padding: 0;
+        margin-block-end: var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);
       }
@@ -400,12 +419,6 @@ export class DevicesScreen extends LitElement {
       .field-error {
         margin: var(--wt-space-2) 0 0;
         color: var(--wt-color-danger);
-      }
-      .group-heading {
-        display: block;
-        font-weight: var(--wt-font-weight-bold);
-        color: var(--wt-color-text);
-        margin-bottom: var(--wt-space-2);
       }
       .toggles {
         display: flex;
@@ -684,39 +697,32 @@ export class DevicesScreen extends LitElement {
 
   #editPayload() {
     const form = this.editForm;
+    const device = this.editing!;
+    const drawer = this.#editPrinterChoice(PRINTER_ROLES[2]);
+    const invoice = this.#editPrinterChoice(PRINTER_ROLES[3]);
     return {
       ...this.#identityPayload(form),
       ...(this.#sharedDisplay(form.profileId)
         ? {}
         : {
-            receiptPrinterId: form.receiptPrinterId === "" ? null : form.receiptPrinterId,
-            paymentSlipPrinterId:
-              form.paymentSlipPrinterId === "" ? null : form.paymentSlipPrinterId,
-            // Absent leaves the stored drawer and invoice choices alone, so only a changed one is sent.
-            ...(form.cashDrawerPrinterId === (this.editing!.cashDrawerPrinterId ?? "")
-              ? {}
-              : {
-                  cashDrawerPrinterId:
-                    form.cashDrawerPrinterId === "" ? null : form.cashDrawerPrinterId,
-                }),
-            ...(form.invoicePrinterId === (this.#editInvoiceId ?? "")
-              ? {}
-              : { invoicePrinterId: form.invoicePrinterId === "" ? null : form.invoicePrinterId }),
+            receiptPrinterId: this.#editPrinterChoice(PRINTER_ROLES[0]),
+            paymentSlipPrinterId: this.#editPrinterChoice(PRINTER_ROLES[1]),
+            // Omit unchanged optional choices so the server keeps them.
+            ...(drawer === device.cashDrawerPrinterId ? {} : { cashDrawerPrinterId: drawer }),
+            ...(invoice === this.#editInvoiceId ? {} : { invoicePrinterId: invoice }),
             ...(this.stations === undefined
               ? {}
               : { madeHereStationIds: this.#madeHereToSend(this.stations) }),
           }),
-      ...this.#approvalsToSend(this.editing!),
+      ...this.#approvalsToSend(device),
     };
   }
 
   #editSnapshot() {
-    const drawer = this.editForm.cashDrawerPrinterId;
-    const invoice = this.editForm.invoicePrinterId;
     return {
       ...this.#editPayload(),
-      cashDrawerPrinterId: drawer === "" ? null : drawer,
-      invoicePrinterId: invoice === "" ? null : invoice,
+      cashDrawerPrinterId: this.#editPrinterChoice(PRINTER_ROLES[2]),
+      invoicePrinterId: this.#editPrinterChoice(PRINTER_ROLES[3]),
       approvedProfileIds: this.#approvedOf(this.editForm.approved),
       // Station reads can change what Save may send without changing the person's draft.
       madeHereStationIds: this.#sharedDisplay(this.editForm.profileId)
@@ -1264,12 +1270,13 @@ export class DevicesScreen extends LitElement {
       this.readerState = "ready";
       this.#readerScope = draftScopeFor(this, {
         id: {},
-        current: () => this.chosenReaderId,
+        current: () => this.#editReaderChoice(),
         snapshot: (value: string) => value,
         equal: (a, b) => a === b,
         restore: () => {},
       }).scope;
       if (this.#profileChangedWhileReaderLoads) {
+        this.#readerScope.commit(readerId ?? "");
         this.chosenReaderId = "";
         this.#readerScope?.changed();
         const chosen = this.editForm.profileId;
@@ -1392,13 +1399,12 @@ export class DevicesScreen extends LitElement {
     }
   }
 
-  /** The other live profiles of the chosen profile's form factor: the only ones the server approves. */
+  #editProfile(): DeviceProfile | undefined {
+    return this.deviceProfiles.find((profile) => profile.id === this.editForm.profileId);
+  }
+
   #approvalChoices(): DeviceProfile[] {
-    const chosen = this.deviceProfiles.find((p) => p.id === this.editForm.profileId);
-    if (chosen === undefined) return [];
-    return this.deviceProfiles.filter(
-      (p) => p.formFactor === chosen.formFactor && p.id !== chosen.id,
-    );
+    return switchableProfiles(this.#editProfile(), this.deviceProfiles);
   }
 
   #approvedOf(ids: readonly string[]): string[] {
@@ -1426,7 +1432,7 @@ export class DevicesScreen extends LitElement {
   }
 
   /** The printers a role may name: an invoice may name an office printer too. */
-  #rolePrinters(role: (typeof PRINTER_ROLES)[number]): RolePrinter[] {
+  #rolePrinters(role: PrinterRole): RolePrinter[] {
     if (role.field !== "invoice") return this.printers;
     return [
       ...this.printers,
@@ -1439,8 +1445,34 @@ export class DevicesScreen extends LitElement {
   }
 
   /** The choice the open device has stored for the role. */
-  #storedChoice(device: DeviceRow, role: (typeof PRINTER_ROLES)[number]): string | null {
+  #storedChoice(device: DeviceRow, role: PrinterRole): string | null {
     return role.field === "invoice" ? this.#editInvoiceId : device[role.form];
+  }
+
+  #editPrinterRoles(profile = this.#editProfile()): readonly PrinterRole[] {
+    return PRINTER_ROLES.filter(({ role }) => profileOffersEquipment(profile, role));
+  }
+
+  #editPrinterChoice(role: PrinterRole): string | null {
+    const device = this.editing!;
+    if (
+      this.editForm.profileId === device.deviceProfileId &&
+      !profileOffersEquipment(this.#editProfile(), role.role)
+    )
+      return this.#storedChoice(device, role);
+    return this.editForm[role.form] || null;
+  }
+
+  #readerIsOffered(profile = this.#editProfile()): boolean {
+    return this.readerState !== "hidden" && profileOffersEquipment(profile, "card_terminal");
+  }
+
+  #editReaderChoice(): string {
+    if (this.#readerIsOffered()) return this.chosenReaderId;
+    // The device save may finish while the separate reader reset still needs a retry.
+    return this.editForm.profileId === (this.#storedReader.profileId ?? "")
+      ? (this.#storedReader.id ?? "")
+      : "";
   }
 
   #printerChoice(printer: RolePrinter, drawer: boolean): ComboboxOption {
@@ -1450,7 +1482,7 @@ export class DevicesScreen extends LitElement {
 
   /** Keep a stored printer visible on its profile so a switched-off choice can be seen. */
   #printerOptions(
-    role: (typeof PRINTER_ROLES)[number],
+    role: PrinterRole,
     profile: DeviceProfile | undefined,
     held: string | null,
   ): ComboboxOption[] {
@@ -1549,7 +1581,7 @@ export class DevicesScreen extends LitElement {
     const submittedDevice = this.#editSnapshot();
     const editScope = this.#editScope;
     const readerScope = this.#readerScope;
-    const submittedReader = this.chosenReaderId;
+    const submittedReader = this.#editReaderChoice();
     try {
       await this.api.updateDevice(device.id, sent);
     } catch (error) {
@@ -1558,10 +1590,7 @@ export class DevicesScreen extends LitElement {
       const field = refusedField(error, [
         "name",
         "profile",
-        "receipt",
-        "slip",
-        "drawer",
-        "invoice",
+        ...this.#editPrinterRoles().map(({ field }) => field),
         ...(this.#approvalChoices().length > 0 ? (["approved"] as const) : []),
       ]);
       if (field === null) this.editError = codeOf(error);
@@ -1611,12 +1640,14 @@ export class DevicesScreen extends LitElement {
         // device closes the dialog as any saved edit does.
         if (this.readerState === "ready") {
           this.editSaving = false;
-          this.editRefusal = {
-            field: "reader",
-            code: codeOf(error),
-            sentence: equipmentSentence(error, "reader"),
-          };
-          if (codeOf(error) === "reader.not_found")
+          if (this.#readerIsOffered())
+            this.editRefusal = {
+              field: "reader",
+              code: codeOf(error),
+              sentence: equipmentSentence(error, "reader"),
+            };
+          else this.editError = codeOf(error);
+          if (this.#readerIsOffered() && codeOf(error) === "reader.not_found")
             void this.#rereadReaders(device.id, epoch, turn);
           return;
         }
@@ -1959,6 +1990,14 @@ export class DevicesScreen extends LitElement {
         if (epoch === this.#addEpoch && this.added === null) this.#endAdding();
       }}
     >
+      <wt-help-tooltip
+        slot="help"
+        mode="help-mode"
+        aria-label=${fill("help.badge_label", { part: t("devices.add_title") })}
+        guide-href=${guideHref("devices.add-a-device")}
+        guide-label=${t("help.guide_link")}
+        >${t("devices.add_help")}</wt-help-tooltip
+      >
       <div class="pair-instructions">
         ${this.qr === "" ? nothing : html`<img class="qr" data-test="device-qr" src=${this.qr} alt=${t("devices.qr_alt")} />`}
         <div class="pair-directions">
@@ -2050,7 +2089,10 @@ export class DevicesScreen extends LitElement {
               placeholder=${t("devices.join_pick_profile")}
               searchPlaceholder=${t("categories.combobox_search")}
               noResultsLabel=${t("categories.combobox_no_results")}
-              .options=${this.deviceProfiles.map((p) => ({ value: p.id, label: p.name }))}
+              .options=${this.deviceProfiles.map(({ id, name, formFactor }) => ({
+                value: id,
+                label: `${name} · ${deviceProfileKindLabel(formFactor)}`,
+              }))}
               .value=${values.profileId}
               ?disabled=${disabled}
               .error=${errors.profile}
@@ -2118,6 +2160,18 @@ export class DevicesScreen extends LitElement {
         if (epoch === this.#pairEpoch) this.#closePair();
       }}
     >
+      ${
+        settings
+          ? nothing
+          : html`<wt-help-tooltip
+              slot="help"
+              mode="help-mode"
+              aria-label=${fill("help.badge_label", { part: fill("devices.pair_title", { name: waitingName(request) }) })}
+              guide-href=${guideHref("devices.no-matching-number")}
+              guide-label=${t("help.guide_link")}
+              >${t("devices.number_help")}</wt-help-tooltip
+            >`
+      }
       ${settings ? this.#renderSettingsStep(request, errors) : this.#renderNumberStep(request)}
       <wt-form-actions
         slot="footer"
@@ -2156,8 +2210,13 @@ export class DevicesScreen extends LitElement {
     const own = this.#editOwnErrors();
     const blocked = Object.values(own).some((error) => error !== "");
     const save = this.#editSaveState();
-    const profile = this.deviceProfiles.find((p) => p.id === form.profileId);
-    const kitchen = this.#sharedDisplay(form.profileId);
+    const profile = this.#editProfile();
+    const printers = this.#editPrinterRoles(profile);
+    const reader = this.#readerIsOffered(profile);
+    const hasPrinter = printers.some(({ role }) => role !== "cash_drawer");
+    const equipmentHeading = hasPrinter
+      ? t(reader ? "devices.section.printers_and_reader" : "printers.list_title")
+      : t("devices.section.equipment");
     return html`<wt-modal
       size="standard"
       data-test="edit-device-modal"
@@ -2172,39 +2231,31 @@ export class DevicesScreen extends LitElement {
       }}
     >
       <div class="edit-fields">
-        <section
-          class="edit-section"
-          data-edit-section="identity"
-          aria-labelledby="edit-identity-heading"
-        >
-          <h3 id="edit-identity-heading">${t("devices.section.identity")}</h3>
-          ${this.#renderIdentityFields(
-            "edit",
-            form,
-            errors,
-            {
-              name: (value) => {
-                if (this.isConnected && epoch === this.#editEpoch)
-                  this.#setEdit({ name: value }, "name");
-              },
-              profile: (value) => {
-                if (this.isConnected && epoch === this.#editEpoch) this.#onEditProfile(value);
-              },
+        ${this.#renderIdentityFields(
+          "edit",
+          form,
+          errors,
+          {
+            name: (value) => {
+              if (this.isConnected && epoch === this.#editEpoch)
+                this.#setEdit({ name: value }, "name");
             },
-            this.editSaving,
-          )}
-          ${this.#renderApproved(errors.approved)}
-        </section>
+            profile: (value) => {
+              if (this.isConnected && epoch === this.#editEpoch) this.#onEditProfile(value);
+            },
+          },
+          this.editSaving,
+        )}
+        ${this.#renderApproved(errors.approved)}
         ${
-          kitchen
-            ? nothing
-            : html`<section
+          printers.length > 0 || reader
+            ? html`<section
                 class="edit-section"
-                data-edit-section="printers"
-                aria-labelledby="edit-printers-heading"
+                data-edit-section="equipment"
+                aria-labelledby="edit-equipment-heading"
               >
-                <h3 id="edit-printers-heading">${t("printers.list_title")}</h3>
-                ${PRINTER_ROLES.map((role) => {
+                <h3 id="edit-equipment-heading">${equipmentHeading}</h3>
+                ${printers.map((role) => {
                   const loading = this.printerListsRead.size < 2;
                   const options = loading
                     ? []
@@ -2236,22 +2287,12 @@ export class DevicesScreen extends LitElement {
                       this.#setEdit({ [role.form]: e.detail.value }, role.field)}
                   ></wt-combobox>`;
                 })}
+                ${reader ? this.#renderReader(errors.reader) : nothing}
               </section>`
+            : nothing
         }
         ${
-          this.readerState === "hidden"
-            ? nothing
-            : html`<section
-                class="edit-section"
-                data-edit-section="reader"
-                aria-labelledby="edit-reader-heading"
-              >
-                <h3 id="edit-reader-heading">${t("devices.default_reader")}</h3>
-                ${this.#renderReader(errors.reader)}
-              </section>`
-        }
-        ${
-          profile === undefined || kitchen || this.stations === undefined
+          profile?.formFactor !== "pos" || this.stations === undefined
             ? nothing
             : html`<section
                 class="edit-section"
@@ -2266,7 +2307,7 @@ export class DevicesScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         data-test="edit-actions"
-        .error=${bottomMessage(refusal(this.editError), refusal(this.readerReadError))}
+        .error=${bottomMessage(refusal(this.editError), reader ? refusal(this.readerReadError) : null)}
       >
         <wt-button
           slot="cancel"
@@ -2291,8 +2332,7 @@ export class DevicesScreen extends LitElement {
     const epoch = this.#editEpoch;
     const value = this.#madeHereToSend(stations)[0] ?? "";
     const hint = t("devices.made_here_hint");
-    return html`<p class="hint" data-test="made-here-hint" aria-hidden="true">${hint}</p>
-      <wt-combobox
+    return html`<wt-combobox
         data-test="edit-made-here"
         show-empty-option
         name="madeHereStationIds"
@@ -2310,14 +2350,15 @@ export class DevicesScreen extends LitElement {
           this.isConnected &&
           epoch === this.#editEpoch &&
           this.#setEdit({ madeHere: e.detail.value === "" ? [] : [e.detail.value] })}
-      ></wt-combobox>`;
+      ></wt-combobox>
+      <p class="hint" data-test="made-here-hint" aria-hidden="true">${hint}</p>`;
   }
 
   #renderApproved(error: string): TemplateResult | typeof nothing {
     const choices = this.#approvalChoices();
     if (choices.length === 0) return nothing;
     return html`<fieldset
-      class="approved-profiles"
+      class="approved-profiles tick-list-full-size"
       data-test="edit-approved-profiles"
       aria-describedby=${error ? "approved-profiles-hint approved-profiles-error" : "approved-profiles-hint"}
     >

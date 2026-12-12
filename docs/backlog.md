@@ -491,10 +491,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   keyboard focus ring for underlined fields and retire the unused `act-as-kds` profile flag. Lane D;
   [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
-- **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups).
-  Show edit fields according to what the profile supports. Update the Devices guide. Lane D;
-  [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
-
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.

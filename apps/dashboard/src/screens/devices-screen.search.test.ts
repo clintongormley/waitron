@@ -21,10 +21,16 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
   const variants = [
     { factor: "pos", kind: "pass", caps: ["show-expo", "show-station"] },
     { factor: "pos", kind: "pass_monitor", caps: ["show-expo"] },
+    { factor: "pos", kind: null, caps: ["print-receipt"] },
+    { factor: "pos", kind: null, caps: ["open-cash-drawer", "integrated-card-payment"] },
     { factor: "kds", kind: "station", caps: [] },
     { factor: "kds", kind: "pass", caps: [] },
     { factor: "kds", kind: "pass_monitor", caps: [] },
-    { factor: "kds", kind: null, caps: [] },
+    {
+      factor: "kds",
+      kind: null,
+      caps: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
+    },
     { factor: "pos", kind: null, caps: [] },
     { factor: "pos", kind: null, caps: [], different: true },
     { factor: null, kind: null, caps: [] },
@@ -74,11 +80,7 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
       path: "/devices/device/d1",
     });
     const screen = deviceScreen(app);
-    await expect
-      .poll(() =>
-        screen.shadowRoot!.querySelector("[name=defaultReaderId]")?.hasAttribute("disabled"),
-      )
-      .toBe(false);
+    await expect.poll(() => screen.shadowRoot!.querySelector("[name=profileId]")).toBeTruthy();
     const modal = screen.shadowRoot!.querySelector("[data-test=edit-device-modal]")!;
     const actual = new Map<string, string>();
     for (const field of modal.querySelectorAll<HTMLElement & { label?: string }>("[name]")) {
@@ -90,6 +92,10 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
         (headingId ? modal.querySelector(`[id="${headingId}"]`)?.textContent?.trim() : field.label);
       expect(label, name).toBeTruthy();
       actual.set(name, label!);
+      if (name === "madeHereStationIds") {
+        expect(label).toBe(t("devices.made_here"));
+        actual.set(name, modal.querySelector("#edit-station-heading")!.textContent!.trim());
+      }
     }
     // An empty choice group is still a setting.
     for (const group of modal.querySelectorAll("fieldset")) {
@@ -106,6 +112,16 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
     const declared = editor.deviceSettingFields
       .filter((f) => editor.deviceSettingIsOffered(f.name, row, data))
       .map((f) => [f.name, t(f.labelKey)] as const);
+    const visibleFields = [...actual.keys()];
+    if (variant.factor === null) expect(visibleFields).toEqual(["name", "profileId"]);
+    if (variant.factor === "kds") expect(visibleFields).toEqual(["name", "profileId"]);
+    if (variant.factor === "pos" && variant.caps.length === 0)
+      expect(visibleFields).toEqual([
+        "name",
+        "profileId",
+        ...("different" in variant ? [] : ["approvedProfileIds"]),
+        "madeHereStationIds",
+      ]);
     expect(new Map(declared), JSON.stringify(variant)).toEqual(actual);
     expect(declared).toHaveLength(new Map(declared).size);
     for (const name of actual.keys()) union.add(name);
@@ -117,6 +133,7 @@ it("reader refusal still hides its field after the other editor reads settle", a
   let refused = false;
   const { app } = await mountDeviceApp({
     path: "/devices/device/d1",
+    profiles: [{ ...deviceProfile, capabilities: ["integrated-card-payment"] }],
     respond: (path) => {
       if (!path.endsWith("/d1/reader")) return undefined;
       refused = true;

@@ -125,6 +125,10 @@ export function renderPairMatch(number: string | undefined) {
       </p>`;
 }
 
+export function deviceProfileKindLabel(formFactor: DeviceProfile["formFactor"]): string {
+  return t(`device_profiles.kind.${formFactor}`);
+}
+
 export function renderPairProfileChoices(
   profiles: readonly DeviceProfile[],
   selected: string,
@@ -141,7 +145,7 @@ export function renderPairProfileChoices(
       choices: profiles.map(({ id, name, formFactor }) => ({
         value: id,
         label: name,
-        hint: t(`device_profiles.kind.${formFactor}`),
+        hint: deviceProfileKindLabel(formFactor),
       })),
       errorId: error ? "pair-profile-error" : undefined,
       disabled,
