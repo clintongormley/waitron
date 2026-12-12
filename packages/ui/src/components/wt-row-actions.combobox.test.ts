@@ -72,7 +72,9 @@ test("a boxed dropdown inside the menu sheet picks, then picks a held device and
     expect(combobox.value).toBe("r3");
 
     el.hide();
-    expect(sheet.matches(":popover-open")).toBe(false);
+    await el.updateComplete;
+    const trigger = el.shadowRoot!.querySelector('button[part="trigger"]')!;
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   } finally {
     await page.viewport(width, height);
   }
