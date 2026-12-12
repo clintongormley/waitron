@@ -546,10 +546,14 @@ export const ALERT_MESSAGES: Readonly<
   "fiscal.filing_cases_open": {
     en: "{count} fiscal records need someone to decide what to do. They are on Fiscal filing, with any answer from AEAT.",
     es: "{count} registros fiscales necesitan que alguien decida qué hacer. Están en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
+    "ca-ES":
+      "{count} registres fiscals necessiten una decisió. Són a «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
     one: {
       param: "count",
       en: "1 fiscal record needs someone to decide what to do. It is on Fiscal filing, with any answer from AEAT.",
       es: "1 registro fiscal necesita que alguien decida qué hacer. Está en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
+      "ca-ES":
+        "1 registre fiscal necessita una decisió. És a «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
     },
   },
   "fiscal.refusals_repeated": {

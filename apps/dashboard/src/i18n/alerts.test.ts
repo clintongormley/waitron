@@ -29,6 +29,16 @@ it.each([
     "1 registro fiscal necesita que alguien decida",
     "2 registros fiscales necesitan que alguien decida",
   ],
+  [
+    "ca-ES",
+    "1 registre fiscal necessita una decisió",
+    "2 registres fiscals necessiten una decisió",
+  ],
+  [
+    "ca-ES-valencia",
+    "1 registre fiscal necessita una decisió",
+    "2 registres fiscals necessiten una decisió",
+  ],
 ])("agrees with one and several open filing cases in %s", (locale, one, several) => {
   expect(alertMessage("fiscal.filing_cases_open", { count: 1 }, locale)).toContain(one);
   expect(alertMessage("fiscal.filing_cases_open", { count: 2 }, locale)).toContain(several);
