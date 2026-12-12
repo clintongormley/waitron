@@ -8,8 +8,7 @@ import type { Source } from "@waitron/shared";
  * A lighter port of `packages/workforce/src/chain-hash.ts`: an ORDERED array of name/value pairs
  * joined into a canonical string, SHA-256, uppercase hex.
  *
- * The chain is keyed per working order: an order's amendments form
- * their own short chain, opened by the `order_placed` genesis entry.
+ * The chain is keyed per working order: an order's amendments form their own short chain.
  */
 
 /** The content of one amendment that the chain hash commits to, plus the predecessor's hash. */
@@ -17,13 +16,12 @@ export interface AmendmentHashInput {
   /** The entry's 1-based position within THIS order's amendment chain; ours and contiguous. */
   sequenceNo: number;
   workingOrderId: string;
-  /** `order_placed` (the genesis, written when the order is placed) or `order_cancelled`. */
   kind: "order_placed" | "order_cancelled";
   /** The accountable actor (the operator uuid from the open session) — hashed so it cannot be
    * silently re-pointed past the immutability floor. */
   actorId: string;
-  /** The contestable reason (art. 29.2.j) — null on the genesis `order_placed`, required by the app
-   * for `order_cancelled`. Hashed as the empty string when null. */
+  /** The contestable reason (art. 29.2.j) — null on `order_placed`, required by the app for
+   * `order_cancelled`. Hashed as the empty string when null. */
   reason: string | null;
   /** Capture provenance — the source, its device (null for a job, hashed as the empty string) and
    * the node, all hashed so none can be re-pointed undetected. */

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { recordVoid } from "@waitron/core";
 import { workingOrders, type Transaction } from "@waitron/db";
 import type { Override } from "@waitron/identity";
+import { clearBillRequestIfPaid } from "./bill-request.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import type { CloseDeps, PreparedClose } from "./close-without-paying.js";
 import { ensureFamilyBill } from "./parties.js";
@@ -38,5 +39,6 @@ export async function cancelBill(
   }
   await recordPlacedOrderCancelled(tx, deps, cfg, billId, operatorId, reason);
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
+  await clearBillRequestIfPaid(tx, billId, deps.log);
   await ensureFamilyBill(tx, cfg, partyId);
 }

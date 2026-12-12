@@ -7,10 +7,6 @@ import { nodes } from "./nodes.js";
 import { originChecks, sourceColumn } from "./origin.js";
 import { workingOrders } from "./orders.js";
 
-/**
- * `order_placed` is the genesis entry, written when the order is placed; `order_cancelled` records
- * a placed order cancelled.
- */
 export const orderAmendmentKind = enumType(["order_placed", "order_cancelled"]);
 
 /**
@@ -32,7 +28,7 @@ export const orderAmendments = table(
     sequenceNo: count("sequence_no").notNull(),
     kind: orderAmendmentKind("kind").notNull(),
     actorId: id("actor_id").notNull(),
-    // NULL on the genesis `order_placed`; required by the app for `order_cancelled`.
+    // NULL on `order_placed`; required by the app for `order_cancelled`.
     reason: label("reason"),
     // Capture provenance — all three hashed, so none can be re-pointed undetected.
     capturedBySource: sourceColumn("captured_by_source").notNull(),

@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import {
   adjustments,
@@ -22,7 +22,9 @@ import {
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { reopenBill } from "./bill-reopen.js";
+import { requestBill } from "./bill-request.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import { createPartyBill } from "./parties.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import {
   attachKitchenPrinter,
@@ -39,6 +41,7 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   billRow,
   billsOfParty,
+  commandFor,
   inTx,
   partyRow,
   paymentsOf,
@@ -64,6 +67,7 @@ let cookie: string;
 /** Holds both. */
 let holder: string;
 let kitchenPrinter: string;
+const pinThrottle = createPinThrottle();
 
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -85,7 +89,7 @@ beforeAll(async () => {
       cfg: venue.cfg,
       secureCookies: false,
       venueLocale: venue.cfg.locale,
-      pinThrottle: createPinThrottle(),
+      pinThrottle,
       invoiceEmailAvailable: () => Promise.resolve(true),
     },
     () => {},
@@ -323,6 +327,7 @@ describe("cancelling it", () => {
     expect(await statusOf(venue, others[0]!)).toBe("open");
     expect(await specRows(at.spec, others[0]!)).toEqual([]);
     expect((await partyRow(venue, bill.partyId)).state).toBe("open");
+    expect(await revisionOf(venue, bill.partyId)).toBeGreaterThan(request.expectedPartyRevision);
     const amendments = await venue.db
       .select()
       .from(orderAmendments)
@@ -565,6 +570,51 @@ describe("cancelling it", () => {
       cancellation("Soup", 600, override.personId),
       cancellation("Burger", 1200, override.personId),
     ]);
+  });
+
+  it("counts a wrong PIN once towards the limit", async () => {
+    const bill = await nothingServed();
+    const override = { personId: await holding("sale.void"), pin: "0000" };
+    const request = await requestFor(bill, { as: cookie, override });
+    const failures = vi.spyOn(pinThrottle, "recordFailure");
+    onTestFinished(() => failures.mockRestore());
+    await refuses(bill, request, { status: 401, code: "pin.invalid" }, cookie);
+    expect(failures).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the table's request for the bill", () => {
+    const requestedAt = async (bill: CloseBill) =>
+      (await partyRow(venue, bill.partyId)).billRequestedAt;
+
+    async function billRequested(bill: CloseBill) {
+      const command = await commandFor(venue, bill.partyId);
+      await inTx(venue, (tx) =>
+        requestBill(tx, bill.partyId, true, { ...command, submissionId: crypto.randomUUID() }),
+      );
+      const at = await requestedAt(bill);
+      expect(at).not.toBeNull();
+      return at;
+    }
+
+    it("clears once nothing is left to pay", async () => {
+      const bill = await nothingServed();
+      await billRequested(bill);
+      await cancelled(bill);
+      expect(await requestedAt(bill)).toBeNull();
+    });
+
+    it("stays while another bill of the table still owes", async () => {
+      const bill = await nothingServed();
+      const command = await commandFor(venue, bill.partyId);
+      const { billId } = await inTx(venue, (tx) =>
+        createPartyBill(tx, venue.cfg, bill.partyId, command),
+      );
+      await sendDishes({ partyId: bill.partyId, tabId: billId }, [{ name: "Hake" }]);
+      const at = await billRequested(bill);
+      expect(await post(bill, await requestFor(bill))).toMatchObject({ status: 200 });
+      expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
+      expect(await requestedAt(bill)).toBe(at);
+    });
   });
 
   it("a held dish on printed paper gets its correction, receipt or not", async () => {

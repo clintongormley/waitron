@@ -5,9 +5,7 @@ import { computeAmendmentHash } from "./order-amendment-hash.js";
 import { orderAmendments } from "./schema/order-amendments.js";
 
 /**
- * Appends one entry to an order's tamper-evident amendment chain, in the caller's transaction: the
- * `order_placed` genesis (written when the order is placed) and every later `order_cancelled` on
- * that order.
+ * Appends one entry to an order's tamper-evident amendment chain, in the caller's transaction.
  *
  * There is NO chain-head table and NO retry loop. What serialises two appenders is the write queue:
  * SQLite admits one writer per file, so the second transaction does not begin until the first has
@@ -22,7 +20,7 @@ export interface AppendAmendmentInput {
   kind: "order_placed" | "order_cancelled";
   /** The accountable actor (the operator uuid from the open session). */
   actorId: string;
-  /** The contestable reason (art. 29.2.j) — null on the genesis `order_placed`. */
+  /** The contestable reason (art. 29.2.j) — null on `order_placed`. */
   reason: string | null;
   /** Where the amendment was captured: the device, or the job that wrote it. */
   origin: Origin;

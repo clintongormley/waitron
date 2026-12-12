@@ -21,8 +21,8 @@ import "./errors.js";
 /**
  * Record that the party asked for the bill, or take the request back. A request already standing
  * keeps the time it was first made. It is accepted whatever the party owes, and stands until it is
- * taken back; {@link clearBillRequestIfPaid} takes it away when a payment leaves nothing of the
- * family to pay, unless that clearing is refused.
+ * taken back; {@link clearBillRequestIfPaid} takes it away once nothing of the family is left
+ * to pay, unless that clearing is refused.
  */
 export async function requestBill(
   tx: Transaction,
@@ -59,10 +59,10 @@ export async function requestBill(
 }
 
 /**
- * Take away the bill request of the party the settled bill belongs to — the one its party was merged
+ * Take away the bill request of the party the bill belongs to — the one its party was merged
  * into, if it was — once no bill of that party's family is left to pay. Called in the transaction
- * that settles the bill; a bill of no party changes nothing. A refused clearing is logged and leaves
- * the request standing, never undoing the payment.
+ * that ends the bill; a bill of no party changes nothing. A refused clearing is logged and leaves
+ * the request standing, never undoing that ending.
  */
 export async function clearBillRequestIfPaid(
   tx: Transaction,
