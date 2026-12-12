@@ -257,8 +257,6 @@ export const en = {
   "give_back.refunded_card": "{amount} refunded on card {card}",
   "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
   "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
-  "give_back.print_later_cancellation":
-    "Cancellation receipt: available in Find a bill. It was not printed.",
   "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
     "The refund invoice is printing on the receipt printer, instead of A4.",
@@ -336,6 +334,7 @@ export const en = {
   "give_back.uw_cancel_hint": "Nothing has been refunded yet.",
   "give_back.uw_finished": "The {amount} refunded is recorded.",
   "give_back.uw_cancelled": "This refund is cancelled. Nothing was refunded.",
+  "give_back.uw_rest_cancelled": "The rest of this refund is cancelled.",
   "give_back.uw_closed": "This refund is finished. The {amount} refunded stays refunded.",
   "give_back.uw_finish_unrecorded": "The money already refunded stays refunded.",
   "give_back.uw_unknown":
@@ -3329,8 +3328,6 @@ export const es: Record<StringKey, string> = {
   "give_back.refunded_card": "{amount} devueltos a la tarjeta {card}",
   "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
-  "give_back.print_later_cancellation":
-    "Ticket de anulación: está en Buscar cuenta. No se ha impreso.",
   "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
     "La factura de la devolución se está imprimiendo en la impresora de tickets en lugar de A4.",
@@ -3411,6 +3408,7 @@ export const es: Record<StringKey, string> = {
   "give_back.uw_cancel_hint": "Aún no se ha devuelto nada.",
   "give_back.uw_finished": "Los {amount} devueltos quedan registrados.",
   "give_back.uw_cancelled": "Esta devolución está anulada. No se devolvió nada.",
+  "give_back.uw_rest_cancelled": "El resto de esta devolución está anulado.",
   "give_back.uw_closed": "Esta devolución ha terminado. Los {amount} devueltos quedan devueltos.",
   "give_back.uw_finish_unrecorded": "El dinero ya devuelto queda devuelto.",
   "give_back.uw_unknown":

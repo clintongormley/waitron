@@ -1456,7 +1456,7 @@ longer available, then create an alert"). Money back under way's end screen does
 printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
 Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3)._
 _2026-12-11 (A2006): that line now reads "Receipt correction: available in Find a bill. It was not printed."; for a correction that takes the receipt to zero it reads "Cancellation receipt: available in Find a bill. It was not printed." (A2006 follow-up)._
-_2026-12-11 (A2011): that line is gone._
+_2026-12-11 (A2011): both receipt lines are gone._
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._
