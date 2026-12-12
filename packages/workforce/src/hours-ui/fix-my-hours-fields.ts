@@ -100,6 +100,7 @@ export function fixMyHoursFields(context: FixFieldsContext) {
     <wt-textarea
       name="attendanceReason"
       required
+      autogrow
       .label=${hoursText(locale, "hours.why")}
       .value=${live(context.reason)}
       .disabled=${disabled}
@@ -114,6 +115,7 @@ export const fixMyHoursStyles = css`
     font-size: var(--wt-font-size-md);
   }
   .fix-time wt-input::part(help-text) {
+    padding-inline-start: var(--wt-space-3);
     font-size: var(--wt-font-size-md);
   }
   .fix-time,
@@ -130,5 +132,6 @@ export const fixMyHoursStyles = css`
     margin: 0;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
+    text-wrap: pretty;
   }
 `;

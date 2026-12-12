@@ -318,6 +318,52 @@ describe("Fix my hours window", () => {
     expect(lines.map((line) => getComputedStyle(line).fontSize)).toEqual(["14px", "14px", "14px"]);
   });
 
+  it("grows the Why box with its text and draws no resize handle", async () => {
+    const el = await mount({ workerDay: evening() });
+    const why = root(el).querySelector<HTMLElementTagNameMap["wt-textarea"]>(
+      'wt-textarea[name="attendanceReason"]',
+    )!;
+    expect(why.autogrow).toBe(true);
+    expect(getComputedStyle(why.shadowRoot!.querySelector("textarea")!).resize).toBe("none");
+  });
+
+  it("starts the next-day line under the time's first digit, and leaves a refusal at the field's edge", async () => {
+    const el = await mount({ workerDay: evening() });
+    await fill(el, "attendanceTime1", "00:30");
+    const out = times(el)[1]!;
+    await out.updateComplete;
+    const input = out.shadowRoot!.querySelector("input")!;
+    const textStart = (node: Element) =>
+      node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
+    const help = out.shadowRoot!.querySelector('[part="help-text"]')!;
+    expect(textStart(help)).toBeCloseTo(textStart(input), 0);
+
+    out.error = "Refused.";
+    await out.updateComplete;
+    const refusal = out.shadowRoot!.querySelector('[part="error"]')!;
+    expect(textStart(refusal)).toBeCloseTo(out.getBoundingClientRect().left, 0);
+  });
+
+  it("wraps the Spanish Worked line on the phone without leaving its last word alone", async () => {
+    await atWidth(390, async () => {
+      const el = await mount({ workerDay: evening(), locale: "es-ES" });
+      await fill(el, "attendanceTime1", "00:10");
+      const preview = root(el).querySelector(".preview")!;
+      const text = [...preview.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
+      const lineOf = (word: string) => {
+        const at = text.textContent!.lastIndexOf(word);
+        const range = document.createRange();
+        range.setStart(text, at);
+        range.setEnd(text, at + word.length);
+        return Math.round(range.getBoundingClientRect().top);
+      };
+      expect(text.textContent).toContain("4 horas y 10 minutos.");
+      expect(lineOf("minutos.")).toBeGreaterThan(lineOf("y"));
+      expect(lineOf("10")).toBe(lineOf("minutos."));
+      el.remove();
+    });
+  });
+
   it("stacks Cancel above Send for approval and the break times on the phone, side by side on the till", async () => {
     const layout = (width: number) =>
       atWidth(width, async () => {
