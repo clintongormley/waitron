@@ -443,7 +443,7 @@ it("requires an edit after an address refusal and keeps Send retry available aft
   await field.fill("another@example.test");
   await submit.click();
   await expect.element(page.getByText(codeMessage("email.retry_address_mismatch"))).toBeVisible();
-  await expect.element(page.getByText("Some fields are not valid.")).not.toBeInTheDocument();
+  await expect.element(page.getByText(/fields? (?:is|are) not valid\./)).not.toBeInTheDocument();
   expect(submit.element().hasAttribute("disabled")).toBe(true);
   await vi.waitFor(() => expect(field.element().matches(":focus")).toBe(true));
   await userEvent.keyboard("{Enter}");

@@ -52,7 +52,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     insecureForm: "Open this page over the box's secure connection to choose.",
     passwordMissing: "Enter the administrator password.",
     choiceMissing: "Choose one of the two options.",
-    fixFields: "Check the fields marked above. Nothing was changed.",
+    fixFields: "Some fields are not valid. Nothing was changed.",
     wrongPassword:
       "This is not the administrator password of the interrupted setup. Nothing was changed. Check it and try again: it is the password chosen when this setup began.",
     forgotten:
@@ -92,7 +92,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     insecureForm: "Abre esta página con la conexión segura del servidor para elegir.",
     passwordMissing: "Introduce la contraseña de administrador.",
     choiceMissing: "Elige una de las dos opciones.",
-    fixFields: "Revisa los campos marcados arriba. No se ha cambiado nada.",
+    fixFields: "Hay campos que no son válidos. No se ha cambiado nada.",
     wrongPassword:
       "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada. Revísala y vuelve a intentarlo: es la contraseña que se eligió al empezar esta configuración.",
     forgotten:
