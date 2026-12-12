@@ -31,7 +31,6 @@ export function loginRecoveryForm(input: {
       type=${visibility ? "password" : "text"}
       inputmode=${visibility ? "text" : "numeric"}
       autocomplete=${visibility ? "new-password" : "one-time-code"}
-      .maxlength=${visibility ? undefined : 6}
       .passwordVisibility=${visibility}
       .value=${input.values[name]}
       error=${input.errors[name] ?? ""}

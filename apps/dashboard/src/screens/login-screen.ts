@@ -1654,7 +1654,7 @@ export class LoginScreen extends LitElement {
                             blocked: form.blocked,
                             resendSeconds: resetSeconds,
                             change: (field, value) => {
-                              if (field === "reset-code") this.resetCode = value.trim();
+                              if (field === "reset-code") this.resetCode = value.replace(/\s/g, "");
                               else if (field === "new-password") this.password = value;
                               else this.repeatPassword = value;
                               this.#dismissRefusal(field);

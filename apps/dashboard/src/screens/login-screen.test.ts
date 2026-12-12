@@ -925,6 +925,7 @@ describe("login-screen", () => {
   it.each(["invitation", "password_reset"])(
     "offers generic recovery for an expired %s link",
     async (purpose) => {
+      setLocale("en-GB");
       const api = stubApi({
         inspectAccountAction: vi.fn().mockRejectedValue({ code: "account_action.invalid" }),
       });
@@ -943,7 +944,7 @@ describe("login-screen", () => {
       expect(api.requestPasswordReset).toHaveBeenCalledWith("pending@example.test");
       expect(field(el, "reset-code")).toBeTruthy();
       expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent).toContain(
-        "pending@example.test",
+        "open the link in an invitation",
       );
     },
   );
@@ -1372,7 +1373,7 @@ describe("login-screen", () => {
     await flush(el);
 
     expect(field(el, "reset-code")).toBeTruthy();
-    input(el, "reset-code", "012345");
+    await userEvent.fill(page.getByRole("textbox", { name: t("login.reset_code") }), " 012 345");
     input(el, "new-password", "a replacement password");
     input(el, "repeat-password", "a different password");
     pressEnter(el, "repeat-password");

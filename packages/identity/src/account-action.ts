@@ -127,11 +127,11 @@ export async function issueAccountAction(
   if (!isValidEmail(deliveryEmail)) throw new AppError("person.email_invalid", {});
 
   await deleteDeadActions(tx, input.personId, input.purpose, nowIso);
-  // Carry the attempt budget and its deadline together, so requesting another code cannot reset either.
-  const [resetWindow] =
+  // Keep the remaining attempts when replacing a live reset. Once spent, let its window expire.
+  const [priorReset] =
     input.purpose === "password_reset" && input.keyRing !== undefined
       ? await tx
-          .select({ expiresAt: accountActions.expiresAt, attempts: accountActions.codeAttempts })
+          .select({ attempts: accountActions.codeAttempts })
           .from(accountActions)
           .where(
             and(
@@ -144,6 +144,9 @@ export async function issueAccountAction(
           )
           .limit(1)
       : [];
+  const codeAttempts = priorReset?.attempts ?? 0;
+  if (codeAttempts >= ACCOUNT_ACTION_CODE_ATTEMPTS)
+    throw new AppError("account_action.invalid", {});
   await tx
     .update(accountActions)
     .set({ usedAt: nowIso })
@@ -160,13 +163,11 @@ export async function issueAccountAction(
     input.purpose === "invitation" || input.keyRing === undefined
       ? undefined
       : String(randomInt(1_000_000)).padStart(6, "0");
-  const expiresAt = resetWindow?.expiresAt ?? latestLiveExpiry(nowIso, input.purpose);
+  const expiresAt = latestLiveExpiry(nowIso, input.purpose);
   const codeExpiresAt =
     code === undefined
       ? undefined
-      : new Date(
-          Math.min(now.getTime() + ACCOUNT_ACTION_CODE_TTL_MS, Date.parse(expiresAt)),
-        ).toISOString();
+      : new Date(now.getTime() + ACCOUNT_ACTION_CODE_TTL_MS).toISOString();
   const [row] = await tx
     .insert(accountActions)
     .values({
@@ -183,7 +184,7 @@ export async function issueAccountAction(
               code,
             ),
       codeExpiresAt: codeExpiresAt ?? null,
-      codeAttempts: resetWindow?.attempts ?? 0,
+      codeAttempts,
       createdAt: nowIso,
       expiresAt,
     })
@@ -567,6 +568,7 @@ export async function issueQueuedAccountAction(
     if (
       isAppError(error) &&
       [
+        "account_action.invalid",
         "person.not_found",
         "person.suspended",
         "person.transition_invalid",

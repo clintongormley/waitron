@@ -2085,7 +2085,7 @@ export const en = {
   "login.reset_by_email_hint": "Get a code by email to choose a new password.",
   "login.check_email": "Check your email",
   "login.reset_sent":
-    "If there is an account for {email}, you’ll receive an email. Enter the code to choose a new password.",
+    "If there is an account for {email}, you’ll receive an email. Enter the reset code here or open the link in an invitation.",
   "login.reset_code": "Code",
   "login.reset_code_required": "Enter the six-digit code",
   "login.reset_code_invalid": "The password reset code could not be verified.",
@@ -7519,7 +7519,7 @@ export const es: Record<StringKey, string> = {
   "login.reset_by_email_hint": "Recibe un código por correo para elegir una contraseña nueva.",
   "login.check_email": "Revisa tu correo",
   "login.reset_sent":
-    "Si hay una cuenta para {email}, recibirás un correo. Introduce el código para elegir una contraseña nueva.",
+    "Si hay una cuenta para {email}, recibirás un correo. Introduce aquí el código o abre el enlace de la invitación.",
   "login.reset_code": "Código",
   "login.reset_code_required": "Introduce el código de seis dígitos",
   "login.reset_code_invalid": "No se ha podido verificar el código para restablecer la contraseña.",

@@ -61,19 +61,19 @@ export function composeAccountEmail(
       ? ""
       : `<p><a href="${escapeHtml(config.privacyNoticeUrl)}">${escapeHtml(copy.privacy)}</a></p>`;
   if (message.purpose === "password_reset" && message.code !== undefined) {
-    const lines = [
-      copy.hello(message.displayName),
-      subject,
-      copy.code(message.code),
-      copy.codeExpiry(codeExpiry),
-    ];
+    const lines = [subject, copy.code(message.code), copy.codeExpiry(codeExpiry)];
     return {
       subject,
       text: [
+        message.displayName,
+        "",
         ...lines,
         ...(config.privacyNoticeUrl === undefined ? [] : [copy.privacy, config.privacyNoticeUrl]),
       ].join("\n"),
-      html: [...lines.map((line) => `<p>${escapeHtml(line)}</p>`), privacy].join("\n"),
+      html: [message.displayName, ...lines]
+        .map((line) => `<p>${escapeHtml(line)}</p>`)
+        .concat(privacy)
+        .join("\n"),
     };
   }
   const codeCopy =

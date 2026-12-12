@@ -702,6 +702,7 @@ describe("Management API staff + session routes", () => {
     });
     expect(messages).toHaveLength(1);
     expect(messages[0]).not.toContain("/account?");
+    expect(messages[0]).toMatch(/^The Clerk\n\nReset your Waitron password\n/);
     const sentCode = /^Code: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
     expect(sentCode).toEqual(expect.stringMatching(/^[0-9]{6}$/));
 

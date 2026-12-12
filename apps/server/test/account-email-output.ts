@@ -16,8 +16,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Reset your Waitron password",
-      text: "Hello Ann O'Brien <&> \"Lewis\",\n\nUse this link to reset your password:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nThis single-use link expires at 8 Sep 2026 12:30 UTC.\nIf you did not expect this email, you can ignore it.\nPrivacy notice\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
-      html: '<p>Hello Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p><a href="https://dashboard.example.test/account?token=fixture&amp;next=&#39;profile&#39;">Reset your password</a></p>\n\n<p>This single-use link expires at 8 Sep 2026 12:30 UTC.</p>\n<p>If you did not expect this email, you can ignore it.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
+      text: 'Ann O\'Brien <&> "Lewis"\n\nReset your Waitron password\nCode: 123456\nExpires: 8 Sep 2026 12:10 UTC\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;</p>\n<p>Reset your Waitron password</p>\n<p>Code: 123456</p>\n<p>Expires: 8 Sep 2026 12:10 UTC</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },
@@ -49,8 +49,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Restablece tu contraseña de Waitron",
-      text: "Hola Ann O'Brien <&> \"Lewis\",\n\nUsa este enlace para restablecer tu contraseña:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nEste enlace de un solo uso caduca el 8 sep 2026 12:30 UTC.\nSi no esperabas este correo, puedes ignorarlo.\nAviso de privacidad\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
-      html: '<p>Hola Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p><a href="https://dashboard.example.test/account?token=fixture&amp;next=&#39;profile&#39;">Restablece tu contraseña</a></p>\n\n<p>Este enlace de un solo uso caduca el 8 sep 2026 12:30 UTC.</p>\n<p>Si no esperabas este correo, puedes ignorarlo.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Aviso de privacidad</a></p>',
+      text: 'Ann O\'Brien <&> "Lewis"\n\nRestablece tu contraseña de Waitron\nCódigo: 123456\nCaduca: 8 sep 2026 12:10 UTC\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;</p>\n<p>Restablece tu contraseña de Waitron</p>\n<p>Código: 123456</p>\n<p>Caduca: 8 sep 2026 12:10 UTC</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Aviso de privacidad</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },
@@ -71,8 +71,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Reset your Waitron password",
-      text: "Hello Ann O'Brien <&> \"Lewis\",\n\nUse this link to reset your password:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nThis single-use link expires at 8 sep 2026 12:30 UTC.\nIf you did not expect this email, you can ignore it.\nPrivacy notice\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
-      html: '<p>Hello Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p><a href="https://dashboard.example.test/account?token=fixture&amp;next=&#39;profile&#39;">Reset your password</a></p>\n\n<p>This single-use link expires at 8 sep 2026 12:30 UTC.</p>\n<p>If you did not expect this email, you can ignore it.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
+      text: 'Ann O\'Brien <&> "Lewis"\n\nReset your Waitron password\nCode: 123456\nExpires: 8 sep 2026 12:10 UTC\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;</p>\n<p>Reset your Waitron password</p>\n<p>Code: 123456</p>\n<p>Expires: 8 sep 2026 12:10 UTC</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },

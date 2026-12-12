@@ -227,11 +227,24 @@ describe("management account actions", () => {
         expect(await redeem(email, "654321")).toBeNull();
       }
       expect(await redeem(email, first.code!, later(10))).toBeNull();
-      const next = await issue(personId, later(11));
-      expect(await redeem(email, "654321", later(11))).toBeNull();
-      expect(await redeem(email, next.code!, later(11))).toBeNull();
-      const fresh = await issue(personId, later(30));
-      expect(await redeem(email, fresh.code!, later(30))).toMatchObject({ personId });
+      const next = await issue(personId, later(29));
+      expect(next.codeExpiresAt).toBe(later(39).toISOString());
+      expect(await redeem(email, "654321", later(29))).toBeNull();
+      expect(await redeem(email, next.code!, later(29))).toBeNull();
+      expect(
+        await run((tx) =>
+          issueQueuedAccountAction(
+            tx,
+            {
+              personId,
+              params: { purpose: "password_reset" },
+            },
+            { keyRing, now: later(30) },
+          ),
+        ),
+      ).toBeNull();
+      const fresh = await issue(personId, later(59));
+      expect(await redeem(email, fresh.code!, later(59))).toMatchObject({ personId });
     });
   });
 
