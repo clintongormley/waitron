@@ -305,6 +305,14 @@ its card, and 12 by 16 padding inside a card's rows.
   24 px in. A screen with no top bar of its own (a kitchen device's own station or pass, the
   Counter's after-sale receipt) keeps the page's padding all round. Owner decision: 7 Dec 2026,
   "OK, land when green (Recommended)" for #5432 (desk `done/20261207-1049-o-5432-band.md`).
+- **My hours' day on the till is the exception:** from 800 px wide it sits in the 576 px middle
+  column: the Worked panel, the rows and a waiting change are all that wide. The rows are one group
+  with 12 px corners and a line on every side. The first block is 24 px under the top bar, and
+  blocks are 16 px apart. Below 800 px the rows run the full width of the window, with a line above
+  each and under the last, and no corners. Drawn by
+  `packages/workforce/src/hours-ui/hours-day-dialog.ts`; the Dashboard's day keeps its own look.
+  Owner decision: frame `h3`, 11 Dec 2026, "Approve; yes to 9 (Recommended)" (desk
+  `done/20261211-1817-b-a1979-drawings.md`), built in #5827.
 - **Dialogs** come in three widths: compact (28rem) for a confirmation, standard (42rem) for an
   ordinary editor, and wide (64rem). Fields inside stop at 36rem. On a phone the side margins
   shrink smoothly rather than at a breakpoint.
@@ -332,7 +340,8 @@ below, and add a token rather than an inline value when a new step is needed.
 ## Shapes
 
 Gently rounded throughout. Small details such as dashed badges use 4px corners; buttons, fields,
-table tokens and list rows use 8px; cards and dialogs use 16px; status badges, round icon buttons and
+table tokens and list rows use 8px; cards and dialogs use 16px (12px for the cards on Check your
+times and the group of rows in My hours' day on a wide till); status badges, round icon buttons and
 status dots are fully rounded. The filled field box rounds only its top corners and runs a straight
 line along its bottom. A table token carries a coloured left edge that names its state; under
 reduced motion, when nothing pulses, a forgotten table's edge widens instead.
@@ -1091,7 +1100,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
   `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
   questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
-  next clock-in. For the ☰ menu's own look, see its entry, not these frames.
+  next clock-in. For the ☰ menu's own look, see its entry, not these frames. My hours' day is `h3`
+  in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames.
 - **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then the other jobs (taking an order, clearing a table); with All
   zones, the most urgent items by station across every zone, then the other jobs; with one station
