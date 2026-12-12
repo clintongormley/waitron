@@ -17,9 +17,7 @@ export const visitPickerStyles = css`
   .visit-roster {
     background: var(--wt-color-surface);
   }
-  .find-yourself wt-input,
-  .find-yourself .first-content-read,
-  .visit-roster {
+  .find-yourself :is(wt-input, .first-content-read, .visit-roster) {
     inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-form-max-width));
     margin: var(--wt-space-3) auto;
   }
@@ -97,11 +95,7 @@ export function visitPicker(options: {
     </header>
     ${
       !matches && !firstReadFailed(options.read)
-        ? options.read === "quiet"
-          ? nothing
-          : html`<div class="first-content-read">
-              ${listReadShapes()}${firstReadNotice(options.read)}
-            </div>`
+        ? loadingRoster(options.read)
         : html`<div class="visit-roster">
             ${
               !matches
@@ -130,6 +124,11 @@ export function visitPicker(options: {
     }
   </wt-full-screen-panel>`;
 }
+
+export const loadingRoster = (read: FirstReadView) =>
+  read === "quiet"
+    ? nothing
+    : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(read)}</div>`;
 
 export function someoneElseButton(open: () => void) {
   return html`<wt-button class="someone-else" variant="ghost" @click=${open}

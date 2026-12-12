@@ -129,9 +129,7 @@ describe("till-lock-screen", () => {
       .not.toBeInTheDocument();
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
+    onTestFinished(() => void vi.useRealTimers());
     click(el, ".someone-else");
     await flushFake(el);
     expect(query(el, ".read-list-shapes")).toBeNull();
@@ -185,9 +183,7 @@ describe("till-lock-screen", () => {
     await page.getByRole("button", { name: "Ben", exact: true }).click({ timeout: 2000 });
     await type(el, "0123");
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
+    onTestFinished(() => void vi.useRealTimers());
     click(el, ".submit");
     await flushFake(el);
     await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
@@ -534,18 +530,21 @@ describe("till-lock-screen", () => {
     expect(customElements.get("till-lock-screen")).toBe(TillLockScreen);
   });
 
-  it("shows a loading state while the roster is in flight", async () => {
+  it("starts the sign-in roster read quietly", async () => {
     // A listStaff that never resolves keeps the screen in its initial loading render.
     const api = stubApi({ listStaff: vi.fn(() => new Promise<StaffMember[]>(() => {})) });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
-    expect(el.shadowRoot!.textContent).toContain(t("login.loading"));
+    expect(el.shadowRoot!.textContent).not.toContain(t("login.loading"));
   });
 
   it("marks the loading line as a status while the roster is in flight", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
     const api = stubApi({ listStaff: vi.fn(() => new Promise<StaffMember[]>(() => {})) });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
+    await vi.advanceTimersByTimeAsync(5000);
     const status = el.shadowRoot!.querySelector('[role="status"]');
-    expect(status?.textContent?.trim()).toBe(t("login.loading"));
+    expect(status?.textContent?.trim()).toBeTruthy();
   });
 
   it("renders each staff member from listStaff() as a wt-button under the pick heading", async () => {

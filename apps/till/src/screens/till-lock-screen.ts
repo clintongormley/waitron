@@ -54,6 +54,7 @@ import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import {
+  loadingRoster,
   operatorRoster,
   someoneElseButton,
   visitPicker,
@@ -388,6 +389,7 @@ export class TillLockScreen extends LitElement {
   @state() private pinChanged = false;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
+  @state() private staffRead: FirstReadView = "quiet";
   @state() private visitStaffRead: FirstReadView = "quiet";
   @state() private visit?: AccountVisitor;
   #visitApi?: TillApi;
@@ -484,8 +486,14 @@ export class TillLockScreen extends LitElement {
   async #loadStaff(): Promise<void> {
     const initial = this.staff === undefined;
     const connection = this.#connection;
+    if (initial) this.staffRead = "quiet";
+    const stop =
+      initial &&
+      watchFirstRead((stage) => {
+        if (connection === this.#connection) this.staffRead = stage;
+      });
     try {
-      const staff = await this.api.listStaff();
+      const staff = await this.api.listStaff().finally(stop || undefined);
       if (!this.isConnected || connection !== this.#connection) return;
       this.staff = staff;
     } catch {
@@ -903,9 +911,7 @@ export class TillLockScreen extends LitElement {
   }
 
   #renderRoster() {
-    if (this.staff === undefined) {
-      return html`<p class="status" role="status">${t("login.loading")}</p>`;
-    }
+    if (this.staff === undefined) return loadingRoster(this.staffRead);
     if (this.staff.length === 0) {
       if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure())
         return html`<div class="first-content-read">${listReadShapes()}</div>`;
