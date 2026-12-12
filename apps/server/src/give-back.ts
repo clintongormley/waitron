@@ -414,7 +414,8 @@ export async function giveBack(
   const { cashInstead } = ask.request;
   const earlier = await readStoredGiveBack(tx, saleId, ask.ids);
   if (earlier !== undefined) {
-    const legs = await legsOf(tx, earlier, ask);
+    const pressLegs = await legsOf(tx, earlier, ask);
+    const legs = pressLegs.own;
     const rows = [...earlier.refund, ...earlier.extra, ...legs];
     if (!(await matchesPayout(tx, saleId, ask.request, rows)))
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
@@ -440,7 +441,16 @@ export async function giveBack(
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
     const fileAfter = manual && earlier.correction?.state === "open" ? earlier.correction.id : null;
     return {
-      outcome: await outcomeOf(tx, deps, cfg, earlier, ask, legs, null, pressRunning(deps.db, ask)),
+      outcome: await outcomeOf(
+        tx,
+        deps,
+        cfg,
+        earlier,
+        ask,
+        pressLegs,
+        null,
+        pressRunning(deps.db, ask),
+      ),
       fileAfter,
     };
   }

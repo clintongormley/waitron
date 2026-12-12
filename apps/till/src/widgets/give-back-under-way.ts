@@ -322,8 +322,13 @@ export class TillGiveBackUnderWay extends LitElement {
       this.cashGiven = null;
     const lost = correction.state === "open" ? null : this.#savedCash();
     // An ended correction never opens again, so the box pays nothing for this: it answers what the
-    // lost press paid, or refuses, and then only how the refund ended is said.
-    if (lost !== null) await this.#giveCash(lost.amount, lost.tenderId)().catch(() => undefined);
+    // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
+    if (lost !== null)
+      await this.#giveCash(lost.amount, lost.tenderId)().catch((error: unknown) => {
+        if (this.#savedCash() === null || NEEDS_APPROVER.has(refusalOf(error).code)) return;
+        this.#asked = true;
+        throw error;
+      });
     this.current = correction;
   }
   /** After a step went through: what is back now, or on the next Check again if unread. */
@@ -823,6 +828,11 @@ export class TillGiveBackUnderWay extends LitElement {
           : nothing
       }
       ${this.#choice("check", t("give_back.check_again"), "", () => void this.#run(() => this.#checkAgain(), "give_back.read_failed"))}
+      ${
+        this.#savedCash() === null || this.busy || this.message !== ""
+          ? nothing
+          : html`<p data-cash-unknown role="status">${t("give_back.uw_unknown")}</p>`
+      }
       ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
       ${
         this.lostCard !== null

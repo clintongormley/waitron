@@ -3857,7 +3857,7 @@ describe("POST …/give-back on a card reader", () => {
     const [leg] = await refundRowsOf(saleId);
     expect(leg).toMatchObject({ tenderId: reader, appliedAmount: 1000, state: "failed" });
     expect(answer.json).toMatchObject({
-      parts: [{ kind: "correction", amount: "10.00", state: "failed" }],
+      parts: [{ kind: "correction", amount: "0.00", left: "10.00", state: "failed" }],
       refusal: {
         code: "give_back.refund_failed",
         params: { refundId: leg!.id, tenderId: reader },

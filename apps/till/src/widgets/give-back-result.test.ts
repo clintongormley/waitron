@@ -321,7 +321,9 @@ const ENDINGS: [string, () => Promise<TillGiveBackDialog>, Shown][] = [
     () =>
       pressed(
         "cash",
-        answer([refund("2.00"), correction("3.00", "failed")], { refusal: DECLINED }),
+        answer([refund("2.00"), { ...correction("0.00", "failed"), left: "3.00" }], {
+          refusal: DECLINED,
+        }),
       ),
     {
       title: "Partly refunded",
@@ -337,7 +339,9 @@ const ENDINGS: [string, () => Promise<TillGiveBackDialog>, Shown][] = [
     () =>
       pressed(
         "card-1",
-        answer([refund("2.00", "pending"), correction("3.00", "failed")], { refusal: DECLINED }),
+        answer([refund("2.00", "pending"), { ...correction("0.00", "failed"), left: "3.00" }], {
+          refusal: DECLINED,
+        }),
       ),
     {
       title: "Refund waiting",
@@ -840,6 +844,7 @@ describe("the cash to hand over", () => {
         expect(foot(el)!.querySelector("wt-form-actions")?.error).toBe(t("give_back.uw_unknown")),
       );
       expect(told(el)).toEqual([]);
+      expect(find(el, "[data-cash-unknown]")).toBeNull();
       api.getInvoiceCorrection.mockResolvedValue(ended);
       const replayed = { correction: ended, refunds: [], replayed: true };
       return { api, el, replayed };
@@ -880,7 +885,6 @@ describe("the cash to hand over", () => {
     it.each([
       ["for a right, asking for no PIN", { code: "authorization.not_permitted", status: 403 }],
       ["as never made", { code: "invoice_correction.not_open", status: 409 }],
-      ["by no answer", new TypeError("Failed to fetch")],
     ])("says only how the refund ended when it is refused %s", async (_name, refusal) => {
       const { api, el } = await lostCash(FILED);
       api.giveInvoiceCorrectionCash.mockRejectedValueOnce(refusal);
@@ -897,15 +901,34 @@ describe("the cash to hand over", () => {
       expect(api.listApprovers).not.toHaveBeenCalled();
     });
 
+    it("stays under way while the cash sent again has no answer either, then says it", async () => {
+      const { api, el, replayed } = await lostCash(FILED);
+      api.giveInvoiceCorrectionCash
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(replayed);
+      await choose(el, "check");
+      await vi.waitFor(() => expect(sentCash(api)).toHaveLength(2));
+      await vi.waitFor(() =>
+        expect(foot(el)!.querySelector("wt-form-actions")?.error).toBe(t("give_back.uw_unknown")),
+      );
+      expect(find(el, "[data-left]")).not.toBeNull();
+      expect(told(el)).toEqual([]);
+      await choose(el, "check");
+      expect((await shown(el)).heading).toBe("€6.00 refunded");
+      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+    });
+
     it("offers no Stop here while the refund is open, until the cash is sent again", async () => {
       const { api, el, replayed } = await lostCash(open({ fileNow: SPLIT }));
       await step(el, "check", "€4.00");
       expect(sentCash(api)).toHaveLength(1);
       expect(find(el, "[data-choice=stop]")).toBeNull();
+      expect(find(el, "[data-cash-unknown]")!.textContent!.trim()).toBe(t("give_back.uw_unknown"));
       api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
       await step(el, "cash", "€4.00");
       expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
       expect(find(el, "[data-choice=stop]")).not.toBeNull();
+      expect(find(el, "[data-cash-unknown]")).toBeNull();
     });
   });
 
@@ -995,12 +1018,33 @@ describe("the cash to hand over", () => {
       });
     });
 
-    it("is still said when the refund was ended unrecorded before its lost answer was sent again", async () => {
-      const parts = [correction("25.00", "failed", "20.00")];
-      expect(await shown(await sentAgain(answer(parts)))).toMatchObject({
+    it.each([
+      ["with some left", "20.00", "5.00", "Partly refunded", "€20.00 refunded in cash"],
+      ["with another till's money", "24.00", "1.00", "Partly refunded", "€24.00 refunded"],
+      ["with all the money back", "20.00", undefined, "Refunded", "€20.00 refunded in cash"],
+    ])(
+      "is still said when the refund was ended unrecorded before its lost answer was sent again, %s",
+      async (_name, back, left, title, heading) => {
+        const parts = [
+          { ...correction(back, "failed", "20.00"), ...(left !== undefined && { left }) },
+        ];
+        expect(await shown(await sentAgain(answer(parts)))).toEqual({
+          title,
+          mark: false,
+          heading,
+          details: ["!Give the customer €20.00 in cash.", "!The refund could not be recorded."],
+          error: "",
+          buttons: BACK,
+        });
+      },
+    );
+
+    it("says what a card's press gave back when the refund was ended unrecorded", async () => {
+      const parts = [{ ...correction("20.00", "failed"), left: "5.00" }];
+      expect(await shown(await pressed("card-1", answer(parts)))).toMatchObject({
         title: "Partly refunded",
-        heading: "€20.00 refunded in cash",
-        details: ["!Give the customer €20.00 in cash."],
+        heading: "€20.00 refunded on card ··4242",
+        details: ["!The refund could not be recorded."],
       });
     });
 

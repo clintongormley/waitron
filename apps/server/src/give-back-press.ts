@@ -73,8 +73,8 @@ export interface GiveBackOutcome {
     /** What this press itself gave back of its correction in cash, when it did: `amount` is the
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;
-    /** What a correction filed for less than it was opened for did not give back; `amount` is then
-     * what it did. */
+    /** What a correction that has ended, filed or not, did not give back, when anything; its
+     * `amount` is what it did. */
     left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
@@ -274,7 +274,7 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
   };
 }
 
-/** The answer for the press `ask` whose rows are `stored` and whose correction's legs are `legs`,
+/** The answer for the press `ask` whose rows are `stored` and whose correction's refunds are `legs`,
  * the same on its first send and any resend; `refusal` is what refused a part after an earlier one
  * moved money, which only the first send knows. A card refund that was not made refuses by itself.
  * `running`: the press's first send is still giving parts back in this process. */
@@ -284,7 +284,7 @@ export async function outcomeOf(
   cfg: DeviceRequestConfig,
   stored: StoredGiveBack,
   ask: GiveBackWrite,
-  legs: readonly RefundRow[],
+  legs: PressLegs,
   refusal: WaitReason | null = null,
   running = false,
 ): Promise<GiveBackOutcome> {
@@ -303,13 +303,10 @@ export async function outcomeOf(
         corrective == null
           ? row.correctiveSaleId !== null && (await cancelsWhatItCorrects(tx, row.correctiveSaleId))
           : corrective.cancellation === true;
-      const cash = legs
+      const cash = legs.own
         .filter((leg) => leg.method === "cash" && leg.state === "completed")
         .reduce((total, leg) => total + leg.appliedAmount, 0);
-      const back =
-        row.state === "filed"
-          ? (await readCorrectionLegs(tx, row.id)).money.completed
-          : part.amount;
+      const back = row.state === "open" ? part.amount : legs.back;
       answer.push({
         kind: "correction",
         amount: centsToDecimal(back),
@@ -330,7 +327,9 @@ export async function outcomeOf(
         : { kind, amount, state: refundsState(rows), refundId: rows[0]!.id },
     );
   }
-  const failed = [...stored.refund, ...stored.extra, ...legs].find((row) => row.state === "failed");
+  const failed = [...stored.refund, ...stored.extra, ...legs.own].find(
+    (row) => row.state === "failed",
+  );
   const declined =
     failed === undefined
       ? null
@@ -353,15 +352,24 @@ export async function outcomeOf(
   };
 }
 
-/** The refunds the press `ask` wrote as its correction's leg. */
+/** `own`: the refunds a press wrote as its correction's leg. `back`: the cents that correction gave
+ * back, whoever gave them. */
+export interface PressLegs {
+  own: RefundRow[];
+  back: number;
+}
+
 export async function legsOf(
   tx: Transaction,
   stored: StoredGiveBack,
   ask: GiveBackWrite,
-): Promise<RefundRow[]> {
-  if (stored.correction === undefined) return [];
-  const legs = await readCorrectionLegs(tx, stored.correction.id);
-  return legs.refunds.filter((_, index) => legs.requestIds[index] === ask.ids.leg);
+): Promise<PressLegs> {
+  if (stored.correction === undefined) return { own: [], back: 0 };
+  const { refunds, requestIds, money } = await readCorrectionLegs(tx, stored.correction.id);
+  return {
+    own: refunds.filter((_, index) => requestIds[index] === ask.ids.leg),
+    back: money.completed,
+  };
 }
 
 /** Opens the correction `part` of the press `ask`, with the VAT split its preview works out now. */

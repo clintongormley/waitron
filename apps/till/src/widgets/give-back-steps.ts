@@ -335,15 +335,19 @@ export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
 const correctionCash = ({ parts }: GiveBackOutcome) =>
   sumOf(parts.map((part) => part.cashGiven ?? "0.00"));
 
-/** What a press's parts gave back; of a correction that ended unrecorded, the press's own cash. */
+const endedUnfiled = (part: GiveBackOutcome["parts"][number]) =>
+  part.kind === "correction" && part.state === "failed";
+
+/** The parts whose `amount` is what went back. */
+const partsDone = ({ parts }: GiveBackOutcome) =>
+  parts.filter((part) => part.state === "completed" || endedUnfiled(part));
+
 const partsBack = (outcome: GiveBackOutcome) =>
-  sumOf(
-    outcome.parts.map((part) =>
-      part.state === "completed"
-        ? part.amount
-        : (part.state === "failed" && part.cashGiven) || "0.00",
-    ),
-  );
+  sumOf(partsDone(outcome).map((part) => part.amount));
+
+/** Whether a correction gave money back and ended without being recorded. */
+const unrecorded = ({ parts }: GiveBackOutcome) =>
+  parts.some((part) => endedUnfiled(part) && positive(part.amount));
 
 /** What a press and the earlier sends of the same refund gave back together. */
 export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
@@ -354,7 +358,7 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   outcome.rest === null &&
   outcome.underWay === null &&
   positive(partsBack(outcome)) &&
-  outcome.parts.every((part) => part.state === "completed" && part.left === undefined);
+  partsDone(outcome).filter((part) => part.left === undefined).length === outcome.parts.length;
 
 /** The window's title once a press is answered, or as the under-way view, when shown, says. */
 export function panelResult(
@@ -396,8 +400,8 @@ export const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined)
 function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
   const cash = step.way === "cash";
   // Another press may have finished a cash press's correction, and the answer does not say how.
-  const elsewhere = step.outcome.parts
-    .filter((part) => cash && part.kind === "correction" && part.state === "completed")
+  const elsewhere = partsDone(step.outcome)
+    .filter((part) => cash && part.kind === "correction")
     .map((part) => subtractDecimal(decimal(part.amount), decimal(part.cashGiven ?? "0.00")));
   const given: GivenBack[] = [
     {
@@ -416,6 +420,7 @@ function pressTitle(step: Done) {
     back: positive(givenSoFar(step)),
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
     left: !fullyRefunded(outcome),
+    unrecorded: unrecorded(outcome),
   });
 }
 
@@ -502,7 +507,10 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
       : refundedHeading(given),
-    now: given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
+    now: [
+      ...given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
+      ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
+    ],
     details: [
       ...(waiting ? refundedLines(given) : []),
       ...(outcome.underWay === null

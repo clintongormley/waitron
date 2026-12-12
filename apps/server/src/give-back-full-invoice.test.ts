@@ -341,10 +341,10 @@ describe("Give money back on a full invoice", () => {
         json: {
           parts: [
             {
-              amount: end === "Stop here" ? "20.00" : "25.00",
+              amount: end === "its card share" ? "25.00" : "20.00",
               state: end === "Finish, unrecorded" ? "failed" : "completed",
               cashGiven: "20.00",
-              ...(end === "Stop here" && { left: "5.00" }),
+              ...(end !== "its card share" && { left: "5.00" }),
             },
           ],
         },

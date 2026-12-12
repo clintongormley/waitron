@@ -353,7 +353,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
         ...completedFor(body),
         parts: [
           { kind: "refund", amount: "2.00", state: "completed", refundId: "refund-1" },
-          { kind: "correction", amount: "3.00", state: "failed" },
+          { kind: "correction", amount: "0.00", left: "3.00", state: "failed" },
         ],
         refusal: { code: "give_back.refund_failed", params: {} },
       }));
