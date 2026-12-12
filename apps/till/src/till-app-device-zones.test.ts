@@ -35,7 +35,7 @@ import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
 import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
-import { pushedPaths } from "../test/window-back.js";
+import { pushedPaths, settledAt } from "../test/window-back.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -1950,8 +1950,7 @@ it("browser Back over Choose zones on the floor asks, keeps its step on Keep, an
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).toBeNull(),
   );
-  expect(location.pathname).toBe("/pos/tabs/floor");
-  expect(navigationGuardFor(window)!.position.index).toBe(floorIndex);
+  await settledAt(floorIndex, "/pos/tabs/floor");
   await browserBack(el);
   await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(floorIndex - 1);
   expect(location.pathname).toBe("/pos/tabs/counter");
@@ -2354,6 +2353,7 @@ describe("a handheld's zones", () => {
     expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
     await vi.waitFor(() => expect(chooser.shadowRoot!.querySelector(":popover-open")).toBeNull());
     await showZone(el, "garden");
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/garden");
     offers.resolve(zoneOffers("bar"));
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
     expect(counter(el)).toBeNull();
@@ -4441,7 +4441,7 @@ describe("a handheld's zones", () => {
         await userEvent.keyboard("{Escape}");
         await userEvent.click(cue()!);
         expect(await activeTab(el)).toBe("garden");
-        expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
+        await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/garden");
         expect(cue()?.querySelector("span")?.textContent?.trim()).toMatch(
           /^Room · Collect from Bar \d+ min ago$/,
         );

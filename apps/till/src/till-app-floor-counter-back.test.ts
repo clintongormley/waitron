@@ -49,7 +49,12 @@ afterEach(() => {
 const guard = () => navigationGuardFor(window)!;
 const counter = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen");
 
-async function settled(): Promise<{ index: number; pathname: string }> {
+interface HistoryEntry {
+  index: number;
+  pathname: string;
+}
+
+async function settled(): Promise<HistoryEntry> {
   await expect.poll(() => guard().hasPendingNavigation).toBe(false);
   await new Promise((resolve) => setTimeout(resolve, 20));
   return { index: guard().position.index, pathname: location.pathname };
@@ -69,7 +74,7 @@ async function onPhone(
   width = 390,
   height = 844,
   overrides: Record<string, unknown> = {},
-): Promise<{ el: TillApp; before: { index: number; pathname: string } }> {
+): Promise<{ el: TillApp; before: HistoryEntry }> {
   await pageAt(width, height);
   onTestFinished(resetPage);
   const { el } = await mountApp(
@@ -131,7 +136,7 @@ describe.each(["floor", "counter"] as const)(
       await pressBack(el);
 
       await expect.poll(openDialogs).toEqual([]);
-      expect(await settled()).toEqual(shown);
+      await settledAt(shown.index, shown.pathname);
       expect(tab === "floor" ? floor(el) : counter(el)).not.toBeNull();
 
       await pressBack(el);
@@ -148,7 +153,7 @@ describe.each(["floor", "counter"] as const)(
       await flush(el, 6);
 
       await expect.poll(openDialogs).toEqual([]);
-      expect(await settled()).toEqual(shown);
+      await settledAt(shown.index, shown.pathname);
     });
   },
 );
@@ -163,7 +168,7 @@ describe("till-app: Back on a wide till's floor with a window open", () => {
     await pressBack(el);
 
     await expect.poll(openDialogs).toEqual([]);
-    expect(await settled()).toEqual(shown);
+    await settledAt(shown.index, shown.pathname);
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
     expect(openPopovers()).toEqual([]);
@@ -176,7 +181,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
     const shown = await settled();
     await openReport(el);
     await pressBack(el);
-    expect(await settled()).toEqual(shown);
+    await settledAt(shown.index, shown.pathname);
 
     history.forward();
 
@@ -193,14 +198,14 @@ describe("till-app: a phone's floor window step reached without its window", () 
     await openReport(el);
     await expect.poll(() => location.pathname).toBe(counterEntry.pathname + "/window/1");
     await pressBack(el);
-    expect(await settled()).toEqual(counterEntry);
+    await settledAt(counterEntry.index, counterEntry.pathname);
 
     await show(el, "floor");
     const floorEntry = await settled();
     await openReport(el);
     await expect.poll(() => location.pathname).toBe(floorEntry.pathname + "/window/1");
     await pressBack(el);
-    expect(await settled()).toEqual(floorEntry);
+    await settledAt(floorEntry.index, floorEntry.pathname);
     history.forward();
     await expect.poll(() => guard().position.index).toBe(floorEntry.index + 1);
     await expect.poll(() => location.pathname).toBe(floorEntry.pathname);
@@ -416,7 +421,7 @@ describe("till-app: the room picker on a phone's floor", () => {
     await userEvent.click(picker.querySelector<HTMLElement>('[data-floor-zone="z2"]')!);
 
     await expect.poll(openPopovers).toEqual([]);
-    expect(await settled()).toEqual(currentRoom);
+    await settledAt(currentRoom.index, currentRoom.pathname);
   });
 });
 
@@ -425,7 +430,7 @@ const unsavedQuestion = () =>
   (drawn(document, "wt-unsaved-changes") as UnsavedQuestion[]).find((each) => each.open);
 
 describe("till-app: Back over the Counter's custom item with something typed", () => {
-  async function customItemTyped(): Promise<{ el: TillApp; shown: string; window: Element }> {
+  async function customItemTyped(): Promise<{ el: TillApp; shown: HistoryEntry; window: Element }> {
     payApp.resetBillPayDrafts();
     const api = payApp.stubApi({
       getTill: vi.fn().mockResolvedValue({ ...payApp.till, takeawayVat: true }),
@@ -443,14 +448,14 @@ describe("till-app: Back over the Counter's custom item with something typed", (
     const screen = counter(el)!;
     emit(screen, "menu-selected", { id: "cat-default" });
     await payApp.flush(el);
-    const { pathname: shown } = await settled();
+    const shown = await settled();
     screen
       .shadowRoot!.querySelector("till-menu-browser")!
       .shadowRoot!.querySelector<HTMLElement>('[data-kind="custom_item"]')!
       .click();
     await payApp.flush(el, 6);
     const window = screen.shadowRoot!.querySelector("till-custom-item-dialog")!;
-    await expect.poll(() => location.pathname).toBe(`${shown}/window/1`);
+    await expect.poll(() => location.pathname).toBe(`${shown.pathname}/window/1`);
     const name = window
       .shadowRoot!.querySelector('wt-input[name="name"]')!
       .shadowRoot!.querySelector("input")!;
@@ -466,6 +471,7 @@ describe("till-app: Back over the Counter's custom item with something typed", (
     await pressBack(el);
 
     await expect.poll(unsavedQuestion).toBeDefined();
+    await settledAt(shown.index + 2, `${shown.pathname}/window/2`);
     emit(unsavedQuestion()!, "wt-unsaved-choice", { decision: "keep" });
     await payApp.flush(el, 6);
     expect(window.isConnected).toBe(true);
@@ -473,7 +479,7 @@ describe("till-app: Back over the Counter's custom item with something typed", (
       window.shadowRoot!.querySelector('wt-input[name="name"]')!.shadowRoot!.querySelector("input")!
         .value,
     ).toBe("Birthday cake");
-    expect((await settled()).pathname).toBe(`${shown}/window/1`);
+    await settledAt(shown.index + 1, `${shown.pathname}/window/1`);
   });
 
   it("asks; Discard closes the window and stays on the Counter", async () => {
@@ -482,21 +488,26 @@ describe("till-app: Back over the Counter's custom item with something typed", (
     await pressBack(el);
 
     await expect.poll(unsavedQuestion).toBeDefined();
+    await settledAt(shown.index + 2, `${shown.pathname}/window/2`);
     emit(unsavedQuestion()!, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => window.isConnected).toBe(false);
-    expect((await settled()).pathname).toBe(shown);
+    await settledAt(shown.index, shown.pathname);
     expect(counter(el)).not.toBeNull();
   });
 });
 
 describe("till-app: Back over a phone's seating window with a name typed", () => {
-  async function seatingTyped(): Promise<{ el: TillApp; shown: string; seating: Element }> {
+  async function seatingTyped(): Promise<{
+    el: TillApp;
+    shown: HistoryEntry;
+    seating: Element;
+  }> {
     const { el } = await onPhone("floor");
-    const { pathname: shown } = await settled();
+    const shown = await settled();
     floor(el)!.shadowRoot!.querySelector<HTMLElement>("[data-table=t9]")!.click();
     await flush(el, 6);
     const seating = floor(el)!.shadowRoot!.querySelector("till-seat-dialog")!;
-    await expect.poll(() => location.pathname).toBe(`${shown}/window/1`);
+    await expect.poll(() => location.pathname).toBe(`${shown.pathname}/window/1`);
     const name = seating
       .shadowRoot!.querySelector('wt-input[name="partyName"]')!
       .shadowRoot!.querySelector("input")!;
@@ -512,10 +523,11 @@ describe("till-app: Back over a phone's seating window with a name typed", () =>
     await pressBack(el);
 
     await expect.poll(unsavedQuestion).toBeDefined();
+    await settledAt(shown.index + 2, `${shown.pathname}/window/2`);
     emit(unsavedQuestion()!, "wt-unsaved-choice", { decision: "keep" });
     await flush(el, 6);
     expect(seating.isConnected).toBe(true);
-    expect((await settled()).pathname).toBe(`${shown}/window/1`);
+    await settledAt(shown.index + 1, `${shown.pathname}/window/1`);
   });
 
   it("asks; Discard closes the window and stays on the floor", async () => {
@@ -524,9 +536,10 @@ describe("till-app: Back over a phone's seating window with a name typed", () =>
     await pressBack(el);
 
     await expect.poll(unsavedQuestion).toBeDefined();
+    await settledAt(shown.index + 2, `${shown.pathname}/window/2`);
     emit(unsavedQuestion()!, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => seating.isConnected).toBe(false);
-    expect((await settled()).pathname).toBe(shown);
+    await settledAt(shown.index, shown.pathname);
   });
 });
 
