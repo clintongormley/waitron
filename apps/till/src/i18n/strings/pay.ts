@@ -71,6 +71,7 @@ export const catalanPay = {
     "S’ha cobrat la targeta, però el pagament no es registra fins que es confirmi l’hora del servidor.",
   "bill_pay.charged_clock_unusable":
     "S’ha cobrat la targeta, però el pagament no es registra fins que es corregeixi l’hora del servidor.",
+  "bill_pay.charged_not_recorded": "S’ha cobrat la targeta, però el pagament no s’ha registrat.",
   "bill_pay.choose_refund_payment":
     "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calgui retornar continua al compte.",
   "bill_pay.close": "Tanca",

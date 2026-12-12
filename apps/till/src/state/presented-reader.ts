@@ -1,10 +1,16 @@
-import { wholeBillSendUnanswered } from "../api/client.js";
+import { wholeBillSendUnanswered, type TillApi } from "../api/client.js";
 import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import { isPaymentsReceived, recordedLater, refusedBeforeRoute } from "./bill-payment.js";
+import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
+import {
+  CHARGED_NOT_RECORDED,
+  isPaymentsReceived,
+  isRecordedLater,
+  refusedBeforeRoute,
+} from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import { isReaderRefusal, wholeTabErrorOf } from "./sale-refusals.js";
@@ -25,11 +31,22 @@ export type ReaderEnd =
   | null;
 
 /** What left a card's outcome unknown: the box answered that the reader had not, the box gave no
- * usable answer itself, the box answered only that the payment is still `pending`, or the card was
- * charged and the box records it once its disk or clock is right. */
-type Unanswered = "reader" | "box" | "pending" | "recorded_later";
-/** The causes a mark keeps; with none, the box gave no usable answer. */
+ * usable answer itself, the box answered only that the payment is still `pending`, or it answered
+ * that the card was charged and not recorded: `recorded_later` when it records the card itself once
+ * its disk or clock is right, else `charged`. */
+type Unanswered = "reader" | "box" | "pending" | "recorded_later" | "charged";
+/** The causes a mark keeps, `pending` for a charged card too; with none, the box gave no usable
+ * answer. */
 type Cause = Extract<Unanswered, "reader" | "pending">;
+
+function unansweredBy(error: unknown): Unanswered {
+  if ((error as { code?: unknown } | null)?.code !== CHARGED_NOT_RECORDED) return "box";
+  return isRecordedLater(error) ? "recorded_later" : "charged";
+}
+
+/** The cause the bill-payment window's unanswered card keeps when the box refuses it. */
+export const refusedCause = (error: unknown): Cause | undefined =>
+  unansweredBy(error) === "box" ? undefined : "pending";
 
 export interface PresentedReaderHost {
   /** Still on the Pay that sent the card, for its bill. */
@@ -55,9 +72,9 @@ export interface PresentedReaderHost {
 export interface CardOutcomeMark {
   submissionId?: string;
   cause?: Cause;
-  /** The box answered Pay's Check again with the payment still pending. */
+  /** The box answered Pay's Check again without settling the payment. */
   checkedAgain?: true;
-  /** An answer to Pay's card said the box records it once its disk or clock is right. */
+  /** What the box last said of a charge: it records Pay's card once its disk or clock is right. */
   recordedLater?: true;
   fromWindow?: true;
   windowCause?: Cause;
@@ -81,20 +98,53 @@ export function noteCardOutcome(
 ): void {
   const { checkedAgain, recordedLater, ...mark } = marks.get(billId) ?? {};
   const resent = submissionId !== undefined && mark.submissionId === submissionId;
-  if (unanswered)
+  if (unanswered) {
+    const unsettled = unanswered === "pending" || unanswered === "charged";
+    const later =
+      unanswered === "recorded_later" || (resent && recordedLater && unanswered !== "charged");
     marks.set(billId, {
       ...mark,
       submissionId,
-      cause: unanswered === "reader" || unanswered === "pending" ? unanswered : undefined,
-      ...(resent && (checkedAgain || unanswered === "pending") ? { checkedAgain: true } : {}),
-      ...(unanswered === "recorded_later" || (resent && recordedLater)
-        ? { recordedLater: true }
-        : {}),
+      cause: unanswered === "box" ? undefined : unanswered === "reader" ? "reader" : "pending",
+      ...(resent && (checkedAgain || unsettled) ? { checkedAgain: true } : {}),
+      ...(later ? { recordedLater: true } : {}),
     });
-  else if (mark.submissionId === undefined) return;
+  } else if (mark.submissionId === undefined) return;
   else if (mark.fromWindow)
     marks.set(billId, { ...mark, submissionId: undefined, cause: undefined });
   else marks.delete(billId);
+}
+
+/** Pay over a bill, as {@link settleCardMark} needs it. */
+export interface MarkedPay {
+  /** The same Pay is open and sending nothing. */
+  idle(): boolean;
+  /** Reads the bill again for what it owes now, or closes Pay; false when it could not be read. */
+  reread(settled: boolean): Promise<boolean>;
+  redraw(): void;
+}
+
+/** When Pay opens, gives back every way to pay if the box has ended Pay's unconfirmed card: it can
+ * record or fail one by itself, or a manager can record its outcome in the dashboard. A card it
+ * took changes what the bill owes, so the bill is read again first. With no answer the mark stays,
+ * and Check again still asks the box. */
+export async function settleCardMark(
+  marks: Map<string, CardOutcomeMark>,
+  api: Pick<TillApi, "getBillBalance" | "dropWholeBill">,
+  billId: string,
+  pay: MarkedPay,
+): Promise<void> {
+  const submissionId = marks.get(billId)?.submissionId;
+  if (submissionId === undefined) return;
+  const balance = await api.getBillBalance(billId).catch(() => undefined);
+  const state = balance?.payments.find((sent) => sent.submissionId === submissionId)?.state;
+  if (balance === undefined || state === undefined || state === "pending") return;
+  if (!pay.idle() || marks.get(billId)?.submissionId !== submissionId) return;
+  if (state === "received" && !(await pay.reread(balance.status === "settled"))) return;
+  if (marks.get(billId)?.submissionId !== submissionId) return;
+  api.dropWholeBill(billId, submissionId);
+  noteCardOutcome(marks, billId, submissionId, false);
+  pay.redraw();
 }
 
 /** Pay's reader card for `billId`, sent by `send` and answered on Pay, for the table's bill and a
@@ -125,8 +175,7 @@ export async function answerReader(
           wholeBillSendUnanswered(error) &&
           !refusedBeforeRoute(error) &&
           submissionId !== undefined;
-        if (marked)
-          host.cardOutcome(billId, submissionId, recordedLater(error) ? "recorded_later" : "box");
+        if (marked) host.cardOutcome(billId, submissionId, unansweredBy(error));
         throw error;
       },
     );
@@ -163,15 +212,18 @@ export async function answerReader(
     const code = (error as { code?: unknown } | null)?.code;
     if (code === "reader.not_held") return { end: "reader_lost" };
     const changed = code === "bill.allocation_changed";
+    const charged = unansweredBy(error) === "charged" && recoveryRefusalOf(error) === undefined;
     const said = wholeTabErrorOf(error, { manualCard: false });
     host.refuse(
       isReaderRefusal(error)
         ? "card_reader.not_set_up"
         : unknown || (marked && said === "sale.error")
           ? "sale.unconfirmed"
-          : changed
-            ? { code }
-            : said,
+          : charged
+            ? "bill_pay.charged_not_recorded"
+            : changed
+              ? { code }
+              : said,
     );
     return changed || isInvoiceChanged(error) || isPaymentsReceived(error)
       ? { end: "reread" }

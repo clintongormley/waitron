@@ -13,9 +13,11 @@ import { isInvoiceChanged } from "./held-invoice.js";
 import { settlementForTicket } from "./paid-settlement.js";
 import {
   answerReader,
+  type CardOutcomeMark,
   type PresentedReaderHost,
   type ReaderAnswer,
   type ReaderEnd,
+  settleCardMark,
 } from "./presented-reader.js";
 import { machineRefused, wholeTender } from "./presented-tender.js";
 import {
@@ -84,7 +86,7 @@ export interface FoundBillPayHost {
   rendered(): Promise<unknown>;
   payOpen(id: number): boolean;
   closePay(id: number): void;
-  showRefusal(id: number, refusal: PayRefusal): void;
+  showRefusal(id: number, refusal: PayRefusal | null): void;
   rereadSetup(): void;
   payRefused(id: number, error: CounterError): void;
   started(): void;
@@ -108,6 +110,23 @@ export interface FoundBillPayHost {
  */
 export class FoundBillPay {
   constructor(private readonly host: FoundBillPayHost) {}
+
+  /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
+   * window keeps the amount it read, so it closes, and opens again on a bill that still owes. */
+  opened(payId: number, marks: Map<string, CardOutcomeMark>): void {
+    const { host } = this;
+    const billId = host.collectionBill()!.workingOrderId;
+    const session = host.session();
+    void settleCardMark(marks, host.api(), billId, {
+      idle: () => !host.submitting() && host.payOpen(payId) && session === host.session(),
+      reread: async (settled) => {
+        host.paidLate(billId);
+        if (!settled) host.reopen(billId);
+        return true;
+      },
+      redraw: () => host.showRefusal(payId, null),
+    });
+  }
 
   /** The window's own payment, for a bill that owes nothing. */
   pay(detail: FindBillPayDetail): Promise<void> {

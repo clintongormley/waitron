@@ -2253,6 +2253,7 @@ export const en = {
     "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
   "sale.charged_clock_unconfirmed":
     "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Recording this payment does not charge the card again.",
+  "bill_pay.charged_not_recorded": "Card charged, but the payment is not recorded.",
   "bill_pay.charged_clock_unconfirmed":
     "Card charged, but the payment is not recorded until the box's time is confirmed.",
   "bill_pay.charged_clock_unusable":
@@ -5336,6 +5337,7 @@ export const es: Record<StringKey, string> = {
     "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto.",
   "sale.charged_clock_unconfirmed":
     "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. Registrar este pago no vuelve a cobrar la tarjeta.",
+  "bill_pay.charged_not_recorded": "Cobrado con tarjeta, pero el pago no se ha registrado.",
   "bill_pay.charged_clock_unconfirmed":
     "Cobrado con tarjeta, pero el pago no se registra hasta que se confirme la hora del servidor.",
   "bill_pay.charged_clock_unusable":

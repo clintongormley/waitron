@@ -46,9 +46,9 @@ export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
 }
 
 /** A payment's red line, with the owner's words (2026-12-12) after it where Check again cannot settle
- * the card payment: `checkAgain` is `pressed` once the box answered it with no outcome, and
- * `unavailable` where it cannot be pressed. A2023 turns these words into the link to the till's own
- * step. */
+ * the card payment: `checkAgain` is `pressed` once the box answered it without settling the payment, and
+ * `unavailable` where it cannot be pressed. They name a next step, and a manager, by the owner's
+ * exception. */
 export function orManagerFinalises(
   message: string,
   checkAgain: "pressed" | "unavailable" | null,
