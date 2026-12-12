@@ -1359,9 +1359,7 @@ async function bootServer(
         : undefined;
     const persistTrading = async (cfg: TradingConfig): Promise<void> => {
       if (cfg.onboardingIntent !== "demo" && cloudSignIn?.demoOnly)
-        await cloudSignIn.connection.clearSetupAdmin(true).catch((error: unknown) => {
-          log("warn", "setup.cloud_admin_clear_failed", { errorCode: codeOf(error) });
-        });
+        await cloudSignIn.connection.clearSetupAdmin(true);
       await writeTradingEnv(config.stateDir, cfg);
     };
     const firstSetupCoordinator = firstSetupHost.coordinator;

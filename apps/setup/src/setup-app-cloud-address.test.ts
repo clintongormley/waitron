@@ -28,7 +28,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function checkDemoReturn(offer: "configured" | "public Demo") {
+it.each([false, true])("resumes a Demo in the same tab (%s)", async (publicOffer) => {
   sessionStorage.setItem("waitron-setup-cloud-tab", tab);
   sessionStorage.setItem(
     "waitron-setup-cloud-return",
@@ -42,9 +42,7 @@ async function checkDemoReturn(offer: "configured" | "public Demo") {
           provisioned: false,
           environment: "preproduction",
           needs: ["venue"],
-          ...(offer === "configured"
-            ? { cloudSignInAvailable: true }
-            : { demoCloudSignInAvailable: true }),
+          ...(!publicOffer ? { cloudSignInAvailable: true } : { demoCloudSignInAvailable: true }),
         });
       if (path === "/setup-api/provision")
         return Response.json(
@@ -82,12 +80,7 @@ async function checkDemoReturn(offer: "configured" | "public Demo") {
     mode: "demo",
     demoCloudSignIn: true,
   });
-}
-
-it.each(["configured", "public Demo"] as const)(
-  "keeps the Demo draft and administrator when Cloud returns to the setup tab (%s)",
-  checkDemoReturn,
-);
+});
 
 it("offers the fresh-box sign-up only in Demo and lets you skip it", async () => {
   const { api, requests } = wizardApi({

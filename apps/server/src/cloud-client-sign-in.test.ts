@@ -32,12 +32,11 @@ async function installedSignInFixture(setup = false, provisional = false, public
   const publicKey = key.publicKey.export({ format: "der", type: "spki" }).toString("base64url");
   const nodeId = randomUUID();
   let published = false;
-  const f = await fixture(undefined, "test", async (values, saved, _req, res) => {
+  const f = await fixture(undefined, "test", async (values, _saved, _req, res) => {
     const [, origin, action, requestId, presentedKey, , , args] = values;
     if (
       action === "status" &&
-      ((requestId === expiredRequest && !registered) ||
-        presentedKey !== (publicDemo ? saved.publicKey : publicKey))
+      ((requestId === expiredRequest && !registered) || (!publicDemo && presentedKey !== publicKey))
     ) {
       res.writeHead(400);
       res.end('{"error":"pairing_unavailable"}');
@@ -231,6 +230,7 @@ it("keeps the public Demo offer and the configured setup offer bound to their ow
           () => publicDemoAdmin,
         ),
       ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+      if (!publicDemo) await other.clearSetupAdmin(true);
       expect(await readFile(path, "utf8")).toBe(saved);
       expect(f.requests).toHaveLength(publicDemo ? 1 : 0);
     } finally {
@@ -384,6 +384,9 @@ it.each([
       expect(await restarted.emailRelayEnabled()).toBe(provisional);
       expect(f.requests.map((request) => [request[0], request[5]])).toEqual(
         Array.from({ length: 5 }, () => [format, "test"]),
+      );
+      expect(new Set(f.requests.map((request) => request[4]))).toEqual(
+        new Set([f.requests[0]?.[4]]),
       );
       if (setupIntent === "demo") {
         const path = join(f.stateDir, "cloud/connection.json");

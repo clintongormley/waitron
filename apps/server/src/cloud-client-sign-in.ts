@@ -349,7 +349,15 @@ export function createCloudClientSignIn({
     },
     async clearSetupAdmin(discardPublicDemo = false) {
       return run(async () => {
-        const state = await readState();
+        const state = await readState().catch((error: unknown) => {
+          if (
+            discardPublicDemo &&
+            error instanceof AppError &&
+            error.code === "cloud.state_invalid"
+          )
+            return undefined;
+          throw error;
+        });
         if (state?.version !== 4) return;
         if (discardPublicDemo) {
           if (state.publicDemo && !state.attempt?.publishedNodeId) await writeState(undefined);
