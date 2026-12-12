@@ -478,10 +478,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
 - **Pay's windows, destinations' windows, the Counter's phone menu and the floor basket take no
-  history step** (left open by A1984, #5707, and A2014, #PRNUM). Decision 7 of the till's browser
+  history step** (left open by A1984, #5707, and A2014, #5811). Decision 7 of the till's browser
   Back design gives every dialog a step; windows over a table's order, on the floor and on the
   Counter have one.
-  [Detail](backlog/till.md#pays-windows-destinations-windows-the-counters-phone-menu-and-the-floor-basket-take-no-history-step-left-open-by-a1984-5707-and-a2014-PRNUM).
+  [Detail](backlog/till.md#pays-windows-destinations-windows-the-counters-phone-menu-and-the-floor-basket-take-no-history-step-left-open-by-a1984-5707-and-a2014-5811).
 
 - **A1988. The Counter on the new order column (owner, 2026-12-09).** Add the Counter's own alerts,
   including a dot on each affected All zones card. Add one check at Pay or Send
