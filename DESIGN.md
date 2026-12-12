@@ -796,7 +796,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Printers, Devices, Floor plans, Periods, Departments and zones, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Extras, Options, Printers, Devices, Floor plans, Periods, Departments and zones, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **A row that opens and has nothing else to do:** a dashboard row whose only action is opening
   its item has no ⋮ menu; it ends with a › chevron (the shared `chevron-right` icon, large)
@@ -875,6 +875,14 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   whole, level with its dot and about 25 px tall.
 - **Owner decision:** 12 Dec 2026 12:32, "These are fine (Recommended)", on #5837's pictures and five
   named choices (`~/waitron-campaign-shared/desk/done/20261212-0743-n-5837-departments-phone.md`).
+- **Extras and Options on a phone:** the list's name, with Active or Disabled at the end, then grey
+  details joined by " · ": the products or options it offers, then "Used by:" and the product count,
+  or "Not used". An extras list with no products starts at its use. The count is a small teal
+  underlined link that opens the window listing those products. It stays on one line with its label
+  and can be pressed over about 27 px, from 4 px above its words to 8 px below, one of the small
+  targets listed in `docs/developers/design-system.md`.
+- **Decision, Extras and Options:** the owner's "Yes, every list (Recommended)" of 7 Dec 2026, above;
+  the count's size, the watcher, 12 Dec 2026 10:21 (`~/waitron-campaign-n/questions.md`, #5859).
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
 - **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
@@ -1348,7 +1356,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Products list:** `shots/products-mock-b2-list.png`, `-b2-tree.png`, `-b2-add.png`. Spec:
   `2026-11-24-products-list-redesign-design.md`. Approved 24 Nov.
 - **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
-  `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov.
+  `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
+  `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" and #5859's
+  pictures apply.
 - **Image library:** `mockups/2026-11-28-image-library/` `f1`–`f11`. Spec:
   `2026-11-28-image-library-design.md`. Approved 28 Nov.
 - **Units:** `mockups/2026-11-28-units-screen/` `units-list`, `units-list-menu`, `units-edit`,
