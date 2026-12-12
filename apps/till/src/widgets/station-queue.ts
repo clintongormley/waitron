@@ -12,7 +12,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
 import { classifyBand, conjunctionList, thousandthsToDecimal } from "@waitron/shared";
 import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { dietBadgeStyles, dietBadges } from "./diet-badges.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
@@ -190,7 +189,6 @@ export class TillStationQueue extends LitElement {
   static override styles = [
     baseStyles,
     emptyReadMessageStyles,
-    dietBadgeStyles,
     nutritionIconStyles,
     kitchenAllergyStyles,
     orderNumberStyles,
@@ -881,19 +879,18 @@ export class TillStationQueue extends LitElement {
     const crossRefs = queueCrossRefs(item, "line");
     const allergens = dishAllergens(item, "line");
     const allergy = kitchenAllergyBlock(item.allergy);
-    const diet = dietBadges(item.asServedDiet, `line-diet-${item.id}`);
     const held = item.firedAt === null;
     const next = NEXT[item.state];
     const line = held
       ? html`<span class="line state-${item.state} held" data-item=${item.id}
-          >${main}${attribution}${customisation}${modifiers}${crossRefs}${allergens}${diet}${allergy}</span
+          >${main}${attribution}${customisation}${modifiers}${crossRefs}${allergens}${allergy}</span
         >`
       : html`<button
           class="line state-${item.state}"
           data-item=${item.id}
           @click=${() => this.#bump(card, group, members, next)}
         >
-          ${main}${attribution}${customisation}${modifiers}${crossRefs}${allergens}${diet}${allergy}
+          ${main}${attribution}${customisation}${modifiers}${crossRefs}${allergens}${allergy}
           <span class="visually-hidden">${this.#bumpLabel(group, item.state)}</span>
         </button>`;
     if (!this.#movable(item)) return line;

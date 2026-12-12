@@ -501,7 +501,7 @@ describe("till-station-queue", () => {
       expect(el.shadowRoot!.querySelectorAll(".line-modifiers")).toHaveLength(0);
     });
 
-    it("shows each extra's own allergens and diet on the line, distinct from the dish's own", async () => {
+    it("shows each extra's own allergens apart from the dish's allergens", async () => {
       const withExtraNutrition: StationQueueGroup = {
         ...withModifiers,
         items: [
@@ -529,9 +529,7 @@ describe("till-station-queue", () => {
       )!;
       expect(await namedIcons(optAllergens)).toEqual([["allergen-milk", "img", milkName]]);
       expect(optAllergens.querySelector(".allergen-chip")).toBeNull();
-      const optDiet = el.shadowRoot!.querySelector('[data-test="item-modifier-diet-ti-9-0"]');
-      expect(optDiet).not.toBeNull();
-      expect(optDiet!.querySelector("[data-diet='halal']")).not.toBeNull();
+      expect(optAllergens.closest(".modifier")!.querySelector("[data-diet]")).toBeNull();
       // The dish's OWN allergen row shows its gluten, a node distinct from the extra's milk (no fold).
       const dishAllergens = el.shadowRoot!.querySelector('[data-item-allergens="ti-9"]')!;
       expect(await namedIcons(dishAllergens)).toEqual([
@@ -759,7 +757,7 @@ describe("till-station-queue", () => {
     }
   });
 
-  describe("as-served diet badges", () => {
+  describe("as-served diet on the station board", () => {
     const veganItem: StationQueueGroup = {
       dining: "eat_in",
       kitchenNote: null,
@@ -812,35 +810,32 @@ describe("till-station-queue", () => {
       ],
     };
 
-    it("shows vegan + vegetarian badges for a plant-only plate", async () => {
+    it("omits diet badges for a plant-only plate", async () => {
       const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
         groups: [veganItem],
         stationId: "st-v",
       });
       const item = el.shadowRoot!.querySelector('[data-item="ti-v"]')!;
-      expect(item.querySelector("[data-diet='vegan']")).not.toBeNull();
-      expect(item.querySelector("[data-diet='vegetarian']")).not.toBeNull();
+      expect(item.querySelector(".line-diet, [data-diet]")).toBeNull();
       expect(item.textContent).not.toMatch(/review|revisi/i);
     });
 
-    it("shows a contains-meat chip and no positive badge for a meat plate", async () => {
+    it("omits the contains-meat diet chip", async () => {
       const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
         groups: [meatItem],
         stationId: "st-m",
       });
       const item = el.shadowRoot!.querySelector('[data-item="ti-m"]')!;
-      expect(item.querySelector("[data-diet-contains='meat']")).not.toBeNull();
-      expect(item.querySelector("[data-diet='vegan']")).toBeNull();
+      expect(item.querySelector(".line-diet, [data-diet-contains]")).toBeNull();
     });
 
-    it("shows the NEUTRAL 'not reviewed' state for a pending diet, never a positive claim", async () => {
+    it("omits the diet review status for a dish with pending declarations", async () => {
       const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
         groups: [pendingDiet],
         stationId: "st-pd",
       });
       const item = el.shadowRoot!.querySelector('[data-item="ti-pd"]')!;
-      expect(item.querySelector("[data-diet-pending]")).not.toBeNull();
-      expect(item.querySelector("[data-diet='vegan']")).toBeNull();
+      expect(item.querySelector(".line-diet, [data-diet-pending]")).toBeNull();
     });
 
     it("renders no diet row for an item carrying no asServedDiet (regression-safe)", async () => {
@@ -3363,7 +3358,7 @@ describe("the board's cards", () => {
     }
   });
 
-  it("a long dish name at a 1024 px kitchen display: cut beside Overview, whole without it", async () => {
+  it("wraps a full-sized dish name within the card at 1024 px, with or without Overview", async () => {
     await pageAt(1024, 844);
     const atDisplay = async (hidden: ColumnKey[]) => {
       const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
@@ -3373,7 +3368,7 @@ describe("the board's cards", () => {
             orderNumber: 27,
             formerNumbers: [28, 30],
             label: "Table 91",
-            items: [{ ...groupA.items[0]!, name: "Grilled octopus with paprika" }],
+            items: [{ ...groupA.items[0]!, name: "Grilled octopus with smoked paprika" }],
           },
         ],
         stationId: "st-1",
@@ -3390,18 +3385,26 @@ describe("the board's cards", () => {
       expect(el.getBoundingClientRect().width).toBe(944);
       expect(el.shadowRoot!.querySelector(".kanban")).not.toBeNull();
       const name = el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"] .line-name')!;
-      expect(flat(name)).toBe("2 × Grilled octopus with paprika");
+      expect(flat(name)).toBe("2 × Grilled octopus with smoked paprika");
       expect(name.clientWidth).toBeGreaterThan(0);
       const box = name.getBoundingClientRect();
       const card = name.closest("[data-card]")!.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(card.left);
       expect(box.right).toBeLessThanOrEqual(card.right);
-      return name.scrollWidth > name.clientWidth;
+      const text = document.createRange();
+      text.selectNodeContents(name);
+      const textRows = new Set(
+        [...text.getClientRects()].filter((rect) => rect.width > 0).map((rect) => rect.top),
+      );
+      expect.soft(textRows.size).toBeGreaterThan(1);
+      expect.soft(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+      expect.soft(getComputedStyle(name).fontSize).toBe("26px");
+      expect.soft(getComputedStyle(name).fontWeight).toBe("700");
     };
     expect(STATION_COLUMNS.order[0]).toBe("overview");
-    expect(await atDisplay([]), "cut beside Overview").toBe(true);
+    await atDisplay([]);
     cleanupWidgets();
-    expect(await atDisplay(["overview"]), "cut without Overview").toBe(false);
+    await atDisplay(["overview"]);
   });
 });
 

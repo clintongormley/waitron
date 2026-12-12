@@ -19,7 +19,6 @@ import {
   passOverviewDishes,
 } from "../state/pass-view.js";
 import { kitchenPortionKey, portionGroups } from "../state/portion-groups.js";
-import { dietBadgeStyles, dietBadges } from "./diet-badges.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { dishLine } from "./dish-format.js";
 import { groupName } from "./group-name.js";
@@ -93,7 +92,6 @@ export class TillPassBoard extends LitElement {
 
   static override styles = [
     baseStyles,
-    dietBadgeStyles,
     nutritionIconStyles,
     kitchenAllergyStyles,
     orderNumberStyles,
@@ -227,10 +225,6 @@ export class TillPassBoard extends LitElement {
       .item.dimmed.held {
         border-style: dashed;
         border-left-style: solid;
-      }
-
-      .item.dimmed .line-diet * {
-        color: var(--wt-color-text-muted);
       }
 
       .item-caption,
@@ -494,10 +488,7 @@ export class TillPassBoard extends LitElement {
               ).replaceAll("{station}", () => item.stationName)}</span
             >`
       }
-      ${dishNote(item, "item")}${dishModifiers(item, "item")}${queueCrossRefs(item, "item")}${dishAllergens(item, "item")}${dietBadges(
-        item.asServedDiet,
-        `item-diet-${item.id}`,
-      )}${kitchenAllergyBlock(item.allergy)}
+      ${dishNote(item, "item")}${dishModifiers(item, "item")}${queueCrossRefs(item, "item")}${dishAllergens(item, "item")}${kitchenAllergyBlock(item.allergy)}
     </li>`;
   }
 

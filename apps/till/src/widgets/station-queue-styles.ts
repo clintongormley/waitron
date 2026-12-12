@@ -155,15 +155,6 @@ export const stationQueueStyles = css`
     width: 100%;
   }
 
-  /* The dish label (qty × name) — the primary text a cook reads. Truncates rather than wrapping so
-         a long name never blows out the cell/line width (min-width:0 lets a flex child shrink). */
-  .line-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .line-move {
     overflow-wrap: anywhere;
     color: var(--wt-color-text-muted);

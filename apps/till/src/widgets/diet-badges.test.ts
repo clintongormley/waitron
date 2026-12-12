@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { nothing, render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
-import { allergenLabel, allergenName } from "@waitron/shared";
-import { dietBadgeStyles, dietBadges, extraNutrition } from "./diet-badges.js";
-import { namedIcons, tokenColour } from "./test-helpers.js";
+import { allergenName } from "@waitron/shared";
+import { dietBadgeStyles, extraNutrition } from "./diet-badges.js";
+import { tokenColour } from "./test-helpers.js";
 
 const hosts: HTMLElement[] = [];
 afterEach(() => hosts.splice(0).forEach((host) => host.remove()));
 
-function draw(template: ReturnType<typeof dietBadges>): HTMLElement {
+function draw(template: ReturnType<typeof extraNutrition>): HTMLElement {
   const host = document.createElement("div");
   document.body.append(host);
   hosts.push(host);
@@ -37,26 +37,6 @@ it("shows an extra's allergens alone when it declares no suitability", () => {
   expect(host.querySelector("wt-icon")).toBeNull();
 });
 
-it("draws an extra's allergens as large named icons when a kitchen screen asks", async () => {
-  const host = draw(
-    extraNutrition(
-      { addAllergens: { gluten: { kinds: ["wheat"] }, milk: {} }, suitableFor: ["halal"] },
-      "allergens-x",
-      "diet-x",
-      { icons: true },
-    ),
-  );
-  const allergens = host.querySelector('[data-test="allergens-x"]')!;
-  expect(await namedIcons(allergens)).toEqual([
-    ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
-    ["allergen-milk", "img", allergenName("milk", currentLocale())],
-  ]);
-  for (const icon of allergens.querySelectorAll("wt-icon"))
-    expect(icon.getAttribute("size")).toBe("lg");
-  expect(host.querySelector(".allergen-chip")).toBeNull();
-  expect(host.querySelector('[data-test="diet-x"] [data-diet="halal"]')).not.toBeNull();
-});
-
 it("adds no chrome for an extra declaring neither, ignoring a label outside the four", () => {
   expect(extraNutrition({ suitableFor: ["no_meat"], addAllergens: null }, "a", "d")).toBe(nothing);
 });
@@ -65,23 +45,9 @@ it("adds no chrome for an extra declaring an empty set of allergens", () => {
   expect(extraNutrition({ addAllergens: {} }, "a", "d")).toBe(nothing);
 });
 
-it("shows a kosher badge the dish's profile asserts", () => {
-  const host = draw(
-    dietBadges({ vegan: "no", vegetarian: "no", kosher: "yes", contains: [] }, "line-diet"),
-  );
-  const row = host.querySelector('[data-test="line-diet"]')!;
-  expect([...row.querySelectorAll("[data-diet]")].map((b) => b.getAttribute("data-diet"))).toEqual([
-    "kosher",
-  ]);
-});
-
-it("renders no row for a reviewed dish with no claim and nothing tagged", () => {
-  expect(dietBadges({ vegan: "no", vegetarian: "no", contains: [] }, "line-diet")).toBe(nothing);
-});
-
 describe.each(["light", "dark"] as const)("diet colours (%s theme)", (theme) => {
   /** Draws inside a shadow root carrying the shared styles, as each host does, and returns the root. */
-  function drawStyled(template: ReturnType<typeof dietBadges>): ShadowRoot {
+  function drawStyled(template: ReturnType<typeof extraNutrition>): ShadowRoot {
     const host = document.createElement("div");
     host.setAttribute("data-theme", theme);
     document.body.append(host);
@@ -93,16 +59,10 @@ describe.each(["light", "dark"] as const)("diet colours (%s theme)", (theme) => 
     return root;
   }
 
-  it("paints a diet badge in the success colour and the pending note in the warning colour", () => {
-    const root = drawStyled(
-      dietBadges({ vegan: "yes", vegetarian: "unknown", contains: [] }, "line-diet"),
-    );
+  it("paints an extra's suitability badge in the success colour", () => {
+    const root = drawStyled(extraNutrition({ suitableFor: ["vegan"] }, "allergens-x", "diet-x"));
     const success = tokenColour(root, "--wt-color-success");
-    const warning = tokenColour(root, "--wt-color-warning");
-    const text = tokenColour(root, "--wt-color-text");
-    expect(success).not.toBe(text);
-    expect(warning).not.toBe(text);
+    expect(success).not.toBe(tokenColour(root, "--wt-color-text"));
     expect(getComputedStyle(root.querySelector('[data-diet="vegan"]')!).color).toBe(success);
-    expect(getComputedStyle(root.querySelector("[data-diet-pending]")!).color).toBe(warning);
   });
 });

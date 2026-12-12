@@ -1796,31 +1796,21 @@ describe("A773 pass screen: a till's configured Pass", () => {
       items: [passItem({ id: `${key}-item`, queuedAt: minutesAgo(minutes), band: "fresh" })],
     });
 
-  it("draws each dish's diet badges, contains chip and not-reviewed note, and no diet row on a plain dish", async () => {
+  it("shows a delivered extra's allergen on the configured Pass", async () => {
     const card = passCard({
       items: [
-        passItem({ id: "vegan", asServedDiet: { vegan: "yes", vegetarian: "yes", contains: [] } }),
         passItem({
-          id: "meat",
-          asServedDiet: { vegan: "no", vegetarian: "no", contains: ["meat"] },
+          id: "salad",
+          modifiers: [{ name: "Cheese", addAllergens: { milk: {} }, suitableFor: ["vegetarian"] }],
         }),
-        passItem({
-          id: "unknown",
-          asServedDiet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-        }),
-        passItem({ id: "plain" }),
       ],
     });
     const { api, el } = await mountAll(passBoard({ inProgress: [card] }));
     expect(api.getDevicePassBoard).toHaveBeenCalledOnce();
-    expect(itemOf(el, "vegan").querySelector("[data-diet='vegan']")).not.toBeNull();
-    expect(itemOf(el, "vegan").querySelector("[data-diet='vegetarian']")).not.toBeNull();
-    expect(itemOf(el, "vegan").textContent).not.toMatch(/review|revisi/i);
-    expect(itemOf(el, "meat").querySelector("[data-diet-contains='meat']")).not.toBeNull();
-    expect(itemOf(el, "meat").querySelector("[data-diet='vegan']")).toBeNull();
-    expect(itemOf(el, "unknown").querySelector("[data-diet-pending]")).not.toBeNull();
-    expect(itemOf(el, "unknown").querySelector("[data-diet='vegan']")).toBeNull();
-    expect(itemOf(el, "plain").querySelector(".line-diet")).toBeNull();
+    const extra = itemOf(el, "salad").querySelector(".modifier")!;
+    expect(extra.textContent).toContain("Cheese");
+    expect(extra.querySelector('wt-icon[name="allergen-milk"]')).not.toBeNull();
+    expect(extra.querySelector("[data-diet]")).toBeNull();
   });
 
   it("draws a dish's option answers in the kitchen's wording, never the staff's or the customer's", async () => {

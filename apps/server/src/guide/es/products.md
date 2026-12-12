@@ -674,7 +674,7 @@ como el valor anterior → el nuevo. Elige **Seguir editando** para volver, o **
 - Se publica al momento como una versión nueva de esta carta, con el número siguiente. Las líneas
   que se añaden a los pedidos desde entonces usan los valores corregidos. Las líneas que ya están
   en pedidos abiertos mantienen su precio anterior, pero las pantallas de cocina muestran sus
-  alérgenos y dietas corregidos.
+  alérgenos corregidos.
 - En un pedido aparcado de caja, cambiar el nombre de una lista de opciones o de una de sus opciones
   hace lo mismo que después de publicar, como explica
   [Qué hace la caja con una lista](modifiers.md#till): con un nombre del personal nuevo, el pedido

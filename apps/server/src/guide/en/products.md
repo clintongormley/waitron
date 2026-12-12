@@ -622,7 +622,7 @@ value → the new one. Choose **Keep editing** to go back, or **Put live now**. 
 
 - It goes live at once as a new version of this menu, under the next number. Lines added to orders
   from then on use the corrected values. Lines already on open orders keep their old price, but
-  kitchen screens show their corrected allergens and diets.
+  kitchen screens show their corrected allergens.
 - On a parked counter order, renaming an options list or one of its choices does what it does after
   a publish, as [What the till does with a list](modifiers.md#till) describes: with a new staff name
   the order keeps the answer it holds, and a new customer-facing or prep station name
