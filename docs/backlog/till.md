@@ -1771,9 +1771,10 @@ Counter order's saved set-menu prices, so the A1572 exception for seating no lon
   2026-10-17)**, matching A738's approved order layout. (2026-11-01: the Tab drawer is gone since
   A803 slice 3; a child extras row is now drawn on its own muted, smaller line in `till-sent-orders`
   (`apps/till/src/widgets/sent-orders.ts`), and indented as well in the table screen's fallback list
-  while `currentOrders` is null (`#sentFallback`, `apps/till/src/screens/till-table-order-sent-view.ts`).
+  while `currentOrders` is null (`#sentFallback`, `apps/till/src/screens/till-table-order-screen.ts`).
   2026-11-28: till redesign PR 8a draws a sent dish's extras on the row's quiet second line, which
-  the redesign spec gives a dish's options, [§4](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md#4-the-order-screen).)
+  the redesign spec gives a dish's options, [§4](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md#4-the-order-screen).
+  2026-12-12: the fallback list moved to `apps/till/src/screens/till-table-order-sent-view.ts`.)
 - **Void works on every bill, split or not (owner, 2026-10-17, withdrawing the 2026-09-26 decision
   that a split check gets no Void).** It follows A758's cancel rules; the server already allows it.
 - **A home-page shortcut whose target a newly read menu version lacks disappears with no notice

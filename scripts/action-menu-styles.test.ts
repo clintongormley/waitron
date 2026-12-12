@@ -19,12 +19,7 @@ const helpers: Record<string, string[]> = {
   "packages/adjustments/src/dashboard/reasons-screen.ts": ["#rowMenu"],
   "apps/dashboard/src/screens/themes-card.ts": ["#item"],
   "packages/staffing/src/dashboard/staff-roles-screen.ts": ["#rowMenu"],
-  "apps/till/src/screens/till-table-order-screen.ts": [
-    "#tableMenu",
-    "#compBill",
-    "#billDocumentItems",
-    "#billRequestItem",
-  ],
+  "apps/till/src/screens/till-table-order-bill-documents.ts": ["items"],
   "apps/till/src/widgets/till-shell.ts": ["#aboutOption"],
   "apps/till/src/widgets/till-shell-menus.ts": [
     "menuItems",
