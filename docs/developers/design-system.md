@@ -964,7 +964,9 @@ A sheet comes in over `--wt-duration-move`, and the veil fades in with it. One a
 wide panel joined to a bar (`dock-to-bar`), slides its own height. Any other wide panel moves
 `--wt-space-4` from the side of the button or row it opens from, and fades in. A centred or wide
 form `modal` only fades in. A step that takes the place of its open menu does not move, nor does the
-menu when it takes its place back; a veil still fading in goes on with its fade. With
+menu when it takes its place back; a veil still fading in goes on with its fade. The same holds for a
+`wt-row-actions` that is a row of another one's sheet, as the table menu is in the till's bill menu:
+the other sheet stays open under it, not drawn, and its veil is the only one. With
 `prefers-reduced-motion: reduce` nothing moves or fades.
 Closing has no motion: the sheet and the veil go at once.
 

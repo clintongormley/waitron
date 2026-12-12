@@ -33,7 +33,7 @@ import {
   stepSheetRules,
 } from "./menu-sheet-styles.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
-import { carryVeilOn } from "./menu-sheet-veil.js";
+import { carryVeilOn, openSheetAround } from "./menu-sheet-veil.js";
 
 const SWIPE_CLOSE_PX = 60;
 
@@ -344,6 +344,7 @@ export class WtStepSheet extends LitElement {
   #carried?: MenuPanelPlace;
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
+  #under?: WtStepSheet | undefined;
   // The control this step last remembered its own place against; a menu's is its host's.
   #rememberedOn: Element | null = null;
   // Rows added after opening can outgrow the panel's side, or a bottom sheet's room below its
@@ -486,7 +487,7 @@ export class WtStepSheet extends LitElement {
       this.#opener = active instanceof HTMLElement ? active : null;
       this.#menu =
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
-      this.toggleAttribute("data-over-menu", this.#menu !== null);
+      this.layer.toggleAttribute("data-over-menu", this.#menu !== null);
       if (this.anchor) stepsFrom.set(this.anchor, this);
       this.layer.showPopover();
       this.#setInPlace(this.#menu);
@@ -499,7 +500,10 @@ export class WtStepSheet extends LitElement {
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
     // Back to a menu whose step is still open.
     const step = actions && stepsFrom.get(actions.host);
-    if (actions) this.#setInPlace(step !== undefined && step.#isShown() ? step.layer : null);
+    const under = (this.#under = actions && openSheetAround(actions.host));
+    if (under) this.#openLayer.toggleAttribute("data-over-menu", true);
+    const replaced = step !== undefined && step.#isShown() ? step : under;
+    if (actions) this.#setInPlace(replaced ? replaced.#openLayer : null);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {
@@ -553,7 +557,8 @@ export class WtStepSheet extends LitElement {
   #takeOver(): void {
     if (this.#menu?.matches(":popover-open") && this.#isShown()) this.#menu.hidePopover();
     this.#menu = null;
-    this.removeAttribute("data-over-menu");
+    if (!this.#under) this.#openLayer.removeAttribute("data-over-menu");
+    for (const mark of ["data-covered", "data-in-place"]) this.#under?.toggleAttribute(mark, true);
   }
 
   readonly #place = (): void => {
@@ -741,10 +746,12 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.removeAttribute("data-placing");
-    this.removeAttribute("data-over-menu");
+    this.#openLayer?.removeAttribute("data-over-menu");
     this.removeAttribute("data-centered");
     this.#setInPlace(null);
     this.#menu = null;
+    this.#under?.removeAttribute("data-covered");
+    this.#under = undefined;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
     this.#forgetPlace();

@@ -72,6 +72,11 @@ export const sheetLayerStyles = css`
   &[data-in-place]::before {
     transition: none;
   }
+  /* The menu it continues, or is a row of, still veils the page. Not display: none, under which the
+     fade this one goes on with (carryVeilOn) would not run. */
+  &[data-over-menu]::before {
+    visibility: hidden;
+  }
 `;
 
 export const sheetLayerOpenStyles = css`
@@ -204,12 +209,12 @@ export const sheetSlideStyles = css`
 
 /** Whole rules for `wt-step-sheet`. A bottom sheet slides up as soon as it is drawn; a wide panel
  * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
- * takes an open one's place (`data-in-place`) does not move. */
+ * takes an open one's place (`data-in-place`) does not move, nor does a menu's sheet that stays open
+ * under one of its rows' own (`data-covered`). */
 export const stepSheetRules = css`
-  /* The menu it continues still veils the page. Not display: none, under which the fade this one
-     goes on with (carryVeilOn) would not run. */
-  :host([data-over-menu]) [popover]::before {
-    visibility: hidden;
+  /* Not visibility, which the sheet over it, in one of its rows, would inherit. */
+  :host([data-covered]) .sheet {
+    opacity: 0;
   }
   :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);

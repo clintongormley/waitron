@@ -3334,6 +3334,78 @@ describe("how a menu sheet comes in", () => {
     expect(transitionsOf(actionSheetPart(popup))).toEqual([SLIDE]);
   });
 
+  describe("from a row of another menu sheet, left open under it", () => {
+    async function menuInMenu(width: number) {
+      await page.viewport(width, 844);
+      const outer = await menuSheet(
+        '<button>Pay</button><wt-row-actions label="Table" bottom-sheet data-keep-open><button slot="opener">Table</button><button>Move</button></wt-row-actions>',
+        `sheet-heading="Bill 1" ${SLOW}`,
+      );
+      const el = outer.el.querySelector<WtRowActions>("wt-row-actions")!;
+      await el.updateComplete;
+      const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const opener = el.querySelector<HTMLElement>("[slot=opener]")!;
+      const open = async () => {
+        opener.click();
+        await frames(3);
+        expect(popup.matches(":popover-open")).toBe(true);
+      };
+      await frames(2);
+      return { outer, el, popup, open, surface: actionSheetPart(outer.popup) };
+    }
+    const settle = (popup: Element) => {
+      for (const run of popup.getAnimations({ subtree: true })) run.finish();
+    };
+    const drawsVeil = (popup: Element) =>
+      getComputedStyle(popup, "::before").visibility === "visible";
+
+    it.each([390, 1280])(
+      "at %i wide, takes its place without moving, under the one veil, and gives it back",
+      async (width) => {
+        const { outer, el, popup, open, surface } = await menuInMenu(width);
+        settle(outer.popup);
+        for (const opened of ["first", "again"]) {
+          await open();
+          expect([drawsVeil(outer.popup), drawsVeil(popup)], opened).toEqual([true, false]);
+          expect(getComputedStyle(outer.popup, "::before").opacity, opened).toBe("1");
+          expect(getComputedStyle(surface).opacity, opened).toBe("0");
+          expect(transitionsOf(surface), opened).toEqual([]);
+          expect(transitionsOf(actionSheetPart(popup)), opened).toEqual([]);
+
+          el.hide({ restoreFocus: true });
+          expect(getComputedStyle(surface).opacity, opened).toBe("1");
+          expect(transitionsOf(surface), opened).toEqual([]);
+          expect(transitionsOf(outer.popup, "::before"), opened).toEqual([]);
+          expect(outer.popup.matches(":popover-open"), opened).toBe(true);
+        }
+      },
+    );
+
+    it("lets the veil under it finish a fade it opened during", async () => {
+      const { outer, open } = await menuInMenu(390);
+      await open();
+      expect(transitionsOf(outer.popup, "::before")).toEqual([FADE]);
+    });
+
+    it("closed along with the other menu, leaves that one to slide in again, drawn", async () => {
+      const { outer, open, surface } = await menuInMenu(390);
+      await open();
+      (outer.el as WtRowActions).hide();
+      await frames(2);
+      await userEvent.click(outer.trigger);
+      expect(transitionsOf(surface)).toEqual([SLIDE]);
+      expect(getComputedStyle(surface).opacity).toBe("1");
+    });
+
+    it("taken off the page while open, draws the other menu again", async () => {
+      const { el, open, surface } = await menuInMenu(390);
+      await open();
+      el.remove();
+      await frames(2);
+      expect(getComputedStyle(surface).opacity).toBe("1");
+    });
+  });
+
   it("is in place at once under reduced motion", async () => {
     await commands.emulateReducedMotion("reduce");
     await page.viewport(390, 844);

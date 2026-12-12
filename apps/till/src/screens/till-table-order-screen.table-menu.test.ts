@@ -1,6 +1,6 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -240,6 +240,50 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   expect(bill.hasAttribute("data-open")).toBe(true);
   expect(el.shadowRoot!.activeElement).toBe(bill.querySelector("[data-open-table-menu]"));
 });
+
+it.each([false, true])(
+  "keeps one veil, over the order alone, as the table menu opens over the bill menu (wide: %s)",
+  async (wide) => {
+    const before = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    if (!wide) await page.viewport(390, 844);
+    const el = await mountScreen({
+      party: { ...switcherParty, tableIds: ["t4"], billCount: 1 },
+      bills: [bills[0]!],
+      orderId: "wo-1",
+      inShell: wide,
+    });
+    await leaveMenuSheet(el);
+    const bill = el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
+    const veils = () =>
+      [bill, partyMenu(el)]
+        .map((menu) => menu.shadowRoot!.querySelector("[popover]")!)
+        .filter((layer) => layer.matches(":popover-open"))
+        .map((layer) => getComputedStyle(layer, "::before"))
+        .filter(({ visibility }) => visibility === "visible")
+        .map(({ left, marginLeft, right }) => [left, marginLeft, right].map(parseFloat));
+    await userEvent.click(bill.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(bill.shadowRoot!));
+    const column = el.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+    const start = wide ? column.left : 0;
+    if (wide) expect(start).toBeGreaterThan(0);
+    const alone = [[start, wide ? 1 : 0, wide ? innerWidth - column.right : 0]];
+    expect(veils()).toEqual(alone);
+
+    await userEvent.click(bill.querySelector<HTMLElement>("[data-open-table-menu]")!);
+    const table = partyMenu(el).shadowRoot!;
+    await slidIn(actionSheetPart(table));
+    expect(table.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(veils()).toEqual(alone);
+    expect(getComputedStyle(actionSheetPart(table)).borderTopWidth).toBe("1px");
+    expect(getComputedStyle(actionSheetPart(table)).backgroundColor).toBe(
+      tokenColour(el.shadowRoot!, "--wt-color-surface"),
+    );
+
+    await userEvent.click(partyMenu(el).querySelector<HTMLElement>("[data-back-to-bill-menu]")!);
+    expect(veils()).toEqual(alone);
+  },
+);
 
 it("shows the same one-line Kitchen note preview on Floor and Order", async () => {
   const before = [innerWidth, innerHeight] as const;

@@ -255,15 +255,6 @@ export const billControlStyles = css`
     text-transform: none;
     overflow-wrap: anywhere;
   }
-  :is(.bill-switcher, .bill-menu, .party-menu)::part(popup) {
-    background-clip: content-box;
-  }
-  .bill-menu:has(.party-menu[data-open])::part(popup) {
-    background-color: transparent;
-  }
-  .bill-menu:has(.party-menu[data-open])::part(sheet) {
-    opacity: 0;
-  }
   .bill-switcher {
     display: block;
     min-inline-size: 0;
