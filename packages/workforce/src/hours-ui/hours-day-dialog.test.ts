@@ -453,7 +453,17 @@ it.each([
   },
 );
 
-it("contains the dashboard's recorded times in a rounded card", async () => {
+async function at<T>(width: number, height: number, run: () => Promise<T>): Promise<T> {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(width, height);
+  try {
+    return await run();
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+}
+
+it("contains the dashboard's recorded times in a rounded card, and draws no card round a day without times", async () => {
   const { el } = await mount({ dashboard: true });
   const times = el.shadowRoot!.querySelector("dl")!;
   const style = getComputedStyle(times);
@@ -462,21 +472,15 @@ it("contains the dashboard's recorded times in a rounded card", async () => {
   expect(style.borderTopLeftRadius).toBe(style.getPropertyValue("--wt-radius-lg").trim());
   expect(getComputedStyle(times.querySelector("[data-effective]")!).borderTopWidth).toBe("0px");
 
-  el.dashboard = false;
-  await el.updateComplete;
-  expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
-
   const empty = hoursDay();
   empty.record.entries = [];
-  Object.assign(el, { dashboard: true, view: empty });
+  el.view = empty;
   await el.updateComplete;
   expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
 });
 
 it("runs the till's top bar and foot edge to edge, its foot button at the form's width", async () => {
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1024, 768);
-  try {
+  await at(1024, 768, async () => {
     const { el } = await mount();
     const root = el.shadowRoot!;
     const header = root.querySelector('[slot="header"]')!.getBoundingClientRect();
@@ -485,9 +489,7 @@ it("runs the till's top bar and foot edge to edge, its foot button at the form's
     expect([foot.left, foot.width]).toEqual([0, 1024]);
     const fix = root.querySelector("[data-fix-entry]")!.getBoundingClientRect();
     expect([fix.left, fix.width]).toEqual([224, 576]);
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
+  });
 });
 
 it("draws a request with no row of its own at the size of a row's note", async () => {
@@ -530,37 +532,68 @@ function rowLook(el: HoursDayDialog) {
     lastLine: getComputedStyle(rows.at(-1)!).borderBottomWidth,
   };
 }
-async function at<T>(width: number, height: number, run: () => Promise<T>): Promise<T> {
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(width, height);
-  try {
-    return await run();
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
+function waitingChange() {
+  const view = twoRows();
+  view.items = [dayRequest({ direction: "worker_request", status: "waiting-manager" })];
+  return view;
 }
 
-it("draws the till's rows as h3: 16 px times, grey labels, 14 × 20 rows and a line under the last", async () => {
-  const { el } = await mount({ view: twoRows() });
-  expect(rowLook(el)).toEqual({
-    time: "16px",
-    timeWeight: "600",
-    labelSize: "14px",
-    labelMuted: true,
-    padding: ["14px", "20px", "14px", "20px"],
-    labelColumn: "110px",
-    noteSize: "14px",
-    noteGap: "2px",
+it("draws the till's day rows on a phone with 16 px times, grey labels, 14 × 20 rows and a line under the last", async () => {
+  await at(390, 844, async () => {
+    const { el } = await mount({ view: twoRows() });
+    expect(rowLook(el)).toEqual({
+      time: "16px",
+      timeWeight: "600",
+      labelSize: "14px",
+      labelMuted: true,
+      padding: ["14px", "20px", "14px", "20px"],
+      labelColumn: "110px",
+      noteSize: "14px",
+      noteGap: "2px",
+      lastLine: "1px",
+    });
+    const row = getComputedStyle(el.shadowRoot!.querySelector("[data-effective]")!);
+    expect(parseFloat(row.lineHeight) / parseFloat(row.fontSize)).toBeCloseTo(1.45);
+    const times = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
+    expect([times.borderTopWidth, times.borderLeftWidth, times.borderTopLeftRadius]).toEqual([
+      "0px",
+      "0px",
+      "0px",
+    ]);
+    const panel = el.shadowRoot!.querySelector("wt-amount-block")!.getBoundingClientRect();
+    expect([panel.left, panel.width]).toEqual([16, 390 - 32]);
+  });
+});
+
+it("keeps the till's day rows unframed up to 799 px and groups them from 800 px", async () => {
+  const look = (width: number) =>
+    at(width, 768, async () => {
+      const { el } = await mount({ view: twoRows() });
+      const root = el.shadowRoot!;
+      const body = root.querySelector(".body")!.getBoundingClientRect();
+      const panel = root.querySelector("wt-amount-block")!.getBoundingClientRect();
+      const group = getComputedStyle(root.querySelector("dl")!);
+      const seen = {
+        panelInset: panel.left - body.left,
+        border: group.borderTopWidth,
+        radius: group.borderTopLeftRadius,
+        lastLine: rowLook(el).lastLine,
+      };
+      cleanup();
+      return seen;
+    });
+  expect(await look(799)).toEqual({
+    panelInset: 16,
+    border: "0px",
+    radius: "0px",
     lastLine: "1px",
   });
-  const times = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
-  expect([times.borderTopWidth, times.borderLeftWidth, times.borderTopLeftRadius]).toEqual([
-    "0px",
-    "0px",
-    "0px",
-  ]);
-  const panel = el.shadowRoot!.querySelector("wt-amount-block")!.getBoundingClientRect();
-  expect([panel.left, panel.width]).toEqual([16, window.innerWidth - 32]);
+  expect(await look(800)).toEqual({
+    panelInset: 0,
+    border: "1px",
+    radius: "12px",
+    lastLine: "0px",
+  });
 });
 
 it("draws the till's day at 1024 as one rounded group as wide as the Worked panel", async () => {
@@ -572,6 +605,8 @@ it("draws the till's day at 1024 as one rounded group as wide as the Worked pane
     const box = group.getBoundingClientRect();
     expect([panel.left, panel.width]).toEqual([224, 576]);
     expect([box.left, box.width]).toEqual([224, 576]);
+    const top = root.querySelector('[slot="header"]')!.getBoundingClientRect().bottom;
+    expect([panel.top - top, box.top - panel.bottom]).toEqual([24, 16]);
     const style = getComputedStyle(group);
     expect([
       style.borderTopWidth,
@@ -580,12 +615,38 @@ it("draws the till's day at 1024 as one rounded group as wide as the Worked pane
       style.borderLeftWidth,
     ]).toEqual(["1px", "1px", "1px", "1px"]);
     expect(style.borderTopLeftRadius).toBe("12px");
+    expect(style.overflow).toBe("clip");
+    const first = root.querySelector("[data-effective]")!.getBoundingClientRect();
+    expect([first.left, first.top]).toEqual([box.left + 1, box.top + 1]);
     const rows = [...root.querySelectorAll("[data-effective]")].map((row) => getComputedStyle(row));
     expect(rows.map((row) => [row.borderTopWidth, row.borderBottomWidth])).toEqual([
       ["0px", "0px"],
       ["1px", "0px"],
     ]);
     expect(rowLook(el).padding).toEqual(["14px", "20px", "14px", "20px"]);
+  });
+});
+
+it("draws a waiting change on the till at 1024 flush to the column, under rows set apart from the top bar", async () => {
+  await at(1024, 768, async () => {
+    const { el } = await mount({ view: waitingChange() });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("wt-amount-block")).toBeNull();
+    const top = root.querySelector('[slot="header"]')!.getBoundingClientRect().bottom;
+    const group = root.querySelector("dl")!.getBoundingClientRect();
+    const card = root.querySelector("[data-waiting]")!.getBoundingClientRect();
+    expect([card.left, card.width]).toEqual([224, 576]);
+    expect([group.top - top, card.top - group.bottom]).toEqual([24, 16]);
+  });
+});
+
+it("draws no frame round a till day without times at 1024", async () => {
+  await at(1024, 768, async () => {
+    const view = hoursDay();
+    view.record.entries = [];
+    const { el } = await mount({ view });
+    const style = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
+    expect([style.borderTopWidth, style.borderTopLeftRadius]).toEqual(["0px", "0px"]);
   });
 });
 
@@ -606,6 +667,30 @@ it("keeps the dashboard's day rows as they were, at every width", async () => {
       });
       const style = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
       expect(style.borderTopLeftRadius).toBe(style.getPropertyValue("--wt-radius-lg").trim());
+      cleanup();
+    });
+});
+
+it("keeps the dashboard's Worked panel, waiting change and rows where they were, at every width", async () => {
+  const margins = (style: CSSStyleDeclaration) => [
+    style.marginTop,
+    style.marginRight,
+    style.marginBottom,
+    style.marginLeft,
+  ];
+  for (const width of [414, 1024])
+    await at(width, 768, async () => {
+      const { el } = await mount({ dashboard: true, view: twoRows() });
+      const panel = getComputedStyle(el.shadowRoot!.querySelector("wt-amount-block")!);
+      expect(margins(panel)).toEqual(["12px", "0px", "12px", "0px"]);
+      el.view = waitingChange();
+      await el.updateComplete;
+      const root = el.shadowRoot!;
+      expect({
+        card: margins(getComputedStyle(root.querySelector("[data-waiting]")!)),
+        groupTop: getComputedStyle(root.querySelector("dl")!).marginTop,
+        lineHeight: getComputedStyle(root.querySelector("[data-effective]")!).lineHeight,
+      }).toEqual({ card: ["12px", "16px", "12px", "16px"], groupTop: "0px", lineHeight: "normal" });
       cleanup();
     });
 });

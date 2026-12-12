@@ -50,13 +50,14 @@ export class HoursDayDialog extends LitElement {
         margin: var(--wt-space-3) var(--wt-space-4);
       }
       :host([dashboard]) wt-amount-block {
-        margin-inline: 0;
+        margin: var(--wt-space-3) 0;
       }
       .times {
         margin: 0;
       }
       :host([dashboard]) .times:has(> .time-row) {
         ${cardFrameStyles}
+        margin: 0;
         padding: 0;
         overflow: clip;
       }
@@ -77,48 +78,70 @@ export class HoursDayDialog extends LitElement {
       }
       .time-row {
         display: grid;
-        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
-        gap: var(--wt-space-1) var(--wt-space-2);
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-block-start: 1px solid var(--wt-color-border);
-        background: var(--wt-color-surface);
-      }
-      :host(:not([dashboard])) .time-row {
         grid-template-columns:
           calc(4 * var(--wt-space-5) + var(--wt-space-3) + var(--wt-space-1) / 2)
           minmax(0, 1fr);
+        gap: var(--wt-space-1) var(--wt-space-2);
         padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2)
           calc(var(--wt-space-4) + var(--wt-space-1));
         line-height: 1.45;
+        border-block-start: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
       }
-      :host(:not([dashboard])) .time-row:last-child {
+      .time-row:last-child {
         border-block-end: 1px solid var(--wt-color-border);
       }
-      :host(:not([dashboard])) dt {
+      dt {
         color: var(--wt-color-text-muted);
       }
-      :host(:not([dashboard])) .time-row time {
+      .time-row time {
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
-      :host(:not([dashboard])) .time-row small {
+      .time-row small {
         margin-block-start: calc(var(--wt-space-1) / 2);
       }
-      @media (width > 40rem) {
-        :host(:not([dashboard])) wt-amount-block {
-          margin-inline: 0;
+      @media (min-width: 800px) {
+        wt-amount-block {
+          margin: calc(2 * var(--wt-space-3)) 0 var(--wt-space-4);
         }
-        :host(:not([dashboard])) .times:has(> .time-row) {
+        .waiting {
+          margin: var(--wt-space-4) 0;
+        }
+        .times:has(> .time-row) {
           ${cardFrameStyles}
           padding: 0;
           border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
           overflow: clip;
         }
-        :host(:not([dashboard])) .time-row:first-child {
+        .times:first-child:has(> .time-row) {
+          margin-block-start: calc(2 * var(--wt-space-3));
+        }
+        .time-row:first-child {
           border-block-start: 0;
         }
-        :host(:not([dashboard])) .time-row:last-child {
+        .time-row:last-child {
           border-block-end: 0;
         }
+      }
+      :host([dashboard]) .time-row {
+        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
+        padding: var(--wt-space-3) var(--wt-space-4);
+        line-height: inherit;
+      }
+      :host([dashboard]) .time-row:last-child {
+        border-block-end: 0;
+      }
+      :host([dashboard]) dt {
+        color: inherit;
+      }
+      :host([dashboard]) .time-row time {
+        font-size: inherit;
+      }
+      :host([dashboard]) .time-row small {
+        margin-block-start: 0;
+      }
+      :host([dashboard]) .waiting {
+        margin: var(--wt-space-3) var(--wt-space-4);
       }
       dt,
       wt-amount-block time {
