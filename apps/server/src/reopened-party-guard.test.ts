@@ -1,0 +1,346 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { billDiscounts, parties, workingOrders } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillEditState } from "./bill-editing.js";
+import type { CancelItemAsk } from "./line-cancel.js";
+import { placeGrouped } from "./testing/adjustment-venue.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  seatedWith,
+  send,
+  statusOf,
+  type Answer,
+} from "./testing/bill-venue.js";
+import {
+  CANCEL_REASON,
+  COMP_BILL_REASON,
+  cancelItemHttp,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
+import { createTable } from "./testing/live-table.js";
+import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import {
+  billRevisionOf,
+  closeReopening,
+  dishesOf,
+  finishTable,
+  payInCash,
+  reopenInPlace,
+  revisionOf,
+  serve,
+} from "./testing/split-after-print-fixture.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import "./errors.js";
+
+let venue: OrderVenue;
+/** A table Finish table closed: `reopened` is its bill open again (Tarta, Croquettes), `other` the
+ * one left closed (Octopus). `reopened` was paid 38.00 and then corrected by 3.00: an edit of a
+ * reopened bill paid exactly what its receipt says is still refused `sale.already_settled`, as
+ * `issueIfFullyPaid` takes it for a bill to settle. */
+let party: { partyId: string; reopened: string; other: string };
+let filed: ReturnType<typeof filedNow>;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionOrderVenue(db);
+    await inTx(venue, (tx) => offerProducts(tx, { zone: "tables" }));
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+    // A receipt is emailed only with an address for the guest to answer.
+    db.run(sql`update departments set receipt_text = json_object('email', 'sala@example.test')`);
+  },
+});
+
+function filedNow() {
+  const [row] = venue.db.all<{ sales: number }>(sql`select count(*) as sales from sales`);
+  return { sales: row!.sales, records: fiscalRecordCount(venue) };
+}
+
+async function dish(billId: string, name: string) {
+  return (await dishesOf(venue, billId)).find((line) => line.name === name)!;
+}
+
+async function dishNames(billId: string): Promise<string[]> {
+  return (await dishesOf(venue, billId)).map((line) => line.name);
+}
+
+/** The party's revision and the named bills' edit state, as a till that just read them sends. */
+async function asRead(partyId: string, ...billIds: string[]) {
+  return {
+    partyId,
+    expectedPartyRevision: revisionOf(venue, partyId),
+    expectedEdits: await inTx(venue, async (tx) => {
+      const edits = [];
+      for (const id of [...billIds].sort()) edits.push(await readBillEditState(tx, id));
+      return edits;
+    }),
+  };
+}
+
+const act = (method: string, path: string, body?: unknown, app = venue.app) =>
+  send(app, venue.supervisorTill, method, path, body);
+
+async function moveDish(
+  partyId: string,
+  fromBillId: string,
+  name: string,
+  to: { toBillId: string | null } | { toTableId: string },
+): Promise<Answer> {
+  const path = `/api/bills/${fromBillId}/move-dishes`;
+  return act("POST", path, {
+    ...((await observedBillActionBody(venue.db, path, { toBillId: null, ...to })) as object),
+    toBillId: "toBillId" in to ? to.toBillId : undefined,
+    partyId,
+    expectedPartyRevision: revisionOf(venue, partyId),
+    lineIds: [(await dish(fromBillId, name)).id],
+  });
+}
+
+/** Cancels one portion of the served dish, taking its charge off. */
+async function cancelOne(
+  billId: string,
+  name: string,
+  overrides: Partial<CancelItemAsk> = {},
+): Promise<Answer> {
+  return cancelItemHttp(
+    venue.db,
+    venue.app,
+    venue.supervisorTill,
+    billId,
+    (await dish(billId, name)).lineNo,
+    "1",
+    { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)), ...overrides },
+  );
+}
+
+async function discountBill(billId: string): Promise<Answer> {
+  const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+  return act("POST", `/api/working-orders/${billId}/adjustments`, {
+    submissionId: randomUUID(),
+    expectedRevision: await billRevisionOf(venue, billId),
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    lineId: null,
+    reasonId,
+    action: "discount_percent",
+    percentBp: 1000,
+    note: null,
+  });
+}
+
+function heldDiscounts(billId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({ id: billDiscounts.id })
+      .from(billDiscounts)
+      .where(eq(billDiscounts.workingOrderId, billId)),
+  );
+}
+
+async function partyState(partyId: string) {
+  const [row] = await inTx(venue, (tx) =>
+    tx.select({ state: parties.state }).from(parties).where(eq(parties.id, partyId)),
+  );
+  return row!.state;
+}
+
+const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
+const notOpen = (partyId: string) => ({
+  status: 409,
+  code: "party.not_open",
+  params: { partyId },
+});
+
+beforeEach(async () => {
+  const { partyId, tabId } = await seatedWith(venue, "Tarta", "Octopus");
+  // Two portions on one line, which the order route does not make: cancelling one keeps the line,
+  // where cancelling all of a line the receipt filed meets `sale_line_dishes`' foreign key.
+  await inTx(venue, (tx) =>
+    placeGrouped(
+      tx,
+      venue.cfg,
+      { partyId, tabId },
+      [{ menuItemId: venue.offerFor("Croquettes"), quantity: "2" }],
+      "fire",
+      venue.operatorId,
+    ),
+  );
+  ok(await serve(venue, { partyId }, tabId));
+  const moved = await moveDish(partyId, tabId, "Octopus", { toBillId: null });
+  ok(moved);
+  party = { partyId, reopened: tabId, other: moved.json.billId as string };
+  await payInCash(venue, party.reopened, "38.00");
+  await payInCash(venue, party.other, "20.00");
+  await credit(venue, party.reopened, "2.73", "-3.00");
+  await finishTable(venue, party);
+  ok(await reopenInPlace(venue, party.reopened));
+  expect(await partyState(partyId)).toBe("closed");
+  filed = filedNow();
+});
+
+describe("a bill reopened in a party Finish table closed", () => {
+  it("cancels one of two served dishes", async () => {
+    const before = revisionOf(venue, party.partyId);
+    const answer = await cancelOne(party.reopened, "Croquettes");
+    ok(answer);
+    expect((await dish(party.reopened, "Croquettes")).quantity).toBe(1000);
+    expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
+    expect(await partyState(party.partyId)).toBe("closed");
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("takes a discount", async () => {
+    ok(await discountBill(party.reopened));
+    expect(await heldDiscounts(party.reopened)).toHaveLength(1);
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("splits a dish off to a new bill, which lands in the same closed party", async () => {
+    const before = revisionOf(venue, party.partyId);
+    const moved = await moveDish(party.partyId, party.reopened, "Tarta", { toBillId: null });
+    ok(moved);
+    const newBill = moved.json.billId as string;
+    const [bill] = await inTx(venue, (tx) =>
+      tx
+        .select({ partyId: workingOrders.partyId, status: workingOrders.status })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, newBill)),
+    );
+    expect(bill).toEqual({ partyId: party.partyId, status: "open" });
+    expect(await dishNames(newBill)).toEqual(["Tarta"]);
+    expect(await dishNames(party.reopened)).toEqual(["Croquettes"]);
+    expect(revisionOf(venue, party.partyId)).toBe(before + 1);
+    expect(await partyState(party.partyId)).toBe("closed");
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("moves a dish to that party's other bill once it is reopened too", async () => {
+    ok(await reopenInPlace(venue, party.other));
+    const moved = await moveDish(party.partyId, party.reopened, "Croquettes", {
+      toBillId: party.other,
+    });
+    ok(moved);
+    expect(await dishNames(party.other)).toEqual(["Octopus", "Croquettes"]);
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("prints its receipt again and emails it", async () => {
+    ok(await act("POST", `/api/sales/${party.reopened}/reprint`, {}));
+    const emailing = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    ok(
+      await act(
+        "POST",
+        `/api/sales/${party.reopened}/deliveries`,
+        { medium: "email", requestKey: randomUUID(), recipient: "guest@example.test" },
+        emailing,
+      ),
+    );
+    expect(await statusOf(venue, party.reopened)).toBe("open");
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("refuses an edit made from a stale read of the party, moving nothing", async () => {
+    const stale = revisionOf(venue, party.partyId) - 1;
+    const path = `/api/bills/${party.reopened}/move-dishes`;
+    const answer = await act("POST", path, {
+      ...((await observedBillActionBody(venue.db, path, { toBillId: null })) as object),
+      partyId: party.partyId,
+      expectedPartyRevision: stale,
+      lineIds: [(await dish(party.reopened, "Croquettes")).id],
+    });
+    expect(refusal(answer)).toEqual({
+      status: 409,
+      code: "party.out_of_date",
+      params: { partyId: party.partyId, revision: stale + 1 },
+    });
+    expect(revisionOf(venue, party.partyId)).toBe(stale + 1);
+  });
+
+  it("is still refused a move to a table, a merge, a whole move and Pay for items", async () => {
+    ok(await reopenInPlace(venue, party.other));
+    const { id: tableId } = await inTx(venue, (tx) =>
+      createTable(tx, { label: "Free table", zoneId: venue.zoneId }),
+    );
+    const refused = notOpen(party.partyId);
+    expect(
+      refusal(await moveDish(party.partyId, party.reopened, "Croquettes", { toTableId: tableId })),
+    ).toEqual(refused);
+    expect(
+      refusal(
+        await act("POST", `/api/bills/${party.reopened}/merge`, {
+          ...(await asRead(party.partyId, party.reopened, party.other)),
+          fromBillId: party.other,
+        }),
+      ),
+    ).toEqual(refused);
+    expect(
+      refusal(
+        await act("POST", `/api/bills/${party.reopened}/move`, {
+          ...(await asRead(party.partyId, party.reopened)),
+          to: { tableId },
+        }),
+      ),
+    ).toEqual(refused);
+    expect(
+      refusal(
+        await act("POST", `/api/working-orders/${party.reopened}/item-payments`, {
+          ...(await asRead(party.partyId, party.reopened)),
+          submissionId: randomUUID(),
+          picks: [{ lineId: (await dish(party.reopened, "Croquettes")).id }],
+          tip: "0.00",
+          method: "cash",
+          applied: "10.00",
+          tendered: "10.00",
+        }),
+      ),
+    ).toEqual(refused);
+    expect(await dishNames(party.reopened)).toEqual(["Tarta", "Croquettes"]);
+    expect(filedNow()).toEqual(filed);
+  });
+});
+
+describe("a bill of a closed party that is not reopened", () => {
+  it("is still refused while that party's other bill is reopened", async () => {
+    expect(refusal(await cancelOne(party.other, "Octopus"))).toEqual(notOpen(party.partyId));
+    expect(
+      refusal(await moveDish(party.partyId, party.other, "Octopus", { toBillId: null })),
+    ).toEqual(notOpen(party.partyId));
+    // A discount is judged by the bill's own status, never by its party's.
+    expect(refusal(await discountBill(party.other))).toEqual({
+      status: 409,
+      code: "tab.not_open",
+      params: { tabId: party.other },
+    });
+    expect(await dishNames(party.other)).toEqual(["Octopus"]);
+    expect(filedNow()).toEqual(filed);
+  });
+
+  it("is refused again once its reopening has closed", async () => {
+    closeReopening(venue, party.reopened);
+    expect(refusal(await cancelOne(party.reopened, "Croquettes"))).toEqual(notOpen(party.partyId));
+    expect(
+      refusal(await moveDish(party.partyId, party.reopened, "Croquettes", { toBillId: null })),
+    ).toEqual(notOpen(party.partyId));
+    expect((await discountBill(party.reopened)).json.code).toBe("tab.not_open");
+  });
+
+  it("is refused a cancel naming the reopened bill's edit", async () => {
+    const answer = await cancelOne(party.other, "Octopus", {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.reopened)),
+    });
+    expect(refusal(answer)).toEqual({
+      status: 400,
+      code: "management.request_invalid",
+      params: { field: "expectedEdit.billId" },
+    });
+    expect(await dishNames(party.other)).toEqual(["Octopus"]);
+  });
+});

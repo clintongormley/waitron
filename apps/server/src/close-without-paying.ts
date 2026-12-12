@@ -9,7 +9,6 @@ import { previewCorrectionAmounts, type CorrectionPreview } from "@waitron/core"
 import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
-  authorize,
   holds,
   persons,
   readPersonAuthority,
@@ -31,6 +30,7 @@ import {
 } from "@waitron/shared";
 import { familyAt, listValue, readRows, stageOf } from "./adjustment-rows.js";
 import { reasonNameIn } from "./adjustments-apply.js";
+import { approverOf } from "./approver-pin.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { readHeld, stillOwedOf, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import {
@@ -455,12 +455,9 @@ export async function closeWithoutPaying(
     { billId, ending, shown, operatorId, approverId: override?.personId },
     async () => {
       await requireEconomicWrite(tx, cfg, deps.admission);
-      const approverOf = async (permission: CloseRight) => {
-        const asked = { sessionId, permission, override };
-        const { viaOverride, authorizedBy } = await authorize(tx, asked, attempts);
-        return viaOverride ? authorizedBy : null;
-      };
-      let approvedBy = await approverOf("sale.void");
+      const approved = (permission: CloseRight) =>
+        approverOf(tx, { sessionId, permission, override }, attempts);
+      let approvedBy = await approved("sale.void");
       const { view, partyId, bill, bills, saleId, reading, coming, corrective } =
         await prepareCloseWithoutPaying(
           tx,
@@ -475,7 +472,7 @@ export async function closeWithoutPaying(
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
       await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
       if (corrective !== null) {
-        approvedBy = (await approverOf("sale.rectify")) ?? approvedBy;
+        approvedBy = (await approved("sale.rectify")) ?? approvedBy;
         const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
         await fileDishesOff(tx, at, cfg, saleId, corrective, { sessionId, override }, operatorId);
       }

@@ -66,7 +66,7 @@ import { createStepWatch, reportStallAfter } from "./step-watch.mjs";
  * another body passes. A change-feed trigger counts as lost only when today's change-feed source
  * names a column the step drops, since the feed then leaves it out. The tables {@link ONE_ROW}
  * names, and a singleton (`CHECK (id = 1)`), hold one row. The tables {@link SEEDED} names get
- * hand-built rows, and the sales they need, rather than the generic fill. Steps a walk's resets list names cannot
+ * hand-built rows, and the sales and bills they need, rather than the generic fill. Steps a walk's resets list names cannot
  * carry the rows, and the walk restarts from an empty database at each. Between steps rows are
  * counted, not compared, so a migration that rewrites a value passes; only the epoch's repeat
  * compares values. After the final step it also pins the nine product triggers and the append-only
@@ -1476,30 +1476,8 @@ const SEEDED: Record<
     reason:
       "a trigger wants a receipt, a credit of it and a full invoice, three sales the fill never shapes",
     seed: (connection, n) => {
-      const [template] = readRows(connection, "select * from sales limit 1");
-      const sale = (role: string, changes: Row): string => {
-        const id = `reissue-${n}-${role}`;
-        const next = readRows(connection, "select max(invoice_number) + 1 as n from sales")[0].n;
-        const row: Row = {
-          ...template,
-          id,
-          invoice_number: next,
-          working_order_id: null,
-          corrects_sale_id: null,
-          replaces_original: 0n,
-          credits_sale_id: null,
-          counterparty_tax_id: null,
-          ...changes,
-        };
-        const columns = Object.keys(row);
-        connection
-          .prepare(
-            `insert into sales (${columns.map(ident).join(", ")}) ` +
-              `values (${columns.map(() => "?").join(", ")})`,
-          )
-          .run(...columns.map((column) => row[column]));
-        return id;
-      };
+      const sale = (role: string, changes: Row) =>
+        seedSale(connection, `reissue-${n}-${role}`, changes);
       const receipt = sale("receipt", {});
       const credit = sale("credit", { credits_sale_id: receipt, total: -1n });
       const invoice = sale("invoice", { counterparty_tax_id: "B99999999" });
@@ -1511,7 +1489,63 @@ const SEEDED: Record<
         .run(`reissue-${n}`, receipt, credit, invoice, "2026-01-01T00:00:00.000Z");
     },
   },
+  bill_reopenings: {
+    reason:
+      "a trigger wants a closed bill in the status the row records, and the invoice that stands for it",
+    seed: (connection, n) => {
+      const id = `reopening-${n}`;
+      const [template] = readRows(connection, "select * from working_orders limit 1");
+      const [{ n: orderNumber }] = readRows(
+        connection,
+        "select max(order_number) + 1 as n from working_orders",
+      );
+      insertRow(connection, "working_orders", {
+        ...template,
+        id,
+        order_number: orderNumber,
+        bill_number: null,
+        status: "placed",
+        settled_at: null,
+      });
+      insertRow(connection, "bill_reopenings", {
+        id,
+        working_order_id: id,
+        reopened_at: "2026-01-01T00:00:00.000Z",
+        reopened_by: readRows(connection, "select id from persons limit 1")[0].id,
+        status_before: "placed",
+        reopened_version_id: seedSale(connection, id, { working_order_id: id }),
+      });
+    },
+  },
 };
+
+function insertRow(connection: DatabaseSync, table: string, row: Row): void {
+  const columns = Object.keys(row);
+  connection
+    .prepare(
+      `insert into ${ident(table)} (${columns.map(ident).join(", ")}) ` +
+        `values (${columns.map(() => "?").join(", ")})`,
+    )
+    .run(...columns.map((column) => row[column]));
+}
+
+/** Writes the sale `id` as the first sale with `changes`: an ordinary receipt of no bill unless they say otherwise. */
+function seedSale(connection: DatabaseSync, id: string, changes: Row): string {
+  const [template] = readRows(connection, "select * from sales limit 1");
+  const next = readRows(connection, "select max(invoice_number) + 1 as n from sales")[0].n;
+  insertRow(connection, "sales", {
+    ...template,
+    id,
+    invoice_number: next,
+    working_order_id: null,
+    corrects_sale_id: null,
+    replaces_original: 0n,
+    credits_sale_id: null,
+    counterparty_tax_id: null,
+    ...changes,
+  });
+  return id;
+}
 
 /**
  * The entries of {@link CANDIDATES}, {@link ONE_ROW} and {@link SEEDED} the walk reached; one it

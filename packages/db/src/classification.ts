@@ -84,6 +84,11 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "which advance invoice was issued against which bill; never corrected",
   ),
   classify(
+    "bill_reopenings",
+    "ledger",
+    "each reopening of a closed bill; only its close is set, once, under a trigger, and it is never deleted",
+  ),
+  classify(
     "refunds",
     "ledger",
     "money returned before or after the invoice; request identity and terminal outcomes held by its transition trigger",

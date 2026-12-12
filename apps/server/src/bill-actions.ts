@@ -27,6 +27,7 @@ import {
 import { moveDraftsToBill } from "./order-drafts.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { guardParty, refuseMovedParty, requireBillOfParty } from "./parties.js";
+import { guardReopenedBillParty } from "./reopened-party-guard.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -65,6 +66,11 @@ interface PathBill {
   status: BillStatus;
 }
 
+interface PartyGuardOptions {
+  bump?: boolean;
+  guard?: typeof guardParty;
+}
+
 /** The bill's own state, without its payments. */
 export function refuseClosedBill(billId: string, status: BillStatus): void {
   if (status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
@@ -77,13 +83,14 @@ export function refuseClosedBill(billId: string, status: BillStatus): void {
  * A command naming a party the bill is not in is `party.out_of_date` whatever revision it sends,
  * or `party.not_open` when no party has that id; one that read the bill with no party
  * (`partyId: null`) once it has one is `party.out_of_date`, naming that party. A bill of no party
- * has no revision. `bump: false` checks without moving the revision on.
+ * has no revision. `bump: false` checks without moving the revision on, and `guard` is the check
+ * made of the party in place of {@link guardParty}.
  */
 export async function guardPathParty(
   tx: Transaction,
   billId: string,
   command: Omit<BillCommand, "partyId"> & { partyId?: string | null },
-  options: { bump?: boolean } = {},
+  options: PartyGuardOptions = {},
 ): Promise<PathBill> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId, status: workingOrders.status })
@@ -99,12 +106,12 @@ export async function guardBillParty(
   tx: Transaction,
   bill: { partyId: string | null },
   command: Omit<BillCommand, "partyId"> & { partyId?: string | null },
-  options: { bump?: boolean } = {},
+  { guard = guardParty, ...options }: PartyGuardOptions = {},
 ): Promise<void> {
   if (command.partyId !== undefined && command.partyId !== bill.partyId) {
     await refuseMovedParty(tx, command.partyId ?? bill.partyId!);
   }
-  if (bill.partyId !== null) await guardParty(tx, bill.partyId, command, options);
+  if (bill.partyId !== null) await guard(tx, bill.partyId, command, options);
 }
 
 /**
@@ -352,7 +359,10 @@ export async function moveDishes(
   await requireEconomicWrite(tx, cfg, command.admission);
   if (lineIds.length === 0) throw new AppError("sale.empty_basket", {});
   if (toBillId === fromBillId) throw new AppError("tab.transfer_self", { tabId: fromBillId });
-  const path = await guardPathParty(tx, fromBillId, command);
+  const path = await guardPathParty(tx, fromBillId, command, {
+    guard: (inner, partyId, read, options) =>
+      guardReopenedBillParty(inner, partyId, read, { billId: fromBillId, ...options }),
+  });
   refuseClosedBill(fromBillId, path.status);
   if (toBillId !== null) {
     if (path.partyId === null) {

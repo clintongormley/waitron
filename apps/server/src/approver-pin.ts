@@ -1,5 +1,11 @@
-import { type Database, withTransaction } from "@waitron/db";
-import { authorizeByPin, type Permission, type PinThrottle } from "@waitron/identity";
+import { type Database, type Transaction, withTransaction } from "@waitron/db";
+import {
+  authorize,
+  authorizeByPin,
+  type Permission,
+  type PinAttempts,
+  type PinThrottle,
+} from "@waitron/identity";
 import { AppError, isAppError } from "@waitron/shared";
 import { withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { overridePinAttempts } from "./till-request-fields.js";
@@ -42,6 +48,16 @@ export function checkApproverPin(
       return approved.authorizedBy;
     }),
   );
+}
+
+/** The approver whose PIN allowed `asked`, or null when the operator holds the permission themselves. */
+export async function approverOf(
+  tx: Transaction,
+  asked: Parameters<typeof authorize>[1],
+  attempts: PinAttempts | undefined,
+): Promise<string | null> {
+  const { viaOverride, authorizedBy } = await authorize(tx, asked, attempts);
+  return viaOverride ? authorizedBy : null;
 }
 
 /** Counts a wrong approver's PIN towards the limit, as a late dish's is, checking nothing else. */

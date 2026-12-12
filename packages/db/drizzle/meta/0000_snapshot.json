@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9bfb64f7-8c5b-49b0-9168-167a015ff500",
+  "id": "b492e9d5-9cac-497b-8025-3f5a49736ca4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9599,6 +9599,219 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "bill_reopenings": {
+      "name": "bill_reopenings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "working_order_id": {
+          "name": "working_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reopened_at": {
+          "name": "reopened_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reopened_by": {
+          "name": "reopened_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "authorized_by": {
+          "name": "authorized_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status_before": {
+          "name": "status_before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "settled_at_before": {
+          "name": "settled_at_before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reopened_version_id": {
+          "name": "reopened_version_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "closed_how": {
+          "name": "closed_how",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "corrective_sale_id": {
+          "name": "corrective_sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "bill_reopenings_working_order_idx": {
+          "name": "bill_reopenings_working_order_idx",
+          "columns": [
+            "working_order_id"
+          ],
+          "isUnique": false
+        },
+        "bill_reopenings_open_bill_key": {
+          "name": "bill_reopenings_open_bill_key",
+          "columns": [
+            "working_order_id"
+          ],
+          "isUnique": true,
+          "where": "\"bill_reopenings\".\"closed_at\" is null"
+        },
+        "bill_reopenings_corrective_sale_key": {
+          "name": "bill_reopenings_corrective_sale_key",
+          "columns": [
+            "corrective_sale_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "bill_reopenings_working_order_fk": {
+          "name": "bill_reopenings_working_order_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "working_order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_reopenings_reopened_by_fk": {
+          "name": "bill_reopenings_reopened_by_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "reopened_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_reopenings_authorized_by_fk": {
+          "name": "bill_reopenings_authorized_by_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "authorized_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_reopenings_closed_by_fk": {
+          "name": "bill_reopenings_closed_by_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "closed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_reopenings_reopened_version_fk": {
+          "name": "bill_reopenings_reopened_version_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "reopened_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_reopenings_corrective_sale_fk": {
+          "name": "bill_reopenings_corrective_sale_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "corrective_sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bill_reopenings_status_before_ck": {
+          "name": "bill_reopenings_status_before_ck",
+          "value": "\"bill_reopenings\".\"status_before\" in ('placed', 'settled')"
+        },
+        "bill_reopenings_closed_how_ck": {
+          "name": "bill_reopenings_closed_how_ck",
+          "value": "\"bill_reopenings\".\"closed_how\" in ('unchanged', 'printed', 'emailed', 'day_close', 'split')"
+        },
+        "bill_reopenings_closed_ck": {
+          "name": "bill_reopenings_closed_ck",
+          "value": "(\"bill_reopenings\".\"closed_at\" is null and \"bill_reopenings\".\"closed_by\" is null and \"bill_reopenings\".\"closed_how\" is null\n          and \"bill_reopenings\".\"corrective_sale_id\" is null)\n        or (\"bill_reopenings\".\"closed_at\" is not null and \"bill_reopenings\".\"closed_how\" is not null)"
+        },
+        "bill_reopenings_unchanged_ck": {
+          "name": "bill_reopenings_unchanged_ck",
+          "value": "\"bill_reopenings\".\"closed_how\" <> 'unchanged' or \"bill_reopenings\".\"corrective_sale_id\" is null"
+        }
+      }
     },
     "copied_bill_answers": {
       "name": "copied_bill_answers",

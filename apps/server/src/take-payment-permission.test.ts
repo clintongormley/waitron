@@ -10,6 +10,7 @@ import { payments } from "@waitron/payments";
 import { AppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { parkOrder } from "./working-order-open.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import {
   inTx,
@@ -27,6 +28,7 @@ import {
 import {
   expectRefused as expectSplitRefused,
   printed,
+  reopenInPlace,
   split,
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -524,6 +526,37 @@ describe("POST /api/working-orders/:id/split-after-print needs payment.take", ()
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expectAsked();
     expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+  });
+});
+
+describe("POST /api/working-orders/:id/reopen needs payment.take", () => {
+  async function closedBill() {
+    const id = await presentedCake();
+    const admission = testTradingAdmission();
+    const deps = { db: venue.db, backend: venue.backend, clock: venue.clock, admission };
+    await issueOrderInvoice(deps, venue.cfg, id, venue.operatorId);
+    return id;
+  }
+
+  it("refuses to reopen a closed bill, leaving it closed", async () => {
+    const id = await closedBill();
+    gate.deny = true;
+
+    const refused = await reopenInPlace(venue, id);
+
+    expectRefused(refused);
+    expectAsked();
+    expect(await statusOf(venue, id)).toBe("placed");
+  });
+
+  it("reopens it when the permission is held", async () => {
+    const id = await closedBill();
+
+    const answer = await reopenInPlace(venue, id);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expectAsked();
+    expect(await statusOf(venue, id)).toBe("open");
   });
 });
 

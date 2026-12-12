@@ -945,6 +945,18 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte s’ha registrat com a impagat perquè els clients han marxat.",
     "ca-ES-valencia": "El compte s’ha registrat com a impagat perquè els clients se n’han anat.",
   },
+  "bill.not_closed": {
+    en: "This bill is not closed",
+    es: "Esta cuenta no está cerrada",
+  },
+  "bill.reopened": {
+    en: "This bill has been reopened",
+    es: "Esta cuenta se ha reabierto",
+  },
+  "bill.closed_at_zero": {
+    en: "This bill was corrected to zero",
+    es: "Esta cuenta se corrigió a cero",
+  },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",
     es: "En esta zona, este pedido no se puede enviar antes del cobro.",

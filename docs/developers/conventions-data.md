@@ -1124,7 +1124,7 @@ calendar.
 
 ## A write of a table `scripts/write-path-tables.json` lists lives only in the files it names
 
-`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `booking_advances`, `sale_reissues`, `copied_bill_answers` and `returned_sale_bills`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
+`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `booking_advances`, `sale_reissues`, `copied_bill_answers`, `bill_reopenings` and `returned_sale_bills`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
 `node_handover_events` and `node_handover_restriction`. NOTHING BUT
 `scripts/write-path-tables.test.ts` REFUSES THEM.
 SQLite has no roles and no grants, and every path, request and provisioning alike, shares the one
@@ -1152,6 +1152,7 @@ deletes an abandoned bill's rows, and its foreign keys delete a deleted line's r
 `packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, Change customer's reissue of a full invoice)
 and `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
 returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
+`bill_reopenings` is written only in `apps/server/src/bill-reopen.ts`.
 `returned_sale_bills` is written only in `packages/fiscal-verifactu/src/handover-return.ts`
 (`receiveReturnedOriginals`).
 
@@ -7582,6 +7583,18 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 
 ## Only one file sets a placed order back to open
 
+2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
+receipt goes back to `open` through `reopenBill` (`apps/server/src/bill-reopen.ts`), which first
+writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
+open. `bill_reopenings_check_insert` refuses a row whose status or settled time is not the bill's, or
+whose sale is not the document that stands for the bill: `latestVersionOf` of `correctionTargetFor`
+of its own sale; it also refuses a row written already closed. `bill_reopenings_guard_update` lets a
+close name no sale but a correction of the reopened version's invoice, by differences or restating
+that version; it does not see whether that correction was filed before the reopening.
+`working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it
+is closed lets the bill go only to the status and settled time the latest row recorded; until the
+bill is back, its invoice type, customer, party and bill number cannot change.
+
 Pay > Items on a Counter order already sent to the kitchen moves the chosen dishes inside the
 payment's transaction. `withSentOrderOpen` (`apps/server/src/sent-order-open.ts`) switches the
 order to `open` for the move and back to `placed` after it. The database allows that switch only as
@@ -7603,8 +7616,8 @@ an open order. `withPlacedOrderOpenForDiscounts` switches such an order to `open
 and back to `placed` after them; crystallising calls it after its question to staff is answered, so
 a refusal comes before the order opens, and every invoice path (a payment, unpaid departure, the
 close of day, the deferred close, Print the bill, and the source bill's invoice after Pay for items)
-reaches it through that one call. The trigger's second placed-to-open
-branch allows it as a status-only update, with the same columns held as the first branch, of an
+reaches it through that one call. The second case of the trigger's to-open
+branch allows it as a status-only update, with the same columns held as the first case, of an
 order no `sales` row names that has a `bill_discounts` row on the order or on one of its lines,
 whatever its party and mode. The owner's words (2026-11-27): "changing a discount changes what is
 payed, which means we need to open/correct the original and issue a new one. so yes, we should be
@@ -7617,14 +7630,15 @@ menu, so taking that discount off can put it back, which writes lines. Remove ca
 discount it removes is still held, so the database's check still finds a row.
 
 What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
-order holding a held discount would pass the second branch, so Pay for items and a new round each
-check for a sent Counter order with no sale before using the first branch. The caller guard checks
-where the wrapper is used. The second branch accepts any placed order with no sale that something
+order holding a held discount would pass the second case, so Pay for items and a new round each
+check for a sent Counter order with no sale before using the first case. The caller guard checks
+where the wrapper is used. The second case accepts any placed order with no sale that something
 has first written a held discount row on, so it rests on the write-path guard
 (`scripts/write-path-tables.test.ts`, which reads text only) keeping those writes to
 `packages/adjustments/src/pending-discounts.ts`.
 
-`scripts/sent-order-open.test.ts` reads literals. It finds a `status` property set to the literal
+`scripts/sent-order-open.test.ts` reads literals, and allows the write in `sent-order-open.ts` and in
+`reopenBill` alone. It finds a `status` property set to the literal
 `"open"` inside a `.set(…)` call or a `set: {…}` object, and `status = 'open'` in one string or
 template naming `update working_orders … set`. It does not see a status held in a variable, built
 by a call, spread from another object, or interpolated into `sql`. It also checks that the open

@@ -18,7 +18,7 @@ import { parseBillEditExpecteds } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { requestBill } from "./bill-request.js";
-import { withUnsentAmounts } from "./bill-unsent-amounts.js";
+import { readTillPartyBills } from "./till-party-bills.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
 import { parseFinishCancellations } from "./finish-party-input.js";
 import { finishPartyService } from "./finish-party-service.js";
@@ -52,7 +52,6 @@ import {
   setPartyGuestCount,
   memberTables,
   createPartyBill,
-  readPartyBills,
 } from "./parties.js";
 import { markTableCleared } from "./party-close.js";
 import {
@@ -88,7 +87,6 @@ import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
-import { bookingPaymentWaitsAtParty } from "./booking-advance-waiting.js";
 import "./errors.js";
 
 /** The other tables a seat names, absent for none; none may be the path table. */
@@ -678,20 +676,7 @@ export function mountTillTableRoutes(
       const bills = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         await checkZones(tx, session, [{ partyId }]);
-        const read = await readPartyBills(tx, partyId, log);
-        const offered = (bill: { status: string }) =>
-          bill.status === "open" || bill.status === "placed";
-        const waits =
-          read.some(offered) &&
-          (await bookingPaymentWaitsAtParty(
-            tx,
-            deps.bookingPayments ?? [],
-            partyId,
-            deps.clock.now().instant,
-          ));
-        return (await withUnsentAmounts(tx, cfg, log, partyId, read)).map((bill) =>
-          waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill,
-        );
+        return readTillPartyBills(tx, deps, cfg, log, partyId);
       });
       return c.json(bills);
     }),

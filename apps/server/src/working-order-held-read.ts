@@ -7,6 +7,7 @@ import {
   billSetMenuCopies,
   sales,
   products,
+  type Transaction,
 } from "@waitron/db";
 import {
   productDeclarationValues,
@@ -285,296 +286,294 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
 /** Read an open parked order anywhere in the venue, with the snapshots the till rebuilds its basket
  * from even when an offer has since been deactivated. */
 export function getHeldOrder(deps: WorkingOrderDeps, id: string): Promise<HeldOrder> {
-  return readBasketOrder(deps, id, eq(workingOrders.status, "open"));
+  return deps.db.withWriteLock(() => readHeldOrder(deps.db, id));
+}
+/** {@link getHeldOrder} inside the caller's transaction. */
+export function readHeldOrder(tx: Transaction, id: string): Promise<HeldOrder> {
+  return readBasketOrder(tx, id, eq(workingOrders.status, "open"));
 }
 /** A counter order sent without payment, read as {@link getHeldOrder} reads an open one, so the till
  * can take its payment. */
 export function getPlacedCounterOrder(deps: WorkingOrderDeps, id: string): Promise<HeldOrder> {
-  return readBasketOrder(
-    deps,
-    id,
-    and(eq(workingOrders.status, "placed"), isNull(workingOrders.partyId))!,
-  );
+  const which = and(eq(workingOrders.status, "placed"), isNull(workingOrders.partyId))!;
+  return deps.db.withWriteLock(() => readBasketOrder(deps.db, id, which));
 }
 
-async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): Promise<HeldOrder> {
-  return deps.db.withWriteLock(async () => {
-    const tx = deps.db;
-    const [order] = await tx
-      .select({
-        id: workingOrders.id,
-        status: workingOrders.status,
-        serviceMode: workingOrders.serviceMode,
-        orderNumber: workingOrders.orderNumber,
-        label: workingOrders.label,
-        billName: workingOrders.billName,
-        revision: workingOrders.revision,
-        receiptLocale: workingOrders.receiptLocale,
-        invoiceType: workingOrders.invoiceType,
-        invoiceDelivery: workingOrders.invoiceDelivery,
-        taxId: workingOrders.recipientTaxId,
-        identifierType: workingOrders.recipientIdentifierType,
-        identifierCountryCode: workingOrders.recipientIdentifierCountryCode,
-        legalName: workingOrders.recipientLegalName,
-        address: workingOrders.recipientAddress,
-        countryCode: workingOrders.recipientCountryCode,
-        partyId: workingOrders.partyId,
-        beforeRestore: workingOrders.beforeRestore,
-        collectedAt: workingOrders.collectedAt,
-        hasSetMenus: exists(
-          tx
-            .select({ id: billSetMenuCopies.workingOrderId })
-            .from(billSetMenuCopies)
-            .where(eq(billSetMenuCopies.workingOrderId, id)),
-        ).mapWith(Boolean),
-        invoiced: exists(
-          tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, id)),
-        ).mapWith(Boolean),
-      })
-      .from(workingOrders)
-      .where(and(eq(workingOrders.id, id), which));
+async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise<HeldOrder> {
+  const [order] = await tx
+    .select({
+      id: workingOrders.id,
+      status: workingOrders.status,
+      serviceMode: workingOrders.serviceMode,
+      orderNumber: workingOrders.orderNumber,
+      label: workingOrders.label,
+      billName: workingOrders.billName,
+      revision: workingOrders.revision,
+      receiptLocale: workingOrders.receiptLocale,
+      invoiceType: workingOrders.invoiceType,
+      invoiceDelivery: workingOrders.invoiceDelivery,
+      taxId: workingOrders.recipientTaxId,
+      identifierType: workingOrders.recipientIdentifierType,
+      identifierCountryCode: workingOrders.recipientIdentifierCountryCode,
+      legalName: workingOrders.recipientLegalName,
+      address: workingOrders.recipientAddress,
+      countryCode: workingOrders.recipientCountryCode,
+      partyId: workingOrders.partyId,
+      beforeRestore: workingOrders.beforeRestore,
+      collectedAt: workingOrders.collectedAt,
+      hasSetMenus: exists(
+        tx
+          .select({ id: billSetMenuCopies.workingOrderId })
+          .from(billSetMenuCopies)
+          .where(eq(billSetMenuCopies.workingOrderId, id)),
+      ).mapWith(Boolean),
+      invoiced: exists(
+        tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, id)),
+      ).mapWith(Boolean),
+    })
+    .from(workingOrders)
+    .where(and(eq(workingOrders.id, id), which));
 
-    if (order === undefined) {
-      throw new AppError("working_order.not_found", { workingOrderId: id });
-    }
+  if (order === undefined) {
+    throw new AppError("working_order.not_found", { workingOrderId: id });
+  }
 
-    const storedLines = await tx
-      .select({
-        id: workingOrderLines.id,
-        sentAt: workingOrderLines.sentAt,
-        productId: workingOrderLines.productId,
-        menuItemId: workingOrderLines.menuItemId,
-        menuVersionId: workingOrderLines.menuVersionId,
-        quantity: workingOrderLines.quantity,
-        priceQuantity: workingOrderLines.priceQuantity,
-        descriptions: workingOrderLines.descriptions,
-        variantDescriptions: workingOrderLines.variantDescriptions,
-        optionSnapshots: workingOrderLines.optionSnapshots,
-        unitPriceGross: workingOrderLines.unitPriceGross,
-        courseId: workingOrderLines.courseId,
-        makeAt: workingOrderLines.makeAtStationId,
-        parentLineId: workingOrderLines.parentLineId,
-        extraListId: workingOrderLines.extraListId,
-        note: workingOrderLines.note,
-        productParentId: products.parentId,
-        customItemKey: products.customItemKey,
-        setMenuId: workingOrderLines.setMenuId,
-        variantName: workingOrderLines.variantName,
-        variantKitchenName: workingOrderLines.variantKitchenName,
-        kitchenName: workingOrderLines.kitchenName,
-        name: workingOrderLines.name,
-        unitName: workingOrderLines.unitName,
-        countAsPortions: workingOrderLines.countAsPortions,
-      })
-      .from(workingOrderLines)
-      .leftJoin(products, eq(products.id, workingOrderLines.productId))
-      .where(
-        and(
-          eq(workingOrderLines.workingOrderId, id),
-          or(isNull(workingOrderLines.setMenuRole), ne(workingOrderLines.setMenuRole, "set_menu")),
-        ),
-      )
-      .orderBy(workingOrderLines.lineNo);
-    const declarations = await readPublishedDeclarations(
-      tx,
-      storedLines.filter((line) => line.sentAt === null && line.customItemKey === null),
-    );
-    const captured = await VENUE_SERVICE.readSentLineNutrition(
-      tx,
-      storedLines.filter((line) => line.sentAt !== null).map((line) => line.id),
-    );
-    const lineRows = storedLines.map(({ productParentId, ...line }) => {
-      const { productId, variantId } = soldProduct({ ...line, productParentId });
-      return {
-        ...line,
-        productId,
-        variantId,
-        quantity: thousandthsToDecimal(line.quantity),
-        priceQuantity: thousandthsToDecimal(line.priceQuantity),
-        unitPriceGross: centsToDecimal(line.unitPriceGross),
-      };
-    });
-
-    const unsentDishes = lineRows.flatMap(
-      ({ productId, parentLineId, setMenuId, sentAt, customItemKey }) =>
-        productId !== null &&
-        parentLineId === null &&
-        setMenuId === null &&
-        sentAt === null &&
-        customItemKey === null
-          ? [{ productId, menuItemId: null }]
-          : [],
-    );
-    const ownModifiers = unsentDishes.length
-      ? await readOfferedModifiers(tx, unsentDishes)
-      : undefined;
-
-    const declarationOf = (line: (typeof lineRows)[number]) => {
-      if (line.sentAt === null) return declarations.get(line.id);
-      const saved = captured.get(line.id);
-      return productDeclarationValues({
-        allergens: saved?.allergens ?? null,
-        dietaryDeclarations: saved?.dietaryDeclarations ?? [],
-        dietOverride: null,
-      });
+  const storedLines = await tx
+    .select({
+      id: workingOrderLines.id,
+      sentAt: workingOrderLines.sentAt,
+      productId: workingOrderLines.productId,
+      menuItemId: workingOrderLines.menuItemId,
+      menuVersionId: workingOrderLines.menuVersionId,
+      quantity: workingOrderLines.quantity,
+      priceQuantity: workingOrderLines.priceQuantity,
+      descriptions: workingOrderLines.descriptions,
+      variantDescriptions: workingOrderLines.variantDescriptions,
+      optionSnapshots: workingOrderLines.optionSnapshots,
+      unitPriceGross: workingOrderLines.unitPriceGross,
+      courseId: workingOrderLines.courseId,
+      makeAt: workingOrderLines.makeAtStationId,
+      parentLineId: workingOrderLines.parentLineId,
+      extraListId: workingOrderLines.extraListId,
+      note: workingOrderLines.note,
+      productParentId: products.parentId,
+      customItemKey: products.customItemKey,
+      setMenuId: workingOrderLines.setMenuId,
+      variantName: workingOrderLines.variantName,
+      variantKitchenName: workingOrderLines.variantKitchenName,
+      kitchenName: workingOrderLines.kitchenName,
+      name: workingOrderLines.name,
+      unitName: workingOrderLines.unitName,
+      countAsPortions: workingOrderLines.countAsPortions,
+    })
+    .from(workingOrderLines)
+    .leftJoin(products, eq(products.id, workingOrderLines.productId))
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, id),
+        or(isNull(workingOrderLines.setMenuRole), ne(workingOrderLines.setMenuRole, "set_menu")),
+      ),
+    )
+    .orderBy(workingOrderLines.lineNo);
+  const declarations = await readPublishedDeclarations(
+    tx,
+    storedLines.filter((line) => line.sentAt === null && line.customItemKey === null),
+  );
+  const captured = await VENUE_SERVICE.readSentLineNutrition(
+    tx,
+    storedLines.filter((line) => line.sentAt !== null).map((line) => line.id),
+  );
+  const lineRows = storedLines.map(({ productParentId, ...line }) => {
+    const { productId, variantId } = soldProduct({ ...line, productParentId });
+    return {
+      ...line,
+      productId,
+      variantId,
+      quantity: thousandthsToDecimal(line.quantity),
+      priceQuantity: thousandthsToDecimal(line.priceQuantity),
+      unitPriceGross: centsToDecimal(line.unitPriceGross),
     };
+  });
 
-    const contextByLine = new Map(
-      (await VENUE_SERVICE.listLineContexts(tx, id)).map((line) => [line.workingOrderLineId, line]),
-    );
-    const childrenByParent = new Map<string, typeof lineRows>();
-    for (const line of lineRows) {
-      if (line.parentLineId === null) continue;
-      const children = childrenByParent.get(line.parentLineId) ?? [];
-      children.push(line);
-      childrenByParent.set(line.parentLineId, children);
-    }
-    const lines = lineRows
-      .filter((line) => line.parentLineId === null)
-      .map((line) => {
-        if (line.customItemKey !== null) {
-          return {
-            workingOrderLineId: line.id,
-            custom: true as const,
-            productId: line.productId!,
-            name: line.name,
-            unitPriceGross: line.unitPriceGross,
-            quantity: line.quantity,
-            makeAt: line.makeAt,
-            ...(line.note === null ? {} : { note: line.note }),
-          };
-        }
-        const context = contextByLine.get(line.id);
-        if (context === undefined) {
-          throw new AppError("order.service_context_missing", { workingOrderId: id });
-        }
-        if (line.productId === null) {
-          return {
-            productId: line.productId,
-            quantity: line.quantity,
-            makeAt: line.makeAt,
-            optionSnapshots: line.optionSnapshots,
-            ...(line.optionSnapshots.length ? { workingOrderLineId: line.id } : {}),
-          };
-        }
-        const options =
-          line.sentAt === null && line.setMenuId === null
-            ? ownModifiers
-                ?.get(line.productId.toLowerCase())
-                ?.filter((list) => list.kind === "options")
-            : undefined;
-        const extras = (childrenByParent.get(line.id) ?? []).map((child) => ({
-          productId: child.productId,
-          name: child.name,
-          descriptions: child.descriptions,
-          kitchenName: child.kitchenName,
-          price: child.unitPriceGross,
-          quantity: perDishExtraPicks(child.quantity, line.quantity, child.priceQuantity),
-          listId: child.extraListId,
-          ...extraDeclarationValues(declarationOf(child)),
-        }));
-        const abbreviation = line.unitName ?? context.unitName;
-        const measured =
-          context.hardwareUnit === null && context.unitPrecision === 0 && !line.countAsPortions;
+  const unsentDishes = lineRows.flatMap(
+    ({ productId, parentLineId, setMenuId, sentAt, customItemKey }) =>
+      productId !== null &&
+      parentLineId === null &&
+      setMenuId === null &&
+      sentAt === null &&
+      customItemKey === null
+        ? [{ productId, menuItemId: null }]
+        : [],
+  );
+  const ownModifiers = unsentDishes.length
+    ? await readOfferedModifiers(tx, unsentDishes)
+    : undefined;
+
+  const declarationOf = (line: (typeof lineRows)[number]) => {
+    if (line.sentAt === null) return declarations.get(line.id);
+    const saved = captured.get(line.id);
+    return productDeclarationValues({
+      allergens: saved?.allergens ?? null,
+      dietaryDeclarations: saved?.dietaryDeclarations ?? [],
+      dietOverride: null,
+    });
+  };
+
+  const contextByLine = new Map(
+    (await VENUE_SERVICE.listLineContexts(tx, id)).map((line) => [line.workingOrderLineId, line]),
+  );
+  const childrenByParent = new Map<string, typeof lineRows>();
+  for (const line of lineRows) {
+    if (line.parentLineId === null) continue;
+    const children = childrenByParent.get(line.parentLineId) ?? [];
+    children.push(line);
+    childrenByParent.set(line.parentLineId, children);
+  }
+  const lines = lineRows
+    .filter((line) => line.parentLineId === null)
+    .map((line) => {
+      if (line.customItemKey !== null) {
         return {
           workingOrderLineId: line.id,
-          optionSnapshots: line.optionSnapshots,
-          menuItemId: context.menuItemId,
-          ...(line.setMenuId === null
-            ? {}
-            : {
-                setMenuId: line.setMenuId,
-                ...(context.menuVersionId === null ? {} : { menuVersionId: context.menuVersionId }),
-              }),
+          custom: true as const,
+          productId: line.productId!,
+          name: line.name,
+          unitPriceGross: line.unitPriceGross,
+          quantity: line.quantity,
+          makeAt: line.makeAt,
+          ...(line.note === null ? {} : { note: line.note }),
+        };
+      }
+      const context = contextByLine.get(line.id);
+      if (context === undefined) {
+        throw new AppError("order.service_context_missing", { workingOrderId: id });
+      }
+      if (line.productId === null) {
+        return {
           productId: line.productId,
           quantity: line.quantity,
           makeAt: line.makeAt,
-          ...(extras.length === 0 ? {} : { extras }),
-          ...(line.note === null ? {} : { note: line.note }),
-          ...(line.variantId === null ? {} : { variantId: line.variantId }),
-          product: {
-            id: line.productId,
-            productId: line.productId,
-            menuItemId: context.menuItemId,
-            name: line.name,
-            customerName: line.descriptions,
-            ...(line.variantId === null ? {} : { variantId: line.variantId }),
-            ...(line.variantName === null ? {} : { variantName: line.variantName }),
-            variantCustomerName: line.variantDescriptions,
-            variantKitchenName: line.variantKitchenName,
-            kitchenName: line.kitchenName,
-            unit: {
-              id: context.unitId,
-              name: context.unitName,
-              staffName: Object.values(context.unitName)[0] ?? "",
-              abbreviation,
-              staffAbbreviation: Object.values(abbreviation)[0] ?? "",
-              precision: context.unitPrecision,
-              hardwareUnit: context.hardwareUnit,
-              ...(measured ? { measure: true as const } : {}),
-            },
-            ...(options?.length ? { offeredModifiers: options } : {}),
-            unitPrice: line.unitPriceGross,
-            category: context.categoryName,
-            ...productDeclarationValues(declarationOf(line)),
-            courseId: line.courseId,
-            menuId: context.menuId,
-            menuName: context.menuName,
-          },
+          optionSnapshots: line.optionSnapshots,
+          ...(line.optionSnapshots.length ? { workingOrderLineId: line.id } : {}),
         };
-      });
-
-    const off = await readPendingOff(tx, { bills: [id] });
-    const [{ total }] = await tx
-      .select({ total: heldTotalCents(off) })
-      .from(workingOrders)
-      .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
-      .where(eq(workingOrders.id, id))
-      .groupBy(workingOrders.id);
-    const kitchenNote = (await readOrderKitchenNotes(tx, [order.id])).get(order.id)!;
-    const edit = order.partyId === null ? null : await readBillEditState(tx, order.id);
-    const zoneId = (await VENUE_SERVICE.findOrderZones(tx, [order.id])).get(order.id) ?? null;
-    const fromCopy = isUnansweredCopy(order);
-    const canAddRound =
-      order.status === "placed" &&
-      order.collectedAt === null &&
-      !order.invoiced &&
-      !fromCopy &&
-      paysAfterSending(order.serviceMode ?? undefined);
-    return {
-      id: order.id,
-      serviceMode: order.serviceMode,
-      zoneId,
-      expectedEdit:
-        edit === null
-          ? null
+      }
+      const options =
+        line.sentAt === null && line.setMenuId === null
+          ? ownModifiers
+              ?.get(line.productId.toLowerCase())
+              ?.filter((list) => list.kind === "options")
+          : undefined;
+      const extras = (childrenByParent.get(line.id) ?? []).map((child) => ({
+        productId: child.productId,
+        name: child.name,
+        descriptions: child.descriptions,
+        kitchenName: child.kitchenName,
+        price: child.unitPriceGross,
+        quantity: perDishExtraPicks(child.quantity, line.quantity, child.priceQuantity),
+        listId: child.extraListId,
+        ...extraDeclarationValues(declarationOf(child)),
+      }));
+      const abbreviation = line.unitName ?? context.unitName;
+      const measured =
+        context.hardwareUnit === null && context.unitPrecision === 0 && !line.countAsPortions;
+      return {
+        workingOrderLineId: line.id,
+        optionSnapshots: line.optionSnapshots,
+        menuItemId: context.menuItemId,
+        ...(line.setMenuId === null
+          ? {}
           : {
-              billId: edit.billId,
-              editorVersion: edit.editorVersion,
-              draftId: edit.draftId,
-              draftRevision: edit.draftRevision,
-            },
-      orderNumber: order.orderNumber,
-      label: order.label,
-      ...optional("billName", order.billName ?? undefined),
-      revision: order.revision,
-      total: rawCentsToDecimal(total!),
-      kitchenNote,
-      ...(order.receiptLocale === null ? {} : { receiptLanguage: order.receiptLocale }),
-      invoiceType: order.invoiceType,
-      ...(order.invoiceType === "F1"
-        ? optional("recipient", storedBillRecipient(order) ?? undefined)
-        : {}),
-      ...(order.invoiceDelivery === null
-        ? {}
-        : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
-      ...(order.invoiced ? { invoiced: true as const } : {}),
-      ...(fromCopy ? { fromCopy: true as const } : {}),
-      ...(canAddRound ? { canAddRound: true as const } : {}),
-      ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
-      ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
-      discounts: off.discountsOf(id),
-      lines,
-    };
-  });
+              setMenuId: line.setMenuId,
+              ...(context.menuVersionId === null ? {} : { menuVersionId: context.menuVersionId }),
+            }),
+        productId: line.productId,
+        quantity: line.quantity,
+        makeAt: line.makeAt,
+        ...(extras.length === 0 ? {} : { extras }),
+        ...(line.note === null ? {} : { note: line.note }),
+        ...(line.variantId === null ? {} : { variantId: line.variantId }),
+        product: {
+          id: line.productId,
+          productId: line.productId,
+          menuItemId: context.menuItemId,
+          name: line.name,
+          customerName: line.descriptions,
+          ...(line.variantId === null ? {} : { variantId: line.variantId }),
+          ...(line.variantName === null ? {} : { variantName: line.variantName }),
+          variantCustomerName: line.variantDescriptions,
+          variantKitchenName: line.variantKitchenName,
+          kitchenName: line.kitchenName,
+          unit: {
+            id: context.unitId,
+            name: context.unitName,
+            staffName: Object.values(context.unitName)[0] ?? "",
+            abbreviation,
+            staffAbbreviation: Object.values(abbreviation)[0] ?? "",
+            precision: context.unitPrecision,
+            hardwareUnit: context.hardwareUnit,
+            ...(measured ? { measure: true as const } : {}),
+          },
+          ...(options?.length ? { offeredModifiers: options } : {}),
+          unitPrice: line.unitPriceGross,
+          category: context.categoryName,
+          ...productDeclarationValues(declarationOf(line)),
+          courseId: line.courseId,
+          menuId: context.menuId,
+          menuName: context.menuName,
+        },
+      };
+    });
+
+  const off = await readPendingOff(tx, { bills: [id] });
+  const [{ total }] = await tx
+    .select({ total: heldTotalCents(off) })
+    .from(workingOrders)
+    .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
+    .where(eq(workingOrders.id, id))
+    .groupBy(workingOrders.id);
+  const kitchenNote = (await readOrderKitchenNotes(tx, [order.id])).get(order.id)!;
+  const edit = order.partyId === null ? null : await readBillEditState(tx, order.id);
+  const zoneId = (await VENUE_SERVICE.findOrderZones(tx, [order.id])).get(order.id) ?? null;
+  const fromCopy = isUnansweredCopy(order);
+  const canAddRound =
+    order.status === "placed" &&
+    order.collectedAt === null &&
+    !order.invoiced &&
+    !fromCopy &&
+    paysAfterSending(order.serviceMode ?? undefined);
+  return {
+    id: order.id,
+    serviceMode: order.serviceMode,
+    zoneId,
+    expectedEdit:
+      edit === null
+        ? null
+        : {
+            billId: edit.billId,
+            editorVersion: edit.editorVersion,
+            draftId: edit.draftId,
+            draftRevision: edit.draftRevision,
+          },
+    orderNumber: order.orderNumber,
+    label: order.label,
+    ...optional("billName", order.billName ?? undefined),
+    revision: order.revision,
+    total: rawCentsToDecimal(total!),
+    kitchenNote,
+    ...(order.receiptLocale === null ? {} : { receiptLanguage: order.receiptLocale }),
+    invoiceType: order.invoiceType,
+    ...(order.invoiceType === "F1"
+      ? optional("recipient", storedBillRecipient(order) ?? undefined)
+      : {}),
+    ...(order.invoiceDelivery === null
+      ? {}
+      : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
+    ...(order.invoiced ? { invoiced: true as const } : {}),
+    ...(fromCopy ? { fromCopy: true as const } : {}),
+    ...(canAddRound ? { canAddRound: true as const } : {}),
+    ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
+    ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
+    discounts: off.discountsOf(id),
+    lines,
+  };
 }

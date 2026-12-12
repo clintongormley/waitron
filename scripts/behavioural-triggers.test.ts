@@ -43,7 +43,14 @@ import {
   PARTY_ALLERGY_GUEST_ANSWER_REFUSAL,
   POST_SETTLEMENT_REFUSAL,
   PRODUCT_ID_FIXED_REFUSAL,
+  REOPENED_BILL_CLOSE_REFUSAL,
+  REOPENED_BILL_DOCUMENT_REFUSAL,
+  REOPENED_BILL_PAYMENT_REFUSAL,
+  REOPENED_BILL_RETURN_REFUSAL,
   REOPENED_FROM_REFUSAL,
+  REOPENING_CHANGE_REFUSAL,
+  REOPENING_DELETE_REFUSAL,
+  REOPENING_INSERT_REFUSAL,
   TRANSITION_REFUSAL,
   VARIANT_LOCALES_REFUSAL,
   VARIANT_ONE_LEVEL_REFUSAL,
@@ -160,6 +167,12 @@ const EXPECTED_TRIGGERS = [
   "working_orders_recipient_identity_update",
   "working_orders_reopened_from_insert",
   "working_orders_reopened_from_update",
+  "working_orders_reopened_bill_held",
+  "tenders_reject_reopened_bill",
+  "sale_settlements_reject_reopened_bill",
+  "bill_reopenings_check_insert",
+  "bill_reopenings_guard_update",
+  "bill_reopenings_no_delete",
   "sales_recipient_identity_insert",
   "sales_restatement_names_latest",
   "sales_corrects_an_invoice",
@@ -1827,6 +1840,431 @@ describe("working_orders_enforce_transition's exception for a placed order with 
         `update working_orders set status = 'open' where id = 'wo-held-elsewhere'`,
       ),
     ).toBe(TRANSITION_REFUSAL);
+  });
+});
+
+/** A `status` bill with a sale of its own, written for one case alone. */
+function soldBill(id, status) {
+  connection.exec(workingOrder(id, status));
+  connection.exec(saleOf(`sale-of-${id}`, id));
+}
+
+/** A reopening of `orderId` from `statusBefore`, still open, naming its receipt. */
+function reopening(id, orderId, statusBefore, other = {}) {
+  const {
+    settledAtBefore = statusBefore === "settled" ? STAMP : null,
+    versionId = `sale-of-${orderId}`,
+    closed = false,
+  } = other;
+  return (
+    `insert into bill_reopenings (id, working_order_id, reopened_at, reopened_by, status_before, ` +
+    ` settled_at_before, reopened_version_id, closed_at, closed_how) ` +
+    `values ('${id}', '${orderId}', '${STAMP}', 'person', '${statusBefore}', ` +
+    ` ${settledAtBefore === null ? "null" : `'${settledAtBefore}'`}, ` +
+    ` '${versionId}', ${closed ? `'${STAMP}', 'unchanged'` : "null, null"})`
+  );
+}
+
+/** A bill with a sale, reopened and back to `open`. */
+function reopenedBill(id) {
+  soldBill(id, "placed");
+  connection.exec(reopening(`reopening-${id}`, id, "placed"));
+  connection.exec(`update working_orders set status = 'open' where id = '${id}'`);
+}
+
+/** Closes the reopening `reopening-${id}`, changing nothing on its bill. */
+function closeReopening(id) {
+  connection.exec(
+    `update bill_reopenings set closed_at = '${STAMP}', closed_how = 'printed' ` +
+      `where id = 'reopening-${id}'`,
+  );
+}
+
+describe("working_orders_enforce_transition's exception for a bill with an open reopening going back to open", () => {
+  it("accepts a placed bill with a sale going back to open while its reopening is open", () => {
+    soldBill("wo-reopening-placed", "placed");
+    connection.exec(reopening("reopening-placed", "wo-reopening-placed", "placed"));
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set status = 'open' where id = 'wo-reopening-placed'`,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("accepts a settled bill with a sale going back to open, clearing its settled time", () => {
+    soldBill("wo-reopening-settled", "settled");
+    connection.exec(reopening("reopening-settled", "wo-reopening-settled", "settled"));
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set status = 'open', settled_at = null ` +
+          `where id = 'wo-reopening-settled'`,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["no reopening", null],
+    ["a closed reopening", true],
+  ])("refuses a placed bill with a sale and %s going back to open", (_name, closed) => {
+    const id = `wo-reopening-none-${closed}`;
+    soldBill(id, "placed");
+    if (closed) {
+      connection.exec(reopening(`reopening-${id}`, id, "placed"));
+      closeReopening(id);
+    }
+    expect(
+      refusalFor(connection, `update working_orders set status = 'open' where id = '${id}'`),
+    ).toBe(TRANSITION_REFUSAL);
+  });
+
+  it("refuses a settled bill going back to open keeping its settled time", () => {
+    soldBill("wo-reopening-kept", "settled");
+    connection.exec(reopening("reopening-kept", "wo-reopening-kept", "settled"));
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set status = 'open' where id = 'wo-reopening-kept'`,
+      ),
+    ).toBe(TRANSITION_REFUSAL);
+  });
+
+  it.each(FROZEN_REOPEN_COLUMNS)(
+    "refuses a reopened placed bill going back to open when %s changes with it",
+    (column) => {
+      const id = `wo-reopening-with-${column}`;
+      soldBill(id, "placed");
+      connection.exec(reopening(`reopening-with-${column}`, id, "placed"));
+      expect(
+        refusalFor(
+          connection,
+          `update working_orders set status = 'open', ${column} = 'changed' where id = '${id}'`,
+        ),
+      ).toBe(TRANSITION_REFUSAL);
+    },
+  );
+});
+
+describe("working_orders_reopened_bill_held", () => {
+  it.each(["placed", "settled", "abandoned"])(
+    "refuses a bill with an open reopening going to %s",
+    (status) => {
+      const id = `wo-held-close-${status}`;
+      reopenedBill(id);
+      const settled = status === "settled" ? `, settled_at = '${STAMP}'` : "";
+      expect(
+        refusalFor(
+          connection,
+          `update working_orders set status = '${status}'${settled} where id = '${id}'`,
+        ),
+      ).toBe(REOPENED_BILL_CLOSE_REFUSAL);
+    },
+  );
+
+  it.each([
+    ["placed", undefined],
+    ["settled", REOPENED_BILL_RETURN_REFUSAL],
+    ["abandoned", REOPENED_BILL_RETURN_REFUSAL],
+  ])(
+    "answers a bill reopened from placed going to %s once its reopening is closed",
+    (status, refusal) => {
+      const id = `wo-held-closed-${status}`;
+      reopenedBill(id);
+      closeReopening(id);
+      const settled = status === "settled" ? `, settled_at = '${STAMP}'` : "";
+      expect(
+        refusalFor(
+          connection,
+          `update working_orders set status = '${status}'${settled} where id = '${id}'`,
+        ),
+      ).toBe(refusal);
+    },
+  );
+
+  it("gives a bill reopened from settled back its settled time, and no other", () => {
+    const id = "wo-held-settled-time";
+    soldBill(id, "settled");
+    connection.exec(reopening(`reopening-${id}`, id, "settled"));
+    connection.exec(
+      `update working_orders set status = 'open', settled_at = null where id = '${id}'`,
+    );
+    closeReopening(id);
+    const settle = (at) =>
+      refusalFor(
+        connection,
+        `update working_orders set status = 'settled', settled_at = '${at}' where id = '${id}'`,
+      );
+    expect(settle("2026-09-22T11:00:00.000Z")).toBe(REOPENED_BILL_RETURN_REFUSAL);
+    expect(settle(STAMP)).toBeUndefined();
+  });
+
+  it.each(
+    [
+      "invoice_type",
+      "recipient_tax_id",
+      "recipient_legal_name",
+      "recipient_address",
+      "recipient_country_code",
+      "recipient_identifier_type",
+      "recipient_identifier_country_code",
+      "party_id",
+      "bill_number",
+    ].flatMap((column) => [
+      [column, "an open", false],
+      [column, "a closed", true],
+    ]),
+  )("refuses changing %s on a bill still open with %s reopening", (column, _name, closed) => {
+    const id = `wo-held-${column}-${closed}`;
+    reopenedBill(id);
+    if (closed) closeReopening(id);
+    expect(
+      refusalFor(connection, `update working_orders set ${column} = 'F1' where id = '${id}'`),
+    ).toBe(REOPENED_BILL_DOCUMENT_REFUSAL);
+  });
+
+  it("accepts a bill with an open reopening changing its label", () => {
+    reopenedBill("wo-held-label");
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set label = 'Window' where id = 'wo-held-label'`,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("accepts an open bill never reopened changing its party and invoice type", () => {
+    connection.exec(workingOrder("wo-held-never", "open"));
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set party_id = 'party-frozen', invoice_type = 'F2' ` +
+          `where id = 'wo-held-never'`,
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("tenders_reject_reopened_bill and sale_settlements_reject_reopened_bill", () => {
+  it("refuses a tender and a settlement for a reopened bill's sale", () => {
+    reopenedBill("wo-paid-reopened");
+    expect(refusalFor(connection, tender("tender-reopened", "sale-of-wo-paid-reopened", 0))).toBe(
+      REOPENED_BILL_PAYMENT_REFUSAL,
+    );
+    expect(
+      refusalFor(
+        connection,
+        `insert into sale_settlements (id, sale_id, settled_at) ` +
+          `values ('ss-reopened', 'sale-of-wo-paid-reopened', '${STAMP}')`,
+      ),
+    ).toBe(REOPENED_BILL_PAYMENT_REFUSAL);
+  });
+
+  it("accepts a tender and a settlement once the reopening is closed", () => {
+    reopenedBill("wo-paid-closed");
+    closeReopening("wo-paid-closed");
+    expect(refusalFor(connection, tender("tender-closed", "sale-of-wo-paid-closed", 0))).toBe(
+      undefined,
+    );
+    expect(
+      refusalFor(
+        connection,
+        `insert into sale_settlements (id, sale_id, settled_at) ` +
+          `values ('ss-closed', 'sale-of-wo-paid-closed', '${STAMP}')`,
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("bill_reopenings_check_insert", () => {
+  /** Documents of bill `id` beyond its receipt, each named for `id`. */
+  const DOCUMENTS = {
+    "a correction by differences": (id) =>
+      connection.exec(sale(`corrective-of-${id}`, 0, `sale-of-${id}`)),
+    "a correction by substitution": (id) =>
+      connection.exec(restatement(`version-of-${id}`, `sale-of-${id}`, `sale-of-${id}`)),
+    "a full invoice": (id) => {
+      connection.exec(
+        sale(`credit-of-${id}`, -100)
+          .replace("corrects_sale_id)", "credits_sale_id)")
+          .replace(/null\)$/, `'sale-of-${id}')`),
+      );
+      connection.exec(
+        sale(`invoice-of-${id}`, 100)
+          .replace("corrects_sale_id)", "counterparty_tax_id)")
+          .replace(/null\)$/, "'B12345674')"),
+      );
+      connection.exec(
+        `insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at) ` +
+          `values ('link-of-${id}', 'sale-of-${id}', 'credit-of-${id}', 'invoice-of-${id}', '${STAMP}')`,
+      );
+    },
+  };
+
+  it.each([
+    ["a correction by differences", "sale-of", ["corrective-of"]],
+    ["a correction by substitution", "version-of", ["sale-of"]],
+    ["a full invoice", "invoice-of", ["sale-of", "credit-of"]],
+  ])("accepts, of a receipt and %s, only the bill's %s", (document, stands, others) => {
+    const id = `wo-insert-${stands}`;
+    soldBill(id, "placed");
+    DOCUMENTS[document](id);
+    const naming = (version) =>
+      refusalFor(
+        connection,
+        reopening(`reopening-${id}`, id, "placed", { versionId: `${version}-${id}` }),
+      );
+    expect(others.map(naming)).toEqual(others.map(() => REOPENING_INSERT_REFUSAL));
+    expect(naming(stands)).toBeUndefined();
+  });
+
+  it.each([
+    ["status", "placed", "settled", { settledAtBefore: null }],
+    ["settled-time", "settled", "settled", { settledAtBefore: "2026-09-22T11:00:00.000Z" }],
+    ["receipt", "placed", "placed", { versionId: "sale-bare" }],
+  ])("refuses a reopening whose %s is not its bill's", (name, status, statusBefore, other) => {
+    const id = `wo-insert-wrong-${name}`;
+    soldBill(id, status);
+    expect(refusalFor(connection, reopening(`reopening-${id}`, id, statusBefore, other))).toBe(
+      REOPENING_INSERT_REFUSAL,
+    );
+  });
+
+  it("refuses a reopening written already closed", () => {
+    soldBill("wo-insert-closed", "placed");
+    expect(
+      refusalFor(
+        connection,
+        reopening("reopening-insert-closed", "wo-insert-closed", "placed", { closed: true }),
+      ),
+    ).toBe(REOPENING_INSERT_REFUSAL);
+  });
+
+  it("refuses a reopening of a bill that does not exist", () => {
+    soldBill("wo-insert-own", "placed");
+    expect(
+      refusalFor(
+        connection,
+        reopening("reopening-no-bill", "wo-none", "placed", {
+          versionId: "sale-of-wo-insert-own",
+        }),
+      ),
+    ).toBe(REOPENING_INSERT_REFUSAL);
+  });
+});
+
+describe("bill_reopenings_guard_update", () => {
+  it("accepts the close set once, from none", () => {
+    reopenedBill("wo-guard-close");
+    expect(
+      refusalFor(
+        connection,
+        `update bill_reopenings set closed_at = '${STAMP}', closed_by = 'person', ` +
+          `closed_how = 'printed' where id = 'reopening-wo-guard-close'`,
+      ),
+    ).toBeUndefined();
+  });
+
+  /** Writes a reopening of a bill whose receipt is restated first when `restated`, and answers the
+   * refusal of a close naming the sale `corrective` writes and returns. */
+  function closeNaming(id, restated, corrective) {
+    soldBill(id, "placed");
+    const receipt = `sale-of-${id}`;
+    const versionId = restated ? `version-of-${id}` : receipt;
+    if (restated) connection.exec(restatement(versionId, receipt, receipt));
+    connection.exec(reopening(`reopening-${id}`, id, "placed", { versionId }));
+    const correctiveId = corrective({ id: `corrective-of-${id}`, receipt, versionId });
+    return refusalFor(
+      connection,
+      `update bill_reopenings set closed_at = '${STAMP}', closed_how = 'printed', ` +
+        `corrective_sale_id = '${correctiveId}' where id = 'reopening-${id}'`,
+    );
+  }
+
+  const writes = (statement) => (of) => {
+    connection.exec(statement(of));
+    return of.id;
+  };
+  const SUBSTITUTION = writes(({ id, receipt, versionId }) => restatement(id, receipt, versionId));
+  const BY_DIFFERENCES = writes(({ id, receipt }) => sale(id, 0, receipt));
+
+  it.each([
+    ["a substitution of the receipt", false, SUBSTITUTION],
+    ["a correction of the receipt by differences", false, BY_DIFFERENCES],
+    ["a substitution of an earlier substitution", true, SUBSTITUTION],
+    ["a correction by differences after a substitution", true, BY_DIFFERENCES],
+  ])("accepts a close naming %s", (name, restated, corrective) => {
+    expect(closeNaming(`wo-guard ${name}`, restated, corrective)).toBeUndefined();
+  });
+
+  it.each([
+    ["another bill's receipt", false, () => "sale-bare"],
+    ["another bill's corrective", false, writes(({ id }) => sale(id, 0, "sale-bare"))],
+    ["the bill's own receipt", false, ({ receipt }) => receipt],
+    ["the version reopened", true, ({ versionId }) => versionId],
+    ["a replacement", false, writes(({ id, receipt }) => replacement(id, 0, receipt))],
+  ])("refuses a close naming %s", (name, restated, corrective) => {
+    const id = `wo-guard ${name.replaceAll("'", "")}`;
+    expect(closeNaming(id, restated, corrective)).toBe(REOPENING_CHANGE_REFUSAL);
+  });
+
+  it.each([
+    ["closed_how", "'emailed'"],
+    ["closed_at", `'2026-09-22T11:00:00.000Z'`],
+    ["corrective_sale_id", "null"],
+  ])("refuses %s changed once the reopening is closed", (column, value) => {
+    const id = `wo-guard-reclose-${column}`;
+    reopenedBill(id);
+    connection.exec(sale(`corrective-of-${id}`, 0, `sale-of-${id}`));
+    connection.exec(
+      `update bill_reopenings set closed_at = '${STAMP}', closed_how = 'printed', ` +
+        `corrective_sale_id = 'corrective-of-${id}' where id = 'reopening-${id}'`,
+    );
+    expect(
+      refusalFor(
+        connection,
+        `update bill_reopenings set ${column} = ${value} where id = 'reopening-${id}'`,
+      ),
+    ).toBe(REOPENING_CHANGE_REFUSAL);
+  });
+
+  it.each([
+    "id",
+    "working_order_id",
+    "reopened_at",
+    "reopened_by",
+    "authorized_by",
+    "status_before",
+    "settled_at_before",
+    "reopened_version_id",
+  ])("refuses %s changed on an open reopening", (column) => {
+    const id = `wo-guard-${column}`;
+    reopenedBill(id);
+    expect(
+      refusalFor(
+        connection,
+        `update bill_reopenings set ${column} = 'changed' where id = 'reopening-${id}'`,
+      ),
+    ).toBe(REOPENING_CHANGE_REFUSAL);
+  });
+});
+
+describe("bill_reopenings_no_delete", () => {
+  it("refuses deleting a reopening, open or closed", () => {
+    reopenedBill("wo-delete-reopening");
+    expect(
+      refusalFor(
+        connection,
+        `delete from bill_reopenings where id = 'reopening-wo-delete-reopening'`,
+      ),
+    ).toBe(REOPENING_DELETE_REFUSAL);
+    closeReopening("wo-delete-reopening");
+    expect(
+      refusalFor(
+        connection,
+        `delete from bill_reopenings where id = 'reopening-wo-delete-reopening'`,
+      ),
+    ).toBe(REOPENING_DELETE_REFUSAL);
   });
 });
 

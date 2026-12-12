@@ -191,7 +191,7 @@ describe("the command line", () => {
               schema: {
                 ...e.schema,
                 triggers: e.schema.triggers.filter(
-                  (trigger) => trigger.name !== "working_orders_enforce_transition",
+                  (trigger) => trigger.name !== "bill_reopenings_no_delete",
                 ),
               },
             }
@@ -215,7 +215,7 @@ describe("the command line", () => {
     expect(status).toBe(1);
     expect(out.lines.join("\n")).toBe(
       "DIFF composition=fiscal-none phase=migrated database=venue\n" +
-        "missing trigger working_orders_enforce_transition",
+        "missing trigger bill_reopenings_no_delete",
     );
     expect(readFileSync(report, "utf8")).toBe(`${out.lines.join("\n")}\n`);
   });

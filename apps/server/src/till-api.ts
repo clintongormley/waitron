@@ -32,6 +32,7 @@ import { mountCustomerChangeApi } from "./customer-change-api.js";
 import { mountInvoiceCorrectionApi } from "./invoice-correction-api.js";
 import { mountDrawerApi } from "./drawer-api.js";
 import { mountDeferredCloseApi } from "./deferred-close-api.js";
+import { mountBillReopenApi } from "./bill-reopen-api.js";
 import { mountCopiedBillAnswerApi } from "./copied-bill-answer-api.js";
 // Side-effect only: loads this host's errors.ts augmentation.
 import "./errors.js";
@@ -167,6 +168,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountFullInvoiceReissueApi(app, deps, log);
   mountDeferredCloseApi(app, deps, log, run);
   mountCopiedBillAnswerApi(app, deps, log, run);
+  mountBillReopenApi(app, deps, log, run, pinThrottle);
   mountDrawerApi(app, deps, log, run);
 
   mountTillSessionRoutes(app, deps, log, pinThrottle);

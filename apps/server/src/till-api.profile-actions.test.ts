@@ -549,6 +549,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
+      'Take-orders or any payment action. This file: "reopens a closed bill in place on a till with any one of these actions" and "refuses reopening a closed bill in place on a till that neither takes orders nor takes payment, writing nothing"',
+    routes: ["POST /api/working-orders/:id/reopen"],
+  },
+  {
+    proof: "matching request (source)",
     actions: ["clock-in"],
     basis: 'till-clock-api.test.ts: "rejects a profile without clock-in on"',
     routes: [
@@ -1549,6 +1556,49 @@ describe("the person's permission and the profile's action are both needed", () 
       `/api/working-orders/${billId}/split-after-print`,
       {},
     );
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
+  });
+
+  /** Reopens the printed bill in place, as the till that just read it. */
+  async function reopenInPlace(cookie: string, billId: string) {
+    const [bill] = await suite.db
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    return send(cookie, "POST", `/api/working-orders/${billId}/reopen`, {
+      expectedRevision: bill!.revision,
+    });
+  }
+
+  it.each([
+    "take-orders",
+    "take-cash",
+    "integrated-card-payment",
+    "hand-keyed-card-payment",
+  ] as const)(
+    "reopens a closed bill in place on a till with any one of these actions: %s",
+    async (action) => {
+      const { cookie } = await signIn([action]);
+      const billId = await printedTableBill();
+      const before = reopenWrites();
+
+      const reopened = await reopenInPlace(cookie, billId);
+
+      expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+      expect(await statusOfBill(billId)).toBe("open");
+      expect(reopenWrites()).toEqual(before);
+    },
+  );
+
+  it("refuses reopening a closed bill in place on a till that neither takes orders nor takes payment, writing nothing", async () => {
+    const { cookie } = await signIn(["print-receipt", "open-cash-drawer", "close-deferred"]);
+    const billId = await printedTableBill();
+    const before = reopenWrites();
+
+    const refused = await reopenInPlace(cookie, billId);
 
     expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
     expect(await statusOfBill(billId)).toBe("placed");

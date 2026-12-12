@@ -59,6 +59,7 @@ import { isStarted } from "./kitchen-ticket-state.js";
 import { bumpPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import { removeFromLine, removePortions, quantityOfLine } from "./working-order-removal.js";
 import { refusePaymentInFlight, bumpRevision } from "./working-order-edit-state.js";
+import { requireReopenedBillParty } from "./reopened-party-guard.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import {
   captureOrderEdit,
@@ -600,6 +601,9 @@ export async function cancelItem(
       return { revision: await revisionOf(), ...(invoice ? { invoice } : {}) };
     },
     cfg.madeHereSink,
+    expectedEdit === null
+      ? undefined
+      : (inner, id) => requireReopenedBillParty(inner, id, expectedEdit.billId),
   );
 }
 

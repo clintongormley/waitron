@@ -1253,7 +1253,8 @@ authority against `latestVersionOf` of the bill's own sale and compares the bill
 receipt's rows and every earlier correction's lines" (§7), which for a moved bill are the cancelled
 invoice and the move's credit to zero; and Task 2a.3 refuses `bill.closed_at_zero` "when the latest
 version is a to-zero corrective". The refund plan's Task 2b.5 now traces and tests this case (the
-watcher, 18:03).
+watcher, 18:03). (2026-12-12: Reopen, as built, accepts a moved bill and names the new customer's
+invoice; the close is still that task's.)
 
 **Decisions** (re-planned 2026-12-08; the build goes ahead on each):
 

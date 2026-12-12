@@ -130,6 +130,7 @@ describe("sale settlements — schema shape", () => {
       "sale_settlements_append_only_delete",
       "sale_settlements_append_only_update",
       "sale_settlements_check_coverage",
+      "sale_settlements_reject_reopened_bill",
     ]);
 
     const dropped = suite.db.all<{ name: string }>(

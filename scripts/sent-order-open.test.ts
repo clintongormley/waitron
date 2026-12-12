@@ -1,10 +1,12 @@
 /**
- * A placed order goes back to `open` by a status-only update in two cases
- * (`working_orders_enforce_transition`'s two placed-to-open branches in
- * `packages/db/triggers/core.sql`): a sent Counter order with no sale in a pay-after-sending zone,
- * and a placed order with no sale holding a held discount; the database then allows anything an
- * open order allows. Only `apps/server/src/sent-order-open.ts` takes that step: `withSentOrderOpen`
- * and `withPlacedOrderOpenForDiscounts` are each called only from the files `CALLERS` names.
+ * An order goes back to `open` by a status-only update in three cases
+ * (`working_orders_enforce_transition`'s to-open branch, in `packages/db/triggers/core.sql`). Two
+ * are a placed order with no sale: a sent Counter order in a pay-after-sending zone, and one
+ * holding a held discount; the database then allows anything an open order allows. Only
+ * `apps/server/src/sent-order-open.ts` takes those two: `withSentOrderOpen` and
+ * `withPlacedOrderOpenForDiscounts` are each called only from the files `CALLERS` names. The third
+ * is a placed or settled bill with an open `bill_reopenings` row, which only `reopenBill`
+ * (`apps/server/src/bill-reopen.ts`) takes.
  *
  * Weaker than its name: it reads LITERALS. In every `.ts` file under `apps/` and `packages/` except
  * `.d.ts`, `*.test.ts` and files under `testing/`, it flags a `status` property (bare, quoted or a
@@ -29,6 +31,7 @@ vi.mock("typescript", async (importOriginal) => {
 
 const ROOT = join(import.meta.dirname, "..");
 const ALLOWED = "apps/server/src/sent-order-open.ts";
+const REOPEN = "apps/server/src/bill-reopen.ts";
 /** The functions in {@link ALLOWED} that write the open status, and the product files calling each. */
 const CALLERS = {
   withPlacedOrderOpenForDiscounts: [
@@ -223,11 +226,16 @@ describe("sent-order-open guard", () => {
     expect(productFiles.filter((path: string) => /\.test\.ts$|\/testing\//.test(path))).toEqual([]);
   });
 
-  test("only sent-order-open.ts writes a literal open status to an order", () => {
+  test("only sent-order-open.ts and bill-reopen.ts write a literal open status to an order", () => {
     const found = productFiles.filter(
       (path: string) => openingWrites(readFileSync(join(ROOT, path), "utf8")).length > 0,
     );
-    expect(found).toEqual([ALLOWED]);
+    expect(found.sort()).toEqual([REOPEN, ALLOWED]);
+  });
+
+  test("bill-reopen.ts writes the open status only inside reopenBill", () => {
+    const source = readFileSync(join(ROOT, REOPEN), "utf8");
+    expect(functionsHolding(source, openingWrites(source))).toEqual(["reopenBill"]);
   });
 
   test("sent-order-open.ts writes the open status only inside its two reopens", () => {

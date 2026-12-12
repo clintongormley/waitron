@@ -6,7 +6,7 @@ import "./errors.js";
 type BillStatus = (typeof workingOrders.$inferSelect)["status"];
 
 /** Whether a bill copied from the old box still waits for staff to answer whether its table paid
- * there: a bill that has since settled or ended no longer asks. */
+ * there. */
 export function isUnansweredCopy(bill: { beforeRestore: boolean; status: BillStatus }): boolean {
   return bill.beforeRestore && (bill.status === "open" || bill.status === "placed");
 }
