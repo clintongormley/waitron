@@ -72,6 +72,7 @@ export const catalanSignInAndShell = {
   "login.resend_countdown": "Envia un codi nou d’aquí a {seconds} s",
   "form.email_required": "Introdueix una adreça electrònica",
   "form.password_required": "Introdueix una contrasenya",
+  "form.confirm_password_required": "Confirma la contrasenya",
   "form.pin_required": "Introdueix un PIN",
   "form.factor_required": "Introdueix el codi de l’autenticador o un codi de recuperació",
   "staff.add_passkey": "Afegeix una clau d’accés",

@@ -9,6 +9,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { passkeyRefusalExpectedText } from "../i18n/passkey-refusal-expected-words.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "../i18n/strings/sign-in-shell.js";
+import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
 import { NavigationGuard } from "@waitron/ui";
@@ -2315,19 +2316,26 @@ describe("login-screen: password reset by email", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("uses the Spanish confirmation label and explains a missing confirmation beside the field", async () => {
-    setLocale("es-ES");
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-    await openPassword(el);
-    click(el, "reset-by-email");
-    await flush(el);
-    expect.soft(field(el, "repeat-password").label).toBe("Repítela");
-    input(el, "reset-code", "123456");
-    input(el, "new-password", "a replacement password");
-    click(el, "save-reset-password");
-    await flush(el);
-    expect(field(el, "repeat-password").error).toBe("Confirma la contraseña");
-  });
+  it.each([
+    { locale: "es-ES", words: es },
+    { locale: "ca-ES", words: catalanSignInAndShell },
+    { locale: "ca-ES-valencia", words: catalanSignInAndShell },
+  ])(
+    "labels and explains a missing password confirmation in $locale",
+    async ({ locale, words }) => {
+      setLocale(locale);
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+      await openPassword(el);
+      click(el, "reset-by-email");
+      await flush(el);
+      expect(field(el, "repeat-password").label).toBe(words["login.repeat_password"]);
+      input(el, "reset-code", "123456");
+      input(el, "new-password", "a replacement password");
+      click(el, "save-reset-password");
+      await flush(el);
+      expect(field(el, "repeat-password").error).toBe(words["form.confirm_password_required"]);
+    },
+  );
 
   it("shows an unverified reset code above the buttons without marking a field", async () => {
     setLocale("en-GB");
