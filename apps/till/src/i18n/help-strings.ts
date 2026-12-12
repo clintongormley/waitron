@@ -108,6 +108,10 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   es: helpEs,
   "es-ES": helpEs,
   "ca-ES": {
+    "help.deferred_close":
+      "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura. Els pagaments fets es mantenen. Al tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
+    "help.give_money_back":
+      "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, la franja «Devolucions en curs» et permet recuperar el tiquet. També pots tornar a la finestra amb l’acció «Devolució» del tiquet des del mateix dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Divideix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.counter.park":

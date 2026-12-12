@@ -70,6 +70,20 @@ describe("till-receipt-full-invoice", () => {
     expect(text(el)).toBe(`${es["full_invoice.make"]} ${es["full_invoice.make_hint"]}`);
   });
 
+  it.each([
+    ["ca-ES", "aquest"],
+    ["ca-ES-valencia", "este"],
+  ])("explains an unsupported full invoice in %s", async (locale, here) => {
+    setLocale(locale);
+    const { el } = await mount(
+      vi.fn().mockRejectedValue({ code: "fiscal.credit_not_admitted", reason: "unsupported" }),
+    );
+    await settle(el);
+    expect(root(el).querySelector("[data-full-invoice-refused]")?.textContent?.trim()).toBe(
+      `En ${here} local no es poden convertir els tiquets en factures completes.`,
+    );
+  });
+
   it("draws nothing while it reads", async () => {
     const pending = deferred<unknown>();
     const { el } = await mount(() => pending.promise);

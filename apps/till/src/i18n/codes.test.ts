@@ -1399,6 +1399,13 @@ it("names the payment or payments on account that paid for a dish with nothing l
     );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("joins the payments on account in %s", (locale) => {
+  const params = { invoiceNumbers: ["S/90", "S/91", "S/92"] };
+  expect(codeMessage("give_back.paid_by_advance", locale, params)).toBe(
+    "El plat es va pagar amb els pagaments a compte S/90, S/91 i S/92.",
+  );
+});
+
 it("says how much the bill's own payments still hold before a payment on account's money is refunded", () => {
   const params = { money: "49.50" };
   expect(codeMessage("invoice_correction.own_money_left", "en", params)).toBe(

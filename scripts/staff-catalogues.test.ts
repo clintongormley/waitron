@@ -230,6 +230,24 @@ function tillFindBill(strings: Partial<Record<string, string>> = {}): Strings {
   );
 }
 
+function tillCorrections(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(deferred_close|bill_refund|give_back|refund_payout|tender_refund|cancel_credit|full_invoice|customer_change|invoice)\./.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillCorrectionCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(deferred_close|invoice_correction|invoice_delivery|customer_change|give_back|tender_refund)\.|^(bill|payment|tender)\.refund_|^sale\.(correction_|reissue_not_admitted$)|^fiscal\.credit_not_admitted$/.test(
+      code,
+    ),
+  ),
+);
+
 const tillPayCodeKeys = [
   /^reader\./,
   /^advance\.(correction_open|exceeds_bill|keep_changed|not_waiting|party_bill_open)$/,
@@ -396,6 +414,14 @@ it.each([
   const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
   expect(till["bill_pay.way_share"]).toBe(share);
   expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("uses the action names in %s correction help", (locale) => {
+  const dashboard = { ...dashboardEnglish, ...regionalDashboardCatalogues["ca-ES"] };
+  expect(tillHelpText("help.deferred_close", locale)).toContain(
+    `«${dashboard["sales.export_accountant"]}»`,
+  );
+  expect(tillHelpText("help.give_money_back", locale)).toContain("«Devolució»");
 });
 
 it.each([
@@ -573,6 +599,38 @@ const topics: {
     base: tillFindBill(tillCatalogues["ca-ES"]),
     overrides: tillFindBill(tillCatalogues["ca-ES-valencia"]),
   },
+  {
+    name: "Catalan and Valencian till payment deferrals, corrections and invoice delivery",
+    english: tillCorrections(tillEnglish),
+    base: tillCorrections(tillCatalogues["ca-ES"]),
+    overrides: tillCorrections(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till payment correction and delivery refusals",
+    english: localizedCodeText(tillCorrectionCodes, "en"),
+    base: localizedCodeText(tillCorrectionCodes, "ca-ES"),
+    overrides: localizedCodeText(tillCorrectionCodes, "ca-ES-valencia"),
+  },
+  ...[
+    "DEFERRED_INELIGIBLE",
+    "CORRECTION_SCOPE_INVALID",
+    "GIVE_BACK_CHAIN_UNSOUND",
+    "GIVE_BACK_NEVER_RECORDED",
+    "FULL_INVOICE_NEVER_RECORDED",
+    "GIVE_BACK_NOT_RECORDED_BY_CODE",
+    "GIVE_BACK_RECORDS_NEED_CHECKING",
+    "GIVE_BACK_NOT_RECORDED_NOW",
+    "FREE_ITEM_WITH_DISH",
+    "FREE_ITEM_AT_FINISH",
+    "CORRECTION_NOT_ADMITTED",
+    "CREDIT_NOT_ADMITTED",
+    "REISSUE_NOT_ADMITTED",
+  ].map((table) => ({
+    name: `Catalan and Valencian till correction refusals (${table})`,
+    english: localizedCodeText(tillCodeTables[table], "en"),
+    base: localizedCodeText(tillCodeTables[table], "ca-ES"),
+    overrides: localizedCodeText(tillCodeTables[table], "ca-ES-valencia"),
+  })),
   {
     name: "Catalan and Valencian till Pay refusals",
     english: localizedCodeText(tillPayCodes, "en"),

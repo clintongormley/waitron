@@ -47,6 +47,19 @@ function count(el: TillDeferredCloseDialog, type: string): { n: number } {
 }
 
 describe("till-deferred-close-dialog", () => {
+  it.each([
+    ["ca-ES", "El client pagarà més endavant."],
+    ["ca-ES-valencia", "El client pagarà més avant."],
+  ])("explains the deferred payment when the till uses %s", async (locale, later) => {
+    setLocale(locale);
+    const el = await mount();
+    expect(text(root(el).querySelector("[data-deferred-close-summary]"))).toContain(
+      "Factura simplificada",
+    );
+    expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toContain(later);
+    expect(text(confirmButton(el))).toBe("Emet la factura i tanca el compte");
+  });
+
   it("shows the total, a simplified invoice and the final-close sentence, with Issue invoice and close", async () => {
     const el = await mount();
     const body = text(root(el).querySelector("[data-deferred-close-summary]"));

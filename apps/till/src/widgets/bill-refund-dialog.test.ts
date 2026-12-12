@@ -128,6 +128,16 @@ function capture<T>(el: TillBillRefundDialog, type: string): T[] {
   return seen;
 }
 
+it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount choice in %s", async (locale) => {
+  setLocale(locale);
+  const el = await mount();
+  expect(text(root(el).querySelector("[data-refund-how-much] legend"))).toBe(
+    "Quin import vols retornar?",
+  );
+  await pick(el, "part");
+  expect(field(el, "amount")?.label).toBe("Import");
+});
+
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {
   const first = paymentOf({
     id: "first",
