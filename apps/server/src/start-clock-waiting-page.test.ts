@@ -144,10 +144,6 @@ async function enterKey(page: Page, key: string) {
   await page.getByRole("button", { name: words.keyContinue }).click();
 }
 
-/** The date as the page writes it, in the page's language and this machine's time zone. */
-const dateIn = (locale: string, ms: number) =>
-  new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(ms);
-
 const words = START_CLOCK_WAITING_WORDS["en-GB"];
 
 /** Holds until no look is under way: the page sets its next look only when the last one ends. */
@@ -178,7 +174,7 @@ async function runUntil(page: Page, maxMs: number, done: () => boolean | Promise
 }
 
 async function withPage(locale: string, run: (page: Page) => Promise<void>) {
-  const page = await browser!.newPage({ locale });
+  const page = await browser!.newPage({ locale, timezoneId: "America/New_York" });
   try {
     await run(page);
   } finally {
@@ -245,6 +241,7 @@ it("shows nothing of the clock until the key is entered, and refuses a wrong key
     expect(await page.getByRole("alert").count()).toBe(0);
     expect(await field.getAttribute("aria-invalid")).toBe("true");
     expect(await field.getAttribute("aria-describedby")).toBe("clock-key-error");
+    expect(await field.evaluate((input) => input === document.activeElement)).toBe(true);
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
   }));
 
@@ -265,7 +262,7 @@ it("shows a form refusal without marking a valid key wrong when the request's or
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
   }));
 
-it("shows a form refusal when setting the clock returns an unreadable answer", () =>
+it("shows a refusal beside the clock choices when setting the clock returns an unreadable answer", () =>
   withPage("en-GB", async (page) => {
     await open(page, DAY_MS);
     await enterKey(page, KEY);
@@ -274,10 +271,40 @@ it("shows a form refusal when setting the clock returns an unreadable answer", (
       route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" }),
     );
     await page.getByRole("button", { name: words.thisDevice }).click();
-    await expect.poll(() => page.getByRole("alert").allTextContents()).toEqual([words.setRefused]);
+    await expect
+      .poll(() => page.locator("#clock-step").getByRole("alert").allTextContents())
+      .toEqual([words.setRefused]);
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
     expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
     expect(await page.getByRole("status").innerText()).toBe("");
+  }));
+
+it("shows a form refusal when the connection drops after Continue", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, 0);
+    await page.route("**/restore-clock/challenge", (route) => route.abort());
+    await enterKey(page, KEY);
+    await expect
+      .poll(() => page.locator("#clock-key").getByRole("alert").allTextContents())
+      .toEqual([words.setRefused]);
+    expect(await page.getByRole("alert").count()).toBe(1);
+    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
+    expect(await page.locator("#clock-step").isVisible()).toBe(false);
+  }));
+
+it("with no readings, explains a slow comparison and disables both clock choices", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, 0);
+    await page.route("**/restore-clock/compare*", (route) =>
+      route.fulfill({ json: { result: "challenge" } }),
+    );
+    await enterKey(page, KEY);
+    await expect
+      .poll(() => page.getByRole("button", { name: words.confirm }).isDisabled())
+      .toBe(true);
+    expect(await page.getByRole("button", { name: words.thisDevice }).isDisabled()).toBe(true);
+    expect(await page.getByRole("alert").innerText()).toBe(words.setReasons.challenge);
+    expect(await page.locator("#clock-device").innerText()).toBe("");
   }));
 
 it.each(regionalLocales)("opens and uses the restore clock form in %s", (locale) =>
@@ -298,13 +325,13 @@ it.each(regionalLocales)("opens and uses the restore clock form in %s", (locale)
     await submit.click();
     await expect
       .poll(() => page.locator("#clock-device").innerText())
-      .toContain(dateIn(locale, NOON_MS));
+      .toMatch(/^13 de nov\. 2026 07:00:\d{2}$/u);
     await page
       .getByRole("button", { name: copy.thisDevice, exact: true })
       .click({ timeout: 1_000 });
     await expect
-      .poll(() => page.getByRole("status").innerText())
-      .toBe(copy.setReasons.synchronised);
+      .poll(() => page.getByRole("alert").allTextContents())
+      .toEqual([copy.setReasons.synchronised]);
   }),
 );
 
@@ -366,13 +393,19 @@ it("with the key, shows the done screen's step with both times and their dates",
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
     expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
     expect(await page.locator("#clock-step").innerText()).toContain(words.waitingForClock);
-    const today = dateIn("en-GB", NOON_MS);
-    await expect.poll(() => page.locator("#clock-device").innerText()).toContain(today);
-    expect(await page.locator("#clock-server").innerText()).toMatch(
-      new RegExp(`${today}.*\\d\\d:\\d\\d:\\d\\d$`),
-    );
-    expect(await page.getByRole("button", { name: words.confirm }).isVisible()).toBe(true);
-    expect(await page.getByRole("button", { name: words.thisDevice }).isVisible()).toBe(true);
+    await expect
+      .poll(() => page.locator("#clock-device").innerText())
+      .toMatch(/^13 Nov 2026 07:00:\d{2}$/u);
+    expect(await page.locator("#clock-server").innerText()).toMatch(/^13 Nov 2026 07:00:\d{2}$/u);
+    expect(
+      await page.locator("#clock-step strong").evaluateAll((times) => times.map((time) => time.id)),
+    ).toEqual(["clock-server", "clock-device"]);
+    expect(await page.locator("button.secondary").allTextContents()).toEqual([
+      words.keyContinue,
+      words.thisDevice,
+    ]);
+    expect(await page.getByRole("button", { name: words.confirm }).isEnabled()).toBe(true);
+    expect(await page.getByRole("button", { name: words.thisDevice }).isEnabled()).toBe(true);
   }));
 
 it("takes the master key as printed on the recovery pack, typed in lower case without spaces", () =>
@@ -384,16 +417,51 @@ it("takes the master key as printed on the recovery pack, typed in lower case wi
   }));
 
 it("shows the dates with the times, so a box a day out shows a day apart, in Spanish", () =>
-  withPage("es-ES", async (page) => {
+  withPage("en-GB", async (page) => {
     await open(page, DAY_MS);
+    const spanishName = SUPPORTED_LOCALES.find(({ code }) => code === "es-ES")!.label;
+    await page.getByRole("link", { name: spanishName }).click();
     await page.getByLabel(START_CLOCK_WAITING_WORDS["es-ES"].keyLabel).fill(KEY);
     await page
       .getByRole("button", { name: START_CLOCK_WAITING_WORDS["es-ES"].keyContinue })
       .click();
     await expect
       .poll(() => page.locator("#clock-server").innerText())
-      .toContain(dateIn("es-ES", NOON_MS + DAY_MS));
-    expect(await page.locator("#clock-device").innerText()).toContain(dateIn("es-ES", NOON_MS));
+      .toMatch(/^14 nov 2026 07:00:\d{2}$/u);
+    expect(await page.locator("#clock-device").innerText()).toMatch(/^13 nov 2026 07:00:\d{2}$/u);
+  }));
+
+it("keeps local readings and both actions when the box cannot format the device's zone", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, DAY_MS);
+    await page.route("**/restore-clock/compare*", (route) =>
+      route.fallback({
+        postData: { ...route.request().postDataJSON(), displayZone: "Unknown/Zone" },
+      }),
+    );
+    await enterKey(page, KEY);
+    await expect
+      .poll(() => page.locator("#clock-server").innerText())
+      .toMatch(/^14 November 2026.*07:00:\d{2}$/u);
+    expect(await page.locator("#clock-device").innerText()).toMatch(
+      /^13 November 2026.*07:00:\d{2}$/u,
+    );
+    expect(await page.getByRole("button", { name: words.confirm }).isEnabled()).toBe(true);
+    expect(await page.getByRole("button", { name: words.thisDevice }).isEnabled()).toBe(true);
+  }));
+
+it("clears a refused clock change when the next press confirms the time", () =>
+  withPage("en-GB", async (page) => {
+    const box = await open(page, 0, { setRefusal: "synchronised" });
+    await enterKey(page, KEY);
+    await page.getByRole("button", { name: words.thisDevice }).click();
+    await expect
+      .poll(() => page.getByRole("alert").allTextContents())
+      .toEqual([words.setReasons.synchronised]);
+    await page.getByRole("button", { name: words.confirm }).click();
+    await expect.poll(() => page.getByRole("status").innerText()).toBe(words.confirmed);
+    expect(await page.getByRole("alert").count()).toBe(0);
+    expect(box.confirmation()?.boot.bootId).toBe("boot-1");
   }));
 
 it("Confirm the time keeps an agreeing time and says so", () =>
@@ -501,7 +569,7 @@ it("shows the reason the restore's time could not be set when known", async () =
       await enterKey(page, KEY);
       await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
       await page.getByRole("button", { name: words.thisDevice }).click();
-      await expect.poll(() => page.getByRole("status").innerText()).toBe(message);
+      await expect.poll(() => page.getByRole("alert").allTextContents()).toEqual([message]);
       expect(box.sets).toHaveLength(sets);
       expect(box.confirmation()).toBeNull();
     });
@@ -514,17 +582,13 @@ it("on the box's own screen says its time does not count", () =>
     const es = START_CLOCK_WAITING_WORDS["es-ES"];
     await page.getByLabel(es.keyLabel).fill(KEY);
     await page.getByRole("button", { name: es.keyContinue }).click();
-    await expect.poll(() => page.locator("#clock-set-same_machine").isVisible()).toBe(true);
-    const refusal = await page.locator("#clock-set-same_machine").innerText();
+    await expect.poll(() => page.getByRole("alert").isVisible()).toBe(true);
+    const refusal = await page.getByRole("alert").innerText();
     expect(refusal).toBe(es.onBox);
     expect(refusal).toMatch(/^[^.]+\.$/u);
     expect(await page.locator("#clock-device").innerText()).toBe("");
-    await page.route("**/restore-clock/compare", (route) => route.abort());
-    await Promise.all([
-      page.waitForRequest("**/restore-clock/compare"),
-      page.getByRole("button", { name: es.thisDevice }).click(),
-    ]);
-    expect(await page.getByRole("status").innerText()).toBe(es.onBox);
+    expect(await page.getByRole("button", { name: es.confirm }).isDisabled()).toBe(true);
+    expect(await page.getByRole("button", { name: es.thisDevice }).isDisabled()).toBe(true);
     expect(box.sets).toEqual([]);
     expect(box.confirmation()).toBeNull();
   }));

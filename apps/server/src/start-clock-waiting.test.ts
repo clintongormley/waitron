@@ -377,6 +377,35 @@ describe("the restore's waiting app: with the key", () => {
     expect(w.confirmation()).toBeNull();
   });
 
+  it.each([
+    [
+      "America/New_York",
+      { deviceDisplay: "13 nov 2026 04:58:00", serverDisplay: "13 nov 2026 05:00:02" },
+    ],
+    ["Unknown/Zone", {}],
+  ])(
+    "returns both raw readings even when the box cannot format %s",
+    async (displayZone, display) => {
+      const w = await waiting();
+      const challengeId = await w.challenge();
+      w.pass(2_000);
+      const instantMs = BOX_MS - 120_000;
+      const res = await w.post("compare?box-language=es-ES", {
+        key: KEY,
+        challengeId,
+        instantMs,
+        displayZone,
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        result: "differs",
+        deviceMs: instantMs,
+        serverMs: BOX_MS + 2_000,
+        ...display,
+      });
+    },
+  );
+
   it("confirm within 5 seconds that agrees is kept with the box's boot reading", async () => {
     const w = await waiting();
     const id = await w.challenge();

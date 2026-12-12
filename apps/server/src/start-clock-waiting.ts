@@ -8,7 +8,7 @@ import {
   type KeptClockConfirmation,
 } from "@waitron/module";
 import { bootReader, type BootReading } from "./boot-reader.js";
-import { AppError } from "@waitron/shared";
+import { AppError, classifyTimeZone, formatAbsoluteTime } from "@waitron/shared";
 import "./errors.js";
 import { pageReturnPath, WAITING_HEADER } from "./waiting-page.js";
 import { escapeHtml } from "./html-page.js";
@@ -123,7 +123,22 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
   keyed("/restore-clock/compare", async (c, sent, received) => {
     const m = measure(c, sent, received);
     if ("reason" in m) return c.json({ result: m.reason });
-    return c.json({ result: m.agrees ? "agrees" : "differs", ...m.times });
+    const readings = { result: m.agrees ? "agrees" : "differs", ...m.times };
+    const zone = classifyTimeZone(sent.displayZone);
+    if (zone.kind !== "valid") return c.json(readings);
+    const locale = boxMessageLocale(c);
+    const when = (ms: number) =>
+      formatAbsoluteTime(ms, locale, { timeZone: zone.timeZone, seconds: true });
+    try {
+      return c.json({
+        ...readings,
+        deviceDisplay: when(m.times.deviceMs),
+        serverDisplay: when(m.times.serverMs),
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return c.json(readings);
+    }
   });
   keyed("/restore-clock/confirm", async (c, sent, received) => {
     const m = measure(c, sent, received);
@@ -200,39 +215,52 @@ function renderWaitingPage(
 ): string {
   const words = START_CLOCK_WAITING_WORDS[locale];
   const keyLines = { keyRefused: words.keyRefused, wrongKey: words.wrongKey };
-  const say = (id: string, text: string) => `<p id="${id}" data-say hidden>${escapeHtml(text)}</p>`;
-  const setReasons = Object.entries(words.setReasons)
-    .map(([reason, text]) => say(`clock-set-${reason}`, text))
-    .join("");
+  const clockLines = { ...words.setReasons, same_machine: words.onBox, unknown: words.setRefused };
   return renderBoxMessage(
     locale,
     {
       title: words.title,
-      style: BOX_FORM_STYLE,
+      style:
+        BOX_FORM_STYLE +
+        `
+#clock-step { margin-top: var(--wt-space-5); }
+#clock-step .clock-times, #clock-confirmed { margin-top: var(--wt-space-3); }
+.clock-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-2); margin-top: var(--wt-space-4); }
+.clock-actions button { margin-top: 0; }
+`,
       body: `<p>${escapeHtml(words.why)}</p>
 <form id="clock-key" class="box-form">
 <p><label for="clock-key-field">${escapeHtml(words.keyLabel)} *</label></p>
 <p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" aria-invalid="false" required></p>
 <p id="clock-key-error" hidden>${escapeHtml(words.keyRefused)}</p>
 <p id="clock-request-error" role="alert" hidden>${escapeHtml(words.setRefused)}</p>
-<p><button type="submit">${escapeHtml(words.keyContinue)}</button></p>
+<p><button type="submit" id="clock-continue">${escapeHtml(words.keyContinue)}</button></p>
 </form>
 <div id="clock-step" class="box-form" hidden>
 <p>${escapeHtml(words.waitingForClock)}</p>
-<p>${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong><br>
-${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
-<p><button type="button" id="clock-confirm">${escapeHtml(words.confirm)}</button>
-<button type="button" id="clock-this-device">${escapeHtml(words.thisDevice)}</button></p>
-<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-set-same_machine", words.onBox)}${say("clock-set-unknown", words.setRefused)}${setReasons}</div>
+<p class="clock-times">${escapeHtml(words.serverTime)} <strong id="clock-server"></strong><br>
+${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong></p>
+<p id="clock-refusal" role="alert" hidden></p>
+<div class="clock-actions"><button type="button" id="clock-confirm" disabled>${escapeHtml(words.confirm)}</button>
+<button type="button" id="clock-this-device" class="secondary" disabled>${escapeHtml(words.thisDevice)}</button></div>
+<div role="status"><p id="clock-confirmed" hidden>${escapeHtml(words.confirmed)}</p></div>
 </div>
 <script>
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
   const keyLines = ${JSON.stringify(keyLines).replaceAll("<", "\\u003c")};
+  const clockLines = ${JSON.stringify(clockLines).replaceAll("<", "\\u003c")};
   const $ = (id) => document.getElementById(id);
   const field = $("clock-key-field");
-  const show = (id) => {
-    for (const line of document.querySelectorAll("[data-say]")) line.hidden = line.id !== id;
+  const showRefusal = (reason) => {
+    const line = $("clock-refusal");
+    line.textContent = reason === null ? "" : Object.hasOwn(clockLines, reason)
+      ? clockLines[reason] : clockLines.unknown;
+    line.hidden = reason === null;
+  };
+  const clearFeedback = () => {
+    showRefusal(null);
+    $("clock-confirmed").hidden = true;
   };
   const when = (ms) =>
     new Date(ms).toLocaleString(document.documentElement.lang, {
@@ -243,15 +271,13 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
       minute: "2-digit",
       second: "2-digit",
     });
-  const post = async (path, body) =>
-    (
-      await fetch("/restore-clock/" + path, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key: field.value, ...body }),
-      })
-    ).json().catch(() => null);
-  const requestError = (refused, error) => {
+  const post = (path, body) =>
+    fetch("/restore-clock/" + path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key: field.value, ...body }),
+    }).then((response) => response.json()).catch(() => null);
+  const requestError = (refused, error, fromClock) => {
     const invalid = error?.code === "promotion.break_glass_invalid";
     const line = $("clock-key-error");
     if (invalid) {
@@ -266,50 +292,62 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
     }
     field.setAttribute("aria-invalid", invalid ? "true" : "false");
     line.hidden = !invalid;
-    $("clock-request-error").hidden = !refused || invalid;
+    $("clock-request-error").hidden = !refused || invalid || fromClock;
+    if (invalid) field.focus();
+    else if (refused && fromClock) showRefusal("unknown");
   };
-  const timed = async (path) => {
+  const timed = async (path, fromClock) => {
     const challenge = await post("challenge", {});
     if (typeof challenge?.id !== "string") {
-      requestError(true, challenge?.error);
+      requestError(true, challenge?.error, fromClock);
       return null;
     }
-    const answer = await post(path, { challengeId: challenge.id, instantMs: Date.now() });
+    const reading = { challengeId: challenge.id, instantMs: Date.now() };
+    const answer = await (path === "compare"
+      ? post("compare?" + new URLSearchParams({ "${BOX_LANGUAGE}": document.documentElement.lang }), {
+          ...reading,
+          displayZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+        })
+      : post(path, reading));
     const refused = answer === null || answer.error !== undefined;
-    requestError(refused, answer?.error);
+    requestError(refused, answer?.error, fromClock);
     return refused ? null : answer;
   };
-  const compare = async () => {
-    const answer = await timed("compare");
+  const compare = async (fromClock = false) => {
+    const answer = await timed("compare", fromClock);
     if (answer === null) return;
     $("clock-step").hidden = false;
-    if (answer.result === "same_machine") show("clock-set-same_machine");
-    if (answer.deviceMs === undefined) return;
-    $("clock-device").textContent = when(answer.deviceMs);
-    $("clock-server").textContent = when(answer.serverMs);
+    $("clock-continue").classList.add("secondary");
+    const compared = typeof answer.deviceMs === "number" && typeof answer.serverMs === "number";
+    $("clock-confirm").disabled = !compared;
+    $("clock-this-device").disabled = !compared;
+    $("clock-device").textContent = compared ? answer.deviceDisplay ?? when(answer.deviceMs) : "";
+    $("clock-server").textContent = compared ? answer.serverDisplay ?? when(answer.serverMs) : "";
+    if (!compared) showRefusal(answer.result === "same_machine" ? "same_machine" : "challenge");
   };
-  const quietly = (run) => () => run().catch(() => {});
   $("clock-key").addEventListener("submit", (event) => {
     event.preventDefault();
-    void quietly(compare)();
+    clearFeedback();
+    void compare();
   });
   const confirm = async () => {
-    const answer = await timed("confirm");
-    if (answer?.result === "confirmed") return show("clock-confirmed");
-    show(null);
-    if (answer === null) return;
-    await compare();
+    const answer = await timed("confirm", true);
+    if (answer?.result === "confirmed") $("clock-confirmed").hidden = false;
+    else if (answer !== null) await compare(true);
   };
-  $("clock-confirm").addEventListener("click", quietly(confirm));
+  $("clock-confirm").addEventListener("click", () => {
+    clearFeedback();
+    void confirm();
+  });
   // Choosing this device's time is the confirmation, measured against the clock just set.
-  $("clock-this-device").addEventListener("click", quietly(async () => {
-    const answer = await timed("set");
+  $("clock-this-device").addEventListener("click", async () => {
+    clearFeedback();
+    const answer = await timed("set", true);
     if (answer?.status === "set") return confirm();
-    if (answer === null) return show(null);
-    const refusal = $("clock-set-" + answer.reason);
-    show(refusal?.id ?? "clock-set-unknown");
-    await compare();
-  }));
+    if (answer === null) return;
+    showRefusal(answer.reason ?? "unknown");
+    await compare(true);
+  });
   // Any answer but the waiting one means the wait is over. A look that fails, or stalls past its
   // deadline, is tried again at the next turn. A refused try drops the confirmation, which the
   // waiting answer says: ask again then.
@@ -332,8 +370,8 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
         return location.replace(destination);
       }
       if (answer.error.params?.confirmed === false && !$("clock-confirmed").hidden) {
-        show(null);
-        void quietly(compare)();
+        clearFeedback();
+        void compare(true);
       }
     } catch {
     } finally {
