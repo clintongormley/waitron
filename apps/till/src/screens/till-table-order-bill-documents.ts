@@ -20,11 +20,7 @@ import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-import {
-  billActionRow,
-  billActions,
-  discountBillRow,
-} from "./table-bill-controls.js";
+import { billActionRow, billActions, discountBillRow } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";

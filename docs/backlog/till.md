@@ -713,6 +713,7 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Done, to attend to, new order:** served dishes grey with a tick; a fully served course moves into
   a collapsed Done after 10 seconds; while a new order is built everything above folds to its heading.
 - **Alerts:** lateness sits on its course heading in place of the Forgotten band.
+- **Menu icons:** use the two-person table icon and refine the smaller menu icons in the next cut.
 - **Courses/Bill:** remove the switch once Pay opens the guest's bill.
 - **A tap on a dish opens its sheet**, new or sent, with – n +, Serve buttons for sent dishes and
   Options without a course field. Nothing opens inside the list.
