@@ -169,6 +169,11 @@ export function formatAlertTime(iso: string | null): string {
   return formatRecentMinute(iso, currentLocale());
 }
 
+/** `formatAlertTime` for text that can only be a string: no-break spaces keep it on one line. */
+export function unbrokenAlertTime(iso: string | null): string {
+  return formatAlertTime(iso).replaceAll(" ", "\u00a0");
+}
+
 /** A screen's navigation label, under its own name or with its hyphens as underscores. */
 function navLabel(screen: string): string | null {
   for (const key of [`nav.${screen}`, `nav.${screen.replaceAll("-", "_")}`]) {

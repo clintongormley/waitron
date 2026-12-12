@@ -13,8 +13,8 @@ export interface TablePhoneRow {
 }
 
 export interface PhoneRowColumn {
-  /** On a phone, draws this pinned column's cell under the details, not beside them. Flat tables only.
-   * A cell with nothing to draw returns `nothing`: even an empty element leaves a gap. */
+  /** On a phone, draws this `pinned: "end"` column's cell under the details, not beside them.
+   * Flat tables only. A cell with nothing to draw returns `nothing`: even an empty element leaves a gap. */
   belowPhoneRow?: true;
 }
 

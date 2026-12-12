@@ -12,7 +12,7 @@ A fresh reader built a trial of this page on 12 Dec and said "build with changes
 
 | Size in lines | Product, from the trial | Tests, estimated |
 | --- | --- | --- |
-| Cut 9 | about +90/−35 | about +150/−170 |
+| Cut 9 (built: +102/−39 and +624/−299) | about +90/−35 | about +150/−170 |
 
 Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows.md`. This page goes into the PR as `docs/superpowers/plans/2026-12-12-n-a1920-alerts-phone.md`.
 
@@ -39,11 +39,11 @@ Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows
 ## Pieces used
 - The row: `wt-data-table`'s `phoneRow`, with `phoneRowJoined` and `phoneRowLabelled` (`packages/ui/src/components/wt-data-table-phone-row.ts`).
 - The words, times, areas and buttons: `renderAlertMessage`, `severityLabel`, `areaLabel`, `sourceLabel`, `formatAlertTime`, `goToLabel` (`apps/dashboard/src/widgets/alert-format.ts`) and the two `wt-button`s the column draws today.
-- **One new option in the shared table.** A phone row keeps its pinned end column beside the words. That is right for a 44 px ⋮, but these are one or two buttons with words, up to 160 px wide, and they cause half the squeeze. `belowPhoneRow: true` on a pinned column draws its cell under the details instead. Search: `rg 'pinned: "end"'` on the screens with a phone row; each of the others is a ⋮ column, so none has needed this. It works in flat tables only: in a table with expandable rows the trial's buttons disappeared, so the option's comment and `design-system.md` say so. Simply not pinning the column was tried, and it changed the wide table.
+- **One new option in the shared table.** A phone row keeps its pinned end column beside the words. That is right for a 44 px ⋮, but these are one or two buttons with words, up to 160 px wide, and they cause half the squeeze. `belowPhoneRow: true` on a column pinned to the end draws its cell under the details instead. Search: `rg 'pinned: "end"'` on the screens with a phone row; each of the others is a ⋮ or › column, so none has needed this. It works in flat tables only: in a table with expandable rows the trial's buttons disappeared, so the option's comment and `design-system.md` say so. Simply not pinning the column was tried, and it changed the wide table.
 - Not chosen: moving the buttons into a ⋮ menu. It would hide the one thing to do about an alert behind an extra tap, and would not match the bell.
 
 ## Build
-1. `wt-data-table-phone-row.ts`: the option is declared there, in a small interface that `DataTableColumn` extends, because `wt-data-table.ts` is one line under its size limit; this takes it to exactly 3,500. `phoneRowColumns` draws such a column's cell in a wrapping line under the details, and leaves it out of the pinned columns. An alert with no buttons, because the person may not open its page, leaves no empty space there.
+1. `wt-data-table-phone-row.ts`: the option is declared there, in a small interface that `DataTableColumn` extends, because `wt-data-table.ts` is within two lines of its 3,500-line limit. `phoneRowColumns` draws such a column's cell in a wrapping line under the details, and leaves it out of the pinned columns. An alert with no buttons, because the person may not open its page, leaves no empty space there.
 2. `alerts-screen.ts`: add `phoneRow` to both lists; mark the buttons column. The button styles may wrap at every width. A time in the details never splits ("Hoy" / "11:40" did at 320 px in Spanish).
 3. Remove the styles that only served the narrow table: hyphenation, and the width sums that left room for the Area, Since and Actions columns. The wide table keeps its own.
 4. `design-system.md` and `shared-pieces.md`: one line for the option. A pointer in the 7 Dec plan.
@@ -70,4 +70,4 @@ Before and after at 390 and 1440 px, English and Spanish, light and dark, both l
 
 They go to lane P, then the owner.
 
-`Design rule change:` List rows: Alerts joins the lists that use phone rows. New line: "Alerts on a phone: the alert's words in normal weight, then one grey line of how serious, area, where it came from and time, then its buttons, as in the bell." "At the end" for a status in List rows gains "(Alerts: first in the details)".
+`Design rule change:` List rows: Alerts joins the lists that use phone rows. New line: "Alerts on a phone: the alert's words in normal weight, then one grey line joined by ' · ': the alert's code if it has no wording, how serious, area, where it came from (left out when it is the area's own name) and when, or on Handled 'Handled:' with when and by whom. Then its buttons, side by side where they fit. The order is the bell's, which does not show where an alert came from." "At the end" for a status in List rows gains "(Alerts: first in the details, after the code of an alert with no wording)".

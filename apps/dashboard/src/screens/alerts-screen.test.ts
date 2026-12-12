@@ -77,6 +77,17 @@ async function pageOf(width: number, height: number): Promise<void> {
 const widePage = () => pageOf(1280, 900);
 
 type Table = HTMLElement & { updateComplete: Promise<unknown> };
+/** Pins the date alone, so waits keep running. */
+function today(iso: string): void {
+  vi.setSystemTime(new Date(iso));
+  onTestFinished(() => void vi.useRealTimers());
+}
+const listWidths = [390, 1280];
+const pageAt = (width: number) => pageOf(width, 900);
+const expectLayout = (el: AlertsScreen, width: number, test = "open-alerts-table") =>
+  expect
+    .poll(() => el.shadowRoot!.querySelector(`[data-test=${test}]`)!.hasAttribute("phone-rows"))
+    .toBe(width === 390);
 /** Waits until a list draws phone rows, so no check passes by reading the wide table. */
 async function phoneTable(el: AlertsScreen, test = "open-alerts-table"): Promise<Table> {
   const table = el.shadowRoot!.querySelector<Table>(`[data-test=${test}]`)!;
@@ -190,6 +201,43 @@ describe("dashboard-alerts-screen", () => {
   );
 
   it.each([
+    ["es-ES", "fiscal", "Facturación AEAT", "Ayer 12:00"],
+    ["ca-ES", "invoice_delivery", "Enviament de factures", "Ahir 12:00"],
+    ["en-GB", "invoice_delivery", "Invoice delivery", "Yesterday 12:00"],
+  ])(
+    "keeps every word of the Area and Since columns whole where the columns are narrowest (%s)",
+    async (locale, area, areaName, when) => {
+      today("2026-10-24T12:00:00Z");
+      setLocale(locale);
+      const alert: AlertView = { ...open, area, since: "2026-10-23T12:00:00.000Z" };
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({
+          listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [alert] }),
+        }),
+      });
+      el.style.inlineSize = "780px";
+      await flush(el);
+      await expectLayout(el, 780);
+      await document.fonts.ready;
+
+      const row = rows(el, "open-alerts-table")[0]!;
+      for (const [part, text] of [
+        ["alert-area", areaName],
+        ["alert-since", when],
+      ] as const) {
+        const words = row.querySelector(`[part="${part}"]`)!;
+        expect(shownText(words)).toBe(text);
+        expect(brokenWords(words), part).toEqual([]);
+        expectInside(
+          drawn(words, /\S+/g).flatMap(({ rects }) => rects),
+          words.getBoundingClientRect(),
+          text,
+        );
+      }
+    },
+  );
+
+  it.each([
     ["ca-ES", "Cerca avisos oberts"],
     ["ca-ES-valencia", "Busca avisos oberts"],
   ])("localises the open Alerts list in %s", async (locale, search) => {
@@ -227,9 +275,10 @@ describe("dashboard-alerts-screen", () => {
     expect(location.pathname).toBe("/alerts/view/open");
   });
 
-  it.each([true, false])(
-    "links and finds a Handled incident using the Open list with Fiscal filing access %s",
-    async (allowed) => {
+  it.each(listWidths.flatMap((width) => [true, false].map((allowed) => ({ allowed, width }))))(
+    "links and finds a Handled incident using the Open list with Fiscal filing access $allowed at $width px",
+    async ({ allowed, width }) => {
+      await pageAt(width);
       const drift: AlertView = {
         ...handled,
         key: "incident:drift",
@@ -251,6 +300,7 @@ describe("dashboard-alerts-screen", () => {
 
       await page.getByRole("tab", { name: "Handled" }).click();
       await flush(el);
+      await expectLayout(el, width, "handled-alerts-table");
       const handledRows = rows(el, "handled-alerts-table");
       expect(handledRows).toHaveLength(2);
       const handledRow = handledRows[0]!;
@@ -398,7 +448,8 @@ describe("dashboard-alerts-screen", () => {
     });
   }
 
-  it("switches to Handled and shows who handled it", async () => {
+  it.each(listWidths)("switches to Handled and shows who handled it at %d px", async (width) => {
+    await pageAt(width);
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api: stubApi() });
     await flush(el);
     const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
@@ -408,26 +459,32 @@ describe("dashboard-alerts-screen", () => {
     await userEvent.click(handledTab);
     await flush(el);
     expect(location.pathname).toBe("/alerts/view/handled");
+    await expectLayout(el, width, "handled-alerts-table");
     const text = rows(el, "handled-alerts-table")[0]!.textContent!;
     expect(text).toContain("Marta");
   });
 
-  it("names who handled an alert as written when the name holds a replacement pattern", async () => {
-    const api = stubApi({
-      listHandledAlerts: vi
-        .fn()
-        .mockResolvedValue({ visible: true, alerts: [{ ...handled, handledBy: "Marta $&" }] }),
-    });
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
-    await flush(el);
-    const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-    const handledTab = [...tabs.shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (t) => t.textContent!.includes("Handled"),
-    )!;
-    await userEvent.click(handledTab);
-    await flush(el);
-    expect(rows(el, "handled-alerts-table")[0]!.textContent!).toContain("Marta $&");
-  });
+  it.each(listWidths)(
+    "names who handled an alert as written when the name holds a replacement pattern at %d px",
+    async (width) => {
+      await pageAt(width);
+      const api = stubApi({
+        listHandledAlerts: vi
+          .fn()
+          .mockResolvedValue({ visible: true, alerts: [{ ...handled, handledBy: "Marta $&" }] }),
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+      await flush(el);
+      const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+      const handledTab = [...tabs.shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+        (t) => t.textContent!.includes("Handled"),
+      )!;
+      await userEvent.click(handledTab);
+      await flush(el);
+      await expectLayout(el, width, "handled-alerts-table");
+      expect(rows(el, "handled-alerts-table")[0]!.textContent!).toContain("Marta $&");
+    },
+  );
 
   it("refreshes who handled an alert when a person changes", async () => {
     const renamed: AlertView = { ...handled, handledBy: "Marta Ruiz" };
@@ -691,17 +748,22 @@ describe("dashboard-alerts-screen", () => {
     }
   });
 
-  it("shows the code of an alert it has no wording for, so it can still be identified", async () => {
-    const unworded: AlertView = { ...open, key: "incident:i9", code: "vendor.unmapped_check" };
-    const api = stubApi({
-      listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [open, unworded] }),
-    });
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
-    await flush(el);
-    const [worded, raw] = rows(el, "open-alerts-table");
-    expect(raw!.textContent).toContain("vendor.unmapped_check");
-    expect(worded!.textContent).not.toContain("payment.refund_unresolved");
-  });
+  it.each(listWidths)(
+    "shows the code of an alert it has no wording for, so it can still be identified, at %d px",
+    async (width) => {
+      await pageAt(width);
+      const unworded: AlertView = { ...open, key: "incident:i9", code: "vendor.unmapped_check" };
+      const api = stubApi({
+        listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [open, unworded] }),
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+      await flush(el);
+      await expectLayout(el, width);
+      const [worded, raw] = rows(el, "open-alerts-table");
+      expect(raw!.textContent).toContain("vendor.unmapped_check");
+      expect(worded!.textContent).not.toContain("payment.refund_unresolved");
+    },
+  );
 
   it("says someone handled an alert when the server records neither who nor when", async () => {
     await widePage();
@@ -778,11 +840,6 @@ describe("the alerts at phone width", () => {
     const shown = [...rows(el, `${tab}-alerts-table`)];
     expect(shown).toHaveLength(alerts.length);
     return { el, host, table, shown, scroll: table.shadowRoot!.querySelector(".scroll")! };
-  }
-  /** Pins the date alone, so waits keep running. */
-  function today(iso: string): void {
-    vi.setSystemTime(new Date(iso));
-    onTestFinished(() => void vi.useRealTimers());
   }
   afterEach(() => window.scrollTo(0, 0));
 

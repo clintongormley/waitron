@@ -39,15 +39,13 @@ import {
   type AlertDestination,
   severityLabel,
   sourceLabel,
+  unbrokenAlertTime,
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
 import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];
-
-const unbrokenAlertTime = (iso: string | null): string =>
-  formatAlertTime(iso).replaceAll(" ", "\u00a0");
 
 /** Open and recently handled alerts. Not in the navigation: the banner bell opens it. */
 @customElement("dashboard-alerts-screen")
