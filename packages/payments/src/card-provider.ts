@@ -38,6 +38,10 @@ export interface AddReaderResult {
   status: "paired" | "processing";
 }
 
+export type ReaderCheckResult =
+  | { charge: "refused" | "not_confirmed"; refund: "not_attempted"; reference: string }
+  | { charge: "confirmed"; refund: "confirmed" | "not_confirmed"; reference: string };
+
 export interface CardProviderContribution {
   readonly providerId: string;
   readonly credentialPurpose: Purpose;
@@ -73,6 +77,15 @@ export interface CardProviderContribution {
     ): Promise<AddReaderResult>;
     status(deps: CardProviderRuntimeDeps, providerRef: string): Promise<ReaderStatus>;
     remove(deps: CardProviderRuntimeDeps, providerRef: string): Promise<void>;
+    check?(
+      deps: CardProviderRuntimeDeps,
+      input: {
+        providerRef: string;
+        reference: string;
+        admitMoney: () => Promise<void>;
+        stopping?: AbortSignal;
+      },
+    ): Promise<ReaderCheckResult>;
   };
 }
 

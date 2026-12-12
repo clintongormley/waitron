@@ -3187,6 +3187,10 @@ async function bootServer(
         ring,
         environment: config.environment,
         pool: cardPool,
+        ...(config.onboardingIntent === undefined
+          ? {}
+          : { onboardingIntent: config.onboardingIntent }),
+        readerCheckStopping: AbortSignal.any([handoverGate.closed, printStop.signal]),
         paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
         providers: CARD_PROVIDERS,
         simulator: cardSimulator,

@@ -712,7 +712,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 - **Practice with card readers (A2002).** Verify NFC, QR and list pairing on Demo and Prepare
   boxes. Prepare also needs a separate reader check that takes and immediately refunds a small
-  charge. [Plan](superpowers/plans/2026-12-11-a2002-demo-card-reader.md#after-the-first-pr)
+  charge. The [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) covers the
+  Dashboard action and a real Solo check. Stripe is a separate cut. Prepare refuses Stripe's
+  `sk_live_` credentials, so a live Stripe reader cannot normally be added there.
 
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
   the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left

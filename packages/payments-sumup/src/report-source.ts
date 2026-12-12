@@ -4,6 +4,7 @@ import type { RefundEvidence, SettlementRecord, SettlementReportSource } from "@
 import type { SumUpClient, SumUpHistoryItem, SumUpTransaction } from "./client.js";
 import { SumUpCloudProvider } from "./provider.js";
 import { fromMajorUnits, refundOutcomeOf } from "./client.js";
+import { READER_CHECK_DESCRIPTION } from "./prepare-reader-check.js";
 
 type AuditCandidate = {
   state: string;
@@ -160,6 +161,14 @@ export function sumupSettlementReport(
             source.unreadableUnlinked++;
             continue;
           }
+          if (
+            t.type === "PAYMENT" &&
+            t.product_summary === READER_CHECK_DESCRIPTION &&
+            t.amount === 1 &&
+            t.currency === "EUR" &&
+            !known.has(t.transaction_id ?? "")
+          )
+            continue;
           if (t.type === "REFUND") {
             const at =
               typeof t.timestamp === "string" && Number.isFinite(Date.parse(t.timestamp))

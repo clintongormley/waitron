@@ -17,6 +17,7 @@ import { sumupClient, SumUpPairingRefused } from "./sumup-client.js";
 import type { SumUpClientOptions } from "./sumup-client.js";
 import { SumUpReconciler } from "./reconciler.js";
 import { SumUpCloudProvider } from "./provider.js";
+import { checkReader } from "./prepare-reader-check.js";
 import "./errors.js";
 
 const PROVIDER_ID = "sumup";
@@ -175,6 +176,9 @@ export const SUMUP_CARD_PROVIDER: CardProviderContribution = {
 
   readers: {
     canUnpair: true,
+    async check(deps, input) {
+      return checkReader(await sumupClientForVenue(deps), input);
+    },
     async list(deps) {
       const client = await sumupClientForVenue(deps);
       return (await client.listReaders())

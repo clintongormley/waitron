@@ -18,6 +18,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "payment.provider_in_use": 409,
   "payment.provider_disabled": 409,
   "module.disabled": 409,
+  "membership.not_primary": 409,
   "settings.out_of_date": 409,
   "settings.invalid": 500,
   "payment.pairing_refused": 400,
