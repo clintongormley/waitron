@@ -1399,6 +1399,13 @@ it("names the payment or payments on account that paid for a dish with nothing l
     );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("joins the payments on account in %s", (locale) => {
+  const params = { invoiceNumbers: ["S/90", "S/91", "S/92"] };
+  expect(codeMessage("give_back.paid_by_advance", locale, params)).toBe(
+    "El plat es va pagar amb els pagaments a compte S/90, S/91 i S/92.",
+  );
+});
+
 it("says how much the bill's own payments still hold before a payment on account's money is refunded", () => {
   const params = { money: "49.50" };
   expect(codeMessage("invoice_correction.own_money_left", "en", params)).toBe(
@@ -1420,6 +1427,10 @@ it("says what can still go back from a payment on account's own ticket, naming i
   expect(codeMessage("tender.refund_of_advance", "es", ticket)).toBe(
     "Este ticket o factura A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   );
+  for (const locale of ["ca-ES", "ca-ES-valencia"])
+    expect(codeMessage("tender.refund_of_advance", locale, ticket)).toBe(
+      "El tiquet o la factura A/12 correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
+    );
   expect(codeMessage("bill.refund_of_advance", "en", ticket)).toBe(
     "This payment was taken on account and has its own ticket or invoice A/12, so it is not refunded from the bill.",
   );
@@ -1827,13 +1838,13 @@ it("asks whether to keep, edit or remove an amount off a dish whose price a save
 const REGIME_REFUSALS = [
   [
     "unsupported",
-    "Receipts cannot be made full invoices at this venue. Give the customer the receipt as it is.",
-    "En este local los tickets no se pueden convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "Receipts cannot be made full invoices at this venue.",
+    "En este local los tickets no se pueden convertir en factura completa.",
   ],
   [
     "missing",
-    "This receipt has no filing record, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This receipt has no filing record, so it cannot become a full invoice.",
+    "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa.",
   ],
   [
     "voided",
@@ -1847,8 +1858,8 @@ const REGIME_REFUSALS = [
   ],
   [
     "filing_versions_unusable",
-    "This receipt's filed figures cannot be checked, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This receipt's filed figures cannot be checked, so it cannot become a full invoice.",
+    "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa.",
   ],
 ] as const;
 
@@ -1881,8 +1892,8 @@ it.each([
   ],
   [
     "advance_taken_off",
-    "This payment on account was already taken off the table's bill, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This payment on account was already taken off the table's bill, so it cannot become a full invoice.",
+    "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
   ],
 ] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
   const params = { saleId: "s1", reason };

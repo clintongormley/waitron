@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { codeMessage } from "../i18n/codes.js";
+import { CODE_TABLES, codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -69,6 +69,21 @@ describe("till-receipt-full-invoice", () => {
     await settle(el);
     expect(text(el)).toBe(`${es["full_invoice.make"]} ${es["full_invoice.make_hint"]}`);
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "explains an unsupported full invoice in %s",
+    async (locale) => {
+      const messages = CODE_TABLES.CREDIT_NOT_ADMITTED as Record<string, Record<string, string>>;
+      setLocale(locale);
+      const { el } = await mount(
+        vi.fn().mockRejectedValue({ code: "fiscal.credit_not_admitted", reason: "unsupported" }),
+      );
+      await settle(el);
+      expect(root(el).querySelector("[data-full-invoice-refused]")?.textContent?.trim()).toBe(
+        messages.unsupported![locale],
+      );
+    },
+  );
 
   it("draws nothing while it reads", async () => {
     const pending = deferred<unknown>();

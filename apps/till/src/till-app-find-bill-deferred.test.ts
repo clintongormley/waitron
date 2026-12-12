@@ -14,6 +14,7 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
+import { catalanCorrections } from "./i18n/strings/corrections.js";
 import type { TillApp } from "./till-app.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { CloseDeferredResult } from "./api/deferred-close-types.js";
@@ -181,6 +182,24 @@ it("a confirm sends the close as the read gave it, then the documents window ope
   );
   expect(closing(el)).toBeNull();
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "opens the customer document in %s after deferring a bill",
+  async (locale) => {
+    const { el } = await closeFromFindBill();
+    setLocale(locale);
+    await confirm(el);
+    await vi.waitFor(() => {
+      const dialog = documents(el)?.shadowRoot;
+      expect(dialog?.querySelector("wt-dialog")?.heading).toBe(
+        catalanCorrections["settlement.document"],
+      );
+      expect(dialog?.querySelector("[data-settlement-done]")?.textContent?.trim()).toBe(
+        catalanCorrections["settlement.done"],
+      );
+    });
+  },
+);
 
 it("offers the close on a placed Counter bill not yet invoiced that a device without the Counter collects", async () => {
   const placedCounter = {

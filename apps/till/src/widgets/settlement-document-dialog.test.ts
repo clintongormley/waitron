@@ -23,6 +23,7 @@ import { deepActive } from "../../test/cash-pay.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
+import { valencianCorrections } from "../i18n/strings/corrections.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
@@ -717,6 +718,18 @@ function closingProps(state: ClosingState, email = false) {
     },
   };
 }
+
+it.each([
+  [false, valencianCorrections["settlement.closing_prints_no_email"]],
+  [true, valencianCorrections["settlement.closing_prints"]],
+])("uses a Valencian print note when email is %s", async (email, note) => {
+  setLocale("ca-ES-valencia");
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    closingProps("prints", email),
+  );
+  expect(el.shadowRoot!.querySelector("[data-settlement-closing]")?.textContent?.trim()).toBe(note);
+});
 
 for (const language of ["en", "es"] as const)
   for (const state of Object.keys(closingLines) as ClosingState[])
