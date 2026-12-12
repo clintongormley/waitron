@@ -452,7 +452,9 @@ Turning it off needs no new sign-in confirmation.
 
 If you restore a backup made before connecting to Cloud, open **Cloud services** in **System** and choose **Connect to Cloud** again.
 
-If Cloud access has ended, because someone chose **Stop Cloud access** on the box or removed the venue in Waitron Cloud, **Cloud services** says so. On the main box, choose **Connect again** to add the venue to Waitron Cloud as a new venue.
+If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it adds the venue to Waitron Cloud as a new venue.
+
+If **Cloud services** says **Cloud demo expired**, you can still use the Demo on the box.
 
 If Cloud says another box took over and this box could not confirm it, check which box is serving before reconnecting.
 

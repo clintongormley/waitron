@@ -74,10 +74,13 @@ start request naming no venue, so Cloud adds the box as a new venue.
 
 When a Cloud Demo has received its expiry date, Cloud Services shows **Cloud demo expired** at
 that time, even if the box starts offline. The next installation refresh retires the connection
-without sending a renewal. You can still use the local Demo. A retired Cloud Demo has no
-**Connect again** action. The box checks the date against its own clock. A clock set ahead can
-retire the connection early. Correcting the clock leaves it retired. A box that never received
-the date can still show Cloud as unavailable.
+without sending a renewal. You can still use the local Demo. Cloud treats the expiry date as the
+latest time its access pass can be used. The box uses its own clock to show expiry and retire the
+connection, so a fast clock can do both early. A pass the box still holds can be used until the
+next refresh or its own expiry. Correcting the clock after retirement leaves the connection
+retired. A box that never received the date can still show Cloud as unavailable.
+
+Cloud Demo access ends permanently when you stop it or the date passes.
 
 Choose **Stop Cloud access**, read the consequences, then confirm. You need a live
 local manager session. You can stop access even after this node loses its primary
@@ -542,9 +545,9 @@ asks Cloud to reissue the request; the Cloud owner approves it as in step 2. Aft
 **Check reconnection** sends the reissue again with the same keys. A fresh request does not carry
 a stop recorded only in the unreadable file.
 
-**Connect again** on a revoked installation sets a completed `cloud/replacement.json` aside under
-the same kind of second name (`replacement.json.set-aside-<time>`), so the next start does not
-import the old connection. Its contents stay until a reset.
+When **Connect again** is available, choosing it sets a completed `cloud/replacement.json` aside
+under the same kind of second name (`replacement.json.set-aside-<time>`), so the next start does
+not import the old connection. Its contents stay until a reset.
 
 Reconnecting registers the replacement with Cloud. Installing the new WireGuard tunnel remains
 an operator step. For a test installation using the separate staff entrance, the certificate

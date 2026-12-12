@@ -837,7 +837,7 @@ export class CloudServicesScreen extends LitElement {
       ${
         this.confirmingStop
           ? html`<div role="group" aria-label=${t("cloud.stop")}>
-              <p>${t("cloud.stop_help")}</p>
+              <p>${t(s.demo ? "cloud.demo_stop_help" : "cloud.stop_help")}</p>
               <wt-form-actions>
                 <wt-button
                   id="cancel-stop"

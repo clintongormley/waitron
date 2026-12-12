@@ -1187,6 +1187,30 @@ it("says Cloud access has ended and connects again from the start on the primary
   ]);
   expect(el.shadowRoot!.textContent).not.toContain("has ended");
 });
+it("warns that stopping a Cloud Demo permanently ends its Cloud access", async () => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale("en");
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "complete",
+      configured: true,
+      isPrimary: true,
+      code: "",
+      demo: true,
+      installation: { state: "active", services: [] },
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
+  click(el, "stop-access");
+  await flush(el);
+  const confirmation = el.shadowRoot!.querySelector(
+    '[role="group"][aria-label="Stop Cloud access"]',
+  );
+  expect(confirmation?.textContent).toContain("This permanently ends Cloud access for this Demo.");
+  expect(confirmation?.textContent).not.toContain("Connect again");
+});
 it.each([
   ["en", true, "Cloud demo expired."],
   ["es", true, "La demo de Cloud ha caducado."],

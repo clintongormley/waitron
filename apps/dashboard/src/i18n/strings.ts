@@ -779,6 +779,8 @@ export const en = {
   "cloud.stop": "Stop Cloud access",
   "cloud.confirm_stop": "Confirm stop",
   "cloud.cancel_stop": "Keep Cloud access",
+  "cloud.demo_stop_help":
+    "This permanently ends Cloud access for this Demo. You can still use the Demo on the box.",
   "cloud.stop_help":
     "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
   "cloud.state_unconfigured": "Not configured",
@@ -6145,6 +6147,8 @@ export const es: Record<StringKey, string> = {
   "cloud.stop": "Detener el acceso a Cloud",
   "cloud.confirm_stop": "Confirmar detención",
   "cloud.cancel_stop": "Mantener el acceso a Cloud",
+  "cloud.demo_stop_help":
+    "Esto termina definitivamente el acceso a Cloud de esta demo. Puedes seguir usando la demo en el servidor.",
   "cloud.stop_help":
     "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
   "cloud.state_unconfigured": "Sin configurar",
