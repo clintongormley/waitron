@@ -4481,8 +4481,6 @@ describe("add a device", () => {
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
     "uses Help to explain when to deny a pairing request in %s",
     async (locale) => {
-      const previous = currentLocale();
-      onTestFinished(() => setLocale(previous));
       setLocale(locale);
       const el = await openAdd(stubApi());
       await openPair(el);

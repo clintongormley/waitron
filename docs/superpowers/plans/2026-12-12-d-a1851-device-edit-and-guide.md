@@ -53,4 +53,9 @@ guide while you add a device or match its number.
 
 Estimate +190/−75 product and copy lines, +140/−45 test lines, and +60/−25 guide lines in one PR.
 
+**12 December follow-up.** The watcher wrote in Lane D’s `questions.md` at 05:01, “The two
+optional points (a Spanish hint 5 px past its field; Help on the number step repeating the prompt)
+are yours to fix meanwhile.” The profile-switching hint now wraps within the field width. The
+number step’s Help explains when to choose Deny, matching the Devices guide section it links to.
+
 [spec]: ../specs/2026-12-04-a1851-devices-and-pairing-design.md#part-4--the-list-the-edit-dialog-and-delete-frames-m1-m6-m7
