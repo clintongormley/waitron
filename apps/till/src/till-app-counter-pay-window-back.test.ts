@@ -357,6 +357,7 @@ describe("till-app: an answer that arrives with a window open at the Counter", (
     expect([counter(el).stage, counter(el).store.id]).toEqual(["collect", id]);
     await openReport(el);
     await windowStep(page);
+    const { replace } = trackHistory();
 
     answer();
 
@@ -364,6 +365,7 @@ describe("till-app: an answer that arrives with a window open at the Counter", (
     expect(el.api.collectOrder).toHaveBeenCalledOnce();
     expect(report(el)).toHaveLength(1);
     await settledAt(page.index, `${page.pathname}/payment/receipt`);
+    expect(pushedPaths(replace)).toEqual([`${page.pathname}/payment/receipt`]);
 
     await pressBack(el);
     await expect.poll(() => receipt(el)).toBeNull();
