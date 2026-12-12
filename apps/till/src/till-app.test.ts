@@ -3,6 +3,7 @@ import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { loadedAs } from "../test/page-load.js";
+import { pushedPaths, settledAt } from "../test/window-back.js";
 import {
   balanceOf,
   choosePayMethod,
@@ -37,7 +38,7 @@ import {
   pressCashKeys,
   typeCash,
 } from "../test/cash-pay.js";
-import { leaveCoordinatorFor } from "@waitron/ui";
+import { leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox, applyTokens, currentContentLanguages } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -16829,10 +16830,11 @@ describe("till-app", () => {
       c.store.addProduct(sandwich, "1");
       const pushHistory = vi.spyOn(history, "pushState");
       const path = location.pathname;
+      const index = navigationGuardFor(window)!.position.index;
       await pickSecondMenu(el);
       await flush(el);
-      expect(location.pathname).toBe(path);
-      expect(pushHistory).not.toHaveBeenCalled();
+      await settledAt(index, path);
+      expect(pushedPaths(pushHistory)).toEqual([`${path}/window/1`]);
       expect(counter(el)!.selectedMenuId).toBe("cat-drinks");
       expect(c.store.lines[0]!.product.id).toBe("bocadillo");
       el.remove();
@@ -17138,8 +17140,11 @@ describe("till-app", () => {
 
       // Switch to the non-default menu and ring a line — a mid-order switch STICKS (the control: it must
       // NOT be reset while the order is in progress, or it would fight the waiter).
+      const index = navigationGuardFor(window)!.position.index;
+      const counterPath = location.pathname;
       await pickSecondMenu(el);
       await flush(el);
+      await settledAt(index, counterPath);
       c.store.addProduct(beer, "1");
       await el.updateComplete;
       expect(selected(el)).toBe("cat-drinks");
@@ -17465,6 +17470,8 @@ describe("remembered dietary filters", () => {
     }));
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
+    const path = location.pathname;
+    const index = navigationGuardFor(window)!.position.index;
     await showCounterMenu(c);
     await pick(c, "vegan");
     await pick(c, "no-fish");
@@ -17477,13 +17484,17 @@ describe("remembered dietary filters", () => {
     );
     await flush(el);
     expect(names(el)).toEqual(["Ensalada"]);
-    expect(push).not.toHaveBeenCalled();
+    await settledAt(index + 1, `${path}/window/1`);
+    expect(pushedPaths(push)).toEqual([`${path}/window/1`]);
     expect(replace).not.toHaveBeenCalled();
     expect(
       c.store.lines.map((line) => ({ name: line.product.name, quantity: line.quantity })),
     ).toEqual(before);
     widget.shadowRoot!.querySelector<HTMLElement>("wt-dialog [slot=footer]:last-child")!.click();
     await flush(el);
+    await settledAt(index, path);
+    expect(pushedPaths(push)).toEqual([`${path}/window/1`]);
+    expect(replace).not.toHaveBeenCalled();
     const chosen = { diets: ["vegan", "no-fish"], exclude: { nuts: ["walnuts"] } };
     expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
     selectTab(el, "floor");

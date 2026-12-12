@@ -1,4 +1,5 @@
-import { expect, vi } from "vitest";
+import { expect, vi, type MockInstance } from "vitest";
+import { navigationGuardFor } from "@waitron/ui";
 import type { TillApp } from "../src/till-app.js";
 import { flush } from "./allergy-app-fixture.js";
 
@@ -11,6 +12,20 @@ export function drawn(root: Document | ShadowRoot, selector: string): HTMLElemen
 }
 export const openDialogs = (root: Document | ShadowRoot = document) => drawn(root, "dialog[open]");
 export const openPopovers = () => drawn(document, ":popover-open");
+
+/** The addresses `pushState` was called with, without the test page's query. */
+export function pushedPaths(push: MockInstance<History["pushState"]>): string[] {
+  return push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname);
+}
+
+/** Waits for history to come to rest at entry `index` with address `pathname`, nothing pending: a
+ * closed window's step removed. */
+export async function settledAt(index: number, pathname: string): Promise<void> {
+  const guard = navigationGuardFor(window)!;
+  await expect
+    .poll(() => [guard.hasPendingNavigation, guard.position.index, location.pathname])
+    .toEqual([false, index, pathname]);
+}
 
 export async function pressBack(el: TillApp): Promise<void> {
   const popped = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
