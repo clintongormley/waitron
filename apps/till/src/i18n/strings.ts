@@ -856,7 +856,7 @@ export const en = {
   "visit.next": "Next",
   "login.loading": "Loading…",
   "login.no_staff": "No staff available",
-  "login.load_failed": "Could not load staff.",
+  "login.load_failed": "Staff could not be loaded.",
   "login.kitchen_unavailable": "The kitchen screen could not be loaded.",
   "login.error": "Could not log in.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.

@@ -212,7 +212,7 @@ export class TillApi extends FindBillApi {
   }
 
   forAccountVisit(person: SessionPerson, onRefused: () => void): TillApi {
-    const api = new TillApi(this.#baseUrl, this.#fetchImpl);
+    const api = new TillApi(this.#baseUrl, this.#fetchFor(null));
     api.namePersonFrom(() => person, onRefused);
     return api;
   }

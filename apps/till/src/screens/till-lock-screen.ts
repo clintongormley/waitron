@@ -28,7 +28,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   failedTillRead,
   watchFirstRead,
-  type FailedReadView,
+  startFirstRead,
   type FirstReadView,
 } from "../state/first-read.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
@@ -296,15 +296,6 @@ export class TillLockScreen extends LitElement {
         grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
       }
 
-      .chooser-screen .operator-button {
-        --wt-action-text-align: start;
-        --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
-      }
-
-      .chooser-screen .operator-button::part(button) {
-        block-size: 100%;
-      }
-
       .actions .cancel::part(button) {
         overflow-wrap: anywhere;
       }
@@ -397,7 +388,7 @@ export class TillLockScreen extends LitElement {
   @state() private pinChanged = false;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
-  @state() private visitStaffFailed?: FailedReadView;
+  @state() private visitStaffRead: FirstReadView = "quiet";
   @state() private visit?: AccountVisitor;
   #visitApi?: TillApi;
 
@@ -411,6 +402,7 @@ export class TillLockScreen extends LitElement {
   #staffLive?: { stop(): void };
   #initialStaffRead?: Promise<void>;
   #stopKitchenRead?: () => void;
+  #cancelVisitRead?: () => void;
   #visitIdle?: pageSignIn.AccountVisitIdle;
   #endingVisit?: Promise<void>;
 
@@ -470,6 +462,7 @@ export class TillLockScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#cancelVisitRead?.();
     this.#stopKitchenRead?.();
     this.#stopKitchenRead = undefined;
     this.#staffLive?.stop();
@@ -537,21 +530,27 @@ export class TillLockScreen extends LitElement {
   }
 
   async #findYourself(): Promise<void> {
-    const connection = this.#connection;
+    this.#cancelVisitRead?.();
     this.finding = true;
     this.pinChanged = false;
     this.visitStaff = undefined;
-    this.visitStaffFailed = undefined;
+    this.visitStaffRead = "quiet";
+    const { result, cancel } = startFirstRead(
+      (signal) => this.api.listVisitStaff(signal),
+      (stage) => (this.visitStaffRead = stage),
+    );
+    this.#cancelVisitRead = cancel;
     try {
-      const staff = await this.api.listVisitStaff();
-      if (connection === this.#connection) this.visitStaff = staff;
+      const staff = await result;
+      if (this.#cancelVisitRead === cancel) this.visitStaff = staff;
     } catch (error) {
-      if (connection === this.#connection)
-        this.visitStaffFailed = failedTillRead(error, "login.load_failed");
+      if (this.finding && this.isConnected && this.#cancelVisitRead === cancel)
+        this.visitStaffRead = failedTillRead(error, "login.load_failed");
     }
   }
 
   async #closeVisitPicker(): Promise<void> {
+    this.#cancelVisitRead?.();
     this.finding = false;
     this.visitSearch = "";
     await this.updateComplete;
@@ -700,7 +699,7 @@ export class TillLockScreen extends LitElement {
     if (this.finding && !this.selected && !this.#kitchen())
       return visitPicker({
         staff: this.visitStaff,
-        failed: this.visitStaffFailed,
+        read: this.visitStaffRead,
         query: this.visitSearch,
         search: (value) => (this.visitSearch = value),
         choose: (person) => this.#select(person),
@@ -724,7 +723,10 @@ export class TillLockScreen extends LitElement {
           .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
         ></wt-language-chooser>
       </div>
-      <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
+      <div
+        class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}
+        ?data-paired-till=${list && this.deviceId !== undefined}
+      >
         ${this.#renderLogo()} ${list || this.kitchenUnavailable ? nothing : noBox}
         ${
           this.kitchenUnavailable
@@ -894,7 +896,7 @@ export class TillLockScreen extends LitElement {
   #renderList(notice: TemplateResult | typeof nothing) {
     return html`
       ${this.#renderHeading("login.pick_operator")} ${notice}
-      ${this.pinChanged ? html`<p class="status" role="status">${t("visit.pin_changed")}</p>` : nothing}
+      ${this.pinChanged ? html`<p class="status pin-changed" role="status">${t("visit.pin_changed")}</p>` : nothing}
       ${this.#renderRoster()}
       ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
     `;

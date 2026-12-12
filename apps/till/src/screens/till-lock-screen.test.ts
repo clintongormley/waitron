@@ -114,9 +114,10 @@ describe("till-lock-screen", () => {
     const locale = currentLocale();
     onTestFinished(() => setLocale(locale));
     setLocale("en-GB");
+    const roster = Promise.withResolvers<Response>();
     const api = new TillApi("", async (url) => {
       if (url === "/api/staff") return Response.json([ana]);
-      if (url === "/api/session/visit/staff") return Response.json([ana, ben]);
+      if (url === "/api/session/visit/staff") return roster.promise;
       throw new Error(`Unexpected request: ${String(url)}`);
     });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
@@ -126,7 +127,20 @@ describe("till-lock-screen", () => {
       .element(page.getByRole("button", { name: "Ben", exact: true }))
       .not.toBeInTheDocument();
 
-    await page.getByRole("button", { name: "Someone else…" }).click({ timeout: 2000 });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => vi.useRealTimers());
+    click(el, ".someone-else");
+    await flushFake(el);
+    expect(query(el, ".read-list-shapes")).toBeNull();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(
+      query(el, ".read-list-shapes wt-placeholder")!.getBoundingClientRect().height,
+    ).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(4700);
+    expect(query(el, '[data-stage="waiting"]')).not.toBeNull();
+    roster.resolve(Response.json([ana, ben]));
+    await flushFake(el);
+    vi.useRealTimers();
     await expect.element(page.getByRole("heading", { name: "Find yourself" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Ben", exact: true })).toBeVisible();
     await page.getByRole("searchbox", { name: "Type your name" }).fill("be", { timeout: 2000 });
@@ -251,6 +265,8 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByRole("button", { name: "Listo", exact: true }))
       .not.toBeInTheDocument();
+    const pad = query(el, "till-account-visit")!.shadowRoot!.querySelector("till-numeric-pad")!;
+    const keyTop = pad.getBoundingClientRect().top;
     await blurAll();
     const deadline = () => JSON.parse(sessionStorage.getItem("waitron.pageAccountVisit")!).idleBy;
     const beforeTyping = deadline();
@@ -270,6 +286,7 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByText(t("pin.invalid"), { exact: true }), { timeout: 2000 })
       .toBeVisible();
+    expect(pad.getBoundingClientRect().top).toBe(keyTop);
     for (const [digits, action] of [
       ["0123", "Siguiente"],
       ["9999", "Siguiente"],

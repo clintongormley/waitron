@@ -321,8 +321,8 @@ export class DeviceSessionApi extends MenuApi {
       "GET",
     );
   }
-  listVisitStaff(): Promise<StaffMember[]> {
-    return this.#request("/api/session/visit/staff", "GET", undefined, undefined, {
+  listVisitStaff(signal?: AbortSignal): Promise<StaffMember[]> {
+    return this.#request("/api/session/visit/staff", "GET", undefined, signal, {
       namesPerson: false,
     });
   }

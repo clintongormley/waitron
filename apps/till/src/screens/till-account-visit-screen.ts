@@ -119,7 +119,13 @@ export class TillAccountVisit extends LitElement {
       }
       .pin-status {
         margin-block: var(--wt-space-4);
-        min-block-size: var(--wt-space-4);
+        block-size: var(--wt-till-pin-status-height);
+        inline-size: 100%;
+        overflow: auto;
+      }
+      .pin-status .form-message {
+        margin-block-end: 0;
+        text-align: center;
       }
       .pin .pad-wrap,
       .pin-next {
@@ -329,41 +335,37 @@ export class TillAccountVisit extends LitElement {
             ? html`<p class="muted">${t("clock.not_clocked_in")}</p>`
             : clock
               ? floorOperatorStatus(clock, this.#now.now)
-              : nothing
+              : this.clockingAvailable
+                ? html`<p aria-hidden="true">&nbsp;</p>`
+                : nothing
         }
       </header>
       ${todayShiftBox(this.shifts, this.#now.now)}
       ${
-        message && !state
+        state === "out"
+          ? html`<wt-button
+              class="visit-clock"
+              variant="primary"
+              .disabled=${this.#time.clockActionBusy}
+              @click=${() => this.#clockAction("in")}
+              >${t("clock.in")} · ${clockTime(this.#now.now)}</wt-button
+            >`
+          : state
+            ? floorShiftActions(state, this.#time.clockActionBusy, (action) =>
+                this.#clockAction(action),
+              )
+            : this.clockingAvailable && !message
+              ? html`<wt-placeholder class="visit-clock"></wt-placeholder>`
+              : nothing
+      }
+      ${
+        message
           ? firstReadNotice(
               this.#time.clockReadUnreachable ? "unreachable" : { failed: message },
               readStateCopy(currentLocale()),
               () => this.#time.refreshClock(),
               true,
             )
-          : state === "out"
-            ? html`<wt-button
-                class="visit-clock"
-                variant="primary"
-                .disabled=${this.#time.clockActionBusy}
-                @click=${() => this.#clockAction("in")}
-                >${t("clock.in")} · ${clockTime(this.#now.now)}</wt-button
-              >`
-            : state
-              ? floorShiftActions(state, this.#time.clockActionBusy, (action) =>
-                  this.#clockAction(action),
-                )
-              : this.clockingAvailable
-                ? html`<wt-placeholder class="visit-clock"></wt-placeholder>`
-                : nothing
-      }
-      ${
-        state && message
-          ? html`${formMessage(message)}<wt-button
-                variant="secondary"
-                @click=${() => this.#time.refreshClock()}
-                >${t("clock.retry")}</wt-button
-              >`
           : nothing
       }
       <div class="group">
@@ -491,7 +493,7 @@ export class TillAccountVisit extends LitElement {
           html`<h1>${t(pinPrompts[this.pinStep]!)}</h1>
             <p class="muted">${fill(t("visit.pin_step"), { step: String(this.pinStep + 1) })}</p>
             <div class="pin-status">
-              ${pinDots(this.draft)}${formMessage(this.error)}
+              ${pinDots(this.draft, Boolean(this.error))}${formMessage(this.error)}
               ${this.#throttle.remaining > 0 ? html`<span aria-hidden="true">${fill(t("login.throttled"), { n: String(this.#throttle.remaining) })}</span>` : nothing}
             </div>
             <div class="pad-wrap" ?inert=${this.busy || this.#throttle.remaining > 0}>

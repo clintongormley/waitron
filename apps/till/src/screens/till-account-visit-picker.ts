@@ -1,4 +1,4 @@
-import { foldForSearch } from "@waitron/shared";
+import { searchBy } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-initials.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -9,7 +9,7 @@ import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { css, html, nothing } from "lit";
 import type { StaffMember } from "../api/device-session-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import type { FailedReadView } from "../state/first-read.js";
+import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 
 export const visitPickerStyles = css`
@@ -18,6 +18,7 @@ export const visitPickerStyles = css`
     background: var(--wt-color-surface);
   }
   .find-yourself wt-input,
+  .find-yourself .first-content-read,
   .visit-roster {
     inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-form-max-width));
     margin: var(--wt-space-3) auto;
@@ -36,9 +37,21 @@ export const visitPickerStyles = css`
   .visit-roster .first-read-notice {
     margin: var(--wt-space-3);
   }
-  .chooser-screen:has(.someone-else) .heading {
+  .chooser-screen .operator-button {
+    --wt-action-text-align: start;
+    --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
+  }
+
+  .chooser-screen .operator-button::part(button) {
+    block-size: 100%;
+  }
+  [data-paired-till] .heading {
     text-align: center;
-    font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
+    font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
+  }
+  .status.pin-changed {
+    text-align: center;
+    margin-block-end: var(--wt-space-3);
   }
   .someone-else {
     --wt-tap-min: var(--wt-menu-row-height);
@@ -53,7 +66,7 @@ export const visitPickerStyles = css`
 
 export function visitPicker(options: {
   staff: StaffMember[] | undefined;
-  failed: FailedReadView | undefined;
+  read: FirstReadView;
   query: string;
   search: (value: string) => void;
   choose: (person: StaffMember) => void;
@@ -61,10 +74,8 @@ export function visitPicker(options: {
   retry: () => void;
 }) {
   const search = t("login.search_name");
-  const query = foldForSearch(options.query.trim());
-  const matches = options.staff?.filter(({ displayName }) =>
-    foldForSearch(displayName).includes(query),
-  );
+  const matches =
+    options.staff && searchBy(options.query, options.staff, ({ displayName }) => displayName);
   return html`<wt-full-screen-panel class="visit-edge find-yourself">
     <header slot="header">
       <wt-top-bar
@@ -84,33 +95,39 @@ export function visitPicker(options: {
         @wt-change=${(event: CustomEvent<{ value: string }>) => options.search(event.detail.value)}
       ></wt-input>
     </header>
-    <div class="visit-roster" aria-busy=${!options.failed && !matches ? "true" : nothing}>
-      ${
-        options.failed
-          ? firstReadNotice(options.failed, options.retry, true)
-          : !matches
-            ? listReadShapes()
-            : matches.length
-              ? matches.map(
-                  (person, index) =>
-                    html`<wt-menu-row
-                      action
-                      chevron
-                      ?divider=${index < matches.length - 1}
-                      .label=${person.displayName}
-                      @click=${() => options.choose(person)}
-                      ><wt-initials
-                        slot="leading"
-                        .name=${person.displayName}
-                        .locale=${currentLocale()}
-                      ></wt-initials
-                    ></wt-menu-row>`,
-                )
-              : emptyReadMessage(
-                  t(options.staff?.length ? "form.combobox_no_results" : "login.no_staff"),
-                )
-      }
-    </div>
+    ${
+      !matches && !firstReadFailed(options.read)
+        ? options.read === "quiet"
+          ? nothing
+          : html`<div class="first-content-read">
+              ${listReadShapes()}${firstReadNotice(options.read)}
+            </div>`
+        : html`<div class="visit-roster">
+            ${
+              !matches
+                ? firstReadNotice(options.read, options.retry, true)
+                : matches.length
+                  ? matches.map(
+                      (person, index) =>
+                        html`<wt-menu-row
+                          action
+                          chevron
+                          ?divider=${index < matches.length - 1}
+                          .label=${person.displayName}
+                          @click=${() => options.choose(person)}
+                          ><wt-initials
+                            slot="leading"
+                            .name=${person.displayName}
+                            .locale=${currentLocale()}
+                          ></wt-initials
+                        ></wt-menu-row>`,
+                    )
+                  : emptyReadMessage(
+                      t(options.staff?.length ? "form.combobox_no_results" : "login.no_staff"),
+                    )
+            }
+          </div>`
+    }
   </wt-full-screen-panel>`;
 }
 

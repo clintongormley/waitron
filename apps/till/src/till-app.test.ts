@@ -1491,12 +1491,12 @@ describe("till-app", () => {
     }
   });
 
-  it("draws the lock screen's text at the 14px body size and its heading at the 18px large size", async () => {
+  it("draws the paired lock screen at the 14px body size with its 24px heading", async () => {
     const { el } = await mountApp();
     await flush(el);
     const screen = lock(el)!.shadowRoot!;
     expect(getComputedStyle(screen.querySelector(".screen")!).fontSize).toBe("14px");
-    expect(getComputedStyle(screen.querySelector(".heading")!).fontSize).toBe("18px");
+    expect(getComputedStyle(screen.querySelector(".heading")!).fontSize).toBe("24px");
   });
 
   it("starts on the lock screen", async () => {
