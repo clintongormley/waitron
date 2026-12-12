@@ -39,6 +39,7 @@ import {
   openDialogs,
   openPopovers,
   pressBack,
+  settledAt,
   whileStepRemoval,
 } from "../test/window-back.js";
 import { openSentDetails } from "../test/open-sent-row.js";
@@ -234,6 +235,34 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
     await backReachesTheMenu(el, order);
+  });
+
+  it("a Back that overtakes Discard's removal of two steps shows the menu, one entry back", async () => {
+    const { el, order, base } = await optionsOnPhone();
+    await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
+    await flush(el);
+    await pressBack(el);
+    await expect.poll(() => unsavedQuestion(el).open).toBe(true);
+    await expectWindowSteps(2, base);
+    const go = history.go.bind(history);
+    let removal: (() => void) | undefined;
+    const held = vi.spyOn(history, "go").mockImplementationOnce((delta) => {
+      removal = () => go(delta);
+    });
+    onTestFinished(() => held.mockRestore());
+    emit(unsavedQuestion(el), "wt-unsaved-choice", { decision: "discard" });
+    await expect.poll(() => removal).toBeDefined();
+    expect(openDialogs(document)).toEqual([]);
+
+    await pressBack(el);
+    await expectWindowSteps(0, base);
+    const address = location.pathname;
+    removal!();
+
+    await settledAt(base - 1, `${address}/pane/menu`);
+    await expect.poll(() => shownView(order)).toBe("menu");
+    await tapDish(el, "Flan");
+    expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak", "Flan"]);
   });
 });
 

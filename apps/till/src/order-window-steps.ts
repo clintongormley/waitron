@@ -34,7 +34,8 @@ export class OrderWindowSteps implements ReactiveController {
   #stop?: () => void;
   #timer?: ReturnType<typeof setTimeout>;
   #ownMove = false;
-  #removing = false;
+  /** The history index the step removal under way ends at. */
+  #removingTo?: number;
   #asked?: OrderWindow;
   readonly #waiting: ((arrived: boolean) => void)[] = [];
 
@@ -53,7 +54,7 @@ export class OrderWindowSteps implements ReactiveController {
     this.#stop?.();
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    this.#removing = false;
+    this.#removingTo = undefined;
     for (const settle of this.#waiting.splice(0)) settle(false);
   }
 
@@ -61,13 +62,13 @@ export class OrderWindowSteps implements ReactiveController {
    * leaves the page first: until then history shows an entry the removal is about to leave, and a
    * move made meanwhile would be undone by it. */
   afterRemoval(action: () => void): void {
-    if (this.#removing) this.#waiting.push((arrived) => arrived && action());
+    if (this.#removingTo !== undefined) this.#waiting.push((arrived) => arrived && action());
     else action();
   }
 
   /** While a step removal is under way: whether it arrives before the till leaves the page. */
   removal(): Promise<boolean> | undefined {
-    if (this.#removing) return new Promise((settle) => this.#waiting.push(settle));
+    if (this.#removingTo !== undefined) return new Promise((settle) => this.#waiting.push(settle));
   }
 
   /** Runs a scheduled check now, so a table's address rewritten in the task a window closed in,
@@ -93,7 +94,8 @@ export class OrderWindowSteps implements ReactiveController {
   #sync(): void {
     const guard = navigationGuardFor(window);
     // The end of a pending move or own move schedules this again.
-    if (!guard || guard.hasPendingNavigation || this.#removing || this.#ownMove) return;
+    if (!guard || guard.hasPendingNavigation || this.#removingTo !== undefined || this.#ownMove)
+      return;
     clearTimeout(this.#timer);
     this.#timer = undefined;
     if (!this.steps.takesWindowSteps()) return;
@@ -103,14 +105,19 @@ export class OrderWindowSteps implements ReactiveController {
     if (open >= shown) return;
     // Only steps this history holds can be gone back over: a reloaded address has none below it.
     if (guard.position.index < shown - open) return this.steps.replace(open);
-    this.#removing = true;
-    history.go(open - shown);
+    this.#removingTo = guard.position.index - (shown - open);
+    history.go(-1);
   }
 
-  /** On each arrival in history: whether it was the step removal, which needs nothing else. */
+  /** On each arrival in history: whether it was the step removal, which needs nothing else. Steps
+   * go one at a time: a longer move would overshoot when Back is pressed before it runs. */
   arrived(): boolean {
-    if (!this.#removing) return false;
-    this.#removing = false;
+    if (this.#removingTo === undefined) return false;
+    if (navigationGuardFor(window)!.position.index > this.#removingTo) {
+      history.go(-1);
+      return true;
+    }
+    this.#removingTo = undefined;
     for (const settle of this.#waiting.splice(0)) settle(true);
     this.schedule();
     return true;
@@ -129,7 +136,7 @@ export class OrderWindowSteps implements ReactiveController {
   before(leave: NavigationLeave): NavigationLeave {
     return {
       isDirty: () => {
-        if (this.#removing || forwardOntoOwnWindowStep()) {
+        if (this.#removingTo !== undefined || forwardOntoOwnWindowStep()) {
           this.#asked = undefined;
           return false;
         }
