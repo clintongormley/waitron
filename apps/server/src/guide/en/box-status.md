@@ -57,6 +57,10 @@ opens their own page when you can open it, and an alert that has a page of its o
 that page too. Alerts that belong to none of the rows are counted below the rows, beside **See all
 alerts**.
 
+When **Tax agency** shows a summary for one open case, select **filing case** to open that case over
+[Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or the browser’s link menu opens it
+in a new tab.
+
 When nothing is wrong, each row says:
 
 - **Sales**: **Recorded normally**, with the time under **Last sale**.

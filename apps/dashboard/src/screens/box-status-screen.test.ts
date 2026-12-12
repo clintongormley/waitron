@@ -1,5 +1,6 @@
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
+import { filingSummaryAlert } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData, formatBytes } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
@@ -1109,6 +1110,56 @@ describe("dashboard-box-status-screen", () => {
     expect(
       [...printers.querySelectorAll("[data-test=row-alert]")].map((node) => text(node)),
     ).toEqual([second]);
+  });
+
+  it.each([
+    ["the main line", [], ".line", "This filing case needs a decision."],
+    [
+      "the alert below a health notice",
+      [
+        {
+          key: "fiscal.records_unsent",
+          code: "fiscal.records_unsent",
+          severity: "warning",
+          params: { count: 1, held: 1 },
+          owner: "box",
+        },
+      ] satisfies BoxHealth["notices"],
+      "[data-test=row-alert]",
+      "1 record not yet sent",
+    ],
+  ] as const)(
+    "links one filing case once in %s",
+    async (_position, notices, paragraph, headline) => {
+      const { el } = await mount(
+        stubApi({}, health({ notices: [...notices] }), [filingSummaryAlert("record/open")]),
+        (screen) => screen === "fiscal-filing",
+      );
+      const tax = q(el, "[data-test=row-tax]")!;
+      const summary = tax.querySelector(paragraph);
+      expect(summary?.querySelector("a")?.getAttribute("href")).toBe(
+        "/fiscal-filing/case/record%2Fopen",
+      );
+      expect(text(summary)).toContain("This filing case needs a decision.");
+      expect(text(tax.querySelector(".line"))).toContain(headline);
+      expect(tax.querySelectorAll("a")).toHaveLength(1);
+      expect(tax.querySelectorAll("[data-test=row-alert]")).toHaveLength(notices.length);
+    },
+  );
+
+  it("keeps the tax row's Go to action for several filing cases", async () => {
+    const { el } = await mount(
+      stubApi({}, health(), [filingSummaryAlert("record/one", "record/two")]),
+      (screen) => screen === "fiscal-filing",
+    );
+    const tax = q(el, "[data-test=row-tax]")!;
+    const goTo = tax.querySelector<HTMLElement>("[data-test=go-to]")!;
+    const seen = vi.fn();
+    el.addEventListener("wt-alert-go-to", seen);
+    await userEvent.click(goTo);
+    expect(seen).toHaveBeenCalledWith(
+      expect.objectContaining({ detail: { screen: "fiscal-filing" } }),
+    );
   });
 
   it("offers Diagnostics for a bucket problem reported by health before the alert arrives", async () => {

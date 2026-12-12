@@ -64,6 +64,10 @@ como **Ir a Copias de seguridad**, que abre su propia página cuando puedes abri
 tiene su propia página añade un botón para esa página. Los avisos que no corresponden a ninguna fila
 se cuentan bajo las filas, junto a **Ver todos los avisos**.
 
+Cuando **Hacienda** muestre un resumen de un solo caso abierto, selecciona **caso** para abrirlo
+sobre [Remisión a la AEAT](fiscal-filing.md#cases). Puedes abrirlo en otra pestaña si haces clic
+mientras pulsas Ctrl o Cmd, o si usas el menú de enlaces del navegador.
+
 Cuando no pasa nada, cada fila dice:
 
 - **Ventas**: **Se registran con normalidad**, con la hora en **Última venta**.
