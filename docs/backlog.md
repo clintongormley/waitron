@@ -711,9 +711,9 @@ _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlo
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
 - **Practice with card readers (A2002).** Verify NFC, QR and list pairing on Demo and Prepare
-  boxes. Prepare also needs a separate reader check that takes and immediately refunds a small
-  charge. The [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) covers the
-  Dashboard action and a real Solo check. Stripe is a separate cut. Prepare refuses Stripe's
+  boxes. Add the Card readers Dashboard action for the Prepare-only SumUp charge and refund.
+  The [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) records the server
+  operation and physical qualification. Stripe is a separate cut. Prepare refuses Stripe's
   `sk_live_` credentials, so a live Stripe reader cannot normally be added there.
 
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether

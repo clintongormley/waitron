@@ -4,7 +4,7 @@ On Prepare, a manager confirms a €1.00 SumUp reader charge after seeing the po
 
 ## Current design and pieces
 
-- **Current design.** DESIGN.md's Card readers entry, A1854 Questions 3 and 5, approved 4 December. `r1` shows the list and its action trigger, `r5` the open row menus and `r13` the Edit window. Set aside the retired `r14` switch. Lane P draws the new action and result before the Dashboard work.
+- **Current design.** DESIGN.md's Card readers entry, A1854 Questions 3 and 5, approved 4 December. `r1` shows the list and its action trigger, `r5` the open row menus and `r13` the Edit window. Set aside the retired `r14` switch. Lane I draws the new action and result. Lane P reviews the pictures before the owner sees them and approves the Dashboard work.
 - **Pieces used.** The list in `apps/dashboard/src/screens/payments-screen.ts` keeps `wt-row-actions` for the action. `wt-dialog`, `wt-form-actions` and `wt-button` provide confirmation, `formMessage` provides refusals, `wt-notice` reports results and `packages/shared/src/money-format.ts` formats the amount. Confirm the result piece against the approved drawing. Design rule change: Card readers gains a Prepare-only test action and separate charge and refund results, pending the drawing.
 
 ## Server and SumUp
@@ -17,4 +17,4 @@ On Prepare, a manager confirms a €1.00 SumUp reader charge after seeing the po
 ## Dashboard, proof and size
 
 - In `apps/dashboard/src/api/payments-api.ts`, `screens/payments-screen.ts` and `widgets/reader-check-dialog.ts`, show the amount and fee warning before confirmation, then the outcomes separately. Test that Cancel and reopening send no charge. Explain the restart limit in the two Card readers guides. Update `docs/backlog.md` with what ships, the outstanding pairing qualification and the Stripe cut. Prepare refuses Stripe's `sk_live_` credential, so a live Stripe reader cannot normally be added there.
-- Estimate 230–290 server and provider lines plus 140–200 test lines. Allow 100–140 Dashboard lines plus 50–70 browser test lines and translations. Build and verify the server half while Lane P draws. Land only after the watcher-required real €1.00 Solo run on the implemented path. Leave schema changes, restart recovery, reader and merchant removal changes, and background payment jobs out of this cut.
+- The watcher cleared a server-only pull request on 12 December at 23:52. Open it while the drawing is reviewed. Land only after the real €1.00 Solo run on the implemented path. Allow 100–140 Dashboard lines plus 50–70 browser test lines and translations for the next cut. Leave schema changes, restart recovery, reader and merchant removal changes, and background payment jobs out of this cut.
