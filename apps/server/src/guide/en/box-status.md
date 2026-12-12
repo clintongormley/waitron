@@ -56,9 +56,9 @@ A row shows the alerts for that part. The **Continuous copy**, **Spare box**, **
 when you can open it, and an alert that has a page of its own adds a button for that page too.
 Alerts that belong to none of the rows are counted below the rows, beside **See all alerts**.
 
-In **Tax agency**, select **filing case** in the incident or the summary to open that case over
-[Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or the browser’s link menu opens it
-in a new tab.
+In **Tax agency**, select **filing case** where it appears in an incident or a summary for one
+open case. The case opens over [Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or
+the browser’s link menu opens it in a new tab.
 
 When nothing is wrong, each row says:
 

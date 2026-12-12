@@ -38,8 +38,8 @@ or Cmd while you click the row. You can also use the browser's link menu.
 The codes and fingerprints your tax adviser may ask for are under **Technical details**.
 
 When a message in the Alerts bell or on the **Open** or **Handled** tab in **Alerts** links to a
-case, select **filing case** to open it here. You can also follow that link from the summary for
-one open case on [Box status](box-status.md#rows).
+case, select **filing case** to open it here. The same link appears in incidents with a case and
+in the summary for one open case on [Box status](box-status.md#rows).
 You can open the same case in a new tab with Ctrl-click, Cmd-click or the browser’s link menu.
 If the message groups several cases, **Go to Fiscal filing** opens the list.
 
