@@ -301,6 +301,8 @@ export interface PrintJobRow {
   printout?: {
     kind:
       | "a4_receipt"
+      | "cancellation_invoice"
+      | "cancellation_receipt"
       | "cash_drawer"
       | "collection_ticket"
       | "corrective_invoice"
@@ -312,7 +314,10 @@ export interface PrintJobRow {
       | "kitchen_ticket"
       | "payment_slip"
       | "receipt"
+      | "receipt_credit"
       | "refund_receipt"
+      | "replacement_invoice"
+      | "replacement_receipt"
       | "report"
       | "sample_receipt"
       | "test_page"

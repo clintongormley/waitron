@@ -10,6 +10,8 @@ import {
 } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { partyTablesName } from "@waitron/shared";
+import { cancellingIds } from "./corrective-to-zero.js";
+import { receiptCreditSql } from "./find-bill-transactions.js";
 import { invoiceTypeSql } from "./invoice-typing.js";
 
 type Job = Pick<
@@ -71,6 +73,8 @@ export async function readPrintJobLabels(tx: Transaction, jobs: readonly Job[]) 
           .select({
             id: sales.id,
             type: invoiceTypeSql(),
+            replacesOriginal: sales.replacesOriginal,
+            receiptCredit: sql<boolean>`${receiptCreditSql(sql`${sales}`)}`.mapWith(Boolean),
             number: sales.invoiceNumber,
             series: invoiceSeries.code,
             place: workingOrders.label,
@@ -82,12 +86,21 @@ export async function readPrintJobLabels(tx: Transaction, jobs: readonly Job[]) 
             inArray(sales.id, sql`(select value from json_each(${JSON.stringify([...saleIds])}))`),
           );
   const bySale = new Map(documents.map((document) => [document.id, document]));
+  const cancellations = await cancellingIds(
+    tx,
+    documents.filter((document) => document.type.startsWith("R")).map((document) => document.id),
+  );
   const kitchen = await kitchenLabels(tx, [...kitchenIds]);
   return (job: Job) => {
     if (job.kind === "drawer") return { kind: "cash_drawer" };
     if (job.tenderRefundId !== null) return { kind: "refund_receipt" };
     const document = job.saleId === null ? undefined : bySale.get(job.saleId);
     if (document !== undefined) {
+      if (job.pageDocument !== "receipt" && document.receiptCredit)
+        return {
+          kind: "receipt_credit",
+          detail: formatInvoiceNumber(document.series, document.number),
+        };
       if (job.pageDocument === "receipt" || document.type === "F2") {
         return {
           kind: job.pageDocument === "receipt" ? "a4_receipt" : "receipt",
@@ -97,9 +110,7 @@ export async function readPrintJobLabels(tx: Transaction, jobs: readonly Job[]) 
       const kind =
         document.type === "F1"
           ? "full_invoice"
-          : document.type === "R5"
-            ? "corrective_receipt"
-            : "corrective_invoice";
+          : `${document.replacesOriginal ? "replacement" : cancellations.has(document.id) ? "cancellation" : "corrective"}_${document.type === "R5" ? "receipt" : "invoice"}`;
       return { kind, detail: formatInvoiceNumber(document.series, document.number) };
     }
     const ticket = kitchen.get(job.resendOf ?? job.id);

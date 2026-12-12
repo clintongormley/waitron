@@ -55,10 +55,13 @@ import { observedGroupSender } from "./testing/group-composition-fixture.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
 import { createTable } from "./testing/live-table.js";
 import { cancelLine } from "./testing/cancel-line.js";
+import { insertCorrective } from "./testing/replacement-fixture.js";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import {
   billlessSale,
   collect,
   credit,
+  parked,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
@@ -1093,21 +1096,60 @@ describe("the print queue's resend to another printer", () => {
     );
   });
 
-  it("names the corrective receipt and shows its printed number", async () => {
-    const { billId, saleId } = await paidSale(at80);
-    await credit(venue, billId, "10.00", "-11.00");
-    const [corrective] = await venue.db
-      .select({ id: sales.id, number: sales.invoiceNumber })
-      .from(sales)
-      .where(eq(sales.correctsSaleId, saleId));
-    const jobId = await inTx(venue, async (tx) => {
-      const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id);
-      await enqueueOriginalReceipt(tx, venue.cfg, ticket, corrective!.id);
+  it.each([
+    ["a correction of part of it", "10.00", "-11.00", "corrective_receipt"],
+    ["a cancellation", "31.82", "-35.00", "cancellation_receipt"],
+  ])(
+    "names the receipt's corrective %s and shows its printed number",
+    async (_case, base, total, kind) => {
+      const { billId, saleId } = await paidSale(at80);
+      await credit(venue, billId, base, total);
+      const [corrective] = await venue.db
+        .select({ id: sales.id, number: sales.invoiceNumber })
+        .from(sales)
+        .where(eq(sales.correctsSaleId, saleId));
+      const jobId = await inTx(venue, async (tx) => {
+        const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id);
+        await enqueueOriginalReceipt(tx, venue.cfg, ticket, corrective!.id);
+        const [job] = await tx
+          .select({ id: printJobs.id })
+          .from(printJobs)
+          .where(eq(printJobs.saleId, corrective!.id));
+        return job!.id;
+      });
+      const response = await printApi().request("/management-api/print-jobs", {
+        headers: { cookie: venue.adminDashboard },
+      });
+      expect(await response.json()).toContainEqual(
+        expect.objectContaining({
+          id: jobId,
+          printout: { kind, detail: `R/${corrective!.number}` },
+        }),
+      );
+    },
+  );
+
+  it.each([
+    [
+      "a full invoice's",
+      "replacement_invoice",
+      async () =>
+        (await seedReissuedReceipt(venue, await parked(venue, "Seafood rice"))).fullInvoice.saleId,
+    ],
+    ["a receipt's", "replacement_receipt", () => billlessSale(venue)],
+  ] as const)("names %s replacement %s, not a correction", async (_case, kind, original) => {
+    const replaced = await original();
+    const { jobId, number } = await inTx(venue, async (tx) => {
+      const replacement = await insertCorrective(tx, replaced, { replaces: true });
       const [job] = await tx
-        .select({ id: printJobs.id })
-        .from(printJobs)
-        .where(eq(printJobs.saleId, corrective!.id));
-      return job!.id;
+        .insert(printJobs)
+        .values({ printerId: venue.printerId, payload: ticketAt(at80), saleId: replacement })
+        .returning({ id: printJobs.id });
+      const [row] = await tx
+        .select({ number: sales.invoiceNumber })
+        .from(sales)
+        .where(eq(sales.id, replacement));
+      return { jobId: job!.id, number: row!.number };
     });
     const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
@@ -1115,9 +1157,48 @@ describe("the print queue's resend to another printer", () => {
     expect(await response.json()).toContainEqual(
       expect.objectContaining({
         id: jobId,
-        printout: { kind: "corrective_receipt", detail: `R/${corrective!.number}` },
+        printout: {
+          kind,
+          detail: expect.stringMatching(new RegExp(`/${number}$`)),
+        },
       }),
     );
+  });
+
+  it("names a receipt's credit and the credit's replacement a receipt's credit, as Find a bill does", async () => {
+    const swap = await seedReissuedReceipt(venue, await parked(venue, "Seafood rice"));
+    const printed = await inTx(venue, async (tx) => {
+      const replacement = await insertCorrective(tx, swap.credit.saleId, { replaces: true });
+      const jobs: { jobId: string; number: string }[] = [];
+      for (const saleId of [swap.credit.saleId, replacement]) {
+        const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, saleId);
+        await enqueueOriginalReceipt(tx, venue.cfg, ticket, saleId);
+        const [job] = await tx
+          .select({ id: printJobs.id })
+          .from(printJobs)
+          .where(eq(printJobs.saleId, saleId));
+        const [row] = await tx
+          .select({ number: sales.invoiceNumber })
+          .from(sales)
+          .where(eq(sales.id, saleId));
+        jobs.push({ jobId: job!.id, number: String(row!.number) });
+      }
+      return jobs;
+    });
+    const response = await printApi().request("/management-api/print-jobs", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    const queue = await response.json();
+    for (const { jobId, number } of printed)
+      expect(queue).toContainEqual(
+        expect.objectContaining({
+          id: jobId,
+          printout: {
+            kind: "receipt_credit",
+            detail: expect.stringMatching(new RegExp(`/${number}$`)),
+          },
+        }),
+      );
   });
 
   it("lists the queue with an expired kitchen payload without decoding a null head", async () => {

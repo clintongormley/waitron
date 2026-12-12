@@ -85,6 +85,11 @@ const namedMoveKinds = [
   "full_invoice",
   "corrective_invoice",
   "corrective_receipt",
+  "cancellation_invoice",
+  "cancellation_receipt",
+  "replacement_invoice",
+  "replacement_receipt",
+  "receipt_credit",
   "refund_receipt",
 ] as const;
 

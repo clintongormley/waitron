@@ -328,19 +328,19 @@ it("names the undelivered full invoice, and says how to hand an unclaimed one to
   expect(es).toContain("Un responsable puede abrir Añadir impresora");
 });
 
-it("names a corrective invoice and distinguishes a possible print from the next waiting print", () => {
+it("names an invoice correction and distinguishes a possible print from the next waiting print", () => {
   const params = { invoice: "R1A/3", corrective: true };
   expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
-    "Corrective invoice R1A/3 has not reached its customer: the last attempt to send or print it failed.",
+    "Invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
   );
   expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
-    "La factura rectificativa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    "La corrección de factura R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
   );
   const held = { ...params, printer: "Back office", hold: "paper_out" };
   for (const code of ["invoice_delivery.uncertain_held", "invoice_delivery.queued_behind_hold"]) {
     const en = alertMessage(code, held, "en");
     const es = alertMessage(code, held, "es");
-    expect(en, code).toContain("Corrective invoice R1A/3");
+    expect(en, code).toContain("Invoice correction R1A/3");
     if (code === "invoice_delivery.uncertain_held") {
       expect(en, code).toContain("may still print on office printer “Back office”");
       expect(es, code).toContain("aún se imprima en la impresora de oficina «Back office»");
@@ -353,36 +353,131 @@ it("names a corrective invoice and distinguishes a possible print from the next 
       );
     }
     expect(en, code).not.toMatch(/order|Orders/);
-    expect(es, code).toContain("factura rectificativa R1A/3");
+    expect(es, code).toContain("corrección de factura R1A/3");
     expect(es, code).not.toMatch(/pedido|Pedidos/);
     for (const text of [en, es]) expect(text, code).not.toMatch(/[{}]/);
   }
 });
 
-it("calls a corrective invoice one in every state of its delivery alert", () => {
-  const params = { invoice: "R1A/3", corrective: true, printer: "Back office", hold: "paper_out" };
-  expect(alertMessage("invoice_delivery.uncertain", params, "en")).toBe(
-    "Corrective invoice R1A/3 may not have reached its customer. Check before sending it again.",
+describe("an invoice correction's, a replacement's and a cancellation invoice's delivery alerts", () => {
+  const params = { invoice: "R1A/3", printer: "Back office", hold: "paper_out" };
+  const corrections = [
+    [
+      "invoice_delivery.failed",
+      "Invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
+      "La corrección de factura R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    ],
+    [
+      "invoice_delivery.uncertain",
+      "Invoice correction R1A/3 may not have reached its customer. Check before sending it again.",
+      "Puede que la corrección de factura R1A/3 no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+    ],
+    [
+      "invoice_delivery.office_printer_unclaimed",
+      "Invoice correction R1A/3 is waiting for office printer “Back office”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
+      "La corrección de factura R1A/3 está esperando a la impresora de oficina «Back office» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+    ],
+    [
+      "invoice_delivery.held",
+      "Invoice correction R1A/3 is waiting at office printer “Back office”. It is out of paper: load paper. The invoice will then print by itself: do not print it again.",
+      "La corrección de factura R1A/3 está esperando en la impresora de oficina «Back office». No tiene papel: carga papel. Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+    ],
+    [
+      "invoice_delivery.uncertain_held",
+      "Invoice correction R1A/3 may still print on office printer “Back office”: the printer was holding it when Waitron lost track of it.",
+      "Puede que la corrección de factura R1A/3 aún se imprima en la impresora de oficina «Back office»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+    ],
+    [
+      "invoice_delivery.queued_behind_hold",
+      "Invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La corrección de factura R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+    ],
+  ] as const;
+  const cancellations = [
+    [
+      "invoice_delivery.failed",
+      "Cancellation invoice R1A/3 has not reached its customer: the last attempt to send or print it failed.",
+      "La factura de anulación R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    ],
+    [
+      "invoice_delivery.uncertain",
+      "Cancellation invoice R1A/3 may not have reached its customer. Check before sending it again.",
+      "Puede que la factura de anulación R1A/3 no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+    ],
+    [
+      "invoice_delivery.office_printer_unclaimed",
+      "Cancellation invoice R1A/3 is waiting for office printer “Back office”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
+      "La factura de anulación R1A/3 está esperando a la impresora de oficina «Back office» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+    ],
+    [
+      "invoice_delivery.held",
+      "Cancellation invoice R1A/3 is waiting at office printer “Back office”. It is out of paper: load paper. The invoice will then print by itself: do not print it again.",
+      "La factura de anulación R1A/3 está esperando en la impresora de oficina «Back office». No tiene papel: carga papel. Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+    ],
+    [
+      "invoice_delivery.uncertain_held",
+      "Cancellation invoice R1A/3 may still print on office printer “Back office”: the printer was holding it when Waitron lost track of it.",
+      "Puede que la factura de anulación R1A/3 aún se imprima en la impresora de oficina «Back office»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+    ],
+    [
+      "invoice_delivery.queued_behind_hold",
+      "Cancellation invoice R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La factura de anulación R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+    ],
+  ] as const;
+  const replacements = [
+    [
+      "invoice_delivery.failed",
+      "Replacement invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
+      "La corrección de factura por sustitución R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    ],
+    [
+      "invoice_delivery.uncertain",
+      "Replacement invoice correction R1A/3 may not have reached its customer. Check before sending it again.",
+      "Puede que la corrección de factura por sustitución R1A/3 no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+    ],
+    [
+      "invoice_delivery.office_printer_unclaimed",
+      "Replacement invoice correction R1A/3 is waiting for office printer “Back office”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
+      "La corrección de factura por sustitución R1A/3 está esperando a la impresora de oficina «Back office» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+    ],
+    [
+      "invoice_delivery.held",
+      "Replacement invoice correction R1A/3 is waiting at office printer “Back office”. It is out of paper: load paper. The invoice will then print by itself: do not print it again.",
+      "La corrección de factura por sustitución R1A/3 está esperando en la impresora de oficina «Back office». No tiene papel: carga papel. Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+    ],
+    [
+      "invoice_delivery.uncertain_held",
+      "Replacement invoice correction R1A/3 may still print on office printer “Back office”: the printer was holding it when Waitron lost track of it.",
+      "Puede que la corrección de factura por sustitución R1A/3 aún se imprima en la impresora de oficina «Back office»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+    ],
+    [
+      "invoice_delivery.queued_behind_hold",
+      "Replacement invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La corrección de factura por sustitución R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+    ],
+  ] as const;
+
+  it.each(corrections)("calls a correction an invoice correction in %s", (code, en, es) => {
+    expect(alertMessage(code, { ...params, corrective: true }, "en")).toBe(en);
+    expect(alertMessage(code, { ...params, corrective: true }, "es")).toBe(es);
+  });
+
+  it.each(replacements)(
+    "calls a full invoice's replacement a replacement invoice correction in %s",
+    (code, en, es) => {
+      expect(alertMessage(code, { ...params, replacement: true }, "en")).toBe(en);
+      expect(alertMessage(code, { ...params, replacement: true }, "es")).toBe(es);
+    },
   );
-  expect(alertMessage("invoice_delivery.uncertain", params, "es")).toBe(
-    "Puede que la factura rectificativa R1A/3 no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+
+  it.each(cancellations)(
+    "calls a corrective that cancels its invoice a cancellation invoice in %s",
+    (code, en, es) => {
+      expect(alertMessage(code, { ...params, cancellation: true }, "en")).toBe(en);
+      expect(alertMessage(code, { ...params, cancellation: true }, "es")).toBe(es);
+    },
   );
-  for (const code of [
-    "invoice_delivery.failed",
-    "invoice_delivery.uncertain",
-    "invoice_delivery.office_printer_unclaimed",
-    "invoice_delivery.held",
-    "invoice_delivery.uncertain_held",
-    "invoice_delivery.queued_behind_hold",
-  ]) {
-    const en = alertMessage(code, params, "en");
-    const es = alertMessage(code, params, "es");
-    expect(en, code).toMatch(/^Corrective invoice R1A\/3 /);
-    expect(en, code).not.toContain("full invoice");
-    expect(es, code).toContain("factura rectificativa R1A/3 ");
-    expect(es, code).not.toContain("completa");
-    for (const text of [en, es]) expect(text, code).not.toMatch(/[{}]/);
-  }
 });
 
 it("says an uncertain invoice may not have arrived in two short sentences", () => {
@@ -1527,10 +1622,10 @@ describe("a money back left unfinished", () => {
   it("says how much went back and how to finish it on a till", () => {
     const params = { correctionId: "c1", saleId: "s1", moneyBack: "24.20" };
     expect(alertMessage("invoice_correction.unfinished", params, "en")).toBe(
-      "€24.20 was refunded to a customer over an hour ago, but that refund is not finished, so its corrective receipt has not been issued. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
+      "€24.20 was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
     );
     expect(alertMessage("invoice_correction.unfinished", params, "es")).toBe(
-      "Hace más de una hora se devolvieron 24,20 € a un cliente, pero esa devolución no está terminada, así que no se ha emitido su ticket rectificativo. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
+      "Hace más de una hora se devolvieron 24,20 € a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
     );
   });
 });
@@ -1544,44 +1639,12 @@ describe("a correction whose automatic filing was refused", () => {
       refusal: "authorization.not_permitted",
     };
     expect(alertMessage("invoice_correction.filing_refused", params, "en")).toBe(
-      "€24.20 was refunded to a customer, but its corrective receipt could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
+      "€24.20 was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
     );
     expect(alertMessage("invoice_correction.filing_refused", params, "es")).toBe(
-      "Se devolvieron 24,20 € a un cliente, pero no se ha podido emitir su ticket rectificativo. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
+      "Se devolvieron 24,20 € a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
     );
   });
-});
-
-describe("a money back on a full invoice", () => {
-  const params = { correctionId: "c1", saleId: "s1", moneyBack: "24.20", fullInvoice: true };
-
-  it("names its corrective invoice when left unfinished", () => {
-    expect(alertMessage("invoice_correction.unfinished", params, "en")).toBe(
-      "€24.20 was refunded to a customer over an hour ago, but that refund is not finished, so its corrective invoice has not been issued. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
-    );
-    expect(alertMessage("invoice_correction.unfinished", params, "es")).toBe(
-      "Hace más de una hora se devolvieron 24,20 € a un cliente, pero esa devolución no está terminada, así que no se ha emitido su factura rectificativa. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
-    );
-  });
-
-  it("names its corrective invoice when its filing was refused", () => {
-    const refused = { ...params, refusal: "authorization.not_permitted" };
-    expect(alertMessage("invoice_correction.filing_refused", refused, "en")).toBe(
-      "€24.20 was refunded to a customer, but its corrective invoice could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
-    );
-    expect(alertMessage("invoice_correction.filing_refused", refused, "es")).toBe(
-      "Se devolvieron 24,20 € a un cliente, pero no se ha podido emitir su factura rectificativa. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
-    );
-  });
-
-  it.each(["invoice_correction.unfinished", "invoice_correction.filing_refused"])(
-    "%s names a corrective receipt when the alert says it is not a full invoice",
-    (code) => {
-      const receipt = { ...params, fullInvoice: false };
-      expect(alertMessage(code, receipt, "en")).toContain("its corrective receipt");
-      expect(alertMessage(code, receipt, "es")).toContain("su ticket rectificativo");
-    },
-  );
 });
 
 it.each([

@@ -140,7 +140,7 @@ con la vista previa abierta, busca el motivo encima de sus botones.
 
 Si un trabajo está atascado o ha fallado, elige **Imprimir en otra impresora** en su fila
 para ver qué impresoras lo admiten. Si hay varios trabajos atascados en una impresora, el
-botón **Imprimir los N en…** encima de la cola muestra las impresoras que admiten todo el
+botón **Imprimir N en…** encima de la cola muestra las impresoras que admiten todo el
 grupo. El aviso indica cuántos trabajos solo se pueden imprimir en su impresora original.
 Después del envío, la cola indica cuántos trabajos se trasladaron y cuántos se omitieron.
 

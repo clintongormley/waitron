@@ -435,7 +435,7 @@ describe("dashboard Orders", () => {
 
   it.each([
     ["F1", "Full invoice"],
-    ["F2", "Simplified invoice"],
+    ["F2", "Receipt"],
   ])("labels a filed %s beside its number", async (invoiceType, label) => {
     const api = stubApi({
       listOrdersPage: vi.fn().mockResolvedValue({

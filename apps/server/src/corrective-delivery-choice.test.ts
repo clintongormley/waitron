@@ -3022,6 +3022,33 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
     });
   });
 
+  it("raises an alert for a failed corrective that takes its invoice to zero that names it as a cancellation", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await fixture.giveBackBody(
+      venue,
+      adminCookie,
+      saleId,
+      ask("goodwill", "37.00", {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+      reasonId,
+      mailApp,
+    );
+    const r1 = await filedR1(await give(saleId, body));
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    expect(await undeliveredAlert(r1)).toEqual({
+      key: `invoice_delivery.undelivered:${r1}`,
+      code: "invoice_delivery.failed",
+      params: { invoice: expect.stringMatching(/\S/), cancellation: true },
+      severity: "error",
+      since: expect.any(String),
+    });
+  });
+
   it("refuses an address that is not one, writing nothing", async () => {
     const r1 = await printedR1();
     const before = await deliveriesOf(r1);

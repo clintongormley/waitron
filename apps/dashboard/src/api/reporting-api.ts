@@ -27,6 +27,12 @@ export interface ReturnedInvoiceRecord {
   issueDate: string;
   kind: string;
   category: "invoice" | "simplified" | "replacement" | "correction" | "cancellation";
+  /** Set on a correction after which the sale it corrects stands at zero. */
+  cancellation?: true;
+  /** Set on a corrective by replacement that is not a receipt's credit's. */
+  replacesOriginal?: true;
+  /** Set on a receipt's credit, made when the receipt became a full invoice, and on its replacement. */
+  receiptCredit?: true;
   correctsRecordId: string | null;
   taxable: string | null;
   gross: string | null;

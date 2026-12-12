@@ -205,9 +205,9 @@ it("loads returned invoices independently and pages, retries and refreshes to ze
   expect(table().emptyMessage).toBe("");
   await click("refresh");
   await vi.waitFor(() => expect(table().rows).toEqual([invoice]));
-  expect(table().shadowRoot!.textContent).toContain("Simplified invoice");
+  expect(table().shadowRoot!.textContent).toContain("Receipt");
   expect(table().shadowRoot!.textContent).toContain("F2");
-  expect(table().shadowRoot!.textContent).toContain("2026-07-20");
+  expect(table().shadowRoot!.textContent).toContain("20 Jul 2026");
   expect(table().shadowRoot!.textContent).toContain("01:30");
   await click("next");
   await vi.waitFor(() => expect(table().rows[0]).toMatchObject({ recordId: "next" }));
@@ -404,66 +404,172 @@ it.each([
 });
 
 it.each([
-  ["R5", "en-GB", "Corrective receipt"],
-  ["R4", "en-GB", "Corrective invoice"],
-  ["R1", "en-GB", "Corrective invoice"],
-  ["R5", "es-ES", es["returned_invoices.kind_correction_receipt"]],
-  ["R4", "es-ES", es["returned_invoices.kind_correction"]],
-  ["R5", "ca-ES", regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"], "earlier-ca"],
+  ["R5", "en-GB", false, "Receipt correction"],
+  ["R4", "en-GB", false, "Invoice correction"],
+  ["R1", "en-GB", false, "Invoice correction"],
+  ["R5", "es-ES", false, es["returned_invoices.kind_correction_receipt"]],
+  ["R4", "es-ES", false, es["returned_invoices.kind_correction"]],
+  ["R5", "en-GB", true, "Cancellation receipt"],
+  ["R1", "en-GB", true, "Cancellation invoice"],
+  ["R5", "es-ES", true, es["returned_invoices.kind_cancellation_receipt"]],
+  ["R1", "es-ES", true, es["returned_invoices.kind_cancellation_invoice"]],
+  ["R5", "en-GB", "replacesOriginal", "Replacement receipt correction"],
+  ["R4", "en-GB", "replacesOriginal", "Replacement invoice correction"],
+  ["R1", "en-GB", "replacesOriginal", "Replacement invoice correction"],
+  ["R5", "es-ES", "replacesOriginal", es["returned_invoices.kind_replacement_correction_receipt"]],
+  ["R1", "es-ES", "replacesOriginal", es["returned_invoices.kind_replacement_correction_invoice"]],
+  ["R5", "en-GB", "receiptCredit", "Credit of a receipt"],
+  ["R5", "es-ES", "receiptCredit", es["returned_invoices.kind_receipt_credit"]],
+  ["F2", "en-GB", "receiptCredit", "Credit of a receipt"],
+  ["F2", "es-ES", "receiptCredit", es["returned_invoices.kind_receipt_credit"]],
+  [
+    "R5",
+    "ca-ES",
+    false,
+    regionalDashboardCatalogues["ca-ES"]["returned_invoices.kind_correction_receipt"],
+    "earlier-ca",
+  ],
   [
     "R5",
     "ca-ES-valencia",
-    regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"],
+    false,
+    regionalDashboardCatalogues["ca-ES"]["returned_invoices.kind_correction_receipt"],
     "earlier-va",
   ],
-] as const)("names a returned %s in %s", async (kind, locale, named, correctsRecordId?: string) => {
-  setLocale(locale);
-  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
-    api: {
-      listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
-      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
-      listReturnedInvoices: async () => ({
-        ...invoicePage,
-        rows: [
-          { ...invoice, kind, category: "correction", correctsRecordId: correctsRecordId ?? null },
-        ],
-        total: 1,
-      }),
-    } as unknown as DashboardApi,
-  });
-  const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
-  await vi.waitFor(() => expect(table().rows).toHaveLength(1));
-  await table().updateComplete;
-  const invoiceText =
-    [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
-      value.textContent?.includes(invoice.invoiceNumber),
-    )?.textContent ?? "";
-  expect(invoiceText).toContain(invoice.invoiceNumber);
-  expect(invoiceText).toContain(named);
-  expect(invoiceText).toContain(kind);
-  if (locale === "ca-ES" || locale === "ca-ES-valencia") {
-    const words: Partial<Record<StringKey, string>> = {
-      ...regionalDashboardCatalogues["ca-ES"],
-      ...regionalDashboardCatalogues[locale],
+] as const)(
+  "names a returned %s in %s (mark: %s)",
+  async (kind, locale, mark, named, correctsRecordId?: string) => {
+    setLocale(locale);
+    const { el } = await mountWidget<HandoverIntervalsScreen>(
+      "dashboard-handover-intervals-screen",
+      {
+        api: {
+          listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
+          listReturnedInvoices: async () => ({
+            ...invoicePage,
+            rows: [
+              {
+                ...invoice,
+                kind,
+                category: kind === "F2" ? "simplified" : "correction",
+                correctsRecordId: correctsRecordId ?? null,
+                ...(mark === false ? {} : { [mark === true ? "cancellation" : mark]: true }),
+              },
+            ],
+            total: 1,
+          }),
+        } as unknown as DashboardApi,
+      },
+    );
+    const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
+    await vi.waitFor(() => expect(table().rows).toHaveLength(1));
+    await table().updateComplete;
+    const invoiceText =
+      [...table().shadowRoot!.querySelectorAll('[part~="value"]')].find((value) =>
+        value.textContent?.includes(invoice.invoiceNumber),
+      )?.textContent ?? "";
+    expect(invoiceText).toContain(invoice.invoiceNumber);
+    expect(invoiceText).toContain(named);
+    expect(invoiceText).toContain(kind);
+    if (locale === "ca-ES" || locale === "ca-ES-valencia") {
+      const words: Partial<Record<StringKey, string>> = {
+        ...regionalDashboardCatalogues["ca-ES"],
+        ...regionalDashboardCatalogues[locale],
+      };
+      const searchLabel = tableSearchInput(table().shadowRoot!).placeholder;
+      expect(searchLabel).not.toBe(en["returned_invoices.search"]);
+      expect(searchLabel).toBe(words["returned_invoices.search"]);
+      expect(el.shadowRoot!.querySelector("section.returned-invoices p")?.textContent).toBe(
+        words["returned_invoices.tracking"],
+      );
+      expect(table().shadowRoot!.textContent).toContain(
+        words["returned_invoices.position"]!.replace("{sequence}", String(invoice.sequence)),
+      );
+      expect(table().getAttribute("aria-label")).toBe(words["returned_invoices.title"]);
+      expect(table().columns.find(({ key }) => key === "source")?.label).toBe(
+        words["handover_intervals.source"],
+      );
+      expect(table().shadowRoot!.textContent).toContain(
+        words["returned_invoices.corrects"]!.replace("{id}", correctsRecordId!),
+      );
+    }
+  },
+);
+
+it.each([
+  [
+    "en-GB",
+    "10 Dec 2026",
+    "Invoice cancelled",
+    ["−\u2060€30.91", "−\u2060€34.00", "−\u2060€3.09"],
+    "Not recorded",
+  ],
+  [
+    "es-ES",
+    "10 dic 2026",
+    es["returned_invoices.kind_cancellation"],
+    ["−30,91\u00a0€", "−34,00\u00a0€", "−3,09\u00a0€"],
+    es["returned_invoices.not_recorded"],
+  ],
+] as const)(
+  "writes returned amounts as money on the right and issue dates as days in %s",
+  async (locale, day, cancelled, amounts, notRecorded) => {
+    setLocale(locale);
+    const correction: ReturnedInvoiceRecord = {
+      ...invoice,
+      recordId: "correction",
+      invoiceNumber: "R/7",
+      issueDate: "2026-12-10",
+      kind: "R1",
+      category: "correction",
+      taxable: "-30.91",
+      gross: "-34.00",
+      tax: "-3.09",
     };
-    const searchLabel = tableSearchInput(table().shadowRoot!).placeholder;
-    expect(searchLabel).not.toBe(en["returned_invoices.search"]);
-    expect(searchLabel).toBe(words["returned_invoices.search"]);
-    expect(el.shadowRoot!.querySelector("section.returned-invoices p")?.textContent).toBe(
-      words["returned_invoices.tracking"],
+    const annulment: ReturnedInvoiceRecord = {
+      ...invoice,
+      recordId: "annulment",
+      invoiceNumber: "T/203",
+      issueDate: "2026-12-10",
+      kind: "cancellation",
+      category: "cancellation",
+      taxable: null,
+      gross: null,
+      tax: null,
+    };
+    const { el } = await mountWidget<HandoverIntervalsScreen>(
+      "dashboard-handover-intervals-screen",
+      {
+        api: {
+          listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
+          listReturnedInvoices: async () => ({
+            ...invoicePage,
+            rows: [correction, annulment],
+            total: 2,
+          }),
+        } as unknown as DashboardApi,
+      },
     );
-    expect(table().shadowRoot!.textContent).toContain(
-      words["returned_invoices.position"]!.replace("{sequence}", String(invoice.sequence)),
-    );
-    expect(table().getAttribute("aria-label")).toBe(words["returned_invoices.title"]);
-    expect(table().columns.find(({ key }) => key === "source")?.label).toBe(
-      words["handover_intervals.source"],
-    );
-    expect(table().shadowRoot!.textContent).toContain(
-      words["returned_invoices.corrects"]!.replace("{id}", correctsRecordId!),
-    );
-  }
-});
+    const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
+    await vi.waitFor(() => expect(table().rows).toHaveLength(2));
+    await table().updateComplete;
+    const root = table().shadowRoot!;
+    for (const key of ["taxable", "gross", "tax"])
+      expect(root.querySelector(`th[part="column-${key}"][data-numeric]`)).not.toBeNull();
+    const rows = [...root.querySelectorAll("tbody tr")];
+    const numbers = (row: Element) =>
+      [...row.querySelectorAll("td[data-numeric]")].map((cell) => cell.textContent!.trim());
+    expect(rows.map(numbers)).toEqual([amounts, [notRecorded, notRecorded, notRecorded]]);
+    const invoiceLines = (number: string) =>
+      [...root.querySelectorAll<HTMLElement>('[part~="value"]')]
+        .find((value) => value.textContent!.includes(number))!
+        .innerText.split("\n");
+    expect(invoiceLines("R/7").slice(0, 2)).toEqual(["R/7", day]);
+    expect(invoiceLines("T/203")).toEqual(["T/203", day, cancelled]);
+  },
+);
 
 it("lists the bills from before a switch or restore after Returned invoices, passing on whether the session may export", async () => {
   setLocale("en-GB");

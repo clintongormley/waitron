@@ -337,7 +337,7 @@ describe("a correction on a full invoice AEAT refused with no fix on offer", () 
 });
 
 describe("the payment check's alerts on a full invoice", () => {
-  it("marks the unfinished alert of an open give-back on a full invoice as a full invoice's", async () => {
+  it("raises the unfinished alert of an open give-back on a full invoice with the money it gave back and no mark of the invoice's kind", async () => {
     const saleId = await fullInvoice({ cash: "20.00" }, { card: "17.00" });
     const { correctionId } = await giveBack(saleId, goodwill("25.00"));
     const later = new Date(venue.clock.now().instant.getTime() + 2 * 3_600_000);
@@ -356,7 +356,6 @@ describe("the payment check's alerts on a full invoice", () => {
           saleId,
           moneyBack: "20.00",
           completedSince: expect.any(String),
-          fullInvoice: true,
         },
       },
     ]);

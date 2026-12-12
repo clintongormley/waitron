@@ -368,9 +368,9 @@ before sending it again.
 
 ## Print from dashboard Orders {#dashboard-documents}
 
-From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. An invoice
-correction's alert has no button: when it says the invoice has not reached its customer, open it in
-**Find a bill** on a till to print it or send it by email.
+From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
+alerts have no button: when one says the invoice has not reached its customer, open it in **Find a
+bill** on a till to print it or send it by email.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.

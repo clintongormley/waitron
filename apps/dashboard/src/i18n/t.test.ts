@@ -345,6 +345,244 @@ it("calls the Structure tab's picker button Add products in English and Spanish"
   expect(es["sections.add_products"]).toBe("Añadir productos");
 });
 
+const VALENCIAN_WORDS: Readonly<Record<string, string>> = {
+  "printers.move_stuck_it": "Imprimix en…",
+  "printers.move_stuck_all": "Imprimix {count} en…",
+};
+
+it.each([
+  [
+    "orders.detail.corrective_invoice",
+    "Invoice correction",
+    "Corrección de factura",
+    "Correcció de factura",
+  ],
+  [
+    "orders.detail.corrective_receipt",
+    "Receipt correction",
+    "Corrección de ticket",
+    "Correcció de tiquet",
+  ],
+  [
+    "orders.detail.cancellation_invoice",
+    "Cancellation invoice",
+    "Factura de anulación",
+    "Factura d’anul·lació",
+  ],
+  [
+    "orders.detail.cancellation_receipt",
+    "Cancellation receipt",
+    "Ticket de anulación",
+    "Tiquet d’anul·lació",
+  ],
+  [
+    "orders.detail.replacement_receipt",
+    "Replacement receipt correction",
+    "Corrección de ticket por sustitución",
+    "Correcció de tiquet per substitució",
+  ],
+  [
+    "orders.detail.replacement_invoice",
+    "Replacement invoice correction",
+    "Corrección de factura por sustitución",
+    "Correcció de factura per substitució",
+  ],
+  ["orders.detail.rung_by", "Rung by {name}", "por {name}", "per {name}"],
+  ["orders.print_document.receipt", "Receipt", "Ticket", "Tiquet"],
+  [
+    "printers.job_corrective_invoice",
+    "Invoice correction",
+    "Corrección de factura",
+    "Correcció de factura",
+  ],
+  [
+    "printers.job_corrective_receipt",
+    "Receipt correction",
+    "Corrección de ticket",
+    "Correcció de tiquet",
+  ],
+  [
+    "printers.job_cancellation_invoice",
+    "Cancellation invoice",
+    "Factura de anulación",
+    "Factura d’anul·lació",
+  ],
+  [
+    "printers.job_cancellation_receipt",
+    "Cancellation receipt",
+    "Ticket de anulación",
+    "Tiquet d’anul·lació",
+  ],
+  [
+    "printers.job_replacement_invoice",
+    "Replacement invoice correction",
+    "Corrección de factura por sustitución",
+    "Correcció de factura per substitució",
+  ],
+  [
+    "printers.job_replacement_receipt",
+    "Replacement receipt correction",
+    "Corrección de ticket por sustitución",
+    "Correcció de tiquet per substitució",
+  ],
+  [
+    "printers.move_corrective_invoice_one",
+    "invoice correction",
+    "corrección de factura atascada",
+    "correcció de factura encallada",
+  ],
+  [
+    "printers.move_corrective_invoice_many",
+    "invoice corrections",
+    "correcciones de factura atascadas",
+    "correccions de factura encallades",
+  ],
+  [
+    "printers.move_corrective_receipt_one",
+    "receipt correction",
+    "corrección de ticket atascada",
+    "correcció de tiquet encallada",
+  ],
+  [
+    "printers.move_corrective_receipt_many",
+    "receipt corrections",
+    "correcciones de ticket atascadas",
+    "correccions de tiquet encallades",
+  ],
+  [
+    "printers.move_cancellation_invoice_one",
+    "cancellation invoice",
+    "factura de anulación atascada",
+    "factura d’anul·lació encallada",
+  ],
+  [
+    "printers.move_cancellation_invoice_many",
+    "cancellation invoices",
+    "facturas de anulación atascadas",
+    "factures d’anul·lació encallades",
+  ],
+  [
+    "printers.move_cancellation_receipt_one",
+    "cancellation receipt",
+    "ticket de anulación atascado",
+    "tiquet d’anul·lació encallat",
+  ],
+  [
+    "printers.move_cancellation_receipt_many",
+    "cancellation receipts",
+    "tickets de anulación atascados",
+    "tiquets d’anul·lació encallats",
+  ],
+  [
+    "printers.move_replacement_invoice_one",
+    "replacement invoice correction",
+    "corrección de factura por sustitución atascada",
+    "correcció de factura per substitució encallada",
+  ],
+  [
+    "printers.move_replacement_invoice_many",
+    "replacement invoice corrections",
+    "correcciones de factura por sustitución atascadas",
+    "correccions de factura per substitució encallades",
+  ],
+  [
+    "printers.move_replacement_receipt_one",
+    "replacement receipt correction",
+    "corrección de ticket por sustitución atascada",
+    "correcció de tiquet per substitució encallada",
+  ],
+  [
+    "printers.move_replacement_receipt_many",
+    "replacement receipt corrections",
+    "correcciones de ticket por sustitución atascadas",
+    "correccions de tiquet per substitució encallades",
+  ],
+  [
+    "printers.job_receipt_credit",
+    "Credit of a receipt",
+    "Abono de un ticket",
+    "Abonament d’un tiquet",
+  ],
+  [
+    "printers.move_receipt_credit_one",
+    "credit of a receipt",
+    "abono de un ticket atascado",
+    "abonament d’un tiquet encallat",
+  ],
+  [
+    "printers.move_receipt_credit_many",
+    "credits of receipts",
+    "abonos de tickets atascados",
+    "abonaments de tiquets encallats",
+  ],
+  ["printers.move_stuck_it", "Print it on…", "Imprimir en…", "Imprimeix a…"],
+  [
+    "printers.move_stuck_all",
+    "Print all {count} on…",
+    "Imprimir {count} en…",
+    "Imprimeix {count} a…",
+  ],
+  [
+    "returned_invoices.kind_cancellation",
+    "Invoice cancelled",
+    "Factura anulada",
+    "Factura anul·lada",
+  ],
+  [
+    "returned_invoices.kind_correction",
+    "Invoice correction",
+    "Corrección de factura",
+    "Correcció de factura",
+  ],
+  [
+    "returned_invoices.kind_correction_receipt",
+    "Receipt correction",
+    "Corrección de ticket",
+    "Correcció de tiquet",
+  ],
+  [
+    "returned_invoices.kind_cancellation_invoice",
+    "Cancellation invoice",
+    "Factura de anulación",
+    "Factura d’anul·lació",
+  ],
+  [
+    "returned_invoices.kind_cancellation_receipt",
+    "Cancellation receipt",
+    "Ticket de anulación",
+    "Tiquet d’anul·lació",
+  ],
+  [
+    "returned_invoices.kind_replacement_correction_invoice",
+    "Replacement invoice correction",
+    "Corrección de factura por sustitución",
+    "Correcció de factura per substitució",
+  ],
+  [
+    "returned_invoices.kind_replacement_correction_receipt",
+    "Replacement receipt correction",
+    "Corrección de ticket por sustitución",
+    "Correcció de tiquet per substitució",
+  ],
+  [
+    "returned_invoices.kind_receipt_credit",
+    "Credit of a receipt",
+    "Abono de un ticket",
+    "Abonament d’un tiquet",
+  ],
+  ["returned_invoices.kind_simplified", "Receipt", "Ticket", "Tiquet"],
+] as const)(
+  "words %s in English, Spanish, Catalan and Valencian",
+  (key, english, spanish, catalan) => {
+    expect(en[key]).toBe(english);
+    expect(es[key]).toBe(spanish);
+    if (catalan !== null) {
+      expect(t(key, "ca-ES")).toBe(catalan);
+      expect(t(key, "ca-ES-valencia")).toBe(VALENCIAN_WORDS[key] ?? catalan);
+    }
+  },
+);
+
 it("registers en-GB as a first-class catalogue entry", () => {
   expect(catalogues["en-GB"]).toBe(en);
 });

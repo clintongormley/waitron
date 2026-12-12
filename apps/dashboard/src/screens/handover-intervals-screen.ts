@@ -1,4 +1,9 @@
-import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import {
+  formatAbsoluteDate,
+  formatMoney,
+  formatRecentMinute,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -14,6 +19,7 @@ import "../widgets/copied-bills-list.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { guideHref } from "../help-guide.js";
 import type { DashboardApi } from "../api/client.js";
@@ -22,6 +28,17 @@ import type {
   ReturnedInvoiceRecord,
   ReturnedInvoicesQuery,
 } from "../api/reporting-api.js";
+
+function kindKey(row: ReturnedInvoiceRecord): StringKey {
+  if (row.receiptCredit) return "returned_invoices.kind_receipt_credit";
+  if (row.category !== "correction") return `returned_invoices.kind_${row.category}`;
+  const document = row.kind === "R5" ? "receipt" : "invoice";
+  if (row.replacesOriginal) return `returned_invoices.kind_replacement_correction_${document}`;
+  if (row.cancellation) return `returned_invoices.kind_cancellation_${document}`;
+  return row.kind === "R5"
+    ? "returned_invoices.kind_correction_receipt"
+    : "returned_invoices.kind_correction";
+}
 
 @customElement("dashboard-handover-intervals-screen")
 export class HandoverIntervalsScreen extends LitElement {
@@ -155,7 +172,7 @@ export class HandoverIntervalsScreen extends LitElement {
         label: t("returned_invoices.invoice"),
         cell: (row) =>
           html`<span part="value"
-            >${row.invoiceNumber}<br />${row.issueDate}<br />${t(row.category === "correction" && row.kind === "R5" ? "returned_invoices.kind_correction_receipt" : `returned_invoices.kind_${row.category}`)}${row.category === "cancellation" ? "" : html`<br />${row.kind}`}</span
+            >${row.invoiceNumber}<br />${formatAbsoluteDate(row.issueDate, currentLocale())}<br />${t(kindKey(row))}${row.category === "cancellation" ? "" : html`<br />${row.kind}`}</span
           >`,
       },
       {
@@ -171,7 +188,13 @@ export class HandoverIntervalsScreen extends LitElement {
         key,
         choosable: "shown" as const,
         label: t(`returned_invoices.${key}`),
-        cell: (row: ReturnedInvoiceRecord) => row[key] ?? t("returned_invoices.not_recorded"),
+        numeric: true,
+        cell: (row: ReturnedInvoiceRecord) => {
+          const amount = row[key];
+          return amount === null
+            ? t("returned_invoices.not_recorded")
+            : formatMoney(amount, currentLocale());
+        },
       })),
       {
         key: "receivedAt",

@@ -351,7 +351,7 @@ restarting does not help: download its data instead ([how](servers.md#handed-ove
 
 Below the intervals, **Returned invoices** shows each newly received invoice with its source
 box, generating installation, original issue date and recorded amounts. Invoice rows show a
-readable kind beside their original type code. Corrections and cancellations appear separately.
+readable kind beside their original type code. Corrections and cancelled invoices appear separately.
 **Not recorded** means that amount is absent from the record. Use the search box to find returned invoices, sort by **First received**, and use the page buttons to
 read more; **Refresh invoices** returns to the first page.
 

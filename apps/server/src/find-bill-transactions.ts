@@ -79,11 +79,19 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
 /** True when the corrective `s` takes the sale it corrects to zero, by the rule `takesToZero` uses
  * for the printed document: that sale's stored total plus each corrective of it written no later
  * than `s`. */
-const leavesNothingOwing = sql`(select t.total + (
+export const leavesNothingOwing = sql`(select t.total + (
     select coalesce(sum(k.total), 0) from sales k
     where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
       and k.rowid <= s.rowid)
   from sales t where t.id = s.corrects_sale_id) = 0`;
+
+/** True when the sale `row` is the credit of a receipt made a full invoice, or that credit's
+ * replacement. */
+export function receiptCreditSql(row: SQL): SQL {
+  return sql`(${row}.credits_sale_id is not null or (${row}.replaces_original = 1 and exists(
+    select 1 from sales credit where credit.id = ${row}.corrects_sale_id
+      and credit.credits_sale_id is not null)))`;
+}
 
 /** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
  * of an advance that ticket took off; otherwise null. */
@@ -110,9 +118,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
   ), invoices as (
     select s.id, s.working_order_id, s.issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
-      case when s.credits_sale_id is not null or (s.replaces_original = 1 and exists(
-          select 1 from sales credit where credit.id = s.corrects_sale_id
-            and credit.credits_sale_id is not null)) then 'receipt-credit'
+      case when ${receiptCreditSql(sql`s`)} then 'receipt-credit'
         when s.replaces_original = 1 and s.counterparty_tax_id is not null
           then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'

@@ -63,12 +63,13 @@ import {
   readHeldToGiveBack,
   summariseClosures,
 } from "./daily-sales-figures.js";
+import { correctiveNames } from "./corrective-to-zero.js";
 import { readHandoverIntervals } from "./handover-intervals.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
 import { readCopiedBills } from "./copied-bills-report.js";
 import { listDrawerCloses, readDrawerCloseForPrint } from "./drawer-close-report.js";
 import { formatDrawerCloseTicket } from "./drawer-close-ticket.js";
-import type { FiscalBackend } from "@waitron/fiscal";
+import type { FiscalBackend, ReturnedInvoiceRecord } from "@waitron/fiscal";
 import type { Logger } from "./logger.js";
 
 /**
@@ -280,7 +281,21 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           sortKey,
           sortDirection,
         })) ?? { rows: [], total: 0, page: 0, pageSize: 50 };
-        return { ...result, timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone };
+        const named = (row: ReturnedInvoiceRecord) =>
+          row.category === "correction" || row.category === "simplified";
+        const names = await correctiveNames(
+          tx,
+          result.rows.filter(named).map((row) => row.saleId),
+        );
+        const rows = result.rows.map((row) => {
+          const name = named(row) ? names.get(row.saleId) : undefined;
+          return name === undefined ? row : { ...row, [name]: true as const };
+        });
+        return {
+          ...result,
+          rows,
+          timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
+        };
       });
       c.header("Cache-Control", "no-store");
       return c.json(result);
