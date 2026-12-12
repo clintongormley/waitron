@@ -16,6 +16,7 @@ import {
   openDialogs,
   openPopovers,
   pressBack,
+  settledAt,
   whileStepRemoval,
 } from "../test/window-back.js";
 import {
@@ -179,11 +180,11 @@ describe("till-app: a phone's floor window step reached without its window", () 
 
     history.forward();
 
-    await expect.poll(() => location.pathname).toBe(shown.pathname);
+    await expect.poll(() => guard().position.index).toBe(shown.index + 1);
     expect(await settled()).toEqual({ ...shown, index: shown.index + 1 });
     expect(openDialogs()).toEqual([]);
     await pressBack(el);
-    expect(await settled()).toEqual(before);
+    await settledAt(before.index, before.pathname);
   });
 
   it("Back from a rewritten floor window returns to the preceding Counter", async () => {
@@ -206,8 +207,8 @@ describe("till-app: a phone's floor window step reached without its window", () 
 
     await pressBack(el);
 
-    expect(await settled()).toEqual(counterEntry);
-    expect(counter(el)).not.toBeNull();
+    await settledAt(counterEntry.index, counterEntry.pathname);
+    await expect.poll(() => counter(el)).not.toBeNull();
   });
 
   it("Back from Find a bill onto a window step whose window was closed there shows the floor with no window", async () => {
@@ -229,7 +230,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
     await settled();
     expect(openDialogs()).toEqual([]);
     await pressBack(el);
-    expect(await settled()).toEqual(before);
+    await settledAt(before.index, before.pathname);
   });
 
   it("Back from the floor onto a closed window's step for a Counter zone not shown last shows that zone at that entry", async () => {
@@ -335,7 +336,7 @@ describe("till-app: the till's own moves from a phone's floor with a window", ()
     expect(openPopovers()).toEqual([]);
 
     await pressBack(el);
-    expect(await settled()).toEqual(before);
+    await settledAt(before.index, before.pathname);
   });
 
   it("Find a bill's own window takes no step", async () => {
