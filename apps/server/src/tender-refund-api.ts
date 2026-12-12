@@ -2,18 +2,20 @@ import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { refunds, receiptReprints, withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle, Override } from "@waitron/identity";
-import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
+import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, centsToDecimal, isUuid, saleId as brandSaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
+import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { assertDeviceCapability } from "./device-session.js";
+import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
-import { authorizeStoredTenderRefund } from "./tender-refund-reservation.js";
+import { authorizeStoredTenderRefund, correctionOfLeg } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
 import {
   claimTenderRefund,
@@ -251,6 +253,8 @@ export function mountTenderRefundApi(
         override,
       };
       let release: (() => void) | undefined;
+      let correctionId: string | undefined;
+      let releaseFiling: (() => void) | undefined;
       try {
         const authorized = await withTenderRefundAuthorization(
           deps.db,
@@ -273,18 +277,35 @@ export function mountTenderRefundApi(
               current.method === "card" &&
               !current.manual &&
               !tenderRefundIsLive(deps.db, id)
-            )
+            ) {
+              correctionId = await correctionOfLeg(tx, id);
+              if (correctionId !== undefined)
+                releaseFiling = holdCorrectionFiling(deps.db, correctionId);
               release = claimTenderRefund(deps.db, id);
+            }
             return toTenderRefundView(current);
           },
         );
         if (release === undefined) return c.json(authorized);
         const held = release;
         release = undefined;
-        return c.json(await resolveClaimedTenderRefund(commandDeps, id, "retry", held));
+        const settled = await resolveClaimedTenderRefund(commandDeps, id, "retry", held);
+        if (settled.state === "completed" && correctionId !== undefined) {
+          const filed = correctionId;
+          await fileCorrectionAutomatically(commandDeps, filed, true).catch((error: unknown) => {
+            log("error", "invoice_correction.automatic_filing_failed", {
+              correctionId: filed,
+              refundId: id,
+              errorCode: codeOf(error),
+            });
+          });
+        }
+        return c.json(settled);
       } catch (error) {
         release?.();
         throw error;
+      } finally {
+        releaseFiling?.();
       }
     }),
   );

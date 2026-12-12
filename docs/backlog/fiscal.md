@@ -1420,6 +1420,15 @@ the print-receipt condition follows the card slip's and came from this branch's 
 #3085 on 2026-11-13 ("Land it") with both as the points to confirm, and Give money back keeps them: a
 cash correction prints its receipt and a card one does not
 ([plan](../superpowers/plans/2026-11-24-give-money-back.md), D14).
+_2026-12-11 (A2011): reversed by the owner ("any time we issue any type of receipt or invoice we
+must either print it or email it, by law"): a receipt's corrective filed while a person waits at the
+till (Check again included) prints when the device may print receipts and its receipt printer
+resolves. One a background pass files (a card refund the card company confirms by itself, or the
+check that files a correction left open) is emailed instead, to the address the corrected sale was
+emailed to (never one the mail server refused), when the box can send email; otherwise it prints the
+same way (the owner's answer to Q3, relayed by the watcher in lane L's `questions.md`, 2026-12-11
+21:25: "print or email, if there was an email address recorded then use that, otherwise print it").
+Never both; once it is filed, a replayed request sends nothing more._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-11-29 (CORRECT-FULL-INVOICE, its corrective's way): The corrective goes out once, when it is filed, and the give-back form's
@@ -1447,6 +1456,7 @@ longer available, then create an alert"). Money back under way's end screen does
 printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
 Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3)._
 _2026-12-11 (A2006): that line now reads "Receipt correction: available in Find a bill. It was not printed."; for a correction that takes the receipt to zero it reads "Cancellation receipt: available in Find a bill. It was not printed." (A2006 follow-up)._
+_2026-12-11 (A2011): both receipt lines are gone._
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._

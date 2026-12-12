@@ -1233,6 +1233,38 @@ describe("POST /api/invoice-corrections/:id/file and /close", () => {
     expect(counts()).toEqual(was);
   });
 
+  it.each(["filed", "closed"])(
+    "answers cash sent again on a correction since %s, paying nothing, and refuses an id it never saw",
+    async (state) => {
+      const id = await opened(await sold(["10.00"]));
+      const ask = cashBody({ amount: "3.00" });
+      const first = await giveCash(id, ask);
+      expect(first).toMatchObject({ status: 200, json: { correction: { state: "open" } } });
+      if (state === "filed") expect((await fileNow(id, fileBody())).status).toBe(200);
+      else {
+        admittingNot("voided");
+        expect((await closeIt(id, { override: supervisor() })).status).toBe(200);
+      }
+      const drawer = () =>
+        venue.db.all(sql`select count(*) as entries, sum(amount) as cents from drawer_entries`);
+      const before = [counts(), drawer()];
+
+      expect(await giveCash(id, { ...ask, override: undefined })).toMatchObject({
+        status: 200,
+        json: {
+          replayed: true,
+          correction: { id, state, moneyBack: "3.00" },
+          refunds: (first.json as { refunds: unknown[] }).refunds,
+        },
+      });
+      expect(await giveCash(id, cashBody({ amount: "2.00" }))).toEqual({
+        status: 409,
+        json: { code: "invoice_correction.not_open", params: { correctionId: id, state } },
+      });
+      expect([counts(), drawer()]).toEqual(before);
+    },
+  );
+
   it("answers no corrective full invoice when File now or the last cash files a receipt's corrective", async () => {
     const filed = await fileNow(await threeBack(), fileBody());
     expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
@@ -1434,6 +1466,55 @@ describe("the corrective invoice's paper", () => {
     expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
     expect(counts()).toEqual({ ...before, invoices: before.invoices + 1 });
     expect(papers((filed.json as { correctiveSaleId: string }).correctiveSaleId)).toEqual([]);
+  });
+
+  /** Gives the €5.00 of the correction `id` on `saleId` back on its hand-keyed card through
+   * Refund a payment; the answer and the corrective sale the leg filed. */
+  async function lastCardLeg(saleId: SaleId, id: string) {
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/transactions/${saleId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: await tenderOf(saleId),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Goodwill",
+        manualConfirmed: true,
+        invoiceCorrectionId: id,
+        override: supervisor(),
+      },
+    );
+    const correction = (await read(id)).json as { state: string; correctiveSaleId: string };
+    return { answer, correction };
+  }
+
+  it("prints the corrective once when Refund a payment's card leg files it", () =>
+    printingReceipts(async () => {
+      const saleId = await sold([{ card: "10.00" }]);
+      const { answer, correction } = await lastCardLeg(saleId, await opened(saleId));
+      expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
+      expect(correction.state).toBe("filed");
+      expect(papers(correction.correctiveSaleId)).toMatchObject([
+        { kind: "document", copy: false },
+      ]);
+    }));
+
+  it("files the corrective when Refund a payment's card leg gives the last money back but prints nothing on a till that cannot print receipts", async () => {
+    const saleId = await sold([{ card: "10.00" }]);
+    const id = await opened(saleId);
+    const before = counts();
+    const { answer, correction } = await lastCardLeg(saleId, id);
+    expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
+    expect(correction.state).toBe("filed");
+    expect(counts()).toEqual({
+      ...before,
+      invoices: before.invoices + 1,
+      refunds: before.refunds + 1,
+    });
+    expect(papers(correction.correctiveSaleId)).toEqual([]);
   });
 
   it("reprints the corrective as a copy that opens no drawer", () =>

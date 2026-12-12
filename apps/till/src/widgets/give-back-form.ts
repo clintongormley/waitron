@@ -8,6 +8,7 @@ import type { GiveBackPurpose, GiveBackView, GiveBackWay } from "../api/give-bac
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
+import { refundFoot, type RefundFoot } from "./give-back-result.js";
 import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
@@ -21,12 +22,14 @@ export function refundPanel(
   backLabel: string,
   backName: string | null,
   body: TemplateResult,
-  footer: TemplateResult | undefined,
+  footer: TemplateResult | RefundFoot | undefined,
   busy: boolean,
   back: () => void,
   onKeyDown: (event: KeyboardEvent) => void,
   wrapBack: boolean,
+  sideways: boolean,
 ) {
+  const foot = footer !== undefined && "main" in footer ? footer : null;
   return html`<wt-full-screen-panel .bodyLabel=${heading} @keydown=${onKeyDown}>
     <wt-top-bar
       slot="header"
@@ -52,9 +55,49 @@ export function refundPanel(
     ${
       footer === undefined
         ? nothing
-        : html`<wt-foot-button-bar slot="footer">${footer}</wt-foot-button-bar>`
+        : html`<wt-foot-button-bar
+            slot="footer"
+            layout=${foot !== null && sideways ? "row" : nothing}
+            >${foot === null ? footer : refundFoot(foot, sideways)}</wt-foot-button-bar
+          >`
     }
   </wt-full-screen-panel>`;
+}
+
+/** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
+export function refundChoices(
+  rows: TemplateResult[],
+  status: string,
+  error: string,
+  recovery: TemplateResult | symbol,
+  checkAgain: (() => void) | null,
+  sending: boolean,
+): { body: TemplateResult; footer?: RefundFoot } {
+  return {
+    body: html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
+      <div>${rows}</div>
+      ${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
+      ${
+        checkAgain === null
+          ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`
+          : nothing
+      }`,
+    footer:
+      checkAgain === null
+        ? undefined
+        : {
+            error,
+            recovery,
+            main: html`<wt-button
+              variant="primary"
+              data-check-pending
+              .loading=${sending}
+              .disabled=${sending}
+              @click=${checkAgain}
+              >${t("give_back.check_again")}</wt-button
+            >`,
+          },
+  };
 }
 
 export function refundDetails(

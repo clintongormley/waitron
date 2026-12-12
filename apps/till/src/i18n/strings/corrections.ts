@@ -152,15 +152,17 @@ export const catalanCorrections = {
   "give_back.send_again": "Torna-ho a enviar",
   "give_back.uw_card_refused":
     "S’ha rebutjat una devolució a la targeta d’aquest tiquet. No s’ha retornat res.",
-  "give_back.done_cash": "S’han retornat {amount} en efectiu. Dona’ls al client.",
   "give_back.done_card_any": "S’han retornat {amount} a la targeta.",
   "give_back.done_card": "S’han retornat {amount} a la targeta {card}.",
   "give_back.refunded_card": "Retornat a la targeta {card}: {amount}",
-  "give_back.done_terminal": "S’ha registrat la devolució de {amount} feta a l’altre datàfon.",
-  "give_back.print_later": "Correcció de tiquet: disponible a «Cerca un compte». No s’ha imprès.",
+  "give_back.refunded_card_any": "Retornat a la targeta: {amount}",
+  "give_back.refunded_cash": "Retornat en efectiu: {amount}",
+  "give_back.refunded_terminal": "Retornat a l’altre datàfon: {amount}",
+  "give_back.refunded_any": "Retornat: {amount}",
+  "give_back.waiting_amount": "Pendent de retornar: {amount}",
+  "give_back.nothing_refunded": "No s’ha retornat res",
+  "give_back.not_recorded": "No s’ha pogut registrar la devolució.",
   "give_back.print_later_invoice": "Correcció de factura: disponible a «Cerca un compte».",
-  "give_back.print_later_cancellation":
-    "Tiquet d’anul·lació: disponible a «Cerca un compte». No s’ha imprès.",
   "give_back.print_later_cancellation_invoice":
     "Factura d’anul·lació: disponible a «Cerca un compte».",
   "give_back.printing_on_receipt_not_a4":
@@ -196,10 +198,7 @@ export const catalanCorrections = {
     "Queden pendents de retornar {amount} fins que respongui el proveïdor de la targeta.",
   "give_back.check_again": "Comprova-ho de nou",
   "give_back.pending_unanswered": "El proveïdor de la targeta encara no ha respost.",
-  "give_back.rest_ready": "Queden pendents de retornar {amount}.",
   "give_back.send_rest": "Retorna la resta",
-  "give_back.still_waiting":
-    "El proveïdor de la targeta encara no ha respost. La resta continua pendent en aquest dispositiu.",
   "give_back.rest_failed":
     "El proveïdor de la targeta no ha fet la primera devolució i no s’ha enviat la resta. No s’ha retornat res més.",
   "give_back.under_way": "Devolució en curs",
@@ -208,6 +207,7 @@ export const catalanCorrections = {
   "give_back.result_waiting": "Devolució pendent",
   "give_back.result_failed": "No s’ha pogut fer la devolució",
   "give_back.result_partial": "Retornat en part",
+  "give_back.result_cancelled": "Devolució cancel·lada",
   "give_back.back_receipt": "Torna al tiquet",
   "give_back.corrective_number": "Factura de la devolució {number}",
   "give_back.cancellation_number": "Factura d’anul·lació {number}",
@@ -239,9 +239,8 @@ export const catalanCorrections = {
   "give_back.uw_stop_hint": "Es manté l’import de {amount} ja retornat. No es retorna res més.",
   "give_back.uw_cancel": "Cancel·la aquesta devolució",
   "give_back.uw_cancel_hint": "Encara no s’ha retornat res.",
-  "give_back.uw_finished": "S’ha registrat l’import retornat de {amount}.",
-  "give_back.uw_cancelled": "S’ha cancel·lat la devolució. No s’ha retornat res.",
-  "give_back.uw_closed": "La devolució s’ha tancat. Es manté l’import retornat de {amount}.",
+  "give_back.uw_cancel_rest_hint": "Es manté el que ja s’ha retornat. No es retorna res més.",
+  "give_back.uw_rest_cancelled": "S’ha cancel·lat la resta de la devolució.",
   "give_back.uw_finish_unrecorded": "Es manté l’import que ja s’ha retornat.",
   "give_back.uw_unknown":
     "El servidor no ha respost i no se sap si s’ha completat la sol·licitud. La mateixa sol·licitud només pot retornar diners una vegada.",
@@ -578,11 +577,8 @@ export const valencianCorrections = {
     "Una devolució d’este tiquet encara espera resposta del servidor. No s’ha enviat res més.",
   "give_back.uw_card_refused":
     "S’ha rebutjat una devolució a la targeta d’este tiquet. No s’ha retornat res.",
-  "give_back.done_terminal": "S’ha registrat la devolució de {amount} feta en l’altre datàfon.",
-  "give_back.print_later": "Correcció de tiquet: disponible en «Busca un compte». No s’ha imprés.",
+  "give_back.refunded_terminal": "Retornat en l’altre datàfon: {amount}",
   "give_back.print_later_invoice": "Correcció de factura: disponible en «Busca un compte».",
-  "give_back.print_later_cancellation":
-    "Tiquet d’anul·lació: disponible en «Busca un compte». No s’ha imprés.",
   "give_back.print_later_cancellation_invoice":
     "Factura d’anul·lació: disponible en «Busca un compte».",
   "give_back.printed_on_receipt_not_a4":
@@ -599,8 +595,6 @@ export const valencianCorrections = {
     "La factura d’anul·lació per a {customer} ({amount}) està pendent en la impressora d’oficina.",
   "give_back.rest":
     "Queden pendents de retornar {amount} fins que responga el proveïdor de la targeta.",
-  "give_back.still_waiting":
-    "El proveïdor de la targeta encara no ha respost. La resta continua pendent en este dispositiu.",
   "give_back.uw_cash_hint": "S’obri el calaix.",
   "give_back.uw_no_cash": "Este dispositiu no pot fer devolucions en efectiu.",
   "give_back.uw_terminal_hint":

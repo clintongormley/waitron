@@ -1809,10 +1809,10 @@ it("explains why set-menu prices prevent seating a Counter order, with or withou
 
 it("words known and unknown refund failures in both languages", () => {
   expect(codeMessage("give_back.changed", "en")).toBe(
-    "What can be refunded on this receipt changed since it was checked. Nothing has been refunded.",
+    "What can be refunded on this receipt changed since it was checked.",
   );
   expect(codeMessage("give_back.changed", "es")).toBe(
-    "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada.",
+    "Lo que se puede devolver de este ticket cambió desde que se comprobó.",
   );
   expect(codeMessage("give_back.refund_failed", "en")).toBe(
     "The card company did not make the refund, so that money was not refunded.",

@@ -793,10 +793,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "No s’ha pogut completar la sol·licitud perquè no es poden llegir les correccions anteriors del tiquet o de la factura.",
   },
   "give_back.changed": {
-    en: "What can be refunded on this receipt changed since it was checked. Nothing has been refunded.",
-    es: "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada.",
-    "ca-ES":
-      "Ha canviat el que es pot retornar del tiquet des que es va comprovar. No s’ha retornat res.",
+    en: "What can be refunded on this receipt changed since it was checked.",
+    es: "Lo que se puede devolver de este ticket cambió desde que se comprobó.",
+    "ca-ES": "Ha canviat el que es pot retornar del tiquet des que es va comprovar.",
   },
   "give_back.refund_failed": {
     en: "The card company did not make the refund, so that money was not refunded.",

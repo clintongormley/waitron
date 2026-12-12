@@ -22,6 +22,7 @@ import {
   readCorrectionMoney,
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
+import { correctionFilingHeld } from "./correction-filing-hold.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -95,7 +96,8 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
 
 /**
  * Files, when `fileSettled`, every open correction whose money is all back
- * (`fileCorrectionAutomatically`), then raises `invoice_correction.unfinished` for every open
+ * (`fileCorrectionAutomatically`), except one a person's request holds (`holdCorrectionFiling`),
+ * which the request files or a later pass does; then raises `invoice_correction.unfinished` for every open
  * correction whose earliest completed refund is over an hour old and whose ticket's alert is not
  * already open. The first reads run outside the write lock, so a pass with no correction to file
  * or retry and no alert to raise holds up no sale; the write transaction reads again, so a
@@ -110,9 +112,10 @@ export async function sweepInvoiceCorrections(
   const failures: unknown[] = [];
   if (fileSettled)
     for (const correctionId of await settledCorrections(deps.db))
-      await fileCorrectionAutomatically(deps, correctionId).catch((error: unknown) => {
-        failures.push(error);
-      });
+      if (!correctionFilingHeld(deps.db, correctionId))
+        await fileCorrectionAutomatically(deps, correctionId, false).catch((error: unknown) => {
+          failures.push(error);
+        });
   await raiseUnfinished(deps, now);
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "Automatic correction filing failed");
@@ -160,13 +163,16 @@ export function raiseCorrectionUnfinished(
  * (`{ invoiceCorrectionId }`), under the device that opened it, once its refunds have given all
  * its money back with none pending; does nothing otherwise. Before trying, it checks that the
  * approver is still active and holds `sale.rectify`, and that the filing is not refused for a reason
- * Close could end the correction over; while either fails it attempts no filing. A refusal, there
+ * Close could end the correction over; while either fails it attempts no filing. A receipt's
+ * corrective goes out as `deliverPartialCorrective` sends it for `personAsked`. A refusal, there
  * or from the filing, files nothing, raises `invoice_correction.filing_refused` once per ticket
  * while it is open, and is not thrown.
  */
 export async function fileCorrectionAutomatically(
   deps: TenderRefundDeps,
   correctionId: string,
+  /** A person at a till is waiting on this filing, rather than a background pass. */
+  personAsked: boolean,
 ): Promise<void> {
   const row = await readCorrectionRow(deps.db, correctionId);
   const { completed, pendingRefundId } = await readCorrectionMoney(deps.db, correctionId);
@@ -194,6 +200,7 @@ export async function fileCorrectionAutomatically(
           correctionId,
           { invoiceCorrectionId: correctionId },
           null,
+          personAsked,
         );
       });
   } catch (error) {

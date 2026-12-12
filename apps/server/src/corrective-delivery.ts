@@ -43,7 +43,7 @@ import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
-const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
+export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
 export const reissueRequestKey = (invoiceSaleId: string) => `reissue:${invoiceSaleId}`;
 

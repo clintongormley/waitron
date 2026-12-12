@@ -3,11 +3,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
-  deviceProfiles,
-  devices,
   incidents,
   invoiceCorrections,
-  printJobs,
   sales,
   refunds,
   tenders,
@@ -20,7 +17,6 @@ import { markIncidentHandled, previewCorrectionAmounts } from "@waitron/core";
 import { persons } from "@waitron/identity";
 import type { Logger } from "@waitron/server-kit";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter } from "@waitron/printing";
 import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { takeBillPayment } from "./bill-payments.js";
@@ -29,11 +25,33 @@ import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import { fileInvoiceCorrectionNow, openInvoiceCorrection } from "./invoice-corrections.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import type { TenderRefundDeps } from "./tender-refunds.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
 import { refundSettledTender } from "./tender-refunds.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
+import {
+  adminTillCookie,
+  markDelivered,
+  setReceiptContact,
+} from "./testing/full-invoice-give-back.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
+
+/** While `on`, the next reservation of a corrective's delivery throws. */
+const reserveFault = vi.hoisted(() => ({ on: false }));
+vi.mock("./invoice-delivery.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./invoice-delivery.js")>();
+  return {
+    ...real,
+    reserveInvoiceDelivery: (...args: Parameters<typeof real.reserveInvoiceDelivery>) => {
+      if (!reserveFault.on || !args[2].requestKey.startsWith("corrective:"))
+        return real.reserveInvoiceDelivery(...args);
+      reserveFault.on = false;
+      return Promise.reject(new Error("injected reservation fault"));
+    },
+  };
+});
 
 let v: Awaited<ReturnType<typeof zonePaymentVenue>>;
 let reasonId: string;
@@ -329,10 +347,11 @@ function cardLeg(
   amount: string,
   backend = v.backend,
   log?: Logger,
+  deps: TenderRefundDeps = v.deps,
 ) {
   const submissionId = randomUUID();
   return refundSettledTender(
-    { ...v.deps, backend, ...(log === undefined ? {} : { log }) },
+    { ...deps, backend, ...(log === undefined ? {} : { log }) },
     v.cfg,
     t.saleId,
     {
@@ -345,6 +364,28 @@ function cardLeg(
     },
     v.operator,
   );
+}
+
+/** The real backend, which runs `sweep` once, at its first read of filed figures after every
+ * refund of the sale `saleId` is saved completed: a person's filing previews the correction, which
+ * reads them, before its write transaction. */
+function sweepingBeforeFiling(saleId: SaleId, sweep: () => Promise<void>) {
+  const ran = { swept: false };
+  const backend = Object.create(v.backend, {
+    filedFiguresFor: {
+      value: async (...args: Parameters<NonNullable<typeof v.backend.filedFiguresFor>>) => {
+        const states = v.db.all<{ state: string }>(
+          sql`select state from refunds where sale_id = ${saleId}`,
+        );
+        if (!ran.swept && states.length > 0 && states.every((row) => row.state === "completed")) {
+          ran.swept = true;
+          await sweep();
+        }
+        return v.backend.filedFiguresFor!(...args);
+      },
+    },
+  }) as typeof v.backend;
+  return { backend, ran };
 }
 
 /** The real backend, its chain check counted, reporting an issue while `broken` says so. */
@@ -374,39 +415,43 @@ const nextNumbers = () =>
   v.db.all<{ n: number }>(
     sql`select sum((select coalesce(max(sales.invoice_number), 0) + 1 from sales where sales.series_id = invoice_series.id)) as n from invoice_series`,
   )[0]!.n;
-/** The print jobs of the corrective that filed `correctionId`. */
+/** The print jobs of the corrective that filed `correctionId`: kind, printer and whether a copy. */
 async function receiptJobsOf(correctionId: string) {
   const { correctiveSaleId } = await correctionOf(correctionId);
   expect(correctiveSaleId).not.toBeNull();
-  return v.db
-    .select({ id: printJobs.id })
-    .from(printJobs)
-    .where(eq(printJobs.saleId, correctiveSaleId!));
-}
-/** Gives the till a receipt printer and a profile allowing `print-receipt` until the case ends. */
-async function letTheTillPrintReceipts() {
-  const printer = await inTx(v, (tx) =>
-    createPrinter(tx, { name: "Receipts", transport: "cloud_poll", pollId: randomUUID() }),
+  return v.db.all(
+    sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${correctiveSaleId}`,
   );
-  const [till] = await v.db
-    .select({
-      profileId: deviceProfiles.id,
-      capabilities: deviceProfiles.capabilities,
-      receiptPrinterId: devices.receiptPrinterId,
-    })
-    .from(devices)
-    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-    .where(eq(devices.id, v.deviceId));
-  const capabilities = till!.capabilities as string[];
-  const set = async (to: string[], receiptPrinterId: string | null) => {
-    await v.db
-      .update(deviceProfiles)
-      .set({ capabilities: to })
-      .where(eq(deviceProfiles.id, till!.profileId));
-    await v.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, v.deviceId));
-  };
-  onTestFinished(() => set(capabilities, till!.receiptPrinterId));
-  await set([...capabilities, "print-receipt"], printer.id);
+}
+/** The invoice deliveries of the corrective that filed `correctionId`: medium and address. */
+async function deliveriesOf(correctionId: string) {
+  const { correctiveSaleId } = await correctionOf(correctionId);
+  expect(correctiveSaleId).not.toBeNull();
+  return v.db.all(
+    sql`select medium, recipient from invoice_deliveries where sale_id = ${correctiveSaleId}`,
+  );
+}
+/** Gives every department a contact address until the case ends; the deps of a box that can send
+ * invoice email now. */
+async function letTheBoxEmail(): Promise<TenderRefundDeps> {
+  await inTx(v, (tx) => setReceiptContact(tx, "venue@example.test"));
+  onTestFinished(() => inTx(v, (tx) => setReceiptContact(tx)));
+  return { ...v.deps, invoiceEmailAvailable: () => Promise.resolve(true) };
+}
+/** The invoice email queued for the corrective that filed `correctionId`. */
+async function mailOf(correctionId: string) {
+  const { correctiveSaleId } = await correctionOf(correctionId);
+  return v.db.all(
+    sql`select m.kind from outgoing_mail m join invoice_deliveries d
+      on m.dedupe_key = 'invoice:' || d.id where d.sale_id = ${correctiveSaleId}`,
+  );
+}
+/** The drawer jobs of the original and corrective sales of `correctionId`. */
+async function drawerJobsOf(saleId: SaleId, correctionId: string) {
+  const { correctiveSaleId } = await correctionOf(correctionId);
+  return v.db.all(
+    sql`select id from print_jobs where sale_id in (${saleId}, ${correctiveSaleId}) and kind = 'drawer'`,
+  );
 }
 const FILING_REFUSED = "invoice_correction.filing_refused";
 
@@ -588,8 +633,9 @@ describe("automatic filing of a correction whose money is all back", () => {
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
   });
 
-  it("prints no receipt on a till that prints the one a person files", async () => {
-    await letTheTillPrintReceipts();
+  it("prints the receipt once, opening no drawer, when a person's card leg completes the correction, as File now prints it", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const printed = [{ kind: "document", printerId: printer.id, copy: 0 }];
     const asked = await fifteenBack();
     const expectedSplit = await splitOf(asked.saleId, "15.00");
     await inTx(v, (tx) =>
@@ -602,13 +648,301 @@ describe("automatic filing of a correction whose money is all back", () => {
         { personId: v.adminId, authz: { sessionId: v.operator.sessionId } },
       ),
     );
-    expect(await receiptJobsOf(asked.correctionId)).toHaveLength(1);
+    expect(await receiptJobsOf(asked.correctionId)).toEqual(printed);
 
     at(1);
     const t = await paidOnTheReader();
     const correctionId = await open(t.saleId, "10.00");
     await cardLeg(t, correctionId, "10.00");
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+
+    // A later pass over the filed correction prints nothing more.
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    await recoverTenderRefunds(v.deps);
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+    expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
+  });
+
+  it("prints the receipt once when the background check files a correction left open with all its money back, of a sale never emailed", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const t = await paidOnTheReader();
+    const correctionId = await open(t.saleId, "10.00");
+    expect(await cardLeg(t, correctionId, "10.00", standIn(true).backend)).toMatchObject({
+      state: "completed",
+    });
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "open" });
+    const before = salesCount();
+
+    at(1);
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    expect(salesCount()).toBe(before + 1);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    const printed = [{ kind: "document", printerId: printer.id, copy: 0 }];
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+
+    at(2);
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    await recoverTenderRefunds(v.deps);
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+    expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
+  });
+
+  it("emails the receipt once, printing nothing, when the background check files a correction of a sale emailed to a guest", async () => {
+    await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    expect(await cardLeg(t, correctionId, "10.00", standIn(true).backend)).toMatchObject({
+      state: "completed",
+    });
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "open" });
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    const emailed = [{ medium: "email", recipient: "guest@example.test" }];
+    expect(await deliveriesOf(correctionId)).toEqual(emailed);
+    expect(await receiptJobsOf(correctionId)).toEqual([]);
+
+    at(2);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    await recoverTenderRefunds(mailing);
+    expect(await deliveriesOf(correctionId)).toEqual(emailed);
+    expect(await mailOf(correctionId)).toEqual([{ kind: "invoice" }]);
+    expect(await receiptJobsOf(correctionId)).toEqual([]);
+    expect(await drawerJobsOf(t.saleId, correctionId)).toEqual([]);
+  });
+
+  it("prints the receipt, emailing nothing, when the box cannot email a correction the background check files of an emailed sale", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+
+    at(1);
+    await sweepInvoiceCorrections(v.deps, v.deps.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("prints the receipt, emailing nothing, when a person's card leg files a correction of a sale emailed to a guest", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", v.backend, undefined, mailing);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("prints the receipt once, and warns naming the email, when reserving the background check's email throws", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    reserveFault.on = true;
+    onTestFinished(() => {
+      reserveFault.on = false;
+    });
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(reserveFault.on).toBe(false);
+    const { state, correctiveSaleId } = await correctionOf(correctionId);
+    expect(state).toBe("filed");
+    expect(warned).toHaveBeenCalledWith("receipt.optional_document_failed", {
+      operation: "emailCorrectiveReceipt",
+      saleId: correctiveSaleId,
+      code: "receipt.document_failed",
+    });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("prints the receipt, emailing nothing and warning of nothing, when the background check files a correction of a sale never emailed on a box that can email", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("prints the receipt, emailing nothing, when the sale's only email went to an address the mailer refused", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "gone@example.test" }, "failed");
+    v.db.run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'
+      where subject_id in (select id from invoice_deliveries where sale_id = ${t.saleId})`);
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("emails the address a sent email of the sale went to over a newer attempt to another that failed", async () => {
+    await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "sent@example.test" });
+    await markDelivered(
+      v,
+      t.saleId,
+      { medium: "email", recipient: "later@example.test" },
+      "failed",
+    );
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await deliveriesOf(correctionId)).toEqual([
+      { medium: "email", recipient: "sent@example.test" },
+    ]);
+    expect(await receiptJobsOf(correctionId)).toEqual([]);
+  });
+
+  it("emails the address the newer of two sent emails of the sale went to", async () => {
+    await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "first@example.test" });
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "second@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await deliveriesOf(correctionId)).toEqual([
+      { medium: "email", recipient: "second@example.test" },
+    ]);
+  });
+
+  it("prints the receipt of a person's card leg once, emailing nothing, when the background check runs after its refund is saved and before its filing", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    const before = salesCount();
+    const sweeping = sweepingBeforeFiling(t.saleId, () =>
+      sweepInvoiceCorrections(mailing, mailing.clock.now().instant),
+    );
+
+    await cardLeg(t, correctionId, "10.00", sweeping.backend, undefined, mailing);
+    expect(sweeping.ran.swept).toBe(true);
+    expect(salesCount()).toBe(before + 1);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+    expect(await receiptJobsOf(correctionId)).toEqual([
+      { kind: "document", printerId: printer.id, copy: 0 },
+    ]);
+  });
+
+  it("files and prints on the till's Check again that completes the correction's card leg, emailing nothing, though the background check runs before that filing", async () => {
+    const printer = await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    v.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const leg = await cardLeg(t, correctionId, "10.00", v.backend, undefined, mailing);
+    expect(leg).toMatchObject({ state: "pending" });
+    v.card.scriptLookups({
+      kind: "match",
+      providerRefundRef: `confirmed-${leg.id}`,
+      outcome: "completed",
+      providerStatus: "succeeded",
+    });
+    const before = salesCount();
+    const sweeping = sweepingBeforeFiling(t.saleId, () =>
+      sweepInvoiceCorrections(mailing, mailing.clock.now().instant),
+    );
+    const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+    const app = v.appWith({
+      clock: v.deps.clock,
+      backend: sweeping.backend,
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const retried = await send(app, cookie, "POST", `/api/tender-refunds/${leg.id}/retry`, {});
+    expect(retried).toMatchObject({ status: 200, json: { state: "completed" } });
+    expect(sweeping.ran.swept).toBe(true);
+    expect(salesCount()).toBe(before + 1);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    const printed = [{ kind: "document", printerId: printer.id, copy: 0 }];
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(salesCount()).toBe(before + 1);
+    expect(await receiptJobsOf(correctionId)).toEqual(printed);
+    expect(await deliveriesOf(correctionId)).toEqual([]);
+  });
+
+  it("leaves a correction whose filing on the till's Check again is refused to the background check, which emails it", async () => {
+    await letTheTillPrintReceipts(v);
+    const mailing = await letTheBoxEmail();
+    const t = await paidOnTheReader();
+    await markDelivered(v, t.saleId, { medium: "email", recipient: "guest@example.test" });
+    const correctionId = await open(t.saleId, "10.00");
+    v.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const leg = await cardLeg(t, correctionId, "10.00", v.backend, undefined, mailing);
+    v.card.scriptLookups({
+      kind: "match",
+      providerRefundRef: `confirmed-${leg.id}`,
+      outcome: "completed",
+      providerStatus: "succeeded",
+    });
+    const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+    const app = v.appWith({ clock: v.deps.clock, backend: standIn(true).backend });
+
+    const retried = await send(app, cookie, "POST", `/api/tender-refunds/${leg.id}/retry`, {});
+    expect(retried).toMatchObject({ status: 200, json: { state: "completed" } });
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "open" });
+    expect(await alertsFor(t.saleId, FILING_REFUSED)).toHaveLength(1);
+
+    at(1);
+    await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+    expect(await correctionOf(correctionId)).toMatchObject({ state: "filed", endedBy: null });
+    expect(await deliveriesOf(correctionId)).toEqual([
+      { medium: "email", recipient: "guest@example.test" },
+    ]);
     expect(await receiptJobsOf(correctionId)).toEqual([]);
   });
 

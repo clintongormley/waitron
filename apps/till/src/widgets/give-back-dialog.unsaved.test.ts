@@ -232,7 +232,7 @@ it("Back with a ticked dish asks first, keeps it on Keep and goes back on Discar
   expect(unload()).toBe(false);
 });
 
-it("Done after the money went back closes without asking", async () => {
+it("Back to the receipt after the money went back closes without asking", async () => {
   const { app, form } = await mount();
   await choose(form, "goodwill");
   await type(form, "5");
@@ -260,10 +260,9 @@ it("Done after the money went back closes without asking", async () => {
 it("closing the under-way view closes the window at once and ends nothing", async () => {
   GiveBackLeaveApp.view = { ...VIEW, underWay: UNDER_WAY };
   const { app, form } = await mount();
-  const view = form.shadowRoot!.querySelector("till-give-back-under-way")!;
-  await vi.waitFor(() => expect(view.shadowRoot!.querySelector("[data-close]")).not.toBeNull());
+  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-close]")).not.toBeNull());
 
-  view.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click();
+  form.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click();
   await vi.waitFor(() => expect(app.closes).toBe(1));
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
   expect(app.api.closeInvoiceCorrection).not.toHaveBeenCalled();
