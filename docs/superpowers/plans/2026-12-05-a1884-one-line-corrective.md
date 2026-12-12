@@ -297,6 +297,9 @@ strictly, and listed in the PR.
   it cannot be restored" (`docs/developers/conventions-data.md:4208-4213`), the owner's demo and the
   real-data venues included. **Recommended: (a)**, the hazard named in the PR; (b) if the watcher
   judges a false "Fully corrects" on paper worse than a reset.
+  _(2026-12-12, A2021: a handover return now writes each batch in filing order, whatever the clock
+  did. The hazard remains where two boxes' corrections arrive out of order:
+  `docs/backlog/replication-cloud.md`, A1342.)_
 - **D10, a credit's replacement.** (a) One line, like the credit it replaces (**recommended**); (b)
   every dish, as `inFull` prints today.
 

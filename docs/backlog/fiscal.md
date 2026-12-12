@@ -1165,9 +1165,11 @@ A full invoice's line reads −1 at the rate's base. An advance's own
 document keeps its payment-on-account line; an advance taken off the bill keeps its row; 0.00 rates,
 discounts and 0.00 given-back rows drop. Only printing changes: stored lines, reports and filing are
 as before. "To zero" is summed when printing, over the corrections this box wrote up to the
-document, so after a handover return with the clock stepped back a part give-back can print as one
-line (D9, accepted to avoid a schema reset). Built on our reading ahead of the adviser's answer to
-question 1(b) of the 5 December email; an answer asking for the dishes reverses it.
+document, so a part give-back can still print as one line where a handover return stores two boxes'
+corrections of one receipt out of order (D9;
+[when that happens](replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)). Built on
+our reading ahead of the adviser's answer to question 1(b) of the 5 December email; an answer asking
+for the dishes reverses it.
 [Plan](../superpowers/plans/2026-12-05-a1884-one-line-corrective.md).
 
 ### A VAT period counts what belongs to it and was recorded by its last day (owner, 2026-11-16 and 2026-11-19)

@@ -1005,6 +1005,9 @@ box that issued the pair. A box that takes the rows in by handover return writes
 time, so after a clock stepped back it can name a replacement recorded after the swap. The full
 invoice also lists the completed refunds of the receipt's correctives and its replacement's, and
 leaves off a payment those refunds gave back whole.
+_(2026-12-12, A2021: a handover return now writes each batch in filing order, whatever the clock
+did. The wrong name remains possible where two boxes' records arrive out of order:
+`docs/backlog/replication-cloud.md`, A1342.)_
 
 - [ ] **Step 1: Failing tests:** `invoice-typing.test.ts` (F1 with `replaces`, F2 with `credits`,
   each naming the replacement when one was recorded before the swap); the receipt issuer prints both lines and the sale's

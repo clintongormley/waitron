@@ -336,6 +336,25 @@ Normal return preserves original identities and chains and uses the main box’s
 Before its own records, the old box sends other boxes' invoice records the main box lacks: those
 after the main box's last matching record, or whole chains it holds none of; a chain the two boxes
 disagree on is left to the set-aside.
+
+**Two boxes' corrections of one receipt can still be stored out of order** (left open by A2021).
+Each batch is stored in filing order, after what the main box already holds. So an earlier box's
+correction goes in second when a later box's correction of the same receipt is already stored: when
+the main box made that later correction itself or already held it in the copy it took over on, or
+when the old box's own records went in before the earlier boxes' were sent or accepted.
+`apps/server/src/return-records.ts` sends the old box's own records either way, including on a pass
+before the main box's summary is first heard. Where the late one is a restatement, the main box
+refuses it at every retry if the stored one is by differences or restates the same version, and the
+earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
+correction is refused until the main box has accepted the earlier boxes' records. Where the late
+one is by differences, whichever kind the stored one is, Find a bill, the dashboard and the printed
+document judge a correction by differences by what the receipt stood at in storage order, so the
+earlier one can be named the cancellation, or a real cancellation a correction. When an earlier
+box's records clash, a later box's correction of one of its sales can be refused in a later batch,
+because the corrected sale was sent only with the clashing records; the earlier boxes' batches after
+it are not sent. Fixing the order means changing when records are sent, or reading filing position
+instead of storage order.
+
 Completed and pending tender refunds travel with their payments. Pending card refunds carry
 their original capture and its settled-order anchor, without order lines; the new main uses its
 existing recovery worker to check the provider outcome without sending another refund. The old
