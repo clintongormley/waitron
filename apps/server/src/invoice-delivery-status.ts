@@ -405,7 +405,7 @@ function receiptPrinterWithdrawn(
   );
 }
 
-/** The receipt original's job when no delivery row tracks it; such a job predates delivery rows. */
+/** The receipt original's job when no delivery row tracks it. */
 function untrackedReceiptOriginal(
   rows: readonly InvoiceDelivery[],
   jobs: readonly OriginalJob[],

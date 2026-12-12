@@ -17,39 +17,46 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { deviceOrigin } from "@waitron/shared";
-import type { Hono } from "hono";
-import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { printOwedTickets } from "./owed-receipts.js";
-import { REASONS } from "./testing/adjustment-venue.js";
+import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
   capturedPendingPayment,
   inTx,
   partyRevisionOf,
-  provisionBillVenue,
+  refundCashAsManager,
   seatedWith,
   send,
   tabWith,
   tartaByReaderBody,
   type Answer,
-  type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
-import { CUSTOMER_TAX_ID, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  chooseFullInvoice,
+  CUSTOMER_TAX_ID,
+  makeFullInvoice,
+  payPart,
+  setReceiptContact,
+  type Part,
+} from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
 
-/** Everything here is done on the venue's first till. */
-let venue: BillVenue;
-let app: Hono;
+/** Everything here is done on the venue's first till, unless it says otherwise. */
+let venue: OrderVenue;
 let printerId: string;
 let profileId: string;
 let reasonId: string;
@@ -70,14 +77,18 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
-    app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const made = await provisionOrderVenue(db);
+    venue = {
+      ...made,
+      app: made.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+    };
+    printerId = venue.printerId;
     await inTx(venue, async (tx) => {
       await setReceiptContact(tx, "venue@example.test");
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
       const [device] = await tx.select().from(devices).where(eq(devices.id, venue.deviceId));
-      printerId = device!.receiptPrinterId!;
       profileId = device!.deviceProfileId!;
+      await listInvoicePrinter(tx, { profileId, isDefault: false, printerId });
       reasonId = (await createAdjustmentReason(tx, REASONS.house)).id;
     });
   },
@@ -112,31 +123,12 @@ function failedDocuments() {
   return () => warned.mock.calls.filter(([event]) => event === "receipt.optional_document_failed");
 }
 
-const post = (path: string, body: unknown) => send(app, venue.cookie, "POST", path, body);
+const post = (path: string, body: unknown) => send(venue.app, venue.cookie, "POST", path, body);
 
 function ok(answer: Answer): Answer {
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return answer;
 }
-
-const pay = async (billId: string, amount: string, how: object = {}) =>
-  ok(
-    await post(`/api/working-orders/${billId}/payments`, {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount,
-      method: "cash",
-      tendered: amount,
-      applied: amount,
-      tip: "0.00",
-      ...how,
-    }),
-  );
-
-const lineId = (billId: string, lineNo: number) =>
-  venue.db.all<{ id: string }>(
-    sql`select id from working_order_lines where working_order_id = ${billId} and line_no = ${lineNo}`,
-  )[0]!.id;
 
 const orderOf = async (billId: string) =>
   (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId)))[0]!;
@@ -149,42 +141,13 @@ async function comp(billId: string, lineNo: number) {
     expectedEdit: await editOf(billId),
     submissionId: randomUUID(),
     expectedRevision: (await orderOf(billId)).revision,
-    lineId: lineId(billId, lineNo),
+    lineId: await lineIdOf(venue, billId, lineNo),
     reasonId,
     note: null,
     action: "comp",
   };
   ok(await post(`/api/working-orders/${billId}/adjustments`, body));
   return body;
-}
-
-async function refund(billId: string, paymentId: string, amount: string) {
-  ok(
-    await post(`/api/working-orders/${billId}/payments/${paymentId}/refunds`, {
-      submissionId: randomUUID(),
-      appliedAmount: amount,
-      tipAmount: "0.00",
-      reason: "Overpaid",
-      override: { personId: venue.adminId, pin: "1234" },
-    }),
-  );
-}
-
-async function chooseFullInvoice(billId: string, delivery?: object) {
-  ok(
-    await send(app, venue.cookie, "PUT", `/api/working-orders/${billId}/invoice-choice`, {
-      revision: (await orderOf(billId)).revision,
-      expectedEdit: await editOf(billId),
-      invoiceType: "F1",
-      recipient: {
-        taxId: CUSTOMER_TAX_ID,
-        legalName: "Acme SL",
-        address: "Calle Mayor 2, 28013 Madrid, Madrid",
-        countryCode: "ES",
-      },
-      ...(delivery === undefined ? {} : { delivery }),
-    }),
-  );
 }
 
 async function saleOf(billId: string) {
@@ -214,13 +177,19 @@ const receiptsOf = (saleId: string) =>
     .from(printJobs)
     .where(and(eq(printJobs.saleId, saleId), eq(printJobs.kind, "document")));
 
-/** The dashboard's undelivered alerts for the sale. */
-async function alertsOf(saleId: string) {
-  const rows = await inTx(venue, (tx) =>
-    readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
-  );
-  return rows.filter(({ sale }) => sale.id === saleId).map(({ found }) => found.kind);
-}
+const reportJob = (jobId: string, values: Partial<typeof printJobs.$inferInsert>) =>
+  venue.db.update(printJobs).set(values).where(eq(printJobs.id, jobId));
+
+const jobPrinted = (jobId: string) =>
+  reportJob(jobId, { status: "done", deliveredAt: new Date().toISOString() });
+
+const jobGaveUp = (jobId: string) =>
+  reportJob(jobId, {
+    status: "failed",
+    attempts: MAX_DELIVERY_ATTEMPTS,
+    lastError: "refused",
+    claimedAt: new Date().toISOString(),
+  });
 
 /** One pass of the job that prints owed receipts, 11 minutes from now. */
 const owedPass = () =>
@@ -236,38 +205,35 @@ const notDelivered = (personId: string | null = venue.operatorId) => ({
   personId,
 });
 
-const reader = { method: "card", entry: "reader", tendered: undefined };
-const handKeyed = { method: "card", entry: "manual", tendered: undefined };
-
 interface Closing {
   /** Line 1 House salad 12.00, line 2 Tarta 18.00, unless it says otherwise. */
   dishes?: string[];
   counter?: true;
-  first?: { amount: string; how?: object };
-  act: (bill: { tabId: string; paymentId: string }) => Promise<unknown>;
+  first?: Part;
+  act: (bill: { tabId: string; paymentId?: string | undefined }) => Promise<unknown>;
 }
 
 const closings: Record<string, Closing> = {
   "cancelling a dish": {
-    first: { amount: "12.00" },
+    first: { cash: "12.00" },
     act: async ({ tabId }) =>
       ok(
-        await cancelItemHttp(venue.db, app, venue.cookie, tabId, 2, undefined, {
+        await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2, undefined, {
           closeConfirmed: true,
         }),
       ),
   },
-  "a discount": { first: { amount: "12.00" }, act: ({ tabId }) => comp(tabId, 2) },
+  "a discount": { first: { cash: "12.00" }, act: ({ tabId }) => comp(tabId, 2) },
   "saving the order with a dish fewer": {
     counter: true,
-    first: { amount: "12.00" },
+    first: { cash: "12.00" },
     act: async ({ tabId }) =>
       ok(
-        await send(app, venue.cookie, "PUT", `/api/working-orders/${tabId}`, {
+        await send(venue.app, venue.cookie, "PUT", `/api/working-orders/${tabId}`, {
           dining: "eat_in",
           lines: [
             {
-              workingOrderLineId: lineId(tabId, 1),
+              workingOrderLineId: await lineIdOf(venue, tabId, 1),
               menuItemId: venue.offerFor("House salad"),
               quantity: "1",
             },
@@ -278,11 +244,11 @@ const closings: Record<string, Closing> = {
       ),
   },
   "moving a dish to a new bill": {
-    first: { amount: "12.00" },
+    first: { cash: "12.00" },
     act: async ({ tabId }) => {
       const path = `/api/bills/${tabId}/move-dishes`;
       const body = await observedBillActionBody(venue.db, path, {
-        lineIds: [lineId(tabId, 2)],
+        lineIds: [await lineIdOf(venue, tabId, 2)],
         toBillId: null,
         expectedPartyRevision: await partyRevisionOf(venue, tabId),
       });
@@ -290,7 +256,7 @@ const closings: Record<string, Closing> = {
     },
   },
   "paying for the other dish on its own bill": {
-    first: { amount: "12.00" },
+    first: { cash: "12.00" },
     act: async ({ tabId }) =>
       ok(
         await post(
@@ -300,21 +266,21 @@ const closings: Record<string, Closing> = {
       ),
   },
   "giving cash back": {
-    first: { amount: "15.00" },
+    first: { cash: "15.00" },
     act: async ({ tabId, paymentId }) => {
       await comp(tabId, 2);
-      await refund(tabId, paymentId, "3.00");
+      await refundCashAsManager(venue, tabId, paymentId!, "3.00");
     },
   },
   "giving card money back": {
-    first: { amount: "15.00", how: reader },
+    first: { reader: "15.00" },
     act: async ({ tabId, paymentId }) => {
       await comp(tabId, 2);
-      await refund(tabId, paymentId, "3.00");
+      await refundCashAsManager(venue, tabId, paymentId!, "3.00");
     },
   },
   "keeping the excess as a tip": {
-    first: { amount: "15.00", how: handKeyed },
+    first: { card: "15.00" },
     act: async ({ tabId }) => {
       await comp(tabId, 2);
       ok(
@@ -330,7 +296,7 @@ const closings: Record<string, Closing> = {
     dishes: ["House salad"],
     act: async ({ tabId }) => {
       await seedGivenAwayLine(venue, tabId, 1);
-      await pay(tabId, "0.00");
+      await payPart(venue, tabId, { cash: "0.00" });
     },
   },
   "a card payment finishing later": {
@@ -391,15 +357,9 @@ async function closedBy(
       ? await tabWith(venue, ...dishes)
       : (await seatedWith(venue, ...dishes)).tabId;
   await between(tabId);
-  const paid =
-    closing.first === undefined
-      ? undefined
-      : await pay(tabId, closing.first.amount, closing.first.how);
+  const paymentId = closing.first && (await payPart(venue, tabId, closing.first));
   expect(await saleOf(tabId)).toBeUndefined();
-  await closing.act({
-    tabId,
-    paymentId: (paid?.json.payment as { id: string } | undefined)?.id ?? "",
-  });
+  await closing.act({ tabId, paymentId });
   const sale = await saleOf(tabId);
   expect(sale).toBeDefined();
   return sale!;
@@ -412,14 +372,14 @@ describe("a bill that closes", () => {
 
       expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
       expect(await receiptsOf(sale.id)).toEqual([]);
-      expect(await alertsOf(sale.id)).toEqual(["failed"]);
+      expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
     });
 
     it(`by ${name} on a till that can print is left to print once, and not listed`, async () => {
       const sale = await closedBy(closing, () => Promise.resolve());
 
       expect(await deliveriesOf(sale.id)).toEqual([]);
-      expect(await alertsOf(sale.id)).toEqual([]);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
       expect((await owedPass()).queued).toContain(sale.id);
       expect((await owedPass()).queued).not.toContain(sale.id);
       expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
@@ -432,60 +392,82 @@ describe("a bill that closes", () => {
     );
 
     expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
-    expect(await alertsOf(sale.id)).toEqual(["failed"]);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
   });
 
   it("waits for a switched-off receipt printer, and is not listed", async () => {
     const sale = await closedBy(closings["a discount"]!, () => printerSwitched(false));
 
     expect(await deliveriesOf(sale.id)).toEqual([]);
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
     expect((await owedPass()).queued).toContain(sale.id);
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
-  });
-
-  it("as a full invoice is listed on a till with no receipt printer", async () => {
-    const sale = await closedBy(closings["a discount"]!, async (billId) => {
-      await withPrinter(false);
-      await chooseFullInvoice(billId);
-    });
-
-    expect(sale.counterpartyTaxId).toBe(CUSTOMER_TAX_ID);
-    expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
-    expect(await alertsOf(sale.id)).toEqual(["failed"]);
   });
 
   it("as a full invoice to be emailed is emailed, and not listed", async () => {
     const failed = failedDocuments();
     const sale = await closedBy(closings["a discount"]!, async (billId) => {
       await withPrinter(false);
-      await chooseFullInvoice(billId, { medium: "email", recipient: "guest@example.test" });
+      await chooseFullInvoice(venue, billId, { medium: "email", recipient: "guest@example.test" });
     });
 
     expect(await deliveriesOf(sale.id)).toEqual([
       { ...notDelivered(), medium: "email", status: "queued" },
     ]);
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
     expect(failed()).toEqual([]);
   });
 
   it("as a full invoice for a receipt printer staff chose is left to print there, and not listed", async () => {
-    await inTx(venue, (tx) => listInvoicePrinter(tx, { profileId, isDefault: false, printerId }));
     const sale = await closedBy(closings["a discount"]!, async (billId) => {
       await withPrinter(false);
-      await chooseFullInvoice(billId, { medium: "receipt", printerId });
+      await chooseFullInvoice(venue, billId, { medium: "receipt", printerId });
     });
 
     expect(await deliveriesOf(sale.id)).toEqual([]);
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
     expect((await owedPass()).queued).toContain(sale.id);
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+  });
+
+  it.each([true, false])(
+    "as a full invoice another till chose a receipt printer for follows this till's printer (has one: %s)",
+    async (hasPrinter) => {
+      const sale = await closedBy(closings["a discount"]!, async (billId) => {
+        await withPrinter(hasPrinter);
+        await chooseFullInvoice({ ...venue, cookie: venue.cookie2 }, billId, {
+          medium: "receipt",
+          printerId,
+        });
+        expect((await orderOf(billId)).invoiceDelivery).toEqual({
+          medium: "receipt",
+          printerId,
+          deviceId: venue.device2Id,
+        });
+      });
+
+      expect(sale.deviceId).toBe(venue.deviceId);
+      expect(await alertsOf(venue, sale.id)).toEqual(hasPrinter ? [] : ["failed"]);
+      const { queued } = await owedPass();
+      expect(queued.includes(sale.id)).toBe(hasPrinter);
+      expect(await receiptsOf(sale.id)).toMatchObject(
+        hasPrinter ? [{ printerId, copy: false }] : [],
+      );
+    },
+  );
+
+  it("is left to the job that prints owed receipts when its print gives up, and not listed", async () => {
+    const sale = await closedBy(closings["a discount"]!, () => Promise.resolve());
+    await owedPass();
+    await jobGaveUp((await receiptsOf(sale.id))[0]!.id);
+
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
   it("is listed once when the till sends the same request again", async () => {
     await withPrinter(false);
     const { tabId } = await seatedWith(venue, "House salad", "Tarta");
-    await pay(tabId, "12.00");
+    await payPart(venue, tabId, { cash: "12.00" });
     const body = await comp(tabId, 2);
 
     ok(await post(`/api/working-orders/${tabId}/adjustments`, body));
@@ -533,20 +515,19 @@ describe("a bill that closes", () => {
     async (full) => {
       const sale = await closedBy(closings["a discount"]!, async (billId) => {
         await withPrinter(false);
-        if (full) await chooseFullInvoice(billId);
+        if (full) await chooseFullInvoice(venue, billId);
       });
-      expect(await alertsOf(sale.id)).toEqual(["failed"]);
+      expect(sale.counterpartyTaxId).toBe(full ? CUSTOMER_TAX_ID : null);
+      expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
+      expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
 
       await withPrinter(true);
       ok(await post(`/api/sales/${sale.workingOrderId}/receipt`, {}));
       const jobs = await receiptsOf(sale.id);
       expect(jobs).toMatchObject([{ printerId, copy: false }]);
-      await venue.db
-        .update(printJobs)
-        .set({ status: "done", deliveredAt: new Date().toISOString() })
-        .where(eq(printJobs.id, jobs[0]!.id));
+      await jobPrinted(jobs[0]!.id);
 
-      expect(await alertsOf(sale.id)).toEqual([]);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
       expect((await owedPass()).queued).not.toContain(sale.id);
     },
   );
@@ -556,12 +537,9 @@ describe("a bill that closes", () => {
 
     await withPrinter(true);
     expect((await owedPass()).queued).toContain(sale.id);
-    await venue.db
-      .update(printJobs)
-      .set({ status: "done", deliveredAt: new Date().toISOString() })
-      .where(eq(printJobs.saleId, sale.id));
+    await jobPrinted((await receiptsOf(sale.id))[0]!.id);
 
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 });
 
@@ -592,7 +570,7 @@ describe("a table gone without paying", () => {
     expect(printed).toMatchObject([{ printerId, copy: false }]);
     expect(decodeTicket(printed[0]!.payload!)).toContain("12,00");
     expect(await deliveriesOf(sale.id)).toEqual([]);
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
 
     expect(await post(path, body)).toMatchObject({ status: 409 });
     expect((await owedPass()).queued).not.toContain(sale.id);
@@ -618,21 +596,21 @@ describe("a table gone without paying", () => {
 
     expect(await receiptsOf(sale.id)).toEqual([]);
     expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
-    expect(await alertsOf(sale.id)).toEqual(["failed"]);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
   });
 
   it("prints a full invoice as a tracked original", async () => {
-    const { sale } = await depart((billId) => chooseFullInvoice(billId));
+    const { sale } = await depart((billId) => chooseFullInvoice(venue, billId));
 
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
     expect(await deliveriesOf(sale.id)).toEqual([{ ...notDelivered(), status: "queued" }]);
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
   it("emails a full invoice whose customer chose email, printing nothing", async () => {
     const failed = failedDocuments();
     const { sale } = await depart((billId) =>
-      chooseFullInvoice(billId, { medium: "email", recipient: "guest@example.test" }),
+      chooseFullInvoice(venue, billId, { medium: "email", recipient: "guest@example.test" }),
     );
 
     expect(await receiptsOf(sale.id)).toEqual([]);
@@ -649,7 +627,7 @@ describe("a table gone without paying", () => {
       return id;
     });
     const { sale } = await depart(async (billId) => {
-      await chooseFullInvoice(billId, { medium: "a4", pagePrinterId });
+      await chooseFullInvoice(venue, billId, { medium: "a4", pagePrinterId });
       await venue.db.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId));
     });
 
@@ -658,7 +636,7 @@ describe("a table gone without paying", () => {
       { ...notDelivered(), medium: "a4" },
       { ...notDelivered(), status: "queued" },
     ]);
-    expect(await alertsOf(sale.id)).toEqual([]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
   it("prints nothing and lists nothing for a bill whose receipt was issued before", async () => {
@@ -686,5 +664,71 @@ describe("a table gone without paying", () => {
     expect(sale.total).toBe(0);
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
     expect((await owedPass()).queued).not.toContain(sale.id);
+  });
+
+  it("is listed when its receipt gives up, until a copy from the dashboard's Orders prints", async () => {
+    const { sale } = await depart(() => Promise.resolve());
+    await jobGaveUp((await receiptsOf(sale.id))[0]!.id);
+
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+    expect((await owedPass()).queued).not.toContain(sale.id);
+
+    const copy = await send(
+      venue.orders,
+      venue.adminDashboard,
+      "POST",
+      `/management-api/orders/${sale.workingOrderId}/reprint`,
+      { printerId },
+    );
+    expect(copy.status, JSON.stringify(copy.json)).toBe(202);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+
+    await jobPrinted(copy.json.jobId as string);
+    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: false }, { copy: true }]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
+  });
+
+  it("leaves the list when its receipt prints after all", async () => {
+    const { sale } = await depart(() => Promise.resolve());
+    const [job] = await receiptsOf(sale.id);
+    await jobGaveUp(job!.id);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+
+    await jobPrinted(job!.id);
+
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
+  });
+
+  it("is not listed while its receipt has attempts left", async () => {
+    const { sale } = await depart(() => Promise.resolve());
+    await reportJob((await receiptsOf(sale.id))[0]!.id, {
+      status: "failed",
+      attempts: MAX_DELIVERY_ATTEMPTS - 1,
+      lastError: "refused",
+    });
+
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
+  });
+
+  it("is not listed for a receipt that gave up and was then made a full invoice", async () => {
+    const { sale } = await depart(() => Promise.resolve());
+    await jobGaveUp((await receiptsOf(sale.id))[0]!.id);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+
+    const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+    await makeFullInvoice(venue.app, cookie, sale.id);
+
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
+  });
+
+  it("is listed once when its full invoice gives up", async () => {
+    const { sale } = await depart((billId) => chooseFullInvoice(venue, billId));
+    await jobGaveUp((await receiptsOf(sale.id))[0]!.id);
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ status: "failed", failureCode: "printer_refused" })
+      .where(eq(invoiceDeliveries.saleId, sale.id));
+
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
   });
 });

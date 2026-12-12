@@ -375,6 +375,8 @@ async function resolvePrinterAndReceipt(
   return { printer, receiptBytes };
 }
 
+/** Queues a prepaid order's collection number and reserves the sale's staged email or A4 delivery;
+ * says whether it reserved a delivery. */
 export async function enqueueSaleReceipt(
   tx: Transaction,
   cfg: OriginConfig,
@@ -383,8 +385,8 @@ export async function enqueueSaleReceipt(
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
   collectionTicket: "always" | "while-preparing" = "always",
   waitForReceipt = false,
-): Promise<void> {
-  await optionalDocument(tx, "enqueueSaleReceipt", saleId, async () => {
+): Promise<boolean> {
+  const reserved = await optionalDocument(tx, "enqueueSaleReceipt", saleId, async () => {
     const [sale] = await tx
       .select({ workingOrderId: sales.workingOrderId })
       .from(sales)
@@ -405,8 +407,9 @@ export async function enqueueSaleReceipt(
         );
       }
     }
-    await reserveStagedInvoiceDelivery(tx, saleId);
+    return reserveStagedInvoiceDelivery(tx, saleId);
   });
+  return reserved === true;
 }
 
 async function stillPreparing(tx: Transaction, orderId: string): Promise<boolean> {

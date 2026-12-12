@@ -571,7 +571,7 @@ async function issueOrSettleWhenFullyPaid(
   }
 
   const deliverIssued = async (ticket: TillSaleResult) => {
-    await enqueueSaleReceipt(
+    const reserved = await enqueueSaleReceipt(
       tx,
       cfg,
       ticket,
@@ -580,7 +580,14 @@ async function issueOrSettleWhenFullyPaid(
       "always",
       options.waitForReceipt,
     );
-    await recordUndeliveredUnlessPrintable(tx, cfg, saleId, operatorId ?? null, options.printers);
+    if (reserved) return;
+    await recordUndeliveredUnlessPrintable(
+      tx,
+      cfg,
+      { id: saleId, full: selected.invoiceType === "F1" },
+      operatorId ?? null,
+      options.printers,
+    );
   };
   if (fiscal === undefined) {
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);

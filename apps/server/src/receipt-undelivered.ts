@@ -3,15 +3,10 @@ import { invoiceDeliveries, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { optionalDocument } from "./optional-document.js";
-import {
-  deviceMayPrintReceipts,
-  enqueueOriginalReceipt,
-  printerLookup,
-  type PrinterLookup,
-} from "./receipt-print.js";
-import { saleReceiptLookup } from "./staged-invoice-printer.js";
+import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
+import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { readSettledTicket } from "./till-sale.js";
-import type { OriginConfig } from "./trading-context.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
 
 /**
  * Records that the just-issued `saleId` went to its customer no way, so the dashboard lists it as
@@ -37,34 +32,35 @@ export async function recordReceiptUndelivered(
 
 /**
  * {@link recordReceiptUndelivered}, unless the issuing device can print the receipt: the till asks
- * for it, or the job that prints owed receipts queues it.
+ * for it, or the job that prints owed receipts queues it, a switched-off printer holding it until it
+ * is back on.
  */
 export async function recordUndeliveredUnlessPrintable(
   tx: Transaction,
-  cfg: OriginConfig,
-  saleId: string,
+  cfg: DeviceRequestConfig,
+  sale: { id: string; full: boolean },
   personId: string | null,
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
 ): Promise<void> {
-  const printable = await optionalDocument(
-    tx,
-    "recordReceiptUndelivered",
-    saleId,
-    async () => (await issuingPrinters(tx, cfg, saleId, printers)) !== undefined,
-  );
-  if (printable !== true) await recordReceiptUndelivered(tx, saleId, personId);
+  const printable = await optionalDocument(tx, "recordReceiptUndelivered", sale.id, async () => {
+    if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
+    // A saved choice of printer applies only to a full invoice.
+    const lookup = sale.full ? await saleReceiptLookup(tx, cfg, sale.id, printers) : printers;
+    return (await lookup("receipt", true)) !== undefined;
+  });
+  if (printable !== true) await recordReceiptUndelivered(tx, sale.id, personId);
 }
 
 /**
  * Prints the receipt of a bill just issued to be left unpaid, on the device that recorded it, a
  * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
  * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
- * skips a departure's.
+ * skips a bill left owing.
  */
 export async function deliverDepartureReceipt(
   tx: Transaction,
   backend: FiscalBackend,
-  cfg: OriginConfig,
+  cfg: DeviceRequestConfig,
   {
     workingOrderId,
     saleId,
@@ -73,16 +69,9 @@ export async function deliverDepartureReceipt(
 ): Promise<void> {
   const printed = await optionalDocument(tx, "enqueueDepartureReceipt", saleId, async () => {
     if ((await deliveryStatuses(tx, saleId)).some((status) => status !== "failed")) return false;
-    const printers = await issuingPrinters(
-      tx,
-      cfg,
-      saleId,
-      printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
-    );
-    if (printers === undefined) return false;
+    if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
     const ticket = await readSettledTicket(backend, tx, cfg, workingOrderId);
-    const made = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, { personId, printers });
-    return made !== "not_queued";
+    return queueOriginal(tx, cfg, ticket, saleId, personId);
   });
   if (printed !== true) await recordReceiptUndelivered(tx, saleId, personId);
 }
@@ -93,18 +82,4 @@ async function deliveryStatuses(tx: Transaction, saleId: string) {
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
   return rows.map(({ status }) => status);
-}
-
-/** The sale's printer lookup when its device may print receipts and has a printer for this one,
- * switched off or not. */
-async function issuingPrinters(
-  tx: Transaction,
-  cfg: OriginConfig,
-  saleId: string,
-  printers: PrinterLookup,
-): Promise<PrinterLookup | undefined> {
-  if (cfg.origin.source !== "device" || !(await deviceMayPrintReceipts(tx, cfg.origin.deviceId)))
-    return undefined;
-  const lookup = await saleReceiptLookup(tx, cfg, saleId, printers);
-  return (await lookup("receipt", true)) === undefined ? undefined : lookup;
 }

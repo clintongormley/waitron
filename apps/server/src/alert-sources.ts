@@ -65,7 +65,7 @@ import {
   readInvoiceDeliveriesFor,
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
-import { neitherVoidedNorReissued } from "./owed-receipts.js";
+import { leftUnpaid, neitherVoidedNorReissued } from "./owed-receipts.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
@@ -713,6 +713,8 @@ async function undeliveredCandidates(tx: Transaction) {
       ),
     );
   // A receipt original no delivery row tracks is the current attempt only while the sale has none.
+  // A simplified one counts only for a bill left unpaid, which the job that prints owed receipts
+  // never retries; it retries any other for a day.
   const untracked = await tx
     .selectDistinct(invoice)
     .from(printers)
@@ -725,7 +727,10 @@ async function undeliveredCandidates(tx: Transaction) {
         eq(printJobs.status, "failed"),
         eq(printJobs.kind, "document"),
         eq(printJobs.receiptCopy, false),
-        deliversAsFullInvoiceSql(),
+        or(
+          deliversAsFullInvoiceSql(),
+          and(leftUnpaid(tx, sales.id), neitherVoidedNorReissued(tx, sales.id)),
+        ),
         notExists(
           tx
             .select({ one: sql`1` })

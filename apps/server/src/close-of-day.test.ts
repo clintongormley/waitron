@@ -28,7 +28,6 @@ import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
-import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readBillEditState } from "./bill-editing.js";
 import { endMeal } from "./meal-end.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -48,6 +47,7 @@ import {
 } from "./testing/bill-venue.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
 import { parkOrder } from "./working-order-open.js";
@@ -354,12 +354,7 @@ describe("issueBillAtClose", () => {
         personId: sale!.operatorId,
       },
     ]);
-    const undelivered = await inTx(venue, (tx) =>
-      readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
-    );
-    expect(undelivered.filter((row) => row.sale.id === sale!.id)).toMatchObject([
-      { found: { kind: "failed" } },
-    ]);
+    expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
   });
 
   it("a part-paid bill's ticket is for the whole bill, the paid part kept against it", async () => {
