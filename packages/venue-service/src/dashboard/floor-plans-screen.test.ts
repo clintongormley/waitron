@@ -685,6 +685,28 @@ it("Delete… says when the impact cannot be read, and reads it again on Try aga
   expect(dialog.readError).toBe("");
 });
 
+it("lets a manager cancel Delete when the preview cannot reach the box", async () => {
+  const { screen, root, writes } = await mountScreen({
+    read: () => {
+      throw Object.assign(new Error("offline"), { code: "connection.failed" });
+    },
+  });
+  menuItems(root, "dinner")
+    .find((item) => text(item) === "Delete…")!
+    .click();
+  await expect.element(page.getByText("Can't reach the box.", { exact: true })).toBeVisible();
+  const actions = deleteActions(deleteDialogOf(screen)!);
+  expect(actions.querySelector('[data-stage="unreachable"]')).not.toBeNull();
+  const confirm = actions.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="delete-confirm"]',
+  );
+  expect(confirm?.disabled).toBe(true);
+
+  await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
+  await expect.poll(() => deleteDialogOf(screen)).toBeNull();
+  expect(writes).toEqual([]);
+});
+
 it("keeps the delete dialog open with the refusal when the delete is refused", async () => {
   const { screen, root } = await mountScreen({
     read: () => dinnerImpact,
