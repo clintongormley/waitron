@@ -1316,19 +1316,19 @@ it("says in Catalan and Valencian that the box's receipt and invoice records nee
   const code = "invoice_correction.chain_unsound";
   const full = { fullInvoice: true };
   const receipt =
-    "Ara no es poden retornar ni registrar diners de plats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.";
+    "Ara no es poden retornar ni registrar diners pels plats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.";
   const fullInvoice =
-    "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor, però l’import pagat de més sí que es pot retornar.";
+    "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor, però l’import pagat de més sí que es pot retornar.";
   for (const locale of ["ca-ES", "ca-ES-valencia"]) {
     expect(codeMessage(code, locale)).toBe(receipt);
     expect(giveBackReasonMessage(code, locale, {})).toBe(receipt);
     expect(giveBackReasonMessage(code, locale, { ...full, extraOpen: true })).toBe(fullInvoice);
   }
   expect(giveBackFilingMessage(code, "ca-ES", {})).toBe(
-    "Els diners retornats encara no es poden registrar en aquest tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
+    "Encara no es pot registrar la devolució al tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
   );
   expect(giveBackFilingMessage(code, "ca-ES-valencia", {})).toBe(
-    "Els diners retornats encara no es poden registrar en este tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
+    "Encara no es pot registrar la devolució en el tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
   );
   expect(giveBackFilingMessage(code, "ca-ES", full)).toBe(
     "No es pot retornar ni registrar res més en aquesta factura completa perquè cal revisar els registres de tiquets i factures del servidor.",
@@ -1349,11 +1349,11 @@ it.each([
   ],
   [
     "ca-ES",
-    "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+    "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
   ],
   [
     "ca-ES-valencia",
-    "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+    "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
   ],
 ] as const)(
   "in %s, leaves the extra paid out of a full invoice's records-need-checking words unless it can be refunded",
