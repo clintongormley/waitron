@@ -86,7 +86,7 @@ export const catalanSignInAndShell = {
   "pad.clear": "Esborra-ho tot",
   "pad.decimal": "Separador decimal",
   "pin.invalid": "PIN incorrecte.",
-  "pin.throttled": "Massa intents amb un PIN incorrecte.",
+  "pin.throttled": "Hi ha hagut massa intents amb un PIN incorrecte.",
   "press_buzz.label": "Vibra quan es prem un botó",
   "problem_report.title": "Informa d’un problema",
   "profile.open": "Perfil",
