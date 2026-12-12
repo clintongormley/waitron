@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
-import { taxpayer, workingOrders, type Database } from "@waitron/db";
+import { kitchenStations, taxpayer, workingOrders, type Database } from "@waitron/db";
 import { setTakeawayVatRate } from "@waitron/menu";
+import { createPrinter } from "@waitron/printing";
 import { saleId as brandSaleId, thousandthsToDecimal, type SaleId } from "@waitron/shared";
+import { attachPrinterToStation } from "../station-printers.js";
 import { markServed } from "../working-order-serving.js";
 import { takeBillPayment } from "./bill-payment-fixture.js";
-import { commandFor, inTx, seatWithNoAllergies } from "./party-venue.js";
+import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./party-venue.js";
 import { saveSetMenuDraft } from "./set-menu-bill-fixture.js";
 import {
   addSpecDishesToFullMenu,
@@ -41,6 +43,19 @@ export async function setupCloseVenue(db: Database): Promise<CloseVenue> {
   });
   return { spec, lunch, offers };
 }
+
+/** Gives every kitchen station one new printer; answers its id. */
+export const attachKitchenPrinter = (venue: PartyVenue): Promise<string> =>
+  inTx(venue, async (tx) => {
+    const { id } = await createPrinter(tx, {
+      name: "Kitchen",
+      transport: "cloud_poll",
+      pollId: crypto.randomUUID(),
+    });
+    for (const station of await tx.select().from(kitchenStations))
+      await attachPrinterToStation(tx, { stationId: station.id, printerId: id });
+    return id;
+  });
 
 /** What a suite does to the bills of the venue `at` answers. */
 export function closeBillHelpers(at: () => CloseVenue) {

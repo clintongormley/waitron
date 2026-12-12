@@ -779,6 +779,32 @@ export async function discardPartyDrafts(
   }
 }
 
+/** Discards the bill's open draft, if it has one, and releases the bill's editor, who must be
+ * `operatorId`. Answers the bill's edit state afterwards. */
+export async function discardBillDraft(
+  tx: Transaction,
+  billId: string,
+  operatorId: string,
+  attendance?: AttendanceRecorder,
+): Promise<BillEditState> {
+  const edit = await readBillEditState(tx, billId);
+  if (edit.draftId === null) return edit;
+  const at = nowIso();
+  await tx.delete(orderDraftLines).where(eq(orderDraftLines.draftId, edit.draftId));
+  const closed = await closeBillDraft(tx, billId, operatorId, edit, "discarded");
+  await recordDraftEvents(tx, attendance && { recorder: attendance, at }, {
+    draftId: edit.draftId,
+    kind: "draft.discarded",
+    fromPerson: operatorId,
+    toPerson: operatorId,
+    actorId: operatorId,
+    detail: {},
+  });
+  const revision = edit.draftRevision! + 1;
+  await captureDraft(tx, attendance, operatorId, edit.draftId, revision, "discard", at);
+  return closed;
+}
+
 export interface DiscardDraftInput {
   expectedEdit: BillEditExpected;
   submissionId: string;
@@ -826,46 +852,13 @@ export async function discardDraft(
       const revision = await readOrderRevision(tx, billId);
       if (revision !== input.expectedRevision)
         throw new AppError("working_order.out_of_date", { workingOrderId: billId, revision });
-      const at = nowIso();
-      await tx.delete(orderDraftLines).where(eq(orderDraftLines.draftId, draft.id));
-      await closeBillDraft(
-        tx,
-        billId,
-        operatorId,
-        await readBillEditState(tx, billId),
-        "discarded",
-      );
-      await recordDraftEvents(
-        tx,
-        attendance === undefined ? undefined : { recorder: attendance.recorder, at },
-        {
-          draftId: draft.id,
-          kind: "draft.discarded",
-          fromPerson: operatorId,
-          toPerson: operatorId,
-          actorId: operatorId,
-          detail: {},
-        },
-      );
-      const [closed] = await tx
-        .select({ revision: orderDrafts.revision })
-        .from(orderDrafts)
-        .where(eq(orderDrafts.id, draft.id));
-      await captureDraft(
-        tx,
-        attendance?.recorder,
-        operatorId,
-        draft.id,
-        closed!.revision,
-        "discard",
-        at,
-      );
+      await discardBillDraft(tx, billId, operatorId, attendance?.recorder);
       const invoice = await complete?.(billId);
       return {
         ...(invoice == null ? {} : { invoice }),
         draftId: draft.id,
         billId,
-        revision: closed!.revision,
+        revision: draft.revision + 1,
         adjustmentIds: [],
         party: await partyRevisionOfOrder(tx, billId),
       };

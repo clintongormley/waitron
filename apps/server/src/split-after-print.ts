@@ -13,8 +13,10 @@ import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@
 import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { holdsPayment } from "./bill-payment-rows.js";
+import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
+import { readBillExcess } from "./bill-payment-rows.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
@@ -46,11 +48,15 @@ import { handedOver, servedOrCharged } from "./served-dishes.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { removeFromLine } from "./working-order-removal.js";
 import { type TillSaleDeps } from "./working-order-context.js";
+import type { TillSaleResult } from "./till-sale.js";
 import "./errors.js";
 
+/** `invoice`: the new bill's receipt, present when its payments covered it exactly, so it was
+ * issued and the bill settled. */
 export interface SplitAfterPrint {
   billId: string;
   correctiveNumber: string;
+  invoice?: TillSaleResult;
 }
 
 /** `stopUnserved`: stop the bill's unserved dishes and leave them off the new bill. `mayStop`: the
@@ -64,18 +70,20 @@ const KEEP_UNSERVED: UnservedStop = { stopUnserved: false, mayStop: true };
 
 /** A printed bill reopened: its new open bill and its party, the corrective filed, and each dish's
  * copy. */
-export interface ReopenedBill extends SplitAfterPrint {
+export interface ReopenedBill extends Omit<SplitAfterPrint, "invoice"> {
   party: { id: string; revision: number };
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
   lineCopies: Map<string, string>;
+  /** When the printed bill's meal had ended by ({@link mealEndOf}). */
+  mealEndedBy: string;
 }
 
 /**
  * Credit a table's printed ticket in full and put copies of its dishes on a new open bill of the
  * same party, so each guest's dishes can be moved to their own bill and printed; the copies leave
  * out the dishes `stopUnserved` stops that the kitchen had not started, and those Close without
- * paying took off. Refuses in the order the till offers the fix: the bill's state, then its money,
- * then its unserved dishes.
+ * paying took off. A new bill its payments then cover exactly is issued and settled. Refuses in
+ * the order the till offers the fix: the bill's state, then its money, then its unserved dishes.
  */
 export async function splitAfterPrint(
   deps: TillSaleDeps,
@@ -85,10 +93,8 @@ export async function splitAfterPrint(
   stop = KEEP_UNSERVED,
 ): Promise<SplitAfterPrint> {
   return withIssuanceTransaction(deps.db, async (tx) => {
-    const { billId, correctiveNumber } = await reopenToSplitIn(tx, deps, cfg, id, operator, {
-      stop,
-    });
-    return { billId, correctiveNumber };
+    const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop });
+    return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
   });
 }
 
@@ -143,6 +149,10 @@ export async function reopenToSplitIn(
   await abandonPlacedOrder(tx, cfg, id);
   await carryReceivedPayments(tx, id, opened.billId);
   await takeOffCopies(tx, cfg, opened, unserved, started, closedOff, operator.personId);
+  // An amount off cut down to what is left would give back money for dishes served; a discount
+  // whose set menu is gone only puts its dishes back at full price.
+  if (unserved.length > 0 && (await readBillExcess(tx, opened.billId)).excess !== undefined)
+    await refuseDiscountsCutDown(tx, opened.billId);
   const revision = (await bumpPartyRevision(tx, partyId))!;
   await recordPlacedOrderCancelled(
     tx,
@@ -157,7 +167,27 @@ export async function reopenToSplitIn(
     correctiveNumber: await readInvoiceNumber(tx, correctiveId),
     party: { id: partyId, revision },
     lineCopies: opened.lineCopies,
+    mealEndedBy: await mealEndOf(tx, invoice.id),
   };
+}
+
+/** When the meal of the bill that issued `saleId` ended: the sale's operation date when it has one,
+ * otherwise the moment it was issued. */
+async function mealEndOf(tx: Transaction, saleId: SaleId): Promise<string> {
+  const [sale] = await tx
+    .select({
+      issuedAt: sales.issuedAt,
+      offsetMinutes: sales.issuedOffsetMinutes,
+      supplyDay: sales.supplyDay,
+    })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  if (sale!.supplyDay === null) return sale!.issuedAt;
+  // Noon of that day at the issue's offset: a change of clocks since moves it by an hour at most,
+  // still inside the day.
+  return new Date(
+    Date.parse(`${sale!.supplyDay}T12:00:00.000Z`) - sale!.offsetMinutes * 60_000,
+  ).toISOString();
 }
 
 /** Where a reopened bill moves to, a table or the counter of a zone, with the party and the bills
@@ -204,7 +234,23 @@ export async function reopenOnto(
     { kitchenBefore: null },
     { partyId: reopened.party.id },
   );
-  return { billId: reopened.billId, correctiveNumber: reopened.correctiveNumber };
+  return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
+}
+
+/** Issues and settles the reopened bill when its payments cover it exactly, and answers it. */
+async function reopenedAnswer(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  { billId, correctiveNumber, mealEndedBy }: ReopenedBill,
+  personId: string,
+): Promise<SplitAfterPrint> {
+  const invoice = await issueIfFullyPaid(tx, deps, cfg, billId, personId, {
+    moneyMoved: true,
+    datedByLatestAcceptance: true,
+    mealEndedBy,
+  });
+  return { billId, correctiveNumber, ...(invoice === null ? {} : { invoice }) };
 }
 
 /** The bill's own refusals, ahead of its money's: each says why this bill cannot be reopened. */
@@ -230,10 +276,7 @@ async function refuseUnservedDishes(
   if (dishes.length === 0) return dishes;
   // The guest already took the food on a bill that was handed over.
   const canStop =
-    mayStop &&
-    (await servedOrCharged(tx, id)).length > 0 &&
-    !(await handedOver(tx, id)) &&
-    !(await holdsPayment(tx, id));
+    mayStop && (await servedOrCharged(tx, id)).length > 0 && !(await handedOver(tx, id));
   if (!stopUnserved || !canStop)
     throw new AppError("bill.unserved_dishes", { workingOrderId: id, dishes, canStop });
   return dishes;

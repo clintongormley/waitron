@@ -158,7 +158,8 @@ held until the adviser answers Q8. Where the company can pay afterwards instead,
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
 arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with everything still owed.
-(2026-12-10, A1986: for a printed bill the box can now do otherwise; see the note of that date under
+(2026-12-10, A1986: the box can now leave the unserved dishes off the invoice, or take them off one
+already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
 Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is piece 5, giving back the part of a booking's payment the meal did not use. Fiscal: the owner lands it.
@@ -1104,6 +1105,28 @@ incident that outlives the data it explains and that it can show the tax office.
 what is recorded and by whom, how a person adds an incident the box cannot see (a break-in), what
 the box adds by itself, and how the record reaches the tax office.
 
+## Receipts issued a day after the meal ended that still carry only the issue date
+
+LATER-SALE-DATE (below) says the meal ends at the first of printing the bill, the last payment or
+the close of the business day. Among the paths that issue a receipt on a later day, these still file
+the issue date alone. Under that rule each should carry the earlier of the print's day and the last
+payment's day, no later than the day the business day ended; what is left is building it (lane L's
+review of #5763):
+
+- **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
+  (`line-cancel-api.ts`) passes no payment moment, unchanged since #5662. Tried on #5763's branch,
+  11 December: 6.00 paid on 10 December, the Burger cancelled on 11 December, an F2 of 6.00 filed
+  11-12-2026 with no sale date, whether or not the bill was opened on the 10th.
+- **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt, and the
+  receipt for the items paid for, are issued when the card completes, with no meal end from the
+  printed bill (read, not run). Paid in cash or by a hand-keyed card, both take the printed
+  bill's meal end.
+- **A reopened bill its payments do not cover exactly**, printed or paid on a later day, takes no
+  meal end from the original printing (read, not run).
+- **Other issues that pass no meal end** (read, not run): moving dishes off a bill
+  (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`),
+  the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
+
 ## Decisions and deliberate limits
 
 **A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the
@@ -1314,6 +1337,16 @@ never came offers **Stop these dishes and reopen** (CANCEL-UNSERVED PR 2, [plan]
 owner's "yes", lane L `questions.md`, 16:43). It stops those dishes in the kitchen and leaves them off
 the reopened bill, except a dish the kitchen had started or finished, which keeps its charge there
 (watcher, 22:42). On the till, that dish's ⋮ sheet among the sent dishes offers **Discount…**, as for any dish cancelled with its charge kept, which takes the charge off with a reason (A1599). An extra of that dish the kitchen had not started comes off. The stop is not offered on a bill holding a payment, one given back in full included.
+(2026-12-10: it is; the payments move to the reopened bill. Watcher, lane C `questions.md`, 01:56.
+It is refused, `bill.below_advances`, when a payment with its own receipt is more than what is left,
+and `adjustment.no_longer_applies` when the payments would be more than the reopened bill and an
+amount off on it is cut down to what is left, which would otherwise give back money for dishes
+served (lane L's review, 11 December). A discount whose set menu is gone does not refuse it: its
+dishes go back to full price, so the bill can only go up (review of PR #5763, 11 December).
+After any Reopen, stop or not, when the payments come to exactly the reopened bill's total, its
+receipt is issued and it is settled at once: the watcher ruled for a Reopen that stops dishes (05:54);
+lane C extended it to every Reopen on 11 December, after task C's review found reopened bills a cent
+lower by rounding left open and unclosable, and the watcher ruled to keep it (11 December, 16:44).)
 A dish held in an unsent group is stopped without being fired; D4 still applies to **Mark served**._
 
 _2026-11-26: **Reopen bill**, **Pay for items** on a printed bill and a cancel that files a corrective
@@ -1333,16 +1366,22 @@ was served**, which cancels the receipt rather than correcting it, still refuses
 (`fiscal.original_refused`, `fiscal.original_unanswered`, `packages/fiscal-verifactu/src/backend.ts`'s
 `recordVoid`).)
 
-_2026-12-10 (A1986, pull request 1a-i): the box can close a table's printed bill whose guests left
+_2026-12-10 (A1986, pull requests 1a-i and 1a-ii): the box can close a table's bill whose guests left
 without paying, when something on it was served (`/api/bills/:id/close-without-paying`; no till
-screen uses it yet). The owner, 9 December: "If a dish is served then it should be billed". One
-corrective takes the charged dishes nobody was served off the receipt, and what the served dishes
-still owe is recorded unpaid; served dishes worth 0.00 with nothing paid settle the invoice instead.
-When the payments cover the served dishes, the close is refused. A set menu with any dish served
-stays at its whole price, and the close is refused when charged dishes must come off a receipt that
-spreads its amounts across VAT rates, or one whose payment on account leaves no room for the
-correction (both the lane watcher's choices, lane C `questions.md`, 9 December 23:07 and 10 December
-01:32). **Reopen bill** afterwards leaves off the dishes whose charge came off, started or not, with
+screen uses it yet). The owner, 9 December: "If a dish is served then it should be billed". What the
+served dishes still owe is recorded unpaid; served dishes worth 0.00 with nothing paid settle the
+invoice instead. When the payments cover the served dishes, the close is refused._
+
+- _No receipt yet: every unserved dish comes off the bill, its set menus are worked out again, as
+  cancelling a dish does (watcher, lane C `questions.md`, 9 December 23:45), and one receipt is issued
+  for what is left. A discount that no longer fits refuses the close, as it refuses printing._
+- _A receipt already: one corrective takes the charged dishes nobody was served off it. A set menu with
+  any dish served stays at its whole price, and the close is refused when charged dishes must come off
+  a receipt that spreads its amounts across VAT rates, or, depending on the order of its dishes, one
+  with a payment on account (both the lane watcher's choices, lane C `questions.md`, 9 December 23:07 and 10
+  December 01:32)._
+
+_**Reopen bill** afterwards leaves off the dishes whose charge came off, started or not, with
 their part of any amount given off._
 
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
@@ -1507,6 +1546,12 @@ tap just after midnight still files the earlier day. The owner's answers relayed
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the
 VAT return and the export, and "(a) By meal date" for how the export picks such an invoice.
 [Plan](../superpowers/plans/2026-11-15-later-sale-date.md)._
+_2026-12-11 (A1986): the receipt Close without paying files for a bill with no receipt yet passes
+that moment too, leaving out payments that paid an advance with their own receipt (lane L's review
+of #5763). The receipt Reopen bill issues when the payments cover the reopened bill exactly, and the
+rest's receipt Pay for items issues on a printed bill when it is paid in cash or by a hand-keyed
+card, take the earlier of that moment and when the printed bill's meal ended (its receipt's sale
+date, else its issue), whichever came first (#5763's review)._
 _2026-11-21: since the corrections report's PR 1, such an invoice counts in that day's period on
 the VAT return only when issued within that period; otherwise it is on the corrections list of the
 period it was issued in

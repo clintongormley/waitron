@@ -35,6 +35,7 @@ import {
 } from "@waitron/reporting";
 import {
   correctiveRecordsOf,
+  filedInvoiceOf,
   filedRecordsOf,
   filedSales,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -1740,32 +1741,72 @@ describe("Reopen bill stopping the dishes that never came", () => {
     ).toEqual([{ reduction: 2500, reasonId }]);
   });
 
-  it("does not stop the dishes on a bill already part-paid, writing nothing", async () => {
-    // 10.00 paid of 28.00: without the steak the bill would owe 3.00, less than it has received.
+  it("stops the dishes on a bill already part-paid, and what it was paid over its new total is given back", async () => {
     const party = await steakAndBeer();
+    const original = await invoiceOf(party.tabId);
+    expect(original.total).toBe(2800);
     const paymentId = await fixture.payInCash(venue, party.tabId, "10.00");
-    const kitchen = () =>
-      venue.db.all(sql`select
-        (select count(*) from kitchen_notices) as notices,
-        (select count(*) from line_service_cancellations) as stops,
-        (select count(*) from ticket_items) as tickets`)[0];
-    const before = kitchen();
-    const unflagged = await split(party.tabId);
-    expect(unflagged.json).toMatchObject({
-      code: "bill.unserved_dishes",
-      params: { canStop: false },
-    });
-
-    const refused = await expectRefused(party.tabId, () => stop(party.tabId), {
+    const unflagged = await expectRefused(party.tabId, () => split(party.tabId), {
       status: 409,
       code: "bill.unserved_dishes",
     });
+    expect(unflagged.json.params).toMatchObject({ canStop: true });
+    const before = written() as { records: number };
 
-    expect(refused.json.params).toMatchObject({ canStop: false });
-    expect(kitchen()).toEqual(before);
-    expect(await paymentRows(venue, party.tabId)).toEqual([
-      expect.objectContaining({ id: paymentId, state: "received" }),
+    const answer = await stop(party.tabId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).not.toHaveProperty("invoice");
+    const newBill = answer.json.billId as string;
+    expect(kitchenNotices(party.tabId)).toEqual([
+      { kind: "void", lineName: "CHULETA", quantity: 1000 },
     ]);
+    expect((await dishesOf(newBill)).map((line) => [line.name, line.quantity])).toEqual([
+      ["Small beer", 1000],
+    ]);
+    const credits = await creditsOf(original.id);
+    expect(await filedSales(venue.db, [credits[0]!.id])).toEqual(
+      new Map([[credits[0]!.id, { kind: "R5", total: "-28.00" }]]),
+    );
+    expect(written()).toMatchObject({ records: before.records + 1 });
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    expect(await paymentRows(venue, party.tabId)).toEqual([]);
+    expect((await fixture.balanceOf(venue, newBill)).json).toMatchObject({
+      status: "open",
+      total: "3.00",
+      received: "10.00",
+      overpaid: "7.00",
+      payments: [{ id: paymentId, applied: "10.00", state: "received" }],
+    });
+
+    const given = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${newBill}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "7.00",
+        tipAmount: "0.00",
+        reason: "Paid more than the bill",
+        overpaid: true,
+      },
+    );
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(given.json).toMatchObject({
+      refund: { state: "completed", appliedAmount: "7.00" },
+      balance: { status: "settled", received: "3.00", overpaid: "0.00" },
+    });
+    const receipt = await invoiceOf(newBill);
+    expect(await filedSales(venue.db, [receipt.id])).toEqual(
+      new Map([[receipt.id, { kind: "F2", total: "3.00" }]]),
+    );
+    expect(filedInvoiceOf(venue.db, receipt.id)).toMatchObject({
+      vatTotal: "0.27",
+      breakdown: [{ rate: "10.00", base: "2.73", vat: "0.27" }],
+    });
+    expect(written()).toMatchObject({ records: before.records + 2 });
   });
 
   it("refuses a flag that is neither true nor false", async () => {

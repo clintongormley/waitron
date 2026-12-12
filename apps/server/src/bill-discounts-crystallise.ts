@@ -136,6 +136,15 @@ export async function refuseDiscountsNotHolding(
   if (bill !== undefined) refuseStanding(billId, notHolding(bill, worked.discounts));
 }
 
+/** {@link refuseDiscountsNotHolding} for the discounts held on `billId` that are cut down only,
+ * naming just those. */
+export async function refuseDiscountsCutDown(tx: Transaction, billId: string): Promise<void> {
+  const { bill, worked } = await readHeldBillDiscounts(tx, billId);
+  if (bill === undefined) return;
+  const cut = notHolding(bill, worked.discounts).filter(({ entry }) => entry.why === "cut_down");
+  refuseStanding(billId, cut);
+}
+
 /** The bill's rows as crystallising leaves them, each under the id the working-out gives its
  * part: a line's own id for the line, or the id of a part split off it. */
 interface Parts {

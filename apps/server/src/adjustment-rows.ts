@@ -105,6 +105,11 @@ export function dishOf(line: Row, rows: readonly Row[]): Row {
   return line.parentLineId === null ? line : rows.find((row) => row.id === line.parentLineId)!;
 }
 
+/** The dish's row, then its extras'. */
+export function familyOf(dish: Row, rows: readonly Row[]): Row[] {
+  return [dish, ...rows.filter((row) => row.parentLineId === dish.id)];
+}
+
 /** How far the dish had got (ruling R8). */
 export function stageOf(dish: Row): AdjustmentStage {
   if (dish.servedQuantity > 0) return "served";

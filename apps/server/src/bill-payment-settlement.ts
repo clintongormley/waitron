@@ -64,7 +64,7 @@ import {
   printerLookup,
 } from "./receipt-print.js";
 import { storedDeviceOrigin } from "./request-config.js";
-import { CARD_TIMING_COLUMNS, cardSaleMoment } from "./sale-day.js";
+import { CARD_TIMING_COLUMNS, cardSaleMoment, earlier } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
 import {
@@ -119,6 +119,17 @@ async function latestAcceptance(
       (latest, at) => (latest === undefined || at > latest ? at : latest),
       undefined,
     );
+}
+/** {@link latestAcceptance} of the payments of bill `billId` its invoice is settled with
+ * ({@link settlingPayments}). */
+export async function latestHeldAcceptance(
+  tx: Transaction,
+  billId: string,
+): Promise<string | undefined> {
+  return latestAcceptance(
+    tx,
+    settlingPayments(await readHeld(tx, [billId])).map(({ row }) => row),
+  );
 }
 /**
  * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
@@ -194,6 +205,9 @@ type IssueOptions = {
   printers?: PrinterLookup;
   guestCount?: GuestCountChoice;
   datedByLatestAcceptance?: true;
+  /** When the meal had ended by, for an invoice issued later: the earlier of it and, with
+   * `datedByLatestAcceptance`, the latest acceptance is when the meal ended. */
+  mealEndedBy?: string;
   /** Awaited once the bill is found ready to issue or settle, before anything is written: what it
    * throws stops both. */
   beforeClosing?: () => Promise<void>;
@@ -307,12 +321,18 @@ async function readyToIssue(
   };
 }
 
-/** The tenders a bill's invoice is settled with from its part payments, oldest first: one for each
- * received payment still holding money, its tip included, the payments that paid an advance aside:
- * an advance's money is on its own ticket. */
-export function partPaymentTenders({ held, advances }: HeldMoney): SettleSaleTender[] {
-  return held
-    .filter((payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment))
+/** The received payments still holding money that a bill's invoice is settled with, the payments
+ * that paid an advance aside: an advance's money is on its own ticket. */
+function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
+  return held.filter(
+    (payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment),
+  );
+}
+
+/** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
+ * oldest first, each with its tip. */
+export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
+  return settlingPayments(paid)
     .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
     .map(({ row, netApplied, netTip }) => ({
       method: row.method,
@@ -326,8 +346,8 @@ export function partPaymentTenders({ held, advances }: HeldMoney): SettleSaleTen
 
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
- * after its payments were taken: the moment the last of those still holding money was accepted is
- * handed to {@link issueOrderMoment} as the moment the meal ended. */
+ * after its payments were taken: the meal ended by the moment the last of those still holding
+ * money was accepted, or by `mealEndedBy` if earlier. */
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -408,12 +428,15 @@ async function issueOrSettleWhenFullyPaid(
     stored,
     { receiptLocale: order.receiptLocale, credits },
     deps.log,
-    options.datedByLatestAcceptance === undefined
-      ? undefined
-      : await latestAcceptance(
-          tx,
-          holding.map(({ row }) => row),
-        ),
+    earlier(
+      options.mealEndedBy,
+      options.datedByLatestAcceptance === undefined
+        ? undefined
+        : await latestAcceptance(
+            tx,
+            holding.map(({ row }) => row),
+          ),
+    ),
   );
   const { priced, meal, clock, gross, language, operationDate } = invoice;
   // Nothing since the read above writes the order's invoice choice.
@@ -536,6 +559,7 @@ export async function issueIfFullyPaid(
     | "unattended"
     | "closeZero"
     | "datedByLatestAcceptance"
+    | "mealEndedBy"
     | "refundCompletedAt"
     | "beforeClosing"
   > = {},

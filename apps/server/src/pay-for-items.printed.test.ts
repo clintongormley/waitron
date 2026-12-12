@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { createProduct } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
   heldFromSending,
   refusedByAeat,
@@ -694,6 +695,76 @@ describe("Pay for items on a printed bill", () => {
     expect(await dishes(paid.json.billId as string)).toEqual([["Beer", "1.000", "2.50"]]);
     expect(await ticketsOf(paid.json.billId as string)).toEqual([250]);
   });
+
+  it("printed on the 9th, its soup paid and the hake paid for on the 10th: the soup's receipt files the 9th", async () => {
+    // Every clock the venue reads, its fiscal one included, reads `Date`; Europe/Madrid is UTC+1.
+    const clockAt = (time: string) => {
+      vi.setSystemTime(new Date(`2026-11-${time}:00.000+01:00`));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    };
+    clockAt("09T12:00");
+    const party = await seated("soup", "hake");
+    clockAt("09T13:00");
+    await printed(party);
+    clockAt("10T13:00");
+    await payInCash(party.tabId, "6.00");
+    clockAt("10T14:00");
+
+    const paid = await payItems(
+      party.tabId,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], cashFor("15.00")),
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const [reopened] = await reopenedFrom(party.tabId);
+    expect(await statusOf(venue, reopened!)).toBe("settled");
+    const { id } = await fixture.invoiceOf(venue, reopened!);
+    expect(filedInvoiceOf(venue.db, id)).toMatchObject({ kind: "F2", total: "6.00" });
+    const { operationDate, issuedOn } = filedInvoiceOf(venue.db, id);
+    expect({ operationDate, issuedOn }).toEqual({
+      operationDate: "09-11-2026",
+      issuedOn: "10-11-2026",
+    });
+  });
+
+  it.each([
+    ["cash", cashFor("15.00")],
+    ["a hand-keyed card", { method: "card", applied: "15.00" }],
+  ])(
+    "printed on the 9th, the hake paid for on the 10th in %s: the hake's own receipt files the 9th",
+    async (_, pay) => {
+      const clockAt = (time: string) => {
+        vi.setSystemTime(new Date(`2026-11-${time}:00.000+01:00`));
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+      };
+      clockAt("09T12:00");
+      const party = await seated("soup", "hake");
+      clockAt("09T13:00");
+      await printed(party);
+      clockAt("10T14:00");
+
+      const paid = await payItems(
+        party.tabId,
+        await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], pay),
+      );
+
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      const hake = paid.json.billId as string;
+      expect(await statusOf(venue, hake)).toBe("settled");
+      const { id } = await fixture.invoiceOf(venue, hake);
+      const { kind, total, operationDate, issuedOn } = filedInvoiceOf(venue.db, id);
+      expect({ kind, total, operationDate, issuedOn }).toEqual({
+        kind: "F2",
+        total: "15.00",
+        operationDate: "09-11-2026",
+        issuedOn: "10-11-2026",
+      });
+    },
+  );
 });
 
 describe("Pay for items on a printed bill with an advance", () => {

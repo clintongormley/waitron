@@ -1,13 +1,7 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import type { TrustedReading } from "@waitron/fiscal";
-import {
-  billPayments,
-  withTransaction,
-  workingOrderLines,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { billPayments, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { findPaymentByBillPayment, readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
@@ -76,6 +70,7 @@ import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import { withTransactionUndone } from "./undone-write.js";
 import {
   assertDistinctTransferLines,
   checkLinePart,
@@ -252,7 +247,8 @@ async function namingDiscountsAsBefore<T>(
  * may be left holding more than it owes; the kitchen is not told, as the items stay where they are
  * served, and the kitchen screen lists every order not yet collected, so the new bill takes the
  * source's hand-over. `sentOrder` is whether the source is a sent Counter order with no receipt,
- * when the caller has read it in this transaction.
+ * when the caller has read it in this transaction. `mealEndedBy`, for a source reopened from a
+ * printed bill, is when that bill's meal had ended by, so the source's invoice is dated no later.
  */
 export async function moveItemsToNewBill(
   tx: Transaction,
@@ -261,7 +257,7 @@ export async function moveItemsToNewBill(
   picks: readonly ItemPick[],
   command: BillCommand & { expectedEdits: BillEditExpected[]; admission: TradingAdmission },
   sale: { deps: TillSaleDeps; cfg: DeviceRequestConfig },
-  options: { holdSourceInvoice?: boolean; sentOrder?: boolean } = {},
+  options: { holdSourceInvoice?: boolean; sentOrder?: boolean; mealEndedBy?: string } = {},
 ): Promise<{ billId: string; invoice?: TillSaleResult }> {
   if (picks.length === 0) throw new AppError("sale.empty_basket", {});
   // `moveDishes` runs these too; here they come before the split, so a stale or closed bill gets
@@ -306,7 +302,16 @@ export async function moveItemsToNewBill(
     await refuseCoveredWhileInvoiceRefused(tx, fromBillId);
     return { billId };
   }
-  const invoice = await issueIfFullyPaid(tx, sale.deps, sale.cfg, fromBillId, command.operatorId);
+  const invoice = await issueIfFullyPaid(
+    tx,
+    sale.deps,
+    sale.cfg,
+    fromBillId,
+    command.operatorId,
+    options.mealEndedBy === undefined
+      ? {}
+      : { datedByLatestAcceptance: true, mealEndedBy: options.mealEndedBy },
+  );
   return { billId, ...(invoice === null ? {} : { invoice }) };
 }
 
@@ -416,7 +421,7 @@ async function reopenIfPrinted(
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
   read?: BillRead,
-): Promise<ItemsSource & { sentOrder: boolean }> {
+): Promise<ItemsSource & { sentOrder: boolean; mealEndedBy?: string }> {
   const [bill] =
     read === undefined
       ? await tx
@@ -434,7 +439,7 @@ async function reopenIfPrinted(
   assertMayReopenPrinted(device, { stopsDishes: false });
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
-  const { billId, party, lineCopies } = await reopenToSplitIn(
+  const { billId, party, lineCopies, mealEndedBy } = await reopenToSplitIn(
     tx,
     deps,
     cfg,
@@ -454,6 +459,7 @@ async function reopenIfPrinted(
     party: { partyId: party.id, expectedPartyRevision: party.revision },
     expectedEdits: [await readBillEditState(tx, billId)],
     sentOrder: false,
+    mealEndedBy,
   };
 }
 
@@ -472,7 +478,11 @@ async function itemsMove(
   holdSourceInvoice: boolean,
   invoice: { choice?: ItemsInvoiceChoice; emailAvailable: boolean },
   read?: BillRead,
-): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+): Promise<{
+  sourceId: string;
+  mealEndedBy?: string;
+  move: () => Promise<{ billId: string }>;
+}> {
   // As `PUT /invoice-choice` does, on an open bill as on a printed one.
   if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
   const chosen =
@@ -484,6 +494,7 @@ async function itemsMove(
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
     sourceId: source.fromBillId,
+    ...(source.mealEndedBy === undefined ? {} : { mealEndedBy: source.mealEndedBy }),
     move: async () => {
       const moved = await moveItemsToNewBill(
         tx,
@@ -497,7 +508,7 @@ async function itemsMove(
           admission: deps.admission,
         },
         { deps, cfg },
-        { holdSourceInvoice, sentOrder: source.sentOrder },
+        { holdSourceInvoice, sentOrder: source.sentOrder, mealEndedBy: source.mealEndedBy },
       );
       if (chosen !== undefined) await applyItemsInvoice(tx, moved.billId, chosen);
       return moved;
@@ -567,7 +578,7 @@ export async function payForItems(
     if (earlier !== undefined) return { ...earlier, request: payment(null), replay: true };
     if (emailUnreadable !== undefined) throw emailUnreadable.error;
     await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
-    const { sourceId, move } = await itemsMove(
+    const { sourceId, mealEndedBy, move } = await itemsMove(
       tx,
       deps,
       cfg,
@@ -593,6 +604,7 @@ export async function payForItems(
       sourceId,
       request: payment(await readBillEditState(tx, billId)),
       replay: false,
+      mealEndedBy,
     };
   };
   const pending = diskFullBeforePayment(deps);
@@ -647,12 +659,13 @@ export async function payForItems(
   return withIssuanceTransaction(
     deps.db,
     async (tx) => {
-      const { billId, sourceId, request } = await billFor(tx, false);
+      const { billId, sourceId, request, mealEndedBy } = await billFor(tx, false);
       let reading: TrustedReading | undefined;
       const paid = await takeBillPaymentIn(tx, deps, cfg, billId, request, operator, {
         preRead,
         print,
         read: () => (reading = deps.clock.now()),
+        ...(mealEndedBy === undefined ? {} : { mealEndedBy }),
       });
       return {
         billId,
@@ -706,10 +719,6 @@ export interface ItemsPreview {
   };
 }
 
-/** Ends a preview's transaction so the database undoes all of it. Only {@link previewPayForItems}
- * throws or catches one, so nothing a preview writes can be committed. */
-class PreviewUndone {}
-
 /**
  * What paying for the chosen items would take: the payment's own steps, run on the bill as it is
  * now and then undone whole, so the figure is the one the payment charges and each refusal is its
@@ -737,19 +746,9 @@ export async function previewPayForItems(
     itemsInvoiceDelivery(ask.invoice),
     invoiceEmailAvailable,
   );
-  let answer: ItemsPreview | undefined;
-  try {
-    await withTransaction(deps.db, async (tx) => {
-      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, {
-        diskFull,
-        emailAvailable,
-      });
-      throw new PreviewUndone();
-    });
-  } catch (error) {
-    if (!(error instanceof PreviewUndone)) throw error;
-  }
-  return answer!;
+  return withTransactionUndone(deps.db, (tx) =>
+    previewIn(tx, deps, cfg, fromBillId, ask, operator, device, { diskFull, emailAvailable }),
+  );
 }
 
 async function previewIn(

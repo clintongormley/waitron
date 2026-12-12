@@ -237,6 +237,12 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   AEAT's records; the adviser is still to confirm the details. Not designed.
   [Detail](backlog/fiscal.md#an-incident-record-the-venue-can-show-the-tax-office-hardware-faults-a-break-in-lost-data)
 
+- **Receipts issued a day after the meal ended that still carry only the issue date** (fiscal; the
+  owner lands it): cancelling a dish on a bill paid the day before, and other paths issuing a
+  receipt on a later day, file no sale date; the date each should carry is decided, and building
+  it is what is left.
+  [Detail](backlog/fiscal.md#receipts-issued-a-day-after-the-meal-ended-that-still-carry-only-the-issue-date)
+
 - **Allocated standby adoption still needs the primary's venue copy and fresh establishment
   authority.** Complete the copy and authenticated establishment path before presenting a successful fiscal
   join. The pending file alone supplies no live authority.

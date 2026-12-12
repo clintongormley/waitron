@@ -405,7 +405,12 @@ export async function priceForIssuance(
   backend: FiscalBackend,
   cfg: TradingContext,
   id: string,
-  options: { asked: boolean; advances?: BillAdvances; discounts?: BillDiscounts },
+  options: {
+    asked: boolean;
+    advances?: BillAdvances;
+    discounts?: BillDiscounts;
+    mealEndedAt?: string;
+  },
   log?: Logger,
 ): Promise<PricedInvoice> {
   const credits = options.advances?.credits ?? (await readBillAdvances(tx, [id])).credits;
@@ -423,6 +428,7 @@ export async function priceForIssuance(
       order,
       { receiptLocale: choice?.receiptLocale ?? null, credits: credits.get(id) },
       log,
+      options.mealEndedAt,
     )),
     choice,
   };

@@ -1105,10 +1105,12 @@ customer. You need **Take payments** to reopen a bill. A bill whose guests left 
 be reopened too.
 If **Reopen bill** lists dishes not yet served, choose **Mark sent dishes served**, offered only on a
 device whose profile **Hands orders over**, for any that came. Once
-something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**,
+something on the bill has been served, **Stop these dishes and reopen**,
 offered only on a device whose profile **Takes orders**, stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
 started or finished, which stays on it, charged. To take that charge off, tap the dish
 among the sent dishes at the top of the order, press **More** (⋮) at the end of its row and choose **Discount…**.
+If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
+the bill is paid.
 
 If the guests leave before anything is served, open **⋮** and choose **Nothing was served**. It is
 offered on a printed bill that has taken no payment. Get the paper receipt

@@ -194,6 +194,9 @@ export const catalanFindBill = {
   "split.refused_not_issued": "Aquest compte encara no té tiquet.",
   "split.done":
     "S’ha anul·lat el tiquet i s’ha reobert el compte. Mou els plats de cada comensal al seu compte i imprimeix cada compte.",
+  "split.done_paid": "S’ha anul·lat el tiquet. El compte està pagat, amb un tiquet nou.",
+  "split.done_paid_full":
+    "S’ha anul·lat la factura ({customer}). El compte està pagat, amb una factura nova.",
   "split.credited_elsewhere": "El tiquet d’aquest compte ja s’ha anul·lat en un altre dispositiu.",
   "split.credited_elsewhere_full":
     "La factura d’aquest compte ja s’ha anul·lat en un altre dispositiu.",

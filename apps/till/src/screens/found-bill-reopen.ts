@@ -87,8 +87,9 @@ export interface FoundBillReopenHost {
   openTable(detail: OpenTableDetail): Promise<void>;
   /** The till's counter zone; "" on a till without a counter. */
   counterZone(): string;
-  /** Opens the bill on the Counter, as Find a bill opens an unfinished Counter order. */
-  openCounterBill(billId: string): Promise<void>;
+  /** Opens the bill on the Counter, as Find a bill opens an unfinished Counter order; shows its
+   * receipt instead when `paid`, the reopen having issued it and settled the bill. */
+  openCounterBill(billId: string, paid: boolean): Promise<void>;
 }
 
 interface Asking {
@@ -221,14 +222,15 @@ export class FoundBillReopen {
       if (!live()) return;
       if ("id" in place)
         await this.host.openTable({ tableId: place.id, seated: true, billId: answer.billId });
-      else await this.host.openCounterBill(answer.billId);
+      else await this.host.openCounterBill(answer.billId, answer.invoice !== undefined);
     } catch (error) {
       if (!current()) return;
       const refusal = refusalOf(error);
-      // Refusals the question words stay in it; one about the place sends the person back to the
-      // window, whose tiles read the floor afresh.
-      if (splitWords(refusal.code))
-        this.#asking = { ...open, busy: false, refusal: cancelCreditRefusalOf(error, refusal) };
+      const shown = cancelCreditRefusalOf(error, refusal, stopUnserved ? open.refusal : null);
+      // Refusals the question words, and a stop's refusal keeping its dishes, stay in it; one about
+      // the place sends the person back to the window, whose tiles read the floor afresh.
+      if (splitWords(refusal.code) || shown.dishes !== undefined)
+        this.#asking = { ...open, busy: false, refusal: shown };
       else {
         this.#asking = null;
         this.#refusal = refusal.code;

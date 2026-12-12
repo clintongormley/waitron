@@ -6,6 +6,7 @@ import {
   floor,
   flush,
   heldTable,
+  invoiceOf,
   lock,
   offers,
   openTable,
@@ -256,6 +257,58 @@ describe("Reopen bill from Find a bill", () => {
     expect(getFindBill).toHaveBeenLastCalledWith("wo-10", expect.anything());
     await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-screen")).toBeNull());
     expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  });
+
+  it("shows the receipt of a bill reopened at the counter that its payments already cover", async () => {
+    const getFindBill = vi.fn((id: string) =>
+      id === "wo-9"
+        ? Promise.resolve(left)
+        : Promise.reject({ code: "working_order.not_found", status: 404 }),
+    );
+    const { el, api } = await openLeftBill({
+      getFindBill,
+      getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("6.00")),
+      splitAfterPrint: vi.fn().mockResolvedValue({
+        billId: "wo-10",
+        correctiveNumber: "R/5",
+        invoice: invoiceOf("6.00"),
+      }),
+    });
+    await pressTile(el);
+    await tapTable(el, "counter");
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() =>
+      expect(api.getFiledTicket).toHaveBeenCalledWith("wo-10", { receiptPreview: true }),
+    );
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("till-ticket-view")).toMatchObject({
+        result: { total: "6.00" },
+      }),
+    );
+    expect(getFindBill).not.toHaveBeenCalledWith("wo-10", expect.anything());
+    expect(root(el).querySelector('p.error[role="alert"]')).toBeNull();
+  });
+
+  it("a bill reopened at the counter and left to pay, then not found, says so and shows no receipt", async () => {
+    const getFindBill = vi.fn((id: string) =>
+      id === "wo-9"
+        ? Promise.resolve(left)
+        : Promise.reject({ code: "working_order.not_found", status: 404 }),
+    );
+    const { el, api } = await openLeftBill({ getFindBill, getFiledTicket: vi.fn() });
+    await pressTile(el);
+    await tapTable(el, "counter");
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledWith("wo-10", expect.anything()));
+    await vi.waitFor(() =>
+      expect(root(el).querySelector('p.error[role="alert"]')?.textContent).toContain(
+        t("held.stale"),
+      ),
+    );
+    expect(api.getFiledTicket).not.toHaveBeenCalled();
+    expect(root(el).querySelector("till-ticket-view")).toBeNull();
   });
 
   it("a reopen answered after the window was closed through Back leaves the till where it is", async () => {
@@ -851,6 +904,90 @@ describe("Reopen bill from Find a bill, the move's answers", () => {
     expect(
       collection(el)!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
     ).toBeFalsy();
+    expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
+  });
+
+  it("Stop these dishes and reopen refused below a payment with its own receipt keeps the dishes and the stop in the question, saying why", async () => {
+    const dishes = [{ lineId: "l-1", dishName: "Steak", quantity: "1", released: true }];
+    const splitAfterPrint = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "bill.unserved_dishes", status: 409, dishes, canStop: true })
+      .mockRejectedValueOnce({
+        code: "bill.below_advances",
+        status: 409,
+        advances: "10.00",
+        excess: "4.00",
+      });
+    const { el } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint,
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+    const stop = () =>
+      questionRoot(el).querySelector<HTMLElement & { disabled: boolean }>(
+        "[data-split-stop-unserved]",
+      );
+    await vi.waitFor(() => expect(stop()).toBeTruthy());
+    stop()!.click();
+
+    await vi.waitFor(() => expect(splitAfterPrint).toHaveBeenCalledTimes(2));
+    expect(splitAfterPrint.mock.calls[1]![1]).toMatchObject({ stopUnserved: true });
+    await vi.waitFor(() => expect(question(el)?.busy).toBe(false));
+    await question(el)!.updateComplete;
+    expect(questionRoot(el).querySelectorAll("[data-unserved-dish]")).toHaveLength(1);
+    expect(stop()!.disabled).toBe(false);
+    const actions = questionRoot(el).querySelector<HTMLElement & { error: string }>(
+      "wt-form-actions",
+    )!;
+    expect(actions.error).toBe(codeMessage("bill.below_advances"));
+    expect(actions.error).not.toBe(codeMessage("some.unmapped_code"));
+    expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
+  });
+
+  it("Stop these dishes and reopen refused because an amount off would be cut down keeps the dishes and the stop in the question, naming the discount", async () => {
+    const dishes = [{ lineId: "l-1", dishName: "Steak", quantity: "1", released: true }];
+    const splitAfterPrint = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "bill.unserved_dishes", status: 409, dishes, canStop: true })
+      .mockRejectedValueOnce({
+        code: "adjustment.no_longer_applies",
+        status: 409,
+        discounts: [
+          {
+            discountId: "d-1",
+            why: "cut_down",
+            on: { kind: "bill", targetName: null },
+            action: "discount_amount",
+            percentBp: null,
+            amount: "5.00",
+          },
+        ],
+      });
+    const { el } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint,
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    confirm(el);
+    const stop = () =>
+      questionRoot(el).querySelector<HTMLElement & { disabled: boolean }>(
+        "[data-split-stop-unserved]",
+      );
+    await vi.waitFor(() => expect(stop()).toBeTruthy());
+    stop()!.click();
+
+    await vi.waitFor(() => expect(splitAfterPrint).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(question(el)?.busy).toBe(false));
+    await question(el)!.updateComplete;
+    expect(questionRoot(el).querySelectorAll("[data-unserved-dish]")).toHaveLength(1);
+    expect(stop()!.disabled).toBe(false);
+    const actions = questionRoot(el).querySelector<HTMLElement & { error: string }>(
+      "wt-form-actions",
+    )!;
+    expect(actions.error).toBe("The €5.00 off the bill is more than its dishes cost.");
     expect(root(el).querySelector("till-find-bill-dialog")).not.toBeNull();
   });
 

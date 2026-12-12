@@ -339,7 +339,7 @@ import {
 } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
-import { foundBillEdit } from "./state/bill-edit.js";
+import { foundBillEdit, partPaidTableBill } from "./state/bill-edit.js";
 import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
@@ -1557,7 +1557,7 @@ export class TillApp extends LitElement {
       return this.#onOpenTable(new CustomEvent("open-table", { detail }));
     },
     counterZone: () => this.counterServiceZoneId,
-    openCounterBill: (billId) => this.#onFindBillOpen(billId, true),
+    openCounterBill: (billId, paid) => this.#onFindBillOpen(billId, { paid }),
   });
 
   /** Asks about a refused counter save's or payment's amount off a dish whose price it changed. */
@@ -5035,7 +5035,7 @@ export class TillApp extends LitElement {
     this.findBillBusy = false;
   }
 
-  async #onFindBillOpen(workingOrderId: string, reopened = false): Promise<void> {
+  async #onFindBillOpen(workingOrderId: string, reopened?: { paid: boolean }): Promise<void> {
     if (this.drill?.kind !== "find-bill" || this.findBillBusy) return;
     this.#deferredClose.foundSelectionChanged();
     this.#cancelFindBillRead();
@@ -5052,6 +5052,13 @@ export class TillApp extends LitElement {
     this.findBillBusy = true;
     this.errorKey = undefined;
     try {
+      const showPaid = async () => {
+        const result = await this.api.getFiledTicket(workingOrderId, { receiptPreview: true });
+        if (!current()) return;
+        this.result = result;
+        this.#showTicket(workingOrderId, false);
+      };
+      if (reopened?.paid) return await showPaid();
       const row = await api.getFindBill(workingOrderId, { signal: controller.signal });
       if (!current()) return;
       const pending = this.#unansweredWholePayments.get(row.workingOrderId);
@@ -5076,13 +5083,7 @@ export class TillApp extends LitElement {
         this.#navigation.openPay(row.workingOrderId, "counter");
         return;
       }
-      // Its table may be finished, so a printed table bill holding a payment is paid from here.
-      if (
-        row.partyId !== null &&
-        row.orderStatus === "placed" &&
-        row.invoiceNumber !== null &&
-        row.state === "part-paid"
-      ) {
+      if (partPaidTableBill(row)) {
         await this.#openBillPaying("contribution", [], row.stillOwed, {
           surface: "counter",
           billId: row.workingOrderId,
@@ -5096,13 +5097,7 @@ export class TillApp extends LitElement {
         this.errorKey = "held.stale";
         return;
       }
-      if (row.state === "paid-not-handed-over") {
-        const result = await this.api.getFiledTicket(row.workingOrderId, { receiptPreview: true });
-        if (!current()) return;
-        this.result = result;
-        this.#showTicket(row.workingOrderId, false);
-        return;
-      }
+      if (row.state === "paid-not-handed-over") return await showPaid();
       if (
         row.orderStatus === "placed" &&
         !this.#paymentSent(row.workingOrderId) &&
@@ -5123,7 +5118,8 @@ export class TillApp extends LitElement {
             if (current() && this.#store.id === row.workingOrderId) this.#onBackToCounter();
           } else if (row.orderStatus === "open") {
             // The held list predates this bill; the Counter reads what was paid on it from there.
-            const toCounter = reopened && this.#resolveScreen("counter") === "counter";
+            const toCounter =
+              reopened !== undefined && this.#resolveScreen("counter") === "counter";
             if (toCounter) await this.#counterListRefresh.refreshHeldUntilNewest(() => !current());
             await this.#loadHeldOrder(row.workingOrderId, () => !current(), controller.signal);
             if (!current() || this.#store.id !== row.workingOrderId) return;

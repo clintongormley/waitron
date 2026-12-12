@@ -64,7 +64,8 @@ export async function issueOrderMoment(
   return issueMoment(issueClock, gross, issuer.backend, mealDay, advances);
 }
 
-function earlier(a: string | undefined, b: string | undefined): string | undefined {
+/** The earlier of two instants, either of which may be missing. */
+export function earlier(a: string | undefined, b: string | undefined): string | undefined {
   if (a === undefined) return b;
   if (b === undefined) return a;
   return Date.parse(b) < Date.parse(a) ? b : a;

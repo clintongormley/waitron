@@ -96,6 +96,24 @@ describe("the notice that Pay for items cancelled a printed bill's receipt", () 
   });
 });
 
+describe("the notice that Reopen bill left the new bill already paid", () => {
+  it.each([
+    [
+      "en-GB",
+      "Receipt cancelled. The bill is paid, with a new receipt.",
+      "Invoice to {customer} cancelled. The bill is paid, with a new invoice.",
+    ],
+    [
+      "es-ES",
+      "Ticket anulado. La cuenta está pagada, con un ticket nuevo.",
+      "Factura a {customer} anulada. La cuenta está pagada, con una factura nueva.",
+    ],
+  ])("says the bill is paid, not reopened, in %s", (locale, receipt, invoice) => {
+    expect(catalogues[locale]?.["split.done_paid"]).toBe(receipt);
+    expect(catalogues[locale]?.["split.done_paid_full"]).toBe(invoice);
+  });
+});
+
 describe("the Spanish strings call a restaurant menu a carta", () => {
   // «menú» is kept for a set menu (owner, 2026-11-23); every other "menu" the till's catalogue
   // strings mean is a restaurant menu, and no string here calls a popover a menu, which in the
