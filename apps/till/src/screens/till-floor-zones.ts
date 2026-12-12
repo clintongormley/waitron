@@ -55,6 +55,8 @@ export class FloorZones {
   #zoneInputs?: readonly unknown[];
 
   read(options: FloorZoneOptions): ZoneOnScreen {
+    // The footer uses the result's identity to skip needless redraws. The cache key also
+    // includes collectionStation and canChangeToday so changes to either refresh its controls.
     const inputs = [
       options.tables,
       options.zones,
@@ -71,7 +73,6 @@ export class FloorZones {
       currentLocale(),
       reminderClock(options.tables, options.drawnAt),
     ];
-    // The footer uses the result’s identity to skip redraws when its inputs are unchanged.
     if (this.#zoneInputs?.every((input, i) => input === inputs[i])) return this.#zone;
     this.#zoneInputs = inputs;
     const tabs = buildZoneTabs(
