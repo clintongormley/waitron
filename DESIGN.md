@@ -540,8 +540,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Rule:** always says "ago"; past an hour, hours and minutes; from 24 hours, whole days. English:
   `12 min ago`, `1 h 15 min ago`, `3 days ago`; Spanish: `hace 12 min`, `hace 1 h 15 min`,
   `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
-  `wt-relative-time`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 2. Exception, 4 Dec 2026: only where the Floor
+  `wt-relative-time`. In its first minute a waiting pairing request says
+  `Asked a few seconds ago` or `Solicitó hace unos segundos`.
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761,
+  `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor
   map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`).
 
 ### Durations
@@ -787,6 +789,24 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Owner decision:** 10 Dec 2026 21:03, "Land, keep printer dots"
   (`~/waitron-campaign-shared/desk/done/20261210-2058-d-a1920-printers-devices.md`), on #5726's
   pictures and its `Design rule change:` lines.
+- **Waiting pairing requests:** Add a device and Add an agent draw each waiting request as a card:
+  the name in bold, with how long ago it asked in grey under it, level with two full-size buttons,
+  outlined **Deny** then **Pair**, teal where it is the main action. The buttons stay side by side
+  wherever they fit, on a phone too (`pairingRequestCard`).
+- **Owner decision:** 4 Dec 2026, frame `m2`; 11 Dec 2026 19:04, "Land on green CI (Recommended)"
+  (#5761, `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`).
+- **Editing a device:** Name and Device profile come first, with no heading; Device profile shows the
+  profile's name and kind, as in "Deli till · Till, phone or tablet". Printer, cash drawer and card
+  reader fields show only where the profile supports them, under one heading: "Printers and card
+  reader", "Printers" where there is no card reader, or "Equipment" where there is a drawer or card
+  reader and no printer. "Profiles staff can switch to" is an ordinary section of full-size
+  checkboxes with no box around it, shown for a till, phone or tablet profile when there is another
+  of that kind. "Prep station", for the same kind, asks "Is this till at a prep station?", answered
+  "No" or a station's name, with its hint under the field.
+- **Owner decision:** 4 Dec 2026, frame `m6`, "yes as drawn", with fields following what the profile
+  supports (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md`, decision 10);
+  12 Dec 2026 12:18, "Approve, lane D lands it (Recommended)" (#5829,
+  `~/waitron-campaign-d/questions.md`).
 - **Periods on a phone:** a running period's **Now** sits at the end of its row, in the status place,
   never after the name; **Closed now** stays beside the department's name, and an empty department
   shows **No periods** under its name.
@@ -1159,7 +1179,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `d1`, `d2`, `d2b`, `d3`, `d4`. Spec: `2026-12-11-a2010-account-section-design.md` §5–6. Approved
   11 Dec. Later words win over `shots/nav-a1606-…` for the account menu's rows.
 - **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
-  `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec.
+  `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec. Later words win
+  over the number step's picture: the grey note is gone, leaving "Tap the number {name} is showing."
+  (decision 12, 6 Dec).
 - **Dashboard lists on a phone:** `mockups/2026-12-07-phone-rows/` right halves of
   `staff-`, `products-`, `printers-` and `floor-plans-today-vs-rows.png`, with Devices `m7`. Spec:
   none; the owner's answer in `desk/done/20261207-1148-p-a1906-phone-rows.md`. Approved 7 Dec.
