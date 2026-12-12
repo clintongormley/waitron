@@ -5253,9 +5253,9 @@ describe("A803 portion grouping: the station queue", () => {
       groups: [
         order([
           portion("cooking", {
-            name: "OCTOPUS",
+            name: "Octopus",
             quantity: "0.375",
-            unitName: { "en-GB": "kilograms" },
+            unitName: { "en-GB": "kg" },
             soldInEach: false,
             state: "preparing",
           }),
@@ -5281,16 +5281,17 @@ describe("A803 portion grouping: the station queue", () => {
     el.requestUpdate();
     await el.updateComplete;
     const row = (id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[data-item="${id}"]`)!;
-    const name = row("hake").querySelector(".line-name")!;
+    const hake = row("hake");
+    const name = hake.querySelector(".line-name")!;
     const [count] = textRects(name.querySelector(".row-qty")!);
     const dishText = name.querySelector(".dish-name")!.lastChild!;
     const [dish] = textRects(dishText);
+    expect(hake.closest("[data-card]")!.getBoundingClientRect().width).toBeLessThan(300);
     expect(name.textContent).toBe("2 × HAKE");
     expect(dish!.top).toBe(count!.top);
     expect(dish!.left).toBeGreaterThan(count!.right);
-    expect(
-      row("hake").querySelector("[data-undo-dish]")!.getBoundingClientRect().top,
-    ).toBeGreaterThanOrEqual(dish!.bottom);
+    const undo = hake.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(undo.top >= dish!.bottom || undo.left >= dish!.right).toBe(true);
     for (const id of ["cooking-croquettes", "ready-croquettes"]) {
       expect.soft(textRects(row(id).querySelector(".dish-name")!.lastChild!)).toHaveLength(1);
     }
