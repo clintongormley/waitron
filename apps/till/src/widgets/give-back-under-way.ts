@@ -249,7 +249,9 @@ export class TillGiveBackUnderWay extends LitElement {
     const before = changed.get("current") as InvoiceCorrectionView | undefined;
     if (ended && changed.has("current") && (before === undefined || before.state === "open"))
       this.shadowRoot!.querySelector<HTMLElement>("[data-outcome]")!.focus();
-    if (this.#focused) return;
+    // Send again had the focus, and goes once it is answered.
+    if (changed.get("lostCard") && this.lostCard === null) this.#focused = false;
+    if (this.#focused || this.busy) return;
     const first = this.shadowRoot!.querySelector<LitElement>("[data-choice]");
     if (first === null) return;
     this.#focused = true;
@@ -316,8 +318,12 @@ export class TillGiveBackUnderWay extends LitElement {
       this.api.getInvoiceCorrection(this.current.id, {}),
       this.#readTenders(),
     ]);
-    if (correction.state !== "open" || correction.moneyBack !== this.current.moneyBack)
+    if (correction.state !== this.current.state || correction.moneyBack !== this.current.moneyBack)
       this.cashGiven = null;
+    const lost = correction.state === "open" ? null : this.#savedCash();
+    // An ended correction never opens again, so the box pays nothing for this: it answers what the
+    // lost press paid, or refuses, and then only how the refund ended is said.
+    if (lost !== null) await this.#giveCash(lost.amount, lost.tenderId)().catch(() => undefined);
     this.current = correction;
   }
   /** After a step went through: what is back now, or on the next Check again if unread. */
@@ -400,8 +406,9 @@ export class TillGiveBackUnderWay extends LitElement {
     }
     this.#settle();
     this.terminal = null;
-    if (refusal.code === "network") {
-      this.lostCard = this.#lostCard();
+    const noAnswer = refusal.code === "network";
+    if (noAnswer || this.lostCard !== null) this.lostCard = this.#lostCard();
+    if (noAnswer) {
       if (this.lostCard === null)
         this.message = t(this.#asked ? "give_back.uw_unknown" : retry.lost);
       return;
@@ -528,7 +535,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.lostCard = this.#lostCard();
     this.terminal = null;
     this.cardAnswered = true;
-    if (result.state === "completed") this.cashGiven = null;
+    if (result.state === "completed" && this.current.state === "open") this.cashGiven = null;
     if (result.state !== "pending") {
       this.#outcomes.set(result.id, result);
       this.#asked = true;
@@ -686,7 +693,8 @@ export class TillGiveBackUnderWay extends LitElement {
     const stop = split !== null && positive(left);
     const end = (filed: CorrectionSplitLine[] | null) => () =>
       void this.#run(this.#end(filed), "give_back.uw_unknown_end");
-    const finishes = !nothingBack && (split !== null || closes);
+    const cashKnown = this.#savedCash() === null;
+    const finishes = cashKnown && !nothingBack && (split !== null || closes);
     return html`${
       fileNow !== null && "refusal" in fileNow
         ? html`<p data-file-refusal>
@@ -712,7 +720,7 @@ export class TillGiveBackUnderWay extends LitElement {
         : nothing
     }
     ${
-      nothingBack && this.lostCard === null && this.#savedCash() === null
+      nothingBack && this.lostCard === null && cashKnown
         ? this.#choice(
             "cancel",
             t("give_back.uw_cancel"),

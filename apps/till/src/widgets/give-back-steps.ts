@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { decimal, negateDecimal } from "@waitron/shared";
+import { decimal, negateDecimal, subtractDecimal } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
@@ -331,18 +331,29 @@ export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
       : "give_back.print_later_invoice",
   );
 
-const completedTotal = (outcome: GiveBackOutcome) =>
-  sumOf(outcome.parts.filter((part) => part.state === "completed").map((part) => part.amount));
+/** The cash a press itself put in its correction. */
+const correctionCash = ({ parts }: GiveBackOutcome) =>
+  sumOf(parts.map((part) => part.cashGiven ?? "0.00"));
+
+/** What a press's parts gave back; of a correction that ended unrecorded, the press's own cash. */
+const partsBack = (outcome: GiveBackOutcome) =>
+  sumOf(
+    outcome.parts.map((part) =>
+      part.state === "completed"
+        ? part.amount
+        : (part.state === "failed" && part.cashGiven) || "0.00",
+    ),
+  );
 
 /** What a press and the earlier sends of the same refund gave back together. */
 export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
-  sumOf([before, completedTotal(outcome)]);
+  sumOf([before, partsBack(outcome)]);
 
 const fullyRefunded = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
   outcome.rest === null &&
   outcome.underWay === null &&
-  positive(completedTotal(outcome)) &&
+  positive(partsBack(outcome)) &&
   outcome.parts.every((part) => part.state === "completed");
 
 /** The window's title once a press is answered, or as the under-way view, when shown, says. */
@@ -383,27 +394,20 @@ export const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined)
 /** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
  * the payment its first part went to. */
 function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
-  const { way: wayId } = step;
-  const amount = givenSoFar(step);
-  if (!positive(amount)) return [];
-  return [
+  const cash = step.way === "cash";
+  // Another press may have finished a cash press's correction, and the answer does not say how.
+  const elsewhere = step.outcome.parts
+    .filter((part) => cash && part.kind === "correction" && part.state === "completed")
+    .map((part) => subtractDecimal(decimal(part.amount), decimal(part.cashGiven ?? "0.00")));
+  const given: GivenBack[] = [
     {
-      amount,
-      way: wayId === "cash" ? "cash" : way?.manual ? "terminal" : "card",
-      card: wayId === "cash" || way?.manual ? "" : refundCardDigits(way?.last4),
+      amount: subtractDecimal(decimal(givenSoFar(step)), decimal(sumOf(elsewhere))),
+      way: cash ? "cash" : way?.manual ? "terminal" : "card",
+      card: cash || way?.manual ? "" : refundCardDigits(way?.last4),
     },
+    { amount: sumOf(elsewhere), way: null },
   ];
-}
-
-/** The cash a press gave of the correction it left open: the legs written first, together, as
- * another till may have given more before a lost answer is sent again. */
-function correctionCash({ outcome, way }: Done): string {
-  const legs = outcome.underWay?.legs ?? [];
-  return way !== "cash"
-    ? "0.00"
-    : sumOf(
-        legs.filter((leg) => leg.createdAt === legs[0]!.createdAt).map((leg) => leg.appliedAmount),
-      );
+  return given.filter(({ amount }) => positive(amount));
 }
 
 function pressTitle(step: Done) {
@@ -594,7 +598,7 @@ export function doneStep(
     return {
       body: html`${ended ? nothing : beforeUnderWay(step, given)}${underWay({
         given,
-        cash: correctionCash(step),
+        cash: correctionCash(outcome),
         short: others.some((part) => part.state !== "completed"),
         foot: pressRefusal(step),
       })}`,
@@ -737,8 +741,7 @@ export const lostAfter = (
  * earlier part went back. While the press may be written (it is still saved, or the refusal does not
  * prove that nothing went back) it stays the only thing to send, under its ids. Otherwise nothing
  * went back under it: the rest it sent waits to be sent again while this device keeps it, with
- * `notice` saying why, and any other press ends. `give_back.changed` is worded for the form, which
- * is not drawn, so a press that ends with it says only its result. */
+ * `notice` saying why, and any other press ends. */
 export function resendRefused(
   step: Extract<Step, { kind: "lost" }>,
   refusal: ReturnType<typeof refusalOf>,
@@ -750,7 +753,6 @@ export function resendRefused(
     return { ...lostAfter(step, saved?.sent, step.ids), said: checkRefusalText(refusal) };
   const { way, before } = step;
   const rest = (before !== undefined && saved?.rest?.request) || null;
-  const ended = rest === null && code !== "give_back.changed";
   return {
     kind: "done",
     way,
@@ -758,7 +760,7 @@ export function resendRefused(
     ...(rest === null ? { notice: null } : { notice, refused: refusal }),
     outcome: {
       parts: [],
-      refusal: ended ? { code, params: { ...refusal } } : null,
+      refusal: rest === null ? { code, params: { ...refusal } } : null,
       underWay: null,
       rest,
     },

@@ -113,11 +113,12 @@ const refund = (amount: string, state: Part["state"] = "completed"): Part => ({
   state,
   refundId: "refund-1",
 });
-const correction = (amount: string, state: Part["state"]): Part => ({
+const correction = (amount: string, state: Part["state"], cashGiven?: string): Part => ({
   kind: "correction",
   amount,
   state,
   correctionId: "correction-1",
+  ...(cashGiven !== undefined && { cashGiven }),
 });
 const CONFLICT = {
   code: "sif.allocation_invalid",
@@ -258,7 +259,7 @@ const ENDINGS: [string, () => Promise<TillGiveBackDialog>, Shown][] = [
   ],
   [
     "a cash refund",
-    () => pressed("cash", answer([correction("5.00", "completed")])),
+    () => pressed("cash", answer([correction("5.00", "completed", "5.00")])),
     {
       title: "Refunded",
       mark: true,
@@ -818,24 +819,105 @@ describe("the cash to hand over", () => {
     expect(told(el)).toHaveLength(1);
   });
 
-  describe("by a first press that leaves its correction open", () => {
-    const cashLeg = (appliedAmount: string, createdAt = "2026-11-25T10:00:00.000Z") =>
-      refundAnswer({
-        id: createdAt,
-        tenderId: "cash-1",
-        state: "completed",
-        appliedAmount,
-        createdAt,
+  describe("when the answer to a cash payout was lost and the refund has ended since", () => {
+    const START = open({ moneyBack: "0.00", left: "6.00", fileNow: SPLIT });
+    const ENDED: [string, InvoiceCorrectionView, string][] = [
+      ["by that cash", FILED, "€6.00 refunded"],
+      ["by Stop here", open({ state: "filed" }), "€2.00 refunded in cash"],
+      ["without being recorded", open({ state: "closed" }), "€2.00 refunded in cash"],
+    ];
+    /** Gives €2.00 in cash, whose answer is lost, and the box then shows the refund as `ended`. */
+    async function lostCash(ended: InvoiceCorrectionView, card: Partial<RefundableTender> = {}) {
+      const api = fakeGiveBackApi({ ...VIEW, underWay: START });
+      api.getRefundableTenders.mockResolvedValue([
+        cashWith("2.00"),
+        { ...cardWith("4.00"), ...card },
+      ]);
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const el = await mount(api);
+      await choose(el, "cash");
+      await vi.waitFor(() =>
+        expect(foot(el)!.querySelector("wt-form-actions")?.error).toBe(t("give_back.uw_unknown")),
+      );
+      expect(told(el)).toEqual([]);
+      api.getInvoiceCorrection.mockResolvedValue(ended);
+      const replayed = { correction: ended, refunds: [], replayed: true };
+      return { api, el, replayed };
+    }
+    const sentCash = (api: Api) => api.giveInvoiceCorrectionCash.mock.calls;
+
+    it.each(ENDED)("Check again says it, ended %s", async (_name, ended, heading) => {
+      const { api, el, replayed } = await lostCash(ended);
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
+      await choose(el, "check");
+      expect((await shown(el)).heading).toBe(heading);
+      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      const [first, again] = sentCash(api);
+      expect(again).toEqual(first);
+    });
+
+    it("a card refund that ends it says it", async () => {
+      const { api, el, replayed } = await lostCash(FILED);
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
+      api.refundTransaction.mockResolvedValueOnce(
+        refundAnswer({ state: "completed", appliedAmount: "4.00" }),
+      );
+      await choose(el, "card");
+      expect((await shown(el)).heading).toBe("€6.00 refunded");
+      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+    });
+
+    it("stays said when the same Check again has another card refund answered", async () => {
+      const { api, el, replayed } = await lostCash(FILED, { pendingRefundId: "refund-1" });
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
+      api.retryTenderRefund.mockResolvedValueOnce(refundAnswer({ state: "completed" }));
+      await choose(el, "check");
+      await shown(el);
+      expect(api.retryTenderRefund).toHaveBeenCalledOnce();
+      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+    });
+
+    it.each([
+      ["for a right, asking for no PIN", { code: "authorization.not_permitted", status: 403 }],
+      ["as never made", { code: "invoice_correction.not_open", status: 409 }],
+      ["by no answer", new TypeError("Failed to fetch")],
+    ])("says only how the refund ended when it is refused %s", async (_name, refusal) => {
+      const { api, el } = await lostCash(FILED);
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce(refusal);
+      await choose(el, "check");
+      expect(await shown(el)).toEqual({
+        title: "Refunded",
+        mark: true,
+        heading: "€6.00 refunded",
+        details: [],
+        error: "",
+        buttons: BACK,
       });
+      expect(sentCash(api)).toHaveLength(2);
+      expect(api.listApprovers).not.toHaveBeenCalled();
+    });
+
+    it("offers no Stop here while the refund is open, until the cash is sent again", async () => {
+      const { api, el, replayed } = await lostCash(open({ fileNow: SPLIT }));
+      await step(el, "check", "€4.00");
+      expect(sentCash(api)).toHaveLength(1);
+      expect(find(el, "[data-choice=stop]")).toBeNull();
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
+      await step(el, "cash", "€4.00");
+      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(find(el, "[data-choice=stop]")).not.toBeNull();
+    });
+  });
+
+  describe("by a first press that leaves its correction open", () => {
     const LEFT = open({
       gross: "25.00",
       moneyBack: "20.00",
       left: "5.00",
       fileNow: SPLIT,
-      legs: [cashLeg("12.00"), cashLeg("8.00")],
     });
     const leaves = (parts: Part[] = [], underWay = LEFT) =>
-      answer([...parts, correction("25.00", "pending")], { underWay });
+      answer([...parts, correction("25.00", "pending", "20.00")], { underWay });
 
     it("names the cash in the correction", async () => {
       const el = await pressed("cash", leaves());
@@ -870,22 +952,53 @@ describe("the cash to hand over", () => {
       });
     });
 
-    it("leaves out what another till gave before its lost answer was sent again", async () => {
+    /** A cash press whose lost answer is sent again and comes back as `later`. */
+    async function sentAgain(later: GiveBackOutcome) {
       const api = fakeGiveBackApi();
-      const later = cashLeg("4.00", "2026-11-25T10:05:00.000Z");
       api.giveBack
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValueOnce(
-          leaves([], { ...LEFT, moneyBack: "24.00", left: "1.00", legs: [...LEFT.legs, later] }),
-        );
+        .mockResolvedValueOnce(later);
       const el = await press(api);
       await vi.waitFor(() => expect(find(el, "[data-send-again]")).not.toBeNull());
       find(el, "[data-send-again]")!.click();
+      await vi.waitFor(() => expect(find(el, "[data-send-again]")).toBeNull());
+      return el;
+    }
+
+    it("leaves out what another till gave at the same moment before its lost answer was sent again", async () => {
+      const leg = (id: string, appliedAmount: string) =>
+        refundAnswer({ id, tenderId: "cash-1", state: "completed", appliedAmount });
+      const legs = [leg("refund-1", "20.00"), leg("refund-2", "4.00")];
+      const el = await sentAgain(leaves([], { ...LEFT, moneyBack: "24.00", left: "1.00", legs }));
       await vi.waitFor(() => expect(told(el)).toEqual(["Give the customer €20.00 in cash."]));
     });
 
+    it("is only its own when another till finished the refund before its lost answer was sent again", async () => {
+      const parts = [refund("3.00"), correction("25.00", "completed", "20.00")];
+      expect(await shown(await sentAgain(answer(parts)))).toEqual({
+        title: "Refunded",
+        mark: true,
+        heading: "€28.00 refunded",
+        details: ["!Give the customer €23.00 in cash.", NO_PRINTER()],
+        error: "",
+        buttons: BACK,
+      });
+    });
+
+    it("is still said when the refund was ended unrecorded before its lost answer was sent again", async () => {
+      const parts = [correction("25.00", "failed", "20.00")];
+      expect(await shown(await sentAgain(answer(parts)))).toMatchObject({
+        title: "Partly refunded",
+        heading: "€20.00 refunded in cash",
+        details: ["!Give the customer €20.00 in cash."],
+      });
+    });
+
     it("is not said by a card's press, nor once the window is opened again", async () => {
-      const card = await pressed("card-1", leaves());
+      const card = await pressed(
+        "card-1",
+        answer([correction("25.00", "pending")], { underWay: LEFT }),
+      );
       await vi.waitFor(() => expect(find(card, "[data-left]")).not.toBeNull());
       expect(told(card)).toEqual([]);
       cleanupWidgets();

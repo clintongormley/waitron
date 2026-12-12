@@ -182,6 +182,9 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */
     cancellation?: true;
+    /** What this press itself gave back of its correction in cash, when it did; `amount` is the
+     * whole correction, which another press may have finished or ended since. */
+    cashGiven?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: Record<string, unknown> } | null;

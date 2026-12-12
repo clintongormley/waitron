@@ -3694,11 +3694,11 @@ describe("sending", () => {
     });
 
     it.each(apis)(
-      "while %s, ends a press refused as changed saying only that nothing was given back",
+      "while %s, ends a press refused as changed saying why nothing was given back",
       async (_state, makeApi) => {
         const { el } = await sendAgain(makeApi(), { code: "give_back.changed", status: 409 });
         await vi.waitFor(() => expect(outcomeText(el)).toBe(t("give_back.nothing_refunded")));
-        expect(bottom(el)).toBe("");
+        expect(bottom(el)).toBe(codeMessage("give_back.changed", "en"));
         expect(again(el)).toBeNull();
         expect(submit(el)).toBeNull();
         expect(text(foot(el, "[data-close]"))).toBe(t("give_back.back_receipt"));
@@ -3839,6 +3839,7 @@ describe("sending", () => {
       const sends = await pressNewer(api);
       again(el)!.click();
       await vi.waitFor(() => expect(outcomeText(el)).toBe(t("give_back.nothing_refunded")));
+      expect(bottom(el)).toBe(codeMessage("give_back.changed", "en"));
       expect(again(el)).toBeNull();
       expect(api.giveBack).toHaveBeenCalledTimes(sends);
     });

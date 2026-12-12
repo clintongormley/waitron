@@ -1233,6 +1233,38 @@ describe("POST /api/invoice-corrections/:id/file and /close", () => {
     expect(counts()).toEqual(was);
   });
 
+  it.each(["filed", "closed"])(
+    "answers cash sent again on a correction since %s, paying nothing, and refuses an id it never saw",
+    async (state) => {
+      const id = await opened(await sold(["10.00"]));
+      const ask = cashBody({ amount: "3.00" });
+      const first = await giveCash(id, ask);
+      expect(first).toMatchObject({ status: 200, json: { correction: { state: "open" } } });
+      if (state === "filed") expect((await fileNow(id, fileBody())).status).toBe(200);
+      else {
+        admittingNot("voided");
+        expect((await closeIt(id, { override: supervisor() })).status).toBe(200);
+      }
+      const drawer = () =>
+        venue.db.all(sql`select count(*) as entries, sum(amount) as cents from drawer_entries`);
+      const before = [counts(), drawer()];
+
+      expect(await giveCash(id, { ...ask, override: undefined })).toMatchObject({
+        status: 200,
+        json: {
+          replayed: true,
+          correction: { id, state, moneyBack: "3.00" },
+          refunds: (first.json as { refunds: unknown[] }).refunds,
+        },
+      });
+      expect(await giveCash(id, cashBody({ amount: "2.00" }))).toEqual({
+        status: 409,
+        json: { code: "invoice_correction.not_open", params: { correctionId: id, state } },
+      });
+      expect([counts(), drawer()]).toEqual(before);
+    },
+  );
+
   it("answers no corrective full invoice when File now or the last cash files a receipt's corrective", async () => {
     const filed = await fileNow(await threeBack(), fileBody());
     expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });

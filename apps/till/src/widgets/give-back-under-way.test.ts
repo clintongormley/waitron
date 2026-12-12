@@ -978,6 +978,74 @@ describe("a card", () => {
     await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).toBeNull());
   });
 
+  describe("once Send again is answered", () => {
+    /** Opens on a card refund whose answer was lost, and presses Send again. */
+    async function sentAgain(api: Api) {
+      api.refundTransaction.mockRejectedValueOnce(lost());
+      const { el } = await mount(OPEN, api);
+      press(el, "card");
+      await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).not.toBeNull());
+      return {
+        el,
+        again: () => foot(el).querySelector<HTMLElement>("[data-send-again]")!.click(),
+      };
+    }
+    const onFirstChoice = (el: TillGiveBackUnderWay) =>
+      vi.waitFor(() =>
+        expect(root(el).querySelector("[data-choice=check]")!.shadowRoot!.contains(focused())).toBe(
+          true,
+        ),
+      );
+
+    it("offers the card again, with the refusal alone, when the box proved nothing was sent", async () => {
+      const api = fakeApi();
+      const { el, again } = await sentAgain(api);
+      api.refundTransaction.mockRejectedValueOnce(refused("invoice_correction.money_short"));
+      again();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe(codeMessage("invoice_correction.money_short")),
+      );
+      expect(root(el).querySelector("[data-lost]")).toBeNull();
+      expect(foot(el).querySelector("[data-send-again]")).toBeNull();
+      expect(shown(el, "card")).toBe(true);
+      await onFirstChoice(el);
+    });
+
+    it("keeps Send again when the refusal does not say whether it was sent", async () => {
+      const api = fakeApi();
+      const { el, again } = await sentAgain(api);
+      api.refundTransaction.mockRejectedValueOnce(refused("clock.unconfirmed"));
+      again();
+      await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("clock.unconfirmed")));
+      expect(foot(el).querySelector("[data-send-again]")).not.toBeNull();
+      expect(shown(el, "card")).toBe(false);
+    });
+
+    it.each([false, true])("puts focus on the first choice (after a PIN: %s)", async (pin) => {
+      const api = fakeApi();
+      const { el, again } = await sentAgain(api);
+      foot(el).querySelector<HTMLElement>("[data-send-again]")!.focus();
+      if (pin)
+        api.refundTransaction.mockRejectedValueOnce(
+          refused("authorization.not_permitted", { permission: "sale.refund" }),
+        );
+      again();
+      if (pin) signIn(await pinDialog(el));
+      await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).toBeNull());
+      await onFirstChoice(el);
+    });
+  });
+
+  it("calls no card lost that the box refused on its first send", async () => {
+    const api = fakeApi();
+    api.refundTransaction.mockRejectedValueOnce(refused("clock.unconfirmed"));
+    const { el } = await mount(OPEN, api);
+    press(el, "card");
+    await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("clock.unconfirmed")));
+    expect(root(el).querySelector("[data-lost]")).toBeNull();
+    expect(shown(el, "card")).toBe(true);
+  });
+
   it("takes a hand-keyed card through the terminal step and an approver's PIN", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([CASH_ROW, { ...CARD_ROW, manual: true }]);
