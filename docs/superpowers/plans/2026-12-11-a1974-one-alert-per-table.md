@@ -56,6 +56,8 @@ at 5f95b090a2 (which adds #5707); read, not run, except where a command is named
   only if that warning is still the one due, and hides it for 5 minutes (`apps/server/src/table-warnings.ts`,
   route in `apps/server/src/till-table-routes.ts`). Snooze is offered on the list row, on a table card's chip
   (the card grid a tablet shows in List), in the floor table menu's band and in the order screen's band.
+  _2026-12-12: the whole till never draws that card grid, at any width; there the warning is a row in the
+  jobs list. Removing the grid is in [A1974's backlog entry](../../backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill)._
 
 ## Checked needs a request, not a migration
 

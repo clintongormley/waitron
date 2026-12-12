@@ -713,9 +713,10 @@ La primera petición puede haberse completado.
 ## Tomar nota {#service-steps}
 
 Busca **Tomar nota** en **Mesas** cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
-para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** con **Tomar nota**,
-en su fila de la lista de Mesas, en el menú que se abre al mantener pulsada la mesa en Mesas o en la
-parte superior del pedido. Envía el pedido para quitar el aviso, incluso si dejas platos para después.
+para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** en el aviso
+**Tomar nota**: en su fila de la lista de Mesas, en el menú que se abre al mantener pulsada la mesa
+en Mesas o en la parte superior del pedido. Envía el pedido para quitar el aviso, incluso si dejas
+platos para después.
 
 En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta. También puedes
 usar el botón o el gesto Atrás del navegador. **Mesas** en el pedido te lleva siempre a las mesas,

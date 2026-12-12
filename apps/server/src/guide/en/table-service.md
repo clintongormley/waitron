@@ -676,10 +676,10 @@ already have succeeded.
 ## Take the order {#service-steps}
 
 Look for **Take the order** on **Tables** when a seated table is still waiting for its first order.
-Open the table to take the order. If the guests need more time, tap **Snooze 5 min** with
-**Take the order**, in its row in the list on Tables, in the menu that opens when you hold the table
-on Tables, or at the top of the order. Send the order to clear the warning, including when you hold
-dishes for later.
+Open the table to take the order. If the guests need more time, tap **Snooze 5 min** on the
+**Take the order** warning: in its row in the list on Tables, in the menu that opens when you hold
+the table on Tables, or at the top of the order. Send the order to clear the warning, including when
+you hold dishes for later.
 
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
 your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,

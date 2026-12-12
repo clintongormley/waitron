@@ -90,8 +90,12 @@ describe("the floor's help on table warnings", () => {
     it(`names the warning and action on the list and map in ${language}`, () => {
       for (const key of ["help.floor.tables_list", "help.floor.tables_map"] as const) {
         expect(help[key]).toContain(words["floor.take_order"]);
+        expect(help[key]).toContain(words["floor.check_table"]);
         expect(help[key]).toContain(words["floor.snooze_warning"]);
+        expect(help[key]).toContain(words["floor.checked_warning"]);
       }
+      expect(help["help.floor.tables_list"]).toContain(words["floor.job_clear"]);
+      expect(help["help.floor.tables_list"]).toContain(words["floor.job_move"]);
       expect(help["help.floor.tables_map_view"]).toContain(words["floor.take_order"]);
       expect(help["help.floor.tables_map_view"]).not.toContain(words["floor.snooze_warning"]);
     });

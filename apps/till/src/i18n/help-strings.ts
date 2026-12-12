@@ -18,11 +18,11 @@ export const helpEn = {
   "help.counter.park":
     "Saves this order without taking payment and clears the basket for the next customer. The name is optional. Go back to Counter and tap the parked order to pick it up again.",
   "help.floor.tables_map":
-    "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. If Take the order appears, tap Snooze 5 min in Details to come back later.",
+    "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. If Take the order or Check the table appears, tap Snooze 5 min in Details to come back later. On Check the table, tap Checked once you have seen the guests.",
   "help.floor.tables_map_view":
     "Tap a table in use to go back to its order. Hold a table and let go to see its details. Its details show Take the order when no order has been sent.",
   "help.floor.tables_list":
-    "Tap a card to go back to a table in use, or, if you may take orders, to seat guests at a free table. A card marked Needs clearing has a button for that; one marked Needs moving has buttons too, if you may take orders. Tap Snooze 5 min on Take the order if the guests need more time.",
+    "Tap a table in use to go back to its order, or, if you may take orders, a free table to seat guests. A table marked Clear the table has a button for that; so does one marked Move the table, if you may take orders. If you may take orders, tap Snooze 5 min on Take the order or Check the table to come back later, or Checked on Check the table once you have seen the guests.",
   "help.floor.layout_due":
     "Update layout moves this zone's free tables to the new plan now. Tables with guests or still to clear keep their place until they are free, then show Needs moving. Free tables that you took off return according to the new plan.",
   "help.floor.needs_moving":
@@ -69,11 +69,11 @@ export const helpEs: Record<HelpKey, string> = {
   "help.counter.park":
     "Guarda este pedido sin cobrarlo y vacía la cesta para el siguiente cliente. El nombre es opcional. Vuelve a Mostrador y toca el pedido aparcado para recuperarlo.",
   "help.floor.tables_map":
-    "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Si aparece Tomar nota, toca Posponer 5 min en los detalles para volver más tarde.",
+    "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Si aparece Tomar nota o Pasar por la mesa, toca Posponer 5 min en los detalles para volver más tarde. En Pasar por la mesa, toca Revisada cuando ya hayas visto a los clientes.",
   "help.floor.tables_map_view":
     "Toca una mesa ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles. Sus detalles muestran Tomar nota cuando aún no se ha enviado un pedido.",
   "help.floor.tables_list":
-    "Toca una tarjeta para volver a una mesa ocupada o, si puedes tomar pedidos, para sentar a los clientes en una mesa libre. Una tarjeta Por recoger tiene un botón para ello; una Por mover también tiene botones, si puedes tomar pedidos. Toca Posponer 5 min en Tomar nota si los clientes necesitan más tiempo.",
+    "Toca una mesa ocupada para volver a su pedido o, si puedes tomar pedidos, una libre para sentar a los clientes. Una mesa con el aviso Recoge la mesa tiene un botón para ello; una con Mueve la mesa también, si puedes tomar pedidos. Si puedes tomar pedidos, toca Posponer 5 min en Tomar nota o Pasar por la mesa para volver más tarde, o Revisada en Pasar por la mesa cuando ya hayas visto a los clientes.",
   "help.floor.layout_due":
     "Actualizar plano coloca ya las mesas libres de esta zona según el plano nuevo. Las mesas con clientes o por recoger se quedan donde están hasta quedar libres, y entonces aparecen Por mover. Las mesas libres que hayas quitado vuelven según el plano nuevo.",
   "help.floor.needs_moving":
@@ -139,11 +139,11 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_title": "Guia",
     "help.guide_close": "Tanca",
     "help.floor.tables_map":
-      "Toca una taula lliure per fer-hi seure els comensals o una d’ocupada per tornar a la comanda. Mantén premuda una taula i deixa-la anar per veure’n els detalls. Mantén-la premuda i arrossega-la per moure-la només avui. Si hi diu Pren nota, toca Ajorna 5 min als detalls per tornar-hi més tard.",
+      "Toca una taula lliure per fer-hi seure els comensals o una d’ocupada per tornar a la comanda. Mantén premuda una taula i deixa-la anar per veure’n els detalls. Mantén-la premuda i arrossega-la per moure-la només avui. Si hi diu Pren nota o Passa per la taula, toca Ajorna 5 min als detalls per tornar-hi més tard. A Passa per la taula, toca Revisada quan ja hagis vist els comensals.",
     "help.floor.tables_map_view":
       "Toca una taula ocupada per tornar a la comanda. Mantén premuda la taula i deixa-la anar per veure’n els detalls. Si encara no s’ha enviat cap comanda, als detalls hi diu Pren nota.",
     "help.floor.tables_list":
-      "Toca una targeta per tornar a una taula ocupada o, si pots prendre comandes, per fer seure comensals en una taula lliure. La targeta Per recollir té un botó per recollir la taula. La targeta Per moure també té botons si pots prendre comandes. A Pren nota, toca Ajorna 5 min si els comensals necessiten més temps.",
+      "Toca una taula ocupada per tornar a la comanda o, si pots prendre comandes, una de lliure per fer-hi seure comensals. Una taula amb l’avís Recull la taula té un botó per marcar-la com a recollida. Una amb Mou la taula també en té un si pots prendre comandes. Si pots prendre comandes, toca Ajorna 5 min a Pren nota o Passa per la taula per tornar-hi més tard, o Revisada a Passa per la taula quan ja hagis vist els comensals.",
     "help.floor.layout_due":
       "Actualitza el plànol col·loca ara les taules lliures d’aquesta zona segons el plànol nou. Les taules amb comensals o per recollir es queden on són fins que queden lliures. Aleshores es marquen Per moure. Les taules lliures que has retirat tornen segons el plànol nou.",
     "help.floor.needs_moving":
@@ -173,11 +173,11 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.pass.ready":
       "Marca els plats d’esta targeta com a preparats en totes les estacions, també els que no es mostren en esta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.floor.tables_map":
-      "Toca una taula lliure per a fer-hi seure els comensals o una d’ocupada per a tornar a la comanda. Mantín premuda una taula i amolla-la per a vore’n els detalls. Mantín-la premuda i arrossega-la per a moure-la només hui. Si hi diu Pren nota, toca Ajorna 5 min en els detalls per a tornar-hi més tard.",
+      "Toca una taula lliure per a fer-hi seure els comensals o una d’ocupada per a tornar a la comanda. Mantín premuda una taula i amolla-la per a vore’n els detalls. Mantín-la premuda i arrossega-la per a moure-la només hui. Si hi diu Pren nota o Passa per la taula, toca Ajorna 5 min en els detalls per a tornar-hi més tard. En Passa per la taula, toca Revisada quan ja hages vist els comensals.",
     "help.floor.tables_map_view":
       "Toca una taula ocupada per a tornar a la comanda. Mantín premuda la taula i amolla-la per a vore’n els detalls. Si encara no s’ha enviat cap comanda, en els detalls hi diu Pren nota.",
     "help.floor.tables_list":
-      "Toca una targeta per a tornar a una taula ocupada o, si pots prendre comandes, per a fer seure comensals en una taula lliure. La targeta Per recollir té un botó per a recollir la taula. La targeta Per moure també té botons si pots prendre comandes. En Pren nota, toca Ajorna 5 min si els comensals necessiten més temps.",
+      "Toca una taula ocupada per a tornar a la comanda o, si pots prendre comandes, una de lliure per a fer-hi seure comensals. Una taula amb l’avís Recull la taula té un botó per a marcar-la com a recollida. Una amb Mou la taula també en té un si pots prendre comandes. Si pots prendre comandes, toca Ajorna 5 min en Pren nota o Passa per la taula per a tornar-hi més tard, o Revisada en Passa per la taula quan ja hages vist els comensals.",
     "help.floor.layout_due":
       "Actualitza el plànol col·loca ara les taules lliures d’esta zona segons el plànol nou. Les taules amb comensals o per recollir es queden on estan fins que queden lliures. Llavors es marquen Per moure. Les taules lliures que has retirat tornen segons el plànol nou.",
     "help.floor.needs_moving":

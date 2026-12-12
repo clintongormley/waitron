@@ -64,7 +64,7 @@ export function warningChip(
   >`;
   const click = (reply: WarningReply) => (event: Event) => {
     event.stopPropagation();
-    if (!disabled) onAnswer(reply);
+    onAnswer(reply);
   };
   return html`<span
     class="step-warning"
@@ -180,7 +180,6 @@ export const warningCardStyles = css`
     align-self: stretch;
   }
 
-  /* Narrow cards stack the warning and its action. */
   @container step-card (width < 180px) {
     .step-card .badges {
       align-self: stretch;
