@@ -32,6 +32,7 @@ import {
   OPERATOR,
   type PartyVenue,
 } from "./testing/party-venue.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -54,6 +55,7 @@ beforeEach(async () => {
     profileId: device!.deviceProfileId,
   });
   deviceId = enrolled.deviceId;
+  await assignReceiptPrinter(suite.db, deviceId);
   cookie = `${DEVICE_COOKIE}=${deviceId}.${enrolled.token}`;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-14T12:00:00.987Z"));

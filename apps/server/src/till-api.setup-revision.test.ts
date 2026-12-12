@@ -145,7 +145,7 @@ async function secondDeviceOnOwnProfile(till: Till) {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
     formFactor: "pos",
-    capabilities: [...BASIC_ACTIONS, "take-cash"],
+    capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
     inactivityTimeoutSeconds: 300,
   });
   await withTransaction(suite.db, (tx) =>

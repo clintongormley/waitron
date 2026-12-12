@@ -33,6 +33,7 @@ import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 import "./errors.js";
 
 // A presented bill that moves with its party, or on its own to another table, takes the zone it
@@ -91,7 +92,7 @@ async function zoneTill(zoneId: string): Promise<string> {
     const [profile] = await seedDeviceProfiles(tx, {
       name: `Solo ${randomUUID()}`,
       formFactor: "pos",
-      capabilities: [...BASIC_ACTIONS, "take-cash"],
+      capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
     });
     await setProfileServiceAccess(tx, profile!.id, {
       departmentId,
@@ -104,6 +105,7 @@ async function zoneTill(zoneId: string): Promise<string> {
     name: `Till ${randomUUID()}`,
     profileId,
   });
+  await assignReceiptPrinter(venue.db, device.deviceId);
   const session = await withTransaction(venue.db, (tx) =>
     loginWithPin(tx, { deviceId: device.deviceId, personId: venue.operatorId, pin: "5555" }),
   );

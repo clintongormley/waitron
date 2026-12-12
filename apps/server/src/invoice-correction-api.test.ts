@@ -57,6 +57,7 @@ import {
   watchedDerivationCount,
   watchedOrder,
 } from "./testing/watched-scrypt.js";
+import { whileTheTillPrintsNoReceipts } from "./testing/receipt-printing-till.js";
 
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
@@ -1349,66 +1350,42 @@ describe("the corrective invoice's paper", () => {
           join invoice_series s on s.id = sales.series_id where sales.id = ${saleId}`,
     )[0]!.number;
 
-  /** Runs `body` while the main till's profile also allows `print-receipt`, which it lacks. */
-  async function printingReceipts<T>(body: () => Promise<T>): Promise<T> {
-    const [till] = await venue.db
-      .select({ profileId: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
-      .from(devices)
-      .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-      .where(eq(devices.id, venue.deviceId));
-    const capabilities = till!.capabilities as string[];
-    expect(capabilities).not.toContain("print-receipt");
-    const setCapabilities = (to: string[]) =>
-      venue.db
-        .update(deviceProfiles)
-        .set({ capabilities: to })
-        .where(eq(deviceProfiles.id, till!.profileId));
-    await setCapabilities([...capabilities, "print-receipt"]);
-    try {
-      return await body();
-    } finally {
-      await setCapabilities(capabilities);
-    }
-  }
+  it("prints the corrective once when the last cash leg files it, and nothing on a replay", async () => {
+    const saleId = await sold(["10.00"]);
+    const id = await opened(saleId);
+    const ask = cashBody();
+    const first = await giveCash(id, ask);
+    const correctiveSaleId = (first.json as { correction: { correctiveSaleId: string } }).correction
+      .correctiveSaleId;
+    const [paper, ...more] = papers(correctiveSaleId);
+    expect(more).toEqual([]);
+    expect(paper).toMatchObject({ kind: "document", copy: false });
+    const lines = paper!.text.split("\n").map((line) => line.trim().split(/\s{2,}/u)[0]);
+    // The give-back leaves the receipt above zero, so its corrective restates it.
+    const { correctiveInvoice, replacesInvoiceInFull } = receiptLabelsFor("es-ES");
+    const title = lines.indexOf(correctiveInvoice);
+    expect(lines.slice(title, title + 4), paper!.text).toEqual([
+      correctiveInvoice,
+      numberOf(correctiveSaleId),
+      replacesInvoiceInFull,
+      numberOf(saleId),
+    ]);
 
-  it("prints the corrective once when the last cash leg files it, and nothing on a replay", () =>
-    printingReceipts(async () => {
-      const saleId = await sold(["10.00"]);
-      const id = await opened(saleId);
-      const ask = cashBody();
-      const first = await giveCash(id, ask);
-      const correctiveSaleId = (first.json as { correction: { correctiveSaleId: string } })
-        .correction.correctiveSaleId;
-      const [paper, ...more] = papers(correctiveSaleId);
-      expect(more).toEqual([]);
-      expect(paper).toMatchObject({ kind: "document", copy: false });
-      const lines = paper!.text.split("\n").map((line) => line.trim().split(/\s{2,}/u)[0]);
-      // The give-back leaves the receipt above zero, so its corrective restates it.
-      const { correctiveInvoice, replacesInvoiceInFull } = receiptLabelsFor("es-ES");
-      const title = lines.indexOf(correctiveInvoice);
-      expect(lines.slice(title, title + 4), paper!.text).toEqual([
-        correctiveInvoice,
-        numberOf(correctiveSaleId),
-        replacesInvoiceInFull,
-        numberOf(saleId),
-      ]);
+    expect(await giveCash(id, ask)).toMatchObject({ status: 200, json: { replayed: true } });
+    expect(papers(correctiveSaleId)).toHaveLength(1);
+  });
 
-      expect(await giveCash(id, ask)).toMatchObject({ status: 200, json: { replayed: true } });
-      expect(papers(correctiveSaleId)).toHaveLength(1);
-    }));
-
-  it("prints the corrective File now files", () =>
-    printingReceipts(async () => {
-      const id = await threeBack();
-      const filed = await fileNow(id, fileBody());
-      const correctiveSaleId = (filed.json as { correctiveSaleId: string }).correctiveSaleId;
-      expect(papers(correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
-    }));
+  it("prints the corrective File now files", async () => {
+    const id = await threeBack();
+    const filed = await fileNow(id, fileBody());
+    const correctiveSaleId = (filed.json as { correctiveSaleId: string }).correctiveSaleId;
+    expect(papers(correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
+  });
 
   it("files the corrective on the last cash leg but prints nothing on a till that cannot print receipts", async () => {
     const id = await opened(await sold(["10.00"]));
     const before = counts();
-    const first = await giveCash(id, cashBody());
+    const first = await whileTheTillPrintsNoReceipts(venue, () => giveCash(id, cashBody()));
     expect(first).toMatchObject({
       status: 200,
       json: {
@@ -1430,7 +1407,7 @@ describe("the corrective invoice's paper", () => {
   it("File now files the corrective but prints nothing on a till that cannot print receipts", async () => {
     const id = await threeBack();
     const before = counts();
-    const filed = await fileNow(id, fileBody());
+    const filed = await whileTheTillPrintsNoReceipts(venue, () => fileNow(id, fileBody()));
     expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
     expect(counts()).toEqual({ ...before, invoices: before.invoices + 1 });
     expect(papers((filed.json as { correctiveSaleId: string }).correctiveSaleId)).toEqual([]);
@@ -1459,22 +1436,21 @@ describe("the corrective invoice's paper", () => {
     return { answer, correction };
   }
 
-  it("prints the corrective once when Refund a payment's card leg files it", () =>
-    printingReceipts(async () => {
-      const saleId = await sold([{ card: "10.00" }]);
-      const { answer, correction } = await lastCardLeg(saleId, await opened(saleId));
-      expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
-      expect(correction.state).toBe("filed");
-      expect(papers(correction.correctiveSaleId)).toMatchObject([
-        { kind: "document", copy: false },
-      ]);
-    }));
+  it("prints the corrective once when Refund a payment's card leg files it", async () => {
+    const saleId = await sold([{ card: "10.00" }]);
+    const { answer, correction } = await lastCardLeg(saleId, await opened(saleId));
+    expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
+    expect(correction.state).toBe("filed");
+    expect(papers(correction.correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
+  });
 
   it("files the corrective when Refund a payment's card leg gives the last money back but prints nothing on a till that cannot print receipts", async () => {
     const saleId = await sold([{ card: "10.00" }]);
     const id = await opened(saleId);
     const before = counts();
-    const { answer, correction } = await lastCardLeg(saleId, id);
+    const { answer, correction } = await whileTheTillPrintsNoReceipts(venue, () =>
+      lastCardLeg(saleId, id),
+    );
     expect(answer).toMatchObject({ status: 200, json: { state: "completed" } });
     expect(correction.state).toBe("filed");
     expect(counts()).toEqual({
@@ -1485,29 +1461,28 @@ describe("the corrective invoice's paper", () => {
     expect(papers(correction.correctiveSaleId)).toEqual([]);
   });
 
-  it("reprints the corrective as a copy that opens no drawer", () =>
-    printingReceipts(async () => {
-      const id = await opened(await sold(["10.00"]));
-      const correctiveSaleId = (
-        (await giveCash(id, cashBody())).json as { correction: { correctiveSaleId: string } }
-      ).correction.correctiveSaleId;
-      const before = counts();
-      expect(
-        await send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          `/api/transactions/${correctiveSaleId}/reprint`,
-          {},
-        ),
-      ).toMatchObject({ status: 200 });
-      const [original, copy] = papers(correctiveSaleId);
-      expect(copy).toMatchObject({ kind: "document", copy: true });
-      const { duplicate } = receiptLabelsFor("es-ES");
-      expect(original!.text).not.toContain(duplicate);
-      expect(copy!.text).toContain(duplicate);
-      expect(counts()).toEqual(before);
-    }));
+  it("reprints the corrective as a copy that opens no drawer", async () => {
+    const id = await opened(await sold(["10.00"]));
+    const correctiveSaleId = (
+      (await giveCash(id, cashBody())).json as { correction: { correctiveSaleId: string } }
+    ).correction.correctiveSaleId;
+    const before = counts();
+    expect(
+      await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/transactions/${correctiveSaleId}/reprint`,
+        {},
+      ),
+    ).toMatchObject({ status: 200 });
+    const [original, copy] = papers(correctiveSaleId);
+    expect(copy).toMatchObject({ kind: "document", copy: true });
+    const { duplicate } = receiptLabelsFor("es-ES");
+    expect(original!.text).not.toContain(duplicate);
+    expect(copy!.text).toContain(duplicate);
+    expect(counts()).toEqual(before);
+  });
 });
 
 /** The tip alone of the sale's card payment, sent to a reader whose answer never comes. */

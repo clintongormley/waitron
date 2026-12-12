@@ -76,6 +76,7 @@ import {
 } from "./stream-pause-diagnostics.js";
 import { offerProducts } from "./zone-offers.js";
 import { fixturePasswordHash, fixturePinHash } from "./known-secret-hashes.js";
+import { assignReceiptPrinter } from "./receipt-printing-till.js";
 
 const LOCALE = "es-ES";
 const ADMIN_PIN = "1234";
@@ -353,6 +354,7 @@ export async function runStreamPauseScenario(fixture: StreamPauseFixture): Promi
         profileId: profile!.id,
         label: "Caja 1",
       });
+      await assignReceiptPrinter(seeding.venue, deviceId);
       await seeding.venue
         .update(devices)
         .set({ tokenHash: hashDeviceToken(DEVICE_TOKEN) })

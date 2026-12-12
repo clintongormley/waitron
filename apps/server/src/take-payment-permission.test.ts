@@ -2,7 +2,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { deviceProfiles, devices, workingOrders } from "@waitron/db";
@@ -29,6 +29,7 @@ import {
   printed,
   split,
 } from "./testing/split-after-print-fixture.js";
+import { whileTheTillPrintsNoReceipts } from "./testing/receipt-printing-till.js";
 import "./errors.js";
 
 // This venue has only the built-in roles, which hold `payment.take` by default, so no person here can be
@@ -271,7 +272,7 @@ describe("POST /api/parties/:id/end-meal needs payment.take", () => {
   it("passes the permission when it is held, reaching the till's own print-receipt check", async () => {
     const party = await seatedWith(venue, "Tarta");
 
-    const answer = await printBill(party);
+    const answer = await whileTheTillPrintsNoReceipts(venue, () => printBill(party));
 
     expectAsked();
     expect(answer).toEqual({
@@ -477,30 +478,6 @@ describe("POST /api/working-orders/:id/item-payments needs payment.take on every
 });
 
 describe("POST /api/working-orders/:id/split-after-print needs payment.take", () => {
-  // Printing the bill first needs a till that prints receipts; the other suites here need one
-  // that does not.
-  let restoreCapabilities: () => Promise<unknown>;
-  beforeAll(async () => {
-    const [profile] = await inTx(venue, (tx) =>
-      tx
-        .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
-        .from(deviceProfiles)
-        .innerJoin(devices, eq(devices.deviceProfileId, deviceProfiles.id))
-        .where(eq(devices.id, venue.deviceId)),
-    );
-    const capabilities = profile!.capabilities as string[];
-    const setCapabilities = (next: string[]) =>
-      inTx(venue, (tx) =>
-        tx
-          .update(deviceProfiles)
-          .set({ capabilities: next })
-          .where(eq(deviceProfiles.id, profile!.id)),
-      );
-    await setCapabilities([...capabilities, "print-receipt"]);
-    restoreCapabilities = () => setCapabilities(capabilities);
-  });
-  afterAll(() => restoreCapabilities());
-
   it("refuses Reopen bill, filing nothing and leaving the bill printed", async () => {
     const party = await printed(venue, await seatedWith(venue, "Croquettes", "Tarta"));
     gate.deny = true;

@@ -1443,6 +1443,16 @@ describe("receipt commands and cash drawer jobs after filing", () => {
 
   it("files a cash sale without printing when the profile's default receipt printer is an office printer", async () => {
     const { cfg, each, zoneId } = await setupVenue();
+    const orderId = randomUUID();
+    await payFreshCounterInCash(
+      { ...deps(), admission: testTradingAdmission() },
+      cfg,
+      await counterOperator(cfg),
+      orderId,
+      { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
+      "1.50",
+    );
+    await configureReceipt(cfg, { printerId: null });
     await withTransaction(suite.db, async (tx) => {
       const printerId = await insertA4Printer(tx);
       const [device] = await tx
@@ -1453,15 +1463,6 @@ describe("receipt commands and cash drawer jobs after filing", () => {
         receipt: { ids: [printerId], defaultId: printerId },
       });
     });
-    const orderId = randomUUID();
-    await payFreshCounterInCash(
-      { ...deps(), admission: testTradingAdmission() },
-      cfg,
-      await counterOperator(cfg),
-      orderId,
-      { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
-      "1.50",
-    );
     await expect(printSaleReceipt(deps(), cfg, orderId, "original")).rejects.toMatchObject({
       code: "receipt.no_printer",
     });

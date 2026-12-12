@@ -2548,6 +2548,7 @@ describe("POST …/give-back on a separate terminal", () => {
 
   it("files the corrective of a terminal give-back but prints nothing on a till that cannot print receipts", async () => {
     await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
     const [till] = await venue.db
       .select({ profileId: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
       .from(devices)
@@ -2559,7 +2560,6 @@ describe("POST …/give-back on a separate terminal", () => {
         capabilities: (till!.capabilities as string[]).filter((name) => name !== "print-receipt"),
       })
       .where(eq(deviceProfiles.id, till!.profileId));
-    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
     const card = await tenderOf(saleId, "card");
     const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
     const before = effects();

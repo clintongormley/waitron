@@ -528,7 +528,14 @@ describe("two devices racing for one item", () => {
   });
 });
 
+/** Setting the profile's printer lists cleared the devices' own choice of a receipt printer. */
+async function printReceiptsOn(printerId: string) {
+  await suite.db.update(devices).set({ receiptPrinterId: printerId });
+}
+
 describe("a reader with a payment in progress", () => {
+  beforeEach(() => printReceiptsOn(fp));
+
   it("cannot be taken by B, held or free; the payment keeps its reader and device", async () => {
     const workingOrderId = await stalledPayment(venue.cookie);
     expect(await paymentsOf(workingOrderId)).toMatchObject([
@@ -588,6 +595,8 @@ describe("a reader with a payment in progress", () => {
 });
 
 describe("paying only on a reader this device holds, with no other device's payment on it", () => {
+  beforeEach(() => printReceiptsOn(fp));
+
   it("with no readerId it charges on the resolved reader and the payment row records it from its attempting state on", async () => {
     const stalled = await stalledPayment(venue.cookie);
     expect(await paymentsOf(stalled)).toMatchObject([{ readerId: r1, state: "attempting" }]);
@@ -1083,6 +1092,7 @@ describe("management: a device's equipment", () => {
   });
 
   it("lists what each device's roles resolve to, and its drawer choice", async () => {
+    await printReceiptsOn(fp);
     expect((await choose(venue.cookie, "cash_drawer", { id: dr }, "list")).status).toBe(200);
     expect((await choose(venue.cookie2, "receipt", { id: pp }, "scan")).status).toBe(200);
     await stalledPayment(venue.cookie);
@@ -1112,6 +1122,7 @@ describe("management: a device's equipment", () => {
   });
 
   it("a stalled payment on a reader changes nothing in the devices list", async () => {
+    await printReceiptsOn(fp);
     const listed = async () => {
       const res = await send(deviceApp, managerCookie, "GET", "/management-api/devices");
       expect(res.status).toBe(200);
@@ -1353,6 +1364,8 @@ describe("a deleted printer named by a stale choice", () => {
 });
 
 describe("a deleted reader", () => {
+  beforeEach(() => printReceiptsOn(fp));
+
   const RING = loadKeyRing({
     WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
     WAITRON_CREDENTIALS_KEY_VERSION: "1",

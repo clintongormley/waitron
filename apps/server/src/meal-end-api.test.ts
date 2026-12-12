@@ -35,6 +35,7 @@ import {
 import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { markServed } from "./working-order-serving.js";
+import { whileTheTillPrintsNoReceipts } from "./testing/receipt-printing-till.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -61,8 +62,8 @@ async function printingTill(db: BillVenue["db"], printerName: string | null) {
         }),
       )
     ).id;
-    await db.update(devices).set({ receiptPrinterId: printerId }).where(eq(devices.id, deviceId));
   }
+  await db.update(devices).set({ receiptPrinterId: printerId }).where(eq(devices.id, deviceId));
   const session = await inTx(venue, (tx) =>
     loginWithPin(tx, { deviceId, personId: venue.operatorId, pin: "5555" }),
   );
@@ -314,11 +315,12 @@ describe("POST /api/parties/:id/end-meal", () => {
     const party = await served("Red wine bottle");
     const revision = revisionOf(party.partyId);
 
-    // venue.cookie's profile lists the basic actions and payments, not print-receipt.
-    expect(await printBill(venue.cookie, party)).toEqual({
-      status: 403,
-      json: { code: "device.forbidden_action", params: { action: "receipt" } },
-    });
+    expect(await whileTheTillPrintsNoReceipts(venue, () => printBill(venue.cookie, party))).toEqual(
+      {
+        status: 403,
+        json: { code: "device.forbidden_action", params: { action: "receipt" } },
+      },
+    );
     await nothingIssued(party, revision);
   });
 
@@ -361,7 +363,7 @@ describe("POST /api/parties/:id/end-meal", () => {
         .where(eq(workingOrders.id, party.tabId)),
     );
 
-    const answer = await printBill(venue.cookie, party);
+    const answer = await whileTheTillPrintsNoReceipts(venue, () => printBill(venue.cookie, party));
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await jobsOf(answer.json.saleId as string)).toEqual([]);

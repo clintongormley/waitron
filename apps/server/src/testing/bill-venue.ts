@@ -202,11 +202,16 @@ export async function provisionBillVenue(
     ),
     { db, modules: ALL_MODULES },
   );
-  const cfg = await deviceRequestCfg(db, {
-    nodeId: brandNodeId(provisioned.nodeId),
-    locale: LOCALE,
-    simplifiedInvoiceLimit: null,
-  });
+  // Every device is given the venue's one receipt printer below.
+  const cfg = await deviceRequestCfg(
+    db,
+    {
+      nodeId: brandNodeId(provisioned.nodeId),
+      locale: LOCALE,
+      simplifiedInvoiceLimit: null,
+    },
+    { printer: false },
+  );
   const rows = await db.select().from(departments);
   for (const department of rows)
     await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurante" });
@@ -248,12 +253,13 @@ export async function provisionBillVenue(
           "integrated-card-payment",
           "open-cash-drawer",
           "take-cash",
+          "print-receipt",
         ],
       },
       {
         name: "Cash till",
         formFactor: "pos",
-        capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
+        capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash", "print-receipt"],
       },
     ]);
     const printer = await createPrinter(tx, {

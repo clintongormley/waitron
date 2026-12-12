@@ -124,6 +124,7 @@ import { combineParties } from "./testing/table-action-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { disableDevice } from "./device-delete.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
@@ -301,17 +302,23 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Counter till",
       formFactor: "pos",
-      capabilities: [...BASIC_ACTIONS, "integrated-card-payment", "open-cash-drawer", "take-cash"],
+      capabilities: [
+        ...BASIC_ACTIONS,
+        "print-receipt",
+        "integrated-card-payment",
+        "open-cash-drawer",
+        "take-cash",
+      ],
     });
     const [handheldProfile] = await seedDeviceProfiles(tx, {
       name: "Handheld",
       formFactor: "pos",
-      capabilities: [...BASIC_ACTIONS, "take-cash"],
+      capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
     });
     const [noCashProfile] = await seedDeviceProfiles(tx, {
       name: "Handheld without cash",
       formFactor: "pos",
-      capabilities: [...BASIC_ACTIONS],
+      capabilities: [...BASIC_ACTIONS, "print-receipt"],
     });
     const [seededHandheldProfile] = await seedDeviceProfiles(tx, {
       name: "Seeded handheld",
@@ -1278,7 +1285,7 @@ describe("a contribution (design §8 test 2)", () => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Drawer till",
         formFactor: "pos",
-        capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
+        capabilities: [...BASIC_ACTIONS, "print-receipt", "open-cash-drawer", "take-cash"],
       });
       const printer = (name: string) =>
         createPrinter(tx, {
@@ -2702,7 +2709,17 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       await inTx((tx) => tx.update(printers).set({ active: false }).where(eq(printers.kind, "a4")));
       await unlistFromTill();
       suite.db.run(sql`update devices set invoice_printer_id = null where id = ${venue.deviceId}`);
+      setPrintRight(false);
     });
+    afterEach(() => void setPrintRight(true));
+
+    /** A till that may print receipts is also answered the receipt printers it may choose. */
+    const setPrintRight = (may: boolean) =>
+      suite.db.run(sql`update device_profiles set capabilities = (
+          select json_group_array(value) from (
+            select value from json_each(capabilities) where value <> 'print-receipt'
+            union all select 'print-receipt' where ${may ? 1 : 0}))
+        where id in (${venue.profileId}, ${venue.handheldProfileId})`);
 
     /** The options for a bill; by default one the till has not saved yet. An answer names the
      * asking device, which is checked here and left out of what is returned. */
@@ -4446,6 +4463,7 @@ describe("a Disable committed after the session check", () => {
       name: `Bar ${randomUUID()}`,
       profileId: own!.profileId,
     });
+    await assignReceiptPrinter(suite.db, device.deviceId);
     const session = await inTx((tx) =>
       loginWithPin(tx, { deviceId: device.deviceId, personId: venue.staffId, pin: "5555" }),
     );
@@ -5787,6 +5805,7 @@ describe("a reader payment on a device that changes profile while it is starting
       name: `Bar ${randomUUID()}`,
       profileId: profile!.id,
     });
+    await assignReceiptPrinter(suite.db, device.deviceId);
     const session = await inTx((tx) =>
       loginWithPin(tx, { deviceId: device.deviceId, personId: venue.staffId, pin: "5555" }),
     );
@@ -6144,7 +6163,7 @@ describe("a hand-keyed card bill payment and the cash drawer", () => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Second till",
         formFactor: "pos",
-        capabilities: [...BASIC_ACTIONS, "open-cash-drawer"],
+        capabilities: [...BASIC_ACTIONS, "print-receipt", "open-cash-drawer"],
       });
       const printer = await createPrinter(tx, {
         name: "Terrace receipts",
@@ -6188,11 +6207,17 @@ describe("a till whose profile does not allow the drawer it prints to", () => {
         where id = (select device_profile_id from devices where id = ${venue.deviceId})`,
     );
   beforeEach(() => {
-    setTillCapabilities([...BASIC_ACTIONS, "integrated-card-payment", "take-cash"]);
+    setTillCapabilities([
+      ...BASIC_ACTIONS,
+      "print-receipt",
+      "integrated-card-payment",
+      "take-cash",
+    ]);
   });
   afterEach(() => {
     setTillCapabilities([
       ...BASIC_ACTIONS,
+      "print-receipt",
       "integrated-card-payment",
       "open-cash-drawer",
       "take-cash",
@@ -6550,20 +6575,7 @@ describe("simplified invoice original HTTP requests", () => {
     "keeps one original across repeated requests (already requested: %s)",
     async (queuedAtIssue) => {
       const billId = await bill120();
-      const [device] = await suite.db.select().from(devices).where(eq(devices.id, venue.deviceId));
-      if (!queuedAtIssue)
-        await suite.db
-          .update(devices)
-          .set({ receiptPrinterId: null })
-          .where(eq(devices.id, venue.deviceId));
-      try {
-        expect((await contribute(billId, "120.00")).status).toBe(200);
-      } finally {
-        await suite.db
-          .update(devices)
-          .set({ receiptPrinterId: device!.receiptPrinterId })
-          .where(eq(devices.id, venue.deviceId));
-      }
+      expect((await contribute(billId, "120.00")).status).toBe(200);
       const invoices = await saleOf(billId);
       const sale = invoices[0]!;
       const [profile] = await suite.db

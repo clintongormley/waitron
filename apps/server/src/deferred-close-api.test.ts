@@ -34,6 +34,7 @@ import {
   type DeferredCloseKit,
 } from "./testing/deferred-close-fixture.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 import "./errors.js";
 
 // The till's route to close a bill as a deferred payment: who may call it, checked before the write queue
@@ -49,7 +50,7 @@ const suite = useVenueDb({
   },
 });
 
-const ALLOWED: ProfileAction[] = [...BASIC_ACTIONS, "close-deferred"];
+const ALLOWED: ProfileAction[] = [...BASIC_ACTIONS, "print-receipt", "close-deferred"];
 
 interface Till {
   profileId: string;
@@ -74,6 +75,7 @@ async function till(
     name: `Till ${randomUUID().slice(0, 8)}`,
     profileId: profile!.id,
   });
+  await assignReceiptPrinter(db, device.deviceId);
   const token = randomUUID();
   const [session] = await db
     .insert(tillSessions)
@@ -482,7 +484,7 @@ describe("POST /api/working-orders/:id/close-deferred, the party", () => {
   });
 
   it("closes the bill but keeps the party open for a device that does not take orders", async () => {
-    const closesOnly = await till(["close-deferred"]);
+    const closesOnly = await till(["print-receipt", "close-deferred"]);
     const party = await seatedWith(t.venue, "House salad");
     await serveParty(party.partyId);
 

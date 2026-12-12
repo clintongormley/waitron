@@ -118,6 +118,10 @@ import {
   watchedDerivationCount,
 } from "./testing/watched-scrypt.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
+import {
+  assignReceiptPrinter,
+  whileTheTillPrintsReceipts,
+} from "./testing/receipt-printing-till.js";
 
 /** `quantity` of one offer as request lines of at most {@link PORTIONS_AT_ONCE}, the most
  * `refuseTooManyPortions` lets one line expand into. */
@@ -222,7 +226,7 @@ async function setupVenue(): Promise<{
   );
 
   const cfg = tillConfigFromVenue(venue);
-  venueReceiptPrinter = null;
+  venueReceiptPrinter = undefined;
   const { each, operatorId, supervisorId } = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
     const drinksCategory = await createCategory(tx, { name: "Bebidas" });
@@ -306,8 +310,8 @@ async function makePrinter(hasCashDrawer = true): Promise<string> {
 }
 
 /** The printer {@link configureReceipt} last gave the venue's devices; a device enrolled later
- *  starts on it too. */
-let venueReceiptPrinter: string | null = null;
+  starts on it too, and one enrolled before any was given gets a receipt printer of its own. */
+let venueReceiptPrinter: string | null | undefined;
 
 /** Puts every device of the venue, and each one enrolled after, on `printerId` for receipts and
  *  payment slips; `null` leaves them with no printer. */
@@ -328,6 +332,10 @@ async function configureReceipt(opts: { printerId?: string | null }): Promise<vo
 }
 
 async function startOnVenuePrinter(deviceId: string): Promise<void> {
+  if (venueReceiptPrinter === undefined) {
+    await assignReceiptPrinter(suite.db, deviceId);
+    return;
+  }
   await suite.db
     .update(devices)
     .set({
@@ -414,7 +422,7 @@ async function loginOnDevice(app: Hono, deviceCookie: string, operatorId: string
 let tillDeviceCounter = 0;
 async function enrolTillCookie(
   cfg: TradingContext,
-  capabilities: string[] = ["take-cash"],
+  capabilities: string[] = ["print-receipt", "take-cash"],
 ): Promise<string> {
   tillDeviceCounter += 1;
   const n = tillDeviceCounter;
@@ -438,7 +446,7 @@ async function enrolConfiguredTillCookie(cfg: TradingContext): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Configured till profile ${n}`,
     formFactor: "pos",
-    capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
+    capabilities: [...BASIC_ACTIONS, "print-receipt", "open-cash-drawer", "take-cash"],
   });
   const dev = await enrolDeviceForTest(suite.db, cfg, {
     name: `Configured till ${n}`,
@@ -474,20 +482,23 @@ async function ringSale(
   guestCount?: number,
 ): Promise<string> {
   const workingOrderId = randomUUID();
-  const res = await app.request(`/api/working-orders/${workingOrderId}/payments`, {
-    method: "POST",
-    headers: { "content-type": "application/json", cookie },
-    body: JSON.stringify({
-      dining: "eat_in",
-      submissionId: workingOrderId,
-      kind: "share",
-      shareOf: 1,
-      method,
-      ...(method === "cash" ? { tendered: "1.50" } : { entry: "manual" }),
-      guestCount,
-      basket: { lines: [{ menuItemId, quantity: "1" }] },
-    }),
-  });
+  const deviceId = cookie.split(`${DEVICE_COOKIE}=`)[1]!.split(".")[0]!;
+  const ring = async () =>
+    app.request(`/api/working-orders/${workingOrderId}/payments`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({
+        dining: "eat_in",
+        submissionId: workingOrderId,
+        kind: "share",
+        shareOf: 1,
+        method,
+        ...(method === "cash" ? { tendered: "1.50" } : { entry: "manual" }),
+        guestCount,
+        basket: { lines: [{ menuItemId, quantity: "1" }] },
+      }),
+    });
+  const res = await whileTheTillPrintsReceipts({ db: suite.db, deviceId }, ring);
   expect(res.status).toBe(200);
   return workingOrderId;
 }

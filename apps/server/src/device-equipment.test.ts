@@ -48,6 +48,7 @@ import { openTillSession } from "./testing/session-device.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -507,6 +508,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     expect(await readerChoice(a)).toBeNull();
     expect(await printerHoldersOf([handheld])).toEqual({ [handheld]: b });
     expect(await readerHoldersOf([reader])).toEqual({ [reader]: b });
+    await assignReceiptPrinter(suite.db, a);
     await cashSale(venue, a);
     expect(await documentJobPrinters()).toEqual([]);
   });

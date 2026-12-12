@@ -169,8 +169,8 @@ async function printingReceipts(prints: boolean, fn: () => Promise<void>) {
     sql`select capabilities as c from device_profiles where id = ${profileId}`,
   )[0]!.c;
   const next = prints
-    ? JSON.stringify([...(JSON.parse(original) as string[]), "print-receipt"])
-    : original;
+    ? original
+    : JSON.stringify((JSON.parse(original) as string[]).filter((c) => c !== "print-receipt"));
   venue.db.run(sql`update device_profiles set capabilities = ${next} where id = ${profileId}`);
   try {
     await fn();

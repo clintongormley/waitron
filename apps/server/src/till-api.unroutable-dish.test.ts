@@ -52,6 +52,7 @@ import { parkOrder } from "./working-order-open.js";
 import { fireLines, unsentDishLines } from "./working-order-kitchen-fire.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 // A pay-first order, or an open counter order in a zone that sends before payment, is sent to the
 // kitchen when it is paid. A dish no rule or active default station can take does not refuse the
@@ -73,12 +74,13 @@ async function enrolTill(): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
     formFactor: "pos",
-    capabilities: [...BASIC_ACTIONS, "take-cash"],
+    capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
   });
   const dev = await enrolDeviceForTest(suite.db, v.cfg, {
     name: `Counter till ${randomUUID()}`,
     profileId: profile!.id,
   });
+  await assignReceiptPrinter(suite.db, dev.deviceId);
   return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
 }
 

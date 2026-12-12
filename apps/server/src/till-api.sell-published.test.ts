@@ -83,6 +83,7 @@ import { DEVICE_COOKIE } from "./device-session.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 // A till sells from each menu's PUBLISHED version, driven over HTTP to a genuine chained record:
 // the version a basket asserts, the availability the server overlays, and `/api/menu-state`.
@@ -278,12 +279,13 @@ async function setupLunch(): Promise<Lunch> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
     formFactor: "pos",
-    capabilities: [...BASIC_ACTIONS, "take-cash"],
+    capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
   });
   const device = await enrolDeviceForTest(suite.db, cfg, {
     name: `Counter till ${randomUUID()}`,
     profileId: profile!.id,
   });
+  await assignReceiptPrinter(suite.db, device.deviceId);
   const session = await withTransaction(suite.db, (tx) =>
     loginWithPin(tx, { deviceId: device.deviceId, personId: seeded.personId, pin: "5555" }),
   );
@@ -521,6 +523,7 @@ describe("a basket that spans a publish (Review Focus 2)", () => {
     await suite.db.execute(sql`
       update device_profiles set capabilities = ${JSON.stringify([
         ...BASIC_ACTIONS,
+        "print-receipt",
         "integrated-card-payment",
       ])} where id = ${v.profileId}`);
     const reader = new Hono();

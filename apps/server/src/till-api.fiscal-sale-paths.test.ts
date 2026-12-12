@@ -83,6 +83,10 @@ import { createStation } from "./kitchen.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import {
+  assignReceiptPrinter,
+  whileTheTillPrintsNoReceipts,
+} from "./testing/receipt-printing-till.js";
 
 // The bill payment and working-order routes driven over HTTP to a
 // GENUINE chained fiscal record, including the lost-response pay retry that must replay the ticket
@@ -444,11 +448,12 @@ async function enrolTillCookie(
   deviceProfileId: string | null = null,
 ): Promise<string> {
   tillDeviceCounter += 1;
-  const profileId = deviceProfileId ?? (await seedProfileFF("pos", ["take-cash"]));
+  const profileId = deviceProfileId ?? (await seedProfileFF("pos", ["print-receipt", "take-cash"]));
   const dev = await enrolDeviceForTest(suite.db, cfg, {
     name: `Counter till ${tillDeviceCounter}`,
     profileId,
   });
+  await assignReceiptPrinter(suite.db, dev.deviceId);
   return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
 }
 
@@ -477,7 +482,13 @@ async function createTillProfile(): Promise<string> {
   const [prof] = await seedDeviceProfiles(suite.db, {
     name: "Counter till",
     formFactor: "pos",
-    capabilities: [...BASIC_ACTIONS, "integrated-card-payment", "open-cash-drawer", "take-cash"],
+    capabilities: [
+      ...BASIC_ACTIONS,
+      "print-receipt",
+      "integrated-card-payment",
+      "open-cash-drawer",
+      "take-cash",
+    ],
   });
   return prof!.id;
 }
@@ -654,7 +665,7 @@ describe("the fiscal sale path over HTTP", () => {
     mountTillApi(app, apiDeps(cfg), noopLog);
     const deviceCookie = await enrolTillCookie(
       cfg,
-      await seedProfileFF("pos", ["hand-keyed-card-payment"]),
+      await seedProfileFF("pos", ["print-receipt", "hand-keyed-card-payment"]),
     );
     const cookie = await loginSession(app, cfg, operatorId, deviceCookie);
     const id = randomUUID();
@@ -2238,15 +2249,18 @@ describe("handheld sales and device capability gates", () => {
    * profile takes cash and nothing else. */
   async function enrolHandheldCookie(
     cfg: TradingContext,
-    capabilities: string[] = ["take-cash"],
+    capabilities: string[] = ["print-receipt", "take-cash"],
   ): Promise<string> {
     const profileId = await seedProfileFF("pos", capabilities);
     const dev = await enrolDeviceForTest(suite.db, cfg, {
       name: `Waiter phone ${randomUUID()}`,
       profileId,
     });
+    await assignReceiptPrinter(suite.db, dev.deviceId);
     return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
   }
+
+  const deviceIdOf = (deviceCookie: string) => deviceCookie.split("=")[1]!.split(".")[0]!;
 
   async function loginOperator(
     app: Hono,
@@ -2285,12 +2299,19 @@ describe("handheld sales and device capability gates", () => {
       );
       expect(sale.status).toBe(200);
       const route = `/api/sales/${workingOrderId}/${action}`;
-      const refused = await app.request(route, {
-        method: "POST",
-        headers: { cookie: `${blockedSession}; ${blockedDevice}` },
-      });
+      const blocked = { db: suite.db, deviceId: deviceIdOf(blockedDevice) };
+      const refused = await whileTheTillPrintsNoReceipts(blocked, async () =>
+        app.request(route, {
+          method: "POST",
+          headers: { cookie: `${blockedSession}; ${blockedDevice}` },
+        }),
+      );
       expect(refused.status).toBe(403);
       expect(await refused.json()).toMatchObject({ error: { code: "device.forbidden_action" } });
+      await suite.db
+        .update(devices)
+        .set({ receiptPrinterId: null })
+        .where(eq(devices.id, deviceIdOf(allowedDevice)));
       // The handheld has no receipt printer, so a receipt past the gates is refused for that alone.
       for (const [cookie, status] of [
         [allowedSession, 409],
@@ -2440,7 +2461,7 @@ describe("handheld sales and device capability gates", () => {
       const app = new Hono();
       mountTillApi(app, apiDeps(cfg), noopLog);
 
-      const deviceCookie = await enrolHandheldCookie(cfg);
+      const deviceCookie = await enrolHandheldCookie(cfg, ["take-cash"]);
       const sessionPair = await loginOperator(app, cfg, operatorId, deviceCookie);
 
       const res = await app.request(path, {
@@ -2666,7 +2687,10 @@ describe("handheld sales and device capability gates", () => {
       const each = available.find((p) => p.pricingUnit === "each")!;
       const app = new Hono();
       mountTillApi(app, apiDeps(cfg), noopLog);
-      const deviceCookie = await enrolTillCookie(cfg, await seedProfileFF("pos"));
+      const deviceCookie = await enrolTillCookie(
+        cfg,
+        await seedProfileFF("pos", ["print-receipt"]),
+      );
       const both = `${await loginOperator(app, cfg, operatorId, deviceCookie)}; ${deviceCookie}`;
 
       const before = await saleCount();
@@ -2685,7 +2709,7 @@ describe("handheld sales and device capability gates", () => {
       const each = available.find((p) => p.pricingUnit === "each")!;
       const app = new Hono();
       mountTillApi(app, apiDeps(cfg), noopLog);
-      const deviceCookie = await enrolHandheldCookie(cfg, ["take-cash"]);
+      const deviceCookie = await enrolHandheldCookie(cfg, ["print-receipt", "take-cash"]);
       const both = `${await loginOperator(app, cfg, operatorId, deviceCookie)}; ${deviceCookie}`;
 
       const before = await saleCount();
@@ -2700,7 +2724,7 @@ describe("handheld sales and device capability gates", () => {
       const each = available.find((p) => p.pricingUnit === "each")!;
       const app = new Hono();
       mountTillApi(app, apiDeps(modeCfg), noopLog);
-      const deviceCookie = await enrolHandheldCookie(cfg, []);
+      const deviceCookie = await enrolHandheldCookie(cfg, ["print-receipt"]);
       const sessionPair = await loginOperator(app, cfg, operatorId, deviceCookie);
       const both = `${sessionPair}; ${deviceCookie}`;
       const id = await parkOrder(app, sessionPair, each.menuItemId);
@@ -3232,7 +3256,10 @@ describe("a hand-keyed card payment opens the drawer of the device that took it,
 
   /** A till device whose profile allows the drawer. */
   async function enrolDrawerTill(cfg: TradingContext): Promise<string> {
-    return enrolTillCookie(cfg, await seedProfileFF("pos", ["open-cash-drawer", "take-cash"]));
+    return enrolTillCookie(
+      cfg,
+      await seedProfileFF("pos", ["print-receipt", "open-cash-drawer", "take-cash"]),
+    );
   }
 
   async function drawerOpenRows() {
@@ -3374,7 +3401,7 @@ describe("a hand-keyed card payment opens the drawer of the device that took it,
   it("a card sale on a handheld whose profile does not allow the drawer opens none, although its drawer printer and another printer here have one", async () => {
     const { cfg, each, app, on } = await venueWithTill();
     await otherDevicesDrawerPrinter(cfg);
-    const profileId = await seedProfileFF("pos");
+    const profileId = await seedProfileFF("pos", ["print-receipt"]);
     const handheld = await enrolDeviceForTest(suite.db, cfg, {
       name: `Waiter phone ${randomUUID()}`,
       profileId,
@@ -3680,7 +3707,7 @@ describe("a hand-keyed card payment opens the drawer of the device that took it,
     async (orderFlow, method) => {
       const { cfg, each, app, cookie, on } = await venueWithTill(orderFlow);
       await otherDevicesDrawerPrinter(cfg);
-      const profileId = await seedProfileFF("pos", ["take-cash"]);
+      const profileId = await seedProfileFF("pos", ["print-receipt", "take-cash"]);
       const handheld = await enrolDeviceForTest(suite.db, cfg, {
         name: `Waiter phone ${randomUUID()}`,
         profileId,

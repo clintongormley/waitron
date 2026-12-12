@@ -100,7 +100,10 @@ it.each(["courses", "stations"] as const)(
     }
     const answer = await request(kind, "DELETE");
     expect(answer.status).toBe(200);
-    const names = kind === "courses" ? [] : await suite.db.select().from(printers);
+    const names =
+      kind === "courses"
+        ? []
+        : await suite.db.select().from(printers).where(eq(printers.name, "Kitchen"));
     expect(await answer.json()).toEqual({
       ...impact(kind),
       removes:

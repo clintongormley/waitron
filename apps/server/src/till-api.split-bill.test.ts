@@ -57,6 +57,7 @@ import {
   seedSessionDevice,
   sessionCookieForTest,
 } from "./testing/session-device.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 // Merging a check that Move dishes made back into its tab, through the merge route: the kitchen
 // tickets, kitchen notices and print jobs it leaves, and the refusals that leave the check as it was.
@@ -493,12 +494,13 @@ describe("a split-off check after the till that made it has forgotten it", () =>
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Counter till",
         formFactor: "pos",
-        capabilities: [...BASIC_ACTIONS, "take-cash"],
+        capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
       });
       return { tabId: tab.tabId, personId: person!.id, profileId: profile!.id };
     });
     // The sale route takes its till from the device that sends it.
     const device = await enrolDeviceForTest(db, venueCfg, { name: "Counter", profileId });
+    await assignReceiptPrinter(db, device.deviceId);
     const session = await withTransaction(db, (tx) =>
       loginWithPin(tx, { deviceId: device.deviceId, personId, pin: "5555" }),
     );

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordReplacement } from "@waitron/core";
 import {
-  deviceProfiles,
   devices,
   invoiceCorrections,
   invoiceDeliveries,
@@ -38,6 +37,7 @@ import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-v
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask } from "./testing/full-invoice-give-back.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { whileTheTillPrintsNoReceipts } from "./testing/receipt-printing-till.js";
 
 let venue: BillVenue;
 let reasonId: string;
@@ -63,12 +63,8 @@ useVenueDb({
  * records {@link UNSENT_WHEN_FILED}. */
 async function filedR1(): Promise<string> {
   const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-  const answer = await send(
-    venue.app,
-    adminCookie,
-    "POST",
-    `/api/transactions/${saleId}/give-back`,
-    {
+  const answer = await whileTheTillPrintsNoReceipts(venue, async () =>
+    send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, {
       ...(await fixture.giveBackBody(
         venue,
         adminCookie,
@@ -76,7 +72,7 @@ async function filedR1(): Promise<string> {
         ask("goodwill", "10.00"),
         reasonId,
       )),
-    },
+    }),
   );
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   const correctionId = (answer.json as { parts: { correctionId?: string }[] }).parts.find(
@@ -161,31 +157,9 @@ const reprintsOf = (saleId: string) =>
     .from(receiptReprints)
     .where(eq(receiptReprints.saleId, saleId));
 
-/** The reprint route, which Find a bill's Receipt choice sends for a corrective invoice, sent
- * while the till's profile may print receipts. */
-async function tillReprint(saleId: string, body: { language?: string } = {}) {
-  const [device] = await venue.db
-    .select({ profileId: devices.deviceProfileId })
-    .from(devices)
-    .where(eq(devices.id, venue.deviceId));
-  const [profile] = await venue.db
-    .select({ capabilities: deviceProfiles.capabilities })
-    .from(deviceProfiles)
-    .where(eq(deviceProfiles.id, device!.profileId!));
-  const capabilities = profile!.capabilities as string[];
-  await venue.db
-    .update(deviceProfiles)
-    .set({ capabilities: [...capabilities, "print-receipt"] })
-    .where(eq(deviceProfiles.id, device!.profileId!));
-  try {
-    return await send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/reprint`, body);
-  } finally {
-    await venue.db
-      .update(deviceProfiles)
-      .set({ capabilities })
-      .where(eq(deviceProfiles.id, device!.profileId!));
-  }
-}
+/** The reprint route, which Find a bill's Receipt choice sends for a corrective invoice. */
+const tillReprint = (saleId: string, body: { language?: string } = {}) =>
+  send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/reprint`, body);
 
 describe("a corrective full invoice (R1) and a replacement (R4) are delivered as full invoices", () => {
   it.each([

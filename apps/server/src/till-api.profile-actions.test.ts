@@ -56,6 +56,7 @@ import {
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 // ROUTES executes action refusals; the inventory below classifies its remaining mounted routes.
 
@@ -112,6 +113,7 @@ async function signInOn(
     name: `Till ${randomUUID()}`,
     profileId,
   });
+  await assignReceiptPrinter(suite.db, device.deviceId);
   const login = await app.request("/api/session", {
     method: "POST",
     headers: {

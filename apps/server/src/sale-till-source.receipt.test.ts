@@ -40,6 +40,7 @@ import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 /**
  * Exercise device authentication through the sale route to a fiscal record.
@@ -188,7 +189,7 @@ async function seedPosProfile(): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `POS ${profileCounter}`,
     formFactor: "pos",
-    capabilities: [...BASIC_ACTIONS, "take-cash"],
+    capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
   });
   return profile!.id;
 }
@@ -200,6 +201,7 @@ async function seedPosProfile(): Promise<string> {
 async function enrolTillCookie(cfg: TradingContext, name: string): Promise<string> {
   const profileId = await seedPosProfile();
   const dev = await enrolDeviceForTest(suite.db, cfg, { name, profileId });
+  await assignReceiptPrinter(suite.db, dev.deviceId);
   return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
 }
 
@@ -210,6 +212,7 @@ async function enrolTillCookie(cfg: TradingContext, name: string): Promise<strin
 async function enrolTillDeviceId(cfg: TradingContext, name: string): Promise<string> {
   const profileId = await seedPosProfile();
   const dev = await enrolDeviceForTest(suite.db, cfg, { name, profileId });
+  await assignReceiptPrinter(suite.db, dev.deviceId);
   return dev.deviceId;
 }
 

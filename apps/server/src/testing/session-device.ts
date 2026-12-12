@@ -9,6 +9,7 @@ import type { DeviceOrigin } from "@waitron/shared";
 import type { TradingContext } from "../trading-context.js";
 import { SESSION_COOKIE } from "../till-session.js";
 import { deviceCookieForTest } from "./enrol.js";
+import { assignReceiptPrinter } from "./receipt-printing-till.js";
 import { noteSessionPerson } from "./tab-person.js";
 
 /** Adds device proof to a fixture's existing shift session, replacing its device token. */
@@ -33,14 +34,16 @@ export const BASIC_ACTIONS = [
 
 /**
  * A till device at the venue whose profile allows every capability: the device a fixture
- * opens its shift session on when the test is about something other than the device.
+ * opens its shift session on when the test is about something other than the device. It has a
+ * receipt printer, which a payment needs, unless `printer` is false.
  */
-export async function seedSessionDevice(db: Database): Promise<string> {
-  return (
-    await seedDevice(db, {
-      capabilities: [...CAPABILITY_FLAGS],
-    })
-  ).deviceId;
+export async function seedSessionDevice(
+  db: Database,
+  { printer = true }: { printer?: boolean } = {},
+): Promise<string> {
+  const { deviceId } = await seedDevice(db, { capabilities: [...CAPABILITY_FLAGS] });
+  if (printer) await assignReceiptPrinter(db, deviceId);
+  return deviceId;
 }
 
 /** Opens a shift session for `personId` on `deviceId` and answers its id. */
@@ -84,8 +87,9 @@ export async function revokedDeviceSessionCookie(
 export async function deviceRequestCfg<C extends TradingContext>(
   db: Database,
   cfg: C,
+  options: Parameters<typeof seedSessionDevice>[1] = {},
 ): Promise<C & { origin: DeviceOrigin }> {
-  return { ...cfg, origin: deviceOrigin(await seedSessionDevice(db)) };
+  return { ...cfg, origin: deviceOrigin(await seedSessionDevice(db, options)) };
 }
 
 /** The origin of a device seeded at the venue, for a payment a fixture writes by hand. */

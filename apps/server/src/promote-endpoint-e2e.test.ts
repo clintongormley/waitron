@@ -48,6 +48,7 @@ import { useTestProducer } from "./testing/test-producer.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { signedInPromotion } from "./testing/signed-in-promotion.js";
 import { ALL_MODULES } from "./modules.js";
+import { assignReceiptPrinter } from "./testing/receipt-printing-till.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -219,7 +220,7 @@ async function seedSaleVenue(admin: Database): Promise<string> {
       id: DEVICE_PROFILE_ID,
       name: "Counter",
       formFactor: "pos",
-      capabilities: [...BASIC_ACTIONS, "take-cash"],
+      capabilities: [...BASIC_ACTIONS, "print-receipt", "take-cash"],
     });
   }
   await admin
@@ -231,6 +232,7 @@ async function seedSaleVenue(admin: Database): Promise<string> {
       tokenHash: hashDeviceToken(DEVICE_TOKEN),
     })
     .onConflictDoNothing();
+  await assignReceiptPrinter(admin, DEVICE_ID);
   await admin
     .insert(kitchenStations)
     .values({

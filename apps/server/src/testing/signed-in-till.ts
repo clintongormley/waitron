@@ -41,6 +41,7 @@ import { enrolDeviceForTest } from "./enrol.js";
 import { BASIC_ACTIONS } from "./session-device.js";
 import { fixturePasswordHash, fixturePinHash } from "./known-secret-hashes.js";
 import type { TradingContext } from "../trading-context.js";
+import { assignReceiptPrinter } from "./receipt-printing-till.js";
 
 export const SIGNED_IN_TILL_LOCALE = "es-ES";
 
@@ -135,6 +136,7 @@ export async function provisionSignedInTill<S extends TillSeed>(
     formFactor: "pos",
     capabilities: [
       ...BASIC_ACTIONS,
+      "print-receipt",
       "take-cash",
       ...(options.simulatorCard === true ? (["integrated-card-payment"] as const) : []),
     ],
@@ -150,6 +152,7 @@ export async function provisionSignedInTill<S extends TillSeed>(
     name: `Till ${randomUUID()}`,
     profileId: profile!.id,
   });
+  await assignReceiptPrinter(db, device.deviceId);
   const session = await withTransaction(db, (tx) =>
     loginWithPin(tx, { deviceId: device.deviceId, personId: seeded.personId, pin: "5555" }),
   );

@@ -68,6 +68,7 @@ import {
 import { failingOnNameClash, joinThenFinish } from "./setup-join.js";
 import { synchronisedBoxHost } from "./synchronised-box-host.js";
 import { offerProducts } from "./zone-offers.js";
+import { assignReceiptPrinter } from "./receipt-printing-till.js";
 
 export const MODULES_M = { modules: { "fiscal-verifactu": false } };
 const LOCALE_M = "en-GB";
@@ -411,7 +412,7 @@ export async function seedCounterTill(
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Counter till",
         formFactor: "pos",
-        capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
+        capabilities: [...BASIC_ACTIONS, "print-receipt", "open-cash-drawer", "take-cash"],
       });
       return {
         personId: person!.id,
@@ -424,6 +425,7 @@ export async function seedCounterTill(
       name: "Counter",
       profileId: seeded.profileId,
     });
+    await assignReceiptPrinter(db, device.deviceId);
     const session = await withTransaction(db, (tx) =>
       loginWithPin(tx, { deviceId: device.deviceId, personId: seeded.personId, pin: STAFF_PIN }),
     );

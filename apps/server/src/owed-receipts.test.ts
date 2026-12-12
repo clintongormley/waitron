@@ -70,6 +70,7 @@ import { ACME } from "./testing/bill-invoice-fixture.js";
 import { billRow } from "./testing/party-venue.js";
 import { deletePrinter } from "./printer-delete.js";
 import type { TradingContext } from "./trading-context.js";
+import { whileTheTillPrintsReceipts } from "./testing/receipt-printing-till.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -834,9 +835,15 @@ describe("printOwedTickets", () => {
         return id;
       });
     const printerId = printer ? await newPrinter() : null;
+    const pay = async (orderId: string) => {
+      const paid = await whileTheTillPrintsReceipts({ db: suite.db, deviceId }, () =>
+        cashPayment(venue, venue.cookie, orderId, "10.00"),
+      );
+      expect(paid.status).toBe(200);
+    };
     async function ring() {
       const orderId = await tabWith(venue, "Croquettes");
-      expect((await cashPayment(venue, venue.cookie, orderId, "10.00")).status).toBe(200);
+      await pay(orderId);
       const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
       return { orderId, saleId: sale!.id, sale: sale!, issuedAt: Date.parse(sale!.issuedAt) };
     }
@@ -846,7 +853,7 @@ describe("printOwedTickets", () => {
       });
       expect(res.status).toBe(200);
     };
-    return { venue, cfg, deviceId, printerId, operatorId, newPrinter, ring, close };
+    return { venue, cfg, deviceId, printerId, operatorId, newPrinter, pay, ring, close };
   }
 
   const after = (sale: { issuedAt: number }, minutes: number) =>
@@ -1159,7 +1166,7 @@ describe("printOwedTickets", () => {
       .update(workingOrders)
       .set({ invoiceDelivery: { medium: "receipt", deviceId: saver } })
       .where(eq(workingOrders.id, orderId));
-    expect((await cashPayment(venue, venue.cookie, orderId, "10.00")).status).toBe(200);
+    await made.pay(orderId);
     const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
     return { ...made, bar, sale: sale! };
   }
@@ -1240,7 +1247,7 @@ describe("printOwedTickets", () => {
       operatorId,
       expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, orderId)),
     });
-    expect((await cashPayment(venue, venue.cookie, orderId, "10.00")).status).toBe(200);
+    await made.pay(orderId);
     const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
     return { ...made, bar, sale: sale! };
   }

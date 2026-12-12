@@ -56,6 +56,7 @@ import { insertTabRound, priceTabRound, type TabRoundLine } from "../working-ord
 import { fireLines } from "../working-order-kitchen-fire.js";
 import { seatTable } from "../parties.js";
 import { attachPrinterToStation } from "../station-printers.js";
+import { assignReceiptPrinter } from "./receipt-printing-till.js";
 import { createTable } from "./live-table.js";
 import { mountTillApi } from "../till-api.js";
 import { overridePinAttempts } from "../till-request-fields.js";
@@ -448,7 +449,7 @@ export async function provisionAdjustmentVenue(
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Counter till",
       formFactor: "pos",
-      capabilities: [...BASIC_ACTIONS, "take-cash"],
+      capabilities: [...BASIC_ACTIONS, "take-cash", "print-receipt"],
     });
     const reasonId = {} as Record<keyof typeof REASONS, string>;
     for (const [key, input] of Object.entries(REASONS)) {
@@ -471,6 +472,7 @@ export async function provisionAdjustmentVenue(
     name: "Bar till",
     profileId: seeded.profileId,
   });
+  await assignReceiptPrinter(db, device.deviceId);
   const cookieOf = async (personId: string, pin: string) => {
     const session = await withTransaction(db, (tx) =>
       loginWithPin(tx, { deviceId: device.deviceId, personId, pin }),
