@@ -550,6 +550,7 @@ it.each([
     null,
   ],
   ["returned_invoices.kind_receipt_credit", "Credit of a receipt", "Abono de un ticket", null],
+  ["returned_invoices.kind_simplified", "Receipt", "Ticket", null],
 ] as const)(
   "words %s in English, Spanish, Catalan and Valencian",
   (key, english, spanish, catalan) => {

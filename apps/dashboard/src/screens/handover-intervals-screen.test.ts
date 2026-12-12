@@ -205,7 +205,7 @@ it("loads returned invoices independently and pages, retries and refreshes to ze
   expect(table().emptyMessage).toBe("");
   await click("refresh");
   await vi.waitFor(() => expect(table().rows).toEqual([invoice]));
-  expect(table().shadowRoot!.textContent).toContain("Simplified invoice");
+  expect(table().shadowRoot!.textContent).toContain("Receipt");
   expect(table().shadowRoot!.textContent).toContain("F2");
   expect(table().shadowRoot!.textContent).toContain("20 Jul 2026");
   expect(table().shadowRoot!.textContent).toContain("01:30");
