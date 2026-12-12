@@ -9,6 +9,7 @@ import {
 import "@waitron/ui/src/components/wt-banner.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { modalOpen, onModalChange } from "@waitron/ui/src/modal-layer.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { t } from "../i18n/t.js";
 import type { PrintBill } from "../screens/print-bill.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
@@ -286,7 +287,9 @@ export class RefusalBox implements ReactiveController {
       boxes.every((refusal) => refusal === undefined)
         ? nothing
         : html`<div data-refusal-stack>
-            ${boxes.map((refusal) => (refusal ? refusalBox(refusal) : nothing))}
+            ${boxes.map((refusal) =>
+              refusal ? refusalBox(refusal, { resting: () => this.#foot }) : nothing,
+            )}
           </div>`
     }${
       bands.length === 0
@@ -302,8 +305,16 @@ type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
 export const holds = ({ value, said }: Drawn): WtBannerHolds =>
   typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
 
-/** `role` replaces the box's own `alert` where an element around it is the alert. */
-export const refusalBox = (refusal: Drawn, held = holds(refusal), role?: string) =>
+/** `role` replaces the box's own `alert` where an element around it is the alert. `resting` takes the
+ * focus a press left on ✕, which would otherwise be lost to the page as the box goes. */
+export const refusalBox = (
+  refusal: Drawn,
+  {
+    held = holds(refusal),
+    role,
+    resting,
+  }: { held?: WtBannerHolds; role?: string; resting: () => Element | undefined },
+) =>
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
@@ -312,6 +323,14 @@ export const refusalBox = (refusal: Drawn, held = holds(refusal), role?: string)
     close-label=${refusal.close ? t("refusal.close_message") : ""}
     @wt-close=${(event: Event) => {
       event.stopPropagation();
+      const rest = resting();
+      if (
+        rest instanceof HTMLElement &&
+        composedContains(event.currentTarget as Element, deepActiveElement())
+      ) {
+        rest.tabIndex = -1;
+        rest.focus({ preventScroll: true });
+      }
       refusal.close?.();
     }}
     ><span slot="message">${refusal.said}</span></wt-banner
