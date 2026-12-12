@@ -90,8 +90,7 @@ export function agreedItemsTip(
   return compareDecimal(tip!, ZERO) === 0 ? null : { tip: tip! };
 }
 
-/** A payment the box took; for dishes, the bill they were paid on and the bill they came from. */
-export interface TakenPayment {
+interface TakenPayment {
   payment: BillPaymentView;
   paidOn?: string;
   sourceBalance?: { workingOrderId: string };
