@@ -7,6 +7,10 @@ import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { fill, t } from "../i18n/t.js";
@@ -32,13 +36,13 @@ export class PurchasesScreen extends LitElement {
     FirstListRead.styles,
     emptyReadMessageStyles,
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
+      .load-error {
+        margin-block-end: var(--wt-space-3);
       }
     `,
   ];
@@ -47,9 +51,8 @@ export class PurchasesScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => this.#showReadError(error),
-    () => {
-      this.readErrorKey = null;
+    (error) => {
+      this.readError = error;
     },
   );
 
@@ -61,7 +64,7 @@ export class PurchasesScreen extends LitElement {
   @state() private formOpen = false;
   #formOpening = {};
   @state() private editingInvoice: PurchaseInvoice | null = null;
-  @state() private readErrorKey: string | null = null;
+  @state() private readError: unknown;
   @state() private deleteRefusalKey: string | null = null;
   readonly #listRefusal = new ListRefusalActions(this, "dashboard-purchase-list", () => {
     this.deleteRefusalKey = null;
@@ -94,38 +97,26 @@ export class PurchasesScreen extends LitElement {
       current.supplierName === asked.supplierName
     )
       return;
-    if (this.deleteError !== null) {
-      this.readErrorKey = null;
-      this.deleteRefusalKey = this.deleteError;
-    }
+    if (this.deleteError !== null) this.deleteRefusalKey = this.deleteError;
     this.deleting = null;
   }
 
   async #load(): Promise<void> {
-    this.readErrorKey = null;
     this.#listRefusal.clear();
-    try {
-      await this.#queries.watch("listPurchaseInvoices", [], (value) => {
-        this.invoices = value;
-      });
-    } catch (error) {
-      this.#showReadError(error);
-    }
+    await this.#reload();
   }
 
-  #showReadError(error: unknown): void {
-    if (this.deleteRefusalKey === null) this.readErrorKey = codeOf(error);
-  }
-
+  /** A failed read does not reject: the queries' error callback has already kept its error. */
   async #reload(): Promise<void> {
-    await this.#queries.watch("listPurchaseInvoices", [], (value) => {
-      this.invoices = value;
-    });
+    await this.#queries
+      .watch("listPurchaseInvoices", [], (value) => {
+        this.invoices = value;
+      })
+      .catch(() => {});
   }
 
   #openForm(): void {
     this.#formOpening = {};
-    this.readErrorKey = null;
     this.#listRefusal.clear();
     this.formErrors = {};
     this.editingInvoice = null;
@@ -137,7 +128,6 @@ export class PurchasesScreen extends LitElement {
     const invoice = this.invoices?.find((i) => i.id === event.detail.id);
     if (invoice === undefined) return;
     this.#formOpening = {};
-    this.readErrorKey = null;
     this.#listRefusal.clear();
     this.formErrors = {};
     this.editingInvoice = invoice;
@@ -168,12 +158,7 @@ export class PurchasesScreen extends LitElement {
 
   async #afterWrite(completeWrite: () => boolean): Promise<void> {
     if (completeWrite()) this.formOpen = false;
-    this.readErrorKey = null;
-    try {
-      await this.#reload();
-    } catch (error) {
-      this.#showReadError(error);
-    }
+    await this.#reload();
   }
 
   async #onUpdate(event: CustomEvent<UpdatePurchaseDetail>): Promise<void> {
@@ -222,11 +207,7 @@ export class PurchasesScreen extends LitElement {
         return;
       }
       if (this.deleting === invoice) this.deleting = null;
-      try {
-        await this.#reload();
-      } catch (error) {
-        this.#showReadError(error);
-      }
+      await this.#reload();
       await this.updateComplete;
       if (
         this.isConnected &&
@@ -282,6 +263,7 @@ export class PurchasesScreen extends LitElement {
 
   override render(): TemplateResult {
     const invoices = this.invoices;
+    const readFailed = this.#queries.failing("listPurchaseInvoices");
     return html`
       <div class="heading">
         <h1>${t("purchase.title")}</h1>
@@ -294,8 +276,15 @@ export class PurchasesScreen extends LitElement {
         t("action.close"),
       )}
       ${
+        readFailed && this.deleteRefusalKey === null
+          ? html`<div class="load-error" data-test="load-error">
+              ${dashboardReadNotice(this.readError, () => this.#reload(), t("purchase.load_error"))}
+            </div>`
+          : nothing
+      }
+      ${
         invoices === undefined
-          ? this.#queries.failing("listPurchaseInvoices")
+          ? readFailed
             ? nothing
             : this.#invoiceRead.render()
           : invoices.length > 0
@@ -308,7 +297,6 @@ export class PurchasesScreen extends LitElement {
                 >${emptyReadMessage(t("purchase.empty"))}</wt-card
               >`
       }
-      ${this.readErrorKey ? html`<p class="error" role="alert">${codeMessage(this.readErrorKey)}</p>` : nothing}
       ${this.#renderDeleteDialog()}
 
       <dashboard-purchase-form

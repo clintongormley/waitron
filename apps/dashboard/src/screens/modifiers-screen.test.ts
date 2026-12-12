@@ -17,6 +17,7 @@ import {
   formMessageOf,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LeaveController, NavigationGuard, setHelpMode, WtCombobox } from "@waitron/ui";
 import { ModifiersScreen } from "./modifiers-screen.js";
 import type {
@@ -254,6 +255,10 @@ function detailModal(el: ModifiersScreen) {
     'wt-modal[data-test="detail-modal"]',
   )!;
 }
+const usageMessage = (el: ModifiersScreen) =>
+  detailModal(el).querySelector('[data-test="usage-error"] [role="alert"]')?.textContent?.trim();
+const usageRetry = (el: ModifiersScreen) =>
+  detailModal(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
 function confirmDelete(el: ModifiersScreen) {
   return deleteButton(el, "confirm")!;
 }
@@ -2060,10 +2065,62 @@ it("says the detail modal's read failed rather than showing an empty list", asyn
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   const modal = detailModal(el);
   await vi.waitFor(() => expect(modal.querySelector('[data-test="usage-error"]')).not.toBeNull());
-  expect(modal.querySelector('[data-test="usage-error"]')!.textContent).toContain(
-    t("modifiers.usage_error"),
-  );
+  expect(usageMessage(el)).toBe(t("modifiers.usage_error"));
   expect(modal.querySelector('[data-test="list-usage"]')).toBeNull();
+});
+
+it("keeps the detail modal's failed-load panel until Try again loads the products", async () => {
+  let answer!: (value: ExtraListDependants) => void;
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal", status: 500 })
+    .mockReturnValueOnce(new Promise<ExtraListDependants>((resolve) => (answer = resolve)));
+  const el = await mount(api({ getExtraListDependants: read }));
+  await clickInTable(el, "extra-lists", "used-by-extra-e1");
+  await vi.waitFor(() => expect(usageMessage(el)).toBe(t("modifiers.usage_error")));
+  usageRetry(el).click();
+  await el.updateComplete;
+  expect(read.mock.calls).toEqual([["e1"], ["e1"]]);
+  expect(usageMessage(el)).toBe(t("modifiers.usage_error"));
+  expect(usageRetry(el).loading).toBe(true);
+  answer({ products: [{ id: "p1", name: "Tenderloin" }] });
+  await vi.waitFor(() =>
+    expect(table(el, "list-usage")?.rows).toEqual([
+      { id: "p1", name: "Tenderloin", type: "product" },
+    ]),
+  );
+  expect(usageMessage(el)).toBeUndefined();
+});
+
+it("says the box cannot be reached when the detail modal's read loses the connection", async () => {
+  const el = await mount(
+    api({ getExtraListDependants: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
+  );
+  await clickInTable(el, "extra-lists", "used-by-extra-e1");
+  await vi.waitFor(() => expect(usageMessage(el)).toBe(readStateCopy(currentLocale()).unreachable));
+  expect(detailModal(el).querySelector('[data-stage="unreachable"]')).not.toBeNull();
+});
+
+it("ignores a retry that fails after the detail modal was closed and opened again", async () => {
+  let refuse!: (error: unknown) => void;
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)))
+    .mockReturnValueOnce(new Promise(() => {}));
+  const el = await mount(api({ getExtraListDependants: read }));
+  await clickInTable(el, "extra-lists", "used-by-extra-e1");
+  await vi.waitFor(() => expect(usageMessage(el)).toBe(t("modifiers.usage_error")));
+  usageRetry(el).click();
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="close-detail"]')!.click();
+  await el.updateComplete;
+  await clickInTable(el, "extra-lists", "used-by-extra-e1");
+  expect(read).toHaveBeenCalledTimes(3);
+  refuse({ code: "server.internal" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+  expect(usageMessage(el)).toBeUndefined();
+  expect(detailModal(el).querySelector("wt-spinner")).not.toBeNull();
 });
 
 it("dismisses the detail modal when it closes itself", async () => {

@@ -2,10 +2,10 @@ import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
-import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./purchases-screen.js";
 
@@ -136,8 +136,8 @@ for (const add of [false, true]) {
       lines: invoice.lines,
     });
     await expect
-      .poll(() => screen.shadowRoot!.querySelector("[role=alert]")?.textContent)
-      .toContain(codeMessage("connection.failed"));
+      .poll(() => screen.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
+      .toBe(readStateCopy(currentLocale()).unreachable);
     expect(unload()).toBe(false);
   });
   it(`refused ${add ? "create" : "update"} purchase retains edited values and Escape warning`, async () => {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -64,6 +65,13 @@ const list = (el: PurchasesScreen): PurchaseList | null =>
   el.shadowRoot!.querySelector("dashboard-purchase-list");
 const form = (el: PurchasesScreen): PurchaseForm =>
   el.shadowRoot!.querySelector("dashboard-purchase-form")!;
+
+const readPanel = (el: PurchasesScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=load-error]");
+const readMessage = (el: PurchasesScreen) =>
+  readPanel(el)?.querySelector("[role=alert]")?.textContent?.trim();
+const retryRead = (el: PurchasesScreen) =>
+  readPanel(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
 
 /** The form's one message about a failed submission, or "" when it shows none. */
 async function bottomOf(form: PurchaseForm): Promise<string> {
@@ -167,14 +175,48 @@ describe("purchases-screen", () => {
     expect(root.querySelector("wt-placeholder")).toBeNull();
   });
 
-  it("shows a localised error banner when the load fails", async () => {
-    const api = stubApi({
-      listPurchaseInvoices: vi.fn().mockRejectedValue({ code: "server.internal" }),
+  it("shows the failed-load panel when the load fails, and Try again loads the list", async () => {
+    let answer!: (value: PurchaseInvoice[]) => void;
+    const read = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(new Promise<PurchaseInvoice[]>((resolve) => (answer = resolve)));
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi({ listPurchaseInvoices: read }),
     });
-    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await flush(el);
-    const alert = el.shadowRoot!.querySelector("[role=alert]")!;
-    expect(alert.textContent).toContain(codeMessage("server.internal", "es-ES"));
+    expect(readMessage(el)).toBe(t("purchase.load_error"));
+    expect(list(el)).toBeNull();
+    retryRead(el).click();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(retryRead(el).loading).toBe(false));
+    expect(readMessage(el)).toBe(t("purchase.load_error"));
+    retryRead(el).click();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+    await flush(el);
+    expect(readMessage(el)).toBe(t("purchase.load_error"));
+    expect(retryRead(el).loading).toBe(true);
+    answer(invoices);
+    await vi.waitFor(() => expect(list(el)?.invoices).toEqual(invoices));
+    expect(readPanel(el)).toBeNull();
+  });
+
+  it("keeps the failed-load panel after Add is opened and closed", async () => {
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi({
+        listPurchaseInvoices: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      }),
+    });
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-purchase]")!.click();
+    await el.updateComplete;
+    expect(form(el).open).toBe(true);
+    form(el).dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(form(el).open).toBe(false);
+    expect(readMessage(el)).toBe(t("purchase.load_error"));
+    expect(retryRead(el)).not.toBeNull();
   });
 
   it("opens the form for a create when Add is clicked", async () => {
@@ -420,7 +462,7 @@ describe("purchases-screen", () => {
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     const root = el.shadowRoot!;
     const banner = () => root.querySelector("wt-banner");
-    const readAlert = () => root.querySelector(".error[role=alert]");
+    const readAlert = () => root.querySelector("[data-test=load-error] [role=alert]");
     const read = vi.mocked(api.listPurchaseInvoices);
     await vi.waitFor(() => expect(list(el)?.invoices).toEqual(invoices));
     await askToDelete(el);
@@ -436,7 +478,9 @@ describe("purchases-screen", () => {
     if (action === "Close") {
       read.mockRejectedValue({ code: "server.internal" });
       liveData.refresh();
-      await vi.waitFor(() => expect(readAlert()?.textContent).toBe(codeMessage("server.internal")));
+      await vi.waitFor(() =>
+        expect(readAlert()?.textContent?.trim()).toBe(t("purchase.load_error")),
+      );
     }
     expect(deleteDialog(el).open).toBe(true);
     const closed = new Promise((resolve) =>
@@ -506,22 +550,22 @@ describe("purchases-screen", () => {
     expect(root.querySelector("[role=alert]")).toBeNull();
   });
 
-  it("keeps a failed refresh's message on the page while a delete question opens", async () => {
+  it("keeps a failed refresh's panel above the invoices while a delete question opens", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await vi.waitFor(() => expect(list(el)?.invoices).toEqual(invoices));
     vi.mocked(api.listPurchaseInvoices).mockRejectedValue({ code: "server.internal" });
     liveData.invalidate([{ type: "purchase_invoices", id: "pi-1" }]);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-        codeMessage("server.internal", "es-ES"),
-      ),
-    );
+    await vi.waitFor(() => expect(readMessage(el)).toBe(t("purchase.load_error")));
+    expect(list(el)?.invoices).toEqual(invoices);
+    const notice = readPanel(el)!.querySelector(".first-read-notice")!;
+    const card = list(el)!.shadowRoot!.querySelector("wt-card")!;
+    expect(
+      card.getBoundingClientRect().top - notice.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
     await askToDelete(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("server.internal", "es-ES"),
-    );
+    expect(readMessage(el)).toBe(t("purchase.load_error"));
   });
 
   it("sends nothing when the delete dialog's Cancel is pressed", async () => {
@@ -663,9 +707,7 @@ describe("purchases-screen", () => {
     expect(api.createPurchaseInvoice).toHaveBeenCalledTimes(1);
     expect(form(el).open).toBe(false);
     expect(await bottomOf(form(el))).toBe("");
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("server.internal", "es-ES"),
-    );
+    expect(readMessage(el)).toBe(t("purchase.load_error"));
   });
 
   it("shows a refused delete inside the dialog, which stays open", async () => {
@@ -829,11 +871,8 @@ it("clears a failed load's message once the server answers again", async () => {
     { liveData },
   );
   const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed", "es-ES"),
-    ),
-  );
+  await vi.waitFor(() => expect(readMessage(el)).toBe(readStateCopy("es-ES").unreachable));
+  expect(readPanel(el)!.querySelector("[data-stage=unreachable]")).not.toBeNull();
   liveData.refresh();
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
   expect(list(el)!.invoices).toEqual(invoices);
@@ -854,7 +893,7 @@ it.each(["connection.failed", "server.internal"])(
     await vi.waitFor(() => expect(list(el)?.invoices).toEqual(invoices));
     vi.mocked(api.listPurchaseInvoices).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alert()).toBe(readStateCopy("es-ES").unreachable));
     await askToDelete(el);
     inDelete(el, "[data-test=delete-confirm]").click();
     await vi.waitFor(() => expect(api.deletePurchaseInvoice).toHaveBeenCalledOnce());

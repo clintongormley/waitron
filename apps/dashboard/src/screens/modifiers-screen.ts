@@ -104,9 +104,6 @@ export class ModifiersScreen extends LitElement {
         color: var(--wt-color-primary-text);
         text-decoration: underline;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       /* The count opens the Used by popup, so it reads as a link: underlined, at the body weight,
          and with no inline padding so it lines up with the column's other text. The count's
          wt-button exports its inner button as this part: its own part is one boundary deeper than
@@ -179,7 +176,7 @@ export class ModifiersScreen extends LitElement {
   @state() private usage: ListDependants | null = null;
   /** The detail read failed. Distinct from `usage === null` (still loading) and from a loaded
    * object whose lists are both empty (nothing carries this list yet). */
-  @state() private usageError = false;
+  @state() private usageError: { error: unknown } | null = null;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -374,39 +371,42 @@ export class ModifiersScreen extends LitElement {
     if (modal === "view") this.viewing = target;
     else this.deleting = target;
   }
-  #setDependants(modal: Modal, rows: ListDependants | null, failed: boolean): void {
+  #setDependants(
+    modal: Modal,
+    rows: ListDependants | null,
+    failure: { error: unknown } | null,
+  ): void {
     if (modal === "view") {
       this.usage = rows;
-      this.usageError = failed;
+      this.usageError = failure;
     } else {
       this.dependants = rows;
-      this.dependantsError = failed;
-      this.dependantsUnreachable = false;
+      this.dependantsError = failure !== null;
+      this.dependantsUnreachable = failure !== null && isUnreachableReadError(failure.error);
     }
   }
   #openModal(modal: Modal, kind: Kind, list: ModifierList): void {
     if (modal === "delete") this.error = null;
-    this.#setDependants(modal, null, false);
+    this.#setDependants(modal, null, null);
     this.#setTarget(modal, { kind, id: list.id, name: list.name, active: list.active });
     void this.#loadDependants(modal, kind, list.id, ++this.#generation[modal]);
   }
   #closeModal(modal: Modal): void {
     if (modal === "delete") this.error = null;
     this.#setTarget(modal, null);
-    this.#setDependants(modal, null, false);
+    this.#setDependants(modal, null, null);
     this.#generation[modal]++;
   }
-  /** A failed fetch sets an error flag rather than empty lists, which would read as "nothing depends
+  /** A failed fetch keeps its failure rather than empty lists, which would read as "nothing depends
    * on this" and have a manager confirm the cascade blind. */
   async #loadDependants(modal: Modal, kind: Kind, id: string, generation: number): Promise<void> {
     try {
       const rows = await this.#dependantsOf(kind, id);
       if (generation === this.#generation[modal])
-        this.#setDependants(modal, this.#shown(rows), false);
+        this.#setDependants(modal, this.#shown(rows), null);
     } catch (error) {
       if (generation !== this.#generation[modal]) return;
-      this.#setDependants(modal, null, true);
-      if (modal === "delete") this.dependantsUnreachable = isUnreachableReadError(error);
+      this.#setDependants(modal, null, { error });
     }
   }
   /** The extras and options saves' refusals that name an input — `extras.invalid`, `options.invalid`,
@@ -653,9 +653,13 @@ export class ModifiersScreen extends LitElement {
   /** An options list is carried by products alone, so its table has no Type column. */
   #renderUsage(viewing: Target) {
     if (this.usageError)
-      return html`<p class="error" data-test="usage-error" role="alert">
-        ${t("modifiers.usage_error")}
-      </p>`;
+      return html`<div data-test="usage-error">
+        ${dashboardReadNotice(
+          this.usageError.error,
+          () => this.#loadDependants("view", viewing.kind, viewing.id, ++this.#generation.view),
+          t("modifiers.usage_error"),
+        )}
+      </div>`;
     const usage = this.usage;
     if (!usage) return html`<wt-spinner></wt-spinner>`;
     const rows: UsageDependant[] = [

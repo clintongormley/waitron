@@ -809,8 +809,6 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard forms, Till,
   Setup and other staff surfaces onto shared feedback. Till waits for #5709.
-- **A1915. Shared failed-load panel.** Use the shared panel for the Modifiers usage read and the
-  Purchases list read.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
