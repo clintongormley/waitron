@@ -880,7 +880,8 @@ test("a long menu sheet's rows run to its bottom edge, and the --wt-space-5 gap 
     const sheet = actionSheetPart(popup);
     const scroller = actionSheetPart(popup, "rows");
     const buttons = [...el.querySelectorAll<HTMLElement>("button")];
-    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    await slidIn(sheet);
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
     const edge = sheet.getBoundingClientRect().bottom;
     expect(scroller.getBoundingClientRect().bottom).toBeCloseTo(edge, 1);
     const lowestShown = Math.max(
@@ -908,7 +909,8 @@ test("the menu sheet leaves --wt-space-5 under its last row", async () => {
     host.style.setProperty("--wt-space-5", "27px");
     const sheet = actionSheetPart(popup);
     const last = el.querySelector<HTMLElement>("button:last-of-type")!;
-    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(844, 0);
+    await slidIn(sheet);
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(844, 0);
     expect(sheet.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(27);
   } finally {
     await page.viewport(1280, 900);
@@ -958,7 +960,8 @@ test("a wide sheet docked to the bar scrolls growing rows without leaving the ba
     const box = () => panel.getBoundingClientRect();
     const barTop = popup.getBoundingClientRect().bottom;
     const inset = parseFloat(getComputedStyle(popup).getPropertyValue("--wt-space-2"));
-    await expect.poll(() => box().bottom).toBeCloseTo(barTop, 0);
+    await slidIn(panel);
+    expect(box().bottom).toBeCloseTo(barTop, 0);
     expect(barTop).toBe(420);
     expect(box().top).toBeGreaterThan(inset);
     expect(getComputedStyle(rows).paddingBlockEnd).toBe("0px");
