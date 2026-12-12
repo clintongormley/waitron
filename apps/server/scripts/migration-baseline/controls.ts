@@ -218,7 +218,11 @@ export const CONTROLS: readonly Control[] = [
     ...sqlOnly,
     label: "behavioural trigger removed",
     change: { sql: "DROP TRIGGER working_orders_enforce_transition" },
-    expect: ["missing trigger working_orders_enforce_transition"],
+    // The later BEFORE UPDATE trigger on working_orders moves up one place.
+    expect: [
+      "missing trigger working_orders_enforce_transition",
+      "changed trigger working_orders_reopened_bill_held.order",
+    ],
   },
   {
     ...sqlOnly,
