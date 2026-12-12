@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing, render } from "lit";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
@@ -23,7 +23,7 @@ declare module "vitest/browser" {
 }
 import "./wt-button.js";
 import "./wt-data-table.js";
-import { phoneRowLabelled } from "./wt-data-table-phone-row.js";
+import { phoneRowJoined, phoneRowLabelled } from "./wt-data-table-phone-row.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-row-actions.js";
 import "./wt-switch.js";
@@ -5711,6 +5711,110 @@ test("keeps a detail's label whole and beside the first word of its value", asyn
     expect(
       el.shadowRoot!.querySelector('tr[data-row-key="r24"] b')!.getClientRects().length,
     ).toBeGreaterThan(1);
+  });
+});
+
+test("puts the separator only between the items that are there", async () => {
+  await mount("<div></div>");
+  const joined = (...items: Parameters<typeof phoneRowJoined>[0]) => {
+    render(html`<p>${phoneRowJoined(items, " · ")}</p>`, host);
+    return host.querySelector("p")!.textContent;
+  };
+  expect(joined("Bar", html`<a href="/grill">Grill</a>`, "Pass")).toBe(
+    "Bar\u00a0· Grill\u00a0· Pass",
+  );
+  expect(host.querySelector("p > a")!.textContent).toBe("Grill");
+  expect(joined(nothing, "Bar", "", nothing, "Grill", nothing)).toBe("Bar\u00a0· Grill");
+  expect(joined("Bar")).toBe("Bar");
+  expect(phoneRowJoined([], ", ")).toBe(nothing);
+  expect(phoneRowJoined(["", nothing], ", ")).toBe(nothing);
+});
+
+test("ends a line after the separator, never before it, at any width", async () => {
+  await inWindow(390, 844, async () => {
+    const words = "Bread, butter and pickled vegetables from the market garden, cut thickly";
+    const link = html`<a href="/lunch">Weekday lunch and early evening</a>`;
+    const items: Record<string, Parameters<typeof phoneRowJoined>[0]> = {
+      words: [words, "Used by three products", words],
+      links: [link, link, "Not used"],
+      labelled: [
+        phoneRowLabelled("Printed on", html`<span>Grill printer, Pass printer</span>`),
+        phoneRowLabelled("Shown on", html`<span>${phoneRowJoined(["Grill", "Pass"], ", ")}</span>`),
+        "Waits for pass",
+      ],
+    };
+    const el = await table({
+      ...phoneList,
+      rows: Object.keys(items).map((id, count) => ({ id, name: id, count })),
+      phoneRow: (row: Row) => ({
+        title: row.name,
+        detail: html`<span data-joined>${phoneRowJoined(items[row.id]!, " · ")}</span>`,
+      }),
+    });
+    const charTop = (text: Text, at: number) => {
+      const range = document.createRange();
+      range.setStart(text, at);
+      range.setEnd(text, at + 1);
+      const box = [...range.getClientRects()].at(-1)!;
+      return box.top + box.height / 2;
+    };
+    const split: string[] = [];
+    let wrappedAtSeparator = 0;
+    for (let width = 180; width <= 389; width += 1) {
+      el.style.width = `${width}px`;
+      for (const id of Object.keys(items)) {
+        const walker = document.createTreeWalker(
+          el.shadowRoot!.querySelector(`tr[data-row-key="${id}"] [data-joined]`)!,
+          NodeFilter.SHOW_TEXT,
+        );
+        // The last thing drawn before each dot, and the first drawn after it.
+        let before: number | undefined;
+        let dot: number | undefined;
+        while (walker.nextNode()) {
+          const text = walker.currentNode as Text;
+          for (const [at, char] of [...text.data].entries()) {
+            if (!char.trim()) continue;
+            const top = charTop(text, at);
+            if (char === "·") {
+              if (Math.abs(top - before!) > 6) split.push(`${id} at ${width} px`);
+              dot = top;
+            } else if (dot !== undefined) {
+              if (Math.abs(top - dot) > 6) wrappedAtSeparator += 1;
+              dot = undefined;
+            }
+            before = top;
+          }
+        }
+      }
+    }
+    expect(split).toEqual([]);
+    // The sweep reaches widths where the line ends at a separator.
+    expect(wrappedAtSeparator).toBeGreaterThan(20);
+  });
+});
+
+test("draws a phone row menu's keyboard outline whole, inside the card and its own row", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({ ...phoneList, rowClick: () => {} });
+    const card = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    const edge = card.getBoundingClientRect();
+    const right = edge.left + card.clientLeft + card.clientWidth;
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")];
+    expect(rows).toHaveLength(2);
+    await userEvent.keyboard("{Tab}");
+    for (const row of rows) {
+      const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+      menu.focus();
+      expect(menu.matches(":focus-visible")).toBe(true);
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(menu);
+      expect(outlineStyle).toBe("solid");
+      const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      const box = menu.getBoundingClientRect();
+      const line = row.getBoundingClientRect();
+      expect(box.right + reach).toBeLessThanOrEqual(right);
+      expect(box.top - reach).toBeGreaterThanOrEqual(line.top);
+      expect(box.bottom + reach).toBeLessThanOrEqual(line.bottom);
+    }
   });
 });
 

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { ModifiersScreen } from "./modifiers-screen.js";
 import type { DashboardApi, ExtraListRow, OptionListRow } from "../api/client.js";
@@ -97,13 +98,24 @@ describe.each(["light", "dark"] as const)("Extras and Options pages (%s)", (them
     await expectNoA11yViolations(host);
   });
 
-  it("accessible Options page", async () => {
+  it.each([
+    ["extras", 390],
+    ["extras", 1280],
+    ["options", 390],
+    ["options", 1280],
+  ] as const)("accessible %s list at %i px", async (kind, width) => {
+    const viewport: [number, number] = [window.innerWidth, window.innerHeight];
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(width, 844);
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
-      { api: api("populated"), kind: "options" },
+      { api: api("populated"), kind },
       theme,
     );
     await settle(el);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-data-table")!.hasAttribute("phone-rows"))
+      .toBe(width === 390);
     await expectNoA11yViolations(host);
   });
 

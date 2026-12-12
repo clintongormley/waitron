@@ -446,7 +446,7 @@ export function printerPhoneRow(
         ? label
         : label.replace(/^./u, (first) => first.toLocaleLowerCase(currentLocale()));
     })
-    .join(" · ");
+    .join("\u00a0· ");
   const { end, detail } = printerStatusParts(row);
   const assignment =
     uses || (printerUsageRead(row, usageRead) ? t("printers.list_prints_nothing_phone") : "");

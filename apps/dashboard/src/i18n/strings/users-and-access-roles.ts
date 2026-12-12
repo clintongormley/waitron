@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanUsersAndAccessRoles = {
   "access_roles.job_roles":
-    "Els rols de feina assignen les persones als torns i als dispositius, però no els donen cap permís.",
+    "Els rols de personal assignen les persones als torns i als dispositius, però no els donen cap permís.",
   "access_roles.reload": "Torna a carregar",
   "access_roles.delete_message_one": "1 persona té el rol {role}. Si l’elimines, el perdrà.",
   "access_roles.refresh": "Actualitza",
@@ -85,7 +85,7 @@ export const catalanUsersAndAccessRoles = {
     "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. Confirma l’inici de sessió. El sistema avisa l’adreça anterior.",
   "permission.schedule.manage": "Gestiona els torns",
   "permission.schedule.manage.help":
-    "Planifica i publica els torns, gestiona els rols de feina i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
+    "Planifica i publica els torns, gestiona els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
   "permission.workforce.correct": "Corregeix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per aprovar les teves hores també et cal el permís «Aprova el teu registre horari».",
@@ -97,7 +97,7 @@ export const catalanUsersAndAccessRoles = {
     "Edita productes, cartes, extres, opcions i imatges dels productes. També pots publicar cartes.",
   "permission.venue.view": "Consulta la configuració del local",
   "permission.venue.view.help":
-    "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de feina i els calendaris del personal. Per canviar cada configuració et cal el permís corresponent.",
+    "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de personal i els calendaris del personal. Per canviar cada configuració et cal el permís corresponent.",
   "permission.venue.configure": "Canvia la configuració del local",
   "permission.venue.configure.help":
     "Canvia la configuració del local, els departaments, els serveis, els plànols, els perfils de dispositiu i l’aspecte. Autoritza que un servei continuï obert o que s’enviïn plats després que s’acabi el servei.",
@@ -173,9 +173,9 @@ export const catalanUsersAndAccessRoles = {
   "person.telephone": "Telèfon",
   "person.reload_job_roles": "Torna a carregar",
   "person.retry_languages": "Torna a provar de carregar els idiomes",
-  "person.job_roles": "Rols de feina",
-  "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten la feina",
-  "person.save_job_roles": "Desa els rols de feina",
+  "person.job_roles": "Rols de personal",
+  "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten el rol",
+  "person.save_job_roles": "Desa els rols de personal",
   "person.access_roles": "Rols d’accés: què pot fer",
   "person.no_access_role": "Sense rol d’accés",
   "person.save_access_roles": "Desa els rols d’accés",
@@ -260,7 +260,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.workforce.self_approve.help":
     "Aprova les teues jornades acabades i els canvis a les teues hores. També et cal el permís «Corregix el registre horari».",
   "permission.venue.view.help":
-    "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de feina i els calendaris del personal. Per a canviar cada configuració et cal el permís corresponent.",
+    "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de personal i els calendaris del personal. Per a canviar cada configuració et cal el permís corresponent.",
   "permission.venue.configure.help":
     "Canvia la configuració del local, els departaments, els serveis, els plànols, els perfils de dispositiu i l’aspecte. Autoritza que un servei continue obert o que s’envien plats després que s’acabe el servei.",
   "permission.purchase.manage.help":
@@ -294,7 +294,7 @@ export const valencianUsersAndAccessRoles = {
   "staff.email_missing_needs_admin":
     "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afig un usuari",
-  "person.save_job_roles": "Guarda els rols de feina",
+  "person.save_job_roles": "Guarda els rols de personal",
   "person.save_access_roles": "Guarda els rols d’accés",
   "person.email_help":
     "A esta adreça arriben la invitació al compte i els enllaços per a restablir la contrasenya.",

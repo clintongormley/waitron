@@ -16,6 +16,7 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -415,7 +416,7 @@ export class PeriodsList extends LitElement {
       end: row.running ? this.nowMark(row) : undefined,
       detail: html`${hours === nothing ? nothing : html`<span part="phone-hours">${hours}</span>`}
         <span part="phone-menus"
-          >${[this.menuName(row.menuId), this.staffMenus(row)].filter(Boolean).join(", ")}</span
+          >${phoneRowJoined([this.menuName(row.menuId), this.staffMenus(row)], ", ")}</span
         >
         ${this.paintedInCell(row, true)}`,
     };

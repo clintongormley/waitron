@@ -8,7 +8,10 @@ import {
 } from "@waitron/dashboard-kit";
 import { formatPercent } from "@waitron/shared";
 import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
-import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { ReaderRow, ReaderStatusView } from "../api/payments-api.js";
@@ -110,10 +113,10 @@ export function readerListNote(readers: readonly ReaderRow[]): TemplateResult | 
     : nothing;
 }
 
-function usedByNames(reader: ReaderRow): TemplateResult[] {
-  return reader.usedBy.map(
-    (user, index) =>
-      html`${index > 0 ? ", " : nothing}${user.fromProfile ? inheritedMark(user.name) : user.name}`,
+function usedByNames(reader: ReaderRow): TemplateResult | typeof nothing {
+  return phoneRowJoined(
+    reader.usedBy.map((user) => (user.fromProfile ? inheritedMark(user.name) : user.name)),
+    ", ",
   );
 }
 
@@ -148,15 +151,19 @@ function phoneSummary(context: ReaderListContext, reader: ReaderRow): TablePhone
     end: html`${statusDot(context, reader)}${readerStatusLabel(context.statusKey(reader))}${
       battery === undefined ? nothing : ` · ${batteryText(battery)}`
     }`,
-    detail:
-      at === undefined
-        ? used
-        : html`${relativeTime(t("payments.reader_seen", locale), at, {
-            dayOnly: true,
-            midSentence: true,
-            locale,
-          })}
-          · ${used}`,
+    detail: phoneRowJoined(
+      [
+        at === undefined
+          ? nothing
+          : relativeTime(t("payments.reader_seen", locale), at, {
+              dayOnly: true,
+              midSentence: true,
+              locale,
+            }),
+        used,
+      ],
+      " · ",
+    ),
   };
 }
 

@@ -3,16 +3,16 @@ import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { PrepStation } from "./routing-client.js";
 import { activeStationsInOrder } from "./station-show.js";
 import { t } from "./strings.js";
 import { STATION_COLOUR_TOKENS } from "./station-colour-styles.js";
 
 type ShownOn = string | TemplateResult | readonly TemplateResult[];
-
-const joined = (items: readonly TemplateResult[], separator: string) =>
-  items.flatMap((item, index) => (index === 0 ? [item] : [separator, item]));
 
 @customElement("prep-station-table")
 export class StationTable extends LitElement {
@@ -115,7 +115,7 @@ export class StationTable extends LitElement {
       phoneRowLabelled(
         t("prep.shown_on"),
         html`<span data-test=${`screens-${station.id}`}
-          >${Array.isArray(shownOn) ? joined(shownOn, ", ") : shownOn}</span
+          >${Array.isArray(shownOn) ? phoneRowJoined(shownOn, ", ") : shownOn}</span
         >`,
       ),
     ];
@@ -123,7 +123,7 @@ export class StationTable extends LitElement {
       details.push(phoneRowLabelled(t("prep.waits_for_pass"), this.#waitsForPass(station)));
     return {
       title: this.#name(station, nothing),
-      detail: html`${joined(details, " · ")} ${this.#note(station)}`,
+      detail: html`${phoneRowJoined(details, " · ")} ${this.#note(station)}`,
     };
   }
   #columns(): DataTableColumn<PrepStation>[] {

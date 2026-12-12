@@ -93,6 +93,20 @@ export function renderPhoneRow(
 export const phoneRowLabelled = (label: string, value: Content): TemplateResult =>
   html`${label.replaceAll(" ", "\u00a0")}:&nbsp;${value}`;
 
+/** Puts `separator` between the items, skipping `""` and `nothing`; gives `nothing` when none are left.
+ * A line breaks after a separator, never before it, unless a button or one long word before it fills
+ * the line. */
+export function phoneRowJoined(
+  items: readonly (string | TemplateResult | symbol)[],
+  separator: string,
+): TemplateResult | typeof nothing {
+  const shown = items.filter((item) => item && item !== nothing);
+  const between = separator.replace(/^ /, "\u00a0");
+  return shown.length
+    ? html`${shown.flatMap((item, index) => (index === 0 ? [item] : [between, item]))}`
+    : nothing;
+}
+
 export const phoneJoinedRowInset = css`
   padding-inline-start: var(--wt-space-3);
 `;
@@ -118,6 +132,11 @@ export const phoneRowStyles = css`
   :host([phone-rows]) td[data-actions] {
     padding-block: var(--wt-space-1);
     vertical-align: top;
+  }
+
+  /* The menu reaches the edge of the card, which clips an outward ring. */
+  :host([phone-rows]) td[data-actions] wt-row-actions::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
 
   :host([phone-rows]) :is(td, th):has([part="phone-row-toggle"]) {

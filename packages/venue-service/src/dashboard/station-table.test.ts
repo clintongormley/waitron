@@ -235,13 +235,14 @@ it("shows printers, screens and a held station inside the phone row, with the no
   el.outputs = { ...outputs, grill: outputs.bar };
   await el.updateComplete;
   await expect.poll(() => words(phonePart(el, "bar", "detail"))).toContain("Epson, Star");
-  const read = "Tickets\u00a0printed\u00a0on:\u00a0Epson, Star · Shown\u00a0on:\u00a0Bar display";
+  const read =
+    "Tickets\u00a0printed\u00a0on:\u00a0Epson, Star\u00a0· Shown\u00a0on:\u00a0Bar display";
   expect(words(phonePart(el, "bar", "title"))).toBe("Bar");
   expect(phonePart(el, "bar", "title").querySelector("[data-station-colour=blue]")).not.toBeNull();
   expect(words(phonePart(el, "grill", "detail"))).toBe(read);
   const detail = phonePart(el, "bar", "detail");
   expect(words(detail)).toBe(
-    `${read} · Held\u00a0at\u00a0the\u00a0pass:\u00a0Yes Closed for today → Grill`,
+    `${read}\u00a0· Held\u00a0at\u00a0the\u00a0pass:\u00a0Yes Closed for today → Grill`,
   );
   const note = detail.querySelector<HTMLElement>('[part="station-status"]')!;
   expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(

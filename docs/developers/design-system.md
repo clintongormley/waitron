@@ -418,6 +418,11 @@ The exceptions:
   tall as its words plus `--wt-space-1` above and below, so the department's name above it and the
   note below it stay pressable. On one line in the default font that is about 25px,
   above the 24px minimum of WCAG 2.2 criterion 2.5.8.
+- On a phone, the product count that ends an Extras or Options row's details line ("Used by: 2
+  products") can be pressed from `--wt-space-1` above its words to twice that below them, so the list
+  name above it stays pressable and the row grows no taller. In the default font that is about 27px,
+  above the 24px minimum of criterion 2.5.8. Its focus outline stays close round the words. Pinned by
+  "the %s count" in `apps/dashboard/src/screens/modifiers-screen.test.ts`.
 - A link inside a sentence or a line of details, such as an invoice number in Order details, is as
   tall as its text and can be shorter than `--wt-tap-min`, under criterion 2.5.8's exception for a
   target in a sentence. It uses `--wt-color-primary-text` and the focus outline from `baseStyles`.
@@ -1184,7 +1189,10 @@ For a dashboard list, give the table a `phoneRow(row, context)` callback that re
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
 pinned end columns and row controls. For a detail that names its value, such as “Works in: Kitchen”,
 `phoneRowLabelled(label, value)` from `wt-data-table-phone-row.ts` keeps the label whole and beside
-the value’s first word. If the two together are wider than the line, the word splits. Top-level rows without an expand control start at the usual
+the value’s first word. If the two together are wider than the line, the word splits.
+`phoneRowJoined(items, separator)` from the same file puts `", "` between names or `" · "` between
+details, skips empty items and returns `nothing` when none are left. A line breaks after a separator,
+never before it, unless a button or one long word before it fills the line. Top-level rows without an expand control start at the usual
 text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
 Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional

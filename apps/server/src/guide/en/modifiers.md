@@ -65,8 +65,8 @@ folded section. Open **Customer-facing names** to see the value a blank field fo
 an arrow, or to enter a name. The closed line shows only the names you entered. See
 [languages](content-and-images.md).
 
-Each list has an **Active** switch, and the list's **Status** column reads **Active** or
-**Disabled**. An active list needs something to answer it with, so the form refuses to save an
+Each list has an **Active** switch, and the list reads **Active** or **Disabled** on
+its page. An active list needs something to answer it with, so the form refuses to save an
 active extras list with no products on it, or an active options list with no available option. It
 tells you to add one (or, for options, add or enable one), or to disable this list.
 
@@ -98,7 +98,7 @@ Publish each menu to make these changes available on the till.
 
 ## See what uses a list {#used-by}
 
-Each page's **Used by** column counts the products carrying the list. Select the count to see and
+On each page, **Used by** counts the products carrying the list. Select the count to see and
 search those products, or choose **Edit list** to open the list's editor. An unused list reads
 **Not used**.
 

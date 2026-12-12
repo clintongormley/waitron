@@ -15006,7 +15006,7 @@ describe("one table for every printer", () => {
     });
     const row = rowOf(el, "p1");
     expect(row.querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe(
-      "Receipts, payment slips · kitchen tickets · full invoices · cash drawer",
+      "Receipts, payment slips\u00a0· kitchen tickets\u00a0· full invoices\u00a0· cash drawer",
     );
     expect(rowOf(el, "pp1").querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe(
       "Full invoices (A4)",

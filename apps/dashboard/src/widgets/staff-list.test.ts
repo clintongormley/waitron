@@ -197,7 +197,7 @@ describe("staff-list", () => {
       statusName("pending", "es-ES"),
     ]);
     expect(values("detail")).toEqual([
-      "Supervisor · ada@x.com",
+      "Supervisor\u00a0· ada@x.com",
       roleName("staff", "es-ES"),
       "cy@x.com",
     ]);

@@ -23,9 +23,10 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
-import type {
-  PhoneRowSummary,
-  TablePhoneRow,
+import {
+  phoneRowJoined,
+  type PhoneRowSummary,
+  type TablePhoneRow,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -895,7 +896,7 @@ export class ProductList extends LitElement {
       variant && availability !== nothing
         ? html`<span part="phone-variant-status">${availability}</span>`
         : availability,
-    ].filter((detail) => detail && detail !== nothing);
+    ];
     return {
       title: variant
         ? html`<span part="phone-variant-name">${variant.name}</span>`
@@ -912,9 +913,7 @@ export class ProductList extends LitElement {
             description: item.name,
           }
         : undefined,
-      detail: details.length
-        ? html`${details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`)}`
-        : nothing,
+      detail: phoneRowJoined(details, " · "),
     };
   };
 

@@ -69,7 +69,7 @@ nombres para el cliente en una sección plegada. Abre **Nombres para el cliente*
 que usa un campo vacío, marcado con una flecha, o para escribir un nombre. La línea cerrada muestra
 solo los nombres que has escrito. Consulta [idiomas](content-and-images.md).
 
-Cada lista tiene un interruptor **Activa**, y la columna **Estado** de la lista pone **Activa** o
+Cada lista tiene un interruptor **Activa**, y en su página la lista pone **Activa** o
 **Deshabilitada**. Una lista activa necesita algo con lo que responderla, así que el formulario no
 guarda una lista de extras activa sin productos ni una lista de opciones activa sin ninguna opción
 disponible. Te pide que añadas uno (o, para las opciones, que añadas o habilites una), o que
@@ -106,7 +106,7 @@ estos cambios lleguen a la caja.
 
 ## Consulta qué usa una lista {#used-by}
 
-La columna **Usado en** de cada página cuenta los productos que llevan la lista. Selecciona el
+En cada página, **Usado en** cuenta los productos que llevan la lista. Selecciona el
 número para ver y buscar esos productos, o pulsa **Editar lista** para abrir el editor. Si ningún
 producto lleva la lista, verás **Sin usar**.
 

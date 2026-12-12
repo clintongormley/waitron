@@ -97,12 +97,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Este servidor no está preparado para activar este módulo. No se ha guardado el cambio.",
   },
   "person.job_roles_changed": {
-    en: "Someone changed this person's job roles while you were editing. Your changes are kept until you reload.",
-    es: "Alguien cambió los puestos de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
+    en: "Someone changed this person's staff roles while you were editing. Your changes are kept until you reload.",
+    es: "Alguien cambió los roles de personal de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
-      "Algú ha canviat els rols de feina d’aquesta persona mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
+      "Algú ha canviat els rols de personal d’aquesta persona mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
     "ca-ES-valencia":
-      "Algú ha canviat els rols de feina d’esta persona mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
+      "Algú ha canviat els rols de personal d’esta persona mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
   },
   "management_session.proof_required": {
     en: "Confirm it is you to continue. The action has not been carried out.",

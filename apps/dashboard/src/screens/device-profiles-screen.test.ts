@@ -2819,14 +2819,14 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(api.createDeviceProfile).toHaveBeenCalledOnce();
   });
 
-  it("shows one tab title and calls the sign-in choices Job roles", async () => {
+  it("shows one tab title and calls the sign-in choices Staff roles", async () => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
     setLocale("en-GB");
     const { el } = await openEdit(profiles[0]!);
     const root = el.shadowRoot!;
     await selectProfileTab(el, "who");
-    expect(root.querySelector("#profile-roles-heading")?.textContent?.trim()).toBe("Job roles");
+    expect(root.querySelector("#profile-roles-heading")?.textContent?.trim()).toBe("Staff roles");
     expect(root.querySelector('section[slot="who"] h2')).toBeNull();
     await selectProfileTab(el, "where");
     expect(root.querySelector('section[slot="where"] h2')).toBeNull();

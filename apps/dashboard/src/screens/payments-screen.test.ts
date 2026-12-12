@@ -3463,7 +3463,9 @@ describe("the card readers on a phone", () => {
     expect(part(el, "bar", "end").querySelector("dashboard-status-dot")!.getAttribute("tone")).toBe(
       "success",
     );
-    expect(words(part(el, "bar", "detail"))).toBe("Seen yesterday · Waiter 2, Deli till");
+    expect(read(part(el, "bar", "detail")).trim()).toBe(
+      "Seen yesterday\u00a0· Waiter 2, Deli till",
+    );
     const time = part(el, "bar", "detail").querySelector("wt-relative-time")!;
     expect(time.hasAttribute("day-only")).toBe(true);
     expect(time.getAttribute("datetime")).toBe(yesterdayNoon.toISOString());

@@ -98,3 +98,14 @@ describe("staffing strings", () => {
     expect(codeMessage("staff_role.name_taken", "en")).toBe("Another staff role has this name");
   });
 });
+
+it("calls a staff role a rol in Spanish, as its page does", () => {
+  for (const key of [
+    "staffing.role.intro",
+    "staffing.role.delete_question_one",
+    "staffing.role.delete_question",
+  ] as const) {
+    expect(STAFFING_STRINGS.es[key]).toMatch(/\brol(es)?\b/);
+    expect(STAFFING_STRINGS.es[key]).not.toContain("puesto");
+  }
+});

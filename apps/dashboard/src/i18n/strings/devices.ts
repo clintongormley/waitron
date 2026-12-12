@@ -225,7 +225,7 @@ export const catalanDevices = {
   "device_profiles.starting_zone_hint":
     "Zona que s’obre a cada persona quan inicia sessió al dispositiu",
   "device_profiles.who_heading": "Qui hi pot iniciar sessió",
-  "device_profiles.roles": "Rols de feina",
+  "device_profiles.roles": "Rols de personal",
   "device_profiles.admitted_nobody":
     "Ningú no pot iniciar sessió als dispositius amb aquest perfil.",
   "device_profiles.actions": "Què pot fer",
@@ -277,7 +277,7 @@ export const catalanDevices = {
     "Aquest perfil no té cap zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servei aquest perfil.",
-  "device_profiles.err_roles": "Un dels rols de feina seleccionats ja no està disponible.",
+  "device_profiles.err_roles": "Un dels rols de personal seleccionats ja no està disponible.",
   "device_profiles.err_shared_display_action": "Aquesta pantalla de cuina té una acció no permesa.",
   "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en aquest perfil.",
   "device_profiles.receipt_default": "Impressora de tiquets predeterminada",

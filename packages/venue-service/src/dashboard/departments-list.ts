@@ -10,6 +10,7 @@ import {
 } from "@waitron/ui/src/components/wt-drag-copy.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import {
+  phoneRowJoined,
   phoneRowLabelled,
   type TablePhoneRow,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
@@ -217,8 +218,7 @@ export class DepartmentsList extends LitElement {
         margin-block-end: calc(-1 * var(--wt-space-4));
       }
       /* The card's edge can clip an outward ring, and the next row's cells can cover it. */
-      wt-data-table[phone-rows]::part(zone-grip):focus-visible,
-      wt-data-table[phone-rows]::part(row-menu-trigger):focus-visible {
+      wt-data-table[phone-rows]::part(zone-grip):focus-visible {
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       wt-data-table[phone-rows]::part(item-name),
@@ -439,21 +439,21 @@ export class DepartmentsList extends LitElement {
     const notes = this.#notes(row);
     const service = this.#policyText(row, "orderStart", rows);
     const payment = this.#policyText(row, "paidWhen", rows);
-    const line =
-      service && payment
-        ? html`${service} ·
-          ${
-            this.#value(row, "orderStart") === "table"
-              ? phoneRowLabelled(t("venue.list_counter_payment"), payment)
-              : payment
-          }`
-        : service || payment;
+    const line = phoneRowJoined(
+      [
+        service ?? nothing,
+        payment && this.#value(row, "orderStart") === "table"
+          ? phoneRowLabelled(t("venue.list_counter_payment"), payment)
+          : (payment ?? nothing),
+      ],
+      " · ",
+    );
     return {
       title: this.#nameLine(row),
       detail:
-        notes.length || line
+        notes.length || line !== nothing
           ? html`<span part=${row.kind === "zone" ? "row-detail zone-detail" : "row-detail"}
-              >${notes}${line ? html`<span part="policy-line">${line}</span>` : nothing}</span
+              >${notes}${line === nothing ? nothing : html`<span part="policy-line">${line}</span>`}</span
             >`
           : nothing,
     };
@@ -496,7 +496,6 @@ export class DepartmentsList extends LitElement {
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
       part=${department ? "row-menu" : "row-menu zone-menu"}
-      exportparts="trigger: row-menu-trigger"
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
       align="end"

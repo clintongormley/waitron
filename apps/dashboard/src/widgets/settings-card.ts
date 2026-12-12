@@ -95,7 +95,7 @@ export function settingsCard({
 
 export interface SettingsRow {
   label: string | TemplateResult;
-  value: TemplateResult | TemplateResult[] | string;
+  value: TemplateResult | TemplateResult[] | string | typeof nothing;
   dataTest: string;
   describedBy?: string;
 }

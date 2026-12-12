@@ -662,7 +662,7 @@ describe("the staff roles page", () => {
     text.selectNodeContents(detail);
     const lines = [...text.getClientRects()];
     expect(phoneText(role.id, "detail")).toBe(
-      `Works\u00a0in:\u00a0Everywhere · People:\u00a0${names.join(", ")}`,
+      `Works\u00a0in:\u00a0Everywhere\u00a0· People:\u00a0${names.join(", ")}`,
     );
     expect(Math.max(...lines.map((line) => line.right))).toBeLessThan(
       actions.getBoundingClientRect().left,
@@ -689,9 +689,9 @@ describe("the staff roles page", () => {
     expect(phoneText("role-w", "title")).toBe("Waiter");
     expect(phonePart("role-w", "title").querySelector('[part~="swatch-green"]')).not.toBeNull();
     expect(phoneText("role-w", "detail")).toBe(
-      "Works\u00a0in:\u00a0Kitchen, Upstairs bar · People:\u00a0Ana, Marc",
+      "Works\u00a0in:\u00a0Kitchen, Upstairs bar\u00a0· People:\u00a0Ana, Marc",
     );
-    expect(phoneText("role-r", "detail")).toBe("Works\u00a0in:\u00a0Everywhere · No people");
+    expect(phoneText("role-r", "detail")).toBe("Works\u00a0in:\u00a0Everywhere\u00a0· No people");
   });
 
   it.each([false, true])(

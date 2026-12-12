@@ -881,7 +881,7 @@ it.each(["en", "es"] as const)(
       `${locale === "en" ? "Periods" : "Periodos"}: ${longName} · ${locale === "en" ? "Zones" : "Zonas"}: Inside (12), Terrace (10)`,
     );
     expect(rows[0]!.querySelector('[part="phone-row-detail"]')?.textContent).toContain(
-      "Inside\u00a0(12), Terrace\u00a0(10)",
+      `${longName}\u00a0· ${locale === "en" ? "Zones" : "Zonas"}: Inside\u00a0(12), Terrace\u00a0(10)`,
     );
     expect(details[2]).toContain(VENUE_SERVICE_STRINGS[locale]["floor_plans.not_used"]);
     expect(phone.querySelector("tbody a[href]")).toBeNull();
