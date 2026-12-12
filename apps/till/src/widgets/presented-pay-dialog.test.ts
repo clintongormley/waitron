@@ -184,6 +184,38 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
   });
 
+  it("Cancel on the demo reader keeps the refusal shown and its link, until an outcome is chosen", async () => {
+    const el = await mount({
+      fixedReader: { name: t("card.instant_simulator") },
+      refusal: { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" },
+    });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    const link = () => root(el).querySelector("[data-recovery]");
+    const demo = async (button: string) => {
+      const waiting = root(el).querySelector("till-card-waiting")!;
+      await waiting.updateComplete;
+      (root(el).querySelector<HTMLElement>(button) ??
+        waiting.shadowRoot!.querySelector<HTMLElement>(button))!.click();
+      await el.updateComplete;
+    };
+    expect(actions(el).error).toBe(t("recovery.issuance_stopped"));
+
+    await take(el);
+    await demo("[data-demo-reader-cancel]");
+
+    expect(root(el).querySelector("till-card-waiting")).toBeNull();
+    expect(actions(el).error).toBe(t("recovery.issuance_stopped"));
+    expect(link()?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(paid).toEqual([]);
+
+    await take(el);
+    await demo("[data-demo-reader-captured]");
+
+    expect(paid).toEqual([{ method: "card", simulationOutcome: "captured" }]);
+    expect(actions(el).error).toBe("");
+    expect(link()).toBeNull();
+  });
+
   it("retries an unanswered demo payment with its original choice", async () => {
     const el = await mount({ fixedReader: { name: t("card.instant_simulator") } });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
@@ -1075,6 +1107,24 @@ describe("till-presented-pay-dialog: Defer payment", () => {
     expect(pressed).toEqual([]);
   });
 
+  it("says once that a payment could not be confirmed when Pay's red line says it too", async () => {
+    const said = t("deferred_close.payment_unconfirmed");
+    const el = await mount({
+      readerOnly: true,
+      deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
+    });
+
+    expect(root(el).querySelector("wt-form-actions")!.error).toBe(said);
+    expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
+    expect(deferred(el)!.disabled).toBe(true);
+    expect(deferred(el)!.getAttribute("aria-description")).toBe(said);
+
+    el.refusal = { code: "card_timeout" };
+    await el.updateComplete;
+    expect(root(el).querySelector("wt-form-actions")!.error).not.toContain(said);
+    expect(text(root(el).querySelector("[data-pay-deferred-reason]"))).toBe(said);
+  });
+
   it("is not shown when hidden, and is switched off while a payment is being taken", async () => {
     expect(deferred(await mount())).toBeNull();
     expect(deferred(await mount({ deferredOffered: { state: "hidden" } }))).toBeNull();
@@ -1084,6 +1134,310 @@ describe("till-presented-pay-dialog: Defer payment", () => {
     deferred(busy)!.click();
     await busy.updateComplete;
     expect(pressed).toEqual([]);
+  });
+});
+
+describe("till-presented-pay-dialog: while a card payment is unconfirmed", () => {
+  const said = () => t("deferred_close.payment_unconfirmed");
+  const recovery = (el: TillPresentedPayDialog) =>
+    root(el).querySelector<HTMLAnchorElement>("[data-recovery]");
+
+  it("shows Cash and Other card machine greyed, saying why, and Check again ready to press", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+
+    expect(methods(el)).toEqual(["card", "cash", "manual"]);
+    for (const method of ["cash", "manual"]) {
+      expect(tender(el, method)!.unavailable).toBe(true);
+      expect(tender(el, method)!.getAttribute("aria-description")).toBe(said());
+    }
+    expect(tender(el, "card")!.unavailable).toBe(false);
+    expect(charge(el).disabled).toBe(false);
+  });
+
+  it.each(["cash", "manual"])(
+    "a tap on greyed %s opens nothing, sends nothing and says what failed",
+    async (method) => {
+      const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+      const sent = capture<unknown>(el, "presented-pay");
+      expect(actions(el).error).not.toContain(said());
+
+      await pick(el, method);
+
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(field(el, "externalRef")).toBeNull();
+      expect(sent).toEqual([]);
+      expect(actions(el).error).toBe(said());
+      expect(recovery(el)).toBeNull();
+      expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    },
+  );
+
+  it("a tap after the box did not answer Check again says only that the payment could not be confirmed", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "sale.unconfirmed" } });
+    expect(actions(el).error).toBe(t("sale.unconfirmed"));
+
+    await pick(el, "cash");
+
+    expect(actions(el).error).toBe(said());
+  });
+
+  it.each([
+    { code: "sale.charged_not_recorded", reason: "disk_full", recoveryUrl: "/box-status" },
+    { code: "clock.unconfirmed" },
+    { code: "card_reader.not_set_up", text: t("card_reader.not_set_up") },
+  ])(
+    "a tap over the refusal $code keeps it and its link, and adds that the payment could not be confirmed",
+    async (refusal) => {
+      const el = await mount({
+        readerOnly: true,
+        refusal,
+        deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
+      });
+      const sent = capture<unknown>(el, "presented-pay");
+      const link = recovery(el)?.getAttribute("href");
+      expect(actions(el).error).toBe(refusalText(refusal));
+
+      for (const method of ["cash", "manual"]) await pick(el, method);
+
+      expect(actions(el).error).toBe(`${refusalText(refusal)} ${said()}`);
+      expect(recovery(el)?.getAttribute("href")).toBe(link);
+      expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it("after a tap over another refusal, Check again refused another way says only that", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "clock.unconfirmed" } });
+    await pick(el, "cash");
+
+    await take(el);
+    expect(actions(el).error).toBe(said());
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = { code: "bill.allocation_changed" };
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(refusalText({ code: "bill.allocation_changed" }));
+  });
+
+  it("the same refusal object returning after Check again is said alone", async () => {
+    const refusal = { code: "clock.unconfirmed" };
+    const el = await mount({ readerOnly: true, refusal });
+    await pick(el, "cash");
+    expect(actions(el).error).toBe(`${refusalText(refusal)} ${said()}`);
+
+    await take(el);
+    el.busy = true;
+    el.refusal = null;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = refusal;
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(refusalText(refusal));
+  });
+
+  it("says only what failed once more when Check again gets no answer again after a tap", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+    await pick(el, "cash");
+
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = { code: "card_timeout" };
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(refusalText({ code: "card_timeout" }));
+  });
+
+  it("says once what failed after a tap, with Defer payment switched off for it", async () => {
+    const el = await mount({
+      readerOnly: true,
+      refusal: { code: "card_timeout" },
+      deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
+    });
+    expect(text(root(el).querySelector("[data-pay-deferred-reason]"))).toBe(said());
+
+    await pick(el, "manual");
+
+    expect(actions(el).error).toBe(said());
+    expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
+  });
+
+  it("says why only once when the red line already says it", async () => {
+    const el = await mount({ readerOnly: true });
+
+    await pick(el, "cash");
+
+    expect(actions(el).error).toBe(said());
+  });
+
+  it("labels the reader's button Check again, sending the card as Charge does, until the card is answered", async () => {
+    const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
+    const sent = capture<PresentedPayDetail>(el, "presented-pay");
+
+    expect(text(charge(el))).toBe(es["bill_pay.recheck"]);
+    expect(charge(el).getAttribute("variant")).toBe("primary");
+    expect(charge(el).querySelector("wt-icon")?.getAttribute("name")).toBe("pay-card");
+    await take(el);
+    expect(sent).toEqual([{ method: "card", readerId: "r2" }]);
+
+    el.refusal = null;
+    await el.updateComplete;
+    expect(text(charge(el))).toBe(es["bill_pay.recheck"]);
+    setLocale("en-GB");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(text(charge(el))).toBe("Check again");
+
+    el.readerOnly = false;
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    expect(text(charge(el))).toBe("Try again");
+    el.refusal = null;
+    await el.updateComplete;
+    expect(text(charge(el))).toBe(`Charge ${money("62.40")}`);
+  });
+
+  it.each([
+    { over: "card_timeout", refusal: { code: "card_timeout" } },
+    { over: "no refusal", refusal: null },
+    {
+      over: "sale.charged_not_recorded",
+      refusal: { code: "sale.charged_not_recorded" },
+    },
+  ])("shows Check again, no link and no manager over $over", async ({ refusal }) => {
+    const el = await mount({ readerOnly: true, refusal });
+    expect(recovery(el)).toBeNull();
+    expect(actions(el).error).toBe(refusal === null ? said() : refusalText(refusal));
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(charge(el).disabled).toBe(false);
+  });
+
+  it("shows Check again, not Try again, and no link while the Demo card reader's payment waits for its answer", async () => {
+    const el = await mount({
+      readerOnly: true,
+      fixedReader: { name: t("card.instant_simulator") },
+      pendingSimulationOutcome: "attempting",
+    });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(recovery(el)).toBeNull();
+    await take(el);
+    expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
+  });
+
+  it("keeps Open recovery beside Check again when a refusal names a recovery page", async () => {
+    const el = await mount({
+      readerOnly: true,
+      refusal: { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" },
+    });
+
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(recovery(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(text(recovery(el))).toBe(t("recovery.open"));
+  });
+
+  /** What the red line says, as a person reads it. */
+  const line = (el: TillPresentedPayDialog) =>
+    text(actions(el).shadowRoot!.querySelector('[role="alert"]'));
+
+  it("says nothing of a manager until Check again has come back with no outcome, then offers both", async () => {
+    const el = await mount({ readerOnly: true, refusal: null });
+    expect(line(el)).toBe(said());
+
+    el.checkedAgain = true;
+    await el.updateComplete;
+
+    expect(line(el)).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(recovery(el)).toBeNull();
+  });
+
+  const noReader = {
+    roles: equipmentWith(null).roles.map((role) =>
+      role.role === "card_terminal" ? { ...role, choices: [] } : role,
+    ),
+  };
+  const busyReaders = {
+    roles: equipmentWith(null).roles.map((role) =>
+      role.role === "card_terminal"
+        ? { ...role, choices: role.choices.map((choice) => ({ ...choice, busy: true })) }
+        : role,
+    ),
+  };
+  it("leaves the manager out where a reader can still be picked for Check again", async () => {
+    const el = await mount({ readerOnly: true, equipment: equipmentWith(null) });
+
+    expect(tender(el, "card")!.disabled).toBe(true);
+    expect(line(el)).toBe(said());
+  });
+
+  it.each([
+    {
+      device: "may not take cards on a reader",
+      over: { capabilities: ["hand-keyed-card-payment"] },
+    },
+    { device: "has no reader it can pick", over: { equipment: noReader } },
+    { device: "has only readers in use elsewhere", over: { equipment: busyReaders } },
+  ] as { device: string; over: Partial<TillPresentedPayDialog> }[])(
+    "asks for a manager alone, with no link, where the device $device, so Check again cannot be pressed",
+    async ({ over }) => {
+      const el = await mount({ readerOnly: true, checkedAgain: true, ...over });
+
+      const card = tender(el, "card");
+      expect(card === null || card.disabled).toBe(true);
+      expect(recovery(el)).toBeNull();
+      expect(line(el)).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
+    },
+  );
+
+  it.each([
+    { device: "a reader", over: {} },
+    { device: "no reader it can pick", over: { equipment: noReader } },
+  ] as { device: string; over: Partial<TillPresentedPayDialog> }[])(
+    "leaves the manager out, on a device with $device, for a card the box has yet to record",
+    async ({ over }) => {
+      const el = await mount({
+        readerOnly: true,
+        checkedAgain: true,
+        recordedLater: true,
+        ...over,
+      });
+
+      expect(line(el)).toBe(said());
+    },
+  );
+
+  it("leaves the manager out over a refusal that names a recovery page", async () => {
+    const refusal = { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" };
+    const el = await mount({ readerOnly: true, checkedAgain: true, refusal });
+
+    expect(line(el)).toBe(refusalText(refusal));
+    expect(recovery(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+  });
+
+  it("keeps every way to pay and no link once the card is answered", async () => {
+    const el = await mount({ readerOnly: true });
+    el.readerOnly = false;
+    await el.updateComplete;
+
+    expect(tender(el, "cash")!.unavailable).toBe(false);
+    expect(tender(el, "manual")!.unavailable).toBe(false);
+    expect(recovery(el)).toBeNull();
+    await pick(el, "cash");
+    expect(root(el).querySelector("[data-cash-pay]")).not.toBeNull();
+  });
+
+  it("still says the reader is not set up when the till has no reader", async () => {
+    const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
+
+    expect(text(root(el).querySelector("[data-pay-no-method]"))).toBe(t("card_reader.not_set_up"));
+    expect(tender(el, "cash")!.unavailable).toBe(true);
   });
 });
 

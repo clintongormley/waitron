@@ -12,6 +12,27 @@ reshaped (see "Dropped from the earlier plan").
 Watcher cleared 22:47 with changes (a)–(f), folded here (lane L `questions.md`, "WATCHER 2026-12-08
 22:47").
 
+**11 Dec 2026, for the owner's answers of 10 Dec** (lane L `archive/questions-to-2026-12-10.md`,
+"OWNER ANSWER — #5670"): where this plan says Pay "offers only Charge" after an unanswered card,
+Pay now shows Cash and Other card machine greyed (a tap sends nothing and says the payment could
+not be confirmed), labels the reader button **Check again** (`bill_pay.recheck`), and shows **Check card payments /
+sign in** at once. The Counter's card outcome gains one new string, `card.payment_unconfirmed`, for
+a box's `pending` answer. Later on 11 Dec the owner had **Check card payments / sign in** removed
+wherever **Check again** shows ("the button below says \"check again\". that means we can delete the
+link"); a device whose profile takes no card on a reader, so Pay shows no **Check again**, keeps it.
+The watcher extended that the same night to the payment confirmation the Counter and the part-payment
+window show (12 Dec 00:45).
+
+**12 Dec 2026, for the owner's answer of 11:58** ("don't link to the dashboard. either add "or ask a
+manager to finalise the payment in the dashboard." or add the ability to do so to the handheld in
+find a bill, and link to that"): the till no longer draws **Check card payments / sign in** anywhere.
+Once the box answers **Check again** without settling the payment, Pay, Find a bill's Pay and that
+confirmation add "Check again, or ask a manager to finalise the payment in the dashboard."; Pay on a
+device that cannot press **Check again** adds "Ask a manager to finalise the payment in the
+dashboard." A2023 builds the till's own step.
+Opening Pay on such a bill also asks the box whether the payment has ended, and
+brings Pay to what the bill owes now before every way to pay comes back.
+
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built
 now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
@@ -52,7 +73,7 @@ the window). Each picture is in English and Spanish, light and dark, at 390 px; 
 | --- | --- |
 | The window | `till-find-bill-dialog` on `wt-dialog` (`apps/till/src/widgets/find-bill-dialog.ts:411-428`) |
 | Bill number, table, "€52.00 owed" | the window's summary (`find-bill-dialog.ts:478-482`); money by `formatMoney` (`:406`), DESIGN.md Formats → Money; "S/101" as the box sends it, Formats → Invoice and document numbers |
-| Full invoice instead, Defer payment, Reopen bill | `wt-choice-tile size="row"` (`find-bill-dialog.ts:486-527`), unchanged |
+| Full invoice instead, Defer payment, Reopen bill | `wt-choice-tile size="row"` (`find-bill-dialog.ts:486-527`), unchanged (10 Dec, review fix: Defer payment and Reopen bill are greyed while Pay offers only Charge on the bill) |
 | Back to results, **Pay €52.00**, the red line | `wt-form-actions` with `error` and `stacked` (`find-bill-dialog.ts:530-561`), DESIGN.md Patterns → Button row and Refusal line; words `find_bill.back` and `bill_pay.amount_pay`, "Pay {amount}" / "Cobrar {amount}" (`apps/till/src/i18n/strings.ts:2466`, `:5538`), an existing string |
 | Pay's screen: Back, "Pay", "S/101", To pay €52.00, the device button | `till-presented-pay-dialog` → `quietPay` (`presented-pay-dialog.ts:475-566`; `quiet-pay.ts:191`); back is `action.back` when no table name is given (`presented-pay-dialog.ts:483`); device button and sheet `payDeviceSheet` (`:486`; `pay-device-sheet.ts:37`), DESIGN.md Patterns → Top bar |
 | Charge, Cash, Other card machine | `quietTenderActions` (`presented-pay-dialog.ts:541-563`; `quiet-pay.ts:277`) |
@@ -64,7 +85,8 @@ the window). Each picture is in English and Spanish, light and dark, at 390 px; 
 | A payment sent with no answer | Pay's locked view with Confirm payment (`presented-pay-dialog.ts:587-638`) |
 | Paid (C4) | the Paid screen the window's Cash ends on today: `#showTicket(…, settlementForTicket("counter", …))` (`till-app.ts:6103`; `state/paid-settlement.ts:13-25`), with the reader's name as Pay passes it (`till-app.ts:11714-11717`) |
 
-No new shared piece, string or format. One shared piece gains a user: `otherCardPay` moves into
+No new shared piece, string or format. (Watcher, 10 Dec 03:57: one new string,
+`find_bill.reader_unanswered`.) One shared piece gains a user: `otherCardPay` moves into
 `till-presented-pay-dialog` (Task 3); its entry in `docs/developers/shared-pieces.md` and
 `design-system.md` gets the new user in the same PR.
 
@@ -270,7 +292,12 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
      - Refusals from cash and Other card machine show on Pay as `#counterRefusal` words
        (`:11602-11616`), not in the window.
      - Reopening a bill with an unanswered reader payment shows the window's "sale.unconfirmed"
-       line (`:5458-5475` also reads `#unknownCardOutcome`).
+       line (`:5458-5475` also reads `#unknownCardOutcome`). (Watcher, 10 Dec 03:57: where the box
+       says it was the card reader that did not answer, the line says the reader did not answer
+       instead, "find_bill.reader_unanswered".) (11 Dec, after the Codex review: where the box
+       answers only that the card is still `pending`, Pay shows no timeout words and both Pay and
+       the window say "deferred_close.payment_unconfirmed"; Pay still offers only Charge and
+       resends the same submission.)
      - If this does not fit the 29 lines left, move more of `#onFindBillPay` into the new file;
        do not raise the cap without the watcher.
 
@@ -289,7 +316,8 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
        and Try again; there is no second POST.
      - **Cancel payment** posts `/payments/<submissionId>/cancel`; a declined answer then shows
        "No payment was taken."
-     - **Timeout** → close Pay, reopen the bill from Find a bill → "sale.unconfirmed"; the next
+     - **Timeout** → close Pay, reopen the bill from Find a bill → "find_bill.reader_unanswered"
+       (watcher, 10 Dec 03:57; "sale.unconfirmed" when the box itself did not answer); the next
        Charge resends the same `submissionId`.
      - **An answer after Pay closed** opens no Paid screen and shows nothing.
      - **An unanswered cash payment** (watcher, 22:47, change d): a found bill whose cash payment
@@ -404,6 +432,8 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
      plus Pay over the window at 1280 px (the window's cash screen docks today,
      `find-bill-dialog.ts:415`), for lane P's finish read.
    - The PR's `Design rule change:` line: none; it builds DESIGN.md's entry from #5635.
+     (Watcher, 9 Dec 20:28: the PR carries such lines, for the "only Charge" Pay and the 1280 px
+     placement.)
 
 ## 8. Dropped from the earlier plan
 
@@ -435,11 +465,13 @@ Task 2 (`dining` optional). §10 gives the order and sizes.
 3. **Where Pay sits over the window on a wide till: accepted as recommended** (change f). The
    1280 px picture in Task 5 settles whether Pay uses the window's docking into the order column
    (`find-bill-dialog.ts:76-79`, `:415`) or the `panelInset` Pay takes from
-   `#payOrderPanePlacement` (`till-app.ts:7736`).
+   `#payOrderPanePlacement` (`till-app.ts:7736`). (Watcher, 9 Dec 20:28: Pay sits in the right-hand
+   panel; built with `panelInset`.)
 4. **Pay's Other card machine everywhere, not Find a bill only: dropped as a question** (change b).
    The redesign spec §7.9 already decides it (D2).
 
-Rule 4: no new refusal sentence. Pay's reader timeout words end with a next-step sentence
+Rule 4: no new refusal sentence (superseded by the watcher, 10 Dec 03:57:
+`find_bill.reader_unanswered`). Pay's reader timeout words end with a next-step sentence
 (`strings.ts:1147`). That sentence is left for A1958, as the watcher ruled at 18:19.
 
 ## 10. Tests, size, risk, landing

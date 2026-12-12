@@ -37,6 +37,7 @@ function hostFor(answer: Answer) {
     close: vi.fn(),
     showRefusal: vi.fn(),
     rereadSetup: vi.fn(),
+    rereadBills: vi.fn(),
   };
   return { host, handled };
 }

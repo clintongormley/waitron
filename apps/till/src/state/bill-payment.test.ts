@@ -5,6 +5,8 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import { pickedDishNames, shownPickQuantity } from "../widgets/items-pay.js";
 import {
+  afterCheckAgain,
+  chargedRefusal,
   confirmationOf,
   isLatestSend,
   itemsPayLines,
@@ -23,6 +25,47 @@ import {
   type Submission,
 } from "./bill-payment.js";
 import { payPortionGroups } from "./items-paid.js";
+
+describe("afterCheckAgain", () => {
+  it.each([{ code: "network" }, { code: "sale.charged_not_recorded", reason: "partial_refund" }])(
+    "notes that Check again came back with no outcome for %j",
+    (refusal) => {
+      expect(afterCheckAgain(refusal)).toEqual({ ...refusal, checkedAgain: true });
+    },
+  );
+
+  it.each([
+    { code: "sale.charged_not_recorded", reason: "disk_full" },
+    { code: "sale.charged_not_recorded", reason: "clock_unusable" },
+    { code: "sale.charged_not_recorded", reason: "clock_unconfirmed" },
+    { code: "sale.charged_not_recorded", recoveryUrl: "/recovery/fiscal-conflict" },
+  ])("leaves %j, which says what the payment waits for, as it is", (refusal) => {
+    expect(afterCheckAgain(refusal)).toBe(refusal);
+  });
+});
+
+describe("chargedRefusal", () => {
+  const charged = (reason: string) => ({ code: "sale.charged_not_recorded", reason });
+
+  it("keeps a first refusal as it is", () => {
+    expect(chargedRefusal(undefined, charged("partial_refund"))).toEqual(charged("partial_refund"));
+  });
+
+  it("keeps a known charge over a refusal that says nothing of it", () => {
+    const earlier = charged("disk_full");
+    expect(chargedRefusal(earlier, { code: "storage.disk_full" })).toBe(earlier);
+  });
+
+  it("takes a later cause for the known charge, as a Check again that settled nothing", () => {
+    expect(chargedRefusal(charged("disk_full"), charged("issuance_refused"))).toEqual({
+      ...charged("issuance_refused"),
+      checkedAgain: true,
+    });
+    expect(chargedRefusal(charged("partial_refund"), charged("disk_full"))).toEqual(
+      charged("disk_full"),
+    );
+  });
+});
 
 describe("isLatestSend", () => {
   it("is true for the bill's current turn", () => {

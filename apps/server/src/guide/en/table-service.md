@@ -142,8 +142,8 @@ receipt, go back to Pay and answer that question before recording the charge.
 If your venue takes tips, enter the tip in Table or Counter **Pay** before choosing the machine
 so the amount you type includes it.
 
-For an ordinary Counter payment or **Find a bill**, enter the machine name by hand. Use **Card
-taken on** to record which account received the payment when the venue has SumUp connected.
+For an ordinary Counter payment, enter the machine name by hand. Use **Card taken on** to record
+which account received the payment when the venue has SumUp connected.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
 machines** shows the current payment state and successful refunds, even if they changed later.
@@ -1062,9 +1062,9 @@ bill in a different period.
 If a payment is recorded as not taken, you can try it again. If its result is unconfirmed, choose
 **Check again** to continue the same payment before taking another. If it was not recorded, this
 may charge the card or record the cash payment.
-If a payment stays pending, or the card was charged but the payment was not recorded, choose
-**Check card payments / sign in**. Do not charge an already charged card again. Sign in there to check or
-record the provider’s confirmed outcome under **Bill payments**. After recording it, reopen the
+If a payment stays pending, or the card was charged but the payment was not recorded, open
+**Check card payments** under **Sales and tax** in the dashboard. Do not charge an already charged card again.
+Check or record the provider’s confirmed outcome there under **Bill payments**. After recording it, reopen the
 bill and collect only its outstanding balance.
 
 If that check fails, follow [A card-payment check failed](table-service.md#card-check-failed) below.
@@ -1478,8 +1478,9 @@ When this device is approved for another profile you are allowed to use, open **
 **Device profile** and tap **Switch**.
 
 Before switching, park or clear the order in progress. If a card payment is still in progress,
-choose **Check card payments / sign in** to check its outcome, signing in there if asked.
-Then try **Switch** again. **Cancel** keeps the current profile.
+wait until its result is known, then try **Switch** again. If the result stays unconfirmed, open its
+bill and choose **Check again** on its payment. If that does not settle it, a manager can look into it in
+**Check card payments** under **Sales and tax** in the dashboard. **Cancel** keeps the current profile.
 Other staff signed in on this device are signed out if the new profile does not allow them to sign in.
 To choose which zones this device shows, see
 [Choose the zones this device shows](table-service.md#device-zones).
@@ -1526,8 +1527,8 @@ unsent dishes wait until you show the zone again.
 If Waitron says a check failed and the new invoice record was not saved, the invoice action hit a
 fault in Waitron. The attempt does not use an invoice number. Invoices already stored stay unchanged.
 
-If you already charged the card, do not charge it again. Keep the bill and payment details.
-If the till offers **Check card payments / sign in**, choose it to check the charge.
+If you already charged the card, do not charge it again. Keep the bill and payment details. A manager
+can check the charge in **Check card payments** under **Sales and tax** in the dashboard.
 
 ## Pay and send at a table {#pay-and-send}
 
@@ -1673,9 +1674,9 @@ review, **Pay** or the same guest's share, wherever you chose the method, and ta
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
 keep the choices you made before choosing the method. On a bill already presented, **Cash** opens
 the same screen for the whole bill, and its one press takes the payment. **Back** there returns to
-the previous screen at once and takes nothing. In **Find a bill**, **Cash** or **Collect** on a
-bill still owed opens the same screen for what it still owes. **Back** or Escape returns at once and
-takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
+the previous screen at once and takes nothing. In **Find a bill**, **Pay** on a bill
+still owed opens **Pay** for what it still owes, with the same ways to pay as a bill already
+presented. **Back** there returns to the bill and takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
 opens the same screen for what the order still owes. **Back** or Escape returns to the order at once
 and takes nothing.
 
@@ -1693,14 +1694,14 @@ To use a separate machine, follow [Use another card machine](table-service.md#ou
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take a tip off before starting the payment, whether you or the guest
 chose it, choose **Remove tip** beside it.
-For ordinary Counter payments or **Find a bill**, enter the tip with the other
-payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
+For ordinary Counter payments, enter the tip with the other payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10
 tip. If the venue does not take tips, use the amount the refusal says can be charged.
 
 After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
 insert their card on that reader. If the reader declines the card, choose **Try again**.
+If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill, or when you open **Pay** again after the box has finished with that payment.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
@@ -1735,10 +1736,10 @@ payment was not recorded, it may charge the card or record the cash payment. Kee
 and reader details while you establish the result.
 
 If the payment is shown as not taken, you can take it again. If it stays pending, or the card was
-charged but the payment was not recorded, choose **Check card payments / sign in** and follow
-[Check a card before cancelling](table-service.md#cancel-pending-card). Do not charge a card you
-know has already been charged. If the check fails, follow
-[A card-payment check failed](table-service.md#card-check-failed).
+charged but the payment was not recorded, open **Check card payments** under **Sales and tax** in
+the dashboard and follow
+[A card-payment check failed](table-service.md#card-check-failed). Do not charge a card you know has
+already been charged.
 
 ## Take off a booking's payment {#booking-payment}
 

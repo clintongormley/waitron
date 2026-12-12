@@ -52,7 +52,7 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { recoveryLink } from "./recovery-refusal.js";
+import { orManagerFinalises, recoveryLink } from "./recovery-refusal.js";
 import { PayMessages } from "./bill-pay-messages.js";
 import { showPayingGuest } from "./pay-paying-row.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
@@ -2323,6 +2323,7 @@ export class TillBillPayDialog extends LitElement {
         ? ""
         : this.#messages.bottom(new Map()) ||
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      recovery: recoveryLink(this.#shownRefusal),
       notice: this.notice,
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
@@ -2450,7 +2451,11 @@ export class TillBillPayDialog extends LitElement {
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
     const unanswered = ownReceiptAsked && this.ownReceipt === null;
     const errors = this.#messages.fieldErrors(new Map());
-    const bottom = this.#messages.bottom(errors);
+    const checkedAgain = this.#shownRefusal?.checkedAgain === true;
+    const bottom = orManagerFinalises(
+      this.#messages.bottom(errors),
+      checkedAgain ? "pressed" : null,
+    );
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
     const waitsForCard = onReader && this.cardReader !== "simulator";

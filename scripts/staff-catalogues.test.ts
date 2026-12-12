@@ -126,7 +126,7 @@ function tillSignInAndShell(
 function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(recovery|offline|trust|staff_notice|server|cloud_emergency|update|disk_stop|payments_paused|box_time)\.|^invoice\.(office_(paper_out|hold)$|delivery_held_no_reason$|delivery_hold_)|^sale\.unconfirmed$|^bill_pay\.card_recovery_open$|^action\.open_drawer$/.test(
+      /^(recovery|offline|trust|staff_notice|server|cloud_emergency|update|disk_stop|payments_paused|box_time)\.|^invoice\.(office_(paper_out|hold)$|delivery_held_no_reason$|delivery_hold_)|^sale\.unconfirmed$|^bill_pay\.(recheck_or_manager|manager_finalises)$|^action\.open_drawer$/.test(
         key,
       ),
     ),

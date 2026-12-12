@@ -599,8 +599,9 @@ The default slot scrolls between them. Always set `body-label` so the area has a
 becomes a keyboard tab stop. For a modal, put the panel inside `wt-dialog full-screen`. The
 dialog's outer body clips its content, so the panel supplies the scrolling. Set the dialog's
 `aria-label` and put any heading or description in the panel itself. Send Back through
-`requestClose` to keep the dialog's leave check. In a wide till order, set `panelInset` on the
-dialog to the measured edge of the order column, in pixels; unset, a full-screen dialog uses
+`requestClose` to keep the dialog's leave check. On a wide till, set `panelInset` on the
+dialog to the order column's edge, in pixels, or to where that edge would be when no order is on
+show; unset, a full-screen dialog uses
 `--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet that slides up its own
 height from the bottom, white, with a line over its top and down its sides; its handle is `part="handle"`,
 so a sheet can take its touch gestures. The panel does not draw what is behind it: for the veil in
@@ -1918,6 +1919,14 @@ editor, below):
   ("quiet Pay while this bill has unsent dishes"), `widgets/tender-pay.test.ts` ("A803 table pay"),
   `till-app-bill-payments.test.ts` ("A803 quiet Pay …") and
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
+  **Exception: Cash and Other card machine on Pay while a card payment is unconfirmed** (owner,
+  10 Dec 2026, A1945): on a presented bill's Pay and on the Pay Find a bill's window opens, they are drawn
+  `unavailable`; the tap sends nothing and explains (`deferred_close.payment_unconfirmed`), in place of
+  a `card_timeout` or `sale.unconfirmed` refusal, and after any other refusal
+  shown (this branch's choice, not the owner's).
+  Guards: in `apps/till/src/`, `widgets/presented-pay-dialog.test.ts` ("while a card payment is
+  unconfirmed"), `widgets/presented-pay-dialog.a11y.test.ts` (both themes),
+  `till-app-handheld-pay.test.ts` and `till-app-find-bill-pay.test.ts` ("greyed %s").
   Not covered: a button disabled only while a request is being sent, an action blocked by its own
   field checks on other screens, and the sign-in screens. Nothing guards it across screens.
   **Exception: the manager's PIN's Authorise** (`till-supervisor-override-dialog`) stays `primary`
@@ -2774,7 +2783,8 @@ no word in front; a table held by another party with no name of its own reads "S
 
 `otherCardPay(view)` (`apps/till/src/widgets/other-card-pay.ts`) returns the whole screen, drawn
 through `quietPay`; the caller adds `otherCardPayStyles` to its styles. The caller holds the state
-and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `notice` (what a
+and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `recovery` (the
+refusal's recovery link, or `nothing`), `notice` (what a
 sticker's tap or scan did while the screen is open, drawn under the fields), `busy` and `ready`. The screen sends no events; it calls
 `choose(id)`, `type(reference)`, `record()` (It went through, and Enter in the operation number
 while It went through is enabled), `decline()` (It was declined) and `back()`. The same file's

@@ -474,6 +474,20 @@ it("shows a reader's pick-up notice on Other card machine", async () => {
   expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(picked);
 });
 
+it("links a refusal on Other card machine to the recovery page it names", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await click(el, "[data-quiet-pay-manual]");
+  expect(root(el).querySelector("[data-recovery]")).toBeNull();
+
+  el.refusal = { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" };
+  await el.updateComplete;
+
+  expect(root(el).querySelector(".other-card-fields")).not.toBeNull();
+  expect(root(el).querySelector("[data-recovery]")?.getAttribute("href")).toBe(
+    "/recovery/fiscal-conflict",
+  );
+});
+
 it("shows the only card machine with its label above the name and destination", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   el.otherCardMachines = [{ id: "bar", name: "Bar terminal", paysInto: "other" }];

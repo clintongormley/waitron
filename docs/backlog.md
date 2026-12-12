@@ -497,8 +497,13 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
-  Bring the venue's Other card machines picker to ordinary Counter payments and Find a bill.
+  Bring the venue's Other card machines picker to ordinary Counter payments.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
+
+- **A2023. A manager records a card payment's outcome on the till (owner, 2026-12-12).** Where Check
+  again cannot settle a card payment, a manager signs in on the till in Find a bill and records it;
+  the till's "ask a manager to finalise the payment in the dashboard" then links to that step.
+  Drawings go to the owner first.
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card needs Give cash refunds. The till asks a
   holder's PIN only when the person lacks it. The till offers the cash choice for a card in both

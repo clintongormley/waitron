@@ -151,7 +151,7 @@ ticket, vuelve a Cobrar y responde antes de registrar el cobro.
 Si el local acepta propinas, introduce la propina en **Cobrar** en la mesa o en el mostrador
 antes de elegir el datáfono para incluirla en el importe.
 
-En un cobro directo en el mostrador o **Buscar cuenta**, escribe el nombre del datáfono. Si el
+En un cobro directo en el mostrador, escribe el nombre del datáfono. Si el
 local tiene SumUp conectado, indica en **Tarjeta cobrada en** en qué cuenta recibiste el pago.
 
 Puedes consultar estos datos en **Ventas y recaudación** al seleccionar un solo día. **Otros terminales**
@@ -1128,9 +1128,9 @@ en las facturas pueden situar la cuenta en otro período.
 Si un cobro consta como no cobrado, puedes volver a cobrarlo. Si su resultado no se ha confirmado,
 elige **Comprobar de nuevo** para continuar ese mismo cobro antes de cobrar otro. Si no estaba
 registrado, puede cobrar la tarjeta o registrar el efectivo.
-Si un pago sigue pendiente, o la tarjeta ya se ha cobrado pero el pago no se ha registrado, elige
-**Comprobar pagos con tarjeta / acceder**. No vuelvas a cobrar una tarjeta ya cobrada. Inicia sesión para
-consultar o registrar el resultado confirmado por el proveedor en **Pagos de cuentas**. Después
+Si un pago sigue pendiente, o la tarjeta ya se ha cobrado pero el pago no se ha registrado, abre
+**Comprobar pagos con tarjeta** en **Ventas e impuestos** del panel. No vuelvas a cobrar una tarjeta ya cobrada.
+Allí, en **Pagos de cuentas**, consulta o registra el resultado confirmado por el proveedor. Después
 de registrarlo, vuelve a abrir la cuenta y cobra solo su saldo pendiente.
 
 Si falla esa comprobación, sigue [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed).
@@ -1569,9 +1569,10 @@ Cuando este dispositivo está aprobado para otro perfil que tienes permiso para 
 **Perfil de dispositivo** y toca **Cambiar**.
 
 Antes de cambiar, aparca o vacía el pedido en curso. Si hay un pago con tarjeta en curso,
-elige **Comprobar pagos con tarjeta / acceder** para consultar el resultado e inicia
-sesión allí si se solicita. Después, vuelve a pulsar **Cambiar**. **Cancelar** mantiene el
-perfil actual.
+espera a conocer el resultado y vuelve a pulsar **Cambiar**. Si el resultado sigue sin confirmarse,
+abre la cuenta y elige **Comprobar de nuevo** en su pago. Si así no se resuelve, un encargado puede
+revisarlo en **Comprobar pagos con tarjeta**, en **Ventas e impuestos** del panel. **Cancelar**
+mantiene el perfil actual.
 Las otras personas que tengan sesión en este dispositivo salen de ella si el nuevo perfil no les
 permite iniciar sesión.
 Para elegir qué zonas muestra este dispositivo, consulta
@@ -1622,8 +1623,9 @@ Si Waitron indica que una comprobación ha fallado y que no se ha guardado el nu
 facturación, la operación de factura ha encontrado un fallo de Waitron. El intento no consume un
 número de factura. Las facturas ya guardadas no cambian.
 
-Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago.
-Si la caja ofrece **Comprobar pagos con tarjeta / acceder**, elígelo para comprobar el cobro.
+Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago. Un
+encargado puede comprobar el cobro en **Comprobar pagos con tarjeta**, en **Ventas e impuestos** del
+panel.
 
 ## Cobra y envía desde una mesa {#pay-and-send}
 
@@ -1776,9 +1778,9 @@ Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisió
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y
 conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás** vuelve allí a la pantalla
-anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
-con importe pendiente abre la misma pantalla con lo que queda por pagar. **Atrás** o Esc vuelve al
-momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
+anterior al momento y no cobra nada. En **Buscar cuenta**, **Cobrar** en una cuenta con importe
+pendiente abre **Cobrar** con lo que queda por pagar, con las mismas formas de pago que una cuenta
+ya presentada. **Atrás** vuelve allí a la cuenta y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás** o Esc vuelve al
 pedido al momento y no cobra nada.
 
@@ -1797,8 +1799,7 @@ botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
 o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, la hayas elegido tú o el
 cliente, pulsa **Quitar propina** a su lado.
-En un cobro directo en el mostrador o **Buscar cuenta**, introduce la
-propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
+En un cobro directo en el mostrador, introduce la propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
 cuenta, la propina y el cargo en la tarjeta.
 Una cantidad superior a lo que queda se convierte en propina: confirma con el cliente el cargo
 completo antes de enviarlo. Por ejemplo, aportar 50 € con tarjeta cuando quedan 40 € descuenta
@@ -1807,6 +1808,7 @@ mensaje indica que se puede cobrar.
 
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
+Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla de cobro de esta caja muestra **Comprobar de nuevo** en lugar de **Cobrar** para esa cuenta, con **Efectivo** y **Otro datáfono** en gris. Pulsa **Comprobar de nuevo**. **Efectivo** y **Otro datáfono** vuelven cuando el lector responde a un **Comprobar de nuevo** posterior de esa cuenta, o al abrir de nuevo la pantalla de cobro cuando el servidor ya ha terminado con ese pago.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
@@ -1843,10 +1845,10 @@ pago no estaba registrado, puede cobrar la tarjeta o registrar el efectivo. Cons
 del efectivo y del lector mientras averiguas el resultado.
 
 Si el pago figura como no cobrado, puedes cobrarlo de nuevo. Si sigue pendiente, o la tarjeta se
-cobró pero el pago no se registró, elige **Comprobar pagos con tarjeta / acceder** y sigue
-[Comprobar un pago con tarjeta antes de cancelar](table-service.md#cancel-pending-card). No vuelvas
-a cobrar una tarjeta que sabes que ya se ha cobrado. Si falla la comprobación, sigue
-[Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed).
+cobró pero el pago no se registró, abre **Comprobar pagos con tarjeta** en **Ventas e impuestos**
+del panel y sigue
+[Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed). No vuelvas
+a cobrar una tarjeta que sabes que ya se ha cobrado.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

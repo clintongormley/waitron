@@ -273,6 +273,8 @@ interface QuietTenderAction {
   run: () => void;
   disabled?: boolean;
   primary?: boolean;
+  /** Why the button is greyed out; it still answers a tap, so `run` must start nothing. */
+  unavailable?: string;
 }
 
 export function quietTenderActions(
@@ -284,7 +286,8 @@ export function quietTenderActions(
     cash,
     manual,
   }: {
-    card?: QuietTenderAction & { retry: boolean };
+    /** `checkAgain`: the card already sent has no known outcome. */
+    card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
     cash?: QuietTenderAction;
     manual?: QuietTenderAction;
   },
@@ -299,6 +302,8 @@ export function quietTenderActions(
           variant=${manual.primary ? "primary" : "ghost"}
           .loading=${busy && manual.primary === true}
           .disabled=${busy || manual.disabled === true}
+          .unavailable=${manual.unavailable !== undefined}
+          aria-description=${manual.unavailable ?? nothing}
           @click=${manual.run}
           >${manual.primary ? cardIcon : nothing}${t(
             manual.primary ? "tender.card" : "bill_pay.method_other_terminal",
@@ -313,7 +318,13 @@ export function quietTenderActions(
           .loading=${busy}
           .disabled=${busy || card.disabled === true}
           @click=${card.run}
-          >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
+          >${cardIcon}${
+            card.retry
+              ? t("bill_pay.retry")
+              : card.checkAgain
+                ? t("bill_pay.recheck")
+                : fill(t("bill_pay.charge_on_reader"), { amount })
+          }</wt-button
         >`
   }${manual?.primary ? manualButton : nothing}`;
   const cashButton =
@@ -323,6 +334,8 @@ export function quietTenderActions(
           data-quiet-pay-cash
           variant=${cash.primary ? "primary" : "secondary"}
           .disabled=${busy || cash.disabled === true}
+          .unavailable=${cash.unavailable !== undefined}
+          aria-description=${cash.unavailable ?? nothing}
           @click=${cash.run}
           >${t("tender.cash")}</wt-button
         >`;

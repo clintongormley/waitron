@@ -952,11 +952,9 @@ export const en = {
   "find_bill.owes": "{amount} owed",
   "find_bill.left_on": "Left without paying on {date}",
   "find_bill.left": "Left without paying",
-  "find_bill.cash": "Cash",
-  "find_bill.card": "Card on the terminal",
-  "find_bill.card_reference": "Terminal operation number (optional)",
-  "find_bill.confirm": "Collect {amount}",
   "find_bill.back": "Back to results",
+  "find_bill.reader_unanswered":
+    "The card reader did not answer. The payment may have gone through.",
   "find_bill.reopen_counter": "the counter",
   "find_bill.reopen_at": "Reopen at",
   "find_bill.reopen_no_tables": "No tables to choose from.",
@@ -1220,6 +1218,7 @@ export const en = {
   "card.capture_warning": "The reader was asked for {requested} and took {actual}.",
   "card.declined": "Card declined",
   "card.no_answer": "The card reader did not answer",
+  "card.payment_unconfirmed": "This payment could not be confirmed and may have gone through.",
   "card.pending_check":
     "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed.",
   "card.insufficient_funds": "Card declined: not enough funds",
@@ -2211,6 +2210,7 @@ export const en = {
     "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
   "sale.charged_clock_unconfirmed":
     "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Recording this payment does not charge the card again.",
+  "bill_pay.charged_not_recorded": "Card charged, but the payment is not recorded.",
   "bill_pay.charged_clock_unconfirmed":
     "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Once it is confirmed, the payment is recorded automatically.",
   "bill_pay.charged_clock_unusable":
@@ -2652,6 +2652,9 @@ export const en = {
   "bill_pay.unconfirmed_elsewhere_handheld": "A payment on this bill could not be confirmed.",
   "bill_pay.unanswered_title": "Payment not confirmed",
   "bill_pay.recheck": "Check again",
+  "bill_pay.recheck_or_manager":
+    "Check again, or ask a manager to finalise the payment in the dashboard.",
+  "bill_pay.manager_finalises": "Ask a manager to finalise the payment in the dashboard.",
   "bill_pay.sending_title": "Waiting for the box",
   "bill_pay.sending": "A payment on this bill is still waiting for the box.",
   "bill_pay.reader_not_held": "This device no longer has that card reader. No card was charged.",
@@ -2663,7 +2666,6 @@ export const en = {
   "bill_pay.not_checked":
     "The box could not check this payment. The first payment may have gone through.",
   "bill_pay.ticket_unread": "Payment recorded. The receipt could not be loaded.",
-  "bill_pay.card_recovery_open": "Check card payments / sign in",
   "bill_pay.payment_failed": "This payment is recorded as not taken.",
   "bill_pay.cancel_reader": "Cancel payment",
   "bill_pay.stop_requested": "Stop requested. Checking the payment…",
@@ -4044,11 +4046,9 @@ export const es: Record<StringKey, string> = {
   "find_bill.owes": "Debe {amount}",
   "find_bill.left_on": "Se fueron sin pagar el {date}",
   "find_bill.left": "Se fueron sin pagar",
-  "find_bill.cash": "Efectivo",
-  "find_bill.card": "Tarjeta en el datáfono",
-  "find_bill.card_reference": "Número de operación del datáfono (opcional)",
-  "find_bill.confirm": "Cobrar {amount}",
   "find_bill.back": "Volver a los resultados",
+  "find_bill.reader_unanswered":
+    "El lector de tarjetas no ha respondido. Es posible que el pago se haya completado.",
   "find_bill.reopen_counter": "el mostrador",
   "find_bill.reopen_at": "Reabrir en",
   "find_bill.reopen_no_tables": "No hay mesas para elegir.",
@@ -4303,6 +4303,7 @@ export const es: Record<StringKey, string> = {
   "card.capture_warning": "Se solicitaron {requested} al lector y cobró {actual}.",
   "card.declined": "Tarjeta rechazada",
   "card.no_answer": "El lector de tarjetas no ha respondido",
+  "card.payment_unconfirmed": "Este pago no se ha podido confirmar y puede que se haya cobrado.",
   "card.pending_check":
     "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido.",
   "card.insufficient_funds": "Tarjeta rechazada: fondos insuficientes",
@@ -5286,6 +5287,7 @@ export const es: Record<StringKey, string> = {
     "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto.",
   "sale.charged_clock_unconfirmed":
     "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. Registrar este pago no vuelve a cobrar la tarjeta.",
+  "bill_pay.charged_not_recorded": "Cobrado con tarjeta, pero el pago no se ha registrado.",
   "bill_pay.charged_clock_unconfirmed":
     "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. Cuando esté confirmada, el pago se registra automáticamente.",
   "bill_pay.charged_clock_unusable":
@@ -5731,6 +5733,9 @@ export const es: Record<StringKey, string> = {
   "bill_pay.unconfirmed_elsewhere_handheld": "Un pago de esta cuenta no se ha podido confirmar.",
   "bill_pay.unanswered_title": "Cobro sin confirmar",
   "bill_pay.recheck": "Comprobar de nuevo",
+  "bill_pay.recheck_or_manager":
+    "Comprueba de nuevo o pide a un encargado que finalice el pago en el panel.",
+  "bill_pay.manager_finalises": "Pide a un encargado que finalice el pago en el panel.",
   "bill_pay.sending_title": "Esperando al servidor",
   "bill_pay.sending": "Un cobro de esta cuenta sigue esperando al servidor.",
   "bill_pay.reader_not_held":
@@ -5744,7 +5749,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.not_checked":
     "El servidor no pudo comprobar este pago. Es posible que el primer pago se haya completado.",
   "bill_pay.ticket_unread": "Pago registrado. No se pudo cargar el ticket.",
-  "bill_pay.card_recovery_open": "Comprobar pagos con tarjeta / acceder",
   "bill_pay.payment_failed": "Este cobro consta como no cobrado.",
   "bill_pay.cancel_reader": "Cancelar cobro",
   "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",

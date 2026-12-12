@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -118,6 +118,7 @@ export function otherCardPay(view: {
   reference: string;
   refused: boolean;
   feedback: string;
+  recovery: TemplateResult | typeof nothing;
   notice: PayNotice | null;
   busy: boolean;
   ready: boolean;
@@ -217,7 +218,8 @@ export function otherCardPay(view: {
       </div>`,
     actions: html`<wt-form-actions
         .error=${machines.length === 0 && fieldError ? fieldError : view.feedback}
-      ></wt-form-actions>
+        >${view.recovery}</wt-form-actions
+      >
       <wt-foot-button-bar class="other-card-actions" layout=${view.row ? "row" : nothing}
         >${mainLast(
           view.row,

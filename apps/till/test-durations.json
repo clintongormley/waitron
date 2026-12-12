@@ -568,7 +568,6 @@
   "src/widgets/equipment-scanner.test.ts": 7.7,
   "src/widgets/find-bill-dialog.a11y.test.ts": 2.6,
   "src/widgets/find-bill-dialog.test.ts": 2.5,
-  "src/widgets/find-bill-dialog.unsaved.test.ts": 2.8,
   "src/widgets/finish-table-dialog.a11y.test.ts": 4.7,
   "src/widgets/finish-table-dialog.test.ts": 3.1,
   "src/widgets/finish-table-dialog.unsaved.test.ts": 2,

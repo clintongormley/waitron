@@ -1,4 +1,5 @@
 import { moneyPlus } from "./state/bill-payment.js";
+import { refusalText } from "./widgets/pay-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
@@ -41,7 +42,13 @@ import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/prese
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import type { TillSplitEqually } from "./widgets/split-equally.js";
 import { FakeNdefReader, installNfc, PRINTER_ID, READER_ID } from "../test/equipment-nfc.js";
-import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  billRow,
+  json,
+  listPage,
+  transactionRow,
+} from "../test/find-bill-fixtures.js";
 import { cameraFilming, cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -106,6 +113,7 @@ import {
   cashScreen,
   chooseCash,
   collectFindBillCashExact,
+  payFoundTableBill,
   pressCashFoot,
   takeCash,
 } from "../test/cash-pay.js";
@@ -2448,7 +2456,10 @@ describe("a presented bill on a handheld", () => {
     expect(pendingSimulationOutcome).toHaveBeenLastCalledWith("wo-4");
     await takeOnReader(el);
     expect(pay).toHaveBeenCalledTimes(2);
-    expect(pay.mock.calls[1]).toEqual(pay.mock.calls[0]);
+    expect(pay.mock.calls[1]![0]).toEqual(pay.mock.calls[0]![0]);
+    expect(pay.mock.calls.map(([, options]) => options)).toEqual(
+      Array(2).fill({ owed: "120.00", onSubmission: expect.any(Function) }),
+    );
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
   });
@@ -2837,6 +2848,311 @@ describe("a presented bill on a handheld", () => {
     expect(presented(el)!.refusal).toEqual({ code });
   });
 
+  /** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */
+  const tenders = (el: TillApp) =>
+    ["card", "cash", "manual"].map((way) => {
+      const button = inPresented(el, `[data-quiet-pay-${way}]`) as
+        HTMLElementTagNameMap["wt-button"] | null;
+      return button === null ? "none" : button.unavailable ? "greyed" : "on";
+    });
+  const cardLabel = (el: TillApp) =>
+    inPresented(el, "[data-quiet-pay-card]")!.textContent!.replace(/\s+/g, " ").trim();
+  /** A reader send under submission `sub-1` that the box answers with `outcome`. */
+  const readerSend = (outcome: "timeout" | "declined") =>
+    vi.fn(async (_req: unknown, options?: { onSubmission?: (id: string) => void }) => {
+      options?.onSubmission?.("sub-1");
+      return { outcome };
+    });
+
+  it("Charge sends the amount the presented Pay shows, and a bill that changed at the box is refused, says so and is read again", async () => {
+    const pay = vi
+      .fn()
+      .mockRejectedValue({ code: "bill.allocation_changed", workingOrderId: "wo-4" });
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({ pay, getPartyBills });
+    const reads = getPartyBills.mock.calls.length;
+
+    await takeOnReader(el);
+
+    expect(pay).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "wo-4" }),
+      expect.objectContaining({ owed: "120.00" }),
+    );
+    expect(presented(el)!.refusal?.code).toBe("bill.allocation_changed");
+    expect(await sheetMessage(el)).toBe(codeMessage("bill.allocation_changed"));
+    await expect.poll(() => getPartyBills.mock.calls.length).toBe(reads + 1);
+  });
+
+  it("after a reader timeout the presented Pay takes only Check again, Cash and Other card machine greyed, until a resend of that submission is declined", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+
+    await takeOnReader(el);
+
+    expect(presented(el)!.refusal).toEqual({ code: "card_timeout" });
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    expect(cardLabel(el)).toBe(t("bill_pay.recheck"));
+    pay.mockImplementation(readerSend("declined"));
+    await takeOnReader(el);
+    expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+    expect(cardLabel(el)).toBe(t("bill_pay.retry"));
+  });
+
+  it.each(["cash", "manual"])(
+    "after a reader timeout the presented Pay shows Check again and no link, and greyed %s sends nothing and says why",
+    async (way) => {
+      const pay = readerSend("timeout");
+      const { el, stubs } = await openPresented({ pay });
+      await takeOnReader(el);
+      expect(inPresented(el, "[data-recovery]")).toBeNull();
+      expect(cardLabel(el)).toBe(t("bill_pay.recheck"));
+      /** Calls to every box request other than a read, by name. */
+      const sends = () =>
+        Object.entries(stubs)
+          .filter(([name, stub]) => !/^(get|read|list)/.test(name) && vi.isMockFunction(stub))
+          .map(([name, stub]) => [name, (stub as ReturnType<typeof vi.fn>).mock.calls.length]);
+      const before = sends();
+
+      inPresented(el, `[data-quiet-pay-${way}]`)!.click();
+      await flush(el);
+
+      expect(sends()).toEqual(before);
+      expect(pay).toHaveBeenCalledTimes(1);
+      expect(inPresented(el, "[data-cash-pay]")).toBeNull();
+      expect(inPresented(el, '[name="externalRef"]')).toBeNull();
+      expect(await sheetMessage(el)).toBe(t("deferred_close.payment_unconfirmed"));
+    },
+  );
+
+  it("Check again answered as still pending adds that a manager can finalise the payment, kept once Pay is opened again", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    const line = () =>
+      text(
+        inPresented(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLElement>(
+          '[role="alert"]',
+        )!,
+      );
+    await takeOnReader(el);
+    expect(line()).toBe(`${t("card.no_answer")}. ${t("card.pending_check")}`);
+
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-1");
+      return { outcome: "timeout", pending: true } as never;
+    });
+    await takeOnReader(el);
+
+    const both = `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`;
+    expect(line()).toBe(both);
+    expect(inPresented(el, "[data-recovery]")).toBeNull();
+    emit(presented(el)!, "presented-pay-close");
+    await vi.waitFor(() => expect(presented(el)).toBeNull());
+    emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+    await flush(el);
+    expect(line()).toBe(both);
+
+    pay.mockImplementation(readerSend("declined"));
+    await takeOnReader(el);
+    expect(line()).toBe(t("bill_pay.card_declined"));
+  });
+
+  it.each(["disk_full", "clock_unusable", "clock_unconfirmed"])(
+    "Check again answered as still pending offers no manager for a card the box has yet to record for %s",
+    async (reason) => {
+      const answer = (outcome: () => unknown) =>
+        vi.fn(async (_req: unknown, options?: { onSubmission?: (id: string) => void }) => {
+          options?.onSubmission?.("sub-1");
+          return (await outcome()) as never;
+        });
+      const pay = answer(() =>
+        Promise.reject({ code: "sale.charged_not_recorded", reason, status: 507 }),
+      );
+      const { el } = await openPresented({ pay });
+      await takeOnReader(el);
+
+      pay.mockImplementation(answer(() => ({ outcome: "timeout", pending: true })));
+      await takeOnReader(el);
+
+      expect(pay).toHaveBeenCalledTimes(2);
+      const line = inPresented(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLElement>(
+        '[role="alert"]',
+      )!;
+      expect(text(line)).toBe(t("deferred_close.payment_unconfirmed"));
+    },
+  );
+
+  it("Check again answered as declined, another device having paid part of the bill since, shows what the presented bill still owes", async () => {
+    const pay = readerSend("timeout");
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({ pay, getPartyBills });
+    await takeOnReader(el);
+    getPartyBills.mockResolvedValue([{ ...placedBill, outstanding: "32.00" }]);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-1");
+      return { outcome: "declined", owedChanged: true } as never;
+    });
+
+    await takeOnReader(el);
+
+    await vi.waitFor(() => expect(presented(el)!.amount).toBe("32.00"));
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+    expect(presented(el)!.refusal?.code).toBe("declined");
+  });
+
+  /** The table's Pay closed on a reader timeout and opened again, the box then holding that card as
+   * `state` and the table's bills as `bills`. */
+  async function reopenedOnceEnded(
+    state: "received" | "failed",
+    bills: () => Promise<PartyBill[]>,
+  ) {
+    const dropWholeBill = vi.fn();
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({
+      pay: readerSend("timeout"),
+      dropWholeBill,
+      getPartyBills,
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          payments: [paymentOf({ method: "card", entry: "reader", submissionId: "sub-1", state })],
+        }),
+      ),
+    });
+    await takeOnReader(el);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    emit(presented(el)!, "presented-pay-close");
+    await vi.waitFor(() => expect(presented(el)).toBeNull());
+    getPartyBills.mockClear().mockImplementation(bills);
+    emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+    return { el, dropWholeBill, getPartyBills };
+  }
+
+  it("the presented Pay opened again once the box has ended the card as not taken offers every way", async () => {
+    const { el, dropWholeBill } = await reopenedOnceEnded("failed", async () => [placedBill]);
+
+    await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
+    expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-4", "sub-1");
+  });
+
+  it("the presented Pay opened again once the box has ended the card as not taken, another device having paid part of the bill since, offers every way for what is still owed", async () => {
+    const { el } = await reopenedOnceEnded("failed", async () => [
+      { ...placedBill, outstanding: "32.00" },
+    ]);
+
+    await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
+    expect(presented(el)!.amount).toBe("32.00");
+  });
+
+  it("the presented Pay opened again on a card the box has taken stays, with only Check again, when the bill cannot be read again", async () => {
+    const { el, getPartyBills } = await reopenedOnceEnded("received", async () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    await vi.waitFor(() => expect(getPartyBills).toHaveBeenCalled());
+    await flush(el);
+    expect(presented(el)).not.toBeNull();
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+  });
+
+  it("the presented Pay opened again once the box has taken part of the bill on the card offers every way for what is still owed", async () => {
+    const { el } = await reopenedOnceEnded("received", async () => [
+      { ...placedBill, outstanding: "32.00" },
+    ]);
+
+    await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
+    expect(presented(el)!.amount).toBe("32.00");
+  });
+
+  it("the presented Pay closed after a reader timeout and opened again says a payment could not be confirmed, until the reader answers", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    const closeAndOpen = async () => {
+      emit(presented(el)!, "presented-pay-close");
+      await vi.waitFor(() => expect(presented(el)).toBeNull());
+      emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
+      await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+      await flush(el);
+    };
+    await takeOnReader(el);
+
+    await closeAndOpen();
+
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    expect(await sheetMessage(el)).toBe(t("deferred_close.payment_unconfirmed"));
+    pay.mockImplementation(readerSend("declined"));
+    await takeOnReader(el);
+    expect(await sheetMessage(el)).toBe(t("bill_pay.card_declined"));
+    await closeAndOpen();
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+    expect(await sheetMessage(el)).toBe("");
+  });
+
+  it("a decline of a different submission gives the presented Pay back every way to pay", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-2");
+      return { outcome: "declined" } as never;
+    });
+
+    await takeOnReader(el);
+
+    expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+  });
+
+  it("after a reader timeout, a resend the box refuses as already in progress, then a declined new Charge, gives Pay back every way to pay", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    pay.mockRejectedValueOnce({ code: "reader.payment_in_progress", status: 409 });
+    await takeOnReader(el);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-2");
+      return { outcome: "declined" } as never;
+    });
+
+    await takeOnReader(el);
+
+    expect(presented(el)!.refusal).toEqual({ code: "declined" });
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+  });
+
+  it("a Charge that failed to reach the box before any payment was sent leaves Pay offering every way to pay", async () => {
+    const pay = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { el } = await openPresented({ pay });
+
+    await takeOnReader(el);
+
+    expect(await sheetMessage(el)).toBe(t("sale.unconfirmed"));
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-2");
+      return { outcome: "declined" } as never;
+    });
+    await takeOnReader(el);
+    expect(tenders(el)).toEqual(["on", "on", "on"]);
+  });
+
+  it("after a reader timeout, a device that can no longer use the reader says so on Pay, not that it takes no payments", async () => {
+    const { el } = await openPresented({ pay: readerSend("timeout") });
+    await takeOnReader(el);
+    const app = el as unknown as { capabilities: readonly string[] };
+
+    app.capabilities = app.capabilities.filter((flag) => flag !== "integrated-card-payment");
+    await flush(el);
+
+    expect(tenders(el)).toEqual(["none", "greyed", "greyed"]);
+    const text = presented(el)!.shadowRoot!.textContent!;
+    expect(text).toContain(t("card_reader.not_set_up"));
+    expect(text).not.toContain(t("bill_pay.no_method"));
+  });
+
   it("a card the reader did not answer for says so in the pay card's words", async () => {
     const { el } = await openPresented({ pay: vi.fn().mockResolvedValue({ outcome: "timeout" }) });
     await takeOnReader(el);
@@ -2888,6 +3204,37 @@ describe("a presented bill on a handheld", () => {
       );
     },
   );
+
+  it("a reader card charged but not recorded because invoices are stopped says both and links to recovery", async () => {
+    const answer = json(
+      {
+        error: {
+          code: "sale.charged_not_recorded",
+          params: { reason: "issuance_refused", recoveryUrl: "/recovery/fiscal-conflict" },
+        },
+      },
+      507,
+    );
+    const owed = {
+      workingOrderId: "wo-4",
+      status: "placed",
+      total: "120.00",
+      outstanding: "120.00",
+      payments: [],
+    };
+    const box = new RealTillApi("", async (_, init) =>
+      init?.method === "POST" ? answer : json(owed),
+    );
+    const { el } = await openPresented({ pay: box.pay.bind(box) });
+    await takeOnReader(el);
+
+    await vi.waitFor(async () =>
+      expect(await sheetMessage(el)).toBe("Card charged. New invoices are stopped."),
+    );
+    const link = inPresented(el, "[data-recovery]");
+    expect(link?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(text(link)).toBe("Open recovery");
+  });
 
   it("a card refused while a payment is in flight says so as the pay card does", async () => {
     const { el } = await openPresented({
@@ -3340,7 +3687,7 @@ describe("an unanswered presented payment on a handheld", () => {
     },
   );
 
-  it("a whole payment from find-bill refused for a share that got no answer names the handheld's Pay, which reopens the share on Check again", async () => {
+  it("a whole payment from Find a bill's Pay refused for a share that got no answer names the handheld's Pay, which reopens the share on Check again", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(noAnswer());
     const { el } = await mountApp(
       onPhone({
@@ -3361,20 +3708,20 @@ describe("an unanswered presented payment on a handheld", () => {
       .toBe(t("bill_pay.unconfirmed"));
     await closeBillPay(el);
 
-    emit(order, "find-bill-pay", {
-      workingOrderId: "wo-4",
-      tender: { method: "cash", amount: "120.00" },
-      invoiced: true,
-    });
-    await flush(el);
+    const found = await payFoundTableBill(el, api);
 
-    expect((el as unknown as { findBillError?: unknown }).findBillError).toBe(
-      "bill_pay.unconfirmed_elsewhere_handheld",
-    );
+    expect(found.refusal).toEqual({
+      code: "bill_pay.unconfirmed_elsewhere_handheld",
+      text: t("bill_pay.unconfirmed_elsewhere_handheld"),
+    });
     expect(api.collectOrder).not.toHaveBeenCalled();
     expect(api.recordSale).not.toHaveBeenCalled();
-    await showBillFooter(order);
-    await pressPaySheet(el, order);
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    emit(floor(el), "open-table", { tableId: "t4", seated: true });
+    await flush(el);
+    await showBillFooter(tableOrder(el));
+    await pressPaySheet(el, tableOrder(el));
     await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10_000 }).toBe(true);
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   });
@@ -7350,12 +7697,7 @@ describe("the document choice on a handheld", () => {
     );
     await openPhoneTable(el);
 
-    emit(shell(el), "find-bill-pay", {
-      workingOrderId: "wo-4",
-      tender: { method: "cash", amount: "120.00" },
-      invoiced: false,
-    });
-    await flush(el);
+    await payFoundTableBill(el, api, { invoiceNumber: null });
 
     expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
@@ -9395,20 +9737,21 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   }
 
   /** A press refused `reader.not_held` on a bill with an earlier card of unknown outcome: the
-   * reader field says so, the row is open, one equipment read is sent, and nothing anywhere says
-   * no card was charged. */
+   * reader field says so, the red line is `line`, the row is open, one equipment read is sent, and
+   * nothing anywhere says no card was charged. */
   async function expectUnknownRefusal(
     el: TillApp,
     getDeviceEquipment: Mock,
     act: () => Promise<TillDeviceSheet>,
     reread: DeviceEquipment = takenByMarc,
+    line = "",
   ): Promise<void> {
     getDeviceEquipment.mockResolvedValue(reread);
     const readsBefore = getDeviceEquipment.mock.calls.length;
     await act();
     expect(devicesOpen(el)).toBe(true);
     expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held_unknown"));
-    expect(bottom(el)).toBe("");
+    expect(bottom(el)).toBe(line);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
     expect(codeMessage("reader.not_held")).toContain(notCharged());
     expect(shownText(sheet(el)!.shadowRoot!)).not.toContain(notCharged());
@@ -9417,17 +9760,27 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   it.each([
     [
       "a send with no answer",
-      (pay: Mock) => pay.mockRejectedValueOnce(new TypeError("Failed to fetch")),
+      (pay: Mock) =>
+        pay.mockImplementationOnce(
+          async (_req, options?: { onSubmission?: (id: string) => void }) => {
+            options?.onSubmission?.("sub-1");
+            throw new TypeError("Failed to fetch");
+          },
+        ),
       () => t("sale.unconfirmed"),
+      "deferred_close.payment_unconfirmed",
     ],
     [
       "a reader that did not answer",
       (pay: Mock) => pay.mockResolvedValueOnce({ outcome: "timeout" }),
       () => `${t("card.no_answer")}. ${t("card.pending_check")}`,
+      // Sent under no submission id, so Pay still offers every way.
+      null,
     ],
   ] as const)(
     "on the presented path, every press after %s refused reader.not_held asks for the reader and says the earlier card got no answer, never that nothing was charged",
-    async (_name, first, shownFirst) => {
+    async (_name, first, shownFirst, after) => {
+      const line = after === null ? "" : t(after);
       const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
       const pay = vi.fn();
       first(pay);
@@ -9446,11 +9799,11 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(bottom(el)).toBe(shownFirst());
 
       // The re-reads still show the phone holding the reader, so the waiter can press again.
-      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
+      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding(), line);
       // The waiter closes the row; the next refusal opens it again and reads the equipment again.
       row(el).hide();
       await expect.poll(() => devicesOpen(el)).toBe(false);
-      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
+      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding(), line);
       expect(pay).toHaveBeenCalledTimes(3);
     },
   );
@@ -9518,7 +9871,13 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     const answers: ((error: unknown) => void)[] = [];
     const pay = vi
       .fn()
-      .mockImplementationOnce(() => new Promise((_resolve, reject) => answers.push(reject)))
+      .mockImplementationOnce(
+        (_req, options?: { onSubmission?: (id: string) => void }) =>
+          new Promise((_resolve, reject) => {
+            options?.onSubmission?.("sub-1");
+            answers.push(reject);
+          }),
+      )
       .mockRejectedValue(notHeld());
     const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
     const { el } = await mountApp(
@@ -9544,7 +9903,13 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     if (presented(el) === null) await pressPaySheet(el, order);
     await settled(el);
 
-    await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el));
+    await expectUnknownRefusal(
+      el,
+      getDeviceEquipment,
+      () => pressTake(el),
+      takenByMarc,
+      t("deferred_close.payment_unconfirmed"),
+    );
     expect(pay).toHaveBeenCalledTimes(2);
   });
 
@@ -10098,7 +10463,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
           ? { ...presentedCounter, collectionStatus: "waiting_for_payment" as const }
           : presentedCounter;
       const el = await openRow(row, device, {}, fromCounter);
-      await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
+      await vi.waitFor(() => expect(inFind(el, "[data-pay]")).not.toBeNull());
       expect(text(findDialog(el)!.shadowRoot!.querySelector("strong"))).toContain(money("9.90"));
       expect(el.shadowRoot!.querySelector("till-find-bill-screen")!.checkVisibility()).toBe(true);
       expect(api.retrievePlacedOrder).not.toHaveBeenCalled();
@@ -10250,37 +10615,6 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     expect(api.collectOrder).not.toHaveBeenCalled();
   });
 
-  it("a handheld that takes no cash offers only the card on the terminal", async () => {
-    const el = await openRow(
-      presentedCounter,
-      {},
-      {
-        ...onPhone({}, { capabilities: ["print-receipt", "hand-keyed-card-payment"] }),
-      },
-    );
-    await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
-    expect(inFind(el, "[data-cash]")).toBeNull();
-    expect(inFind(el, "[data-card]")).not.toBeNull();
-  });
-
-  it("a departed bill on a handheld that takes no card on a terminal offers only cash", async () => {
-    const departed = billRow({
-      workingOrderId: "wo-departed",
-      collectionStatus: "left_without_paying",
-      departedAt: "2026-10-15T14:00:00Z",
-    });
-    const el = await openRow(
-      departed,
-      {},
-      {
-        ...onPhone({}, { capabilities: ["print-receipt", "take-cash"] }),
-      },
-    );
-    await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
-    expect(inFind(el, "[data-cash]")).not.toBeNull();
-    expect(inFind(el, "[data-card]")).toBeNull();
-  });
-
   it.each([
     ["device.cash_not_allowed", "en"],
     ["device.cash_not_allowed", "es"],
@@ -10293,15 +10627,13 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       const el = await openRow(presentedCounter, onPhone(), {
         collectOrder: vi.fn().mockRejectedValue({ code, action: "hand-keyed-card-payment" }),
       });
-      await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
+      await vi.waitFor(() => expect(inFind(el, "[data-pay]")).not.toBeNull());
       await collectFindBillCashExact(findDialog(el)!);
       await vi.waitFor(() => expect(api.collectOrder).toHaveBeenCalledTimes(1));
       await flush(el);
-      const actions = inFind(el, "wt-form-actions") as HTMLElement & {
-        updateComplete: Promise<unknown>;
-      };
-      await actions.updateComplete;
-      const shown = actions.shadowRoot!.querySelector("[data-error]")!.textContent!.trim();
+      const pay = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
+      await vi.waitFor(() => expect(pay.refusal).not.toBeNull());
+      const shown = refusalText(pay.refusal!);
       expect(shown).toBe(codeMessage(code));
       expect(shown).not.toBe(t("sale.error"));
     },

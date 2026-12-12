@@ -4,7 +4,8 @@ import type { StyleInfo } from "lit/directives/style-map.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { DeferredClosing } from "../state/deferred-close.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
-import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
+import { ORDER_COLUMN_WIDTH } from "./order-column-styles.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -79,10 +80,34 @@ export function placeOrderPanels(
   for (const panel of panels) panel.panelInset = insets.start;
 }
 
+/** `"find-bill"`: a step of Find a bill's window, with no order on show to sit over. */
 type PaymentPane =
   | Pick<PayingOrder, "billId" | "surface">
   | Pick<DeferredClosing, "billId" | "from">
-  | { billId: string };
+  | { billId: string }
+  | "find-bill";
+
+/** Where a wide till's order column would be, for a payment with no order on show; redraws `host`
+ * as the till's screen changes size while the last read placed one. */
+function noOrderInsets(host: ReactiveControllerHost) {
+  const wide = new MediaQueryController(host, POS_WIDE);
+  let placed = false;
+  const resized = () => {
+    if (placed) host.requestUpdate();
+    placed = false;
+  };
+  host.addController({
+    hostConnected: () => window.addEventListener("resize", resized),
+    hostDisconnected: () => window.removeEventListener("resize", resized),
+  });
+  return (): OrderSheetInsets => {
+    placed = wide.matches;
+    if (!wide.matches) return { start: 0, end: 0 };
+    const { clientWidth, clientHeight } = document.documentElement;
+    const { upright, sideways } = ORDER_COLUMN_WIDTH;
+    return { start: clientWidth - (clientHeight >= clientWidth ? upright : sideways), end: 0 };
+  };
+}
 
 /** The order column's insets, as `read` gives them, for a payment screen docked beside it: none on a
  * phone held sideways. */
@@ -94,10 +119,12 @@ export function payPaneInsets(host: ReactiveControllerHost) {
 
 export function payOrderPanePlacement(host: LitElement) {
   const docked = payPaneInsets(host);
+  const withNoOrder = noOrderInsets(host);
   return (payment: PaymentPane | null): OrderSheetInsets =>
     payment === null
       ? { start: 0, end: 0 }
       : docked(() => {
+          if (payment === "find-bill") return withNoOrder();
           const root = host.renderRoot;
           if (
             ("surface" in payment && payment.surface === "counter") ||

@@ -1,12 +1,11 @@
 import { isDashboardPath } from "@waitron/shared";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n/t.js";
 
 export interface RecoveryRefusal {
   code: string;
   recoveryUrl?: string;
   manualCard?: true;
-  reason?: string;
 }
 
 function recoveryPath(refusal: RecoveryRefusal | null): string | null {
@@ -25,20 +24,7 @@ export function recoveryRefusalOf(value: unknown): RecoveryRefusal | undefined {
 }
 
 export function recoveryRefusalText(refusal: RecoveryRefusal): string | null {
-  const path = recoveryPath(refusal);
-  if (path === null) return null;
-  if (path === "/check-card-payments") {
-    if (refusal.code !== "sale.charged_not_recorded") return null;
-    return t(
-      refusal.reason === "disk_full"
-        ? "sale.charged_disk_full"
-        : refusal.reason === "clock_unusable"
-          ? "bill_pay.charged_clock_unusable"
-          : refusal.reason === "clock_unconfirmed"
-            ? "bill_pay.charged_clock_unconfirmed"
-            : "recovery.charged",
-    );
-  }
+  if (recoveryPath(refusal) === null) return null;
   const next = t("recovery.issuance_stopped");
   if (refusal.manualCard === true) return `${t("recovery.manual_card")} ${next}`;
   return refusal.code === "sale.charged_not_recorded" ? `${t("recovery.charged")} ${next}` : next;
@@ -55,6 +41,21 @@ export function recoveryLink(refusal: RecoveryRefusal | null, inWords = false) {
         target="_blank"
         rel="noopener"
         style=${inWords ? "color: inherit" : "color: var(--wt-color-primary-text)"}
-        >${t(path === "/check-card-payments" ? "bill_pay.card_recovery_open" : "recovery.open")}</a
+        >${t("recovery.open")}</a
       >`;
+}
+
+/** A payment's red line, with the owner's words (2026-12-12) after it where Check again cannot settle
+ * the card payment: `checkAgain` is `pressed` once the box answered it without settling the payment, and
+ * `unavailable` where it cannot be pressed. They name a next step, and a manager, by the owner's
+ * exception. */
+export function orManagerFinalises(
+  message: string,
+  checkAgain: "pressed" | "unavailable" | null,
+): string | TemplateResult {
+  if (checkAgain === null || message === "") return message;
+  const words = t(
+    checkAgain === "pressed" ? "bill_pay.recheck_or_manager" : "bill_pay.manager_finalises",
+  );
+  return html`${message} <span data-manager-finalises>${words}</span>`;
 }

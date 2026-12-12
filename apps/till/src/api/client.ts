@@ -113,6 +113,19 @@ export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
 }
 
+/** Whether the client keeps a failed whole-bill payment POST to resend under its submission id.
+ * The payment route raises `menu.reset_required`
+ * only after its submission lookup found no payment, inside a transaction it undoes. */
+export function wholeBillSendUnanswered(error: unknown): boolean {
+  const refusal = error as { code?: unknown; status?: unknown } | null;
+  return (
+    isNetworkFailure(error) ||
+    (typeof refusal?.status === "number" &&
+      refusal.status >= 500 &&
+      refusal.code !== "menu.reset_required")
+  );
+}
+
 /** An aborted read only says we stopped waiting. The router's refusal means it sent nothing. */
 export function isBoxUnreachable(error: unknown): boolean {
   return error instanceof TypeError || (isRecord(error) && error.code === NO_BOX_ANSWERING);
@@ -375,6 +388,13 @@ export class TillApi extends FindBillApi {
       : undefined;
   }
 
+  /** Drops the unanswered request sent as `submissionId`, which the box has ended, so the next payment
+   * on the bill is a new one. */
+  dropWholeBill(id: string, submissionId: string): void {
+    if (this.#unansweredWholeBills.get(id)?.request.submissionId === submissionId)
+      this.#unansweredWholeBills.delete(id);
+  }
+
   /** Pay by reader. A placed order pays for the stored bill. A decline is an outcome. */
   pay(
     req: {
@@ -382,7 +402,7 @@ export class TillApi extends FindBillApi {
       id: string;
       lines: SaleLine[];
       /** The way the screen showed the order; refused `working_order.out_of_date` when it differs. */
-      dining: Dining;
+      dining?: Dining;
       shownInvoice: ShownInvoice;
       invoiceType?: "F1" | "F2";
       recipient?: {
@@ -404,7 +424,13 @@ export class TillApi extends FindBillApi {
       customItemApproval?: CustomItemApproval;
       edit?: CounterPaymentEdit;
     },
-    options: { onSubmission?: (id: string) => void } = {},
+    options: {
+      onSubmission?: (id: string) => void;
+      /** The amount Pay showed. With no `lines`, a new submission is sent only while the bill is
+       * placed, has no payment pending and owes exactly this; an earlier unanswered send is resent
+       * unchanged. */
+      owed?: string;
+    } = {},
   ): Promise<PayOutcome> {
     const {
       id,
@@ -461,12 +487,19 @@ export class TillApi extends FindBillApi {
         };
       if (result.outcome === "received")
         return { ...facts, ...slip, outcome: "partial", balance: result.balance };
-      if (result.outcome === "pending" || result.outcome === "timeout")
-        return { ...facts, outcome: "timeout" };
+      if (result.outcome === "pending") return { ...facts, outcome: "timeout", pending: true };
+      if (result.outcome === "timeout") return { ...facts, outcome: "timeout" };
+      const owed = options?.owed;
+      const changed =
+        owed !== undefined &&
+        compareDecimal(decimal(owed), decimal(result.balance.outstanding)) !== 0
+          ? { owedChanged: true as const }
+          : {};
       if (result.outcome === "network_unavailable")
-        return { ...facts, outcome: "network_unavailable" };
+        return { ...facts, ...changed, outcome: "network_unavailable" };
       return {
         ...facts,
+        ...changed,
         outcome: "declined",
         ...(result.failureReason === undefined ? {} : { failureReason: result.failureReason }),
       };
@@ -615,15 +648,20 @@ export class TillApi extends FindBillApi {
       tender.otherCardMachineId,
       tender.readerId,
       tender.simulationOutcome,
-      tender.dining,
       tender.receiptLanguage,
       tender.shownInvoice,
       basket === undefined ? null : basketFields,
     ]);
     const pending = this.#unansweredWholeBills.get(id);
+    const sentDining = pending?.request.dining;
+    // Find a bill's Pay names no dining for a placed bill; the table's Pay names the bill's.
+    const sameDining =
+      sentDining === tender.dining ||
+      (status === "placed" && (sentDining === undefined || tender.dining === undefined));
     const matched =
       pending?.person === person &&
       pending.key === key &&
+      sameDining &&
       (answers === undefined || pending.answers === answers) &&
       (pending.agreed === agreed ||
         pending.needsZoneAnswer ||
@@ -705,13 +743,7 @@ export class TillApi extends FindBillApi {
         throw new TypeError("The payment response could not be read", { cause: error });
       }
       const refusal = error as { code?: string; status?: number; field?: string };
-      // The payment route raises `menu.reset_required` only after its submission lookup found no
-      // payment, inside a transaction it undoes, so this 500 recorded nothing.
-      if (
-        isNetworkFailure(error) ||
-        ((refusal.status ?? 0) >= 500 && refusal.code !== "menu.reset_required")
-      )
-        this.#unansweredWholeBills.set(id, sent);
+      if (wholeBillSendUnanswered(error)) this.#unansweredWholeBills.set(id, sent);
       else if (basket !== undefined && refusal.code === "service_zone.closed")
         this.#unansweredWholeBills.set(id, { ...sent, needsZoneAnswer: true });
       else if (

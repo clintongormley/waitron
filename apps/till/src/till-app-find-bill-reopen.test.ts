@@ -110,7 +110,7 @@ describe("Reopen bill from Find a bill", () => {
   it("is not offered on a till that takes payments but not orders, which the server refuses", async () => {
     const { el } = await openLeftBill(
       { getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }) },
-      "[data-collect]",
+      "[data-pay]",
     );
 
     expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeNull();
@@ -362,7 +362,7 @@ describe("Reopen bill from Find a bill, on a bill holding money", () => {
     });
 
     expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeTruthy();
-    expect(collection(el)!.querySelector("[data-collect]")!.textContent).toContain("52.00");
+    expect(collection(el)!.querySelector("[data-pay]")!.textContent).toContain("52.00");
     expect(Boolean(collection(el)!.querySelector("[data-close-deferred]"))).toBe(defers);
   });
 });

@@ -8,7 +8,7 @@ import {
   openingMachine,
 } from "./other-card-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
-import { recoveryLink } from "./recovery-refusal.js";
+import { orManagerFinalises, recoveryLink } from "./recovery-refusal.js";
 import {
   CashPayHost,
   cashCheck,
@@ -58,12 +58,16 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import {
   heldForEquipment,
   payNeedsReader,
+  readerChoices,
   readyPayReader,
   type FixedReader,
 } from "../state/pay-equipment.js";
 
 type Method = "card" | "cash" | "manual";
 type Field = "tendered";
+
+const UNCONFIRMED = "deferred_close.payment_unconfirmed";
+const UNANSWERED_REFUSALS = new Set(["card_timeout", "sale.unconfirmed"]);
 
 export type PresentedPayDetail =
   | { method: "card"; readerId?: string; simulationOutcome?: SimulationOutcome }
@@ -156,6 +160,13 @@ export class TillPresentedPayDialog extends LitElement {
   @property() tableName = "";
   @property() billName = "";
   @property({ type: Boolean }) takesCash = false;
+  /** Pay's own card on this bill has an unknown outcome: only the reader takes a payment, and Cash
+   * and Other card machine are greyed out. */
+  @property({ type: Boolean }) readerOnly = false;
+  /** The box answered that card's Check again without settling it. */
+  @property({ type: Boolean }) checkedAgain = false;
+  /** The box records that card by itself once its disk or clock is right. */
+  @property({ type: Boolean }) recordedLater = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
     return this.capabilities.includes("hand-keyed-card-payment");
@@ -191,9 +202,11 @@ export class TillPresentedPayDialog extends LitElement {
   @state() private manualOpen = false;
   @state() private externalRef = "";
   @state() private otherCardMachineId?: string;
-  /** The refusal still shown: it goes at the next request, or when the cash handed over or the
-   * card machine it names changes. */
+  /** The refusal still shown. */
   @state() private shownRefusal: PayRefusal | null = null;
+  /** The refusal shown when greyed Cash or Other card machine was last tapped: while it is still
+   * shown, the red line adds that the payment could not be confirmed. */
+  @state() private tappedOver: PayRefusal | null = null;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #demoReader = new DemoReaderStep(this);
@@ -266,9 +279,17 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #openCash(): void {
-    if (!this.open || this.busy || !this.takesCash) return;
+    if (!this.open || this.busy || !this.takesCash || this.readerOnly) return;
     this.#leave ??= leaveCoordinatorFor(this);
     this.#cash.open(this.#leave, "[data-quiet-pay-cash]");
+  }
+
+  /** A tap on greyed-out Cash or Other card machine starts nothing and says that the payment could
+   * not be confirmed: in place of `card_timeout` or `sale.unconfirmed`, after any other refusal. */
+  #unlessBarred(open: () => void): void {
+    if (!this.readerOnly) open();
+    else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
+    else this.tappedOver = this.shownRefusal;
   }
 
   #backFromCash(): void {
@@ -292,7 +313,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #openManual(): void {
-    if (!this.open || this.busy || !this.takesManualCard) return;
+    if (!this.open || this.busy || !this.takesManualCard || this.readerOnly) return;
     this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     this.#entry?.commit({ externalRef: "", otherCardMachineId: this.otherCardMachineId });
     this.manualOpen = true;
@@ -387,7 +408,12 @@ export class TillPresentedPayDialog extends LitElement {
     if (fieldErrors.size > 0) parts.push(t("form.fix_fields"));
     if (this.shownRefusal !== null && this.#refusalField() === null)
       parts.push(refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }));
+    if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
     return parts.join(" ");
+  }
+
+  #saysUnconfirmed(): boolean {
+    return this.readerOnly && (this.shownRefusal === null || this.shownRefusal === this.tappedOver);
   }
 
   #changed(field: Field): void {
@@ -411,17 +437,16 @@ export class TillPresentedPayDialog extends LitElement {
 
   #resend(): void {
     if (this.busy) return;
-    this.shownRefusal = null;
+    this.shownRefusal = this.tappedOver = null;
     this.#emit("presented-pay-resend");
   }
 
   #take(method: Method, simulationOutcome?: SimulationOutcome): void {
     if (!this.open || this.busy || this.confirmation !== undefined || this.#held(method)) return;
-    if (method === "card" && !this.takesReaderCard) return;
+    if (method === "card" ? !this.takesReaderCard : this.readerOnly) return;
     const manual = method === "manual" ? this.#manualCard() : undefined;
     if (method === "manual" && (!this.takesManualCard || manual === undefined)) return;
     if (method === "cash" && !this.#cashCheck().ready) return;
-    this.shownRefusal = null;
     const reader = method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
     const demoOutcome = simulationOutcome ?? this.pendingSimulationOutcome;
     if (method === "card" && this.fixedReader !== null && demoOutcome === undefined) {
@@ -436,6 +461,7 @@ export class TillPresentedPayDialog extends LitElement {
       });
       return;
     }
+    this.shownRefusal = this.tappedOver = null;
     this.#sent =
       reader === null || demoOutcome !== undefined ? null : sentCard(reader, this.amount);
     const detail: PresentedPayDetail =
@@ -539,6 +565,7 @@ export class TillPresentedPayDialog extends LitElement {
       reference: this.externalRef,
       refused,
       feedback: refused ? "" : this.#bottomMessage(new Map()),
+      recovery: recoveryLink(this.shownRefusal),
       notice: this.notice,
       busy: this.busy,
       ready: this.#manualCard() !== undefined && !this.#held("manual"),
@@ -563,7 +590,25 @@ export class TillPresentedPayDialog extends LitElement {
   #pay(): TemplateResult {
     const errors = this.#fieldErrors(new Map());
     const amount = this.#money(this.amount);
-    const offered = this.takesReaderCard || this.takesCash || this.takesManualCard;
+    const offered =
+      this.takesReaderCard || (!this.readerOnly && (this.takesCash || this.takesManualCard));
+    const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
+    const noMethod = offered
+      ? null
+      : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
+    const retry =
+      this.shownRefusal?.code === "declined" ||
+      (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
+    const unsettled =
+      this.readerOnly && !this.recordedLater && this.shownRefusal?.recoveryUrl === undefined;
+    const checkAgain = !unsettled
+      ? null
+      : !this.takesReaderCard ||
+          (payNeedsReader(this) && readerChoices(this.equipment).every((reader) => reader.busy))
+        ? "unavailable"
+        : this.checkedAgain
+          ? "pressed"
+          : null;
     return quietPay({
       title: t("action.pay"),
       subtitle: this.billName,
@@ -589,16 +634,16 @@ export class TillPresentedPayDialog extends LitElement {
           }
           ${this.#deferred()}
         </div>
-        ${offered ? nothing : html`<p data-pay-no-method>${t("bill_pay.no_method")}</p>`}`,
-      actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
+        ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
+      actions: html`<wt-form-actions
+          .error=${orManagerFinalises(this.#bottomMessage(errors), checkAgain)}
           >${recoveryLink(this.shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard
             ? {
-                retry:
-                  this.pendingSimulationOutcome !== undefined ||
-                  this.shownRefusal?.code === "declined",
+                retry,
+                checkAgain: this.readerOnly,
                 disabled: this.#held("card"),
                 run: () => this.#take("card"),
               }
@@ -606,11 +651,16 @@ export class TillPresentedPayDialog extends LitElement {
           cash: this.takesCash
             ? {
                 primary: !this.takesReaderCard && !this.takesManualCard,
-                run: () => this.#openCash(),
+                run: () => this.#unlessBarred(() => this.#openCash()),
+                ...barred,
               }
             : undefined,
           manual: this.takesManualCard
-            ? { primary: !this.takesReaderCard, run: () => this.#openManual() }
+            ? {
+                primary: !this.takesReaderCard,
+                run: () => this.#unlessBarred(() => this.#openManual()),
+                ...barred,
+              }
             : undefined,
         })}`,
     });
@@ -631,7 +681,11 @@ export class TillPresentedPayDialog extends LitElement {
       >
         ${t("deferred_close.title")}
       </wt-button>
-      ${reason === null ? nothing : html`<p data-pay-deferred-reason>${reason}</p>`}`;
+      ${
+        offer.state !== "off" || (offer.reason === UNCONFIRMED && this.#saysUnconfirmed())
+          ? nothing
+          : html`<p data-pay-deferred-reason>${reason}</p>`
+      }`;
   }
 
   /** The payment sent with no answer, as it was sent; nothing in it can change. */

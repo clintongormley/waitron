@@ -336,6 +336,36 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
   };
 }
 
+export const CHARGED_NOT_RECORDED = "sale.charged_not_recorded";
+const RECORDED_LATER: ReadonlySet<unknown> = new Set([
+  "disk_full",
+  "clock_unusable",
+  "clock_unconfirmed",
+]);
+
+/** Whether the refusal is of a card payment the box records by itself once its disk or clock is put
+ * right, so nobody records its outcome by hand. */
+export function isRecordedLater(refusal: unknown): boolean {
+  const { code, reason } = (refusal ?? {}) as { code?: unknown; reason?: unknown };
+  return code === CHARGED_NOT_RECORDED && RECORDED_LATER.has(reason);
+}
+
+/** `refusal` of a payment the box answered Check again for without settling it. */
+export function afterCheckAgain(refusal: PayRefusal): PayRefusal {
+  return refusal.recoveryUrl !== undefined || isRecordedLater(refusal)
+    ? refusal
+    : { ...refusal, checkedAgain: true };
+}
+
+/** What a charged card, or a full disk, has a payment say: a known charge stays over a refusal that
+ * says nothing of it, and a later answer on the charge itself replaces the one before. */
+export function chargedRefusal(earlier: PayRefusal | undefined, error: unknown): PayRefusal {
+  const refusal = refusalOf(error, true);
+  if (earlier === undefined) return refusal;
+  if (refusal.code === CHARGED_NOT_RECORDED) return afterCheckAgain(refusal);
+  return earlier.code === CHARGED_NOT_RECORDED ? earlier : refusal;
+}
+
 export function isPaymentInFlight(error: unknown): boolean {
   return (error as { code?: unknown } | undefined)?.code === "order.payment_in_flight";
 }

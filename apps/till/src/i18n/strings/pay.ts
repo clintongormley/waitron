@@ -70,6 +70,7 @@ export const catalanPay = {
     "S’ha cobrat la targeta, però el servidor espera que se’n confirmi l’hora. El pagament es registrarà automàticament quan es confirmi.",
   "bill_pay.charged_clock_unusable":
     "S’ha cobrat la targeta, però l’hora del servidor és incorrecta. El pagament es registrarà automàticament quan es corregeixi.",
+  "bill_pay.charged_not_recorded": "S’ha cobrat la targeta, però el pagament no s’ha registrat.",
   "bill_pay.choose_refund_payment":
     "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calgui retornar continua al compte.",
   "bill_pay.close": "Tanca",
@@ -113,6 +114,7 @@ export const catalanPay = {
   "bill_pay.late_not_charged":
     "No s’ha cobrat el pagament anterior de {amount} amb targeta. L’import continua pendent.",
   "bill_pay.late_received": "S’ha cobrat el pagament anterior de {amount} amb targeta.",
+  "bill_pay.manager_finalises": "Demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.method": "Forma de pagament",
   "bill_pay.method_booking": "Pagament de la reserva",
   "bill_pay.method_other_terminal": "Un altre datàfon",
@@ -160,6 +162,8 @@ export const catalanPay = {
   "bill_pay.reading": "S’estan llegint els pagaments del compte…",
   "bill_pay.received": "Ja pagat",
   "bill_pay.recheck": "Comprova-ho de nou",
+  "bill_pay.recheck_or_manager":
+    "Comprova-ho de nou o demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.refund": "Fes una devolució",
   "bill_pay.refund_failed_row": "No s’ha completat la devolució de {amount}",
   "bill_pay.refund_label": "Retorna el pagament {n}, {amount}",
@@ -255,6 +259,8 @@ export const catalanPay = {
   "card.mobile_authentication": "Targeta rebutjada: cal autenticació al mòbil",
   "card.no_answer": "El lector de targetes no ha respost",
   "card.not_permitted": "Targeta rebutjada: pagament no permès",
+  "card.payment_unconfirmed":
+    "Aquest pagament no s’ha pogut confirmar i és possible que s’hagi fet.",
   "card.pending_check":
     "Waitron està comprovant el pagament. Mentrestant, no es pot canviar l’import de la comanda.",
   "card.pin_limit": "Targeta rebutjada: massa intents de PIN",
@@ -532,6 +538,9 @@ export const valencianPay = {
     "El dispositiu ja no té eixe lector. És possible que s’haja fet el primer cobrament.",
   "bill_pay.reader_not_shown_unknown":
     "El dispositiu no mostra cap lector disponible. És possible que s’haja fet el primer cobrament.",
+  "bill_pay.recheck_or_manager":
+    "Comprova-ho de nou o demana a un responsable que finalitze el pagament en el tauler.",
+  "bill_pay.manager_finalises": "Demana a un responsable que finalitze el pagament en el tauler.",
   "bill_pay.remove_tip": "Trau la propina",
   "bill_pay.scope_items_none": "Tria els plats que paga este comensal",
   "bill_pay.share_back": "Dividix a parts iguals",
@@ -550,6 +559,7 @@ export const valencianPay = {
   "card.collecting": "Acosta o inserix la targeta…",
   "card.invalid_amount": "Targeta rebutjada: import no admés",
   "card.not_permitted": "Targeta rebutjada: pagament no permés",
+  "card.payment_unconfirmed": "Este pagament no s’ha pogut confirmar i és possible que s’haja fet.",
   "invoice.pay_printed_a4": "S’imprimix en A4",
   "invoice.pay_printed_on": "S’imprimix en {printer}",
   "other_card.amount": "Cobra en l’altre datàfon",

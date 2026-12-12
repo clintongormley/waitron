@@ -31,6 +31,7 @@ type Screen = HTMLElement & {
   busy: boolean;
   updateComplete: Promise<unknown>;
   requestUpdate(): void;
+  readAgain(): void;
 };
 const locale = currentLocale();
 afterEach(() => {
@@ -1841,6 +1842,229 @@ it("a return from a sale opened after Show more brings that sale back into view,
     expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-51"));
   });
 });
+it("readAgain keeps the rows, count, search and place in the list until every page shown has answered", async () => {
+  const newest = transactionRow({ transactionId: "sale-new" });
+  const held: (() => void)[] = [];
+  let again = false;
+  const source = findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname === "/api/bills") return json(listPage([]));
+    const page = Number(url.searchParams.get("page"));
+    const sales = again ? [newest, ...fiftyOne] : fiftyOne;
+    if (again) await new Promise<void>((done) => held.push(done));
+    const rows = sales.slice(page * 50, (page + 1) * 50);
+    return json({ ...listPage(rows, sales.length, page), dates: resolvedDates });
+  });
+  const { el, host, fetcher } = await mount(source);
+  host.style.blockSize = "600px";
+  await type(el, "fish");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("51 found"));
+  await showMore(el, 51);
+  await userEvent.click(row(el, "sale-51"));
+  row(el, "sale-20").scrollIntoView({ block: "start" });
+  const scrolled = scrollerOf(el).scrollTop;
+  expect(scrolled).toBeGreaterThan(500);
+  const kept = () => {
+    expect(shown(el)).toHaveLength(51);
+    expect(topBar(el).subtitle).toBe("51 found");
+    expect(scrollerOf(el).scrollTop).toBe(scrolled);
+  };
+  const before = requests(fetcher).length;
+  again = true;
+
+  el.readAgain();
+
+  for (const page of [0, 1]) {
+    await vi.waitFor(() => expect(held).toHaveLength(page + 1));
+    await el.updateComplete;
+    kept();
+    held[page]!();
+  }
+  await vi.waitFor(() => expect(shown(el)).toHaveLength(52));
+  expect(shown(el)[0]!.dataset.transaction).toBe("sale-new");
+  expect(topBar(el).subtitle).toBe("52 found");
+  await el.updateComplete;
+  expect(placed(el, "sale-51").inView).toBe(false);
+  expect(
+    requests(fetcher)
+      .slice(before)
+      .map((url) => [url.searchParams.get("q"), url.searchParams.get("page")]),
+  ).toEqual([
+    ["fish", "0"],
+    ["fish", "1"],
+  ]);
+});
+it.each([
+  { failedPage: 0, pageName: "the first page", retained: [], subtitle: "Paid today" },
+  { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"], subtitle: "6 found" },
+])(
+  "readAgain failing on $pageName shows only what it read, with Try again",
+  async ({ failedPage, retained, subtitle }) => {
+    let again = false;
+    const { el } = await mount(
+      findBillApi(async (url) => {
+        if (url.pathname.endsWith("options")) return json(billOptions);
+        if (url.pathname === "/api/bills") return json(listPage([]));
+        const page = Number(url.searchParams.get("page"));
+        if (again && page === failedPage) throw new TypeError("Failed to fetch");
+        return json(pagedAnswer(page));
+      }),
+    );
+    await type(el, "fish");
+    await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+    await showMore(el, 3);
+    again = true;
+
+    el.readAgain();
+
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("[data-list-error] [data-first-read-retry]"),
+      ).not.toBeNull(),
+    );
+    expect(shown(el).map((button) => button.dataset.transaction)).toEqual(retained);
+    expect(topBar(el).subtitle).toBe(subtitle);
+  },
+);
+it("readAgain with no rows shown says the list is loading, not that it is empty", async () => {
+  let release!: (response: Response) => void;
+  let fail = true;
+  const { el } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return json(billOptions);
+      if (url.pathname === "/api/bills") return json(listPage([]));
+      if (fail) throw new TypeError("Failed to fetch");
+      return new Promise<Response>((done) => (release = done));
+    }),
+  );
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
+  fail = false;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-list-loading]")).not.toBeNull();
+  release(json(pagedAnswer(0)));
+  await ready(el);
+});
+/** Six sales in pages of two, headed by a new sale once `fresh`; while `hold`, each read waits for
+ * its release; the page `fail` names is refused. */
+function heldPages() {
+  const box = { fresh: false, hold: false, fail: null as number | null };
+  const held: { page: string; release: () => void }[] = [];
+  const source = findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname === "/api/bills") return json(listPage([]));
+    const page = Number(url.searchParams.get("page"));
+    if (box.hold) await new Promise<void>((release) => held.push({ page: `${page}`, release }));
+    if (page === box.fail) throw new TypeError("Failed to fetch");
+    const sales = [...(box.fresh ? [0] : []), 1, 2, 3, 4, 5, 6].map(pagedSale);
+    const rows = sales.slice(page * 2, page * 2 + 2);
+    return json({ rows, total: sales.length, page, pageSize: 2, dates: resolvedDates });
+  });
+  return { ...source, box, held };
+}
+const shownIds = (el: Screen) => shown(el).map((button) => button.dataset.transaction);
+const pagesAsked = (fetcher: ReturnType<typeof findBillApi>["fetcher"], from: number) =>
+  requests(fetcher)
+    .slice(from)
+    .map((url) => url.searchParams.get("page"));
+it("readAgain while Show more is reading a page reads that page again too", async () => {
+  const { box, held, ...source } = heldPages();
+  const { el, fetcher } = await mount(source);
+  await type(el, "fish");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await showMore(el, 4);
+  const before = requests(fetcher).length;
+  box.hold = true;
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-list-more]")!);
+  await vi.waitFor(() => expect(held).toHaveLength(1));
+  box.fresh = true;
+  box.hold = false;
+
+  el.readAgain();
+  held[0]!.release();
+
+  await vi.waitFor(() =>
+    expect(shownIds(el)).toEqual(["sale-0", "sale-1", "sale-2", "sale-3", "sale-4", "sale-5"]),
+  );
+  expect(topBar(el).subtitle).toBe("7 found");
+  expect(pagesAsked(fetcher, before)).toEqual(["2", "0", "1", "2"]);
+});
+it("Show more pressed while readAgain is reading adds its page only once every refreshed page has answered", async () => {
+  const { box, held, ...source } = heldPages();
+  const { el, fetcher } = await mount(source);
+  await type(el, "fish");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await showMore(el, 4);
+  const before = requests(fetcher).length;
+  box.fresh = true;
+  box.hold = true;
+  el.readAgain();
+  await vi.waitFor(() => expect(held).toHaveLength(1));
+  const more = el.shadowRoot!.querySelector<HTMLElement>("[data-list-more]")!;
+
+  await userEvent.click(more);
+
+  await vi.waitFor(() => expect(more.hasAttribute("loading")).toBe(true));
+  for (const asked of [["0"], ["0", "1"], ["0", "1", "2"]]) {
+    await vi.waitFor(() => expect(held.map((read) => read.page)).toEqual(asked));
+    expect(shownIds(el)).toEqual(["sale-1", "sale-2", "sale-3", "sale-4"]);
+    held.at(-1)!.release();
+  }
+  await vi.waitFor(() =>
+    expect(shownIds(el)).toEqual(["sale-0", "sale-1", "sale-2", "sale-3", "sale-4", "sale-5"]),
+  );
+  expect(topBar(el).subtitle).toBe("7 found");
+  expect(pagesAsked(fetcher, before)).toEqual(["0", "1", "2"]);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-list-more]")!.hasAttribute("loading")).toBe(false),
+  );
+});
+async function failRereadOnSecondPage(el: Screen, box: ReturnType<typeof heldPages>["box"]) {
+  await type(el, "fish");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await showMore(el, 4);
+  await showMore(el, 6);
+  box.fail = 1;
+  el.readAgain();
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("[data-list-error] [data-first-read-retry]"),
+    ).not.toBeNull(),
+  );
+  expect(shownIds(el)).toEqual(["sale-1", "sale-2"]);
+  box.fail = null;
+}
+const allSix = ["sale-1", "sale-2", "sale-3", "sale-4", "sale-5", "sale-6"];
+it("Try again after readAgain failed part-way through the sales reads every page it had left", async () => {
+  const { box, ...source } = heldPages();
+  const { el, fetcher } = await mount(source);
+  await failRereadOnSecondPage(el, box);
+  const before = requests(fetcher).length;
+
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-list-error] [data-first-read-retry]")!,
+  );
+
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(allSix));
+  expect(el.shadowRoot!.querySelector("[data-list-more], [data-list-error]")).toBeNull();
+  expect(pagesAsked(fetcher, before)).toEqual(["1", "2"]);
+});
+it("readAgain while a part-way failure of the sales shows reads every page the failed read had left", async () => {
+  const { box, ...source } = heldPages();
+  const { el, fetcher } = await mount(source);
+  await failRereadOnSecondPage(el, box);
+  const before = requests(fetcher).length;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(allSix));
+  expect(el.shadowRoot!.querySelector("[data-list-more], [data-list-error]")).toBeNull();
+  expect(pagesAsked(fetcher, before)).toEqual(["0", "1", "2"]);
+});
 it("returning from a sale missing from the refreshed results shows the list without an error", async () => {
   let returning = false;
   const source = fiftyOneSource(async () =>
@@ -3058,6 +3282,227 @@ it("keeps focus in the sheet when the last page of bills arrives while the till 
   const focused = await pressPageRow(el, fetcher);
   expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
   expect(focused).toBe(el.shadowRoot!.querySelector('[data-sheet="owed-strip"] [role="menu"]'));
+});
+it.each([
+  ["once Show more has read it", false],
+  ["while Show more is reading it", true],
+])(
+  "readAgain reads the second page of bills again %s, and shows it with the first",
+  async (_, reading) => {
+    const counter = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => counterOrder(from + index));
+    let pages: Record<string, { rows: BillRow[]; total: number }> = {
+      0: { rows: counter(1, 50), total: 52 },
+      1: { rows: counter(51, 52), total: 52 },
+    };
+    let hold = false;
+    const held: (() => void)[] = [];
+    const { el, fetcher } = await mount(
+      findBillApi(async (url) => {
+        if (url.pathname.endsWith("options")) return json(billOptions);
+        if (url.pathname !== "/api/bills")
+          return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+        const page = url.searchParams.get("page")!;
+        if (hold) await new Promise<void>((release) => held.push(release));
+        return json(listPage(pages[page]!.rows, pages[page]!.total, Number(page)));
+      }),
+    );
+    await ready(el);
+    const bills = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-bill]")].map(
+        (bill) => bill.dataset.bill,
+      );
+    await vi.waitFor(() => expect(bills()).toHaveLength(50));
+    await openSheet(el, "owed-strip");
+    hold = reading;
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+    await vi.waitFor(() => expect(reading ? held : bills()).toHaveLength(reading ? 1 : 52));
+    const before = requests(fetcher, "/api/bills").length;
+    pages = { 0: { rows: counter(2, 51), total: 51 }, 1: { rows: counter(52, 52), total: 51 } };
+    hold = false;
+
+    el.readAgain();
+    held.forEach((release) => release());
+
+    await vi.waitFor(() =>
+      expect(bills()).toEqual(counter(2, 52).map((bill) => bill.workingOrderId)),
+    );
+    expect(
+      requests(fetcher, "/api/bills")
+        .slice(before)
+        .map((url) => url.searchParams.get("page")),
+    ).toEqual(["0", "1"]);
+  },
+);
+it("readAgain failing on the second page of bills shows the first, with Try again", async () => {
+  let failSecond = false;
+  const { el } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return json(billOptions);
+      if (url.pathname !== "/api/bills")
+        return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+      const page = Number(url.searchParams.get("page"));
+      if (failSecond && page === 1) throw new TypeError("Failed to fetch");
+      const rows = page === 0 ? firstFifty : [counterOrder(51)];
+      return json(listPage(rows, 51, page));
+    }),
+  );
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+  await vi.waitFor(() => expect(bills()).toHaveLength(51));
+  failSecond = true;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
+  expect(bills()).toHaveLength(50);
+  expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
+});
+/** Bills in pages of 50; `hold` keeps a page's answer back until released, `fail` refuses it. */
+const heldBills = (total: number) => {
+  const control = {
+    total,
+    hold: new Set<number>(),
+    fail: new Set<number>(),
+    held: [] as (() => void)[],
+  };
+  const api = findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname !== "/api/bills")
+      return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+    const page = Number(url.searchParams.get("page"));
+    if (control.hold.has(page)) await new Promise<void>((release) => control.held.push(release));
+    if (control.fail.has(page)) throw new TypeError("Failed to fetch");
+    const from = page * 50 + 1;
+    const rows = Array.from({ length: Math.min(50, control.total - from + 1) }, (_, index) =>
+      counterOrder(from + index),
+    );
+    return json(listPage(rows, control.total, page));
+  });
+  return { api, control };
+};
+it("Show more pressed while readAgain is reading the bills adds its page once the refresh answers", async () => {
+  const { api, control } = heldBills(51);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  control.hold.add(0);
+
+  el.readAgain();
+  await vi.waitFor(() => expect(control.held).toHaveLength(1));
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+  control.hold.clear();
+  control.held.forEach((release) => release());
+
+  await vi.waitFor(() => expect(bills()).toHaveLength(51));
+  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
+    "0",
+    "0",
+    "1",
+  ]);
+});
+it("readAgain bringing in the page Show more asked for from the keyboard focuses its first new bill", async () => {
+  const { api, control } = heldBills(51);
+  const { el } = await mount(api);
+  await ready(el);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
+  const strip = await openSheet(el, "owed-strip");
+  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
+  await userEvent.keyboard("{End}");
+  expect(focused()?.hasAttribute("data-owed-more")).toBe(true);
+  control.hold.add(1);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(control.held).toHaveLength(1));
+
+  el.readAgain();
+  await vi.waitFor(() => expect(control.held).toHaveLength(2));
+  control.held.forEach((release) => release());
+
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(isOpen(strip)).toBe(true);
+});
+it("readAgain reading only the bills shown leaves focus on Show more", async () => {
+  const { api, control } = heldBills(101);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
+  const strip = await openSheet(el, "owed-strip");
+  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
+  await userEvent.keyboard("{End}");
+  const more = focused();
+  expect(more?.hasAttribute("data-owed-more")).toBe(true);
+  control.total = 102;
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(words(strip.querySelector("[data-strip-title]"))).toMatch(/^102 /));
+  expect(requests(fetcher, "/api/bills")).toHaveLength(2);
+  await el.updateComplete;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(focused()).toBe(more);
+});
+it("Try again after readAgain failed part-way through the bills reads every page it had left", async () => {
+  const { api, control } = heldBills(101);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  for (const shown of [100, 101]) {
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+    await vi.waitFor(() => expect(bills()).toHaveLength(shown));
+  }
+  control.fail.add(1);
+  el.readAgain();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
+  expect(bills()).toHaveLength(50);
+  const before = requests(fetcher, "/api/bills").length;
+  control.fail.clear();
+
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-retry]")!);
+
+  await vi.waitFor(() => expect(bills()).toHaveLength(101));
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(
+    requests(fetcher, "/api/bills")
+      .slice(before)
+      .map((url) => url.searchParams.get("page")),
+  ).toEqual(["1", "2"]);
+});
+it("readAgain while a part-way failure of the bills shows reads every page the failed read had left", async () => {
+  const { api, control } = heldBills(101);
+  const { el, fetcher } = await mount(api);
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
+  for (const shown of [100, 101]) {
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
+    await vi.waitFor(() => expect(bills()).toHaveLength(shown));
+  }
+  control.fail.add(1);
+  el.readAgain();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
+  const before = requests(fetcher, "/api/bills").length;
+  control.fail.clear();
+
+  el.readAgain();
+
+  await vi.waitFor(() => expect(bills()).toHaveLength(101));
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(
+    requests(fetcher, "/api/bills")
+      .slice(before)
+      .map((url) => url.searchParams.get("page")),
+  ).toEqual(["0", "1", "2"]);
 });
 
 it("offers no Show more when every unpaid bill and counter order is shown", async () => {

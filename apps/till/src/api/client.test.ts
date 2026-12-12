@@ -7,6 +7,7 @@ import {
   isNetworkFailure,
   type KitchenNotice,
   type SessionPerson,
+  wholeBillSendUnanswered,
 } from "./client.js";
 import type { MyAbsence, MyShift, MySwap } from "./attendance-api.js";
 import type { FloorZone, TableState, EndMealRequest, EndedMeal } from "./floor-api.js";
@@ -1806,6 +1807,33 @@ describe("TillApi", () => {
     expect(postedBodies(fetchStub)).toHaveLength(1);
   });
 
+  it("sends a new payment once the unanswered one is dropped, and not when another is named", async () => {
+    const fetchStub = wholeBillReplies("placed", "1.50", undefined, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    fetchStub.mockImplementation(async (_: string, init: RequestInit) =>
+      jsonResponse(
+        init.method === "GET"
+          ? { status: "placed", total: "1.50", outstanding: "1.50", payments: [] }
+          : { outcome: "pending", payment: { state: "pending" } },
+      ),
+    );
+    const api = new TillApi("", fetchStub);
+    const card = { method: "card", amount: "1.50" } as const;
+    const send = () => api.collectOrder("wo1", card, undefined, null, null).catch(() => undefined);
+    const ids = () => postedBodies(fetchStub).map(({ submissionId }) => submissionId as string);
+    await send();
+
+    api.dropWholeBill("wo1", "another");
+    await send();
+    expect(ids()[1]).toBe(ids()[0]);
+
+    api.dropWholeBill("wo1", ids()[0]!);
+    await send();
+    expect(ids()).toHaveLength(3);
+    expect(ids()[2]).not.toBe(ids()[0]);
+  });
+
   it.each(["tender", "sign-in"])(
     "reads again before paying after the %s changes",
     async (change) => {
@@ -1903,7 +1931,189 @@ describe("TillApi", () => {
   });
 
   it.each([
-    [{ outcome: "pending" }, { outcome: "timeout" }],
+    ["owes another amount", { status: "placed", outstanding: "4.00" }],
+    ["is no longer placed", { status: "open", outstanding: "10.00" }],
+  ])("sends no new reader payment carrying what Pay showed when the bill %s", async (_, read) => {
+    const balance = { total: "10.00", payments: [], ...read };
+    const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse(balance));
+    const api = new TillApi("", fetchStub);
+    const req: Parameters<TillApi["pay"]>[0] = {
+      id: "wo1",
+      lines: [],
+      expectedEdit: null,
+      readerId: "r2",
+      shownInvoice: null,
+    };
+
+    await expect(api.pay(req, { owed: "10.00" })).rejects.toEqual({
+      code: "bill.allocation_changed",
+      workingOrderId: "wo1",
+    });
+    expect(fetchStub.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["GET"]);
+  });
+
+  it.each([
+    [new TypeError("Failed to fetch"), true],
+    [{ code: "server.internal", status: 500 }, true],
+    [{ status: 502 }, true],
+    [{ code: "menu.reset_required", status: 500 }, false],
+    [{ code: "bill.allocation_changed", status: 409 }, false],
+    [null, false],
+  ])("wholeBillSendUnanswered(%j) is %s", (error, unanswered) => {
+    expect(wholeBillSendUnanswered(error)).toBe(unanswered);
+  });
+
+  it("resends an unanswered reader payment for the same person and reader under its first submission, unread, though the bill now owes another amount", async () => {
+    let balance = { status: "placed", total: "10.00", outstanding: "10.00", payments: [] };
+    const fetchStub = vi.fn<typeof fetch>(async (_, init) =>
+      jsonResponse(init?.method === "GET" ? balance : { outcome: "timeout", balance }),
+    );
+    const api = new TillApi("", fetchStub);
+    const ana = { personId: "ana" };
+    api.namePersonFrom(() => ana, vi.fn());
+    const req: Parameters<TillApi["pay"]>[0] = {
+      id: "wo1",
+      lines: [],
+      expectedEdit: null,
+      dining: "eat_in",
+      readerId: "r2",
+      shownInvoice: null,
+    };
+    const submissions: string[] = [];
+    const onSubmission = (id: string) => submissions.push(id);
+
+    expect(await api.pay(req, { owed: "10.00", onSubmission })).toEqual({ outcome: "timeout" });
+    balance = { ...balance, outstanding: "4.00" };
+    expect(await api.pay(req, { owed: "10.00", onSubmission })).toEqual({ outcome: "timeout" });
+
+    expect(fetchStub.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "POST", "POST"]);
+    const [first, resent] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(submissions).toEqual([first.submissionId, first.submissionId]);
+  });
+
+  it.each([
+    [undefined, "eat_in", true],
+    ["eat_in", undefined, true],
+    ["eat_in", "takeaway", false],
+  ] as const)(
+    "a placed bill's reader payment for dining %s left unanswered, pressed again for dining %s, is resent as it was: %s",
+    async (sent, pressed, same) => {
+      const fetchStub = wholeBillReplies("placed", "10.00", undefined, () => {
+        throw new TypeError("Failed to fetch");
+      });
+      const api = new TillApi("", fetchStub);
+      const pay = (dining: Dining | undefined) =>
+        api.pay(
+          {
+            id: "wo1",
+            lines: [],
+            expectedEdit: null,
+            readerId: "r2",
+            shownInvoice: null,
+            ...(dining === undefined ? {} : { dining }),
+          },
+          { owed: "10.00" },
+        );
+
+      await expect(pay(sent)).rejects.toThrow(TypeError);
+      await pay(pressed);
+
+      expect(fetchStub.mock.calls.map(([, init]) => init.method)).toEqual(
+        same ? ["GET", "POST", "POST"] : ["GET", "POST", "GET", "POST"],
+      );
+      const bodies = fetchStub.mock.calls.flatMap(([, init]) =>
+        init.method === "POST" ? [init.body as string] : [],
+      );
+      expect(bodies[1] === bodies[0]).toBe(same);
+      const [first, next] = postedBodies(fetchStub);
+      expect(next.submissionId === first.submissionId).toBe(same);
+    },
+  );
+
+  it("a placed bill's payment resent from a window naming no dining is still for the dining it was sent with", async () => {
+    const fetchStub = wholeBillReplies("placed", "10.00");
+    const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+    const balance = { status: "placed", total: "10.00", outstanding: "10.00", payments: [] };
+    fetchStub
+      .mockResolvedValueOnce(jsonResponse(balance))
+      .mockImplementationOnce(lost)
+      .mockImplementationOnce(lost);
+    const api = new TillApi("", fetchStub);
+    const pay = (dining?: Dining) =>
+      api.pay(
+        { id: "wo1", lines: [], expectedEdit: null, shownInvoice: null, dining },
+        { owed: "10.00" },
+      );
+
+    await expect(pay("eat_in")).rejects.toThrow(TypeError);
+    await expect(pay()).rejects.toThrow(TypeError);
+    await pay("takeaway");
+
+    const [first, resent, next] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(next.dining).toBe("takeaway");
+    expect(next.submissionId).not.toBe(first.submissionId);
+  });
+
+  it.each([
+    ["eat_in", undefined],
+    [undefined, "eat_in"],
+  ] as const)(
+    "a Counter sale left unanswered for dining %s is not resent for dining %s",
+    async (sent, pressed) => {
+      const fetchStub = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(
+          jsonResponse({ outcome: "received", balance: {}, invoice: { invoiceNumber: "A/1" } }),
+        );
+      const api = new TillApi("", fetchStub);
+      const pay = (dining: Dining | undefined) =>
+        api.pay({
+          id: "wo1",
+          lines: [{ menuItemId: "mi-p", quantity: "1" }],
+          expectedEdit: null,
+          shownInvoice: null,
+          dining,
+        });
+
+      await expect(pay(sent)).rejects.toThrow(TypeError);
+      await pay(pressed);
+
+      const [first, next] = postedBodies(fetchStub);
+      expect(next.dining).toBe(pressed);
+      expect(next.submissionId).not.toBe(first.submissionId);
+    },
+  );
+
+  it("answers a Counter sale's card sent again after no answer, under its first submission, as still pending when the box says so", async () => {
+    const balance = { status: "open", total: "4.00", outstanding: "4.00", payments: [] };
+    const answers = [
+      { outcome: "timeout", balance },
+      { outcome: "pending", balance },
+    ];
+    const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse(answers.shift()));
+    const api = new TillApi("", fetchStub);
+    const req: Parameters<TillApi["pay"]>[0] = {
+      id: "wo1",
+      lines: [{ menuItemId: "mi-cafe", quantity: "2" }],
+      expectedEdit: null,
+      dining: "eat_in",
+      readerId: "r2",
+      shownInvoice: null,
+    };
+
+    expect(await api.pay(req)).toEqual({ outcome: "timeout" });
+    expect(await api.pay(req)).toEqual({ outcome: "timeout", pending: true });
+
+    const [first, resent] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(fetchStub).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [{ outcome: "pending" }, { outcome: "timeout", pending: true }],
     [{ outcome: "timeout" }, { outcome: "timeout" }],
     [{ outcome: "failed" }, { outcome: "declined" }],
     [{ outcome: "network_unavailable" }, { outcome: "network_unavailable" }],
@@ -1923,6 +2133,29 @@ describe("TillApi", () => {
       }),
     ).resolves.toEqual(outcome);
   });
+
+  it.each([
+    ["failed", "declined"],
+    ["declined", "declined"],
+    ["network_unavailable", "network_unavailable"],
+  ])(
+    "says of a card the box answers as %s that the bill owes another amount than Pay sent, only when it does",
+    async (reply, outcome) => {
+      const pay = (outstanding: string) =>
+        new TillApi(
+          "",
+          wholeBillReplies("placed", "10.00", {
+            outcome: reply,
+            balance: { status: "placed", total: "10.00", outstanding, payments: [] },
+          }),
+        ).pay(
+          { id: "wo1", lines: [], expectedEdit: null, dining: "eat_in", shownInvoice: null },
+          { owed: "10.00" },
+        );
+      expect(await pay("10.00")).toEqual({ outcome });
+      expect(await pay("4.00")).toEqual({ outcome, owedChanged: true });
+    },
+  );
 
   it("closes a zero-value bill through the zero payment", async () => {
     const invoice = { invoiceNumber: "A/8", total: "0.00" };
