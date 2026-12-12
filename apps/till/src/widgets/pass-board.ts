@@ -331,8 +331,9 @@ export class TillPassBoard extends LitElement {
     return kitchenCard({
       key: card.key,
       orders: card.orders.map((order) => {
+        const { orderNumber, formerNumbers, dining } = order;
         const place = passOrderPlace(order);
-        return { ...order, places: place === undefined ? [] : [place] };
+        return { orderNumber, formerNumbers, dining, places: place === undefined ? [] : [place] };
       }),
       groupName: card.group?.numberPartyLabel ? groupName(card.group) : undefined,
       course:

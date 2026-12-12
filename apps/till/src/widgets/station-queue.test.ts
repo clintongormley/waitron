@@ -3434,6 +3434,16 @@ const cardOf = (el: TillStationQueue, orderNumber: number) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-card][data-order="${orderNumber}"]`)!;
 
 describe("till-station-queue: a card's age band", () => {
+  it("leaves the Ready age blank when no dish has a recorded ready time", async () => {
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [ageBill(1, [ageDish("ready", 2, { state: "ready", readyAt: null })])],
+      stationId: "st-1",
+      now: AGE_NOW,
+    });
+    expect(cardOf(el, 1).closest('[data-column="ready"]')).not.toBeNull();
+    expect(cardOf(el, 1).querySelector(".age")).toBeNull();
+  });
+
   it("ages a Ready card from the last dish to become ready", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [

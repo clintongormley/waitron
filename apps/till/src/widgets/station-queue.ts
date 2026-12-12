@@ -757,7 +757,7 @@ export class TillStationQueue extends LitElement {
       held: since === null,
       ready,
       band: since === null ? null : classifyBand(since, now, first.thresholds),
-      ageFrom: readyTimes.length === 0 ? since : Math.max(...readyTimes),
+      ageFrom: ready ? (readyTimes.length === 0 ? null : Math.max(...readyTimes)) : since,
       now,
       reducedMotion: this.reducedMotion,
       advance:

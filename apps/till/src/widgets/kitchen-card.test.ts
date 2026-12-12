@@ -47,6 +47,7 @@ it.each([
   ["warm", false, "--wt-color-warning", "--wt-color-warning", "3px"],
   ["overdue", false, "--wt-color-danger", "--wt-color-danger", "3px"],
   ["fresh", true, "--wt-color-success", "--wt-color-tab-ready-tint", "3px"],
+  ["warm", true, "--wt-color-success", "--wt-color-tab-ready-tint", "3px"],
   ["overdue", true, "--wt-color-danger", "--wt-color-danger", "3px"],
   ["forgotten", true, "--wt-color-danger", "--wt-color-danger", "3px"],
 ] as const)(

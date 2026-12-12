@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setContentLanguages } from "@waitron/ui";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { allergenLabel, allergenName } from "@waitron/shared";
-import { cleanupWidgets, mountWidget, namedIcons, resetPage } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, namedIcons, resetPage, tokenColour } from "./test-helpers.js";
 import { PASS_COLUMNS } from "../state/kitchen-columns.js";
 import type { PassBoard, PassCard, PassCardItem } from "../api/kitchen-api.js";
 import {
@@ -504,6 +504,7 @@ describe("A773 pass board widget: dishes", () => {
       "rgb(1, 2, 3)",
     );
     const box = getComputedStyle(itemOf(el, "held-elsewhere"));
+    expect(box.borderTopColor).toBe(tokenColour(el.parentElement!, "--wt-color-field-line"));
     expect([
       box.borderTopStyle,
       box.borderRightStyle,

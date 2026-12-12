@@ -517,6 +517,29 @@ describe("A773 pass board widget", () => {
     );
   });
 
+  it.each(["pass", "monitor"] as const)(
+    "shows the counter order’s place once in %s mode",
+    async (mode) => {
+      const card = passCard({
+        orders: [
+          {
+            orderId: "counter-order",
+            orderNumber: 3,
+            dining: "eat_in",
+            counter: true,
+            billName: "Ana",
+            kitchenNote: null,
+          },
+        ],
+        items: [passItem({ course: null, orderId: "counter-order" })],
+      });
+      const el = await mountBoard({ mode, board: passBoard({ inProgress: [card] }) });
+      const title = cardOf(el, card.key).querySelector(".ticket-title")!;
+      expect(title.textContent!.replace(/\s+/g, " ").trim()).toBe("Counter · Ana");
+      expect(cardOf(el, card.key).querySelector(".number")!.textContent).toBe("#3");
+    },
+  );
+
   it("dates a Ready card by when it was ready, in whole minutes passed", async () => {
     const halfPast = passCard({ ...readyCard, key: "bill:order-8", readyAt: minutesAgo(3.5) });
     const el = await mountBoard({ board: passBoard({ ready: [halfPast] }) });
