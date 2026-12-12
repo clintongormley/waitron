@@ -399,7 +399,7 @@ English and Spanish, reusing the till's keys where they exist.
 | Payments | Payments on this bill (`bill_pay.payments`) · View payments | Pagos de esta cuenta · Ver pagos |
 | Advance row | Paid in advance · receipt T-0398 | Pagado por adelantado · ticket T-0398 |
 | ⋮ rows | Refund · Move to another bill | Devolver · Mover a otra cuenta |
-| Refund window | How to refund · To the card · In cash | Cómo devolver · A la tarjeta · En efectivo |
+| Refund window | How to refund · To the card · In cash (12 December 2026: the owner chose "Refund method" in English; the Spanish stays «Cómo devolver») | Cómo devolver · A la tarjeta · En efectivo |
 | Refund window | What to refund · An amount | Qué devolver · Un importe |
 | Refund title from ⋮ | Refund card payment · Refund cash payment · Refund payment made in advance | Devolver pago con tarjeta · Devolver pago en efectivo · Devolver pago por adelantado |
 | Move sheet | The whole payment moves to the bill you choose. · Another table… (`table.move_dishes_another_table`) | El pago entero pasa a la cuenta que elijas. · Otra mesa… |

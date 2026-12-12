@@ -445,7 +445,7 @@ so switch the VPN off; [opening the box](servers.md) says more.
 
 ## Refund all or part of a payment {#refund-payment}
 
-When a bill's payment needs returning, start with that payment so you can see how much remains
+When a bill's payment needs refunding, start with that payment so you can see how much remains
 available to refund.
 
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
@@ -471,7 +471,7 @@ If an edit would leave the bill below the total of payments with their own recei
 [refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
 again.
 
-If the card provider cannot refund the payment yet, this attempt returned no money.
+If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
@@ -542,7 +542,7 @@ A dish given free can come back with the last paid dish on the bill: that dish's
 refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.
 Cancelled on its own, a dish given free refunds nothing.
 
-**Cancel and refund** appears only when this device can return the payment. When the guest paid in
+**Cancel and refund** appears only when this device can refund the payment. When the guest paid in
 a way this device does not take, the sheet says **This device cannot refund this payment.** After
 **Cancel and refund**, the receipt's **Refund** window opens filled in, as described under
 [Refund from a receipt](table-service.md#give-money-back).
@@ -1160,14 +1160,14 @@ Waitron does not settle a card payment shown with **No provider record** on a bi
 open after an emergency switch or a restore: check it in the card provider's own dashboard, then
 choose **Record confirmed outcome** beside it.
 
-If a payment was partly returned before its invoice was recorded, do not charge again.
+If a payment was partly refunded before its invoice was recorded, do not charge again.
 In **Check card payments** under **Sales and tax**, check the charged, refunded and still-held amounts. Choose **Retain on this
 bill** to apply the remaining money to the bill. Check the bill amount, any excess kept as a tip,
 and what staff still need to collect before confirming. For example, from €100 charged and €40
-returned, you can keep €60 on the bill and collect only its remainder. Excess money can be kept
+refunded, you can keep €60 on the bill and collect only its remainder. Excess money can be kept
 only when tips are enabled.
 
-To return all the money instead, refund the remainder in SumUp, then choose **Confirm full refund**
+To refund all the money instead, refund the remainder in SumUp, then choose **Confirm full refund**
 in Waitron. This is also the route for a bill payment already marked failed. If SumUp cannot confirm
 the amounts, check its refunds and try again. Once released, reopen the order to continue.
 Review the other payments named by the shared refund

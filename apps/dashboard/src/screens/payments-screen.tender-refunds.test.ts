@@ -77,7 +77,7 @@ describe("manager post-invoice refunds", () => {
     expect(row.textContent).toContain("tr-1");
     expect(row.textContent).toContain("€13.50");
     expect(row.querySelector("time")!.dateTime).toBe("2026-10-16T12:00:00.000Z");
-    expect(row.textContent).toContain("invoice");
+    expect(row.textContent).toContain("This refunds money; the original invoice stays unchanged.");
   });
 
   it("checks only that attempt, keeps an unknown outcome as a refusal, and never attests it", async () => {

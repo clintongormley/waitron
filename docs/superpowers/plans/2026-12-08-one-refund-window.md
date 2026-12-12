@@ -1594,7 +1594,8 @@ question), after 4b-ii. Pieces: §3's table. Words: spec §5.
   full-width `wt-segmented-control` **To the card** / **In cash** (keys `refund_payout.to_card`,
   `refund_payout.in_cash`; legend: a new key `refund.how` "How to refund" / "Cómo devolver", since
   today's `give_back.how` reads "How it goes back", `apps/till/src/i18n/strings.ts:187`, and goes
-  with 4c), no hint line, replacing
+  with 4c; **12 December 2026: the owner chose "Refund method" in English;
+  the Spanish stays «Cómo devolver»**), no hint line, replacing
   `refundPayout`'s radios (`apps/till/src/widgets/refund-payout.ts`; delete it and
   `cashPayoutNote` once no caller is left); a cash payment shows **In cash** alone; opened from a
   payment's ⋮, **What to refund**: a `wt-segmented-control` of the `refundableWithoutOwing` figure

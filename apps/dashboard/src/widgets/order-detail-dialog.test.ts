@@ -648,7 +648,7 @@ it.each([
   [
     "en-GB",
     "Payments",
-    /Refund\s€5\.00 · Tip returned\s€0\.50 · Refund completed · Dish never served/,
+    /Refund\s€5\.00 · Tip refunded\s€0\.50 · Refund completed · Dish never served/,
   ],
   [
     "es-ES",

@@ -1114,7 +1114,7 @@ describe("Refund method", () => {
     await userEvent.click(page.elementLocator(next!));
     expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
     expect(heading(el)).toBe("Refund method");
-    expect(text(root(el).querySelector("[data-how] legend"))).toBe("Refund to");
+    expect(text(root(el).querySelector("[data-how] legend"))).toBe("Payment to refund");
     expect(text(way(el, "cash"))).toBe("From the drawer");
     expect(text(submit(el))).toBe("Refund €12.50");
     expect(api.giveBack).not.toHaveBeenCalled();

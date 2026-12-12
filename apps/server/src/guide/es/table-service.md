@@ -643,7 +643,7 @@ nada más en él.
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
 
-En **Método de devolución**, elige uno. Cada opción muestra su importe máximo.
+En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
 **Devolver también lo pagado de más** para devolverlo a la vez.
 

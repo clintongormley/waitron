@@ -352,9 +352,9 @@ describe("receipt labels", () => {
       paymentAuthorization: "Authorization",
       paymentAmount: "Amount",
       refundReference: "Original invoice",
-      refundAmount: "Payment returned",
-      refundTip: "Tip returned",
-      refundTotal: "Money returned",
+      refundAmount: "Payment refunded",
+      refundTip: "Tip refunded",
+      refundTotal: "Total refunded",
       sampleIssuerName: "Waitron - Sample receipt",
     });
     expect(SPAIN.invoiceLocales).toEqual(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]);
