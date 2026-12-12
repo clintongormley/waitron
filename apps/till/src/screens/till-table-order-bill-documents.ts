@@ -35,7 +35,6 @@ interface BillDocumentOptions {
   readonly host: TillTableOrderScreen;
   readonly pay: TableOrderPaySummary;
   readonly actionWindow: TableOrderActionWindow;
-  readonly shownBill: PartyBill | undefined;
   readonly draftStore: WorkingOrderStore | null;
   placeOrderPanels(): void;
   fromMenu(event: Event, choose: () => void): void;

@@ -1273,9 +1273,6 @@ export class TillTableOrderScreen extends LitElement {
       get draftStore() {
         return screen.#draftStore;
       },
-      get shownBill() {
-        return screen.#shownBill;
-      },
       actionWindow: screen.#actionWindow,
       placeOrderPanels: () => screen.#placeOrderPanels(),
       fromMenu: (event, choose) => screen.#fromMenu(event, choose),
