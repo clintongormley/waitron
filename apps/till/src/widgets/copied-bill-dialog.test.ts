@@ -3,7 +3,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
@@ -114,10 +114,16 @@ describe("askIfPaid", () => {
     async (locale) => {
       setLocale(locale);
       const { one, press } = await ask();
-      expect(text(one("[data-copied-heading]"))).toBe("La taula ja ha pagat?");
-      expect(text(one("[data-copied-paid]"))).toBe("Pagat al servidor anterior");
+      const heading = text(one("[data-copied-heading]"));
+      const paid = text(one("[data-copied-paid]"));
+      expect(heading).toBe(t("copied_bill.heading", locale));
+      expect(heading).not.toBe(en["copied_bill.heading"]);
+      expect(paid).toBe(t("copied_bill.paid", locale));
+      expect(paid).not.toBe(en["copied_bill.paid"]);
       await press("[data-copied-paid]");
-      expect(one<Input>("wt-input").label).toBe("Número de factura");
+      const label = one<Input>("wt-input").label;
+      expect(label).toBe(t("copied_bill.number_label", locale));
+      expect(label).not.toBe(en["copied_bill.number_label"]);
     },
   );
 

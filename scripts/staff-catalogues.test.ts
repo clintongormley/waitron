@@ -137,9 +137,6 @@ const tillSharedTableKeys = new Set([
   "action.back_to_floor",
   "action.pay",
   "counter.floor_ready",
-  "departure.left_unpaid",
-  "service_zone.basket_active",
-  "service_zone.load_error",
   "department_transfer.accept_from",
   "department_transfer.incoming",
   "department_transfer.incoming_notice",
@@ -183,16 +180,32 @@ function tillTables(strings: Partial<Record<string, string>> = {}): Strings {
     Object.entries(strings).filter(
       ([key]) =>
         tillSharedTableKeys.has(key) ||
-        /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones|copied_bill)\.|^party\.changed(?:_|$)/.test(
-          key,
-        ),
+        /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones)\./.test(key),
     ),
   );
 }
 
 const tillTableCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(allergy|booking|table|floor_today|merge|service_zone|device_zones|copied_bill|group|line_recall)\.|^bill\.(payments_received|not_empty|last_bill|merge_invoice_choice_required|other_party|all_items_chosen|pay_or_remove_before_move)$|^tab\.already_open$|^party\.|^draft\.(out_of_date|taken_over)$|^management\.request_invalid$|^device\.forbidden_action$|^device_profile\.no_service_zone$/.test(
+    /^(allergy|booking|table|floor_today|merge|service_zone|device_zones)\.|^tab\.already_open$|^party\.|^draft\.(out_of_date|taken_over)$|^management\.request_invalid$|^device\.forbidden_action$|^device_profile\.no_service_zone$/.test(
+      code,
+    ),
+  ),
+);
+
+function tillTableChangeText(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^copied_bill\.|^party\.changed(?:_|$)|^departure\.left_unpaid$|^service_zone\.(basket_active|load_error)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillTableChangeCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(copied_bill|group|line_recall)\.|^bill\.(payments_received|not_empty|last_bill|merge_invoice_choice_required|other_party|all_items_chosen|pay_or_remove_before_move)$/.test(
       code,
     ),
   ),
@@ -472,7 +485,14 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
     "table.split_guests_at": "Comensals en {table}",
     "table.bill_credited": expect.stringContaining("Els plats estan en {shown}."),
     "table.bill_credited_full": expect.stringContaining("Els plats estan en {shown}."),
+    "party.changed_tables": expect.stringContaining("estan en {tables}"),
+    "party.changed_gone": expect.stringContaining("estan en esta taula"),
+    "service_zone.basket_active": expect.stringContaining("en la cistella"),
+    "service_zone.load_error": expect.stringContaining("d’esta zona"),
   });
+  expect(localizedCodeText(tillTableChangeCodes, "ca-ES-valencia")["group.not_found"]).toContain(
+    "estan en esta taula",
+  );
 });
 
 it("covers the Galician till shell help with translated labels and valid text", () => {
@@ -668,6 +688,18 @@ const topics: {
     english: localizedCodeText(tillTableCodes, "en"),
     base: localizedCodeText(tillTableCodes, "ca-ES"),
     overrides: localizedCodeText(tillTableCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till table changes, copied bills and zone switching",
+    english: tillTableChangeText(tillEnglish),
+    base: tillTableChangeText(tillCatalogues["ca-ES"]),
+    overrides: tillTableChangeText(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till copied-bill, bill and dish refusals",
+    english: localizedCodeText(tillTableChangeCodes, "en"),
+    base: localizedCodeText(tillTableChangeCodes, "ca-ES"),
+    overrides: localizedCodeText(tillTableChangeCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till order entry",

@@ -359,7 +359,9 @@ export const valencianFloor = {
     "Encara no se sap el resultat d’un pagament amb targeta d’este compte.",
   "copied_bill.refused_refund_in_progress":
     "Una devolució a la targeta d’este compte encara espera la resposta del proveïdor de pagaments.",
+  "party.changed_tables": "Els comensals ara estan en {tables}.",
   "party.changed_gone": "Els comensals ja no estan en esta taula.",
+  "service_zone.basket_active": "No es pot canviar de zona perquè hi ha plats en la cistella.",
   "service_zone.load_error": "No s’han pogut carregar les cartes d’esta zona.",
   "floor.unsent_yours": "La teua comanda sense enviar: {n} articles",
   "floor.unsent_yours_one": "La teua comanda sense enviar: 1 article",

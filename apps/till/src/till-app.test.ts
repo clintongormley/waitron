@@ -1902,13 +1902,9 @@ describe("till-app", () => {
     expect(currentApi.listStations).toHaveBeenCalledTimes(stationReads + 1);
   });
 
-  it.each([
-    ["es-ES", "Vacía la cesta antes de cambiar de zona"],
-    ["ca-ES", "No es pot canviar de zona perquè hi ha plats a la cistella."],
-    ["ca-ES-valencia", "No es pot canviar de zona perquè hi ha plats a la cistella."],
-  ])(
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
     "visibly refuses a service-zone change with items in the basket in %s",
-    async (locale, refusal) => {
+    async (locale) => {
       const zoneOffers = fixtureOffers({ menus: [defaultMenu], products: [coffee] });
       zoneOffers.zones = [
         {
@@ -1955,7 +1951,9 @@ describe("till-app", () => {
       ).toBe("true");
       expect(c.selectedServiceZoneId).toBe("zone-counter");
       expect(listZoneOffers).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(refusal);
+      const refusal = el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
+      expect(refusal).toContain(t("service_zone.basket_active", locale));
+      expect(refusal).not.toContain(t("service_zone.basket_active", "en"));
     },
   );
 
