@@ -1,17 +1,121 @@
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
+import type { RetainedDraftCandidate } from "../state/draft-sync.js";
 import type { FireGroupName } from "../state/fire-group-name.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { draftSplitArrow } from "../widgets/draft-portions.js";
 import { draftGrip } from "../widgets/draft-row.js";
+import "../widgets/order-kitchen-note.js";
+import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import { draftNewCourse } from "./draft-lift.js";
 import { draftTitle } from "./draft-title.js";
 import type { tableDraftPortionRows } from "./table-draft-portions.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+
+export function kitchenNoteEditor(
+  screen: TillTableOrderScreen,
+  draft: WorkingOrderStore | null,
+  visit: number,
+): TemplateResult {
+  const party = screen.party;
+  return html`<till-order-kitchen-note
+    .readPanelInset=${() => screen.orderPaneInset}
+    .tableLabel=${screen.tableHeading}
+    .scopeKey=${party === null ? `order:${screen.orderId ?? draft?.id ?? ""}` : `party:${party.id}`}
+    .note=${party === null ? (draft?.kitchenNote ?? null) : screen.kitchenNote}
+    .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : screen.kitchenNoteRevision}
+    .visit=${visit}
+    .busy=${screen.busy}
+    .focusMenu=${() => screen.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
+    @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
+      if (screen.party !== null || draft === null) return;
+      event.stopPropagation();
+      draft.kitchenNote = event.detail.note;
+    }}
+  ></till-order-kitchen-note>`;
+}
+
+interface DraftRoundOptions {
+  orderId: string | undefined;
+  sendPending: boolean;
+  takingOver: boolean;
+  revealAdded: boolean;
+  sendingWords(): string;
+  onRevealAdded(): void;
+  draftSections(): TemplateResult;
+  moveDialog(): TemplateResult;
+}
+
+export function draftRoundControl(
+  draft: WorkingOrderStore,
+  options: DraftRoundOptions,
+): TemplateResult {
+  return html`${
+      draft.sending && !options.sendPending
+        ? html`<p class="round-sending" role="status" data-round-sending>
+            ${options.takingOver ? t("table.taking_over") : options.sendingWords()}
+          </p>`
+        : nothing
+    }
+    <div data-round-controls ?inert=${draft.sending}>
+      <div class="round-bar">
+        ${keyed(
+          options.orderId,
+          draft.lineCount === 0
+            ? html`<till-basket
+                .hideKitchenNote=${true}
+                .store=${draft}
+                .revealAdded=${options.revealAdded}
+                @reveal-added=${options.onRevealAdded}
+              ></till-basket>`
+            : options.draftSections(),
+        )}
+        ${options.moveDialog()}
+      </div>
+    </div>`;
+}
+
+export function retainedDraftPanel(
+  screen: Pick<
+    TillTableOrderScreen,
+    "retainedDraft" | "candidateReviewBusy" | "candidateReviewAllowed"
+  >,
+  lineSummary: (line: OrderLine) => TemplateResult,
+  resolveCandidate: (candidate: RetainedDraftCandidate, apply: boolean) => void,
+): TemplateResult | typeof nothing {
+  const candidate = screen.retainedDraft;
+  if (candidate === null) return nothing;
+  return html`<section
+    class="other-draft"
+    data-draft-candidate
+    aria-labelledby="draft-candidate-title"
+  >
+    <h3 class="other-draft-title" id="draft-candidate-title">${t("unsaved.message")}</h3>
+    <ul class="other-draft-lines">
+      ${candidate.lines.map((line) => html`<li class="other-draft-line" data-candidate-line>${lineSummary(line)}</li>`)}
+    </ul>
+    <wt-button
+      variant="secondary"
+      data-candidate-discard
+      ?disabled=${screen.candidateReviewBusy}
+      @click=${() => resolveCandidate(candidate, false)}
+      >${t("unsaved.discard")}</wt-button
+    >
+    <wt-button
+      variant=${screen.candidateReviewAllowed ? "primary" : "secondary"}
+      data-candidate-apply
+      ?disabled=${!screen.candidateReviewAllowed || screen.candidateReviewBusy}
+      @click=${() => resolveCandidate(candidate, true)}
+      >${t("basket_refresh.confirm")}</wt-button
+    >
+  </section>`;
+}
 
 interface DraftSections {
   layout: readonly LayoutGroup[];

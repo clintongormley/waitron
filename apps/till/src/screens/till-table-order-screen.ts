@@ -1,8 +1,14 @@
+import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
 import { TableOrderBillDocuments } from "./till-table-order-bill-documents.js";
 import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
 import { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
+import {
+  draftRoundControl,
+  kitchenNoteEditor,
+  retainedDraftPanel,
+} from "./till-table-order-draft-panel.js";
 import { TableOrderTakeOver } from "./till-table-order-take-over.js";
 import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-service-dialogs.js";
 import {
@@ -15,16 +21,9 @@ import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { TableOrderRead, tableOrderLoading } from "./table-order-loading.js";
-import { newOrderRise } from "../state/table-set-menu-bill.js";
 import type { linesCurrent } from "../state/bill-lines.js";
 import { TableOrderSetMenuDisplay } from "./till-table-order-set-menu-display.js";
-import {
-  focusSheetOverCovered,
-  menuSheetFoot,
-  menuSheetNotices,
-  returnCoveredFocusToSheet,
-  tableMenuSheet,
-} from "./table-menu-sheet.js";
+import { focusSheetOverCovered, returnCoveredFocusToSheet } from "./table-menu-sheet.js";
 import {
   carryBrowsingScroll,
   menuPlace,
@@ -39,9 +38,6 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import "../widgets/order-kitchen-note.js";
-import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
-import { servicePeriod, zoneClosed } from "../widgets/service-period.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
@@ -75,7 +71,6 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   allergenLabel,
   conjunctionList,
-  compareDecimal,
   decimal,
   formatMoney,
   type BillSetMenuState,
@@ -85,17 +80,11 @@ import {
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
-import {
-  type MenuFilters,
-  EMPTY_MENU_FILTERS,
-  memoVisibleProducts,
-  shownMenu,
-} from "../menu-filter.js";
+import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import { lineProductName, productName } from "../widgets/product-name.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
-import { LastOrdersRead } from "../state/last-orders-read.js";
-import { lastOrdersClosed, menusOffered, sellsFrom } from "../state/ended-menus.js";
+import { sellsFrom } from "../state/ended-menus.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
@@ -107,14 +96,11 @@ import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
-import "../widgets/menu-browser.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { MenuCover } from "../widgets/menu-cover.js";
-import { menuSwitcher } from "../widgets/menu-switcher.js";
-import "../widgets/diet-filter.js";
 import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
@@ -152,7 +138,6 @@ import type { SaleLine } from "../api/order-types.js";
 import type { RetainedTender } from "../widgets/tender-pay.js";
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
-import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { draftMoveNames } from "./draft-course-heading.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
@@ -1701,82 +1686,19 @@ export class TillTableOrderScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("back-to-floor", { bubbles: true, composed: true }));
   }
 
-  #pickFilters(filters: MenuFilters): void {
-    this.selectedFilters = filters;
-  }
-
-  /** The browser gets the products through the diet lens; a tab line's name still resolves against
-   * the FULL set ({@link #nameFor}), so a filtered grid never blanks a line. */
-  readonly #browserProducts = memoVisibleProducts();
-  readonly #searchProducts = memoVisibleProducts();
-  readonly #unfilteredProducts = memoVisibleProducts();
-  readonly #unfilteredSearchProducts = memoVisibleProducts();
-  readonly #inOrder = memoNewOrderByProduct();
-  readonly #lastOrders = new LastOrdersRead(this, () => ({
-    api: this.api,
-    zoneId: this.zoneId,
-    billId: this.orderId,
-    store: this.#draftStore,
-    closed: lastOrdersClosed(this.service, this.menus),
-  }));
-
-  #menuBrowser(store: WorkingOrderStore): TemplateResult {
-    const menu = this.menuSelectionRequired
-      ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
-      : shownMenu(this.menus, this.selectedMenuId);
-    const hasMenuBox = this.menus.some((each) => each.orderable);
-    const paid =
-      this.wide && this.orderingAllowed && this.#shownBill?.status === "settled"
-        ? paidTableFoot(this, store)
-        : undefined;
-    const next = paid && this.nextRoundMenu?.(paid.emptyBillId);
-    const copies = next?.copies ?? this.setMenuCopies;
-    if (menu === undefined && copies.length === 0 && !hasMenuBox) return html``;
-    return html`<till-menu-browser
-      .hasMenuBox=${hasMenuBox}
-      .locked=${store.sending || !this.orderingAllowed || (paid === undefined ? store.editsLocked : this.newBillBusy)}
-      .openRoundFor=${paid === undefined ? undefined : (pick: MenuPick) => this.#openNextRound(paid.emptyBillId, pick)}
-      .menu=${menu}
-      .setMenuBill=${next === undefined ? this.#setMenus : next.state}
-      .setMenuCopies=${copies}
-      .ownSetMenuOffer=${next?.ownOffer ?? this.ownSetMenuOffer}
-      .setMenuCourses=${this.#setMenu.courseNames}
-      .filters=${this.selectedFilters}
-      .products=${this.#browserProducts(this.products, menu?.id ?? "", this.selectedFilters)}
-      .unfilteredProducts=${this.#unfilteredProducts(this.products, menu?.id ?? "", EMPTY_MENU_FILTERS)}
-      .menus=${this.menus}
-      .servedProducts=${this.#searchProducts(
-        this.products.filter((product) =>
-          this.menus.some((menu) => menu.id === product.menuId && menu.orderable),
-        ),
-        "",
-        this.selectedFilters,
-      )}
-      .unfilteredServedProducts=${this.#unfilteredSearchProducts(
-        this.products.filter((product) =>
-          this.menus.some((menu) => menu.id === product.menuId && menu.orderable),
-        ),
-        "",
-        EMPTY_MENU_FILTERS,
-      )}
-      .store=${store}
-      .inOrder=${this.#inOrder(store.lines)}
-      .lastOrders=${this.#lastOrders.state}
-      .readOrderSheetInsets=${this.#readOrderSheetInsets}
-      weighs
-    >
-      ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
-      ${
-        menu === undefined
-          ? nothing
-          : html`<till-diet-filter
-              slot="filters"
-              .selected=${this.selectedFilters}
-              @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) => this.#pickFilters(e.detail.filters)}
-            ></till-diet-filter>`
-      }
-    </till-menu-browser>`;
-  }
+  readonly #menuPane = new TableOrderMenuPane(this, {
+    draftStore: () => this.#draftStore,
+    shownBill: () => this.#shownBill,
+    setMenus: () => this.#setMenus,
+    setMenu: () => this.#setMenu,
+    draftDishes: () => this.#draftDishes,
+    notices: () => this.#notices(),
+    isWeighing: () => this.weigher !== null,
+    readOrderSheetInsets: this.#readOrderSheetInsets,
+    openNextRound: (billId, pick) => this.#openNextRound(billId, pick),
+    requestOrder: () => this.#requestPane("order"),
+    money: (amount) => this.#money(amount),
+  });
 
   override render() {
     return this.loading ? this.#loadingScreen() : this.#orderScreen();
@@ -1800,8 +1722,8 @@ export class TillTableOrderScreen extends LitElement {
           ${
             draft === null
               ? html`<section class="draft-pane" data-draft-pane>
-                  ${this.#kitchenNoteEditor(null)} ${this.#setMenu.viewSwitch()}
-                  ${this.#setMenu.rows(null)}
+                  ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit)}
+                  ${this.#setMenu.viewSwitch()} ${this.#setMenu.rows(null)}
                   ${this.#setMenu.showingBill ? nothing : this.#sentView.render()}
                   ${this.#pay.orderSummary(null)}
                 </section>`
@@ -1884,21 +1806,7 @@ export class TillTableOrderScreen extends LitElement {
     const separate = !this.wide;
     const onOrder = separate && this.view === "order";
     return html`<div class=${separate ? "ordering" : "ordering side-by-side"}>
-      ${tableMenuSheet({
-        wide: !separate,
-        hidden: onOrder,
-        embedded: this.embedded,
-        header: separate
-          ? html`${onOrder ? nothing : menuSheetNotices(this.#notices())}
-              <div class="menu-sheet-service">${zoneClosed(this.service, this.zoneName)}</div>`
-          : this.#servicePeriod(),
-        body: this.#gridBody(draft),
-        footer: separate
-          ? html`${onOrder ? nothing : this.#draftDishes.undoBar("menu")}
-            ${this.#draftDishes.lastAdded(draft)} ${this.#menuFoot(draft)}`
-          : nothing,
-        footerHidden: this.weigher !== null,
-      })}
+      ${this.#menuPane.render(draft, onOrder)}
       <section
         class="draft-pane"
         data-draft-pane
@@ -1906,8 +1814,9 @@ export class TillTableOrderScreen extends LitElement {
         ?hidden=${separate && !onOrder}
       >
         ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
-        ${separate ? nothing : this.#scrollingHead()} ${this.#kitchenNoteEditor(draft)}
-        ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
+        ${separate ? nothing : this.#scrollingHead()}
+        ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit)} ${this.#setMenu.viewSwitch()}
+        ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
           ${this.#sentView.render()}
           ${
@@ -1917,7 +1826,22 @@ export class TillTableOrderScreen extends LitElement {
                 ? draftTitle("pay-first")
                 : nothing
           }
-          ${this.#roundControl(draft)} ${this.#takeOver.panels(draft)} ${this.#retainedDraftPanel()}
+          ${draftRoundControl(draft, {
+            orderId: this.orderId,
+            sendPending: this.sendPending,
+            takingOver: this.takeOverSent !== null,
+            revealAdded: this.wide || this.view === "order",
+            sendingWords: () => this.#sent.sendingWords(),
+            onRevealAdded: this.#sizeDockBeforeReveal,
+            draftSections: () => this.#draftDishes.draftSections(draft),
+            moveDialog: () => this.#move.dialog(draft),
+          })}
+          ${this.#takeOver.panels(draft)}
+          ${retainedDraftPanel(
+            this,
+            (line) => this.#lineSummary(line, "other-draft-name"),
+            (candidate, apply) => this.#dispatch("resolve-draft-candidate", { candidate, apply }),
+          )}
         </div>
         ${this.#pay.orderSummary(draft)}
       </section>
@@ -1993,43 +1917,6 @@ export class TillTableOrderScreen extends LitElement {
     const detail = { menu: pick === undefined, pick };
     if (billId === undefined) this.#dispatch("new-bill", detail);
     else this.#dispatch("switch-bill", { workingOrderId: billId, ...detail });
-  }
-
-  #retainedDraftPanel(): TemplateResult | typeof nothing {
-    const candidate = this.retainedDraft;
-    if (candidate === null) return nothing;
-    return html`<section
-      class="other-draft"
-      data-draft-candidate
-      aria-labelledby="draft-candidate-title"
-    >
-      <h3 class="other-draft-title" id="draft-candidate-title">${t("unsaved.message")}</h3>
-      <ul class="other-draft-lines">
-        ${candidate.lines.map((line) => html`<li class="other-draft-line" data-candidate-line>${this.#lineSummary(line, "other-draft-name")}</li>`)}
-      </ul>
-      <wt-button
-        variant="secondary"
-        data-candidate-discard
-        ?disabled=${this.candidateReviewBusy}
-        @click=${() => this.#dispatch("resolve-draft-candidate", { candidate, apply: false })}
-        >${t("unsaved.discard")}</wt-button
-      >
-      <wt-button
-        variant=${this.candidateReviewAllowed ? "primary" : "secondary"}
-        data-candidate-apply
-        ?disabled=${!this.candidateReviewAllowed || this.candidateReviewBusy}
-        @click=${() => this.#dispatch("resolve-draft-candidate", { candidate, apply: true })}
-        >${t("basket_refresh.confirm")}</wt-button
-      >
-    </section>`;
-  }
-
-  #menuFoot(store: WorkingOrderStore): TemplateResult {
-    const rise = this.#setMenu.risePriced
-      ? newOrderRise(store.lines, this.#setMenu.quotedBill)
-      : decimal("0");
-    const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
-    return menuSheetFoot(newOrderItems(store.lines), amount, () => this.#requestPane("order"));
   }
 
   /** A line's name and quantity, its staff answers, its extras and its note. A dish or pick the
@@ -2113,49 +2000,6 @@ export class TillTableOrderScreen extends LitElement {
       this.view = "menu";
       if (report) this.#dispatch("table-pane", { pane: this.historyPane, push: false });
     });
-  }
-
-  #servicePeriod() {
-    const receipt =
-      this.receiptEquipment !== undefined
-        ? this.receiptEquipment
-        : this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved;
-    return servicePeriod(this.service, this.departmentName, this.zoneName, receipt);
-  }
-
-  #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {
-    if (this.service === null) return nothing;
-    if (menusOffered(this.service, this.menus))
-      return html`${keyed(this.orderId, this.#menuBrowser(draft))}`;
-    return html`${menuSwitcher(this.menus, "", this.service, false)}
-    ${this.service.open ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
-    ${this.service.open && this.setMenuCopies.length > 0 ? keyed(this.orderId, this.#menuBrowser(draft)) : nothing}`;
-  }
-
-  #roundControl(draft: WorkingOrderStore): TemplateResult {
-    return html`${
-        draft.sending && !this.sendPending
-          ? html`<p class="round-sending" role="status" data-round-sending>
-              ${this.takeOverSent !== null ? t("table.taking_over") : this.#sent.sendingWords()}
-            </p>`
-          : nothing
-      }
-      <div data-round-controls ?inert=${draft.sending}>
-        <div class="round-bar">
-          ${keyed(
-            this.orderId,
-            draft.lineCount === 0
-              ? html`<till-basket
-                  .hideKitchenNote=${true}
-                  .store=${draft}
-                  .revealAdded=${this.wide || this.view === "order"}
-                  @reveal-added=${this.#sizeDockBeforeReveal}
-                ></till-basket>`
-              : this.#draftDishes.draftSections(draft),
-          )}
-          ${this.#move.dialog(draft)}
-        </div>
-      </div>`;
   }
 
   /** Notices that can arrive while Menu is up: drawn in the menu sheet's header then, since the
@@ -2269,25 +2113,6 @@ export class TillTableOrderScreen extends LitElement {
 
   get tableHeading(): string {
     return orderTableHeading(this.tables, this.activeTableId, this.party);
-  }
-
-  #kitchenNoteEditor(draft: WorkingOrderStore | null): TemplateResult {
-    const party = this.party;
-    return html`<till-order-kitchen-note
-      .readPanelInset=${() => this.orderPaneInset}
-      .tableLabel=${this.tableHeading}
-      .scopeKey=${party === null ? `order:${this.orderId ?? draft?.id ?? ""}` : `party:${party.id}`}
-      .note=${party === null ? (draft?.kitchenNote ?? null) : this.kitchenNote}
-      .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : this.kitchenNoteRevision}
-      .visit=${this.#kitchenNoteVisit}
-      .busy=${this.busy}
-      .focusMenu=${() => this.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
-      @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
-        if (this.party !== null || draft === null) return;
-        event.stopPropagation();
-        draft.kitchenNote = event.detail.note;
-      }}
-    ></till-order-kitchen-note>`;
   }
 
   /** Mounted while the order shows, so its status region exists before the first count. */
