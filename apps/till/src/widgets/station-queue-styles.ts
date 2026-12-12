@@ -128,10 +128,13 @@ export const stationQueueStyles = css`
 
   .dish-name-details {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--wt-space-1);
+    padding-inline-end: var(--wt-space-3);
     font-size: var(--wt-font-size-md);
     font-weight: var(--wt-font-weight-normal);
     line-height: normal;
+    overflow-wrap: normal;
   }
 
   @container kitchen-ticket (inline-size < 300px) {
@@ -150,6 +153,8 @@ export const stationQueueStyles = css`
     }
 
     .dish-name-details {
+      /* The count and name decide whether Undo can sit alongside. */
+      contain: inline-size;
       margin-block-start: var(--wt-space-1);
     }
   }

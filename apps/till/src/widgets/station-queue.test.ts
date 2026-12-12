@@ -5233,6 +5233,7 @@ describe("A803 portion grouping: the station queue", () => {
     host.style.paddingInline = "var(--wt-space-4)";
     el.requestUpdate();
     await el.updateComplete;
+    await document.fonts.ready;
     const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
     const text = row.querySelector(".dish-name")!.lastChild!;
     const name = textRects(text);
@@ -5346,6 +5347,37 @@ describe("A803 portion grouping: the station queue", () => {
       expect.soft(rects).toHaveLength(1);
       expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(edge - 4);
     }
+  });
+
+  it("keeps Undo beside a short counted name with a long note on a narrow card", async () => {
+    await pageAt(1180, 844);
+    const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion("cooking", { state: "preparing" }),
+          portion("finished", {
+            name: "HAKE",
+            state: "ready",
+            quantity: "2.000",
+            note: "The table asked for the dish with the sauce on the side",
+          }),
+        ]),
+      ],
+      columns: STATION_COLUMNS,
+      stationId: "st-1",
+    });
+    host.style.paddingInline = "var(--wt-space-4)";
+    el.requestUpdate();
+    await el.updateComplete;
+    await document.fonts.ready;
+    const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+    const card = row.closest("[data-card]")!.getBoundingClientRect();
+    const body = row.querySelector(".line-copy")!.getBoundingClientRect();
+    const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(row.querySelector("[data-note]")?.textContent).toContain("with the sauce on the side");
+    expect(card.width).toBeLessThan(300);
+    expect(undo.left).toBeGreaterThanOrEqual(body.right);
+    expect(undo.top).toBeLessThan(body.bottom);
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {

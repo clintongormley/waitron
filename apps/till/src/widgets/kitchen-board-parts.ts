@@ -140,6 +140,7 @@ export const kitchenBoardStyles = css`
 
   .row-qty {
     ${quantityCell}
+    /* The finished row must reserve the quantity's displayed width when placing Undo. */
     inline-size: max-content;
     max-inline-size: calc(0.4 * (100cqi - 2 * var(--card-inset)));
     padding-inline-end: var(--wt-space-3);
@@ -504,15 +505,15 @@ export function heldPart(count: number): TemplateResult {
 export function kitchenDishName(
   dish: ReturnType<typeof dishLineParts>,
   prefix: string,
-  details?: TemplateResult,
+  stationDetails?: TemplateResult,
 ): TemplateResult {
   const name = html`<span class="dish-name"> ${dish.name}</span>`;
   return html`<span class="${prefix}-name"
     >${rowQuantity(dish.quantity, dish.unit)}${
-      details === undefined
+      stationDetails === undefined
         ? name
         : html`<span class="dish-name-copy"
-            >${name}<span class="dish-name-details">${details}</span></span
+            >${name}<span class="dish-name-details">${stationDetails}</span></span
           >`
     }</span
   >`;
