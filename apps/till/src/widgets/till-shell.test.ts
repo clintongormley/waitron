@@ -456,6 +456,36 @@ it.each(["en-GB", "es-ES"] as const)(
   },
 );
 
+it("lines up Your time's count with My hours' count, the same gap before the same chevron", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    affordances: ["schedule"],
+    checkTimesCount: 2,
+  });
+  const more = await openTillMore(el);
+  const time = more.querySelector<HTMLElement>('[data-floor-layer-link="time"]')!;
+  const timeBadge = time.querySelector("wt-count-badge")!.getBoundingClientRect();
+  const timeChevron = time.querySelector('wt-icon[name="chevron-right"]')!.getBoundingClientRect();
+  await userEvent.click(time);
+  await more.updateComplete;
+  const hours = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+  const hoursBadge = hours.querySelector("wt-count-badge")!.getBoundingClientRect();
+  const hoursChevron = hours
+    .querySelector("wt-menu-row")!
+    .shadowRoot!.querySelector('[part="chevron"]')!
+    .getBoundingClientRect();
+  expect({
+    gap: timeChevron.left - timeBadge.right,
+    badgeRight: timeBadge.right,
+    chevronRight: timeChevron.right,
+  }).toEqual({
+    gap: hoursChevron.left - hoursBadge.right,
+    badgeRight: hoursBadge.right,
+    chevronRight: hoursChevron.right,
+  });
+});
+
 it("puts the count on My hours alone when it sits on the first layer, with no My schedule", async () => {
   const { el } = await mountWidget<TillShell>("till-shell", {
     operatorName: "Ana",

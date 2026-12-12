@@ -45,6 +45,11 @@ export const floorMenuLayerStyles = css`
   [data-floor-layer-copy] small::first-letter {
     text-transform: uppercase;
   }
+  [data-floor-layer-trailing] {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-menu-row-gap);
+  }
   [data-floor-layer-heading] {
     display: flex;
     align-items: center;
@@ -167,8 +172,10 @@ class TillFloorMenuLayers extends LitElement {
       @click=${() => void this.#show(key, "[data-floor-layer-back]")}
     >
       <span data-floor-layer-copy>${label}<small>${description}</small></span>
-      ${count > 0 ? html`<wt-count-badge tone="warning" .count=${count}></wt-count-badge>` : nothing}
-      <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+      <span data-floor-layer-trailing>
+        ${count > 0 ? html`<wt-count-badge tone="warning" .count=${count}></wt-count-badge>` : nothing}
+        <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+      </span>
     </button>
   `;
 
