@@ -159,3 +159,49 @@ it("calls a correction that takes its sale to zero a cancellation, and one of pa
     row(whole, "cancellation"),
   ]);
 });
+
+it("marks a receipt's credit and its replacement as the credit, and another replacement as one", async () => {
+  let number = 0;
+  const sale = (total: string, link: Partial<Parameters<typeof seedSale>[2]> = {}) =>
+    seedSale(suite.db, seeded, {
+      invoiceNumber: ++number,
+      issuedAt: `2026-10-01T10:00:0${number}Z`,
+      total,
+      lines: [{ vatRate: "10.00", lineTotal: total }],
+      ...link,
+    });
+  const credit = await sale("-11.00", { creditsSaleId: await sale("11.00") });
+  const creditReplacement = await sale("-11.00", {
+    correctsSaleId: credit,
+    replacesOriginal: true,
+  });
+  const replacement = await sale("9.00", {
+    correctsSaleId: await sale("11.00"),
+    replacesOriginal: true,
+  });
+  const correction = await sale("-2.00", { correctsSaleId: await sale("11.00") });
+  const row = (saleId: string, category: string) => ({ recordId: saleId, saleId, category });
+  reader.mockResolvedValue({
+    rows: [
+      row(credit, "simplified"),
+      row(creditReplacement, "correction"),
+      row(replacement, "correction"),
+      row(correction, "correction"),
+      row(replacement, "cancellation"),
+      row(credit, "cancellation"),
+    ],
+    total: 6,
+    page: 0,
+    pageSize: 50,
+  });
+  const response = await app.request(path, { headers: { cookie } });
+  expect(response.status).toBe(200);
+  expect(((await response.json()) as { rows: object[] }).rows).toEqual([
+    { ...row(credit, "simplified"), receiptCredit: true },
+    { ...row(creditReplacement, "correction"), receiptCredit: true },
+    { ...row(replacement, "correction"), replacesOriginal: true },
+    row(correction, "correction"),
+    row(replacement, "cancellation"),
+    row(credit, "cancellation"),
+  ]);
+});

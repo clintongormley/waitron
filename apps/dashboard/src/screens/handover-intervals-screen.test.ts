@@ -413,6 +413,15 @@ it.each([
   ["R1", "en-GB", true, "Cancellation invoice"],
   ["R5", "es-ES", true, es["returned_invoices.kind_cancellation_receipt"]],
   ["R1", "es-ES", true, es["returned_invoices.kind_cancellation_invoice"]],
+  ["R5", "en-GB", "replacesOriginal", "Replacement receipt correction"],
+  ["R4", "en-GB", "replacesOriginal", "Replacement invoice correction"],
+  ["R1", "en-GB", "replacesOriginal", "Replacement invoice correction"],
+  ["R5", "es-ES", "replacesOriginal", es["returned_invoices.kind_replacement_correction_receipt"]],
+  ["R1", "es-ES", "replacesOriginal", es["returned_invoices.kind_replacement_correction_invoice"]],
+  ["R5", "en-GB", "receiptCredit", "Credit of a receipt"],
+  ["R5", "es-ES", "receiptCredit", es["returned_invoices.kind_receipt_credit"]],
+  ["F2", "en-GB", "receiptCredit", "Credit of a receipt"],
+  ["F2", "es-ES", "receiptCredit", es["returned_invoices.kind_receipt_credit"]],
   ["R5", "ca-ES", false, regionalDashboardCatalogues["ca-ES"]["tax_office.kind.R5"], "earlier-ca"],
   [
     "R5",
@@ -422,8 +431,8 @@ it.each([
     "earlier-va",
   ],
 ] as const)(
-  "names a returned %s in %s (cancellation: %s)",
-  async (kind, locale, cancellation, named, correctsRecordId?: string) => {
+  "names a returned %s in %s (mark: %s)",
+  async (kind, locale, mark, named, correctsRecordId?: string) => {
     setLocale(locale);
     const { el } = await mountWidget<HandoverIntervalsScreen>(
       "dashboard-handover-intervals-screen",
@@ -437,9 +446,9 @@ it.each([
               {
                 ...invoice,
                 kind,
-                category: "correction",
+                category: kind === "F2" ? "simplified" : "correction",
                 correctsRecordId: correctsRecordId ?? null,
-                ...(cancellation ? { cancellation } : {}),
+                ...(mark === false ? {} : { [mark === true ? "cancellation" : mark]: true }),
               },
             ],
             total: 1,

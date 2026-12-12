@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { correctionTargetFor, standsAtCents } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
-import { leavesNothingOwing } from "./find-bill-transactions.js";
+import { leavesNothingOwing, receiptCreditSql } from "./find-bill-transactions.js";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 
 /** Those of `saleIds` that {@link cancelsWhatItCorrects}, read in one query; an id with no sale here
@@ -15,6 +15,25 @@ export async function cancellingIds(
     where s.id in (select value from json_each(${JSON.stringify(saleIds)}))
       and s.corrects_sale_id is not null and s.replaces_original = 0 and ${leavesNothingOwing}`);
   return new Set(rows.map((row) => row.id));
+}
+
+export type CorrectiveName = "receiptCredit" | "replacesOriginal" | "cancellation";
+
+/** For those of `saleIds` Find a bill names beyond their invoice type, that name, read in one query:
+ * a receipt's credit or that credit's replacement, before any other replacement, before a
+ * cancellation as {@link cancellingIds} finds one. */
+export async function correctiveNames(
+  tx: Transaction,
+  saleIds: readonly string[],
+): Promise<Map<string, CorrectiveName>> {
+  if (saleIds.length === 0) return new Map();
+  const rows = tx.all<{ id: string; name: CorrectiveName }>(sql`select id, name from (
+    select s.id, case when ${receiptCreditSql(sql`s`)} then 'receiptCredit'
+      when s.replaces_original = 1 then 'replacesOriginal'
+      when s.corrects_sale_id is not null and ${leavesNothingOwing} then 'cancellation' end as name
+    from sales s where s.id in (select value from json_each(${JSON.stringify(saleIds)})))
+    where name is not null`);
+  return new Map(rows.map((row) => [row.id, row.name]));
 }
 
 /** Whether the sale `saleId` is a corrective Find a bill lists as a cancellation: a correction, not

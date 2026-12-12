@@ -537,6 +537,19 @@ it.each([
     "Ticket de anulación",
     null,
   ],
+  [
+    "returned_invoices.kind_replacement_correction_invoice",
+    "Replacement invoice correction",
+    "Corrección de factura por sustitución",
+    null,
+  ],
+  [
+    "returned_invoices.kind_replacement_correction_receipt",
+    "Replacement receipt correction",
+    "Corrección de ticket por sustitución",
+    null,
+  ],
+  ["returned_invoices.kind_receipt_credit", "Credit of a receipt", "Abono de un ticket", null],
 ] as const)(
   "words %s in English, Spanish, Catalan and Valencian",
   (key, english, spanish, catalan) => {
