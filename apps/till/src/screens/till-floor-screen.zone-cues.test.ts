@@ -1,8 +1,17 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanupWidgets, floorRoomControls, mountWidget } from "../widgets/test-helpers.js";
+import { page } from "vitest/browser";
+import {
+  cleanupWidgets,
+  floorRoomControls,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { seated, table } from "../../test/party-app-fixture.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+import type { TillShell } from "../widgets/till-shell.js";
+import "../widgets/till-shell.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 
@@ -22,9 +31,10 @@ const zones: FloorZone[] = ["Room", "Terrace"].map((name, displayOrder) => ({
 }));
 
 const locale = currentLocale();
-afterEach(() => {
+afterEach(async () => {
   cleanupWidgets();
   setLocale(locale);
+  await resetPage();
 });
 
 async function terraceMark(tables: TableState[]): Promise<HTMLElement | null> {
@@ -84,3 +94,63 @@ it("leaves held, seated, reserved and free tables without an urgent cue", async 
   ]);
   expect(mark).toBeNull();
 });
+
+it.each(["light", "dark"] as const)(
+  "paints a room's dot in its state's colour, in the zone list and on its All zones card (%s)",
+  async (theme) => {
+    setLocale("en");
+    await pageAt(1280, 800);
+    const draft = {
+      billId: "wo-4",
+      billNumber: 1,
+      ownerId: "p1",
+      ownerName: "Ana",
+      lineCount: 2,
+      savedAt: since,
+    };
+    const rooms: [string, TableState, string][] = [
+      ["overdue", seated({ timingBand: "overdue", waitingSince: since }), "--wt-color-warning"],
+      ["waiting", seated({ timingBand: "warm", waitingSince: since }), "--wt-color-text-muted"],
+      ["not-sent", seated({}, { unsentDrafts: [draft] }), "--wt-color-table-seated"],
+      [
+        "delivery",
+        table({ state: "delivery-pending", pendingDeliveries: 1 }),
+        "--wt-color-table-seated",
+      ],
+    ];
+    const { el: shell, host } = await mountWidget<TillShell>(
+      "till-shell",
+      { activeScreen: "floor" },
+      theme,
+    );
+    const floor = document.createElement("till-floor-screen");
+    Object.assign(floor, {
+      now,
+      useFloorFooter: true,
+      tablesAnswered: true,
+      setAllZones: () => undefined,
+      zones: rooms.map(([id], displayOrder) => ({ ...zones[0]!, id, name: id, displayOrder })),
+      tables: rooms.map(([id, state]) => ({ ...state, id, zoneId: id })),
+    } satisfies Partial<TillFloorScreen>);
+    shell.append(floor);
+    const probe = host.appendChild(document.createElement("span"));
+    const expected = rooms.map(([id, , token]) => {
+      probe.style.color = `var(${token})`;
+      return [id, getComputedStyle(probe).color];
+    });
+    expect(new Set(expected.map(([, colour]) => colour)).size).toBe(3);
+    const dots = (root: ParentNode, key: string) =>
+      [...root.querySelectorAll(`[${key}]`)].map((row) => {
+        const dot = row.querySelector<HTMLElement>("[data-floor-alert-dot]")!;
+        return [dot.dataset.mark, getComputedStyle(dot).backgroundColor];
+      });
+
+    await page.getByRole("button", { name: "overdue", exact: true }).click();
+    await expect.element(page.getByRole("menuitemradio", { name: /^waiting/ })).toBeVisible();
+    expect.soft(dots(shell.shadowRoot!, "data-floor-zone")).toEqual(expected);
+
+    floor.allZones = true;
+    await floor.updateComplete;
+    expect.soft(dots(floor.shadowRoot!, "data-floor-overview-zone")).toEqual(expected);
+  },
+);

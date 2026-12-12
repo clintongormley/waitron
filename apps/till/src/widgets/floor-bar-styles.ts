@@ -23,6 +23,12 @@ export const floorZoneMarkStyles = css`
     --floor-mark-color: var(--wt-color-warning);
     --floor-mark-text: var(--wt-color-on-warning);
   }
+  [data-mark="waiting"] {
+    --floor-mark-color: var(--wt-color-text-muted);
+  }
+  :is([data-mark="not-sent"], [data-mark="delivery"]) {
+    --floor-mark-color: var(--wt-color-table-seated);
+  }
   [data-mark-warning] {
     --floor-mark-outline: var(--wt-field-line-width) solid var(--wt-color-warning);
   }
