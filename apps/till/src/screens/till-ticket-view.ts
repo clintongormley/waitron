@@ -545,12 +545,12 @@ export class TillTicketView extends LitElement {
     this.dispatchEvent(new CustomEvent("open-drawer", { bubbles: true, composed: true }));
   }
 
-  protected renderDrawer() {
+  protected renderDrawer(size: "md" | "lg" = "lg") {
     return !this.historical && this.canOpenDrawer
       ? html`<wt-button
           class="open-drawer"
           variant="secondary"
-          size="lg"
+          size=${size}
           data-test="open-drawer"
           @click=${() => this.#openDrawer()}
         >

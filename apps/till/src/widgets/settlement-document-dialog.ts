@@ -132,6 +132,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .payment-slip {
         margin-block: var(--wt-space-2);
       }
+
+      [data-settlement-choice] {
+        margin-block-end: var(--wt-space-2);
+      }
     `,
   ];
 
@@ -617,7 +621,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? nothing
           : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
       }
-      ${this.renderDrawer()} ${this.#closingLine()}
+      ${this.renderDrawer("md")} ${this.#closingLine()}
       <wt-form-actions slot="footer">
         <wt-button
           data-settlement-done
