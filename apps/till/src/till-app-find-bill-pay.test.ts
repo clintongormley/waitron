@@ -585,13 +585,13 @@ const stopped = { recoveryUrl: "/recovery/fiscal-conflict" };
 it.each([
   [
     "a reader card charged but not recorded",
-    { method: "card", readerId: "r-1" },
+    ["card"],
     refusal("sale.charged_not_recorded", 507, { ...stopped, reason: "issuance_refused" }),
     "Card charged. New invoices are stopped.",
   ],
   [
     "Other card machine refused",
-    { method: "manual", externalRef: "op-7" },
+    ["manual", "record"],
     refusal("sif.allocation_invalid", 409, {
       ...stopped,
       reason: "conflict_requires_administrator",
@@ -600,11 +600,15 @@ it.each([
   ],
 ])(
   "%s because invoices are stopped says so on Pay over the window and links to recovery",
-  async (_, detail, answer, said) => {
-    const { el } = await findBill([answer]);
+  async (_, presses, answer, said) => {
+    const getDeviceEquipment = vi.fn().mockResolvedValue(holdingLector2);
+    const { el } = await findBill([answer], {}, { getDeviceEquipment });
     const shown = await openPay(el);
 
-    emit(shown, "presented-pay", detail);
+    for (const button of presses) {
+      shown.shadowRoot!.querySelector<HTMLElement>(`[data-quiet-pay-${button}]`)!.click();
+      await flush(el);
+    }
 
     await vi.waitFor(() => expect(redLine(shown)).toBe(said));
     const link = shown.shadowRoot!.querySelector("[data-recovery]");

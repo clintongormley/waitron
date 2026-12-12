@@ -575,6 +575,7 @@ export class TillPresentedPayDialog extends LitElement {
       reference: this.externalRef,
       refused,
       feedback: refused ? "" : this.#bottomMessage(),
+      recovery: recoveryLink(this.shownRefusal),
       notice: this.notice,
       busy: this.busy,
       ready: this.#manualCard() !== undefined && !this.#held("manual"),
