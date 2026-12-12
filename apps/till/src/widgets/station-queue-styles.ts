@@ -128,7 +128,9 @@ export const stationQueueStyles = css`
 
   .dish-name-details {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    /* Reserve a whole word beside Undo, then wrap details in the space the row gives them. */
+    inline-size: min-content;
+    min-inline-size: 100%;
     gap: var(--wt-space-1);
     padding-inline-end: var(--wt-space-3);
     font-size: var(--wt-font-size-md);
@@ -142,10 +144,9 @@ export const stationQueueStyles = css`
       display: block;
     }
 
-    .line-copy > .line-name:has(> .row-qty:not([data-unit])) {
+    .line-copy:has(> .line-name > .row-qty:not([data-unit])) {
       /* Give the counted title room before placing Undo. */
-      inline-size: max-content;
-      max-inline-size: calc(100cqi - 2 * var(--card-inset) + var(--wt-space-3));
+      flex-basis: max-content;
     }
 
     .dish-name-copy {
@@ -153,8 +154,6 @@ export const stationQueueStyles = css`
     }
 
     .dish-name-details {
-      /* The count and name decide whether Undo can sit alongside. */
-      contain: inline-size;
       margin-block-start: var(--wt-space-1);
     }
   }

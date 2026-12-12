@@ -5349,6 +5349,52 @@ describe("A803 portion grouping: the station queue", () => {
     }
   });
 
+  it.each([true, false])(
+    "fits a finished dish's note and extra on a tablet with Overview visible: %s",
+    async (overview) => {
+      await pageAt(1024, 844);
+      const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [
+          order([
+            portion("cooking", { state: "preparing" }),
+            portion("finished", {
+              name: "HAKE",
+              state: "ready",
+              quantity: "2.000",
+              modifiers: [{ name: "POTATOES", perDish: 2 }],
+              note: "Sauce on the side",
+            }),
+          ]),
+        ],
+        columns: {
+          order: [...STATION_COLUMNS.order],
+          hidden: [...STATION_COLUMNS.hidden, ...(overview ? [] : ["overview" as const])],
+          collapsed: [],
+        },
+        stationId: "st-1",
+      });
+      host.style.paddingInline = "var(--wt-space-4)";
+      el.requestUpdate();
+      await el.updateComplete;
+      await document.fonts.ready;
+      const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+      const cardRight = row.closest("[data-card]")!.getBoundingClientRect().right;
+      const extra = row.querySelector(".modifier")!;
+      expect(extra.textContent).toBe("+ 2 × POTATOES");
+      const label = [...extra.childNodes].find((node) => node.textContent === "2 × POTATOES")!;
+      const potatoes = document.createRange();
+      potatoes.setStart(label, "2 × ".length);
+      potatoes.setEnd(label, "2 × POTATOES".length);
+      expect.soft(potatoes.getClientRects().length, "POTATOES stays whole").toBe(1);
+      expect.soft(potatoes.getBoundingClientRect().right).toBeLessThan(cardRight);
+      const note = row.querySelector("[data-note] > span")!.lastChild!;
+      expect(note.textContent).toBe("Sauce on the side");
+      const noteRects = textRects(note);
+      expect.soft(noteRects, "note fits across the available width").toHaveLength(1);
+      expect.soft(Math.max(...noteRects.map(({ right }) => right))).toBeLessThan(cardRight);
+    },
+  );
+
   it("keeps Undo beside a short counted name with a long note on a narrow card", async () => {
     await pageAt(1180, 844);
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {

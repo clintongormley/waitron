@@ -1802,8 +1802,9 @@ and indent the extras beneath them.
 Use `kitchenDishName` to align the quantities and names within each card. A name can use the side
 margin up to 4 px from the card's edge and breaks a word only when it cannot fit on its own line.
 Station passes the details with a finished name so Undo can move below the row when the available
-space beside the button cannot hold a whole word. Below 300 px inside the card, the count and
-name share the line if they fit and the details start at the card's left inset.
+space beside the button cannot hold a whole word. The details wrap across the text column beneath
+the name and gain more room when Undo moves below. Below 300 px inside the card, the count and name
+share the line if they fit and the details start at the card's left inset.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
