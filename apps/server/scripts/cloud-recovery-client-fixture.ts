@@ -191,6 +191,7 @@ else if (request.command === "stage") {
     const replacement = createCloudReplacement({
       stateDir,
       origin: request.origin,
+      environment: "preproduction",
       nodeId,
       connection,
     });

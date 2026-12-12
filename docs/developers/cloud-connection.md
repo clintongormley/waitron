@@ -172,9 +172,9 @@ refuses any `configuration` body other than `{}` as an invalid proof (401) (Clou
 any box running this code talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
 request waits for the local worker, rechecks your permission, and saves the stop intent before
 contacting Cloud. Do not delete the state file to reconnect: pairing again with a new key does
-not take over the existing venue. A test server restored from a Cloud snapshot reconnects to its
+not take over the existing venue. A box restored from a Cloud snapshot reconnects to its
 venue through the steps in
-[Reconnect a restored test server to its Cloud venue](#reconnect-a-restored-test-server-to-its-cloud-venue)
+[Reconnect a restored box to its Cloud venue](#reconnect-a-restored-box-to-its-cloud-venue)
 instead.
 
 ## Translate all
@@ -466,7 +466,7 @@ the next discovery rather than by guessing its predecessor. Cloud's existing row
 request state; no local request file, table, job or route is needed. A valid installed chain stays
 in place during failures and unrelated configuration changes.
 
-### Recover a test venue from a Cloud snapshot
+### Recover a venue from a Cloud snapshot
 
 If a venue server has failed, open **Restore from backup** on a fresh replacement and choose
 **Restore from Waitron Cloud**. The replacement shows a code and a Cloud link. Sign in there,
@@ -486,12 +486,13 @@ good.** Tick it only when that is true, then choose **Restore this snapshot** ag
 If the restore is refused, your safety confirmations stay ticked for that approval so you can
 retry. Leaving the page or changing the approved snapshot clears them.
 
-This path supports preparation and demo venues. It restores a retained snapshot through the
-same local cold restore and module hooks as a backup file. It does not recover changes after the
+Use a production box for a production snapshot and a preparation box for a preparation snapshot.
+The box checks the archive’s environment before replacing its database. It restores a retained
+snapshot through the same local cold restore and module hooks as a backup file. It does not recover changes after the
 snapshot, activate a Cloud route, or fence a running server. Reconnecting the replacement to its
-Cloud venue is a separate step, described in the next section. Use a backup file for the existing
-local recovery path. Do not start trading on a replacement
-while another server may hold newer data.
+Cloud venue is a separate step, described in the next section. If you have opened Cloud recovery,
+you can still restore a backup file before you choose a snapshot. Do not start trading on a
+replacement while another server may hold newer data.
 
 The replacement saves its recovery request and signing key in `cloud/recovery.json` under
 `WAITRON_STATE_DIR` before contacting Cloud. The file is mode 0600 and is outside the named
@@ -511,12 +512,12 @@ the restored server if Cloud is unavailable. If a failed cold restore clears its
 and leaves the replacement in setup, retry the approved snapshot. Waitron keeps the same
 request identity; an expired approval requires a new request.
 
-### Reconnect a restored test server to its Cloud venue
+### Reconnect a restored box to its Cloud venue
 
 The restored server does not inherit the old server's Cloud connection, because
 `cloud/connection.json` stays out of the archive. Instead of pairing it as a new venue, you
-reconnect it to the existing Cloud venue as the old server's replacement. This works only on a
-server that is not in production and was restored with **Restore from Waitron Cloud**. You need
+reconnect it to the existing Cloud venue as the old server's replacement after you restore using
+**Restore from Waitron Cloud**. You need
 a local manager with `system.manage`, the screen open at `WAITRON_MANAGEMENT_ORIGIN`, and a
 server holding the primary role.
 
@@ -557,8 +558,8 @@ not import the old connection. Its contents stay until a reset.
 Reconnecting registers the replacement with Cloud. Installing the new WireGuard tunnel remains
 an operator step. For a test installation using the separate staff entrance, the certificate
 worker requests its new chain after reconnection. Cloud access and backups need their own checks
-afterwards. Cloud owns route placement and fencing. Continuous complete-server recovery, a
-planned handover of the final writes and production recovery are not implemented.
+afterwards. Cloud owns route placement and fencing. Continuous complete-server recovery and
+planned handover of the final writes remain separate work.
 
 ### Reissue staff TLS after a restore
 
@@ -570,12 +571,12 @@ the test-installation certificate worker creates a new staff key and opens that 
 issuance. You can also use the certificate commands above without a running server.
 
 The certificate commands do not reconnect the replacement to Cloud; use
-[Reconnect a restored test server to its Cloud venue](#reconnect-a-restored-test-server-to-its-cloud-venue)
+[Reconnect a restored box to its Cloud venue](#reconnect-a-restored-box-to-its-cloud-venue)
 first. Do not copy the old staff key.
 
 ## Deliver a managed snapshot locally
 
-The paired test connection exposes `reserveCapture(id)` and `publishCapture(id, metadata)`.
+A paired Cloud connection exposes `reserveCapture(id)` and `publishCapture(id, metadata)`.
 Use one UUID for the capture, keep it across retries and create the encrypted archive with
 reserve's `recoveryKey`. The box asks Cloud for a signed address for a single backup
 object. If Cloud refuses the option with HTTP 400 and `invalid_metadata`, the box repeats
@@ -596,11 +597,11 @@ as a destination, it follows the venue's archive schedule, which must be at leas
 backup run uses the same staged database copy for all destinations and encrypts the Cloud archive
 with the key from the upload grant. It keeps the encrypted archive on disk until publication
 succeeds. The next scheduled run first finishes a pending capture, then stores its fresh copy.
-The first capture of each month in the venue's time zone is labelled monthly. Cloud backups are
-available on test connections and have a 512 MiB upload limit.
+The first capture of each month in the venue's time zone is labelled monthly. An active production
+or preparation installation with retained storage configured can enable Cloud backups. Demo leaves
+them off.
 
-Cloud starts turned off, including on test boxes that used the old worker. Until the Backups
-screen includes the Cloud setting, choose it through the backup settings API. On startup, a
+Cloud backups start switched off. Turn them on in **Backups**. On startup, a
 recent successful Cloud capture lets the shared schedule recover the venue's next due time.
 Local and Cloud destinations share that time. An interrupted capture still uses the recovery
 path. Saving settings or rotating the local recovery key starts a backup immediately. Backup

@@ -86,7 +86,7 @@ describe("staged restore requests", () => {
       restore,
     );
     expect(restore).toHaveBeenCalledWith(expect.objectContaining({ managedCloud }));
-    expect(onManagedCloudRestored).toHaveBeenCalledWith(managedCloud);
+    expect(onManagedCloudRestored).toHaveBeenCalledWith(managedCloud, "preproduction");
   });
   it("fails start on Cloud bookkeeping failure and retries the whole restore", async () => {
     const stateDir = await fresh();

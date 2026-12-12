@@ -410,7 +410,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
         if (cloud && !isAtLeastDaily(body.schedule)) {
           throw new AppError("backup.cloud_needs_daily", { field: "schedule" });
         }
-        if (body.cloud === true && (await deps.readCloudStatus?.())?.environment !== "test") {
+        if (body.cloud === true && !cloudArchiveAvailable(await deps.readCloudStatus?.())) {
           throw new AppError("backup.cloud_unavailable", { field: "cloud" });
         }
         // Archives are locked with the key the box env holds (`backup.env` under the raw

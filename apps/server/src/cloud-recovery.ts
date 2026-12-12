@@ -29,6 +29,7 @@ import { freeBytes } from "./free-bytes.js";
 import { recoveryArchiveFileSourceId } from "./recovery-source.js";
 import { ARCHIVE_DOWNLOAD_PREFIX, RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
+import type { DeploymentEnvironment } from "./config.js";
 import type { ArchiveFileRestoreRequest } from "./restore-request.js";
 import "./errors.js";
 
@@ -94,7 +95,7 @@ interface Grant {
 export interface CloudRecoveryOptions {
   stateDir: string;
   origin: string;
-  environment: "preproduction" | "production";
+  environment: DeploymentEnvironment;
   fetch?: typeof fetch;
   storageCa?: string;
   snapshotProtocol?: 2;
@@ -106,6 +107,7 @@ export async function reportSavedCloudRestore(
   options: Pick<CloudRecoveryOptions, "stateDir" | "origin" | "environment" | "fetch">,
 ): Promise<void> {
   const state = await readCloudRecoveryState(options.stateDir);
+  if (!state) return;
   let target: BackupVerificationTarget | undefined;
   const protocol =
     state?.version === 2
@@ -208,7 +210,7 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
 }
 
 export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
-  if (options.environment !== "preproduction") refuseLocally();
+  if (options.environment === "production" && options.snapshotProtocol !== 2) refuseLocally();
   const path = join(options.stateDir, CLOUD_RECOVERY_FILE);
   const fetchImpl = options.fetch ?? fetch;
   let active = false;
@@ -237,7 +239,8 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   }
   async function read(): Promise<SavedState | undefined> {
     const state = await readCloudRecoveryState(options.stateDir);
-    if (state && state.origin !== options.origin) refuseLocally();
+    if (state && (state.origin !== options.origin || state.environment !== options.environment))
+      refuseLocally();
     return state;
   }
   async function readForSetup(): Promise<SavedState | undefined> {
@@ -273,7 +276,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     return {
       ...binding,
       origin: options.origin,
-      environment: "preproduction",
+      environment: options.environment,
       requestId: randomUUID(),
       code: String(randomInt(100000000)).padStart(8, "0"),
       privateKey: key.privateKey.export({ type: "pkcs8", format: "der" }).toString("base64url"),
@@ -602,7 +605,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
           kind: "archive-file",
           artifactPath,
           recoveryKey: grant.recoveryKey,
-          environment: "preproduction",
+          environment: state.environment,
           managedCloud: { requestId: state.requestId, pointId: p.id },
           ...(verification === undefined ? {} : { snapshotVerification: verification }),
         },

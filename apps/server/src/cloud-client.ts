@@ -459,10 +459,11 @@ export function createCloudConnection(options: CloudConnectionOptions) {
   }
   async function captureState(signal?: AbortSignal) {
     const state = await read();
-    if (!state?.view?.registration || state.environment !== "test" || state.lifecycle?.revoked)
+    if (!state?.view?.registration || isCloudDemo(state) || state.lifecycle?.revoked)
       throw new AppError("cloud.binding_conflict", {});
     await installationClient(state, save, options).refresh(signal);
-    if (state.lifecycle?.revoked) throw new AppError("cloud.binding_conflict", {});
+    if (state.lifecycle?.revoked || isCloudDemo(state))
+      throw new AppError("cloud.binding_conflict", {});
     return state;
   }
   const registrationOf = (state: SavedCloudState | undefined) =>
