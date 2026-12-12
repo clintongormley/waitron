@@ -189,10 +189,10 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       password: "Password",
       totp: "Authenticator code",
       throttled: (minutes) =>
-        `Too many incorrect attempts. Wait ${minutes === 1 ? "a minute" : `${minutes} minutes`} and try again. Nothing was changed.`,
-      emailMissing: "Enter your email.",
-      passwordMissing: "Enter your password.",
-      fixFields: "Correct the highlighted fields to continue.",
+        `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
+      emailMissing: "Email is missing.",
+      passwordMissing: "Password is missing.",
+      fixFields: "Some fields are not valid.",
       failed: "Request unsuccessful, please try again.",
       heading: "Download this box's data",
       emergency:
@@ -201,19 +201,18 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       waiting:
         "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
       action: "Download",
-      insecure: "To download this box's data, open this page at its https:// address.",
+      insecure: "This box's data cannot be downloaded over HTTP.",
       wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
-      otherPage: "The download must be asked for on this page. Nothing was changed.",
-      busy: "This box is already making the file. Try again in a minute.",
+      otherPage: "The download request came from another page. Nothing was changed.",
+      busy: "This box is already making the file.",
       signInRefused:
         "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
       passkeyAction: "Sign in with a passkey",
       passkeyRefused:
         "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
-      passkeyExpired: "The passkey request expired. Try again. Nothing was changed.",
-      passkeyCancelled:
-        "The passkey sign-in did not finish. Try again, or use your email and password.",
-      totpRequired: "Enter your password again and the code from your authenticator app.",
+      passkeyExpired: "The passkey request expired. Nothing was changed.",
+      passkeyCancelled: "The passkey sign-in did not finish.",
+      totpRequired: "An authenticator code is required.",
       notPermitted: "This account cannot download this box's data. Nothing was changed.",
     },
     "es-ES": {
@@ -221,10 +220,10 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       password: "Contraseña",
       totp: "Código del autenticador",
       throttled: (minutes) =>
-        `Demasiados intentos incorrectos. Espera ${minutes === 1 ? "un minuto" : `${minutes} minutos`} y vuelve a intentarlo. No se ha cambiado nada.`,
-      emailMissing: "Introduce tu correo electrónico.",
-      passwordMissing: "Introduce tu contraseña.",
-      fixFields: "Corrige los campos marcados para continuar.",
+        `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
+      emailMissing: "Falta el correo electrónico.",
+      passwordMissing: "Falta la contraseña.",
+      fixFields: "Hay campos que no son válidos.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       heading: "Descargar los datos de este servidor",
       emergency:
@@ -234,22 +233,18 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       waiting:
         "Si otro servidor pasó a llevar el local mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
       action: "Descargar",
-      insecure:
-        "Para descargar los datos de este servidor, abre esta página en su dirección https://.",
+      insecure: "No se pueden descargar los datos de este servidor por HTTP.",
       wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
-      otherPage: "La descarga debe pedirse en esta página. No se ha cambiado nada.",
-      busy: "Este servidor ya está creando el archivo. Vuelve a intentarlo en un minuto.",
+      otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
+      busy: "Este servidor ya está creando el archivo.",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       passkeyAction: "Entrar con passkey",
       passkeyRefused:
         "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
-      passkeyExpired:
-        "La solicitud de passkey ha caducado. Vuelve a intentarlo. No se ha cambiado nada.",
-      passkeyCancelled:
-        "El inicio de sesión con passkey no ha terminado. Vuelve a intentarlo o usa tu correo electrónico y tu contraseña.",
-      totpRequired:
-        "Vuelve a introducir tu contraseña y el código de tu aplicación de autenticación.",
+      passkeyExpired: "La solicitud de passkey ha caducado. No se ha cambiado nada.",
+      passkeyCancelled: "El inicio de sesión con passkey no ha terminado.",
+      totpRequired: "Se requiere un código del autenticador.",
       notPermitted:
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
     },

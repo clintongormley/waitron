@@ -1045,7 +1045,7 @@ describe("the waiting start", () => {
       });
       expect(answer.status).toBe(403);
       expect(await answer.text()).toContain(
-        "Your role does not let you choose which box runs the venue. Sign in here as an administrator to carry on.",
+        "Your role does not let you choose which box runs the venue. Nothing was changed.",
       );
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1063,7 +1063,7 @@ describe("the waiting start", () => {
       });
       expect(answer.status).toBe(403);
       expect(await answer.text()).toContain(
-        "Your role does not let you choose which box runs the venue. Sign in here as an administrator to carry on.",
+        "Your role does not let you choose which box runs the venue. Nothing was changed.",
       );
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1075,7 +1075,7 @@ describe("the waiting start", () => {
       expect([wrong.status, unknown.status]).toEqual([401, 401]);
       const [wrongPage, unknownPage] = [await wrong.text(), await unknown.text()];
       expect(wrongPage).toContain(
-        "That email and password do not match an account here. Check them and try again. Nothing was changed.",
+        "That email and password do not match an account on this box. Nothing was changed.",
       );
       expect(unknownPage.replace("nobody@example.test", "owner@example.test")).toBe(wrongPage);
       // A sign-in's refusal marks no field.
@@ -1090,9 +1090,7 @@ describe("the waiting start", () => {
       expect(asked.status).toBe(401);
       const askedPage = await asked.text();
       expect(askedPage).toContain('name="totp"');
-      expect(askedPage).toContain(
-        "Enter your password again and the code from your authenticator app, or one of your recovery codes.",
-      );
+      expect(askedPage).toContain("An authenticator code or recovery code is required.");
       await stillWaiting();
       const answer = await post({ ...ADMIN, totp: generateSync({ secret }), ...BOTH });
       expect(answer.status).toBe(200);
@@ -1192,8 +1190,8 @@ describe("the waiting start", () => {
         expect(answer.status).toBe(400);
         const html = await answer.text();
         expect(html).toContain('<button type="submit" disabled>Carry on as the main box</button>');
-        expect(html).toContain("Tick this to confirm it.");
-        expect(html).toContain("Correct the highlighted fields to continue.");
+        expect(html).toContain("This statement has not been confirmed.");
+        expect(html).toContain("Some fields are not valid.");
       }
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1486,7 +1484,7 @@ describe("the waiting start", () => {
       expect(carried.status).toBe(409);
       const recorded = await carried.text();
       expect(recorded).toContain(
-        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.",
+        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.</p>",
       );
       expectLogoPage(recorded, "This box is restarting");
       expect((await stepped).status).toBe(200);
@@ -1525,9 +1523,7 @@ describe("the waiting start", () => {
     it("over plain HTTP the page offers no form, and a sign-in is refused", async () => {
       const shown = await page(false);
       expect(shown).not.toContain("<form");
-      expect(shown).toContain(
-        "To carry on as the main box, open this page at its https:// address.",
-      );
+      expect(shown).toContain("This box cannot carry on as the main box over HTTP.");
       const answer = await post({ ...ADMIN, ...BOTH }, false);
       expect(answer.status).toBe(403);
       await stillWaiting();

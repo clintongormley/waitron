@@ -33,6 +33,19 @@ describe("waiting page wording", () => {
   });
 
   it.each([
+    ["en-GB", "The lockout ends in a minute.", "The lockout ends in 2 minutes."],
+    ["es-ES", "El bloqueo termina en un minuto.", "El bloqueo termina en 2 minutos."],
+  ] as const)("states when the lockout ends in %s", (locale, singular, plural) => {
+    for (const { throttled } of [
+      WAITING_PAGE_WORDS[locale].carryOn,
+      RESTRICTED_DOWNLOAD_WORDS[locale],
+    ]) {
+      expect(throttled(1)).toContain(singular);
+      expect(throttled(2)).toContain(plural);
+    }
+  });
+
+  it.each([
     ["ca-ES", "Inicia la sessió per continuar venent aquí o per mantenir-lo aturat."],
     ["ca-ES-valencia", "Inicia la sessió per a continuar venent ací o per a mantindre’l parat."],
   ] as const)("explains both stopped-page choices in %s", (locale, explanation) => {
