@@ -89,6 +89,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
@@ -748,16 +749,25 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     expect(await creditsOf(replacementId)).toHaveLength(1);
   });
 
-  it("prints the credit once on the till's receipt printer, as an original, opening no drawer", async () => {
+  it("prints the credit of a receipt emailed to a guest once on the till's receipt printer, as an original, emailing nothing on a box that can email and opening no drawer", async () => {
     const party = await printed("Tarta");
     const saleId = (await invoiceOf(party.tabId)).id;
     const printer = await letTheTillPrintReceipts(venue);
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    // The receipt's own print job must finish before an email of it can be reserved.
+    venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${saleId}`);
+    await markDelivered(venue, saleId, { medium: "email", recipient: "guest@example.test" });
     const drawersBefore = drawerJobs();
 
-    expect((await split(party.tabId)).status).toBe(200);
+    expect((await split(party.tabId, venue.supervisorTill, mailApp)).status).toBe(200);
 
     const [credit] = await creditsOf(saleId);
     expect(jobsOf(credit!.id)).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(
+      venue.db.all(sql`select medium from invoice_deliveries where sale_id = ${credit!.id}`),
+    ).toEqual([]);
     expect(drawerJobs()).toBe(drawersBefore);
   });
 
