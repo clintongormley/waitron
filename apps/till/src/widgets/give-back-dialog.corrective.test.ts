@@ -290,10 +290,10 @@ describe("the corrective invoice's way on the form", () => {
   it("in Spanish, names a cancellation invoice on the line and the sheet", async () => {
     setLocale("es-ES");
     const { el } = await mount(answering({ ...A4, cancellation: true }));
-    expect(line(el)).toBe("Factura de anulación: se imprime en A4 · Office");
+    expect(line(el)).toBe(es["give_back.cancellation_printed_a4"].replace("{printer}", "Office"));
     await openSheet(el);
     expect(inSheet<HTMLElement & { heading: string }>(el, "wt-dialog")!.heading).toBe(
-      "Factura de anulación",
+      es["give_back.cancellation_heading"],
     );
   });
 
