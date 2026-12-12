@@ -91,7 +91,7 @@ interface SentModel {
 const sliceId = (slice: SentSlice) => JSON.stringify([slice.row.lineId, slice.kind]);
 const isHeld = (section: SentSection) => section.title.state === "held";
 
-/** The slices a row's information and hold name: what is left of it, or else all of it. */
+/** The slices a row's information names: what is left of it, or else all of it. */
 const infoMembers = (row: SentRow) => (row.left.length > 0 ? row.left : row.slices);
 /** The served slices a row joins to what is left of it, which its information names apart. */
 const servedBeside = (row: SentRow) =>

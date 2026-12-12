@@ -1280,7 +1280,7 @@ it("does not revive stale information controls for food that changed its service
   expect(details).toEqual([]);
 });
 
-it("does not turn a held-row hold followed by movement into serving, information or a drag", async () => {
+it("does not turn a held-row hold followed by movement into opening, serving, information or a drag", async () => {
   const el = await mount(
     current([row("ready", { readyAt: at(59) })], [group("g", [row("held", { released: false })])]),
   );
