@@ -1,6 +1,9 @@
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
-import { filingSummaryAlert } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
+import {
+  filingRefusalAlert,
+  filingSummaryAlert,
+} from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData, formatBytes } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
@@ -1144,6 +1147,94 @@ describe("dashboard-box-status-screen", () => {
       expect(text(tax.querySelector(".line"))).toContain(headline);
       expect(tax.querySelectorAll("a")).toHaveLength(1);
       expect(tax.querySelectorAll("[data-test=row-alert]")).toHaveLength(notices.length);
+    },
+  );
+
+  it.each([false, true])(
+    "shows one reason for 30 matching refusals with a health notice: %s",
+    async (withNotice) => {
+      const notices: BoxHealth["notices"] = withNotice
+        ? [
+            {
+              key: "fiscal.records_unsent",
+              code: "fiscal.records_unsent",
+              severity: "warning",
+              params: { count: 1, held: 1 },
+              owner: "box",
+            },
+          ]
+        : [];
+      const recordIds = Array.from({ length: 30 }, (_, index) => `record/${index}`);
+      const refusals = recordIds.map((id) => ({
+        ...filingRefusalAlert(id),
+        key: `incident:${id}`,
+      }));
+      const { el } = await mount(
+        stubApi({}, health({ notices }), [
+          ...refusals,
+          filingSummaryAlert(recordIds[0]!, ...recordIds.slice(1)),
+        ]),
+        (screen) => screen === "fiscal-filing",
+      );
+      const tax = q(el, "[data-test=row-tax]")!;
+      const reason = alertMessage(refusals[0]!.code, refusals[0]!.params);
+      const lines = [...tax.querySelectorAll(".line, [data-test=row-alert]")];
+      expect(lines.filter((line) => text(line).includes(reason)).map((line) => text(line))).toEqual(
+        [reason],
+      );
+      expect(text(tax.querySelector(withNotice ? "[data-test=row-alert]" : ".line"))).toBe(reason);
+      expect(tax.querySelectorAll("a")).toHaveLength(0);
+      expect(text(tax.querySelector("[data-test=go-to]"))).toBe("Go to Fiscal filing");
+    },
+  );
+
+  it("links distinct refusal reasons to their own cases", async () => {
+    const first = filingRefusalAlert("record/one");
+    const second = filingRefusalAlert("record/two");
+    const { el } = await mount(
+      stubApi({}, health(), [
+        first,
+        {
+          ...second,
+          key: "incident:second",
+          params: { ...second.params, mensaje: "Invalid date" },
+        },
+        filingSummaryAlert("record/one", "record/two"),
+      ]),
+      (screen) => screen === "fiscal-filing",
+    );
+    const tax = q(el, "[data-test=row-tax]")!;
+    expect(tax.querySelector(".line a")?.getAttribute("href")).toBe(
+      "/fiscal-filing/case/record%2Fone",
+    );
+    expect(tax.querySelector("[data-test=row-alert] a")?.getAttribute("href")).toBe(
+      "/fiscal-filing/case/record%2Ftwo",
+    );
+  });
+
+  it.each([false, true])(
+    "links a repeated refusal only when every incident has the same case (unlisted incident: %s)",
+    async (mixed) => {
+      const linked = filingRefusalAlert("record/open");
+      const unlisted = { ...filingRefusalAlert("record/unlisted"), key: "incident:unlisted" };
+      const { el } = await mount(
+        stubApi({}, health(), [
+          linked,
+          ...(mixed ? [unlisted] : []),
+          { ...linked, key: "incident:linked-repeat" },
+          filingSummaryAlert("record/open"),
+        ]),
+        (screen) => screen === "fiscal-filing",
+      );
+      const tax = q(el, "[data-test=row-tax]")!;
+      const headline = tax.querySelector(".line");
+      const reason = alertMessage(linked.code, linked.params);
+      const href = "/fiscal-filing/case/record%2Fopen";
+      expect(text(headline)).toBe(mixed ? reason : `${reason} This record has a filing case.`);
+      expect(headline?.querySelector("a")?.getAttribute("href")).toBe(mixed ? undefined : href);
+      const alerts = [...tax.querySelectorAll("[data-test=row-alert]")];
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]?.querySelector("a")?.getAttribute("href")).toBe(href);
     },
   );
 

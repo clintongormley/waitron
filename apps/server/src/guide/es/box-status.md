@@ -64,9 +64,10 @@ que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia
 para esa página. Los avisos que no corresponden a ninguna fila se cuentan bajo las filas, junto a
 **Ver todos los avisos**.
 
-Cuando **Hacienda** muestre un resumen de un solo caso abierto, selecciona **caso** para abrirlo
-sobre [Remisión a la AEAT](fiscal-filing.md#cases). Puedes abrirlo en otra pestaña si haces clic
-mientras pulsas Ctrl o Cmd, o si usas el menú de enlaces del navegador.
+En **Hacienda**, selecciona **caso** donde aparezca en una incidencia o en el resumen de un solo
+caso abierto. El caso se abre sobre [Remisión a la AEAT](fiscal-filing.md#cases). Puedes abrirlo en
+otra pestaña si haces clic mientras pulsas Ctrl o Cmd, o si usas el menú de enlaces del navegador.
+Si un motivo o el resumen abarca varios registros, **Ir a Remisión a la AEAT** abre la lista.
 
 Cuando no pasa nada, cada fila dice:
 
