@@ -223,10 +223,7 @@ describe("dashboard attendance wire and live reads", () => {
     ].map((type) => ({ type }));
     expect(lookup.dependencies).toEqual([{ type: "persons" }]);
     expect(queue.dependencies).toEqual(expected);
-    expect(selectedDay.dependencies).toEqual([
-      ...expected,
-      ...["shifts", "roster_versions"].map((type) => ({ type })),
-    ]);
+    expect(selectedDay.dependencies).toEqual(expected);
     expect(selectedDay.key).not.toBe(api.dayQuery(manager, "2026-10-13").key);
     expect(selectedDay.key).not.toBe(api.dayQuery(worker, "2026-10-14").key);
     await lookup.read();
