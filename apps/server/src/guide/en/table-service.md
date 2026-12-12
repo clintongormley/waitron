@@ -671,7 +671,8 @@ on:
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more. After a card refund, **Finish** and **Stop here** appear only once the window
   has read the refund again: if it could not, choose **Check again**.
-- **Cancel this refund** ends one that has refunded nothing.
+- **Cancel this refund** ends one that has refunded nothing. If another part of the same refund has
+  already been paid back, that part is kept.
 
 A card refund still waiting for the card company opens the receipt's **Refund** window instead:
 choose **Check again** there.
