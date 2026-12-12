@@ -1,6 +1,7 @@
 import type { KitchenApi, KitchenEntryCounts } from "../api/kitchen-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
+import { quantityText } from "../widgets/dish-format.js";
 import { queuedLiveRefresh } from "./live-gate.js";
 
 export class KitchenEntryCountRead {
@@ -65,6 +66,6 @@ export function kitchenEntryCountText(thousandths: number | undefined, station: 
   if (thousandths === undefined || thousandths <= 0) return undefined;
   if (thousandths === 1000)
     return t(station ? "floor.kitchen_cooking_one" : "floor.kitchen_send_one");
-  const n = new Intl.NumberFormat(currentLocale()).format(thousandths / 1000);
+  const n = quantityText(String(thousandths / 1000));
   return fill(t(station ? "floor.kitchen_cooking" : "floor.kitchen_send"), { n });
 }

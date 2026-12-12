@@ -143,7 +143,7 @@ describe("money-format.ts converts to a number only to check its sign and format
   });
 
   it("does no arithmetic", () => {
-    expect(code).not.toMatch(/[-+*/%]/);
+    expect(code.replace(/^import (?:[^;\n]+ from )?"[^"\n]+";/gm, "")).not.toMatch(/[-+*/%]/);
   });
 });
 

@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatMoney } from "@waitron/shared";
+import { formatDecimalNumber, formatMoney } from "@waitron/shared";
 import {
   pinnedRowLink,
   itemEditLink,
@@ -116,9 +116,6 @@ export const reasonTableStyles = css`
   }
 `;
 
-const percentFormat = perLocale(
-  (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
-);
 const listFormat = perLocale(
   (locale) => new Intl.ListFormat(locale === "en" ? "en-GB" : locale, { type: "disjunction" }),
 );
@@ -132,7 +129,7 @@ function approvalLines(reason: AdjustmentReason): string[] {
   const locale = currentLocale();
   const lines: string[] = [];
   if (reason.maxPercentBp !== null) {
-    const percent = percentFormat(locale).format(reason.maxPercentBp / 100);
+    const percent = formatDecimalNumber(reason.maxPercentBp / 100, locale, 2);
     lines.push(tf("adjustments.limit_percent", { percent }));
   }
   if (reason.maxAmount !== null) {

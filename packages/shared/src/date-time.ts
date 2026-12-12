@@ -1,4 +1,12 @@
-const formatters = new Map<string, Intl.DateTimeFormat>();
+import {
+  galicianDateFormat,
+  type DateFormatter,
+  type GalicianDatePattern,
+} from "./i18n/galician-date-format.js";
+import { lacksGalicianLocale } from "./galician-format.js";
+import { formatRelativeTime } from "./i18n/relative-time-format.js";
+
+const formatters = new Map<string, DateFormatter>();
 const msPerDay = 86_400_000;
 const localDayListeners = new Set<() => void>();
 let localDayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -33,11 +41,25 @@ export function subscribeLocalDay(listener: () => void): () => void {
   };
 }
 
-function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${locale} ${JSON.stringify(options)}`;
+function dateFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+  galicianPattern?: GalicianDatePattern,
+): DateFormatter {
+  const key = `${locale} ${galicianPattern ?? ""} ${JSON.stringify(options)}`;
   let formatter = formatters.get(key);
   if (formatter === undefined) {
-    formatter = new Intl.DateTimeFormat(locale, options);
+    if (lacksGalicianLocale(locale, Intl.DateTimeFormat)) {
+      formatter =
+        galicianPattern === undefined
+          ? new Intl.DateTimeFormat("es-ES", options)
+          : galicianDateFormat(galicianPattern, {
+              month: options.month === "short" ? "short" : "long",
+              weekday: options.weekday,
+            });
+    } else {
+      formatter = new Intl.DateTimeFormat(locale, options);
+    }
     formatters.set(key, formatter);
   }
   return formatter;
@@ -68,12 +90,16 @@ function capitalise(value: string, locale: string): string {
 
 function shortCalendarDate(day: string, locale: string, withYear: boolean): string {
   const language = displayLocale(locale);
-  return dateFormat(language, {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: withYear ? "numeric" : undefined,
-  })
+  return dateFormat(
+    language,
+    {
+      timeZone: "UTC",
+      day: "numeric",
+      month: "short",
+      year: withYear ? "numeric" : undefined,
+    },
+    withYear ? "shortDateWithYear" : "shortDate",
+  )
     .formatToParts(calendarDay(day))
     .map((part) =>
       part.type === "literal" &&
@@ -122,7 +148,7 @@ type DateDisplay = { now?: Date; timeZone?: string };
 
 export function formatRelativeDay(daysAgo: 0 | 1, locale: string): string {
   const language = displayLocale(locale);
-  const word = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(-daysAgo, "day");
+  const word = formatRelativeTime(-daysAgo, "day", language, "auto");
   return capitalise(word, language);
 }
 
@@ -169,7 +195,10 @@ export function formatClockTime(
   const language = displayLocale(locale);
   const formatter =
     timeZone === undefined
-      ? new Intl.DateTimeFormat(language, options)
+      ? new Intl.DateTimeFormat(
+          lacksGalicianLocale(language, Intl.DateTimeFormat) ? "es-ES" : language,
+          options,
+        )
       : dateFormat(language, options);
   return formatter.format(at);
 }
@@ -246,9 +275,14 @@ function calendarDay(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
 }
 
-function dateParts(at: Date, locale: string, options: Intl.DateTimeFormatOptions) {
+function dateParts(
+  at: Date,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+  galicianPattern?: GalicianDatePattern,
+) {
   return Object.fromEntries(
-    dateFormat(locale, options)
+    dateFormat(locale, options, galicianPattern)
       .formatToParts(at)
       .map(({ type, value }) => [type, value]),
   );
@@ -257,13 +291,13 @@ function dateParts(at: Date, locale: string, options: Intl.DateTimeFormatOptions
 type WeekdayStyle = "narrow" | "short" | "long";
 
 export function formatWeekday(day: string | Date, locale: string, style: WeekdayStyle): string {
-  return dateFormat(displayLocale(locale), { timeZone: "UTC", weekday: style }).format(
+  return dateFormat(displayLocale(locale), { timeZone: "UTC", weekday: style }, "weekday").format(
     typeof day === "string" ? calendarDay(day) : day,
   );
 }
 
 export function formatDayNumber(day: string, locale: string): string {
-  return dateFormat(displayLocale(locale), { timeZone: "UTC", day: "numeric" }).format(
+  return dateFormat(displayLocale(locale), { timeZone: "UTC", day: "numeric" }, "day").format(
     calendarDay(day),
   );
 }
@@ -275,18 +309,22 @@ export function formatMonthName(
 ): string {
   const language = displayLocale(locale);
   const day = Date.UTC(2000, month - 1, 1);
-  const value = dateFormat(language, { timeZone: "UTC", month: style }).format(day);
+  const value = dateFormat(language, { timeZone: "UTC", month: style }, "month").format(day);
   return style === "short" ? shortMonthPart({ type: "month", value }, language) : value;
 }
 
-function spokenDateFormatter(locale: string, withYear: boolean): Intl.DateTimeFormat {
-  return dateFormat(displayLocale(locale), {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: withYear ? "numeric" : undefined,
-  });
+function spokenDateFormatter(locale: string, withYear: boolean): DateFormatter {
+  return dateFormat(
+    displayLocale(locale),
+    {
+      timeZone: "UTC",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: withYear ? "numeric" : undefined,
+    },
+    withYear ? "spokenDateWithYear" : "spokenDate",
+  );
 }
 
 export function formatSpokenDate(day: string, locale: string): string {
@@ -320,12 +358,17 @@ export function formatBusinessDate(day: string, locale: string): string {
     weekday,
     day: dayNumber,
     month,
-  } = dateParts(calendarDay(day), language, {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  } = dateParts(
+    calendarDay(day),
+    language,
+    {
+      timeZone: "UTC",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    },
+    "businessDate",
+  );
   return `${weekday} ${dayNumber} ${shortMonthPart({ type: "month", value: month! }, language)}`;
 }
 
@@ -337,7 +380,11 @@ export function formatDayAndMonth(day: string, locale: string): string {
 export function formatDateRange(from: string, to: string, locale: string): string {
   if (from === to) return formatAbsoluteDate(from, locale).replace(/\s/g, "\u00a0");
   const language = displayLocale(locale);
-  return dateFormat(language, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })
+  return dateFormat(
+    language,
+    { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" },
+    "shortDateWithYear",
+  )
     .formatRangeToParts(calendarDay(from), calendarDay(to))
     .map((part) => shortMonthPart(part, language))
     .join("")
@@ -346,11 +393,15 @@ export function formatDateRange(from: string, to: string, locale: string): strin
 }
 
 export function formatMonthInSentence(month: string, locale: string): string {
-  return dateFormat(displayLocale(locale), {
-    timeZone: "UTC",
-    month: "long",
-    year: "numeric",
-  }).format(calendarDay(`${month}-01`));
+  return dateFormat(
+    displayLocale(locale),
+    {
+      timeZone: "UTC",
+      month: "long",
+      year: "numeric",
+    },
+    "monthAndYear",
+  ).format(calendarDay(`${month}-01`));
 }
 
 export function formatMonthTitle(month: string, locale: string): string {

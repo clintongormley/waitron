@@ -523,6 +523,11 @@ takes priority over `readError`. Use `emptyReadMessage` for the empty list sente
 
 ### Date and time formatting
 
+Pass `gl-ES` or `gl` to the same shared formatters for Galician. The date fallback reads calendar
+days after they have been projected into the display zone. The number fallback keeps native
+rounding and uses Galician group spacing. Decimal fields use a comma and keep the digits as typed.
+[Shared formatters](shared-pieces.md#helpers)
+
 Use the named functions in `@waitron/shared` with the screen’s locale. Pass the venue’s time zone
 when the screen uses venue time. A calendar date like `2026-12-07` keeps its day in every zone.
 The [Formats rules](../../DESIGN.md#formats) show the approved wording.

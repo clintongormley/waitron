@@ -9,6 +9,7 @@ import {
   formatRecentDate,
   formatRecentMinute,
   formatRelativeDay,
+  formatRelativeTime,
 } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
@@ -34,7 +35,7 @@ interface Reading {
 /** Whole units, rounded towards zero, so a deadline never reads later than it is. */
 function readCountdown(ahead: number): {
   value: number;
-  unit: Intl.RelativeTimeFormatUnit;
+  unit: (typeof UNITS)[number][0];
   changesIn: number | null;
 } {
   if (ahead <= 0) return { value: 0, unit: "second", changesIn: null };
@@ -110,13 +111,13 @@ function readDayOnly(
     return {
       words:
         midSentence && day === formatRelativeDay(1, locale)
-          ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day")
+          ? formatRelativeTime(-1, "day", locale, "auto")
           : day,
       changesIn: calendarChange(at, now, timeZone, untilNextDay),
     };
   }
   if (elapsed < MINUTE) {
-    const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
+    const word = formatRelativeTime(0, "second", locale, "auto");
     return {
       words: midSentence ? word : capitaliseFirst(word, locale),
       changesIn: Math.min(MINUTE - elapsed, untilNextDay(now, timeZone)),
@@ -269,9 +270,7 @@ export class WtRelativeTime extends LitElement {
     const { value, unit, changesIn } = readCountdown(at - now);
     this.#reading = {
       // Keep the remaining count even when the locale has a word such as "tomorrow".
-      words: new Intl.RelativeTimeFormat(locale, {
-        numeric: value === 0 ? "auto" : "always",
-      }).format(value, unit),
+      words: formatRelativeTime(value, unit, locale, value === 0 ? "auto" : "always"),
       exact,
       changesIn,
     };
