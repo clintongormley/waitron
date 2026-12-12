@@ -66,6 +66,7 @@ describe("the permanent-refusal messages", () => {
       const send = t("place.refused", locale);
       expect(send).toContain("No s’ha registrat cap factura.");
       expect(send).toContain("tornaria a refusar la mateixa sol·licitud");
+      expect(send).not.toMatch(/datàfon|cobrament/i);
     },
   );
 
