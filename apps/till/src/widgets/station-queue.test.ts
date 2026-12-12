@@ -14,6 +14,7 @@ import {
   textRects,
   segmentedButton,
   segmentedButtons,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { helpBadgeLabel, helpEn, helpEs, helpText } from "../i18n/help-strings.js";
 import { es } from "../i18n/strings.js";
@@ -5166,6 +5167,7 @@ describe("A803 portion grouping: the station queue", () => {
     "fits a %s dish name within the edge of a weighed tablet card",
     async (state) => {
       await pageAt(1024, 844);
+      await usePhoneFont();
       const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
         groups: [
           order([
@@ -5214,13 +5216,17 @@ describe("A803 portion grouping: the station queue", () => {
     },
   );
 
-  it("keeps Undo beside a finished name that can wrap between words", async () => {
+  it.each([
+    { title: "FISH CAKE PAELLA", position: "beside" },
+    { title: "FISH CAKE HAMBURGUESAS", position: "below" },
+  ])("keeps Undo $position the finished dish $title", async ({ title, position }) => {
     await pageAt(1024, 844);
+    await usePhoneFont();
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [
         order([
           portion("cooking", { state: "preparing" }),
-          portion("finished", { name: "FISH CAKE PAELLA", state: "ready" }),
+          portion("finished", { name: title, state: "ready" }),
         ]),
       ],
       stationId: "st-1",
@@ -5238,15 +5244,22 @@ describe("A803 portion grouping: the station queue", () => {
     const text = row.querySelector(".dish-name")!.lastChild!;
     const name = textRects(text);
     const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    const nameRight = Math.max(...name.map(({ right }) => right));
     expect(name.length).toBeGreaterThan(1);
+    if (position === "beside") {
+      expect(undo.left).toBeGreaterThan(nameRight);
+      expect(undo.top).toBeLessThan(name.at(-1)!.bottom);
+    } else {
+      const cardRight = row.closest("[data-card]")!.getBoundingClientRect().right;
+      expect(nameRight).toBeLessThanOrEqual(cardRight - 4);
+      expect(undo.top).toBeGreaterThanOrEqual(name.at(-1)!.bottom);
+    }
     const word = document.createRange();
     for (const match of text.textContent!.matchAll(/\S+/gu)) {
       word.setStart(text, match.index);
       word.setEnd(text, match.index + match[0].length);
       expect(word.getClientRects().length, match[0]).toBe(1);
     }
-    expect(undo.left).toBeGreaterThan(Math.max(...name.map(({ right }) => right)));
-    expect(undo.top).toBeLessThan(name.at(-1)!.bottom);
   });
 
   it.each([
@@ -5290,8 +5303,12 @@ describe("A803 portion grouping: the station queue", () => {
     );
   });
 
-  it("keeps short counted names together and longer names readable on a narrow tablet card", async () => {
+  it.each([
+    { title: "HAMBURGUESAS", lines: 1 },
+    { title: "DOUBLECHEESEBURGERS", lines: 2 },
+  ])("fits $title in $lines line(s) on a narrow tablet card", async ({ title, lines }) => {
     await pageAt(1024, 844);
+    await usePhoneFont();
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [
         order([
@@ -5310,11 +5327,11 @@ describe("A803 portion grouping: the station queue", () => {
           }),
           portion("ready-croquettes", { name: "CROQUETTES", quantity: "2.000", state: "ready" }),
           portion("cooking-burgers", {
-            name: "HAMBURGUESAS",
+            name: title,
             quantity: "2.000",
             state: "preparing",
           }),
-          portion("ready-burgers", { name: "HAMBURGUESAS", quantity: "2.000", state: "ready" }),
+          portion("ready-burgers", { name: title, quantity: "2.000", state: "ready" }),
         ]),
       ],
       columns: STATION_COLUMNS,
@@ -5344,7 +5361,7 @@ describe("A803 portion grouping: the station queue", () => {
       const line = row(id);
       const edge = line.closest("[data-card]")!.getBoundingClientRect().right;
       const rects = textRects(line.querySelector(".dish-name")!.lastChild!);
-      expect.soft(rects).toHaveLength(1);
+      expect.soft(rects, id).toHaveLength(lines);
       expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(edge - 4);
     }
   });
