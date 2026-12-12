@@ -13,17 +13,11 @@ import {
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
-import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { tableOrderLoading } from "./table-order-loading.js";
-import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
-import {
-  newOrderRise,
-  setMenuOrder,
-  tableSetMenuBill,
-  type TableSetMenuBill,
-} from "../state/table-set-menu-bill.js";
-import { linesCurrent, savedSetMenuBill, type SavedSetMenuBill } from "../state/bill-lines.js";
-import { tableSetMenuRows, tableSetMenuSwitch } from "./table-set-menu-views.js";
+import type { FirstReadView } from "../state/first-read.js";
+import { TableOrderRead, tableOrderLoading } from "./table-order-loading.js";
+import { newOrderRise } from "../state/table-set-menu-bill.js";
+import type { linesCurrent } from "../state/bill-lines.js";
+import { TableOrderSetMenuDisplay } from "./till-table-order-set-menu-display.js";
 import {
   focusSheetOverCovered,
   menuSheetFoot,
@@ -91,8 +85,6 @@ import {
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
-import type { StringKey } from "../i18n/strings.js";
 import {
   type MenuFilters,
   EMPTY_MENU_FILTERS,
@@ -127,16 +119,7 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import { partyTitle, type SeatedRead } from "../widgets/table-targets.js";
-import {
-  billLabel,
-  billName,
-  emptyOpenBill,
-  finishBlocker,
-  overpaidOf,
-  owing,
-  shownBills,
-  stillOwed,
-} from "../state/bill-state.js";
+import { billLabel, shownBills } from "../state/bill-state.js";
 import { lineAdjustTarget, tabLineGross } from "../state/adjust-target.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 import {
@@ -153,12 +136,7 @@ import { OrderPaneWidth } from "./order-pane-width.js";
 import { DraftUndo } from "./draft-undo.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type { FloorZone, TableState, TableParty, PartyBill } from "../api/floor-api.js";
-import type {
-  DeadEndAnswer,
-  DraftPreview,
-  Draft as PartyDraft,
-  SplitSources,
-} from "../api/drafts-api.js";
+import type { DeadEndAnswer, Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type {
   CurrentOrders,
@@ -187,14 +165,7 @@ import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
 import type { SplitPicks, SplitSelection } from "../state/split-selection.js";
 import type { SplitGuestsDetail } from "../widgets/guest-count.js";
-import {
-  billActionRow,
-  billActions,
-  billSwitcher,
-  discountBillRow,
-} from "./table-bill-controls.js";
 import { dockSize } from "./table-order-footer-size.js";
-import { printProblem } from "./table-print-problem.js";
 import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
 import { openingTablePane, paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
@@ -449,17 +420,9 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) menuFirstRead?: FirstReadView;
   @property({ attribute: false }) retryMenuRead?: () => void;
   @state() private orderRead: FirstReadView = "quiet";
+  readonly #orderRead = new TableOrderRead((stage) => (this.orderRead = stage));
   /** The keypad that last said it is weighing, held only while it is still drawn. */
   @state() private weigher: Element | null = null;
-  #stopOrderRead?: () => void;
-
-  #watchOrderRead(): void {
-    this.#stopOrderRead?.();
-    this.orderRead = "quiet";
-    this.#stopOrderRead = this.loading
-      ? watchFirstRead((stage) => (this.orderRead = stage))
-      : undefined;
-  }
   @property({ attribute: false }) paymentConfirmation?: RetainedTender;
   /** A bill payment on the bill on screen is being sent or got no answer: a tap on a bill-payment
    * control reopens it rather than starting one. */
@@ -580,7 +543,7 @@ export class TillTableOrderScreen extends LitElement {
         return screen.#heldInOrder;
       },
       get setMenuDisplay() {
-        return screen.#setMenuDisplay;
+        return screen.#setMenu.bill;
       },
       get setMenus() {
         return screen.#setMenus;
@@ -985,99 +948,27 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   @state() private setMenuBillView = false;
-  #setMenuDisplay?: TableSetMenuBill;
-  #setMenuViewsAvailable = false;
-  /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
-   * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
-  #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
-  #quotedDiscounts?: DraftPreview["discounts"];
-  /** False while set menus or discounts could reprice the New order and the box's price is not in. */
-  #risePriced = true;
-  /** Pay shows no amount while {@link #risePriced} is false on an open bill the box can price: the
-   * till's own figure could be wrong, and Pay is quiet while unsent dishes wait. */
-  #payPending = false;
-  #savedSetMenuBill?: SavedSetMenuBill;
-  readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
+  readonly #setMenu = TillTableOrderScreen.setMenuDisplay(this);
 
-  get #menuCourseNames() {
-    return Object.fromEntries(this.courses.map(({ id, name }) => [id, name]));
-  }
-
-  #updateSetMenuDisplay() {
-    const bill = this.#shownBill;
-    const draft = this.#pay.billDraftLines(this.#draftStore);
-    const kinds = setMenuOrder(this.menus);
-    const possible =
-      kinds.length > 0 ||
-      this.setMenuCopies.length > 0 ||
-      (bill?.setMenus?.copies.length ?? 0) > 0 ||
-      draft.some(({ setMenuId }) => setMenuId !== undefined);
-    const priced = possible || (bill?.discounts ?? []).length > 0;
-    this.#draftPreview.follow(
-      priced && !this.loading && this.isConnected
-        ? draftPreviewAuthority({
-            api: this.api,
-            bill,
-            linesRevision: this.revision,
-            visit: this.serviceVisit,
-            draftCount: draft.length,
-            edit: this.billEdit,
-            routingRevision: this.routingRevision,
-            others: this.otherDrafts,
-            held: this.#undo.held,
-          })
-        : undefined,
-    );
-    const saved = (this.#savedSetMenuBill = savedSetMenuBill(this.#savedSetMenuBill, bill, this));
-    const quote = this.#draftPreview.quote;
-    this.#risePriced = !priced || quote !== undefined;
-    this.#payPending = !this.#risePriced && this.api !== undefined && bill?.status === "open";
-    this.#setMenuDisplay =
-      saved !== undefined &&
-      (saved.bill.setMenus !== undefined || (possible && quote !== undefined))
-        ? tableSetMenuBill(saved.bill, saved.lines, draft, quote, kinds, (line) =>
-            this.#nameForLine(line),
-          )
-        : undefined;
-    this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
-    const needsSetMenuPrice = possible && this.#payPending && draft.length > 0;
-    this.#setMenuViewsAvailable =
-      Boolean(this.#setMenuDisplay?.menus.length) ||
-      (needsSetMenuPrice && this.#setMenuViewsAvailable);
-    this.#quotedBill =
-      this.#setMenuDisplay ??
-      (saved === undefined || quote === undefined
-        ? undefined
-        : { total: quote.total, savedTotal: saved.bill.total });
-  }
-
-  get #showingSetMenuBill(): boolean {
-    return this.setMenuBillView && this.#setMenuViewsAvailable;
-  }
-
-  #setMenuViewSwitch() {
-    return this.#setMenuViewsAvailable
-      ? tableSetMenuSwitch(this.setMenuBillView, (bill) => {
-          this.setMenuBillView = bill;
-        })
-      : nothing;
-  }
-
-  #setMenuRows(store: WorkingOrderStore | null) {
-    return tableSetMenuRows(
-      this.#setMenuDisplay,
-      this.#showingSetMenuBill,
-      this.#draftPreview.unavailable,
-      this.#menuCourseNames,
-      this.#adjustable() ? this.#compMenu : undefined,
-      !this.orderingAllowed ||
-        !linesCurrent(this.#shownBill, this) ||
-        !!store?.editsLocked ||
-        !!store?.sending ||
-        this.busy ||
-        this.groupCommandBusy,
-      this.#discounts(),
-    );
+  private static setMenuDisplay(screen: TillTableOrderScreen): TableOrderSetMenuDisplay {
+    return new TableOrderSetMenuDisplay({
+      host: screen,
+      get shownBill() {
+        return screen.#shownBill;
+      },
+      get billView() {
+        return screen.setMenuBillView;
+      },
+      set billView(value) {
+        screen.setMenuBillView = value;
+      },
+      draftLines: () => screen.#pay.billDraftLines(screen.#draftStore),
+      held: () => screen.#undo.held,
+      nameForLine: (line) => screen.#nameForLine(line),
+      adjustable: () => screen.#adjustable(),
+      compMenu: (lineId, name) => screen.#compMenu(lineId, name),
+      discounts: () => screen.#discounts(),
+    });
   }
 
   #compMenu = (lineId: string, name: string) => {
@@ -1172,13 +1063,12 @@ export class TillTableOrderScreen extends LitElement {
     this.requestUpdate();
     this.#watchDraft();
     this.#measure(this.#wideWindow.matches);
-    if (this.hasUpdated) this.#watchOrderRead();
+    if (this.hasUpdated) this.#orderRead.watch(this.loading);
   }
 
   override disconnectedCallback(): void {
-    this.#draftPreview.follow();
-    this.#stopOrderRead?.();
-    this.#stopOrderRead = undefined;
+    this.#setMenu.disconnect();
+    this.#orderRead.stop();
     this.#stopCoveredReturns?.();
     this.removeEventListener("weighing-change", this.#onWeighing);
     this.#move.close();
@@ -1266,7 +1156,7 @@ export class TillTableOrderScreen extends LitElement {
         !store.sending &&
         !this.groupCommandBusy &&
         !this.tablePayFirst &&
-        !this.#showingSetMenuBill,
+        !this.#setMenu.showingBill,
       closeOpenRow: () => this.#openRow.close(),
     },
     this.#selected,
@@ -1304,7 +1194,7 @@ export class TillTableOrderScreen extends LitElement {
     if (
       store === null ||
       store.editsLocked ||
-      this.#showingSetMenuBill ||
+      this.#setMenu.showingBill ||
       (!this.wide && this.view === "menu") ||
       this.#selected.size === 0
     ) {
@@ -1379,6 +1269,22 @@ export class TillTableOrderScreen extends LitElement {
   private static billDocuments(screen: TillTableOrderScreen): TableOrderBillDocuments {
     return new TableOrderBillDocuments({
       host: screen,
+      get pay() {
+        return screen.#pay;
+      },
+      get draftStore() {
+        return screen.#draftStore;
+      },
+      get shownBill() {
+        return screen.#shownBill;
+      },
+      actionWindow: screen.#actionWindow,
+      placeOrderPanels: () => screen.#placeOrderPanels(),
+      fromMenu: (event, choose) => screen.#fromMenu(event, choose),
+      movable: () => screen.#movable(),
+      adjustable: () => screen.#adjustable(),
+      openBillNaming: () => screen.#names.openBillNaming(),
+      discount: (target) => screen.#adjust("discount", target, () => screen.#focusMenuOpener()),
       serveRefused: () => screen.#serveRefused(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
@@ -1401,10 +1307,10 @@ export class TillTableOrderScreen extends LitElement {
         return screen.#selecting.active;
       },
       get payPending() {
-        return screen.#payPending;
+        return screen.#setMenu.payPending;
       },
       get quotedTotal() {
-        return screen.#quotedBill?.total;
+        return screen.#setMenu.quotedBill?.total;
       },
       get payUnsentFor() {
         return screen.payUnsentFor;
@@ -1414,11 +1320,11 @@ export class TillTableOrderScreen extends LitElement {
       },
       nameForLine: (line) => screen.#nameForLine(line),
       money: (amount) => screen.#money(amount),
-      finishRefusal: () => screen.#finishRefusal(),
+      finishRefusal: () => screen.#billDocuments.finishRefusal(),
       mealEndOutcome: () => screen.#billDocuments.outcome(),
       discountFoot: () =>
-        screen.#showingSetMenuBill ? nothing : discountFoot(screen.#discounts()),
-      retryQuote: () => screen.#draftPreview.askAgain(),
+        screen.#setMenu.showingBill ? nothing : discountFoot(screen.#discounts()),
+      retryQuote: () => screen.#setMenu.retryQuote(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
   }
@@ -1478,12 +1384,8 @@ export class TillTableOrderScreen extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("printProblems"))
       this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
-    if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
-    if (changed.has("orderId") || changed.has("serviceVisit")) {
-      this.setMenuBillView = false;
-      this.#setMenuViewsAvailable = false;
-      this.#savedSetMenuBill = undefined;
-    }
+    if (changed.has("loading") || changed.has("serviceVisit")) this.#orderRead.watch(this.loading);
+    if (changed.has("orderId") || changed.has("serviceVisit")) this.#setMenu.reset();
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
     this.#draftDishes.endStaleUndo();
     this.#sent.prepare(changed.has("changeRefusal"));
@@ -1542,7 +1444,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#moveDishes.countDestination();
     if (changed.has("busy") && this.busy) this.#actionWindow.actionsChanged();
     if (changed.has("busy")) this.#splitPanel.followBusyFocus();
-    this.#updateSetMenuDisplay();
+    this.#setMenu.refresh();
     this.#pay.clearPayUnsent();
     if (changed.has("groups") || this.#heldGroupIds === undefined) {
       this.#heldGroupIds = heldGroupIds(this.groups);
@@ -1837,7 +1739,7 @@ export class TillTableOrderScreen extends LitElement {
       .setMenuBill=${next === undefined ? this.#setMenus : next.state}
       .setMenuCopies=${copies}
       .ownSetMenuOffer=${next?.ownOffer ?? this.ownSetMenuOffer}
-      .setMenuCourses=${this.#menuCourseNames}
+      .setMenuCourses=${this.#setMenu.courseNames}
       .filters=${this.selectedFilters}
       .products=${this.#browserProducts(this.products, menu?.id ?? "", this.selectedFilters)}
       .unfilteredProducts=${this.#unfilteredProducts(this.products, menu?.id ?? "", EMPTY_MENU_FILTERS)}
@@ -1897,9 +1799,9 @@ export class TillTableOrderScreen extends LitElement {
           ${
             draft === null
               ? html`<section class="draft-pane" data-draft-pane>
-                  ${this.#kitchenNoteEditor(null)} ${this.#setMenuViewSwitch()}
-                  ${this.#setMenuRows(null)}
-                  ${this.#showingSetMenuBill ? nothing : this.#sentView.render()}
+                  ${this.#kitchenNoteEditor(null)} ${this.#setMenu.viewSwitch()}
+                  ${this.#setMenu.rows(null)}
+                  ${this.#setMenu.showingBill ? nothing : this.#sentView.render()}
                   ${this.#pay.orderSummary(null)}
                 </section>`
               : this.#ordering(draft)
@@ -1931,10 +1833,10 @@ export class TillTableOrderScreen extends LitElement {
               ></till-table-warning-band>
               <div class="head-actions">
                 ${columns ? nothing : tableStatusNotice(this.tables, this.party)}
-                ${this.#billControls()} ${columns ? nothing : this.#headControls()}
+                ${this.#billDocuments.controls()} ${columns ? nothing : this.#headControls()}
               </div>`
       }
-      ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
+      ${sheetUp ? nothing : columns ? this.#billDocuments.printProblem() : this.#notices()}
       ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },
@@ -2004,8 +1906,8 @@ export class TillTableOrderScreen extends LitElement {
       >
         ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
         ${separate ? nothing : this.#scrollingHead()} ${this.#kitchenNoteEditor(draft)}
-        ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
-        <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
+        ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
+        <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
           ${this.#sentView.render()}
           ${
             draft.lineCount === 0
@@ -2027,7 +1929,7 @@ export class TillTableOrderScreen extends LitElement {
     const hasFoot = balanceAtFoot || paid !== undefined;
     const docked = hasFoot || this.servedUndoPending;
     const sendHelp =
-      draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
+      draft !== null && !this.tablePayFirst && !this.#setMenu.showingBill && draft.lineCount > 0;
     return html`<div
       class=${docked ? "order-dock" : nothing}
       ?data-order-dock=${docked}
@@ -2058,7 +1960,7 @@ export class TillTableOrderScreen extends LitElement {
       this.lines,
       this.discountRemoving,
       false,
-      this.#quotedDiscounts,
+      this.#setMenu.quotedDiscounts,
     );
   }
 
@@ -2071,7 +1973,7 @@ export class TillTableOrderScreen extends LitElement {
       finish: paid !== undefined,
       ...this.#pay.footControls(store),
       help: sendHelp ? this.#draftDishes.sendHelp() : undefined,
-      selected: (line) => !this.#showingSetMenuBill && this.#selected.has(line),
+      selected: (line) => !this.#setMenu.showingBill && this.#selected.has(line),
       remove: (draft) => this.#draftDishes.payFirstRemoveButton(draft),
       draftActionsBusy: (draft) => this.#draftDishes.draftActionsBusy(draft),
       sendable: (line) => this.#draftDishes.draftSendable(line),
@@ -2122,7 +2024,9 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #menuFoot(store: WorkingOrderStore): TemplateResult {
-    const rise = this.#risePriced ? newOrderRise(store.lines, this.#quotedBill) : decimal("0");
+    const rise = this.#setMenu.risePriced
+      ? newOrderRise(store.lines, this.#setMenu.quotedBill)
+      : decimal("0");
     const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
     return menuSheetFoot(newOrderItems(store.lines), amount, () => this.#requestPane("order"));
   }
@@ -2256,7 +2160,7 @@ export class TillTableOrderScreen extends LitElement {
   /** Notices that can arrive while Menu is up: drawn in the menu sheet's header then, since the
    * sheet covers the screen's head. */
   #notices(includePrint = true): TemplateResult | typeof nothing {
-    const problem = includePrint ? this.#printProblem() : nothing;
+    const problem = includePrint ? this.#billDocuments.printProblem() : nothing;
     if (this.billGone === null && problem === nothing) return nothing;
     return html`${
       this.billGone === null
@@ -2264,12 +2168,6 @@ export class TillTableOrderScreen extends LitElement {
         : html`<p class="bill-gone" role="status" data-bill-gone>${this.billGone}</p>`
     }
     ${problem}`;
-  }
-
-  #printProblem(): TemplateResult | typeof nothing {
-    return printProblem(this.printProblems, (detail) =>
-      this.#dispatch("reprint-kitchen-tickets", detail),
-    );
   }
 
   readonly #undo = new DraftUndo(this);
@@ -2283,7 +2181,7 @@ export class TillTableOrderScreen extends LitElement {
     undo: this.#undo,
     allergy: () => this.#allergy()?.snapshot ?? null,
     canDragDraft: (store) => this.#canDragDraft(store),
-    coursePrices: () => this.#setMenuDisplay?.draft,
+    coursePrices: () => this.#setMenu.bill?.draft,
     draftArrangementScope: () => this.#draftArrangementScope(),
     draftOf: (store) => this.#draftOf(store),
     draftStore: () => this.#draftStore,
@@ -2310,54 +2208,8 @@ export class TillTableOrderScreen extends LitElement {
     return shownBills(this.bills);
   }
 
-  #billName(bill: PartyBill): string {
-    return billName(this.billPanelPartyName, bill);
-  }
-
   #money(amount: string): string {
     return formatMoney(decimal(amount), currentLocale());
-  }
-
-  /** Finish table's refusal while a bill is unpaid, naming the bill {@link finishBlocker} picks. */
-  #finishRefusal(): TemplateResult | typeof nothing {
-    if (this.party === null || !this.finishRefused) return nothing;
-    const firstUnpaid = finishBlocker(this.#shownBills(), this.orderId);
-    if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) return nothing;
-    return html`<div class="finish-refusal" role="alert" data-finish-refusal>
-      <span>${codeMessage("party.bill_outstanding")}</span>
-      <div class="finish-refusal-actions">
-        ${
-          firstUnpaid === undefined
-            ? nothing
-            : html`<wt-button
-                  size="sm"
-                  variant="primary"
-                  data-take-payment
-                  @click=${() =>
-                    this.#dispatch("take-payment", { workingOrderId: firstUnpaid.workingOrderId })}
-                >
-                  ${t("table.take_payment")}
-                </wt-button>
-                ${
-                  this.#billDocuments.printOffered(firstUnpaid)
-                    ? html`<wt-button
-                        size="sm"
-                        data-print-bill
-                        .disabled=${this.busy || this.billPrintPending}
-                        @click=${() =>
-                          this.#dispatch("end-meal", {
-                            workingOrderId: firstUnpaid.workingOrderId,
-                            showFirst: true,
-                          })}
-                      >
-                        ${t("bill.print")}
-                      </wt-button>`
-                    : nothing
-                }
-                <span>${t("departure.finish_hint")}</span>`
-        }
-      </div>
-    </div>`;
   }
 
   #nutrition(line: OrderLine | { nutrition?: LineNutrition }) {
@@ -2404,100 +2256,6 @@ export class TillTableOrderScreen extends LitElement {
       if (this.wide) this.#orderBeforeWide = true;
       choose();
     });
-  }
-
-  #billControls(): TemplateResult | typeof nothing {
-    if (this.party === null) return nothing;
-    const draft = this.#draftStore;
-    const hideAmount =
-      this.#pay.payQuoteOut(draft) ||
-      (this.#pay.billHasUnsent() && overpaidOf(this.#shownBill ?? null) !== null);
-    return html`<div class="head-bill-controls">
-      ${billSwitcher({
-        party: this.party,
-        tables: this.tables,
-        bills: this.bills,
-        billId: this.orderId,
-        personId: this.personId,
-        shownOwes: hideAmount ? null : this.#pay.payEstimate(draft),
-        newBillBusy: this.newBillBusy,
-        place: () => this.#placeOrderPanels(),
-        onSwitch: (workingOrderId) =>
-          this.#actionWindow.leavingActions(() =>
-            this.#dispatch("switch-bill", { workingOrderId }),
-          ),
-        onNewBill: () => this.#actionWindow.leavingActions(() => this.#dispatch("new-bill", {})),
-      })}
-      ${this.#billActions()}
-    </div>`;
-  }
-
-  #billActions(): TemplateResult | typeof nothing {
-    const shown = this.#shownBills().find((bill) => bill.workingOrderId === this.orderId);
-    if (this.party === null || shown === undefined) return nothing;
-    const action = (name: string, key: StringKey, choose: () => void) =>
-      billActionRow(key, (event) => this.#fromMenu(event, choose), { action: name });
-    const verb = (name: ActionVerb, key: StringKey) =>
-      action(name, key, () => this.#actionWindow.chooseVerb(name));
-    const { invoice, receipt, cancelCredit, reopen } = this.#billDocuments.items(shown);
-    const empty = emptyOpenBill(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
-    // Closing never frees the table, so the party's only bill is not offered; the server refuses it
-    // too (`bill.last_bill`, apps/server/src/bill-close.ts).
-    const closable = empty && this.#shownBills().length > 1;
-    const rows: (TemplateResult | typeof nothing)[] = [
-      this.#billDocuments.printOffered(shown)
-        ? billActionRow(
-            "bill.print",
-            (event) =>
-              this.#fromMenu(event, () =>
-                this.#dispatch("end-meal", { workingOrderId: shown.workingOrderId }),
-              ),
-            { action: "print-bill", direct: true, disabled: this.busy || this.billPrintPending },
-          )
-        : nothing,
-      invoice,
-      receipt,
-      shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
-      shown.status === "open" && this.#actionWindow.otherBills().length > 0
-        ? verb("merge", "table.action_merge_bills")
-        : nothing,
-      this.#movable() ? verb("move-bill", "table.action_move_bill") : nothing,
-      action("name-bill", "table.action_name_bill", () => this.#names.openBillNaming()),
-      this.#adjustable() && this.lines.length > 0
-        ? discountBillRow(this.#billName(shown), this.#pay.store!.total, (event, target) =>
-            this.#fromMenu(event, () =>
-              this.#adjust("discount", target, () => this.#focusMenuOpener()),
-            ),
-          )
-        : nothing,
-      owing(shown) &&
-      !shown.leftUnpaid &&
-      compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0
-        ? action("left-unpaid", "departure.record", () =>
-            this.#dispatch("record-unpaid-departure", {
-              workingOrderId: shown.workingOrderId,
-            }),
-          )
-        : nothing,
-      cancelCredit,
-      reopen,
-      closable
-        ? billActionRow(
-            "table.action_close_bill",
-            (event) =>
-              this.#fromMenu(event, () =>
-                this.#dispatch("close-bill", { workingOrderId: shown.workingOrderId }),
-              ),
-            { action: "close-bill", direct: true, disabled: this.busy },
-          )
-        : nothing,
-    ];
-    return billActions(
-      shown,
-      rows,
-      () => this.#placeOrderPanels(),
-      this.#pay.payAmount(this.#draftStore),
-    );
   }
 
   #placeOrderPanels(): void {
