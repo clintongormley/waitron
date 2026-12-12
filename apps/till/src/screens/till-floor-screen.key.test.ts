@@ -221,6 +221,7 @@ describe("till-floor-screen: the map's Key", () => {
     const dot = bar!.querySelector("[data-floor-alert-dot]");
     expect(dot?.getAttribute("data-mark")).toBe("forgotten");
     expect(dot?.textContent?.trim()).toBe("Forgotten");
+    expect(getComputedStyle(dot!)).toMatchObject({ width: "12px", height: "12px" });
     expect(shop!.querySelector("[data-floor-alert-dot]")).toBeNull();
     const counts = (card: Element) =>
       [...card.querySelectorAll("dl > div > dd:first-of-type")].map((count) => count.textContent);
@@ -483,7 +484,8 @@ describe("till-floor-screen: the map's Key", () => {
     });
     const cards = () => [...el.shadowRoot!.querySelectorAll(".overview-room")];
     await expect.poll(() => cards().length).toBe(2);
-    expect(cards()[1]!.querySelector('[data-floor-alert-dot][data-mark="bill"]')).not.toBeNull();
+    const dot = cards()[1]!.querySelector('[data-floor-alert-dot][data-mark="bill"]')!;
+    expect(getComputedStyle(dot)).toMatchObject({ width: "12px", height: "12px" });
     const button = keyButton(keys(el)[0]!).getBoundingClientRect();
     expect(button.width).toBeGreaterThan(0);
     for (const card of cards())
