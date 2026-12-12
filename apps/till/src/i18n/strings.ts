@@ -209,7 +209,7 @@ export const en = {
     "Invoice correction: printed on the receipt printer · {printer}",
   "give_back.corrective_emailed": "Invoice correction: emailed to {address}",
   "give_back.corrective_emailed_customer": "Invoice correction: emailed to the customer",
-  "give_back.corrective_not_sent": "Invoice correction: available in Find a bill. It was not sent.",
+  "give_back.corrective_not_sent": "Invoice correction: not sent; available in Find a bill",
   "give_back.corrective_change": "Change",
   "give_back.corrective_heading": "Invoice correction",
   "give_back.cancellation_printed_a4": "Cancellation invoice: printed on A4 · {printer}",
@@ -218,12 +218,11 @@ export const en = {
     "Cancellation invoice: printed on the receipt printer · {printer}",
   "give_back.cancellation_emailed": "Cancellation invoice: emailed to {address}",
   "give_back.cancellation_emailed_customer": "Cancellation invoice: emailed to the customer",
-  "give_back.cancellation_not_sent":
-    "Cancellation invoice: available in Find a bill. It was not sent.",
+  "give_back.cancellation_not_sent": "Cancellation invoice: not sent; available in Find a bill",
   "give_back.cancellation_heading": "Cancellation invoice",
   "give_back.corrective_printer_invalid": "That printer is no longer available.",
   "give_back.corrective_email_unavailable": "Email cannot be sent now.",
-  "give_back.corrective_invalid": "The invoice correction cannot be sent this way.",
+  "give_back.corrective_invalid": "It cannot be sent this way.",
   "give_back.submit": "Refund {amount}",
   "give_back.submit_any": "Refund",
   "give_back.preview_failed":
@@ -411,7 +410,7 @@ export const en = {
     "New invoice: printed on the receipt printer · {printer}",
   "customer_change.invoice_emailed": "New invoice: emailed to {address}",
   "customer_change.invoice_emailed_customer": "New invoice: emailed to the customer",
-  "customer_change.invoice_not_sent": "New invoice: not sent; find it in Find a bill",
+  "customer_change.invoice_not_sent": "New invoice: not sent; available in Find a bill",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -3287,8 +3286,7 @@ export const es: Record<StringKey, string> = {
     "Corrección de factura: se imprime en la impresora de tickets · {printer}",
   "give_back.corrective_emailed": "Corrección de factura: se envía por correo a {address}",
   "give_back.corrective_emailed_customer": "Corrección de factura: se envía por correo al cliente",
-  "give_back.corrective_not_sent":
-    "Corrección de factura: está en Buscar cuenta. No se ha enviado.",
+  "give_back.corrective_not_sent": "Corrección de factura: no se envía; está en Buscar cuenta",
   "give_back.corrective_change": "Cambiar",
   "give_back.corrective_heading": "Corrección de factura",
   "give_back.cancellation_printed_a4": "Factura de anulación: se imprime en A4 · {printer}",
@@ -3298,12 +3296,11 @@ export const es: Record<StringKey, string> = {
     "Factura de anulación: se imprime en la impresora de tickets · {printer}",
   "give_back.cancellation_emailed": "Factura de anulación: se envía por correo a {address}",
   "give_back.cancellation_emailed_customer": "Factura de anulación: se envía por correo al cliente",
-  "give_back.cancellation_not_sent":
-    "Factura de anulación: está en Buscar cuenta. No se ha enviado.",
+  "give_back.cancellation_not_sent": "Factura de anulación: no se envía; está en Buscar cuenta",
   "give_back.cancellation_heading": "Factura de anulación",
   "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible.",
   "give_back.corrective_email_unavailable": "Ahora no se puede enviar por correo.",
-  "give_back.corrective_invalid": "La corrección de la factura no se puede enviar de esta forma.",
+  "give_back.corrective_invalid": "No se puede enviar de esta forma.",
   "give_back.submit": "Devolver {amount}",
   "give_back.submit_any": "Devolver",
   "give_back.preview_failed":

@@ -238,7 +238,7 @@ describe("Change customer screen", () => {
       "This cancels the invoice to Acme SL and issues a new invoice with these details.",
     );
     expect(confirmButton(screen).textContent!.trim()).toBe("Issue new invoice");
-    expect(wayLine(screen)).toBe("New invoice: not sent; find it in Find a bill");
+    expect(wayLine(screen)).toBe("New invoice: not sent; available in Find a bill");
   });
 
   it("is not disabled by a refused press", async () => {

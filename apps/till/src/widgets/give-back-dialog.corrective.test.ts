@@ -51,7 +51,7 @@ const EMAILED: CorrectiveChoice = {
   emailNeedsReceiptContact: false,
 };
 
-function answering(corrective: CorrectiveChoice | undefined) {
+function answering(corrective: GiveBackPreview["corrective"]) {
   const api = fakeGiveBackApi();
   api.previewGiveBack.mockImplementation(
     async (_saleId: string, request: GiveBackRequest): Promise<GiveBackPreview> => ({
@@ -239,7 +239,7 @@ describe("the corrective invoice's way on the form", () => {
 
   it("says where to find it when it is not sent", async () => {
     const { el } = await mount(answering({ ...A4, default: null }));
-    expect(line(el)).toBe("Invoice correction: available in Find a bill. It was not sent.");
+    expect(line(el)).toBe("Invoice correction: not sent; available in Find a bill");
   });
 
   it("is not there when the give-back files no corrective full invoice", async () => {
@@ -259,6 +259,32 @@ describe("the corrective invoice's way on the form", () => {
     expect(line(corrected.el)).toBe("Invoice correction: emailed to ana@example.com");
     await openSheet(corrected.el);
     expect(heading(corrected.el)).toBe("Invoice correction");
+  });
+
+  it.each<[string, CorrectiveChoice, string]>([
+    [
+      "printed on the receipt printer it goes to, by name",
+      { ...A4, default: { medium: "receipt", printerId: "bar", printerName: "Bar" } },
+      "Cancellation invoice: printed on the receipt printer · Bar",
+    ],
+    [
+      "printed on the receipt printer the box does not name",
+      { ...A4, default: { medium: "receipt", printerId: "bar", printerName: "" } },
+      "Cancellation invoice: printed on the receipt printer",
+    ],
+    [
+      "emailed to the customer",
+      { ...EMAILED, default: { medium: "email", recipient: null } },
+      "Cancellation invoice: emailed to the customer",
+    ],
+    [
+      "not sent",
+      { ...A4, default: null },
+      "Cancellation invoice: not sent; available in Find a bill",
+    ],
+  ])("names a cancellation invoice when it is %s", async (_, choice, expected) => {
+    const { el } = await mount(answering({ ...choice, cancellation: true }));
+    expect(line(el)).toBe(expected);
   });
 
   it("in Spanish, names a cancellation invoice on the line and the sheet", async () => {
@@ -763,9 +789,7 @@ describe("a refusal of the chosen way", () => {
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
-    await vi.waitFor(() =>
-      expect(lineError(el)).toBe("The invoice correction cannot be sent this way."),
-    );
+    await vi.waitFor(() => expect(lineError(el)).toBe("It cannot be sent this way."));
     const submit = root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!;
     expect(submit.disabled).toBe(false);
     submit.click();
@@ -791,9 +815,7 @@ describe("a refused address, then another way", () => {
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
-    await vi.waitFor(() =>
-      expect(lineError(el)).toBe("The invoice correction cannot be sent this way."),
-    );
+    await vi.waitFor(() => expect(lineError(el)).toBe("It cannot be sent this way."));
     await openSheet(el);
     await chooseWay(el, "print:bar");
     done(el).click();

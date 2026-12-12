@@ -96,8 +96,6 @@ export interface CorrectiveChoice {
   /** This box can send invoice email, but the invoice has no receipt contact address, which an
    * invoice email needs. */
   emailNeedsReceiptContact: boolean;
-  /** Set by the give-back preview alone: the corrective would take the invoice to zero. */
-  cancellation?: true;
 }
 
 export type GiveBackRight = "payment.take" | "sale.refund" | "sale.rectify";
@@ -124,8 +122,9 @@ export interface GiveBackPreview {
   /** The rights the parts need that the person signed in lacks. */
   needs: GiveBackRight[];
   manual: boolean;
-  /** Present only when the give-back files a corrective full invoice. */
-  corrective?: CorrectiveChoice;
+  /** Present only when the give-back files a corrective full invoice: where it would go, and
+   * `cancellation` when it would take the invoice to zero. */
+  corrective?: CorrectiveChoice & { cancellation?: true };
 }
 
 /** The ids one press writes under, one per part it may write; a resend reuses them. */

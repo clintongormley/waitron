@@ -176,7 +176,7 @@ function wayText(
 
 /** The give-back form's corrective line, when the give-back files a corrective full invoice. */
 export function correctiveLine(
-  choice: CorrectiveChoice | undefined,
+  choice: (CorrectiveChoice & { cancellation?: true }) | undefined,
   chosen: CorrectiveDelivery | null,
   memory: CorrectiveMemory,
   error: string,
