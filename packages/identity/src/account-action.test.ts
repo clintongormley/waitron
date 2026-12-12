@@ -205,13 +205,53 @@ describe("management account actions", () => {
       const older = await issue(personId);
       const newest = await issue(personId, later(1));
       expect(newest.code).toBe("000987");
+      const link = { token: newest.token, purpose: "password_reset" as const, now: later(1) };
+      await expect(run((tx) => inspectAccountAction(tx, link))).rejects.toMatchObject({
+        code: "account_action.invalid",
+      });
+      await expect(
+        run((tx) => completeAccountAction(tx, { ...link, password: "a replacement password" })),
+      ).rejects.toMatchObject({ code: "account_action.invalid" });
       expect(await redeem("code-other@x.com", newest.code!, later(1))).toBeNull();
-      expect(await redeem(email, older.code!, later(1))).toBeNull();
+      for (let attempt = 0; attempt < 4; attempt++) {
+        expect(await redeem(email, older.code!, later(1))).toBeNull();
+      }
       expect(await redeem(` ${email.toUpperCase()} `, newest.code!, later(1))).toEqual({
         personId,
         session: null,
       });
       expect(await redeem(email, newest.code!, later(1))).toBeNull();
+      const fresh = await issue(personId, later(2));
+      expect(await redeem(email, fresh.code!, later(2))).toMatchObject({ personId });
+    });
+
+    it("counts a suspended account's former code as a refusal", async () => {
+      const email = "code-suspended@x.com";
+      const personId = await seedManager(suite.db, { email });
+      const action = await issue(personId);
+      await suite.db.execute(sql`update persons set status = 'suspended' where id = ${personId}`);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        expect(await redeem(email, action.code!)).toBeNull();
+      }
+      await expect(redeem(email, action.code!)).rejects.toMatchObject({
+        code: "account_action.rate_limited",
+      });
+    });
+
+    it("clears a future attempt count and refuses a future code after a clock correction", async () => {
+      const email = "code-clock-correction@x.com";
+      const personId = await seedManager(suite.db, { email });
+      vi.mocked(randomInt).mockImplementationOnce(() => 123456);
+      const action = await issue(personId);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        expect(await redeem(email, "654321")).toBeNull();
+      }
+      await expect(redeem(email, action.code!)).rejects.toMatchObject({
+        code: "account_action.rate_limited",
+      });
+      const corrected = new Date(now.getTime() - 1_000);
+      expect(await redeem(email, action.code!, corrected)).toBeNull();
+      expect(await redeem(email, action.code!)).toMatchObject({ personId });
     });
 
     it("expires after ten minutes and carries the attempt limit through another send", async () => {
@@ -242,12 +282,17 @@ describe("management account actions", () => {
               personId,
               params: { purpose: "password_reset" },
             },
-            { keyRing, now: later(31) },
+            { keyRing, now: later(59) },
           ),
         ),
       ).toBeNull();
       const fresh = await issue(personId, later(60));
       expect(await redeem(email, fresh.code!, later(60))).toMatchObject({ personId });
+      expect(
+        suite.db.get(
+          sql`select count from password_reset_attempts where expires_at=${later(60).toISOString()}`,
+        ),
+      ).toBeUndefined();
     });
   });
 

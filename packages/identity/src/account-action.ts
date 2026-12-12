@@ -457,6 +457,15 @@ export async function completePasswordResetByCode(
   const nowIso = (input.now ?? new Date()).toISOString();
   const emailDigest = passwordResetEmailDigest(email);
   const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso);
+  const expiresAt = latestLiveExpiry(nowIso, "password_reset");
+  await tx
+    .delete(passwordResetAttempts)
+    .where(
+      or(
+        lte(passwordResetAttempts.expiresAt, nowIso),
+        gt(passwordResetAttempts.expiresAt, expiresAt),
+      ),
+    );
   const [action] = await tx
     .select({
       id: accountActions.id,
@@ -485,16 +494,7 @@ export async function completePasswordResetByCode(
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
   if (action?.codeHash == null || !valid) {
-    // Every wrong code does the same write whether a usable proof exists or not.
-    const expiresAt = latestLiveExpiry(nowIso, "password_reset");
-    await tx
-      .delete(passwordResetAttempts)
-      .where(
-        or(
-          lte(passwordResetAttempts.expiresAt, nowIso),
-          gt(passwordResetAttempts.expiresAt, expiresAt),
-        ),
-      );
+    // Count a refused code even when there is no usable proof.
     const count = (attempts?.count ?? 0) + 1;
     // A resend near the old deadline must not give a live code a fresh count.
     await tx
@@ -600,7 +600,6 @@ export async function issueQueuedAccountAction(
     if (
       isAppError(error) &&
       [
-        "account_action.invalid",
         "account_action.rate_limited",
         "person.not_found",
         "person.suspended",

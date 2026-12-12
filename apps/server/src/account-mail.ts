@@ -10,7 +10,7 @@ import { cloudEmailLocale } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
 export function accountActionMail(deps: {
-  keyRing?: KeyRing;
+  keyRing: KeyRing;
   emailChangeUrl: string;
   venueLocale: string;
   readTimeZone: () => Promise<string>;
@@ -40,9 +40,8 @@ export function accountActionMail(deps: {
       return { recipient: issued.email, prepared: { issued, origin: params.origin, roles } };
     },
     async compose({ issued, origin, roles }) {
-      const resetCode = issued.purpose === "password_reset" ? issued.code : undefined;
       let actionUrl = deps.emailChangeUrl;
-      if (issued.purpose !== "email_change" && resetCode === undefined) {
+      if (issued.purpose === "invitation") {
         const url = new URL("/account", origin ?? deps.emailChangeUrl);
         url.searchParams.set("token", issued.token);
         url.searchParams.set("purpose", issued.purpose);
@@ -63,12 +62,12 @@ export function accountActionMail(deps: {
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          expiresAt: resetCode === undefined ? issued.expiresAt : issued.codeExpiresAt!,
+          expiresAt: issued.purpose === "password_reset" ? issued.codeExpiresAt! : issued.expiresAt,
           ...(issued.purpose === "email_change"
             ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
-            : resetCode === undefined
+            : issued.purpose === "invitation"
               ? { token: issued.token }
-              : { code: resetCode }),
+              : { code: issued.code! }),
         },
       };
     },

@@ -36,9 +36,10 @@ Keep links already sent usable until expiry or replacement.
 2. **Dashboard reset codes** (240 / 180). Adapt `account-action.ts`, `account-mail.ts`,
    `management-account-routes.ts` and `login-screen.ts`. Render the form in `login-recovery-form.ts`.
    Keep the request answer neutral. Prompt for the code and enter the new password twice. Reuse the
-   email-change code’s 10-minute lifetime within the existing request window. Cap wrong codes per
-   person and purpose across resends. Identity action tests own person/purpose, newest code, expiry,
-   attempt limits and single use. `reset-request.test.ts`, `account-mail.test.ts`, `cloud-email.test.ts`
+   email-change code’s 10-minute lifetime. Keep one password-reset attempt count per folded email
+   digest in core’s starting migration, including addresses with no account. After five refusals,
+   block reset and resend for 30 minutes. Identity tests own newest code, expiry, attempt limits
+   across resends and single use. `reset-request.test.ts`, `account-mail.test.ts`, `cloud-email.test.ts`
    and `login-screen.test.ts` own privacy, delivery and the form.
 3. **Own-account visit on till.**
    - **3a. Server** (270 / 200). Use `till-session.ts`, `till-account-visit-routes.ts` and a migration

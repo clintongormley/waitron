@@ -244,6 +244,7 @@ export const valencianSignInAndShell = {
     "Si hi ha un compte per a {email}, rebràs un correu. Escriu el codi que conté i tria una contrasenya. Si és una invitació, obri’n l’enllaç.",
   "login.reset_code_required": "Introduïx el codi de sis dígits",
   "login.reset_code_invalid": "Este codi no és correcte o ja no és vàlid.",
+  "login.save_password": "Guarda la contrasenya",
   "login.resend_countdown": "Envia un codi nou d’ací a {seconds} s",
   "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",

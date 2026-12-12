@@ -2319,7 +2319,7 @@ describe("login-screen: password reset by email", () => {
   it.each([
     { locale: "es-ES", words: es },
     { locale: "ca-ES", words: catalanSignInAndShell },
-    { locale: "ca-ES-valencia", words: catalanSignInAndShell },
+    { locale: "ca-ES-valencia", words: { ...catalanSignInAndShell, ...valencianSignInAndShell } },
   ])(
     "labels and explains a missing password confirmation in $locale",
     async ({ locale, words }) => {
@@ -2329,6 +2329,12 @@ describe("login-screen: password reset by email", () => {
       click(el, "reset-by-email");
       await flush(el);
       expect(field(el, "repeat-password").label).toBe(words["login.repeat_password"]);
+      const save = el
+        .shadowRoot!.querySelector("[data-test=save-reset-password]")
+        ?.textContent?.trim();
+      expect(save).toBe(words["login.save_password"]);
+      if (locale === "ca-ES-valencia")
+        expect(save).not.toBe(catalanSignInAndShell["login.save_password"]);
       input(el, "reset-code", "123456");
       input(el, "new-password", "a replacement password");
       click(el, "save-reset-password");

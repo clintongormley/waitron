@@ -29,7 +29,9 @@ describe("account mail owner", () => {
   let time: Date, deps: MailSenderDeps;
   let messages: string[];
   let connections: string[];
+  const keyRing = { current: { version: 1, key: Buffer.alloc(32, 21) } };
   const mailSettings = {
+    keyRing,
     emailChangeUrl: "https://box.test/",
     venueLocale: "en-GB",
     readTimeZone: async () => "Europe/Madrid",
@@ -79,8 +81,6 @@ describe("account mail owner", () => {
   it.each(["invitation", "password_reset"] as const)(
     "sends a usable %s through Cloud instead of capture",
     async (purpose) => {
-      const keyRing = { current: { version: 1, key: Buffer.alloc(32, 21) } };
-      deps.owners = [accountActionMail({ ...mailSettings, keyRing })];
       if (purpose === "invitation")
         await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
       await queue(purpose);
@@ -176,12 +176,15 @@ describe("account mail owner", () => {
       enabled: true,
       expiresAt: new Date(time.getTime() + 3600000).toISOString(),
     });
-    const ids: string[] = [],
-      tokens: string[] = [];
+    vi.mocked(randomInt)
+      .mockImplementationOnce(() => 123456)
+      .mockImplementationOnce(() => 654321);
+    const ids: string[] = [];
+    const codes: Array<string | undefined> = [];
     deps.sendCloudEmail = async (_g, id, payload) => {
       if ("facts" in payload) throw new Error("Expected an account link or code");
       ids.push(id);
-      tokens.push(payload.token!);
+      codes.push(payload.code);
       return ids.length === 1
         ? { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true }
         : { status: "sent" };
@@ -195,7 +198,7 @@ describe("account mail owner", () => {
     await runMailPass(deps);
     expect(ids).toHaveLength(2);
     expect(ids[0]).not.toBe(ids[1]);
-    expect(tokens[0]).not.toBe(tokens[1]);
+    expect(codes).toEqual(["123456", "654321"]);
     expect(suite.db.get(sql`select status from outgoing_mail`)).toMatchObject({ status: "sent" });
     expect(connections).toEqual([]);
   });
@@ -276,7 +279,7 @@ describe("account mail owner", () => {
     expect(suite.db.all(sql`select * from account_actions`)).toEqual([]);
     expect(connections).toEqual([]);
   });
-  it("makes a working reset link at send and never stores it in the queue", async () => {
+  it("makes a working reset code at send and never stores it in the queue", async () => {
     await queue();
     expect(suite.db.all(sql`select * from account_actions`)).toEqual([]);
     await suite.db.run(
@@ -285,23 +288,21 @@ describe("account mail owner", () => {
     time = new Date("2026-11-09T12:05:00.000Z");
     await runMailPass(deps);
     expect(connections).toEqual(["smtp://mail.test"]);
-    const link = new URL(messages[0]!.split("\n").find((line) => line.startsWith("https://"))!);
-    expect(link.pathname).toBe("/account");
-    expect(link.origin).toBe("https://entry.test:8443");
-    expect(new URLSearchParams(link.hash.slice(1)).get("email")).toBe("person@example.test");
+    const code = /^Code: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
+    expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+    expect(messages[0]).not.toContain("/account?");
     expect(
       await withTransaction(suite.db, (tx) =>
-        completeAccountAction(tx, {
-          token: link.searchParams.get("token")!,
-          purpose: "password_reset",
+        completePasswordResetByCode(tx, {
+          email: "person@example.test",
+          code: code!,
+          keyRing,
           password: "a new secure password",
           now: time,
         }),
       ),
     ).toMatchObject({ personId });
-    expect(JSON.stringify(suite.db.all(sql`select params from outgoing_mail`))).not.toContain(
-      link.searchParams.get("token"),
-    );
+    expect(JSON.stringify(suite.db.all(sql`select params from outgoing_mail`))).not.toContain(code);
   });
   it.each(["smtp", "cloud"] as const)(
     "sends an email change to the newest pending address only over %s",
@@ -452,6 +453,7 @@ describe("account mail owner", () => {
       );
       deps.owners = [
         accountActionMail({
+          keyRing,
           emailChangeUrl: "https://box.test/",
           venueLocale: "en-GB",
           readTimeZone: async () => "Europe/Madrid",

@@ -37,18 +37,6 @@ export function composeAccountEmail(
       : message.purpose === "password_reset"
         ? copy.resetSubject
         : copy.emailChangeSubject;
-  const action =
-    message.purpose === "invitation"
-      ? copy.invitationAction
-      : message.purpose === "password_reset"
-        ? copy.resetAction
-        : copy.emailChangeAction;
-  const link =
-    message.purpose === "invitation"
-      ? copy.invitationLink
-      : message.purpose === "password_reset"
-        ? copy.resetLink
-        : copy.emailChangeLink;
   const expiryInVenue = (iso: string) => {
     const at = new Date(iso);
     const { timeZone } = config;
@@ -60,7 +48,8 @@ export function composeAccountEmail(
     config.privacyNoticeUrl === undefined
       ? ""
       : `<p><a href="${escapeHtml(config.privacyNoticeUrl)}">${escapeHtml(copy.privacy)}</a></p>`;
-  if (message.purpose === "password_reset" && message.code !== undefined) {
+  if (message.purpose === "password_reset") {
+    if (message.code === undefined) throw new Error("Missing password reset code");
     const lines = [subject, copy.code(message.code), copy.codeExpiry(codeExpiry)];
     return {
       subject,
@@ -76,6 +65,8 @@ export function composeAccountEmail(
         .join("\n"),
     };
   }
+  const action = message.purpose === "invitation" ? copy.invitationAction : copy.emailChangeAction;
+  const link = message.purpose === "invitation" ? copy.invitationLink : copy.emailChangeLink;
   const codeCopy =
     message.code !== undefined && message.purpose === "email_change"
       ? copy.emailChangeCode(message.code, codeExpiry)

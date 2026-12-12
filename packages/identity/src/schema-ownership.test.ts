@@ -16,6 +16,7 @@ const OWNED = [
   "till_sessions",
   "dashboard_sessions",
   "account_actions",
+  "password_reset_attempts",
   "recovery_codes",
   "webauthn_credentials",
   "sign_in_challenges",
