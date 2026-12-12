@@ -3697,6 +3697,76 @@ test.each([false, true])(
   },
 );
 
+async function bodyRow(error: string, over = "", height = 120): Promise<WtDialog> {
+  const el = (await mount(`<wt-dialog heading="Pay">
+    <p style="height: ${height}px">Choose how this is paid</p>
+    <wt-form-actions><button slot="cancel">Back</button><button>Charge</button></wt-form-actions>
+    ${over}
+  </wt-dialog>`)) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = error;
+  await actions.updateComplete;
+  return el;
+}
+
+test("a long drawn message of a row in the window's body stays under the window's heading and scrolls by keyboard", async () => {
+  drawFootMessages();
+  const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+  const el = await bodyRow(words.join(" "));
+  const row = el.querySelector("wt-form-actions")!;
+  const holder = row.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(holder.tabIndex).toBe(0));
+  expect(holder.scrollHeight).toBeGreaterThan(holder.clientHeight);
+  const heading = el.shadowRoot!.querySelector(".heading-row")!.getBoundingClientRect();
+  expect(holder.getBoundingClientRect().top).toBeGreaterThanOrEqual(heading.bottom);
+  expect(row.getBoundingClientRect().top - holder.getBoundingClientRect().bottom).toBe(8);
+
+  row.error = "The card was declined.";
+  await row.updateComplete;
+  await vi.waitFor(() => expect(holder.hasAttribute("data-scrolls")).toBe(false));
+  expect(holder.hasAttribute("tabindex")).toBe(false);
+});
+
+test("an ordinary drawn message of a row right under the heading is shown whole", async () => {
+  drawFootMessages();
+  const el = await bodyRow("The card was declined and nothing was taken.", "", 0);
+  const holder = el
+    .querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() =>
+    expect(holder.style.getPropertyValue("--wt-foot-message-room")).not.toBe(""),
+  );
+  expect(holder.clientHeight).toBeGreaterThan(0);
+  expect(holder.scrollHeight).toBe(holder.clientHeight);
+  expect(holder.hasAttribute("data-scrolls")).toBe(false);
+});
+
+test("a window leaves the message of a row in a window nested in it to that window", async () => {
+  drawFootMessages();
+  const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+  const el = await bodyRow(words.join(" "), `<wt-dialog heading="Nested"></wt-dialog>`);
+  const holder = el
+    .querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(holder.tabIndex).toBe(0));
+  const room = holder.style.getPropertyValue("--wt-foot-message-room");
+  const nested = el.querySelector<Openable>("wt-dialog")!;
+  const row = document.createElement("wt-form-actions");
+  nested.append(row);
+  nested.open = true;
+  await nested.updateComplete;
+  row.error = words.join(" ");
+  await row.updateComplete;
+  const inner = row.shadowRoot!.querySelector<HTMLElement>(".foot-message")!;
+  await vi.waitFor(() => expect(inner.tabIndex).toBe(0));
+  holder.style.removeProperty("--wt-foot-message-room");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(holder.style.getPropertyValue("--wt-foot-message-room")).toBe(room);
+});
+
 test("a sticky element with z-index 1 in the window's body does not paint over the drawn message", async () => {
   drawFootMessages();
   const el = await footed(
