@@ -1896,6 +1896,17 @@ it.each([
   },
 );
 
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "translates each public handover message for %s",
+  (locale) => {
+    const localized = startupText(locale);
+    for (const [key, english] of Object.entries(startupText("en-GB"))) {
+      if (/^(standingDown|spare|removedSpare)\./.test(key))
+        expect(localized[key]?.trim(), key).not.toBe(english.trim());
+    }
+  },
+);
+
 function orderCounts(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => key.startsWith("order_counts.")),
