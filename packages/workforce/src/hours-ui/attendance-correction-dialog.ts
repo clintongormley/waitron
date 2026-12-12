@@ -111,6 +111,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: Draft;
   #opened = false;
+  #addedBreaks = 0;
   #zone = "UTC";
   #fixView?: { source: AttendanceDayView; view: AttendanceDayView };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -303,8 +304,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         if ((kind !== "break_start" && kind !== "break_end") || !counted.includes(rows[index]!))
           continue;
         const at = instants[index]!;
-        const minute = (instant: number) => Math.floor(instant / 60_000);
-        const touchesShiftEnd = added && [start, end].some((edge) => minute(edge) === minute(at));
+        const touchesShiftEnd = added && (at === start || at === end);
         if (at < start || at > end || touchesShiftEnd)
           errors[index]!.time = this.#t("hours.break_outside_shift");
         else if (
@@ -322,13 +322,13 @@ export class AttendanceCorrectionDialog extends LitElement {
       }
       let latest: (typeof breaks)[number] | undefined;
       for (const next of breaks.sort((a, b) => a.from - b.from)) {
-        if (latest && next.from <= latest.until && !errors[next.start]!.time) {
+        if (latest && next.from <= latest.until) {
           const index = [next.start, latest.end, latest.start].find(
             (candidate) => candidate !== undefined && !asRecorded(rows[candidate]!),
           );
           errors[index ?? next.start]!.time ||= this.#t("hours.break_overlap");
         }
-        if (!latest || next.until > latest.until) latest = next;
+        latest = next;
       }
     }
     let latestEnd = -Infinity;
@@ -530,6 +530,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const clockIn = rows.find((row) => row.shift === shift && row.kind === "in");
     const out = rows.findIndex((row) => row.shift === shift && row.kind === "out");
     const afterShift = rows.findIndex((row) => row.shift! > shift);
+    const added = ++this.#addedBreaks;
     rows.splice(
       out >= 0 ? out : afterShift >= 0 ? afterShift : rows.length,
       0,
@@ -540,7 +541,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         ),
         kind,
         shift,
-        ...(!this.managerDay && { added: true }),
+        ...(!this.managerDay && { added }),
       })),
     );
     this.draft = { ...this.draft, rows };

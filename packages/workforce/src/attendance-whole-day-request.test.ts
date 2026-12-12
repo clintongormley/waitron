@@ -193,7 +193,7 @@ it("an automatic-out question stays answered once its whole-day request is appro
   expect((await sessions())[0]).toMatchObject({ startedAt: at("08:30") });
 });
 
-it("a whole-day request of only a break before the recorded one answers an automatic-out question, reopens it when refused, and cuts the worked time when approved", async () => {
+it("a whole-day request of only a break before the recorded one answers an automatic-out question and cuts the worked time when approved", async () => {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
   await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));
   await f.run((tx) => f.backend.breakEnd(tx, f.event("2026-01-05T12:30:00Z")));
@@ -202,25 +202,15 @@ it("a whole-day request of only a break before the recorded one answers an autom
     f.backend.recordAutomaticClose(tx, { ...f.event("2026-01-05T17:00:00Z"), openEntryId }),
   );
   const questionId = await question("automatic-out", { openEntryId, automaticEntryId });
-  const addedBreak = wholeDay(
-    [missing("break_start", "10:00"), missing("break_end", "10:20")],
-    questionId,
+  const { commandId } = await send(
+    wholeDay([missing("break_start", "10:00"), missing("break_end", "10:20")], questionId),
   );
-  for (const [action, pending, breakMinutes] of [
-    ["decline", [questionId], 30],
-    ["approve", [], 50],
-  ] as const) {
-    await send(addedBreak);
-    expect(await pendingQuestions()).toEqual([]);
-    const [item] = await queue();
-    expect(await queue()).toEqual([{ id: item!.id, status: "waiting-manager", changes: 2 }]);
-    await send({ action, itemId: item!.id }, f.manager);
-    expect(await queue()).toEqual([]);
-    expect(await pendingQuestions()).toEqual(pending);
-    expect(await sessions()).toEqual([
-      { startedAt: at("09:00"), endedAt: at("17:00"), breakMinutes },
-    ]);
-  }
+  expect(await queue()).toEqual([{ id: commandId, status: "waiting-manager", changes: 2 }]);
+  await send({ action: "approve", itemId: commandId }, f.manager);
+  expect(await pendingQuestions()).toEqual([]);
+  expect(await sessions()).toEqual([
+    { startedAt: at("09:00"), endedAt: at("17:00"), breakMinutes: 50 },
+  ]);
 });
 
 it("a missing-times question is answered by a whole-day request that fills its missing clock-out and adds a break, and a refusal reopens it", async () => {

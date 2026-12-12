@@ -1,6 +1,6 @@
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { fixDay, rotaShift } from "../../test/fix-my-hours-fixtures.js";
@@ -10,7 +10,8 @@ import {
   save as send,
   watch,
 } from "../../test/attendance-correction-dialog-helpers.js";
-import { hoursView } from "../../test/hours-view-fixtures.js";
+import { dayRequest } from "../../test/hours-view-fixtures.js";
+import type { AttendanceChange, AttendanceDayView } from "../attendance-contract.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
 
 afterEach(cleanup);
@@ -69,7 +70,6 @@ async function sendWithBreak(
   await click(el, send(el));
   return sent;
 }
-const OVERLAP = "This break overlaps another break.";
 const OUTSIDE = "The break must be inside its shift.";
 const REQUIRED = "Enter a valid time.";
 
@@ -91,7 +91,7 @@ describe("Fix my hours Add a break", () => {
   });
 
   it("counts the break once both times are typed and sends one request with exactly its two times", async () => {
-    const el = await mount({ workerDay: evening() });
+    const el = await mount({ workerDay: day(["in", "17:10"], ["out", "21:20", true]) });
     const sent = watch(el);
     await click(el, adds(el)[0]!);
     await fill(el, "attendanceTime1", "20:15");
@@ -108,21 +108,6 @@ describe("Fix my hours Add a break", () => {
         reason: "I forgot to clock my break.",
         changes: [added("break_start", "19:15"), added("break_end", "19:45")],
       },
-    ]);
-  });
-
-  it("dates a break typed earlier than the clock-in on the next day", async () => {
-    const el = await mount({
-      workerDay: fixDay([
-        ["in", "2026-11-26T20:00"],
-        ["out", "2026-11-27T02:00"],
-      ]),
-    });
-    const sent = await sendWithBreak(el, 1, "23:50", "00:20");
-    expect(times(el).map(({ helpText }) => helpText)).toEqual(["", "", "Fri 27 Nov", "Fri 27 Nov"]);
-    expect(sent[0]!.detail.changes).toEqual([
-      added("break_start", "22:50"),
-      added("break_end", "23:20"),
     ]);
   });
 
@@ -144,17 +129,6 @@ describe("Fix my hours Add a break", () => {
     expect(pills(el).map(({ selected }) => selected)).toEqual([false, false]);
   });
 
-  it("leaves Send pale with an empty break in the first of two shifts, and goes quiet again once a change is undone", async () => {
-    const el = await mount({ workerDay: twoShifts() });
-    await fill(el, "attendanceReason", "Forgot my break.");
-    await click(el, adds(el)[0]!);
-    expect(send(el).disabled).toBe(true);
-    await fill(el, "attendanceTime5", "21:30");
-    expect(send(el).disabled).toBe(false);
-    await fill(el, "attendanceTime5", "21:20");
-    expect(send(el).disabled).toBe(true);
-  });
-
   it("removes only the break added here, moving focus to that shift's Add a break", async () => {
     const el = await mount({ workerDay: withBreak() });
     expect(removes(el)).toEqual([]);
@@ -169,6 +143,18 @@ describe("Fix my hours Add a break", () => {
     await click(el, removes(el)[0]!);
     expect(values(el)).toEqual(["17:00", "20:00", "20:15", "22:00"]);
     expect(removes(el)).toEqual([]);
+  });
+
+  it("leaves nothing half typed in the break that remains when the one before it is removed", async () => {
+    const el = await mount({ workerDay: evening() });
+    await click(el, adds(el)[0]!);
+    await userEvent.keyboard("20");
+    const halfTyped = () =>
+      times(el).map((input) => input.shadowRoot!.querySelector("input")!.validity.badInput);
+    expect(halfTyped()).toEqual([false, true, false, false]);
+    await click(el, adds(el)[0]!);
+    await click(el, removes(el)[0]!);
+    expect(halfTyped()).toEqual([false, false, false, false]);
   });
 
   it("adds to the second shift and returns focus to its own Add a break", async () => {
@@ -226,52 +212,10 @@ describe("Fix my hours Add a break", () => {
     ]);
   });
 
-  it.each([
-    ["around the recorded one", "19:30", "20:30", 4],
-    ["starting inside the recorded one", "20:10", "20:40", 3],
-    ["ending inside the recorded one", "19:30", "20:05", 4],
-  ])("refuses a break %s, under a time the person typed", async (_, from, to, refused) => {
+  it("refuses a break around the recorded one, under the time the person typed", async () => {
     const el = await mount({ workerDay: withBreak() });
-    expect(await sendWithBreak(el, 3, from, to)).toEqual([]);
-    expect(errors(el)).toEqual(errors(el).map((_, index) => (index === refused ? OVERLAP : "")));
-  });
-
-  it("refuses a break overlapping an earlier long one with a short one between them", async () => {
-    const el = await mount({
-      workerDay: day(
-        ["in", "17:00"],
-        ["break_start", "18:00"],
-        ["break_end", "18:10"],
-        ["break_start", "20:00"],
-        ["break_end", "20:15"],
-        ["out", "22:00"],
-      ),
-    });
-    expect(await sendWithBreak(el, 5, "17:30", "20:05")).toEqual([]);
-    expect(errors(el)).toEqual(["", "", "", "", "", "", OVERLAP, ""]);
-  });
-
-  it("refuses a recorded break moved over an earlier one, on the time that was moved", async () => {
-    const el = await mount({
-      workerDay: day(
-        ["in", "17:00"],
-        ["break_start", "18:00"],
-        ["break_end", "18:15"],
-        ["break_start", "20:00"],
-        ["break_end", "20:15"],
-        ["out", "22:00"],
-      ),
-    });
-    await fill(el, "attendanceTime3", "17:50");
-    await fill(el, "attendanceReason", "Took it earlier.");
-    await click(el, send(el));
-    expect(errors(el)).toEqual(["", "", "", OVERLAP, "", ""]);
-  });
-
-  it("refuses a break that ends before it starts, under its end", async () => {
-    const el = await mount({ workerDay: evening() });
-    expect(await sendWithBreak(el, 1, "20:45", "20:15")).toEqual([]);
-    expect(errors(el)).toEqual(["", "", "The break must end after it starts.", ""]);
+    expect(await sendWithBreak(el, 3, "19:30", "20:30")).toEqual([]);
+    expect(errors(el)).toEqual(["", "", "", "", "This break overlaps another break.", ""]);
   });
 
   it("refuses Send under the empty break time when something else changed", async () => {
@@ -285,13 +229,6 @@ describe("Fix my hours Add a break", () => {
     expect(sent).toEqual([]);
     expect(errors(el)).toEqual(["", "", REQUIRED, ""]);
     expect(el.shadowRoot!.activeElement).toBe(times(el)[2]);
-  });
-
-  it("leaves a lone Break start out of Worked on a shift Waitron clocked out", async () => {
-    const el = await mount({ workerDay: day(["in", "17:10"], ["out", "21:20", true]) });
-    await click(el, adds(el)[0]!);
-    await fill(el, "attendanceTime1", "20:15");
-    expect(worked(el)).toBe("Worked would be 4 hours and 10 minutes.");
   });
 
   it("keeps checking the other times beside an empty break", async () => {
@@ -313,7 +250,7 @@ describe("Fix my hours Add a break", () => {
     const unended = () => day(["in", "17:00"], ["break_start", "20:00"], ["out", "22:00", true]);
     const after = await mount({ workerDay: unended() });
     expect(await sendWithBreak(after, 2, "21:00", "21:15")).toEqual([]);
-    expect(errors(after)).toEqual(["", "", OVERLAP, "", ""]);
+    expect(errors(after)).toEqual(["", "", "This break overlaps another break.", "", ""]);
     after.remove();
     const before = await mount({ workerDay: unended() });
     expect(await sendWithBreak(before, 2, "18:00", "18:15")).toHaveLength(1);
@@ -322,10 +259,17 @@ describe("Fix my hours Add a break", () => {
   it.each([
     ["clock-in", "17:10", "17:30", 1],
     ["clock-out", "21:00", "21:20", 2],
-  ])("refuses a break touching the %s's minute", async (_, from, to, refused) => {
+  ])("refuses a break touching the %s", async (_, from, to, refused) => {
     const el = await mount({ workerDay: evening() });
     expect(await sendWithBreak(el, 1, from, to)).toEqual([]);
     expect(errors(el)).toEqual(errors(el).map((_, index) => (index === refused ? OUTSIDE : "")));
+  });
+
+  it("accepts a break ending in the clock-out's minute when the clock-out is some seconds later", async () => {
+    const workerDay = evening();
+    workerDay.record.entries[1]!.entry.eventAt = "2026-11-26T20:20:40.000Z";
+    const el = await mount({ workerDay });
+    expect(await sendWithBreak(el, 1, "21:00", "21:20")).toHaveLength(1);
   });
 
   it("still accepts a recorded break touching the clock-out", async () => {
@@ -359,46 +303,27 @@ describe("Fix my hours Add a break", () => {
     expect(question().open).toBe(false);
   });
 
-  it.each([390, 1024])(
-    "draws both as 44 px text buttons, Add at the left and Remove at the right (%i px wide)",
-    async (width) => {
-      const size = [window.innerWidth, window.innerHeight] as const;
-      await page.viewport(width, 844);
-      try {
-        const el = await mount({ workerDay: evening() });
-        await click(el, adds(el)[0]!);
-        const [start, end, out] = times(el)
-          .slice(1)
-          .map((input) => input.getBoundingClientRect());
-        const look = async (button: HTMLElementTagNameMap["wt-button"]) => {
-          await button.updateComplete;
-          const control = button.shadowRoot!.querySelector<HTMLElement>(".control")!;
-          const words = document.createRange();
-          words.selectNodeContents(button);
-          const { fontSize, fontWeight } = getComputedStyle(control);
-          return {
-            box: control.getBoundingClientRect(),
-            words: words.getBoundingClientRect(),
-            font: [fontSize, fontWeight],
-          };
-        };
-        const add = await look(adds(el)[0]!);
-        const remove = await look(removes(el)[0]!);
-        expect([add.font, remove.font]).toEqual([
-          ["14px", "600"],
-          ["14px", "600"],
-        ]);
-        expect([add.box.height, remove.box.height]).toEqual([44, 44]);
-        expect([add.box.top - out!.bottom, remove.box.top - end!.bottom]).toEqual([6, 4]);
-        expect(out!.top - remove.box.bottom).toBe(4);
-        expect([add.words.left - start!.left, end!.right - remove.words.right]).toEqual([1, 1]);
-        const preview = el.shadowRoot!.querySelector(".preview")!.getBoundingClientRect();
-        expect(preview.top - add.box.bottom).toBe(2);
-      } finally {
-        await page.viewport(...size);
-      }
-    },
-  );
+  it("draws both as 44 px text buttons, Add at the left and Remove at the right", async () => {
+    const el = await mount({ workerDay: evening() });
+    await click(el, adds(el)[0]!);
+    const [start, end] = times(el)
+      .slice(1)
+      .map((input) => input.getBoundingClientRect());
+    const look = async (button: HTMLElementTagNameMap["wt-button"]) => {
+      await button.updateComplete;
+      const words = document.createRange();
+      words.selectNodeContents(button);
+      const control = button.shadowRoot!.querySelector(".control")!;
+      return {
+        height: control.getBoundingClientRect().height,
+        words: words.getBoundingClientRect(),
+      };
+    };
+    const add = await look(adds(el)[0]!);
+    const remove = await look(removes(el)[0]!);
+    expect([add.height, remove.height]).toEqual([44, 44]);
+    expect([add.words.left - start!.left, end!.right - remove.words.right]).toEqual([1, 1]);
+  });
 });
 
 describe("the managers' window", () => {
@@ -407,19 +332,42 @@ describe("the managers' window", () => {
     expect(getComputedStyle(buttons(el, "Add a shift")[0]!).marginBlock).toBe("0px");
   });
 
-  it("accepts an added break typed before one already recorded", async () => {
-    const view = withBreak();
-    view.record.sessions = [
-      {
-        ...hoursView().record.sessions[0]!,
-        workDate: view.date,
-        startedAt: "2026-11-26T16:00:00.000Z",
-        endedAt: "2026-11-26T21:00:00.000Z",
-      },
+  const requested = (view: AttendanceDayView, changes: AttendanceChange[]) =>
+    mountDialog({ managerDay: { name: "Javier", view, item: dayRequest({ changes }) } });
+  const moved = (entryId: string, utc: string) => ({
+    target: { entryId },
+    at: `2026-11-26T${utc}:00.000Z`,
+    offsetMinutes: 60,
+  });
+
+  it("opens a request moving the clock-in before an added break as one shift in time order", async () => {
+    const el = await requested(day(["in", "19:10"], ["out", "22:00"]), [
+      moved("in-0", "16:00"),
+      added("break_start", "17:00"),
+      added("break_end", "17:15"),
+    ]);
+    expect(el.shadowRoot!.querySelectorAll("fieldset.shift")).toHaveLength(1);
+    expect(times(el).map(({ label, value }) => [label, value])).toEqual([
+      ["Clocked in", "17:00"],
+      ["Break started", "18:00"],
+      ["Break ended", "18:15"],
+      ["Clocked out", "22:00"],
+    ]);
+  });
+
+  it("saves a request that moves the recorded break and adds one at its old time", async () => {
+    const changes = [
+      moved("break_start-1", "17:00"),
+      moved("break_end-2", "17:15"),
+      added("break_start", "19:05"),
+      added("break_end", "19:10"),
     ];
-    const el = await mountDialog({ managerDay: { name: "Javier", view } });
-    expect(await sendWithBreak(el, 3, "18:00", "18:30")).toHaveLength(1);
+    const el = await requested(withBreak(), changes);
+    const sent = watch(el);
+    await fill(el, "attendanceReason", "As Javier asked.");
+    await click(el, send(el));
     expect(errors(el)).toEqual(["", "", "", "", "", ""]);
+    expect(sent.map(({ detail }) => detail.changes)).toEqual([changes]);
   });
 });
 

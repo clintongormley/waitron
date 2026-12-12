@@ -91,9 +91,7 @@ export function managerDayRows(day: ManagerDay) {
   const requestedTargets = new Set(asked.map(({ target }) => key(target)));
   const recordedAt = (change: AttendanceChange) =>
     recorded(view, change.target)?.eventAt ?? change.at;
-  const ordered = dayEditorRows(view, asked).sort(
-    (a, b) => Date.parse(recordedAt(a)) - Date.parse(recordedAt(b)),
-  );
+  const ordered = dayEditorRows(view, asked).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const boundary = (from: number) =>
     ordered
       .slice(from + 1)

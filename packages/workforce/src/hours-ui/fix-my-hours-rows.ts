@@ -12,8 +12,8 @@ export interface FixRow extends TimeDraft {
   kind?: ClockKind;
   shift?: number;
   optional?: boolean;
-  /** Part of a break the worker added in the window. */
-  added?: boolean;
+  /** The number of the break the worker added in the window that this time is part of. */
+  added?: number;
 }
 
 const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
@@ -89,8 +89,8 @@ export function isSkipped(row: FixRow): boolean {
   return !!row.optional && row.time === "";
 }
 
-/** The rows that make a change. An added break counts only once both its times are typed: its start
- * alone would count as a break until the clock-out. */
+/** The rows that make a change. An added break counts only once both its times are typed: where
+ * Waitron clocked the person out, its start alone would count as a break until then. */
 export function countedRows<Row extends FixRow>(rows: Row[]): Row[] {
   return rows.filter((row, index) => {
     if (!row.added) return !isSkipped(row);

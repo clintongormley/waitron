@@ -180,6 +180,7 @@ describe("Fix my hours window", () => {
     for (const [name, value, moved] of [
       ["attendanceTime3", "18:10", 3],
       ["attendanceTime2", "20:05", 2],
+      ["attendanceTime3", "17:50", 3],
     ] as const) {
       const el = await mount({ workerDay: twoBreaks() });
       const sent = watch(el);

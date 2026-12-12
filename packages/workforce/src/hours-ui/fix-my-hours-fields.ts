@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import { formatBusinessDate } from "@waitron/shared";
 import type { FixRow } from "./fix-my-hours-rows.js";
@@ -104,18 +105,21 @@ export function fixMyHoursFields(context: FixFieldsContext) {
     if (kind === "break_start" && rows[index + 1]?.kind === "break_end") {
       const start = index++;
       times.push(
-        html`<div class="fix-break-pair">${field(start)}${field(index)}</div>
-          ${
-            added
-              ? html`<wt-button
-                  class="shift-action remove"
-                  variant="ghost"
-                  .disabled=${disabled}
-                  @click=${() => context.removeBreak(start)}
-                  >${hoursText(locale, "hours.remove_break")}</wt-button
-                >`
-              : nothing
-          }`,
+        keyed(
+          added,
+          html`<div class="fix-break-pair">${field(start)}${field(index)}</div>
+            ${
+              added
+                ? html`<wt-button
+                    class="shift-action remove"
+                    variant="ghost"
+                    .disabled=${disabled}
+                    @click=${() => context.removeBreak(start)}
+                    >${hoursText(locale, "hours.remove_break")}</wt-button
+                  >`
+                : nothing
+            }`,
+        ),
       );
     } else times.push(field(index));
     if (kind === "out" && takesBreak(shift))
