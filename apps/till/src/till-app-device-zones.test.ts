@@ -3370,10 +3370,14 @@ describe("a handheld's zones", () => {
       await openFromBar(el, "table-garden");
       await tapFloor(el);
       await showZone(el, "room");
+      const shown = navigationGuardFor(window)!.position.index;
       await showZone(el, "room");
       await el.updateComplete;
       expect(await activeTab(el)).toBe("room");
-      expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
+      await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor/zone/room"));
+      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+      expect(navigationGuardFor(window)!.position.index).toBe(shown);
+      expect(await activeTab(el)).toBe("room");
     });
 
     it("opens on the table's zone when the zone choice could not be read", async () => {
