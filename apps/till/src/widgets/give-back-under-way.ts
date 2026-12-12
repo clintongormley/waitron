@@ -19,14 +19,16 @@ import {
   recoveryLinkOf,
   recoveryText,
   refundCardDigits,
+  sendAgain,
   sentCorrectiveLines,
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
+import { positive } from "./give-back-draft.js";
 import {
+  cashToHandOver,
   correctionEnding,
   endedFoot,
-  positive,
   refundResult,
   sumOf,
   type EarlierPress,
@@ -65,12 +67,11 @@ export type GiveBackUnderWayApi = Pick<
 
 type Override = { personId: string; pin: string };
 type Step = () => Promise<void>;
-/** The detail of `give-back-busy`, which always carries `correction` and `foot`; the window has
- * neither before it. `title` is set once the correction has ended. */
+/** The detail of `give-back-busy`, which always carries `foot`; the window has none before it.
+ * `title` is set once the correction has ended. */
 export interface UnderWayNow {
   busy: boolean;
   held: boolean;
-  correction?: InvoiceCorrectionView;
   title?: StringKey;
   foot?: RefundFoot;
 }
@@ -135,8 +136,7 @@ function cashNow(tenders: readonly RefundableTender[]): {
 /** A give-back still under way (D12): what is back, what is left, and the steps that finish it.
  * Closing the window it sits in ends nothing. `give-back-busy` says when a step starts and ends,
  * so the window is not closed before a step's answer is shown; as `held`, whether a step is out or
- * staff have its answer to read; the `correction` shown, and the buttons the window pins in its
- * foot for it, each time they change. */
+ * staff have its answer to read; and the title and the foot the window draws for what is shown. */
 @customElement("till-give-back-under-way")
 export class TillGiveBackUnderWay extends LitElement {
   static override styles = [baseStyles, giveBackStyles];
@@ -164,11 +164,11 @@ export class TillGiveBackUnderWay extends LitElement {
   @state() private message = "";
   /** The refusal `message` says, when it points to a recovery page. */
   @state() private refused: { code: string } | null = null;
+  /** The cash the last payout here gave back, until the next payout or a step that ends the refund
+   * is answered, so staff are never told twice to hand the same money over. */
   @state() private cashGiven: string | null = null;
-  /** What this window's cash presses gave back together. */
+  /** What this window's cash presses gave back of the correction together. */
   #cashTotal = "0.00";
-  /** A card gave money back after the last cash, so no cash is left to hand over. */
-  #cashHandedOver = false;
   @state() private approvers: StaffMember[] | null = null;
   @state() private pinError: ApproverRefusal | null = null;
   @state() private terminal: Terminal | null = null;
@@ -190,7 +190,6 @@ export class TillGiveBackUnderWay extends LitElement {
   #filedHere: string | null = null;
   #printerAtFiling?: RoleEquipment;
   #focused = false;
-  #resultFocused = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -215,21 +214,30 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("correction")) this.current = this.correction;
+    if (this.hasUpdated || this.earlier === null) return;
+    const { cash, given } = this.earlier;
+    const told = sumOf([
+      cash,
+      ...given.filter(({ way }) => way === "cash").map(({ amount }) => amount),
+    ]);
+    this.#cashTotal = cash;
+    if (positive(told)) this.cashGiven = told;
   }
   override updated(changed: PropertyValues): void {
     const held = this.#held();
+    const ended = this.current.state !== "open";
     if (
-      ["busy", "current", "message", "refused", "terminal"].some((key) => changed.has(key)) ||
+      ["busy", "current", "message", "refused", "terminal", "lostCard"].some((key) =>
+        changed.has(key),
+      ) ||
       held !== this.#lastHeld
     ) {
       this.#lastHeld = held;
-      const ended = this.current.state !== "open";
       this.dispatchEvent(
         new CustomEvent<UnderWayNow>("give-back-busy", {
           detail: {
             busy: this.busy,
             held,
-            correction: this.current,
             ...(ended && { title: this.#ending(this.current).title }),
             foot: this.#foot(),
           },
@@ -238,10 +246,9 @@ export class TillGiveBackUnderWay extends LitElement {
         }),
       );
     }
-    if (this.current.state !== "open" && !this.#resultFocused) {
-      this.#resultFocused = true;
+    const before = changed.get("current") as InvoiceCorrectionView | undefined;
+    if (ended && changed.has("current") && (before === undefined || before.state === "open"))
       this.shadowRoot!.querySelector<HTMLElement>("[data-outcome]")!.focus();
-    }
     if (this.#focused) return;
     const first = this.shadowRoot!.querySelector<LitElement>("[data-choice]");
     if (first === null) return;
@@ -309,6 +316,8 @@ export class TillGiveBackUnderWay extends LitElement {
       this.api.getInvoiceCorrection(this.current.id, {}),
       this.#readTenders(),
     ]);
+    if (correction.state !== "open" || correction.moneyBack !== this.current.moneyBack)
+      this.cashGiven = null;
     this.current = correction;
   }
   /** After a step went through: what is back now, or on the next Check again if unread. */
@@ -450,7 +459,6 @@ export class TillGiveBackUnderWay extends LitElement {
       );
       this.cashGiven = amount;
       this.#cashTotal = sumOf([this.#cashTotal, amount]);
-      this.#cashHandedOver = false;
       this.#answered(given.correction);
       if (given.correction.state === "open") await this.#readTenders();
     };
@@ -461,11 +469,12 @@ export class TillGiveBackUnderWay extends LitElement {
     return async () => {
       const { id } = this.current;
       const override = this.#override === undefined ? {} : { override: this.#override };
-      this.#answered(
+      const correction =
         split === null
           ? await this.api.closeInvoiceCorrection(id, override)
-          : await this.api.fileInvoiceCorrection(id, { expectedSplit: split, ...override }),
-      );
+          : await this.api.fileInvoiceCorrection(id, { expectedSplit: split, ...override });
+      this.cashGiven = null;
+      this.#answered(correction);
     };
   }
   #answered(correction: InvoiceCorrectionView): void {
@@ -519,7 +528,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.lostCard = this.#lostCard();
     this.terminal = null;
     this.cardAnswered = true;
-    if (result.state === "completed") this.#cashHandedOver = true;
+    if (result.state === "completed") this.cashGiven = null;
     if (result.state !== "pending") {
       this.#outcomes.set(result.id, result);
       this.#asked = true;
@@ -725,7 +734,7 @@ export class TillGiveBackUnderWay extends LitElement {
     return correctionEnding(
       correction,
       this.earlier,
-      { all: this.#cashTotal, last: this.#cashHandedOver ? null : this.cashGiven },
+      { all: this.#cashTotal, last: this.cashGiven },
       [
         ...(correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective)),
         ...(receiptsOwn ? [correctiveReceiptNote(this.#printerAtFiling)] : []),
@@ -741,17 +750,20 @@ export class TillGiveBackUnderWay extends LitElement {
         this.earlier?.short ? this.earlier.foot : {},
         this.busy,
       );
-    return {
-      error: this.message,
-      recovery: this.message === "" ? nothing : recoveryLinkOf(this.refused),
-      main: html`<wt-button
-        variant="secondary"
-        data-close
-        .disabled=${this.busy}
-        @click=${() => this.close()}
-        >${t("give_back.uw_close")}</wt-button
-      >`,
-    };
+    const said =
+      this.message === ""
+        ? this.earlier?.foot
+        : { error: this.message, recovery: recoveryLinkOf(this.refused) };
+    const close = html`<wt-button
+      variant="secondary"
+      data-close
+      .disabled=${this.busy}
+      @click=${() => this.close()}
+      >${t("give_back.uw_close")}</wt-button
+    >`;
+    return this.lostCard === null
+      ? { ...said, main: close }
+      : { ...said, main: sendAgain(this.busy, () => this.#resendCard()), others: [close] };
   }
   /** The outcomes had here of refunds `correction`, read before them, shows waiting. */
   #outcomesSince(correction: InvoiceCorrectionView): TenderRefundView[] {
@@ -787,11 +799,7 @@ export class TillGiveBackUnderWay extends LitElement {
       ${
         this.cashGiven === null
           ? nothing
-          : html`<p data-cash-given role="status">
-              ${t("give_back.uw_cash_given").replace("{amount}", () =>
-                this.#money(this.cashGiven!),
-              )}
-            </p>`
+          : html`<p data-cash-given role="status">${cashToHandOver(this.cashGiven)}</p>`
       }
       ${
         positive(pending)
@@ -811,16 +819,8 @@ export class TillGiveBackUnderWay extends LitElement {
       ${
         this.lostCard !== null
           ? html`<p data-lost role="status">
-                ${t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost")}
-              </p>
-              <wt-button
-                variant="primary"
-                data-send-again
-                .loading=${this.busy}
-                .disabled=${this.busy}
-                @click=${() => this.#resendCard()}
-                >${t("give_back.send_again")}</wt-button
-              >`
+              ${t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost")}
+            </p>`
           : positive(left)
             ? this.#cards().map((row) => this.#cardChoice(row, left))
             : nothing

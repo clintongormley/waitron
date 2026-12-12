@@ -14,7 +14,7 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { SidewaysFoot } from "./sideways-foot.js";
-import type { EarlierPress, GivenBack, RefundFoot } from "./give-back-result.js";
+import { money, type EarlierPress, type RefundFoot } from "./give-back-result.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
 import { t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
@@ -94,19 +94,17 @@ import {
   checkReceipt,
   checkRefusalText,
   doneStep,
-  givenBack,
+  givenSoFar,
   holdingReload,
   lostAfter,
-  lostFor,
   lostStep,
-  money,
   panelResult,
   readApprovers,
   recoveryLinkOf,
   recoveryText,
   refusalWords,
   resendRefused,
-  restOutcome,
+  savedStep,
   sendRefusalOf,
   signInEnded,
   stillStarting,
@@ -477,7 +475,7 @@ export class TillGiveBackDialog extends LitElement {
     send: (override?: Override) => Promise<GiveBackOutcome>,
     way: string,
     needs: GiveBackRight[],
-    before?: GivenBack[],
+    before?: string,
     rights = needs,
   ): Sending {
     return {
@@ -504,10 +502,7 @@ export class TillGiveBackDialog extends LitElement {
     );
   }
   #restore(): void {
-    const { sent, rest } = this.#saved(true) ?? { sent: null, rest: null };
-    if (sent) this.step = lostFor(sent);
-    else if (rest)
-      this.step = { kind: "done", outcome: restOutcome(rest), way: rest.way, notice: null };
+    this.step = savedStep(this.#saved(true));
   }
   async #record(step: Extract<Step, { kind: "terminal" }>): Promise<void> {
     if (!step.confirmed) {
@@ -584,7 +579,8 @@ export class TillGiveBackDialog extends LitElement {
   /** A rest's refusal stays on its outcome; any other goes back to the form, or to the choice when
    * the window opened on a saved press, with the refusal at the bottom. Whether the press stays
    * saved is the session's: while it does, a changed press is refused as locked. Where neither form
-   * nor choice is drawn, a Send again's refusal stays on its own step. */
+   * nor choice is drawn, or an earlier part went back, a Send again's refusal stays on its own
+   * step. */
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
     this.approval = undefined;
@@ -598,22 +594,26 @@ export class TillGiveBackDialog extends LitElement {
       this.pendingStatus = checkRefusalText(refusal);
       return;
     }
-    if (step?.kind === "lost" && this.view?.underWay !== null) {
-      this.step = resendRefused(step, refusal, this.#saved()?.sent);
+    if (step?.kind === "lost" && (this.view?.underWay !== null || step.before !== undefined)) {
+      const notice = this.#sendRefusalText(refusal, true);
+      this.step = resendRefused(step, refusal, this.#saved(), notice);
       return;
     }
     this.step = null;
     this.sendRefusal = refusal;
     if (refusal.code === "give_back.changed") void this.#preview();
   }
-  /** A fiscal conflict thrown at a press proves nothing went back (the server checks it before
-   * writing, and a reader's later part answers it instead); after a part went back, `moved`, not. */
+  /** A fiscal conflict or a change thrown at a press proves nothing went back under it (the server
+   * checks before writing, and a reader's later part answers it instead), which is not said after an
+   * earlier part went back, `moved`. */
   #sendRefusalText(refusal: Refusal, moved = false): string {
     if (refusal.code === "approvers") return t("give_back.approvers_failed");
     if (refusal.code === "storage" || refusal.code === "busy")
       return t(`give_back.${refusal.code}`);
     const text = this.#refusalText(refusal, "give_back.preview_failed");
-    return !moved && refusal.code === "sif.allocation_invalid" && recoveryText(refusal) !== null
+    const { code } = refusal;
+    const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;
+    return !moved && (conflict || code === "give_back.changed")
       ? `${text} ${t("give_back.nothing_given")}`
       : text;
   }
@@ -633,7 +633,7 @@ export class TillGiveBackDialog extends LitElement {
               (approver) => session.sendRest(saleId, preview, approver),
               step.way,
               preview.needs,
-              givenBack(after, this.#wayOf(step)),
+              givenSoFar(after),
             ),
           }),
         };
@@ -820,9 +820,6 @@ export class TillGiveBackDialog extends LitElement {
   #backToDetails(): void {
     if (!this.confirming && !this.sending) this.choosingWay = false;
   }
-  #wayOf(step: { way: string }): GiveBackWay | undefined {
-    return this.view?.ways.find((row) => row.way === step.way);
-  }
   #stepBody(step: Step) {
     if (step.kind === "lost")
       return lostStep(step, this.sending, {
@@ -855,7 +852,7 @@ export class TillGiveBackDialog extends LitElement {
     const underWay = this.#underWayOf(step);
     return doneStep(
       step,
-      this.#wayOf(step),
+      this.view?.ways.find((row) => row.way === step.way),
       this.sending,
       {
         close: this.#close,
@@ -930,7 +927,7 @@ export class TillGiveBackDialog extends LitElement {
         amount: this.draft.amount,
         extra: purpose !== null && this.choosingWay ? this.#extra() : "0.00",
       },
-      panelResult(this.step, underWay, this.underWayNow),
+      panelResult(this.step, underWay, this.underWayNow.title),
     );
     return html`<wt-dialog
         ${trackDialog()}

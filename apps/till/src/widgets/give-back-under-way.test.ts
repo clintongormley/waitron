@@ -172,7 +172,7 @@ async function mount(
   await el.updateComplete;
   return { el, api, close };
 }
-/** What a `give-back-busy` says of the step, without the correction it names. */
+/** What a `give-back-busy` says of the step, without the title and foot it carries. */
 const busyAndHeld = (event: Event) => {
   const { busy, held } = (event as CustomEvent<{ busy: boolean; held: boolean }>).detail;
   return { busy, held };
@@ -261,20 +261,23 @@ describe("what is back and what is left", () => {
     );
   });
 
-  it("names each correction it shows to the window, once, though the window sets it again", async () => {
+  it("tells the window how each correction it shows ended, once, though the window sets it again", async () => {
     const { el } = await mount(FILING);
     const named = vi.fn();
     el.addEventListener("give-back-busy", (event) =>
-      named((event as CustomEvent<UnderWayNow>).detail.correction),
+      named((event as CustomEvent<UnderWayNow>).detail.title),
     );
     const filed: InvoiceCorrectionView = { ...FILING, state: "filed" };
-    const closed: InvoiceCorrectionView = { ...FILING, state: "closed" };
-    for (const shown of [filed, closed, closed]) {
+    const cancelled: InvoiceCorrectionView = { ...FILING, state: "discarded" };
+    for (const shown of [filed, cancelled, cancelled]) {
       el.correction = shown;
       el.requestUpdate();
       await el.updateComplete;
     }
-    expect(named.mock.calls).toEqual([[filed], [closed]]);
+    expect(named.mock.calls).toEqual([
+      ["give_back.result_partial"],
+      ["give_back.result_cancelled"],
+    ]);
   });
 
   it("reads the correction and payments again on Check again, showing what is back now", async () => {
@@ -405,7 +408,7 @@ describe("ending it", () => {
 
     press(el, "check");
     await vi.waitFor(() => expect(bottom(el)).toBe(""));
-    expect(root(el).querySelector("[data-recovery]")).toBeNull();
+    expect(foot(el).querySelector("[data-recovery]")).toBeNull();
   });
 
   it("says why a receipt can never take the money back, in its own words and never as a correction", async () => {
@@ -963,16 +966,16 @@ describe("a card", () => {
     const { el } = await mount(OPEN, api);
 
     press(el, "card");
-    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).not.toBeNull());
     expect(text(root(el).querySelector("[data-lost]"))).toBe(t("give_back.lost"));
     expect(shown(el, "card")).toBe(false);
     expect(shown(el, "cancel")).toBe(false);
 
-    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-send-again]")!.click();
     await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledTimes(2));
     const [first, second] = api.refundTransaction.mock.calls.map((call) => call[1]);
     expect(second).toEqual(first);
-    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).toBeNull());
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).toBeNull());
   });
 
   it("takes a hand-keyed card through the terminal step and an approver's PIN", async () => {
@@ -1110,12 +1113,12 @@ describe("a card on a receipt's full invoice, whose payments the receipt holds",
     api.refundTransaction.mockRejectedValueOnce(lost());
     const el = await mountOnFullInvoice(api);
     press(el, "card");
-    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).not.toBeNull());
     expect(text(root(el).querySelector("[data-lost]"))).toBe(t("give_back.lost"));
     expect(saved("sale-1")).not.toBeNull();
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "6.05", left: "0.00" });
 
-    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-send-again]")!.click();
     await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€0.00"));
     expect(bottom(el)).toBe("");
     expect(api.refundTransaction).toHaveBeenCalledTimes(2);
@@ -1206,12 +1209,12 @@ describe("one step at a time, and what the till saved", () => {
     api.refundTransaction.mockRejectedValueOnce(lost());
     const { el } = await mount(OPEN, api);
     press(el, "card");
-    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).not.toBeNull());
 
-    const again = root(el).querySelector<HTMLElement>("[data-send-again]")!;
+    const again = foot(el).querySelector<HTMLElement>("[data-send-again]")!;
     again.click();
     again.click();
-    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).toBeNull());
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).toBeNull());
     expect(api.refundTransaction).toHaveBeenCalledTimes(2);
   });
 
@@ -1221,12 +1224,12 @@ describe("one step at a time, and what the till saved", () => {
     const first = await mount(OPEN, api);
     press(first.el, "card");
     await vi.waitFor(() =>
-      expect(root(first.el).querySelector("[data-send-again]")).not.toBeNull(),
+      expect(foot(first.el).querySelector("[data-send-again]")).not.toBeNull(),
     );
     first.el.remove();
 
     const { el } = await mount(OPEN, api);
-    expect(root(el).querySelector("[data-send-again]")).not.toBeNull();
+    expect(foot(el).querySelector("[data-send-again]")).not.toBeNull();
     expect(shown(el, "card")).toBe(false);
   });
 
@@ -1258,7 +1261,7 @@ describe("one step at a time, and what the till saved", () => {
     press(el, "card");
     await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.uw_card_waiting")));
     expect(api.refundTransaction).toHaveBeenCalledOnce();
-    expect(root(el).querySelector("[data-send-again]")).toBeNull();
+    expect(foot(el).querySelector("[data-send-again]")).toBeNull();
   });
 
   it("names a card with no last digits, giving back no more than the card holds", async () => {
@@ -1557,11 +1560,11 @@ describe("only a card's part with no answer counts as lost", () => {
     expect(shown(el, "card")).toBe(false);
     expect(shown(el, "cancel")).toBe(false);
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "1.00", left: "5.05" });
-    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-send-again]")!.click();
     await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€5.05"));
     expect(api.refundTransaction).toHaveBeenCalledTimes(2);
     expect(api.refundTransaction.mock.calls[1]![1]).toEqual(first);
-    expect(root(el).querySelector("[data-send-again]")).toBeNull();
+    expect(foot(el).querySelector("[data-send-again]")).toBeNull();
     expect(new TenderRefundSession(SCOPE, api).read("sale-1")).toBeNull();
   });
 
@@ -1611,7 +1614,7 @@ describe("only a card's part with no answer counts as lost", () => {
     expect(text(root(el).querySelector("[data-lost]"))).toBe(t("give_back.uw_card_refused"));
     expect(shown(el, "card")).toBe(false);
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "1.00", left: "5.05" });
-    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    foot(el).querySelector<HTMLElement>("[data-send-again]")!.click();
     await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€5.05"));
     expect(api.refundTransaction).toHaveBeenCalledTimes(2);
     expect(api.refundTransaction.mock.calls[1]![1]).toEqual(first);
@@ -2187,7 +2190,7 @@ describe("Check again while a card refund waits for the card company", () => {
     await vi.waitFor(() =>
       expect(text(root(el).querySelector("[data-back]"))).toContain("€6.05 refunded"),
     );
-    expect(root(el).querySelector("[data-send-again]")).not.toBeNull();
+    expect(foot(el).querySelector("[data-send-again]")).not.toBeNull();
     expect(refunds.read("sale-1")?.refundId).toBeNull();
   });
 });
@@ -2338,7 +2341,7 @@ describe("what holds back the full-disk screen", () => {
     const first = await mount(OPEN, api);
     press(first.el, "card");
     await vi.waitFor(() =>
-      expect(root(first.el).querySelector("[data-send-again]")).not.toBeNull(),
+      expect(foot(first.el).querySelector("[data-send-again]")).not.toBeNull(),
     );
     expect(latest()).toEqual(answered);
     first.el.remove();
@@ -2960,7 +2963,7 @@ describe("a deposit's card the ticket took off", () => {
     const api = depositApi();
     api.getInvoiceCorrection.mockResolvedValue({ ...LEFT, moneyBack: "55.00", left: "0.00" });
     const restarted = (await mount(LEFT, api)).el;
-    root(restarted).querySelector<HTMLElement>("[data-send-again]")!.click();
+    foot(restarted).querySelector<HTMLElement>("[data-send-again]")!.click();
 
     await vi.waitFor(() =>
       expect(text(root(restarted).querySelector("[data-left]"))).toContain("€0.00"),

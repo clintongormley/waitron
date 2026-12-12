@@ -142,10 +142,6 @@ export const giveBackDialogStyles = css`
     text-align: center;
   }
 
-  [data-outcome]:focus {
-    outline: none;
-  }
-
   .lines > wt-dish-pick-row::part(portion) {
     box-sizing: content-box;
     min-block-size: var(--wt-tap-min);

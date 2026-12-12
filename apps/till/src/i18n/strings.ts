@@ -259,7 +259,6 @@ export const en = {
   "give_back.send_again": "Send again",
   "give_back.uw_card_refused":
     "A card refund on this receipt was refused, so nothing was refunded.",
-  "give_back.done_cash": "{amount} refunded in cash. Give it to the customer.",
   "give_back.done_card_any": "{amount} is refunded to the card.",
   "give_back.done_card": "{amount} is refunded to card {card}.",
   "give_back.refunded_card": "{amount} refunded on card {card}",
@@ -270,7 +269,6 @@ export const en = {
   "give_back.waiting_amount": "{amount} still waiting",
   "give_back.nothing_refunded": "Nothing was refunded",
   "give_back.not_recorded": "The refund could not be recorded.",
-  "give_back.done_terminal": "{amount} refunded on the separate card terminal is recorded.",
   "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
   "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
   "give_back.printing_on_receipt_not_a4":
@@ -3348,7 +3346,6 @@ export const es: Record<StringKey, string> = {
   "give_back.send_again": "Enviar de nuevo",
   "give_back.uw_card_refused":
     "Se rechazó una devolución a tarjeta de este ticket, así que no se devolvió nada.",
-  "give_back.done_cash": "Se han devuelto {amount} en efectivo. Dáselo al cliente.",
   "give_back.done_card_any": "Se han devuelto {amount} a la tarjeta.",
   "give_back.done_card": "Se han devuelto {amount} a la tarjeta {card}.",
   "give_back.refunded_card": "{amount} devueltos a la tarjeta {card}",
@@ -3359,7 +3356,6 @@ export const es: Record<StringKey, string> = {
   "give_back.waiting_amount": "{amount} pendientes",
   "give_back.nothing_refunded": "No se devolvió nada",
   "give_back.not_recorded": "No se pudo registrar la devolución.",
-  "give_back.done_terminal": "Se han registrado los {amount} devueltos en el datáfono aparte.",
   "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
   "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":

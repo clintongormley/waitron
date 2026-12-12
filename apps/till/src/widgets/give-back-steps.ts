@@ -20,9 +20,10 @@ import type { TenderRefundView } from "../api/tender-refund-types.js";
 import {
   PROVES_NOTHING,
   sameIds,
-  type GiveBackRest,
+  givenBefore,
   type GiveBackSent,
   type RestCheck,
+  type SavedGiveBack,
 } from "../state/give-back.js";
 import { recoveryLink, recoveryRefusalText, type RecoveryRefusal } from "./recovery-refusal.js";
 import type { TillApi } from "../api/client.js";
@@ -38,13 +39,13 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 
+import { positive } from "./give-back-draft.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 import {
   backToReceipt,
   cashToHandOver,
   endedFoot,
   money,
-  positive,
   refundResult,
   refundedHeading,
   refundedLines,
@@ -55,9 +56,6 @@ import {
   type RefundEnding,
   type RefundFoot,
 } from "./give-back-result.js";
-import type { UnderWayNow } from "./give-back-under-way.js";
-
-export { money } from "./give-back-result.js";
 
 export type Override = OverrideConfirmDetail;
 /** One send: the rights an approver must hold before it goes, the rights to ask for if the write
@@ -69,8 +67,9 @@ export interface Sending {
   needs: GiveBackRight[];
   way: string;
   check?: true;
-  /** What earlier sends of the same refund gave back, when this one sends its rest. */
-  before?: GivenBack[];
+  /** What earlier sends of the same refund gave back, to the same payment, when this one sends its
+   * rest. */
+  before?: string;
 }
 /** What the window shows once a send is answered, and a send that follows it. */
 export interface Sent {
@@ -153,7 +152,7 @@ export type Step =
       ids: GiveBackSubmissionIds | null;
       /** Why Send again sent nothing or was refused, in place of `refusal`'s words. */
       said?: string;
-      before?: GivenBack[];
+      before?: string;
     }
   | {
       kind: "done";
@@ -164,7 +163,7 @@ export type Step =
       refused?: { code: string };
       /** The last Check again found no answer from the card company. */
       unanswered?: true;
-      before?: GivenBack[];
+      before?: string;
       /** The first receipt printer read once drawn; a later read leaves what was said. */
       printer?: RoleEquipment;
     };
@@ -233,7 +232,11 @@ export function terminalStep(
         >${t("give_back.terminal_record")}</wt-button
       >`,
       others: [
-        html`<wt-button variant="secondary" data-terminal-back @click=${on.back}
+        html`<wt-button
+          variant="secondary"
+          data-terminal-back
+          .disabled=${state.sending}
+          @click=${on.back}
           >${t("action.back")}</wt-button
         >`,
       ],
@@ -331,6 +334,10 @@ export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
 const completedTotal = (outcome: GiveBackOutcome) =>
   sumOf(outcome.parts.filter((part) => part.state === "completed").map((part) => part.amount));
 
+/** What a press and the earlier sends of the same refund gave back together. */
+export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
+  sumOf([before, completedTotal(outcome)]);
+
 const fullyRefunded = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
   outcome.rest === null &&
@@ -342,9 +349,9 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
 export function panelResult(
   step: Step | null,
   underWay: boolean,
-  now: UnderWayNow,
+  ended: StringKey | undefined,
 ): StringKey | undefined {
-  if (underWay) return now.title;
+  if (underWay) return ended;
   return step?.kind === "done" ? pressTitle(step).title : undefined;
 }
 
@@ -373,15 +380,13 @@ export const correctiveReceiptNote = (receiptPrinter: RoleEquipment | undefined)
     "original",
   );
 
-/** What a press gave back and how, after what earlier sends of the same refund gave. */
-export function givenBack(
-  { outcome, way: wayId, before = [] }: Done,
-  way: GiveBackWay | undefined,
-): GivenBack[] {
-  const amount = completedTotal(outcome);
-  if (!positive(amount)) return before;
+/** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
+ * the payment its first part went to. */
+function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
+  const { way: wayId } = step;
+  const amount = givenSoFar(step);
+  if (!positive(amount)) return [];
   return [
-    ...before,
     {
       amount,
       way: wayId === "cash" ? "cash" : way?.manual ? "terminal" : "card",
@@ -390,9 +395,21 @@ export function givenBack(
   ];
 }
 
-function pressTitle({ outcome, before = [] }: Done) {
+/** The cash a press gave of the correction it left open: the legs written first, together, as
+ * another till may have given more before a lost answer is sent again. */
+function correctionCash({ outcome, way }: Done): string {
+  const legs = outcome.underWay?.legs ?? [];
+  return way !== "cash"
+    ? "0.00"
+    : sumOf(
+        legs.filter((leg) => leg.createdAt === legs[0]!.createdAt).map((leg) => leg.appliedAmount),
+      );
+}
+
+function pressTitle(step: Done) {
+  const { outcome } = step;
   return resultTitle({
-    back: before.length > 0 || positive(completedTotal(outcome)),
+    back: positive(givenSoFar(step)),
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
     left: !fullyRefunded(outcome),
   });
@@ -481,9 +498,9 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
       : refundedHeading(given),
-    now: positive(completedTotal(outcome)) ? cashToHandOver(given.at(-1)) : [],
+    now: given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
     details: [
-      ...refundedLines(waiting ? given : given.slice(0, -1)),
+      ...(waiting ? refundedLines(given) : []),
       ...(outcome.underWay === null
         ? []
         : [html`<p data-under-way>${t("give_back.under_way")}</p>`]),
@@ -498,32 +515,27 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
   };
 }
 
-/** What a press did before the correction it left under way, above that correction's view. */
-function beforeUnderWay(step: Done, way: GiveBackWay | undefined) {
-  const { outcome, before = [], way: wayId } = step;
-  const total = completedTotal(outcome);
-  const pending = atCard(outcome);
-  const { error } = pressRefusal(step);
-  const lines = [
-    ...refundedLines(before),
-    ...(!positive(total)
-      ? []
-      : [
-          wayId === "cash"
-            ? fill(t("give_back.done_cash"), { amount: money(total) })
-            : way?.manual
-              ? fill(t("give_back.done_terminal"), { amount: money(total) })
-              : cardBack(money(total), refundCardDigits(way?.last4)),
-        ]),
-    ...(positive(pending) ? [pendingText(pending)] : []),
-    ...(error ? [error] : []),
-  ];
+/** What a press did before the correction it left under way, above that correction's view, which
+ * says what cash to hand over. */
+function beforeUnderWay(step: Done, given: readonly GivenBack[]) {
+  const pending = atCard(step.outcome);
+  const lines = [...refundedLines(given), ...(positive(pending) ? [pendingText(pending)] : [])];
   return lines.length === 0
     ? nothing
     : html`<div class="body-step" data-outcome role="status" tabindex="-1">
         ${lines.map((line) => html`<p>${line}</p>`)}
       </div>`;
 }
+
+export const sendAgain = (sending: boolean, resend: () => void) =>
+  html`<wt-button
+    variant="primary"
+    data-send-again
+    .loading=${sending}
+    .disabled=${sending}
+    @click=${resend}
+    >${t("give_back.send_again")}</wt-button
+  >`;
 
 /** A press whose answer was lost: sending it again reuses its ids, so nothing goes back twice. */
 export function lostStep(
@@ -541,14 +553,7 @@ export function lostStep(
     body: html`<p data-lost role="status">${said}</p>`,
     footer: {
       recovery: recoveryLinkOf(step.refusal),
-      main: html`<wt-button
-        variant="primary"
-        data-send-again
-        .loading=${sending}
-        .disabled=${sending}
-        @click=${on.resend}
-        >${t("give_back.send_again")}</wt-button
-      >`,
+      main: sendAgain(sending, on.resend),
       others: [
         html`<wt-button variant="secondary" data-close @click=${on.close}
           >${t("action.cancel")}</wt-button
@@ -585,9 +590,11 @@ export function doneStep(
   const { outcome } = step;
   if (underWay !== undefined) {
     const others = outcome.parts.filter((part) => part.kind !== "correction");
+    const given = givenBack(step, way);
     return {
-      body: html`${ended ? nothing : beforeUnderWay(step, way)}${underWay({
-        given: givenBack(step, way),
+      body: html`${ended ? nothing : beforeUnderWay(step, given)}${underWay({
+        given,
+        cash: correctionCash(step),
         short: others.some((part) => part.state !== "completed"),
         foot: pressRefusal(step),
       })}`,
@@ -697,7 +704,7 @@ export async function checkReceipt(
 }
 
 /** The lost step for a press saved earlier, with what the server answered it last. */
-export const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
+const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   kind: "lost",
   way: sent.request.cashInstead ? "cash" : sent.request.way,
   ...(sent.request.cashInstead && { cashInstead: true }),
@@ -726,29 +733,34 @@ export const lostAfter = (
   };
 };
 
-/** A Send again refused where neither the form nor the choice is drawn to say so. While the press
- * may be written (it is still saved, or the refusal does not prove that nothing went back) it stays
- * the only thing to send, under its ids; otherwise nothing went back under it, and it ends.
- * `give_back.changed` is worded for the form, which is not drawn, so only its result is said. */
+/** A Send again refused where neither the form nor the choice is drawn to say so, or after an
+ * earlier part went back. While the press may be written (it is still saved, or the refusal does not
+ * prove that nothing went back) it stays the only thing to send, under its ids. Otherwise nothing
+ * went back under it: the rest it sent waits to be sent again while this device keeps it, with
+ * `notice` saying why, and any other press ends. `give_back.changed` is worded for the form, which
+ * is not drawn, so a press that ends with it says only its result. */
 export function resendRefused(
   step: Extract<Step, { kind: "lost" }>,
   refusal: ReturnType<typeof refusalOf>,
-  saved: GiveBackSent | null | undefined,
+  saved: SavedGiveBack | null,
+  notice: string,
 ): Step {
   const { code } = refusal;
-  if (ownPress(saved, step.ids) !== null || !PROVES_NOTHING.has(code))
-    return { ...lostAfter(step, saved, step.ids), said: checkRefusalText(refusal) };
-  const changed = code === "give_back.changed";
+  if (ownPress(saved?.sent, step.ids) !== null || !PROVES_NOTHING.has(code))
+    return { ...lostAfter(step, saved?.sent, step.ids), said: checkRefusalText(refusal) };
+  const { way, before } = step;
+  const rest = (before !== undefined && saved?.rest?.request) || null;
+  const ended = rest === null && code !== "give_back.changed";
   return {
     kind: "done",
-    way: step.way,
-    before: step.before,
-    notice: null,
+    way,
+    before,
+    ...(rest === null ? { notice: null } : { notice, refused: refusal }),
     outcome: {
       parts: [],
-      refusal: changed ? null : { code, params: { ...refusal } },
+      refusal: ended ? { code, params: { ...refusal } } : null,
       underWay: null,
-      rest: null,
+      rest,
     },
   };
 }
@@ -760,16 +772,28 @@ export const sendRefusalOf = (error: unknown) =>
     ? { code: error.kind === "storage" || error.kind === "busy" ? error.kind : "network" }
     : refusalOf(error);
 
-/** The outcome a saved rest reopens on: the card refund it waits for, if any, and the rest. */
-export const restOutcome = (rest: GiveBackRest): GiveBackOutcome => ({
-  parts:
-    rest.waitFor === undefined
-      ? []
-      : [{ kind: "refund", amount: rest.amount, state: "pending", refundId: rest.waitFor }],
-  refusal: null,
-  underWay: null,
-  rest: rest.request,
-});
+/** What the window opens on for what this device saved: the press whose answer is not known, or the
+ * card refund a rest waits for, if any, and the rest; null when nothing is saved. */
+export function savedStep(saved: SavedGiveBack | null): Step | null {
+  if (saved?.sent) return { ...lostFor(saved.sent), before: givenBefore(saved) };
+  if (!saved?.rest) return null;
+  const { way, amount, waitFor, given: before, request } = saved.rest;
+  return {
+    kind: "done",
+    way,
+    before,
+    notice: null,
+    outcome: {
+      parts:
+        waitFor === undefined
+          ? []
+          : [{ kind: "refund", amount, state: "pending", refundId: waitFor }],
+      refusal: null,
+      underWay: null,
+      rest: request,
+    },
+  };
+}
 
 /** An answer whose every part is still to start: the press's first send is still writing, so
  * nothing is known yet. */

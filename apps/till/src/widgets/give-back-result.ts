@@ -14,12 +14,12 @@ import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { positive } from "./give-back-draft.js";
 import { mainLast } from "./sideways-foot.js";
 
 export const money = (value: string) => formatMoney(value, currentLocale());
 export const sumOf = (amounts: readonly string[]) =>
   sumDecimals(amounts.map((amount) => decimal(amount)));
-export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 
 /** Money one step gave back, and how; `way` is null when the box's answer does not say. */
 export interface GivenBack {
@@ -38,17 +38,14 @@ export interface RefundFoot {
 }
 
 /** How a refund ended: the window's title and mark, and what the result says. */
-export interface RefundEnding extends ResultTitle {
+export interface RefundEnding {
+  title: StringKey;
+  /** Whether the success mark is drawn: all the money went back and the refund is recorded. */
+  mark: boolean;
   heading: string;
   /** Detail lines in the normal text colour, then the muted ones. */
   now: string[];
   details: (string | TemplateResult | symbol)[];
-}
-
-interface ResultTitle {
-  title: StringKey;
-  /** Whether the success mark is drawn: all the money went back and the refund is recorded. */
-  mark: boolean;
 }
 
 /** The one rule for an ending's title and its mark. */
@@ -61,7 +58,7 @@ export function resultTitle(ending: {
   left: boolean;
   unrecorded?: boolean;
   cancelled?: boolean;
-}): ResultTitle {
+}): Pick<RefundEnding, "title" | "mark"> {
   const { back, waiting, left, unrecorded, cancelled } = ending;
   if (waiting) return { title: "give_back.result_waiting", mark: false };
   if (!back)
@@ -108,20 +105,22 @@ export function refundedHeading(parts: readonly GivenBack[]): string {
   );
 }
 
-/** Tells staff to hand over `last`'s money when it is cash: an earlier step's was handed over then. */
-export const cashToHandOver = (last: GivenBack | undefined): string[] =>
-  last?.way === "cash" ? [fill(t("give_back.uw_cash_given"), { amount: money(last.amount) })] : [];
+/** Tells staff to hand over the cash a payout just gave back. */
+export const cashToHandOver = (amount: string) =>
+  fill(t("give_back.uw_cash_given"), { amount: money(amount) });
 
 /** What the press that left a correction under way did besides it. */
 export interface EarlierPress {
   given: GivenBack[];
+  /** The cash it put in that correction. */
+  cash: string;
   /** Some of it did not go back, with why on the red line. */
   short: boolean;
   foot: Pick<RefundFoot, "error" | "recovery">;
 }
 
 /** How a correction under way ended. `cash` is what this window's cash presses gave of it: all of
- * them together, and the last when no other payment gave money back after it. */
+ * them together, and the last when it is what ended it. */
 export function correctionEnding(
   correction: InvoiceCorrectionView,
   earlier: EarlierPress | null,
@@ -130,17 +129,18 @@ export function correctionEnding(
 ): RefundEnding {
   const { moneyBack, left, state } = correction;
   const cancelled = state === "discarded";
-  const here: GivenBack[] = [];
-  if (!cancelled) {
-    const way = compareDecimal(decimal(cash.all), decimal(moneyBack)) === 0 ? "cash" : null;
-    if (cash.last === null) here.push({ amount: moneyBack, way });
-    else {
-      const rest = subtractDecimal(decimal(moneyBack), decimal(cash.last));
-      if (positive(rest)) here.push({ amount: rest, way });
-      here.push({ amount: cash.last, way: "cash" });
-    }
-  }
-  const given = [...(earlier?.given ?? []), ...here];
+  const last = cash.last ?? "0.00";
+  const here: GivenBack[] = [
+    {
+      amount: subtractDecimal(decimal(moneyBack), decimal(last)),
+      way: compareDecimal(decimal(cash.all), decimal(moneyBack)) === 0 ? "cash" : null,
+    },
+    { amount: last, way: "cash" },
+  ];
+  const given = [
+    ...(earlier?.given ?? []),
+    ...here.filter(({ amount }) => !cancelled && positive(amount)),
+  ];
   const unrecorded = state === "closed";
   return {
     ...resultTitle({
@@ -151,7 +151,7 @@ export function correctionEnding(
     }),
     heading: refundedHeading(given),
     now: [
-      ...(cancelled || cash.last === null ? [] : cashToHandOver(here.at(-1))),
+      ...(cash.last === null ? [] : [cashToHandOver(cash.last)]),
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],
     details: [
@@ -220,10 +220,9 @@ export const refundResultStyles = css`
 
   .refund-result {
     padding-block-start: var(--wt-space-4);
-    text-align: center;
   }
 
-  .refund-result:focus {
+  [data-outcome]:focus {
     outline: none;
   }
 

@@ -1,4 +1,4 @@
-import { decimal, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type {
   GiveBackAsk,
@@ -39,12 +39,21 @@ export interface GiveBackRest {
   /** What waits for the card company, and the payment it goes back to. */
   amount: string;
   way: string;
+  /** What this refund had already given back, to the same payment; absent when nothing. */
+  given?: string;
 }
 export interface SavedGiveBack {
   saleId: string;
   /** The press whose outcome is not known yet; sent again under the same ids. */
   sent: GiveBackSent | null;
   rest: GiveBackRest | null;
+}
+/** What went back before `sent`, when it sends the rest saved beside it: a rest is sent only once the
+ * card refund it waited for is through. */
+export function givenBefore({ sent, rest }: SavedGiveBack): string | undefined {
+  if (rest === null || JSON.stringify(sent?.request) !== JSON.stringify(rest.request))
+    return undefined;
+  return sumDecimals([decimal(rest.given ?? "0.00"), decimal(rest.amount)]);
 }
 type RefundAnswer = Pick<TenderRefundView, "refusalReason"> & { state: string };
 export type RestCheck =
@@ -229,7 +238,7 @@ export class GiveBackSession {
       throw error;
     }
     this.#settled.set(saleId, { ids: submissionIds, answer });
-    this.#keep(saleId, sent, answer);
+    this.#keep(saved, sent, answer);
     return answer;
   }
 
@@ -248,7 +257,8 @@ export class GiveBackSession {
 
   /** What to keep once the server answered: a card refund still waiting, a rest, or a press whose
    * first send is still writing on the card reader (every part not started). */
-  #keep(saleId: string, sent: GiveBackSent, answer: GiveBackOutcome): void {
+  #keep(saved: SavedGiveBack, sent: GiveBackSent, answer: GiveBackOutcome): void {
+    const { saleId } = saved;
     if (
       answer.rest === null &&
       answer.refusal === null &&
@@ -259,6 +269,12 @@ export class GiveBackSession {
       (part) => part.state === "pending" && waitingKinds.has(part.kind),
     );
     const waitFor = waiting.find((part) => part.refundId !== undefined)?.refundId;
+    const given = sumDecimals([
+      decimal(givenBefore(saved) ?? "0.00"),
+      ...answer.parts
+        .filter((part) => part.state === "completed")
+        .map((part) => decimal(part.amount)),
+    ]);
     this.#settle(
       saleId,
       sent.submissionIds.refund,
@@ -274,6 +290,7 @@ export class GiveBackSession {
               ...(waitFor === undefined ? {} : { waitFor }),
               amount: sumDecimals(waiting.map((part) => decimal(part.amount))),
               way: sent.request.way,
+              ...(compareDecimal(given, decimal("0")) > 0 && { given }),
             },
           },
     );

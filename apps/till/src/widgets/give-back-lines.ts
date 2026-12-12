@@ -240,7 +240,7 @@ export async function focusFirstControl(root: ShadowRoot): Promise<void> {
   const control =
     root.querySelector<HTMLElement>("[data-send-again]:not([disabled]), [data-outcome]") ??
     root.querySelector<HTMLElement>(
-      ".body :is(wt-choice-tile, wt-dish-pick-row, wt-switch, wt-price-input, wt-button):not([disabled]), [data-next]:not([disabled])",
+      ".body :is(wt-choice-tile, wt-dish-pick-row, wt-switch, wt-price-input, wt-button):not([disabled]), [data-next]:not([disabled]), [data-check-pending]:not([disabled])",
     );
   if (control?.localName === "wt-choice-tile") {
     await (control as HTMLElementTagNameMap["wt-choice-tile"]).updateComplete;
