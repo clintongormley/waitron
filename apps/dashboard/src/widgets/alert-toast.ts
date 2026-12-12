@@ -37,7 +37,7 @@ function openFilingCaseHref(
   openIds: ReadonlySet<unknown>,
   canOpen: (screen: string) => boolean,
 ) {
-  if (openIds.has(alert.params.registroId)) return filingCaseLink(alert, openIds, canOpen)?.href;
+  return filingCaseLink(alert, openIds, canOpen, { requireListedSummary: true })?.href;
 }
 
 export function makeAlertToastNotice(

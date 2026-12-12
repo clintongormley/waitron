@@ -55,8 +55,9 @@ export function filingCaseLink(
   alert: AlertView,
   openIds: ReadonlySet<unknown>,
   canOpen: (screen: string) => boolean,
+  { requireListedSummary = false } = {},
 ): FilingCaseLink | undefined {
-  const summaryHref = filingAlertCaseHref(alert);
+  const summaryHref = filingAlertCaseHref(alert, requireListedSummary ? openIds : undefined);
   if (summaryHref !== undefined) {
     return {
       message: "alerts.single_filing_case",

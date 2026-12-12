@@ -12,6 +12,13 @@ describe("filingAlertCaseHref", () => {
     expect(filingAlertCaseHref(singleCaseAlert)).toBe("/fiscal-filing/case/record%2F1");
   });
 
+  it("keeps a summary link only while its case remains in the supplied open list", () => {
+    expect(filingAlertCaseHref(singleCaseAlert, new Set(["record/1", "record/2"]))).toBe(
+      "/fiscal-filing/case/record%2F1",
+    );
+    expect(filingAlertCaseHref(singleCaseAlert, new Set(["record/2"]))).toBeUndefined();
+  });
+
   it.each([
     { ...singleCaseAlert, code: "fiscal.registro_rechazado" },
     { ...singleCaseAlert, screen: "orders" },
