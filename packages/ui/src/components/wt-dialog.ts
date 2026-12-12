@@ -32,6 +32,10 @@ import {
  * window's heading. */
 const FOOT_MESSAGE_ENDS = 16;
 
+/** The least room given to the drawn message of a row in the body, which can sit right under the
+ * heading: an ordinary message covers the heading there rather than scroll in a slit. */
+const BODY_MESSAGE_LEAST = 96;
+
 @customElement("wt-dialog")
 export class WtDialog extends LitElement {
   static override styles = [
@@ -680,9 +684,10 @@ export class WtDialog extends LitElement {
 
   private readonly messageResize = new ResizeObserver(() => this.syncMessageTabStop());
   private observedMessage: HTMLElement | null = null;
+  /** The last of the body's rows to say something. */
+  private bodyActions?: WtFormActions;
 
-  /** Where the window's heading ends, as it stands with its body scrolled to the top: a drawn
-   * message never rises above it. */
+  /** Where the window's heading ends, as it stands with its body scrolled to the top. */
   private headingBottom(): number {
     const fixed = this.renderRoot.querySelector(".header");
     if (fixed) return fixed.getBoundingClientRect().bottom;
@@ -694,14 +699,16 @@ export class WtDialog extends LitElement {
     return this.dialog.getBoundingClientRect().top + this.dialog.clientTop;
   }
 
-  /** The footer's message scrolls once it is taller than the room left to it, and is then a tab
-   * stop, so it can be scrolled from the keyboard where the browser does not make it one itself.
-   * A drawn message's room is the window between its heading and its foot, less a space at each
-   * end; the window and the box are watched rather than the holder, whose size that room sets. */
+  /** The footer's message, or the body row's drawn one, scrolls once it is taller than the room left
+   * to it, and is then a tab stop, so it can be scrolled from the keyboard where the browser does
+   * not make it one itself. A drawn message's room is the window between its heading and its foot, or
+   * its row, less a space at each end; the window and the box are watched rather than the holder,
+   * whose size that room sets. */
   private syncMessageTabStop(): void {
-    const message = this.renderRoot.querySelector<HTMLElement>(
-      ".footer > .form-message, .foot-message",
-    );
+    const message =
+      this.renderRoot.querySelector<HTMLElement>(".footer > .form-message, .foot-message") ??
+      this.bodyActions?.shadowRoot!.querySelector<HTMLElement>(".foot-message") ??
+      null;
     if (message !== this.observedMessage) {
       this.messageResize.disconnect();
       const box = message?.classList.contains("foot-message") ? message.firstElementChild : message;
@@ -710,10 +717,12 @@ export class WtDialog extends LitElement {
       this.observedMessage = message;
     }
     if (message?.classList.contains("foot-message")) {
-      const room =
+      const room = Math.max(
         message.parentElement!.getBoundingClientRect().top -
-        this.headingBottom() -
-        FOOT_MESSAGE_ENDS;
+          this.headingBottom() -
+          FOOT_MESSAGE_ENDS,
+        message.getRootNode() === this.shadowRoot ? 0 : BODY_MESSAGE_LEAST,
+      );
       message.style.setProperty("--wt-foot-message-room", `${room}px`);
       message.toggleAttribute(
         "data-scrolls",
@@ -806,10 +815,15 @@ export class WtDialog extends LitElement {
   /** A body row's own message is out of view once the body is scrolled past the row.
    * The row dispatches the event once it has rendered, so the message is already there. */
   private onBodyMessage(event: FormErrorEvent): void {
-    const row = event.composedPath()[0];
-    if (row instanceof WtFormActions && !this.editing) {
-      row.shadowRoot!.querySelector("[data-error]")?.scrollIntoView({ block: "nearest" });
+    const path = event.composedPath();
+    const row = path[0];
+    if (!(row instanceof WtFormActions)) return;
+    if (path.find((node) => node instanceof WtDialog) === this) {
+      if (event.detail.message !== "") this.bodyActions = row;
+      this.syncMessageTabStop();
     }
+    if (!this.editing)
+      row.shadowRoot!.querySelector("[data-error]")?.scrollIntoView({ block: "nearest" });
   }
 
   private renderHeading() {
