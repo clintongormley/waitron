@@ -9,6 +9,11 @@ import {
   pageTitleStyles,
   type DataTableColumn,
 } from "@waitron/ui";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+  type PhoneRowSummary,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-tabs.js";
@@ -41,6 +46,9 @@ import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];
 
+const unbrokenAlertTime = (iso: string | null): string =>
+  formatAlertTime(iso).replaceAll(" ", "\u00a0");
+
 /** Open and recently handled alerts. Not in the navigation: the banner bell opens it. */
 @customElement("dashboard-alerts-screen")
 export class AlertsScreen extends LitElement {
@@ -65,34 +73,29 @@ export class AlertsScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      /* Leave room for the area and date beside the pinned actions. */
       wt-data-table::part(alert-message) {
         display: block;
-        max-width: min(60ch, calc(100cqi - var(--alerts-side-columns-width)));
+        /* Reserve both sides of four cells and the scroll container's border. */
+        max-inline-size: min(
+          60ch,
+          calc(
+            60cqi - var(--alerts-label-columns-width) - 8 *
+              var(--wt-table-cell-padding-inline, var(--wt-space-3)) - 2px
+          )
+        );
         overflow-wrap: anywhere;
+      }
+      wt-data-table[phone-rows]::part(alert-message) {
+        max-inline-size: none;
+        font-weight: var(--wt-font-weight-normal);
       }
       wt-data-table::part(alert-actions) {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
-      @container (width < 48rem) {
-        wt-data-table::part(alert-message) {
-          hyphens: auto;
-        }
-      }
-      @container (min-width: 48rem) {
-        wt-data-table::part(alert-message) {
-          /* Reserve both sides of four cells and the scroll container's border. */
-          max-inline-size: min(
-            60ch,
-            calc(
-              60cqi - var(--alerts-label-columns-width) - 8 *
-                var(--wt-table-cell-padding-inline, var(--wt-space-3)) - 2px
-            )
-          );
-        }
+      @container (width > 48rem) {
         wt-data-table::part(alert-actions) {
-          flex-wrap: wrap;
           inline-size: max-content;
           max-inline-size: 40cqi;
         }
@@ -211,17 +214,46 @@ export class AlertsScreen extends LitElement {
     );
   }
 
+  #alertWords(alert: AlertView, caseLink: FilingCaseLink | undefined) {
+    return renderAlertMessage(
+      alert,
+      caseLink,
+      (href, label) => html`<a href=${href} part="table-text-link">${label}</a>`,
+    );
+  }
+
   #alertCell(alert: AlertView, caseLink: FilingCaseLink | undefined): TemplateResult {
     const from = sourceLabel(alert);
     return html`<span part="alert-message"
-      >${renderAlertMessage(
-        alert,
-        caseLink,
-        (href, label) => html`<a href=${href} part="table-text-link">${label}</a>`,
-      )}${
+      >${this.#alertWords(alert, caseLink)}${
         hasAlertMessage(alert.code) ? nothing : html`<br />${alert.code}`
       }<br />${severityLabel(alert.severity)}${from === "" ? nothing : html` · ${from}`}</span
     >`;
+  }
+
+  #phoneRow(
+    end: (alert: AlertView) => TemplateResult | typeof nothing,
+  ): PhoneRowSummary<AlertView> {
+    const openIds = openFilingCaseIds(this.open);
+    return (alert) => {
+      const area = areaLabel(alert.area);
+      const from = sourceLabel(alert);
+      return {
+        title: html`<span part="alert-message"
+          >${this.#alertWords(alert, filingCaseLink(alert, openIds, this.canOpen))}</span
+        >`,
+        detail: phoneRowJoined(
+          [
+            hasAlertMessage(alert.code) ? "" : alert.code,
+            severityLabel(alert.severity),
+            area,
+            from === area ? "" : from,
+            end(alert),
+          ],
+          " · ",
+        ),
+      };
+    };
   }
 
   #alertText(alert: AlertView, caseLink: FilingCaseLink | undefined): string {
@@ -266,6 +298,10 @@ export class AlertsScreen extends LitElement {
     };
   }
 
+  #sinceTime(since: string, part: string): TemplateResult {
+    return html`<time part=${part} datetime=${since}>${formatAlertTime(since)}</time>`;
+  }
+
   #openColumns(): DataTableColumn<AlertView>[] {
     return [
       this.#alertColumn(),
@@ -274,18 +310,17 @@ export class AlertsScreen extends LitElement {
         key: "since",
         label: t("alerts.col_since"),
         choosable: "shown",
-        cell: (a) =>
-          a.since === null
-            ? nothing
-            : html`<time part="alert-since" datetime=${a.since}>${formatAlertTime(a.since)}</time>`,
+        cell: (a) => (a.since === null ? nothing : this.#sinceTime(a.since, "alert-since")),
       },
       {
         key: "buttons",
         label: t("alerts.col_actions"),
         pinned: "end",
+        belowPhoneRow: true,
         cell: (a) => {
           const incidentId = incidentIdOf(a);
           const screen = screenTargetOf(a, this.canOpen);
+          if (incidentId === null && screen === null) return nothing;
           return html`<span part="alert-actions"
             >${
               incidentId === null
@@ -315,12 +350,14 @@ export class AlertsScreen extends LitElement {
     ];
   }
 
+  #handledText(a: AlertView, time = formatAlertTime): string {
+    return fill("alerts.handled_by", {
+      time: time(a.handledAt ?? null),
+      person: a.handledBy ?? t("alerts.someone"),
+    });
+  }
+
   #handledColumns(): DataTableColumn<AlertView>[] {
-    const handledText = (a: AlertView) =>
-      fill("alerts.handled_by", {
-        time: formatAlertTime(a.handledAt ?? null),
-        person: a.handledBy ?? t("alerts.someone"),
-      });
     return [
       this.#alertColumn(),
       this.#areaColumn(this.handled),
@@ -328,8 +365,8 @@ export class AlertsScreen extends LitElement {
         key: "handled",
         label: t("alerts.col_handled"),
         choosable: "shown",
-        cell: handledText,
-        searchValue: handledText,
+        cell: (a) => this.#handledText(a),
+        searchValue: (a) => this.#handledText(a),
       },
     ];
   }
@@ -387,6 +424,7 @@ export class AlertsScreen extends LitElement {
             aria-label=${t("alerts.tab_open")}
             .rows=${this.open}
             .columns=${this.#openColumns()}
+            .phoneRow=${this.#phoneRow((a) => (a.since === null ? nothing : this.#sinceTime(a.since, "time")))}
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.openLoading}
             .loadingMessage=${t("alerts.loading")}
@@ -419,6 +457,7 @@ export class AlertsScreen extends LitElement {
             aria-label=${t("alerts.tab_handled")}
             .rows=${this.handled}
             .columns=${this.#handledColumns()}
+            .phoneRow=${this.#phoneRow((a) => phoneRowLabelled(t("alerts.col_handled"), this.#handledText(a, unbrokenAlertTime).trim()))}
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.handledLoading}
             .loadingMessage=${t("alerts.loading")}

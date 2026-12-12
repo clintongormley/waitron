@@ -1,4 +1,5 @@
-import { afterEach, describe, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
@@ -46,8 +47,21 @@ const settle = async (el: AlertsScreen) => {
   await el.updateComplete;
 };
 
+async function pageAt(width: number): Promise<void> {
+  const before = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(before.width, before.height));
+  await page.viewport(width, 900);
+}
+const expectPhoneRows = (el: AlertsScreen, tab: string, phone: boolean) =>
+  expect
+    .poll(() =>
+      el.shadowRoot!.querySelector(`[data-test=${tab}-alerts-table]`)!.hasAttribute("phone-rows"),
+    )
+    .toBe(phone);
+
 describe.each(["light", "dark"] as const)("dashboard-alerts-screen a11y (%s theme)", (theme) => {
-  it("the Open tab with alerts", async () => {
+  it.each([390, 1280])("the Open tab with alerts at %d px", async (width) => {
+    await pageAt(width);
     history.replaceState(null, "", "/alerts/view/open");
     const { el, host } = await mountWidget<AlertsScreen>(
       "dashboard-alerts-screen",
@@ -55,10 +69,12 @@ describe.each(["light", "dark"] as const)("dashboard-alerts-screen a11y (%s them
       theme,
     );
     await settle(el);
+    await expectPhoneRows(el, "open", width === 390);
     await expectNoA11yViolations(host);
   });
 
-  it("the Handled tab", async () => {
+  it.each([390, 1280])("the Handled tab at %d px", async (width) => {
+    await pageAt(width);
     history.replaceState(null, "", "/alerts/view/handled");
     const { el, host } = await mountWidget<AlertsScreen>(
       "dashboard-alerts-screen",
@@ -66,6 +82,7 @@ describe.each(["light", "dark"] as const)("dashboard-alerts-screen a11y (%s them
       theme,
     );
     await settle(el);
+    await expectPhoneRows(el, "handled", width === 390);
     await expectNoA11yViolations(host);
   });
 
