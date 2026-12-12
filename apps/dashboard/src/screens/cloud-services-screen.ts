@@ -993,7 +993,9 @@ export class CloudServicesScreen extends LitElement {
                                   ? "cloud.takeover_unconfirmed"
                                   : s.installation.demoExpired
                                     ? "cloud.demo_expired"
-                                    : "cloud.ended",
+                                    : s.demo
+                                      ? "cloud.demo_ended"
+                                      : "cloud.ended",
                               )}
                             </p>
                             ${s.demo ? nothing : html`<p>${t("cloud.ended_help")}</p>`}

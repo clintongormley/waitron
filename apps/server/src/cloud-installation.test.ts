@@ -74,10 +74,9 @@ it("shows Demo expiry after restart and retires a pending renewal at the deadlin
     clock.mockReturnValue(now + 60 * 60_000);
     const restarted = createCloudConnection(f.options);
     const requests = f.requests.length;
-    expect((await restarted.status()).installation).toMatchObject({
-      state: "revoked",
-      demoExpired: true,
-    });
+    const status = await restarted.status();
+    expect(status.installation).toMatchObject({ state: "revoked", demoExpired: true });
+    expect(status.accountUrl).toBeUndefined();
     expect((await restarted.refresh()).installation?.state).toBe("revoked");
     expect(f.requests).toHaveLength(requests);
     const retired = JSON.parse(await readFile(path, "utf8"));

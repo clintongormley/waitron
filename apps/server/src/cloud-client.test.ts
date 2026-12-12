@@ -339,6 +339,27 @@ it("connects again with a new key and no Cloud venue only once the installation 
     await f.close();
   }
 });
+it("blocks reconnect and identifies a Cloud Demo from the saved deadline alone", async () => {
+  const f = await installationFixture();
+  try {
+    f.patch({ demoExpiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+    await f.client.refresh();
+    await f.client.revoke(async () => {});
+    const restarted = createCloudConnection(f.options);
+    const requests = f.requests.length;
+    await expect(restarted.start(false, async () => {})).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    expect(await f.options.readVenueId()).toBe(f.venueId);
+    expect(f.requests).toHaveLength(requests);
+    expect(await restarted.status()).toMatchObject({
+      demo: true,
+      installation: { state: "revoked" },
+    });
+  } finally {
+    await f.close();
+  }
+});
 it("lets a code-paired Demo box connect again", async () => {
   const f = await fixture();
   try {
@@ -480,8 +501,13 @@ it("rejects changed binding, malformed state, and mismatched replies without ove
     f.bad();
     await expect(client.check()).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")).toBe(before);
+    const path = join(f.stateDir, "cloud/connection.json");
+    for (const demo of [false, true]) {
+      await writeFile(path, JSON.stringify({ ...JSON.parse(before), demo }));
+      await expect(client.status()).rejects.toMatchObject({ code: "cloud.state_invalid" });
+    }
     await mkdir(join(f.stateDir, "cloud"), { recursive: true });
-    await writeFile(join(f.stateDir, "cloud/connection.json"), "broken");
+    await writeFile(path, "broken");
     await expect(client.start()).rejects.toMatchObject({ code: "cloud.state_invalid" });
   } finally {
     await f.close();

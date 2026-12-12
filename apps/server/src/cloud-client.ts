@@ -167,11 +167,11 @@ export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
 }
 
 const connectionTurns = new Map<string | symbol, Promise<void>>();
-/** One server process owns a node state directory. */
 function isCloudDemo(state: SavedCloudState): boolean {
   return state.demo === true || state.lifecycle?.view?.demoExpiresAt !== undefined;
 }
 
+/** One server process owns a node state directory. */
 export function createCloudConnection(options: CloudConnectionOptions) {
   const path = join(resolve(options.stateDir), CLOUD_CONNECTION_FILE);
   let heldEmergencyHints: SavedEmergencyHints | undefined;

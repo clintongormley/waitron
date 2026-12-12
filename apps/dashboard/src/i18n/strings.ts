@@ -761,6 +761,7 @@ export const en = {
   "cloud.business": "Legal business",
   "cloud.connected": "Connected",
   "cloud.demo_expired": "Cloud demo expired.",
+  "cloud.demo_ended": "Cloud access for this Demo has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
   "cloud.takeover_unconfirmed": "Cloud says another box took over; this box could not confirm it.",
   "cloud.ended_help": "Connect again to add this venue to Waitron Cloud as a new venue.",
@@ -6126,6 +6127,7 @@ export const es: Record<StringKey, string> = {
   "cloud.business": "Negocio legal",
   "cloud.connected": "Conectado",
   "cloud.demo_expired": "La demo de Cloud ha caducado.",
+  "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
   "cloud.ended":
     "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
   "cloud.takeover_unconfirmed":

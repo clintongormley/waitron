@@ -1214,7 +1214,7 @@ it("warns that stopping a Cloud Demo permanently ends its Cloud access", async (
 it.each([
   ["en", true, "Cloud demo expired."],
   ["es", true, "La demo de Cloud ha caducado."],
-  ["en", false, "Cloud access for this box has ended."],
+  ["en", false, "Cloud access for this Demo has ended."],
 ] as const)("shows a revoked Cloud Demo in %s (expired: %s)", async (locale, expired, message) => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
