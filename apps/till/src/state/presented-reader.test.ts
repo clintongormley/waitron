@@ -438,6 +438,35 @@ describe("unansweredCard", () => {
   });
 });
 
+describe("Check again refused because a payment is in progress on the bill", () => {
+  const inFlight = async (marks: Map<string, CardOutcomeMark>) => {
+    const host = hostOf({
+      cardOutcome: vi.fn((...args: Parameters<PresentedReaderHost["cardOutcome"]>) =>
+        noteCardOutcome(marks, ...args),
+      ),
+    });
+    await answerReader(host, "wo-1", false, async () => {
+      throw { code: "order.payment_in_flight", status: 409 };
+    });
+    return marks.get("wo-1");
+  };
+
+  it("counts as Check again answered without settling the card, sent on another reader or not", async () => {
+    const marks = new Map<string, CardOutcomeMark>([["wo-1", { submissionId: "sub-1" }]]);
+    expect(await inFlight(marks)).toEqual({
+      submissionId: "sub-1",
+      cause: "pending",
+      checkedAgain: true,
+    });
+  });
+
+  it("marks no bill whose card Pay did not leave unconfirmed", async () => {
+    expect(await inFlight(new Map())).toBeUndefined();
+    const window = { fromWindow: true } as const;
+    expect(await inFlight(new Map([["wo-1", window]]))).toEqual(window);
+  });
+});
+
 describe("settleCardMark", () => {
   const balanceWith = (state: string | undefined, status = "placed") =>
     vi.fn().mockResolvedValue({
@@ -471,32 +500,26 @@ describe("settleCardMark", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it.each(["failed", "declined"])(
-    "a card ended as %s frees the bill without reading it again",
-    async (state) => {
-      const marks = marked();
-      const { dropWholeBill, pay } = await settle(marks, balanceWith(state));
-      expect(marks.size).toBe(0);
-      expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1");
-      expect(pay.reread).not.toHaveBeenCalled();
-      expect(pay.redraw).toHaveBeenCalledOnce();
-    },
-  );
-
   it.each([
-    ["placed", false],
-    ["settled", true],
+    ["failed", "placed"],
+    ["declined", "placed"],
+    ["failed", "settled"],
+    ["received", "placed"],
+    ["received", "settled"],
   ])(
-    "a card received on a %s bill frees it only after the bill is read again",
-    async (status, settled) => {
+    "a card ended as %s on a %s bill frees it only after Pay takes in what it owes",
+    async (...is) => {
+      const [state, status] = is;
       const marks = marked();
       const reread = vi.fn(async () => {
         expect(marks.size).toBe(1);
         return true;
       });
-      await settle(marks, balanceWith("received", status), { reread });
-      expect(reread).toHaveBeenCalledExactlyOnceWith(settled);
+      const { dropWholeBill, pay } = await settle(marks, balanceWith(state, status), { reread });
+      expect(reread).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status }));
       expect(marks.size).toBe(0);
+      expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1");
+      expect(pay.redraw).toHaveBeenCalledOnce();
     },
   );
 
@@ -508,6 +531,11 @@ describe("settleCardMark", () => {
     [
       "was received, on a bill that could not be read again",
       balanceWith("received"),
+      { reread: async () => false },
+    ],
+    [
+      "was not taken, on a bill that could not be read again",
+      balanceWith("failed"),
       { reread: async () => false },
     ],
   ] as [string, ReturnType<typeof vi.fn>, Partial<MarkedPay>][])(

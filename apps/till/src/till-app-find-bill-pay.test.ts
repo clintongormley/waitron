@@ -1226,6 +1226,31 @@ it("Pay opened again once the box has taken part of the bill on the card closes,
   expect(offered(again)).toEqual(["on", "on", "on"]);
 });
 
+it("Pay opened again once the box has ended the card as not taken, another device having paid part of the bill since, closes, and its window opens for what is still owed", async () => {
+  const { el, end, getFindBill } = await unsettledCard();
+  end("failed", { received: "20.00", outstanding: "32.00" });
+  getFindBill.mockResolvedValue({ ...found, stillOwed: "32.00" });
+
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+
+  await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
+  expect(pay(el)).toBeNull();
+  const again = await openPay(el);
+  expect(again.amount).toBe("32.00");
+  expect(offered(again)).toEqual(["on", "on", "on"]);
+});
+
+it("Pay opened again once the box has ended the card as not taken, another device having paid the whole bill since, closes with its window", async () => {
+  const { el, posts, end } = await unsettledCard();
+  end("failed", { status: "settled", received: "52.00", outstanding: "0.00" });
+
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  expect(pay(el)).toBeNull();
+  expect(payments(posts)).toHaveLength(2);
+});
+
 it("a reader timeout whose resend the reader then declines leaves S/101 reading as unconfirmed no longer, and Pay offers every way again", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
