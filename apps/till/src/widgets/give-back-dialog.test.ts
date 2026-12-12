@@ -19,6 +19,7 @@ import type {
   SentCorrective,
 } from "../api/give-back-types.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
+import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import { GiveBackSession } from "../state/give-back.js";
 import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
@@ -4149,6 +4150,58 @@ describe("a give-back still under way", () => {
         t("give_back.uw_left").replace("{amount}", "€4.00"),
       ),
     );
+  });
+
+  describe("the title once the under-way view has ended", () => {
+    const mark = (el: TillGiveBackDialog) =>
+      underWay(el)!.shadowRoot!.querySelector("[data-outcome] .large-success-mark");
+    /** Opens on `correction`, presses `choice`, which the box answers by ending it as `state`. */
+    async function ended(
+      state: InvoiceCorrectionView["state"],
+      choice: string,
+      correction: InvoiceCorrectionView = UNDER_WAY,
+    ) {
+      const api = withView({ underWay: correction });
+      const answer = { ...correction, state };
+      api.fileInvoiceCorrection.mockResolvedValue(answer);
+      api.closeInvoiceCorrection.mockResolvedValue(answer);
+      const { el } = await mount(api);
+      const within = (selector: string) =>
+        underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+      await vi.waitFor(() => expect(within(`[data-choice=${choice}]`)).not.toBeNull());
+      expect(heading(el)).toBe("Refund under way");
+      expect(mark(el)).toBeNull();
+      within(`[data-choice=${choice}]`)!.click();
+      await vi.waitFor(() => expect(within("[data-done]")).not.toBeNull());
+      await el.updateComplete;
+      return el;
+    }
+
+    it("says Refunded, under the done screen's mark, once the refund is filed", async () => {
+      const el = await ended("filed", "stop");
+      expect(heading(el)).toBe("Refunded");
+      expect(mark(el)).not.toBeNull();
+    });
+
+    it("stays Refund under way, with no mark, when it closes without recording", async () => {
+      const el = await ended("closed", "finish", {
+        ...UNDER_WAY,
+        fileNow: { refusal: "sale.correction_not_admitted", reason: "voided", closable: true },
+      });
+      expect(heading(el)).toBe("Refund under way");
+      expect(mark(el)).toBeNull();
+    });
+
+    it("stays Refund under way, with no mark, when it is cancelled", async () => {
+      const el = await ended("discarded", "cancel", {
+        ...UNDER_WAY,
+        moneyBack: "0.00",
+        left: "6.00",
+        fileNow: null,
+      });
+      expect(heading(el)).toBe("Refund under way");
+      expect(mark(el)).toBeNull();
+    });
   });
 
   describe("keeps what a step answered once the window draws again", () => {

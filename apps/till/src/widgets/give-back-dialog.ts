@@ -76,7 +76,7 @@ import {
   withCorrective,
 } from "./corrective-choice.js";
 import "./give-back-under-way.js";
-import type { GiveBackUnderWayApi } from "./give-back-under-way.js";
+import type { GiveBackUnderWayApi, TillGiveBackUnderWay } from "./give-back-under-way.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -96,13 +96,13 @@ import {
   lostFor,
   lostStep,
   money,
+  panelResult,
   readApprovers,
   recoveryLinkOf,
   recoveryText,
   refusalWords,
   resendRefused,
   restOutcome,
-  resultHeading,
   sendRefusalOf,
   signInEnded,
   stillStarting,
@@ -155,8 +155,7 @@ export class TillGiveBackDialog extends LitElement {
   @state() private changedWhileChecking = false;
   @state() private step: Step | null = null;
   @state() private sending = false;
-  @state() private underWayBusy = false;
-  @state() private underWayHeld = false;
+  @state() private underWayNow = { busy: false, held: false, filed: false };
   @state() private sendRefusal: Refusal | null = null;
   @state() private pendingStatus = "";
   @state() private approvers: StaffMember[] | null = null;
@@ -183,7 +182,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   /** A write in flight keeps the window open until its answer can be shown. */
   #writing(): boolean {
-    return this.sending || this.underWayBusy;
+    return this.sending || this.underWayNow.busy;
   }
 
   override connectedCallback(): void {
@@ -220,7 +219,7 @@ export class TillGiveBackDialog extends LitElement {
       this.approval !== undefined ||
       this.step?.kind === "lost" ||
       this.step?.kind === "done" ||
-      this.underWayHeld
+      this.underWayNow.held
     );
   }
   override updated(): void {
@@ -897,8 +896,8 @@ export class TillGiveBackDialog extends LitElement {
       .close=${this.#close}
       @give-back-busy=${(event: CustomEvent<{ busy: boolean; held: boolean }>) => {
         event.stopPropagation();
-        this.underWayBusy = event.detail.busy;
-        this.underWayHeld = event.detail.held;
+        const { filed } = event.currentTarget as TillGiveBackUnderWay;
+        this.underWayNow = { ...event.detail, filed };
       }}
     ></till-give-back-under-way>`;
   }
@@ -931,7 +930,7 @@ export class TillGiveBackDialog extends LitElement {
         amount: this.draft.amount,
         extra: purpose !== null && this.choosingWay ? this.#extra() : "0.00",
       },
-      this.step?.kind === "done" && !underWay ? resultHeading(this.step.outcome) : undefined,
+      panelResult(this.step, underWay, this.underWayNow.filed),
     );
     return html`<wt-dialog
         ${trackDialog()}

@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, negateDecimal, sumDecimals } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { largeSuccessMark } from "@waitron/ui/src/success-mark.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -174,6 +175,10 @@ export class TillGiveBackUnderWay extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#abandonCard();
+  }
+  /** Whether the correction shown is filed; the window reads it at each `give-back-busy`. */
+  get filed(): boolean {
+    return this.current.state === "filed";
   }
   #held(): boolean {
     return (
@@ -681,7 +686,8 @@ export class TillGiveBackUnderWay extends LitElement {
     const receiptsOwn =
       this.#filedHere === correction.id && correction.corrective === undefined && !this.fullInvoice;
     if (receiptsOwn) this.#printerAtFiling ??= this.receiptPrinter;
-    return html`<div data-outcome role="status">
+    return html`<div class="body-step" data-outcome ?data-completed=${this.filed} role="status">
+        ${this.filed ? largeSuccessMark : nothing}
         <p>${said}${cash}</p>
         ${corrective.map((line) => html`<p>${line}</p>`)}
         ${receiptsOwn ? correctiveReceiptNote(this.#printerAtFiling) : nothing}
