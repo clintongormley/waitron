@@ -609,7 +609,7 @@ export class TillPresentedPayDialog extends LitElement {
       ? null
       : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
     const retry =
-      this.shownRefusal?.code === "declined" ||
+      (this.shownRefusal?.code === "declined" && !this.shownRefusal.owedChanged) ||
       (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
     const unsettled =
       this.readerOnly && !this.recordedLater && this.shownRefusal?.recoveryUrl === undefined;

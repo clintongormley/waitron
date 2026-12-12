@@ -73,13 +73,19 @@ export class PresentedTender {
   opened(marks: Map<string, CardOutcomeMark>, api: TillApi): void {
     const open = this.host.current();
     if (open === null) return;
+    const owed = () => this.host.bill(open.billId)?.outstanding;
+    const before = owed();
     void settleCardMark(marks, api, open.billId, {
       idle: () => !this.host.submitting() && this.host.current(open.id) !== null,
       reread: async ({ status }) => {
         if (status === "settled") this.host.close(open.id);
         return await this.host.rereadBills();
       },
-      redraw: () => this.host.showRefusal(open.id, null),
+      redraw: () =>
+        this.host.showRefusal(
+          open.id,
+          owed() === before ? null : { code: "bill.allocation_changed" },
+        ),
     });
   }
 

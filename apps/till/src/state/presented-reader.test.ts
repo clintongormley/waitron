@@ -1,3 +1,5 @@
+import { codeMessage } from "../i18n/codes.js";
+import { refusalText } from "../widgets/pay-refusal.js";
 import { describe, expect, it, vi } from "vitest";
 import type { BillBalance, TillSaleResult } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
@@ -106,6 +108,21 @@ describe("answerReader", () => {
       code: "payment_failed",
       text: t("bill_pay.no_payment_taken"),
     });
+  });
+
+  it("a decline after Cancel payment on a bill that owes another amount now says no payment was taken and that the bill changed", async () => {
+    const host = hostOf();
+
+    await answerReader(
+      host,
+      "wo-1",
+      false,
+      sending({ outcome: "declined", noPaymentTaken: true, owedChanged: true }),
+    );
+
+    expect(refusalText(vi.mocked(host.showRefusal).mock.calls[0]![0]!)).toBe(
+      `${t("bill_pay.no_payment_taken")} ${codeMessage("bill.allocation_changed")}`,
+    );
   });
 
   it.each(["declined", "network_unavailable"] as const)(

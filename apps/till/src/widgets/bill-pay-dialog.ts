@@ -293,6 +293,7 @@ export class TillBillPayDialog extends LitElement {
   readonly #messages = new PayMessages(this.#feedback, () => ({
     refusal: this.#shownRefusal,
     method: this.method,
+    cardSent: this.asked?.pay.method === "card",
     way: this.chosenWay,
     amountStep: this.amountStep !== null,
     splitsOnScreen: this.#splitsOnScreen,

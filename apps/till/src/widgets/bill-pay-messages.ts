@@ -8,6 +8,8 @@ export interface PayMessageFacts {
   /** The refusal the window shows, null when none is shown. */
   refusal: PayRefusal | null;
   method: Method;
+  /** The payment on the confirmation is a card. */
+  cardSent: boolean;
   way: PayWay;
   amountStep: boolean;
   splitsOnScreen: boolean;
@@ -67,6 +69,8 @@ export class PayMessages {
   }
 
   #text(refusal: PayRefusal): string {
+    if (refusal.code === "network" && refusal.checkedAgain && this.#facts().cardSent)
+      return t("card.payment_unconfirmed");
     return refusalText(refusal, { checkTime: this.#facts().checkTime, billPayment: true });
   }
 }

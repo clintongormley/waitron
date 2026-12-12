@@ -19,6 +19,7 @@ import {
   type ReaderAnswer,
   type ReaderEnd,
   settleCardMark,
+  unansweredCard,
 } from "./presented-reader.js";
 import { machineRefused, wholeTender } from "./presented-tender.js";
 import {
@@ -116,7 +117,7 @@ export class FoundBillPay {
 
   /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
    * window keeps the amount it read, so unless the bill still owes that, it closes, and opens again
-   * on a bill that still owes. */
+   * on a bill that still owes, saying that the bill changed. */
   opened(payId: number, marks: Map<string, CardOutcomeMark>): void {
     const { host } = this;
     const { workingOrderId: billId, stillOwed } = host.collectionBill()!;
@@ -126,11 +127,32 @@ export class FoundBillPay {
       reread: async ({ status, outstanding }) => {
         if (status !== "settled" && outstanding === stillOwed) return true;
         host.paidLate(billId);
-        if (status !== "settled") void host.reopen(billId);
+        if (status !== "settled") void this.#reopenChanged(billId, stillOwed, session);
         return true;
       },
       redraw: () => host.showRefusal(payId, null),
     });
+  }
+
+  async #reopenChanged(billId: string, owed: string, session: number): Promise<void> {
+    const { host } = this;
+    await host.reopen(billId);
+    const bill = host.collectionBill();
+    if (session === host.session() && bill?.workingOrderId === billId && bill.stillOwed !== owed)
+      host.setWindowError({ code: "bill.allocation_changed" });
+  }
+
+  /** The window's red line: its own payment's refusal, else a whole payment or a card on its bill
+   * that got no answer. Cash from the table's Pay window and a Counter Collect are not read. */
+  windowError(
+    own: FoundBillError | undefined,
+    marks: ReadonlyMap<string, CardOutcomeMark>,
+  ): FoundBillError | undefined {
+    const id = this.host.collectionBill()?.workingOrderId ?? "";
+    if (own !== undefined) return own;
+    if (this.host.unanswered.has(id) && !this.host.submitting()) return "sale.unconfirmed";
+    const card = marks.get(id);
+    return card && unansweredCard(card);
   }
 
   /** The window's own payment, for a bill that owes nothing. */

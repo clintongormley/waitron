@@ -3,7 +3,7 @@ import { moneyPlus } from "./state/bill-payment.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { formatEquipmentCode } from "@waitron/shared";
+import { formatEquipmentCode, formatMoney } from "@waitron/shared";
 import type { WtCombobox, WtShareList, WtTopBar } from "@waitron/ui";
 import { navigationGuardFor } from "@waitron/ui";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -3054,6 +3054,49 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
+  const presentedLine = (el: TillApp) =>
+    text(
+      inPresented(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLElement>('[role="alert"]'),
+    );
+
+  it.each([
+    { outcome: "declined", said: "bill_pay.card_declined" },
+    { outcome: "network_unavailable", said: "bill_pay.card_unreachable" },
+  ] as const)(
+    "Check again answered as $outcome on a bill that owes another amount by then says both, and offers to charge the new amount",
+    async ({ outcome, said }) => {
+      const pay = readerSend("timeout");
+      const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+      const { el } = await openPresented({ pay, getPartyBills });
+      await takeOnReader(el);
+      getPartyBills.mockResolvedValue([{ ...placedBill, outstanding: "32.00" }]);
+      pay.mockImplementation(async (_req, options) => {
+        options?.onSubmission?.("sub-1");
+        return { outcome, owedChanged: true } as never;
+      });
+
+      await takeOnReader(el);
+
+      await vi.waitFor(() => expect(presented(el)!.amount).toBe("32.00"));
+      expect(presentedLine(el)).toBe(`${t(said)} ${codeMessage("bill.allocation_changed")}`);
+      expect(cardLabel(el)).toBe(
+        t("bill_pay.charge_on_reader").replace("{amount}", () => formatMoney("32.00", "en")),
+      );
+    },
+  );
+
+  it("Check again answered as declined on a bill that owes the same says only that, and offers Try again", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    pay.mockImplementation(readerSend("declined"));
+
+    await takeOnReader(el);
+
+    expect(presentedLine(el)).toBe(t("bill_pay.card_declined"));
+    expect(cardLabel(el)).toBe(t("bill_pay.retry"));
+  });
+
   it("Check again answered as declined, another device having paid part of the bill since, shows what the presented bill still owes", async () => {
     const pay = readerSend("timeout");
     const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
@@ -3106,6 +3149,22 @@ describe("a presented bill on a handheld", () => {
     await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
     expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-4", "sub-1");
   });
+
+  it.each(["failed", "received"] as const)(
+    "the presented Pay opened again on a card the box has ended as %s says the bill changed only when it owes another amount",
+    async (state) => {
+      const changed = await reopenedOnceEnded(state, async () => [
+        { ...placedBill, outstanding: "32.00" },
+      ]);
+      await vi.waitFor(() => expect(tenders(changed.el)).toEqual(["on", "on", "on"]));
+      expect(presentedLine(changed.el)).toBe(codeMessage("bill.allocation_changed"));
+      changed.el.remove();
+
+      const same = await reopenedOnceEnded(state, async () => [placedBill]);
+      await vi.waitFor(() => expect(tenders(same.el)).toEqual(["on", "on", "on"]));
+      expect(presentedLine(same.el)).toBe("");
+    },
+  );
 
   it("the presented Pay opened again once the box has ended the card as not taken, another device having paid part of the bill since, offers every way for what is still owed", async () => {
     const { el } = await reopenedOnceEnded("failed", async () => [

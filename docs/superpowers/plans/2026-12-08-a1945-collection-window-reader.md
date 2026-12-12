@@ -32,6 +32,8 @@ device that cannot press **Check again** adds "Ask a manager to finalise the pay
 dashboard." A2023 builds the till's own step.
 Opening Pay on such a bill also asks the box whether the payment has ended, and
 brings Pay to what the bill owes now before every way to pay comes back.
+When that, or a declined card or an unreachable card network on Pay, brings another amount, the red
+line also says "The bill changed while you were paying."; Find a bill closes Pay and says it in its window.
 
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built

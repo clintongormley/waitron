@@ -6985,7 +6985,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()[1]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(confirmationLine(el)).toBe(
-      `${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
+      `${t("card.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
     );
     expectCheckAgainWithoutLink(el);
     await press(el, "[data-pay-confirm]");

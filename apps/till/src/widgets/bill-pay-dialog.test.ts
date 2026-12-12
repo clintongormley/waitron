@@ -3140,6 +3140,18 @@ describe("till-bill-pay-dialog: the locked confirmation (A796 default 7)", () =>
     expect(text(box(el))).not.toContain(t("bill_pay.unconfirmed"));
   });
 
+  it("keeps the cash words on a locked cash payment checked again", async () => {
+    const el = await locked();
+    el.refusal = { code: "network", checkedAgain: true };
+    await el.updateComplete;
+
+    await expect
+      .poll(() =>
+        text(root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("[data-error]")),
+      )
+      .toBe(`${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`);
+  });
+
   for (const locale of ["es", "en"] as const) {
     it(`labels the locked resend Check again, and keeps Back disabled (${locale})`, async () => {
       setLocale(locale);

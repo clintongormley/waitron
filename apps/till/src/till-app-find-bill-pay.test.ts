@@ -137,12 +137,15 @@ const receivedCard = (entry: "reader" | "manual") =>
     balance: settled,
     invoice: invoiceOf("52.00"),
   });
-const readerAnswer = (outcome: "declined" | "timeout" | "pending", balance = owing) =>
+const readerAnswer = (
+  outcome: "declined" | "network_unavailable" | "timeout" | "pending",
+  balance = owing,
+) =>
   json({
     outcome,
     payment: cardPaymentOf({
       applied: "52.00",
-      state: outcome === "declined" ? "failed" : "pending",
+      state: outcome === "declined" || outcome === "network_unavailable" ? "failed" : "pending",
     }),
     balance,
   });
@@ -1250,6 +1253,70 @@ it("Pay opened again once the box has ended the card as not taken, another devic
   expect(pay(el)).toBeNull();
   expect(payments(posts)).toHaveLength(2);
 });
+
+/** The red line over the buttons of Find a bill's window. */
+const windowLine = (el: TillApp) =>
+  windowOf(el)!
+    .shadowRoot!.querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector('[role="alert"]')
+    ?.textContent.trim() ?? "";
+
+it.each(["failed", "received"] as const)(
+  "Pay closing because the box ended the card as %s on a bill that owes another amount by then leaves its window saying the bill changed, and Pay opened from it does not",
+  async (state) => {
+    const { el, end, getFindBill } = await unsettledCard();
+    end(state, { received: "20.00", outstanding: "32.00" });
+    getFindBill.mockResolvedValue({ ...found, stillOwed: "32.00" });
+
+    emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+
+    await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
+    await vi.waitFor(() => expect(windowLine(el)).toBe(codeMessage("bill.allocation_changed")));
+    expect(redLine(await openPay(el))).toBe("");
+  },
+);
+
+it("Pay closing on another amount, the bill then read as owing what it did, leaves its window saying nothing", async () => {
+  const { el, end, getFindBill } = await unsettledCard();
+  end("failed", { received: "20.00", outstanding: "32.00" });
+  getFindBill.mockClear();
+
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+
+  await vi.waitFor(() => expect(getFindBill).toHaveBeenCalled());
+  await vi.waitFor(() => expect(windowOf(el)).not.toBeNull());
+  await flush(el);
+  expect(pay(el)).toBeNull();
+  expect(windowLine(el)).toBe("");
+});
+
+it.each([
+  { outcome: "declined", said: "bill_pay.card_declined" },
+  { outcome: "network_unavailable", said: "bill_pay.card_unreachable" },
+] as const)(
+  "Check again on Pay over the window, answered as $outcome on a bill that owes another amount by then, says both",
+  async ({ outcome, said }) => {
+    const getFindBill = vi.fn().mockResolvedValue(found);
+    const { el } = await findBill(
+      [
+        () => readerAnswer("timeout"),
+        () => readerAnswer(outcome, { ...owing, received: "20.00", outstanding: "32.00" }),
+      ],
+      {},
+      { getFindBill },
+    );
+    const shown = await openPay(el);
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+    await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+    getFindBill.mockResolvedValue({ ...found, stillOwed: "32.00" });
+
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+    await vi.waitFor(() => expect(shown.amount).toBe("32.00"));
+    await vi.waitFor(() => expect(shown.busy).toBe(false));
+    expect(shownLine(shown)).toBe(`${t(said)} ${codeMessage("bill.allocation_changed")}`);
+  },
+);
 
 it("a reader timeout whose resend the reader then declines leaves S/101 reading as unconfirmed no longer, and Pay offers every way again", async () => {
   const { el, posts } = await findBill([
