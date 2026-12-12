@@ -538,3 +538,38 @@ it("keeps My hours focused while its count arrives and goes, and while it waits 
   await expect.poll(() => plain.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
   expect(more.querySelectorAll("[data-my-hours]")).toHaveLength(1);
 });
+
+it("fades My hours as Clock in fades while a clock action is being sent", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    clockBusy: true,
+    hoursBusy: true,
+    clockState: {
+      personId: "ana",
+      businessDay: "2026-10-14",
+      state: "out",
+      lastEntryId: "entry",
+      firstClockIn: false,
+      shiftStart: null,
+      breakStart: null,
+    },
+  });
+  const more = await openTillMore(el);
+  const look = (row: Element) => {
+    const label = row.shadowRoot!.querySelector(".label")!;
+    let opacity = 1;
+    for (let node: Element | null = label; node && node !== more;) {
+      opacity *= Number(getComputedStyle(node).opacity);
+      node =
+        node.parentElement ??
+        ((node.getRootNode() as ShadowRoot).host as Element | undefined) ??
+        null;
+    }
+    return { opacity, color: getComputedStyle(label).color };
+  };
+  const clockIn = more.querySelector('wt-menu-row[data-clock-action="in"]')!;
+  const hours = more.querySelector("button[data-my-hours] wt-menu-row")!;
+  expect(look(clockIn).opacity).toBeLessThan(1);
+  expect(look(hours)).toEqual(look(clockIn));
+});

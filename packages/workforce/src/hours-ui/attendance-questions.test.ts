@@ -876,6 +876,24 @@ describe("attendance questions before work", () => {
     expect(button(el, "[data-edit]").hasAttribute("disabled")).toBe(false);
   });
 
+  it("while Answer later is under way, keeps the card still with Answer later loading and sends nothing", async () => {
+    const { el } = await mount({ reading: true, leaving: true });
+    const canceled = watch(el, "cancel-attendance");
+    const confirms = watch(el, "attendance-confirm");
+    expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
+    expect(button(el, "[data-cancel]").hasAttribute("loading")).toBe(true);
+    el.reading = false;
+    await el.updateComplete;
+    expect(button(el, "[data-confirm]").hasAttribute("disabled")).toBe(true);
+    button(el, "[data-cancel]").click();
+    button(el, "[data-confirm]").click();
+    expect([canceled, confirms]).toEqual([[], []]);
+    el.leaving = false;
+    el.reading = true;
+    await el.updateComplete;
+    expect(words(el.shadowRoot!.querySelector("[role=status]")!)).toBe("Reading your hours…");
+  });
+
   it("keeps answers blocked in the dashboard while the worker retries the recorded response", async () => {
     const { el } = await mount({ inDialog: true, blocked: true, canRetry: true });
     const confirms = watch(el, "attendance-confirm");

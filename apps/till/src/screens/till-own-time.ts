@@ -85,6 +85,7 @@ export class TillOwnTime {
   #attendanceGate: "in" | null = null;
   #attendanceGateVersion = 0;
   #attendanceSettling = false;
+  #answeringLater = false;
   #attendanceRefreshClock = false;
   #lastAttendanceResultId: string | null = null;
   #attendancePanelVersion = 0;
@@ -696,11 +697,16 @@ export class TillOwnTime {
       )
         return;
       this.#attendanceGate = null;
-      this.attendancePage = false;
+      // After Answer later the questions stay up until the clock-in is made, not the clock-in page.
+      if (!this.#answeringLater) this.attendancePage = false;
       this.#attendanceRefreshClock = false;
       this.#clockNeedsInitialRead = false;
-      if (state.state === "out") await this.#performClockAction("in");
-      else await this.#resumeAfterClockPrompt();
+      try {
+        if (state.state === "out") await this.#performClockAction("in");
+        else await this.#resumeAfterClockPrompt();
+      } finally {
+        this.attendancePage = false;
+      }
     } finally {
       if (version === this.#attendanceGateVersion) this.#attendanceSettling = false;
     }
@@ -715,7 +721,14 @@ export class TillOwnTime {
       this.#attendanceGate !== null &&
       !clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
     ) {
-      await this.#settleAttendanceGate();
+      this.#answeringLater = true;
+      this.host.requestUpdate();
+      try {
+        await this.#settleAttendanceGate();
+      } finally {
+        this.#answeringLater = false;
+        this.host.requestUpdate();
+      }
       if (this.#attendanceGate === null) return;
       failed = true;
     }
@@ -827,6 +840,7 @@ export class TillOwnTime {
         void this.#retryAttendanceCommand();
       }}
       .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
+      .leaving=${this.#answeringLater}
       .error=${attendanceMessage}
       @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
         event.stopPropagation();

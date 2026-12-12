@@ -630,6 +630,44 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
+  it("Answer later keeps Check your times still while it reads the clock and clocks in, then shows the floor", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    const reads = f.api.getClockState.mock.calls.length;
+    const read = deferred<TillClockState>();
+    f.api.getClockState.mockReturnValueOnce(read.promise);
+    const made = deferred<void>();
+    const clockIn = f.api.clockIn.getMockImplementation()!;
+    f.api.clockIn.mockImplementationOnce(async (...args) => {
+      await made.promise;
+      return clockIn(...args);
+    });
+    const card = questions(f.el)!;
+    await questionButton(f.el, "[data-cancel]");
+    await vi.waitFor(() => expect(f.api.getClockState).toHaveBeenCalledTimes(reads + 1));
+    await card.updateComplete;
+    const still = () => {
+      expect(questions(f.el)).toBe(card);
+      expect(clockPage(f.el)).toBeNull();
+      expect(card.shadowRoot!.querySelector('p[role="status"]')).toBeNull();
+      expect(
+        card.shadowRoot!.querySelector("wt-button[data-cancel]")!.hasAttribute("loading"),
+      ).toBe(true);
+    };
+    still();
+    read.resolve(f.state());
+    await vi.waitFor(() => expect(f.api.clockIn).toHaveBeenCalledTimes(1));
+    await card.updateComplete;
+    still();
+    made.resolve();
+    await working(f.el);
+    expect(questions(f.el)).toBeNull();
+    expect(clockPage(f.el)).toBeNull();
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["page", "menu"] as const)(
     "a refused clock-in after Answer later is made by the next Clock in and Answer later (%s)",
     async (from) => {
