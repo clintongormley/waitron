@@ -75,6 +75,14 @@ function scrollBy(box: HTMLElement, top: number): Promise<unknown> {
 
 describe("the relative phrase", () => {
   test.each([
+    [DAY, 'locale="gl-ES" day-only mid-sentence', "onte"],
+    [-2 * DAY, 'locale="gl-ES" future', "en 2 días"],
+    [MINUTE, 'locale="gl-ES" future', "agora"],
+  ] as const)("reads a Galician relative time at %s ms", async (elapsed, attributes, expected) => {
+    expect(words(await shown(elapsed, attributes))).toBe(expected);
+  });
+
+  test.each([
     ["a recorded age", 75 * MINUTE, "1 h 15 min ago", "hace 1 h 15 min"],
     ["half a minute ahead", -30 * SECOND, "in 30 seconds", "dentro de 30 segundos"],
     [

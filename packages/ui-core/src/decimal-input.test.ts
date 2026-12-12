@@ -34,3 +34,8 @@ test("decimal display uses a full stop if formatting supplies no decimal separat
     parts.mockRestore();
   }
 });
+
+test("Galician inputs keep the comma and every digit in Chromium", () => {
+  expect(decimalMark("gl-ES")).toBe(",");
+  expect(formatDecimalInput("123456789012.1234567890", "gl")).toBe("123456789012,1234567890");
+});

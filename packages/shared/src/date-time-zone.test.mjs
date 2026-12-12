@@ -5,7 +5,6 @@ import { expect, it } from "vitest";
 
 it("follows a change to the local zone while preserving date-only values", () => {
   // Node only applies changes to TZ in the main thread.
-  // The formatter is a standalone module, so the child can load it directly with Node.
   const moduleUrl = new URL("./date-time.ts", import.meta.url).href;
   const output = execFileSync(
     process.execPath,
@@ -13,8 +12,15 @@ it("follows a change to the local zone while preserving date-only values", () =>
       "--input-type=module",
       "-e",
       `
-        import { formatRecentMinute, formatBusinessDate, formatDayAndMonth, formatAbsoluteDate }
-          from ${JSON.stringify(moduleUrl)};
+        import { registerHooks } from "node:module";
+        registerHooks({
+          resolve(specifier, context, next) {
+            const relative = specifier.startsWith("./") || specifier.startsWith("../");
+            return next(relative ? specifier.replace(/\\.js$/, ".ts") : specifier, context);
+          },
+        });
+        const { formatRecentMinute, formatBusinessDate, formatDayAndMonth, formatAbsoluteDate }
+          = await import(${JSON.stringify(moduleUrl)});
         const at = "2026-11-06T00:09:00Z";
         const options = { now: new Date("2026-11-06T06:00:00Z") };
         console.log(formatRecentMinute(at, "en-GB", options));

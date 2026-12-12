@@ -3,8 +3,12 @@ const decimalMarks = new Map<string, string>();
 export function decimalMark(locale: string): string {
   let mark = decimalMarks.get(locale);
   if (mark === undefined) {
+    const language =
+      /^gl(?:-|$)/i.test(locale) && Intl.NumberFormat.supportedLocalesOf(locale).length === 0
+        ? "es-ES"
+        : locale;
     mark =
-      new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")
+      new Intl.NumberFormat(language).formatToParts(1.5).find((part) => part.type === "decimal")
         ?.value ?? ".";
     decimalMarks.set(locale, mark);
   }

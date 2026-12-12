@@ -1,20 +1,13 @@
-const formatters = new Map<string, Intl.NumberFormat>();
-const wholeFormatters = new Map<string, Intl.NumberFormat>();
+import { numberFormat } from "./number-format.js";
 
-function euroFormatter(locale: string, whole = false): Intl.NumberFormat {
-  const cache = whole ? wholeFormatters : formatters;
-  let formatter = cache.get(locale);
-  if (formatter === undefined) {
-    formatter = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: "EUR",
-      // The ES2022 Intl declarations predate the negative sign option.
-      signDisplay: "negative" as Intl.NumberFormatOptions["signDisplay"],
-      ...(whole ? { maximumFractionDigits: 0 } : {}),
-    });
-    cache.set(locale, formatter);
-  }
-  return formatter;
+function euroFormatter(locale: string, whole = false) {
+  return numberFormat(locale, {
+    style: "currency",
+    currency: "EUR",
+    // The ES2022 Intl declarations predate the negative sign option.
+    signDisplay: "negative" as Intl.NumberFormatOptions["signDisplay"],
+    ...(whole ? { maximumFractionDigits: 0 } : {}),
+  });
 }
 
 /**

@@ -25,6 +25,7 @@ import {
 import {
   baseStyles,
   ChangeObserver,
+  formatDecimalInput,
   pageTitleStyles,
   UrlStateController,
   type ComboboxOption,
@@ -65,7 +66,6 @@ import {
 } from "./adjustment-report-presentation.js";
 import { firstReadThenPassive } from "./first-read.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { perLocale } from "./per-locale.js";
 import { kindTotalName, stageName, t, tf, type StringKey } from "./strings.js";
 
 const COMP_ACTIONS: readonly AdjustmentAction[] = ["comp", "discount_percent", "discount_amount"];
@@ -102,10 +102,6 @@ interface BreakdownRow {
   label: string;
   tally: AdjustmentTally;
 }
-
-const quantityFormat = perLocale(
-  (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
-);
 
 /** The route writes a rate as a one-place decimal string; it is only ever displayed. */
 function rate(value: string | null): string {
@@ -820,7 +816,9 @@ export class AdjustmentReportScreen extends LitElement {
         numeric: true,
         choosable: "shown",
         cell: (entry) =>
-          entry.quantity === null ? NONE : quantityFormat(locale).format(Number(entry.quantity)),
+          entry.quantity === null
+            ? NONE
+            : formatDecimalInput(String(Number(entry.quantity)), locale),
       },
       {
         key: "reduction",

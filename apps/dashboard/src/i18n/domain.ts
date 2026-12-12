@@ -1,6 +1,7 @@
 import {
   BUILT_IN_ROLE_NAMES,
   PERSON_STATUS_NAMES,
+  formatDecimalNumber,
   allergenKindName as sharedAllergenKindName,
   allergenLabel as sharedAllergenLabel,
   allergenName as sharedAllergenName,
@@ -198,7 +199,7 @@ export function statusName(value: string, locale: string = currentLocale()): str
 
 /** A rate ("7.50") as the person's locale writes a number, "7.5" or "7,5". */
 export function vatRateNumber(rate: string, locale: string = currentLocale()): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(rate));
+  return formatDecimalNumber(Number(rate), locale, 2);
 }
 
 /** A rate ("7.50") as a percentage: "7.5%", "7,5 %". */

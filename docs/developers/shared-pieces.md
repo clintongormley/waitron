@@ -207,6 +207,14 @@ see [Primitives](design-system.md#primitives).
   its own markup. Use `formatMonthName` for a bare month name in a pick list. Use
   `shortAttendanceLabel` for dated shift endpoints such as `02:00 (+1)`. It takes the stored
   clock reading and the work date, or the shift’s start date if the work date is unavailable. [Source](../../packages/workforce/src/hours-ui/time.ts)
+- Pass the screen’s locale to `formatElapsedAgo` for ages and `formatDuration` for a span without a
+  direction. Use `formatMoney` for euros, `formatPercent` for a percentage including its sign,
+  `formatDecimalNumber` for the bare VAT or discount rate, and `formatDecimalInput` on quantity
+  text after trimming trailing zeros. The shared date, duration and number formatters supply
+  Galician patterns when the browser lacks that locale’s data.
+  [Date and time](../../packages/shared/src/date-time.ts),
+  [numbers](../../packages/shared/src/number-format.ts),
+  [quantity text](../../packages/ui-core/src/decimal-input.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The failure notice uses the same danger panel styles and icons as `wt-banner variant="panel"`. `readStateCopy` supplies the waiting, retry and connection-failure wording in English and Spanish, with Catalan and Valencian wording staged. On a connection failure, `connectionDetail` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
