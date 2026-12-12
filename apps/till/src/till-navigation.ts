@@ -2,7 +2,7 @@ import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@w
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
-import { onTabPage, switchTab, writeRoom } from "./till-tab-switch.js";
+import { onTabPage, restoreTabPage, switchTab, writeRoom } from "./till-tab-switch.js";
 import { OrderWindowSteps } from "./order-window-steps.js";
 import { payChildAllowed, payChildBack, payDialogsLocked, withinPay } from "./till-pay-history.js";
 import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
@@ -904,24 +904,12 @@ export class TillNavigation {
       const address = this.tableAddress();
       if (address) this.screen.restoreTable(address);
       else this.screen.replaceInvalidTable();
-    } else this.#restoreTab();
-    this.#windowSteps.traversed();
-  }
-
-  #restoreTab(): void {
-    if (this.read("till-tab") === "counter") {
-      const zone = this.read("till-zone");
-      if (zone !== null && this.screen.canOpenCounterZone(zone)) {
-        this.screen.restoreCounterZone(zone);
-        return;
-      }
-      if (this.screen.handheld()) {
-        this.screen.restoreTab("floor", false);
-        return;
-      }
+      this.#windowSteps.traversed();
+    } else {
+      // A phone's Counter restore gives up if the address changes while its zone loads.
+      this.#windowSteps.traversed();
+      restoreTabPage(this.screen, (key) => this.read(key));
     }
-    const key = this.requestedTab();
-    if (key !== undefined) this.screen.restoreTab(key, key === "counter");
   }
 
   openFoundDocument(changes: Record<string, string> = foundDocumentChanges): void {

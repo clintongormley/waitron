@@ -40,6 +40,20 @@ export function switchTab(
   return { tab, zone };
 }
 
+/** Shows the tab, and the Counter's zone, that a history entry's address names. */
+export function restoreTabPage(
+  screen: TillNavigationScreen,
+  read: (key: string) => string | null,
+): void {
+  if (read("till-tab") === "counter") {
+    const zone = read("till-zone");
+    if (zone !== null && screen.canOpenCounterZone(zone)) return screen.restoreCounterZone(zone);
+    if (screen.handheld()) return screen.restoreTab("floor", false);
+  }
+  const key = screen.resolveScreen(read("till-tab"));
+  if (key !== undefined) screen.restoreTab(key, key === "counter");
+}
+
 /** Whether the floor or the Counter is the page shown, with no table, destination, document,
  * opening order, collection or paid pane over it. */
 export function onTabPage(

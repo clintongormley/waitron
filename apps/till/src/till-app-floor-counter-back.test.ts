@@ -75,11 +75,13 @@ async function onPhone(
   tab: "floor" | "counter",
   width = 390,
   height = 844,
+  overrides: Record<string, unknown> = {},
 ): Promise<{ el: TillApp; before: { index: number; pathname: string } }> {
   await pageAt(width, height);
   onTestFinished(resetPage);
   const { el } = await mountApp(
     {
+      ...overrides,
       getTill: vi.fn().mockResolvedValue({
         ...till("pos"),
         capabilities: ["print-receipt", "take-orders"],
@@ -236,6 +238,34 @@ describe("till-app: a phone's floor window step reached without its window", () 
     expect(openDialogs()).toEqual([]);
     await pressBack(el);
     expect(await settled()).toEqual(before);
+  });
+
+  it("Back from the floor onto a closed window's step for a Counter zone not shown last shows that zone at that entry", async () => {
+    const { el } = await onPhone("counter", 390, 844, {
+      getDeviceZones: vi
+        .fn()
+        .mockResolvedValue(deviceZonesFixture(["zone-counter", "zone-bar"], ["z1"])),
+    });
+    const first = await settled();
+    await openReport(el);
+    await expect.poll(() => location.pathname).toBe(`${first.pathname}/window/1`);
+    await show(el, "floor");
+    await userEvent.keyboard("{Escape}");
+    await flush(el, 6);
+    await expect.poll(openDialogs).toEqual([]);
+    const floorEntry = await settled();
+    expect(floorEntry).toEqual({ index: first.index + 2, pathname: "/pos/tabs/floor" });
+    emit(shell(el), "counter-zone-selected", { zoneId: "zone-bar", counterFloor: true });
+    await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("zone-bar");
+    await settled();
+    await pressBack(el);
+    expect(await settled()).toEqual(floorEntry);
+
+    await pressBack(el);
+
+    await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("zone-counter");
+    expect(await settled()).toEqual({ index: first.index + 1, pathname: first.pathname });
+    expect(openDialogs()).toEqual([]);
   });
 
   it("a reload at a window's step shows the floor and replaces that entry", async () => {
