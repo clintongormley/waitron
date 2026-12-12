@@ -154,7 +154,7 @@ export class TableOrderPaySummary {
     return unsentLines(draft?.lines ?? null, this.screen.otherDrafts);
   }
 
-  /** The bill has unsent dishes and the box has not priced them (`#payPending`). */
+  /** The bill has unsent dishes and Pay is waiting for the box's price (`options.payPending`). */
   payQuoteOut(draft: WorkingOrderStore | null): boolean {
     return this.options.payPending && this.billDraftLines(draft).length > 0;
   }
