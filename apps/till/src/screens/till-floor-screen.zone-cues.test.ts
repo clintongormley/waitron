@@ -96,7 +96,7 @@ it("leaves held, seated, reserved and free tables without an urgent cue", async 
 });
 
 it.each(["light", "dark"] as const)(
-  "paints a room's dot in its state's colour, in the zone list and on its All zones card (%s)",
+  "draws a room's dot in its state's colour, or ringed in dashes, in the zone list and on its All zones card (%s)",
   async (theme) => {
     setLocale("en");
     await pageAt(1280, 800);
@@ -108,7 +108,18 @@ it.each(["light", "dark"] as const)(
       lineCount: 2,
       savedAt: since,
     };
-    const rooms: [string, TableState, string][] = [
+    const today = {
+      placement: null,
+      seats: 4,
+      fixed: false,
+      hidden: false,
+      takenOff: false,
+      joinId: null,
+      joinSeats: null,
+      zoneRevision: 0,
+      needsMoving: true,
+    };
+    const rooms: [string, TableState, string?][] = [
       ["overdue", seated({ timingBand: "overdue", waitingSince: since }), "--wt-color-warning"],
       ["waiting", seated({ timingBand: "warm", waitingSince: since }), "--wt-color-text-muted"],
       ["not-sent", seated({}, { unsentDrafts: [draft] }), "--wt-color-table-seated"],
@@ -117,6 +128,8 @@ it.each(["light", "dark"] as const)(
         table({ state: "delivery-pending", pendingDeliveries: 1 }),
         "--wt-color-table-seated",
       ],
+      ["clearing", table({ condition: "needs_clearing" })],
+      ["moving", table({ today })],
     ];
     const { el: shell, host } = await mountWidget<TillShell>(
       "till-shell",
@@ -135,14 +148,16 @@ it.each(["light", "dark"] as const)(
     shell.append(floor);
     const probe = host.appendChild(document.createElement("span"));
     const expected = rooms.map(([id, , token]) => {
+      if (token === undefined) return [id, "rgba(0, 0, 0, 0)", "dashed"];
       probe.style.color = `var(${token})`;
-      return [id, getComputedStyle(probe).color];
+      return [id, getComputedStyle(probe).color, "none"];
     });
-    expect(new Set(expected.map(([, colour]) => colour)).size).toBe(3);
+    expect(new Set(expected.map(([, colour]) => colour)).size).toBe(4);
     const dots = (root: ParentNode, key: string) =>
       [...root.querySelectorAll(`[${key}]`)].map((row) => {
         const dot = row.querySelector<HTMLElement>("[data-floor-alert-dot]")!;
-        return [dot.dataset.mark, getComputedStyle(dot).backgroundColor];
+        const { backgroundColor, outlineStyle } = getComputedStyle(dot);
+        return [dot.dataset.mark, backgroundColor, outlineStyle];
       });
 
     await page.getByRole("button", { name: "overdue", exact: true }).click();

@@ -32,7 +32,7 @@ export const floorZoneMarkStyles = css`
   [data-mark-warning] {
     --floor-mark-outline: var(--wt-field-line-width) solid var(--wt-color-warning);
   }
-  [data-mark="clearing"] {
+  :is([data-mark="clearing"], [data-mark="moving"]) {
     --floor-mark-outline: var(--wt-field-line-width) dashed var(--wt-color-warning);
   }
   .floor-zone-badge,
