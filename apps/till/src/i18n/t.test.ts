@@ -85,6 +85,18 @@ it("reads the staged Galician pairing and shell wording", () => {
   expect(helpBadgeLabel("Perfil")).toBe("Axuda: Perfil");
 });
 
+it("explains why the box cannot record a sale while its clock is unconfirmed in Galician", () => {
+  expect(codeMessage("clock.unconfirmed", "gl-ES")).toBe(
+    "Non se pode rexistrar: o servidor agarda a que se confirme a súa hora.",
+  );
+});
+
+it("distinguishes this box from the main box the till follows in Galician", () => {
+  expect(codeMessage("handover.stepping_down", "gl-ES")).toBe(
+    "Este servidor está a transferir o servizo do local ou xa o transferiu. Por iso rexeitou esta acción. O punto de venda seguirá o servidor principal cando este acepte vendas.",
+  );
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the pairing action in the instructions in %s",
   (locale) => {

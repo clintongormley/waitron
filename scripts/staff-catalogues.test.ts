@@ -788,6 +788,16 @@ const topics: {
     ),
   },
   {
+    name: "Galician till recovery and staff notices",
+    english: tillRecovery(tillEnglish),
+    base: tillRecovery(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till recovery refusals",
+    english: localizedCodeText(tillRecoveryCodes, "en"),
+    base: localizedCodeText(tillRecoveryCodes, "gl-ES"),
+  },
+  {
     name: "Galician till sign-in, pairing and shell",
     english: tillSignInAndShell(tillEnglish, /^device\.paired_/),
     base: tillSignInAndShell(tillCatalogues["gl-ES"], /^device\.paired_/),

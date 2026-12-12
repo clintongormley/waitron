@@ -1,4 +1,4 @@
-import { offlineCatalan, offlineValencian } from "../offline-strings.js";
+import { offlineCatalan, offlineGalician, offlineValencian } from "../offline-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanRecovery = {
@@ -195,4 +195,145 @@ export const valencianRecovery = {
     "No es pot confirmar l’hora del servidor perquè el seu rellotge ha parat els cobraments.",
   "box_time.refused.pending_step":
     "El servidor encara no ha acabat de guardar l’últim canvi d’hora.",
+} satisfies Partial<Record<StringKey, string>>;
+
+export const galicianRecovery = {
+  ...offlineGalician,
+  "trust.title": "Conecta este dispositivo de forma segura",
+  "trust.explanation": "Instala o certificado do servidor e volve abrir o punto de venda.",
+  "recovery.open": "Abre a recuperación",
+  "recovery.issuance_stopped": "A emisión de novas facturas está detida.",
+  "recovery.charged": "Xa se fixo o cobramento con tarxeta.",
+  "recovery.manual_card": "Se xa se fixo un cobramento no datáfono, segue sendo válido.",
+  "bill_pay.card_recovery_open": "Comproba os pagamentos con tarxeta ou inicia sesión",
+  "sale.unconfirmed": "O servidor non respondeu. Pode que a venda se completase.",
+  "server.waiting_sales": "Agora mesmo ningún servidor acepta vendas.",
+  "server.checking_backup":
+    "O servidor está a comprobar a súa copia de seguranza antes de aceptar vendas.",
+  "server.cover.waiting.heading": "Ningún servidor acepta vendas",
+  "server.cover.bucket.heading": "O servidor está a iniciarse",
+  "server.cover.bucket.description": "O punto de venda continuará cando o servidor estea listo.",
+  "server.cover.checking": "Comprobando…",
+  "server.cover.countdown": "Nova comprobación dentro de {n} s",
+  "server.cover.check_now": "Comproba agora",
+  "server.switched": "O punto de venda cambiou de servidor. Introduce o teu PIN.",
+  "server.main_silent": "O servidor principal non responde.",
+  "server.last_contact_ago": "Último contacto: {ago}.",
+  "server.carries_on":
+    "Se o servidor principal volve responder, o punto de venda continuará automaticamente.",
+  "server.none_answering": "Non se puido conectar ao servidor.",
+  "server.try_again": "Téntao de novo",
+  "server.switch_to_spare": "Cambia ao servidor de reserva",
+  "server.main_still_answering":
+    "O servidor principal aínda responde, polo que o punto de venda non pode cambiar ao servidor de reserva.",
+  "cloud_emergency.start": "Inicia o local na nube",
+  "cloud_emergency.main_answering": "O servidor principal volve responder.",
+  "cloud_emergency.master_key": "Cómpre unha copia da chave mestra actual.",
+  "cloud_emergency.qr": "Escanea o código para abrir o enderezo de Cloud",
+  "cloud_emergency.open": "Abre aquí",
+  "cloud_emergency.close": "Pecha",
+  "update.message": "Waitron actualizouse.",
+  "update.reload": "Volve cargar",
+  "disk_stop.heading": "Disco cheo",
+  "disk_stop.description": "Waitron non pode funcionar.",
+  "staff_notice.storage.disk_full": "Non se pode gardar nada porque non queda espazo no servidor",
+  "staff_notice.clock.unusable":
+    "Non se poden rexistrar vendas porque a hora do servidor é incorrecta",
+  "staff_notice.storage.space_low": "Queda pouco espazo no servidor",
+  "staff_notice.clock.check_time": "Cómpre comprobar a hora do servidor",
+  "staff_notice.clock.device_wrong": "A hora deste dispositivo é incorrecta",
+  "staff_notice.clock.unconfirmed":
+    "Os cobramentos están en pausa. O servidor agarda a que os dispositivos se conecten e confirmen que teñen a mesma hora ({agreed} de 2 polo de agora)",
+  "staff_notice.clock.unconfirmed_jumped":
+    "Os cobramentos están en pausa. A hora do servidor cambiou de golpe e non se pode comprobar por internet. O servidor agarda a que os dispositivos confirmen a hora ({agreed} de 2 polo de agora)",
+  "staff_notice.clock.unconfirmed_future_date":
+    "A Axencia Tributaria rexeitou unha venda porque a data do servidor estaba adiantada. Os cobramentos están en pausa ata que se comprobe a hora.",
+  "staff_notice.clock.unconfirmed_identity_change":
+    "Os cobramentos están en pausa ata que o servidor inicie unha nova numeración de facturas, cando se confirme a súa hora",
+  "staff_notice.fiscal.records_unsent": "{n} vendas pendentes de enviar á Axencia Tributaria",
+  "staff_notice.fiscal.records_unsent_one": "1 venda pendente de enviar á Axencia Tributaria",
+  "staff_notice.printer.jobs_waiting": "A impresora «{printer}» non imprime",
+  "staff_notice.printer.ticket_failed": "A impresora «{printer}» non puido imprimir un tícket",
+  "staff_notice.since": "desde as {time}",
+  "staff_notice.unknown": "O servidor necesita atención",
+  "staff_notice.tell_manager": "Avisa unha persoa responsable",
+  "staff_notice.check_fiscal_filing": "Pode haber rexistros retidos para revisión",
+  "staff_notice.check_time": "Comproba a hora",
+  "staff_notice.retried": "Téntase de novo automaticamente",
+  "staff_notice.more": "+{n}",
+  "staff_notice.more_label": "{n} avisos máis",
+  "staff_notice.more_label_one": "1 aviso máis",
+  "staff_notice.list": "Avisos",
+  "staff_notice.hide": "Agocha",
+  "staff_notice.hide_label": "Agocha os demais avisos",
+  "action.open_drawer": "Abre o caixón",
+  "staff_notice.print_job.drawer_expired": "O caixón non abriu",
+  "staff_notice.invoice_delivery.office_print":
+    "Hai unha factura pendente de imprimir en {printer}.",
+  "staff_notice.invoice_delivery.office_held": "Hai unha factura completa pendente de imprimir.",
+  "staff_notice.invoice_delivery.office_failed": "Non se puido imprimir unha factura en {printer}.",
+  "staff_notice.invoice_delivery.office_uncertain":
+    "Pode que se imprimise unha factura en {printer}.",
+  "invoice.delivery_held_no_reason": "En espera na impresora de oficina.",
+  "invoice.office_paper_out": "A impresora «{printer}» quedou sen papel.",
+  "invoice.office_hold":
+    "En espera en {printer} ({reason}). Imprimirase cando a impresora estea lista.",
+  "invoice.delivery_hold_paper_out": "sen papel",
+  "invoice.delivery_hold_paper_jam": "papel atrancado",
+  "invoice.delivery_hold_cover_open": "tapa aberta",
+  "invoice.delivery_hold_tray_missing": "falta unha bandexa",
+  "invoice.delivery_hold_ink_or_toner_out": "sen tinta ou tóner",
+  "invoice.delivery_hold_output_full": "bandexa de saída chea",
+  "invoice.delivery_hold_paused": "en pausa",
+  "invoice.delivery_hold_stopped": "detida",
+  "payments_paused.title": "Os cobramentos están en pausa",
+  "payments_paused.order_open": "O pedido segue aberto.",
+  "payments_paused.close": "Pecha",
+  "box_time.title": "Comproba a hora",
+  "box_time.loading": "Lendo a hora do servidor…",
+  "box_time.important": "É moi importante que a hora do servidor sexa correcta.",
+  "box_time.server_says": "Data e hora do servidor:",
+  "box_time.device_says": "Data e hora deste dispositivo:",
+  "box_time.which_correct": "Cal é a hora correcta?",
+  "box_time.server": "O servidor",
+  "box_time.device": "Este dispositivo",
+  "box_time.both_wrong": "Ningunha das dúas horas é correcta",
+  "box_time.is_correct": "É correcta esta hora?",
+  "box_time.no": "Non",
+  "box_time.yes": "Si",
+  "box_time.correct_device": "Corrixe a hora deste dispositivo e volve conectarte ao servidor.",
+  "box_time.set_to": "O reloxo do servidor marca agora {after}.",
+  "box_time.confirmed": "Confirmouse a hora do servidor.",
+  "box_time.close": "Pecha",
+  "box_time.check_again": "Volve comprobar a hora",
+  "box_time.admin": "Inicia sesión como administrador",
+  "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
+  "box_time.admin_refused.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
+  "box_time.admin_refused.not_permitted":
+    "A persoa que iniciou sesión xa non é administradora e non pode poñer en hora o reloxo do servidor.",
+  "box_time.refused.not_stopped": "Xa non cómpre comprobar a hora do servidor.",
+  "box_time.refused.not_start_up":
+    "O servidor leva en funcionamento desde a última vez que o seu reloxo marcaba a hora correcta. O persoal xa non pode poñelo en hora desde un dispositivo.",
+  "box_time.refused.target_invalid":
+    "O reloxo deste dispositivo marca {till}, unha hora que non pode ser correcta.",
+  "box_time.refused.synchronised":
+    "O servidor sincroniza o seu reloxo por internet e non adopta a hora dun dispositivo.",
+  "box_time.refused.host_unavailable":
+    "Este servidor non pode ler nin axustar o seu reloxo porque o servizo de hora non responde. Se ten conexión a internet, é posible que o servizo aínda corrixa o reloxo por si só.",
+  "box_time.refused.stale": "O reloxo do servidor cambiou durante a comprobación.",
+  "box_time.refused.moved": "A hora do servidor cambiou desde que se amosou aquí.",
+  "box_time.refused.check_expired": "A comprobación tardou demasiado.",
+  "box_time.refused.same_machine":
+    "Esta pantalla é do propio servidor e amosa a hora do seu reloxo.",
+  "box_time.refused.not_admitted":
+    "O perfil deste dispositivo xa non che permite traballar nel, polo que non podes comprobar a hora.",
+  "box_time.refused.set_failed_refused":
+    "O servidor non puido poñer en hora o seu reloxo. Non se fixo ningún cambio.",
+  "box_time.refused.set_failed_unverified":
+    "O servidor solicitou un axuste do seu reloxo, pero non puido confirmar o cambio.",
+  "box_time.refused.stopped":
+    "Non se pode confirmar a hora do servidor porque o seu reloxo detivo os cobramentos.",
+  "box_time.refused.pending_step":
+    "O servidor aínda non rematou de gardar o último cambio de hora.",
+  "box_time.refused.other": "Non se puido comprobar a hora do servidor.",
 } satisfies Partial<Record<StringKey, string>>;

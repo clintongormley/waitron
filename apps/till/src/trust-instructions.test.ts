@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { en, es } from "./i18n/strings.js";
+import { galicianRecovery } from "./i18n/strings/recovery.js";
 import { trustInstructions } from "./trust-instructions.js";
 
 const originalBodyStyle = document.body.style.cssText;
@@ -43,6 +44,20 @@ describe("certificate trust instructions", () => {
     );
     expect(host.querySelector("main")?.lang).toBe("ca-ES-valencia");
     expect(host.querySelector("h1")?.textContent).toBe("Connecta este dispositiu de manera segura");
+  });
+
+  it("renders the Galician certificate instructions when Galician is offered", () => {
+    render(
+      trustInstructions({
+        languages: ["gl", "es"],
+        supported: ["en-GB", "es-ES", "gl-ES"],
+      }),
+      host,
+    );
+    expect(host.querySelector("main")?.lang).toBe("gl-ES");
+    expect(host.querySelector("h1")?.textContent).toBe(galicianRecovery["trust.title"]);
+    expect(host.querySelector("p")?.textContent).toBe(galicianRecovery["trust.explanation"]);
+    expect(host.querySelector("a")?.textContent).toBe(galicianRecovery["trust.open_setup"]);
   });
 
   it("says what to do in plain words", () => {

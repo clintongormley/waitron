@@ -337,6 +337,32 @@ describe.each(LANGUAGES)(
   },
 );
 
+it("names the printer that could not print a ticket in Galician", () => {
+  setLocale("gl-ES");
+  expect(staffNoticeText({ code: "printer.ticket_failed", params: { printer: "Cociña" } })).toEqual(
+    {
+      main: "A impresora «Cociña» non puido imprimir un tícket",
+      hint: "",
+    },
+  );
+});
+
+it("distinguishes one unsent sale from several in Galician", () => {
+  setLocale("gl-ES");
+  expect(staffNoticeText({ code: "fiscal.records_unsent", params: { count: 1, held: 0 } })).toEqual(
+    {
+      main: "1 venda pendente de enviar á Axencia Tributaria",
+      hint: "Téntase de novo automaticamente",
+    },
+  );
+  expect(
+    staffNoticeText({ code: "fiscal.records_unsent", params: { count: 12, held: 1 } }),
+  ).toEqual({
+    main: "12 vendas pendentes de enviar á Axencia Tributaria",
+    hint: "Pode haber rexistros retidos para revisión",
+  });
+});
+
 it.each([
   ["ca-ES", "La impressora «Cuina» no ha pogut imprimir un tiquet"],
   ["ca-ES-valencia", "La impressora «Cuina» no ha pogut imprimir un tiquet"],

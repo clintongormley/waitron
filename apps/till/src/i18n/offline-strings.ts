@@ -36,9 +36,19 @@ export const offlineValencian: Partial<OfflineWords> = {
   "offline.opens_itself": "Punt de venda s’obri sol quan el servidor respon.",
 };
 
+export const offlineGalician: OfflineWords = {
+  "offline.title": "Este dispositivo non se puido conectar ao servidor.",
+  "offline.network": "Este dispositivo conéctase ao servidor a través da rede do local.",
+  "offline.already_connected":
+    "Se este dispositivo xa está conectado, pode que o servidor estea apagado ou que haxa que volver instalar o seu certificado.",
+  "offline.opens_itself": "O Punto de venda ábrese automaticamente cando responde o servidor.",
+  "trust.open_setup": "Amósame como facelo",
+};
+
 export const offlinePagesWords = {
   "en-GB": offlineEnglish,
   "es-ES": offlineSpanish,
   "ca-ES": offlineCatalan,
   "ca-ES-valencia": { ...offlineCatalan, ...offlineValencian },
+  "gl-ES": offlineGalician,
 } satisfies Record<string, OfflineWords>;
