@@ -836,7 +836,7 @@ describe("vf-fiscal-filing-screen", () => {
     await vi.waitFor(() => expect(details.open).toBe(true));
   });
 
-  it("keeps an address after a failed refresh until it can find the case", async () => {
+  it("reads a newly requested case after the previous refresh failed", async () => {
     const address = "/fiscal-filing/case/rec-1";
     history.replaceState(null, "", address);
     history.pushState(null, "", "/fiscal-filing");
@@ -853,7 +853,6 @@ describe("vf-fiscal-filing-screen", () => {
     await restored;
     expect(location.pathname).toBe(address);
 
-    button(screen, "refresh").click();
     const details = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
       "wt-modal[data-test=case-details]",
     )!;

@@ -13,6 +13,7 @@ import "./widgets/menu-delete-dialog.js";
 import {
   FUTURE_DATE,
   NAMES_DESCRIPTION,
+  filingRefusalAlert,
   filingSummaryAlert,
   overview,
   refusedCase,
@@ -946,6 +947,183 @@ const filingRequestFor = () =>
   vi.fn(
     async () => overview({ cases: [refusedCase(1100, NAMES_DESCRIPTION)], totalCases: 1 }) as never,
   );
+
+async function arriveAtFilingToast(
+  arrivals: Awaited<ReturnType<DashboardApi["listAlerts"]>>["alerts"],
+  previous: typeof arrivals = [],
+  permissions = ["report.export", "fiscal.view"],
+) {
+  const listAlerts = vi.fn<DashboardApi["listAlerts"]>(async () => ({
+    visible: true,
+    alerts: previous,
+  }));
+  const { app, api } = await mountShell(
+    "/test-evidence",
+    permissions,
+    { listAlerts },
+    filingRequestFor(),
+    [...filingModules, "test-evidence"],
+  );
+  await vi.waitFor(() =>
+    expect(app.shadowRoot!.querySelector("dashboard-alerts-bell")?.alerts).toHaveLength(
+      previous.length,
+    ),
+  );
+  listAlerts.mockResolvedValue({ visible: true, alerts: arrivals });
+  api.liveData.invalidate([{ type: "incidents" }]);
+  const toast =
+    app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-test=alert-toast]")!;
+  await expect.poll(() => toast.open).toBe(true);
+  await toast.updateComplete;
+  return { app, api, listAlerts, toast, link: toast.querySelector<HTMLAnchorElement>("a[href]") };
+}
+
+it("links the first filing refusal, keeps the notice after Stay, and opens the case with Enter", async () => {
+  const { app, toast, link } = await arriveAtFilingToast([
+    filingSummaryAlert("rec-1"),
+    filingRefusalAlert("rec-1"),
+  ]);
+  expect(toast.message).toContain("A required field is missing");
+  expect(link?.getAttribute("href")).toBe(filingCasePath);
+  expect(link?.textContent?.trim()).toBe("filing case");
+
+  const owner = document.createElement("div");
+  app.shadowRoot!.append(owner);
+  let value = "saved";
+  const { scope } = draftScopeFor(owner, {
+    id: owner,
+    current: () => value,
+    snapshot: String,
+    equal: (a, b) => a === b,
+    restore: (saved) => {
+      value = saved;
+    },
+  });
+  value = "edited";
+  scope.changed();
+  await userEvent.click(link!);
+  const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question.open).toBe(true);
+  await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+  await expect.poll(() => navigationGuardFor(window)?.hasPendingNavigation).toBe(false);
+  expect(location.pathname).toBe("/test-evidence");
+  expect(toast.open).toBe(true);
+
+  value = "saved";
+  scope.changed();
+  const push = vi.spyOn(history, "pushState");
+  link!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => {
+    expect(location.pathname).toBe(filingCasePath);
+    expect(filingScreen(app)?.shadowRoot?.querySelector("[data-test=case-details]")).toHaveProperty(
+      "open",
+      true,
+    );
+  });
+  expect(toast.open).toBe(false);
+  expect(push).toHaveBeenCalledTimes(1);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/test-evidence");
+});
+
+it("keeps the first refusal visible when its filing case closes", async () => {
+  const refusal = filingRefusalAlert("rec-1");
+  const { api, listAlerts, toast, link } = await arriveAtFilingToast([
+    filingSummaryAlert("rec-1"),
+    refusal,
+  ]);
+  expect(toast.message).toContain("A required field is missing");
+  expect(link?.getAttribute("href")).toBe(filingCasePath);
+
+  listAlerts.mockResolvedValue({ visible: true, alerts: [refusal] });
+  api.liveData.invalidate([{ type: "incidents" }]);
+  await expect.poll(() => toast.querySelector("a[href]")).toBeNull();
+  expect(toast.message).toContain("A required field is missing");
+});
+
+it.each(["pop-up", "bell"])(
+  "opens a new filing case from the %s over the already-open list",
+  async (source) => {
+    const listAlerts = vi.fn<DashboardApi["listAlerts"]>(async () => ({
+      visible: true,
+      alerts: [],
+    }));
+    const filingRequest = filingRequestFor().mockResolvedValueOnce(
+      overview({ cases: [], totalCases: 0 }) as never,
+    );
+    const { app, api } = await mountShell(
+      "/fiscal-filing",
+      ["report.export", "fiscal.view"],
+      { listAlerts },
+      filingRequest,
+      filingModules,
+    );
+    await vi.waitFor(() =>
+      expect(filingScreen(app)?.shadowRoot?.querySelector("[data-test=read-at]")).toBeTruthy(),
+    );
+    const bell = await vi.waitFor(() => {
+      const element = app.shadowRoot!.querySelector("dashboard-alerts-bell");
+      expect(element).not.toBeNull();
+      return element!;
+    });
+
+    listAlerts.mockResolvedValue({ visible: true, alerts: [filingSummaryAlert("rec-1")] });
+    api.liveData.invalidate([{ type: "incidents" }]);
+    const toast = app.shadowRoot!.querySelector("[data-test=alert-toast]")!;
+    await expect
+      .poll(() => toast.querySelector("a[href]")?.getAttribute("href"))
+      .toBe(filingCasePath);
+    if (source === "bell") {
+      await userEvent.click(toast.shadowRoot!.querySelector<HTMLElement>(".message")!);
+    }
+    const host = source === "bell" ? bell.shadowRoot! : toast;
+    await userEvent.click(host.querySelector<HTMLAnchorElement>(`a[href="${filingCasePath}"]`)!);
+    await expect
+      .poll(() => filingScreen(app)?.shadowRoot?.querySelector("[data-test=case-details]"))
+      .toHaveProperty("open", true);
+    expect(location.pathname).toBe(filingCasePath);
+    expect(filingRequest).toHaveBeenCalledTimes(2);
+  },
+);
+
+it.each([
+  { source: "sole summary", alerts: [filingSummaryAlert("rec-1")], previous: [] },
+  {
+    source: "later refusal",
+    alerts: [filingRefusalAlert("rec-1"), filingSummaryAlert("rec-2", "rec-1")],
+    previous: [filingSummaryAlert("rec-2")],
+  },
+])("links a $source in the alert pop-up", async ({ alerts, previous }) => {
+  const { toast, link } = await arriveAtFilingToast(alerts, previous);
+  expect(toast.textContent).toContain("This record has a filing case.");
+  expect(link?.getAttribute("href")).toBe(filingCasePath);
+});
+
+it("shows the filing pop-up without a link when the account cannot open Fiscal filing", async () => {
+  const { toast, link } = await arriveAtFilingToast(
+    [filingSummaryAlert("rec-1")],
+    [],
+    ["fiscal.view"],
+  );
+  expect(toast.message).toContain("1 fiscal record needs someone to decide what to do.");
+  expect(link).toBeNull();
+});
+
+it("opens the bell from the pop-up count when arrivals cover different records", async () => {
+  const { app, toast, link } = await arriveAtFilingToast([
+    filingRefusalAlert("rec-1"),
+    filingSummaryAlert("rec-2"),
+  ]);
+  expect(toast.message).toBe("2 new alerts");
+  expect(link).toBeNull();
+  await userEvent.click(toast.shadowRoot!.querySelector<HTMLElement>(".message")!);
+  const bell = app.shadowRoot!.querySelector("dashboard-alerts-bell")!;
+  const menu = bell.shadowRoot!.querySelector("wt-row-actions")!;
+  await expect
+    .poll(() => menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+    .toBe(true);
+});
 
 it("opens a filing case from the bell with Enter and returns to the previous page with Back", async () => {
   const { app } = await mountShell(

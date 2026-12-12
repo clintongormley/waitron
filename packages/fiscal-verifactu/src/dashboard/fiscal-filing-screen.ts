@@ -1102,7 +1102,7 @@ export class FiscalFilingScreen extends LitElement {
       this.overview = overview;
       this.readError = "";
       this.#readOnce = true;
-      this.#restoreAddress();
+      this.#restoreAddress(true);
     } catch (error) {
       if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
     } finally {
@@ -1114,7 +1114,7 @@ export class FiscalFilingScreen extends LitElement {
     }
   }
 
-  #restoreAddress(): void {
+  #restoreAddress(fresh = false): void {
     if (!this.overview || this.sending) return;
     const onList = this.caseUrl.read("dashboard") === filingScreenId;
     const carried = this.#carried;
@@ -1130,11 +1130,14 @@ export class FiscalFilingScreen extends LitElement {
     const index = this.overview.cases.findIndex((row) => row.registroId === id);
     const row = this.overview.cases[index];
     if (!row) {
-      if (onList && !this.readError) {
-        if (this.viewing) this.#close();
-        this.caseUnavailable = true;
-        void this.caseUrl.write({ case: null }, true);
+      if (!onList) return;
+      if (!fresh) {
+        if (!this.loading) void this.#read();
+        return;
       }
+      if (this.viewing) this.#close();
+      this.caseUnavailable = true;
+      void this.caseUrl.write({ case: null }, true);
       return;
     }
     const carry =
@@ -1144,6 +1147,7 @@ export class FiscalFilingScreen extends LitElement {
           fullInvoiceReplacement: this.fullInvoiceReplacement,
         }).kind;
     if (!onList && !carry) return;
+    this.caseUnavailable = false;
     this.page = Math.floor(index / PAGE_SIZE);
     this.#open(row);
     if (carry) {

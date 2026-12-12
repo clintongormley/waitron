@@ -42,11 +42,13 @@ usar el menú de enlaces del navegador.
 Los códigos y las huellas que puede pedirte tu asesor fiscal están en
 **Detalles técnicos**.
 
-Si un aviso de la campana o de las pestañas **Abiertos** o **Resueltos** de **Avisos** enlaza
-a un caso, selecciona **caso** para abrirlo aquí. En [Estado del servidor](box-status.md#rows),
-el mismo enlace aparece cuando el resumen o el motivo corresponde a un solo caso abierto.
+Si un aviso enlaza a un caso, ya sea en la ventana emergente, en la campana o en las pestañas
+**Abiertos** o **Resueltos** de **Avisos**, selecciona **caso** para abrirlo aquí. En
+[Estado del servidor](box-status.md#rows), el mismo enlace aparece cuando el resumen o el motivo
+corresponde a un solo caso abierto.
 Puedes abrirlo en otra pestaña con Ctrl o Cmd al hacer clic, o con el menú de enlaces del navegador.
-Si un aviso o motivo abarca varios registros, **Ir a Remisión a la AEAT** abre la lista.
+El mensaje del aviso emergente abre la campana. Si un aviso o motivo abarca varios registros,
+**Ir a Remisión a la AEAT** abre la lista desde la campana, Avisos y Estado del servidor.
 
 Cuando la AEAT rechazó un registro por su descripción de la operación, el caso muestra el mensaje de
 la AEAT junto a la descripción: corrígela ahí y elige **Enviar la subsanación**. Cuando la AEAT

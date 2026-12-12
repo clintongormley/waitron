@@ -165,9 +165,14 @@ import "./screens/modules-screen.js";
 import "./screens/alerts-screen.js";
 import "./widgets/alerts-bell.js";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
-import { alertMessage } from "./i18n/alerts.js";
 import { AlertArrivals } from "./state/alert-arrivals.js";
-import { goToLabel, markAlertHandled, wholeTimesText } from "./widgets/alert-format.js";
+import { goToLabel, markAlertHandled } from "./widgets/alert-format.js";
+import {
+  alertToastStyles,
+  alertToastView,
+  makeAlertToastNotice,
+  type AlertToastNotice,
+} from "./widgets/alert-toast.js";
 import type { DashboardApi } from "./api/client.js";
 import type { TradingAdmissionView } from "./api/venue-api.js";
 import type { AlertView, AlertsResponse, DiskStopResponse } from "./api/servers-api.js";
@@ -447,6 +452,7 @@ const UNLISTED_SCREENS: ScreenRule[] = [
 @customElement("dashboard-app")
 export class DashboardApp extends LitElement {
   static override styles = [
+    alertToastStyles,
     dashboardReadNoticeStyles,
     baseStyles,
     FirstListRead.styles,
@@ -1101,7 +1107,7 @@ export class DashboardApp extends LitElement {
   @state() private alertError: string | null = null;
   @state() private alertBusyKey: string | null = null;
   @state() private saveRefusal: { key: StringKey; name: string } | null = null;
-  @state() private alertToast: { alerts: AlertView[]; tone: "info" | "error" } | null = null;
+  @state() private alertToast: AlertToastNotice | null = null;
   @state() private accountMenuOpen = false;
   readonly #alertArrivals = new AlertArrivals();
   /** Bumped whenever the alerts state is cleared, which also happens without a new session (a
@@ -1795,10 +1801,7 @@ export class DashboardApp extends LitElement {
     const arrived = this.#alertArrivals.next(response.alerts);
     this.alerts = response.alerts;
     if (arrived.length === 0) return;
-    this.alertToast = {
-      alerts: arrived,
-      tone: arrived.some((a) => a.severity === "error") ? "error" : "info",
-    };
+    this.alertToast = makeAlertToastNotice(arrived, response.alerts, this.#canOpenScreen);
   }
 
   #clearAlerts(): void {
@@ -2498,27 +2501,17 @@ export class DashboardApp extends LitElement {
             ></wt-banner>`
       }
       <div class="toast-stack" slot=${slot ?? nothing}>
-        <wt-toast
-          data-test="alert-toast"
-          .open=${this.alertToast !== null}
-          .held=${this.accountMenuOpen}
-          .message=${
-            this.alertToast === null
-              ? ""
-              : this.alertToast.alerts.length === 1
-                ? wholeTimesText(
-                    alertMessage(
-                      this.alertToast.alerts[0]!.code,
-                      this.alertToast.alerts[0]!.params,
-                    ),
-                  )
-                : t("alerts.toast_many").replace("{count}", String(this.alertToast.alerts.length))
-          }
-          tone=${this.alertToast?.tone ?? "info"}
-          close-label=${t("action.close")}
-          @wt-activate=${(e: Event) => this.#onToastActivate(e)}
-          @wt-close=${(e: Event) => this.#onToastClose(e)}
-        ></wt-toast>
+        ${alertToastView({
+          notice: this.alertToast,
+          held: this.accountMenuOpen,
+          alerts: this.alerts,
+          canOpen: this.#canOpenScreen,
+          activate: (event) => this.#onToastActivate(event),
+          close: (event) => this.#onToastClose(event),
+          dismiss: (notice) => {
+            if (this.alertToast === notice) this.alertToast = null;
+          },
+        })}
         ${this.#taxOfficeToastView()}
       </div>`;
   }

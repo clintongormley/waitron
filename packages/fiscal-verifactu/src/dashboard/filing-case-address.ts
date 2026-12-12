@@ -17,6 +17,7 @@ export function filingCaseHref(registroId: string): string {
 
 export function filingAlertCaseHref(
   alert: Pick<Alert, "code" | "params" | "screen">,
+  openIds?: ReadonlySet<unknown>,
 ): string | undefined {
   const { count, registroId } = alert.params;
   if (
@@ -24,7 +25,8 @@ export function filingAlertCaseHref(
     alert.screen === filingScreenId &&
     count === 1 &&
     typeof registroId === "string" &&
-    registroId !== ""
+    registroId !== "" &&
+    (openIds === undefined || openIds.has(registroId))
   ) {
     return filingCaseHref(registroId);
   }
