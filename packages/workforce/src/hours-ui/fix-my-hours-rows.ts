@@ -93,8 +93,9 @@ export function isSkipped(row: FixRow): boolean {
   return !!row.optional && row.time === "";
 }
 
-/** The rows that make a change. An added break counts only once both its times are typed: where
- * Waitron clocked the person out, its start alone would count as a break until then. */
+/** The rows whose times count: every row but an empty optional one. An added break counts only once
+ * both its times are typed: where Waitron clocked the person out, its start alone would count as a
+ * break until then. */
 export function countedRows<Row extends FixRow>(rows: Row[]): Row[] {
   return rows.filter((row, index) => {
     if (!row.added) return !isSkipped(row);

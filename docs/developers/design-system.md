@@ -1918,7 +1918,9 @@ editor and Fix my hours, below):
   duplicate, a pre-filled value the operator must confirm) passes `{ savableAtOpen: true }`, so it
   is never stuck disabled;
 - a changed form that is blocked — failing its own checks after the first press, busy, a nested
-  window open — stays drawn `primary` and disabled. A refused save leaves the draft changed, so the
+  window open — stays drawn `primary` and disabled. While its own save is being sent it may show
+  `loading` without `disabled`, which keeps focus on it, as Fix my hours' Send and the managers' Save
+  there do. A refused save leaves the draft changed, so the
   action stays enabled;
 - the setup wizard's step navigation is not a save, and neither is a sign-in;
 - a button that is not a save is drawn `secondary` while it waits for a choice, a selection or a
@@ -1953,8 +1955,9 @@ across screens. Its stated exceptions:
   `apps/till/src/widgets/profile-dialog.ts`): a scope
   registered with the till's coordinator would make the switch itself ask every time;
 - Fix my hours' **Send for approval** (`packages/workforce/src/hours-ui/attendance-correction-dialog.ts`,
-  A1979) stays `primary`, pale while disabled, and is enabled only once a time differs from what the
-  window opened with and Why is filled (`canSendFix`, beside the draft scope): owner, 11 Dec 2026,
+  A1979) stays `primary`, pale while disabled, shows a spinner instead while it is being sent, and is
+  enabled only once Why is filled and a time differs from what the window opened with or an added break
+  has a time (`canSendFix`, beside the draft scope): owner, 11 Dec 2026,
   frame h2a of `2026-12-09-check-your-times`;
 - a confirmation with no staged input (Servers' Remove, a Disable or Remove confirmation) takes no
   draft scope;

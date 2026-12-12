@@ -324,12 +324,12 @@ If **Export working-time record** is available, you can start an export with the
 If the page cannot load your hours, select **Try again**.
 
 On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. The window
-shows that day's times: change any that are wrong, fill in any that are empty, say why, and choose
-**Send for approval**. If you forgot to clock a break, choose **Add a break** under that shift's
-clock-out and enter when it started and ended. On a day with a rota shift, **Rota** fills in that shift's times; select it
-again to put back the times the window showed when it opened. Open
-the same day to see the request. If the dashboard says your hours changed, close the editor and choose
-**Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
+shows that day's times: change any that are wrong and fill in any you missed. If you forgot to end a
+break, fill in its empty **Break end**. If you forgot to clock a whole break, choose **Add a break**
+under that shift's clock-out and enter when it started and ended. On a day with a rota shift, **Rota**
+fills in that shift's times; select it again to put back the times the window showed when it opened.
+Say why, then choose **Send for approval**. Open the same day to see the request. If the dashboard
+says your hours changed, close the editor and choose **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
 times** on the till or in the dashboard’s **My hours**.
 
 ## Compare planned and worked time {#planned-actual}
