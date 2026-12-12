@@ -256,7 +256,8 @@ Customer menu styles offer Noto Sans (`Waitron Menu Noto Sans`) for headings and
 independently.
 
 **Character:** One familiar typeface, by default the one the device already uses, so screens feel
-native and read at once. Hierarchy comes from four sizes and three weights.
+native and read at once. Hierarchy comes from four sizes and three weights. The kitchen card has
+larger sizes and weights of its own (Patterns, "The kitchen card").
 
 ### Hierarchy
 
@@ -316,6 +317,10 @@ its card, and 12 by 16 padding inside a card's rows.
 - **Dialogs** come in three widths: compact (28rem) for a confirmation, standard (42rem) for an
   ordinary editor, and wide (64rem). Fields inside stop at 36rem. On a phone the side margins
   shrink smoothly rather than at a breakpoint.
+- **An account visit (Someone else… on a paired till)** runs edge to edge too: Find yourself, You,
+  and You's Change PIN, Language, Phone, My hours and My schedule. Done shows only on You, as a
+  foot that reaches the sides and bottom; each screen inside You has Back instead. Owner decision:
+  frames `t3`, `s1`–`s5`, 11 Dec 2026 (A2010 spec §1–4), built in #5812.
 - A form's actions sit in a row along its bottom, the main action last at the right;
   `wt-form-actions` keeps a slot at the left for Cancel.
 
@@ -341,7 +346,7 @@ below, and add a token rather than an inline value when a new step is needed.
 
 Gently rounded throughout. Small details such as dashed badges use 4px corners; buttons, fields,
 table tokens and list rows use 8px; cards and dialogs use 16px (12px for the cards on Check your
-times and the group of rows in My hours' day on a wide till); status badges, round icon buttons and
+times and the group of rows in My hours' day on a wide till, 10px for a kitchen card); status badges, round icon buttons and
 status dots are fully rounded. The filled field box rounds only its top corners and runs a straight
 line along its bottom. A table token carries a coloured left edge that names its state; under
 reduced motion, when nothing pulses, a forgotten table's edge widens instead.
@@ -423,7 +428,7 @@ be found is solid teal from the start.
 
 ### Status badges
 
-A status badge (`wt-lozenge`) is a short word or two in a fully rounded soft tint: small bold text, 4px above and below and 8px at the sides, no border (a thin edge in the text colour under a Windows contrast theme), no icon, on one line unless the screen lets its words wrap (Find a bill, for a document's kind), when its corners stay as round as a one-line badge's. Its colour comes from what it says: grey for a plain fact, blue for what is current or in use, green for going well, amber for needs a look, red for failed or money back. Counts use `wt-count-badge`, not a status badge.
+A status badge (`wt-lozenge`) is a short word or two in a fully rounded soft tint: small bold text, 4px above and below and 8px at the sides, no border (a thin edge in the text colour under a Windows contrast theme), no icon, on one line unless the screen lets its words wrap (Find a bill, for a document's kind), when its corners stay as round as a one-line badge's. Its colour comes from what it says: grey for a plain fact, blue for what is current or in use, green for going well, amber for needs a look, red for failed or money back. Counts use `wt-count-badge`, not a status badge. A kitchen card's age and ALLERGY labels are not status badges (Patterns, "The kitchen card").
 
 ### Table Token (signature)
 
@@ -545,6 +550,8 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761,
   `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor
   map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`).
+  Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or
+  `Ready 3 min` (Patterns, "The kitchen card").
 
 ### Durations
 
@@ -633,7 +640,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`. The Floor map draws a room in one name
   form: if any table's full name would not fit its tile beside the job line, cue or waiting ring it
   can show, every table in the room shows its short name (`T4`); otherwise every one shows its full
-  name (`Terrace 4`). A party at tables pushed together is named in the room's form, joined by a
+  name (`Terrace 4`). On the map a name still too wide shrinks to no less than 0.6 of its size (10 px
+  on the till). Drawn alone, it may then run over its ring, centred, with an outline in the table's
+  colour where it crosses the ring, but never past the table's own box; a longer name, or one
+  beside a cue or job, is cut with "…". A party at tables pushed together is named in the room's form, joined by a
   spaced `+` with a shared first word written once: `T4 + T5 + T7`, `Terrace 4 + 5 + 7`; at tables
   linked but not pushed together, each table shows its own name (`wt-floor-map`). The order
   screen's title, with one bill, is the full form (`Terrace 4`, `Terrace 4 + 5 + 7`); with two or
@@ -642,7 +652,9 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   A Counter order is its number, then `·` and its name if it has one: `No. 43`, `No. 43 · Lucía`,
   on its list's row and as its order screen's title (`New order` until it has a number); a long
   name is cut with "…", the number never is.
-- **Owner decision:** one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
+- **Owner decision:** a name kept inside its table's box, 11 Dec 2026, "Keep inside the table
+  (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-2057-c-a2012-box-limit.md`), the 0.6
+  limit and the outline the watcher's and lane P's (#5779); one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
   recorded in the handheld redesign spec §9.2); a joined party following the room's form and each
   linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the
   order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1);
@@ -748,7 +760,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   shows one panel, and its Try again repeats every failed read; a list that fails for its own reason
   keeps its own panel. A table that keeps its rows after a failed load keeps its page buttons under
   the greyed rows, clear of the panel.
-- **Exception:** where a floating panel would cover an action on the content kept on screen (Schedule's shifts at 390 px), the panel sits in the page above that content.
+- **Exception:** where a floating panel would cover an action on the content kept on screen (Schedule's shifts at 390 px, Purchases' invoices at every width), the panel sits in the page above that content. Purchases leaves the content under it ungreyed.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`); the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41"); one panel per page, 10 Dec 2026 13:32, "Each page shows one notice, and Try again retries the affected sections." (`~/waitron-campaign-k/questions.md`, "OWNER ANSWER — #5693"), the page buttons as built in #5693 (landed 10 Dec 2026); "[thing] could not be loaded." for a failure with no known reason, 10 Dec 2026 12:45, option 1 (`~/waitron-campaign-shared/desk/done/20261209-2300-k-a1915-unknown-cause-wording.md`).
 
 ### Nothing here
@@ -881,6 +893,14 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line).
 
+### PIN and approval steps (till)
+
+- **Dots:** every PIN entry shows one dot for each digit typed and nothing before the first, so it never hints at how long a PIN is. Sign-in, an account visit and Change PIN use `pinDots` (`apps/till/src/widgets/pin-dots.ts`); an account visit's PIN steps centre the heading, the muted line and the dots above the keypad.
+- **Keys:** the till's one keypad, square outlined keys with Clear, on every PIN entry.
+- **Approval inside a sheet:** a till sheet that needs someone else's approval asks for it as its own step, not in a window over the sheet: what is being approved, **Who approves**, the dots, the keypad, then **Cancel** and **Authorise** side by side at the bottom. That step has no Back at its top; Cancel returns to the step before with every choice kept. Drawn by `approvalStep` (`apps/till/src/widgets/approval-step.ts`) in a dish's Cancel, Discount and an extra's Cancel. The other approvals still open `till-supervisor-override-dialog` as a window or a sheet of its own; A2015 gives that window this step's look.
+- **Refused:** "Wrong PIN." or "Too many wrong PINs.", then the seconds left while the box makes that person wait. In the step and the approval sheet the line sits in the button row, under its dividing line and directly above Cancel and Authorise. Authorise keeps its primary fill, pale while it cannot be used.
+- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 (`~/waitron-campaign-shared/desk/done/20261211-1250-n-a1762-approval-back.md`) and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0000-n-5773-pin-step.md`, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0215-d-a2010-pin-keys.md`); the refusal line's place and Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773).
+
 ### Colour pickers
 
 - **Use:** colours that mark things apart: `wt-colour-chooser`, 16 named colours in two columns, each saying what uses it, no custom colour. Brand and page colours: `colourValueField` (`apps/dashboard/src/widgets/color-field.ts`): square, code box, ✕ back to the default.
@@ -931,6 +951,16 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** `wt-dish-facts` (`packages/ui/src/components/wt-dish-facts.ts`) wherever the till shows a dish's allergens and diet labels: icons only, a chevron with no words opens one per line.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 13.
+
+### The kitchen card (Station, Pass and Pass display)
+
+- **Use:** `kitchenCard` with `kitchenCardStyles` (`apps/till/src/widgets/kitchen-card.ts`) for every order card on the three boards, and `kitchenBoardStyles` (`apps/till/src/widgets/kitchen-board-parts.ts`) for its dish rows.
+- **State is the whole border:** fresh, a 1 px hairline; warm, 3 px amber; late or forgotten, 3 px red, the forgotten one pulsing; Ready, 3 px green, or red when it is late or forgotten. A held card has a 2 px dashed border and no fill. A card whose dishes wait to be fired from the pass looks the same, but its dashes turn 3 px amber, then red, as it gets late.
+- **No boxes inside:** 10 px corners, and plain hairlines running edge to edge between the heading, the order notes, the dishes and the buttons. On a mixed Pass card, the line above a held dish is dashed.
+- **Heading:** the place at 30 px extra bold (800), the shared course at 21 px bold, and at the right the age; under them the order number, muted at 16 px, and ALLERGY. On a card of joined bills each place sits beside its own number.
+- **Age and ALLERGY labels:** filled, with 8 px and 6 px corners. The age is 20 px and says the duration alone, `8 min`, or `Ready 3 min` counted from the recorded ready time (no label if none was recorded). A held card has no age. A card waiting to be fired from the pass says "Asked 1 min ago" in its heading instead, muted even when late.
+- **A dish:** amount and kitchen name at 26 px bold (700), wrapped and never cut. Its state word or caption sits under the name. Then, in this order: each option answer on its own line with its question's name, `Cooking: Rare`; each extra on its own muted `+` line, the only lines indented; the waiter's note with the speech mark; other stations' details and Contains, small and muted; the guest's allergy warning in red extra bold. Answers, extras, notes and the warning are 19 px. A held dish's name keeps normal ink; one the Pass shows only for reference is muted throughout. Allergen marks show; diet labels do not.
+- **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1, "Readability first" and "Yes, write it up"); the dish rows with the question's name, 12 Dec 2026 12:13, "and the Cooking would come from the extra or option name, agreed" (`~/waitron-campaign-shared/desk/done/20261212-0217-e-a2008-dish-rows.md`, #5809); the card and its late dashes, 12 Dec 2026 12:15, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0415-e-a2008-shared-card.md`, #5821).
 
 ### Drag, and the box's plain pages
 
@@ -1003,7 +1033,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`
   `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
-  is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. Move
+  is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. In both
+  menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
+  line, sits above Finish table (#5794, approved 12 Dec, desk `done/20261211-2350-k-5794-order-title.md`). Move
   dishes: `till/h` 3; a table's long-press sheet on the floor: `till/v` (sheets only). Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
   (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`.
@@ -1134,6 +1166,10 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
   `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
   §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). Later words win for
+  a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec, built in
+  #5806). There each question is one plain line, with no line under the title; the answer that
+  changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
+  They also win for
   when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
   `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
   questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
@@ -1174,6 +1210,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   11–12); `k17`–`k18` (the Stations panel: Control, Watch or Off; answer 20, "Yes, add to the
   spec"); `k19` (every station on Watch shows the Pass display; answer 22, "The Pass display
   (Recommended)"). Set aside: `k20` (not chosen, answer 22) and the Stacked layout (answer 11).
+  Later words win over `k1`–`k9`: an option shows its question, and a late card waiting to be fired
+  turns its dashes amber, then red (Patterns, "The kitchen card").
   Notes on tickets: `mockups/2026-11-29-station-notes/html/`
   frames 1–5 (frame 5's speech-mark icon is the boards' note icon too). Spec: till redesign §9.9;
   plan `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved
@@ -1308,7 +1346,7 @@ keeps its redesign's top bars, sheet heads, choice tiles, course pill and Find a
 
 ### Screens with no approved drawing
 
-Setup's master-key pages, Box status, the rota page, the staff list, the till's PIN screen, and
+Setup's master-key pages, Box status, the rota page, the staff list, and
 any other screen with no entry above: the screen as built on `main` is its current design. A
 change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 2026, "Yes, until
 a look change (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-undrawn-screens.md`).
