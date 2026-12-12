@@ -43,18 +43,20 @@ hold every permission they hold.
 Open **Access roles — what they may do**, tick the roles the person needs and untick any you want
 to remove. Press **Save access roles**. Locked roles stay ticked. You can change a role only when
 you hold all its permissions. A person with **No access role** can still sign in and use their own
-pages. Role changes leave invitation and password-reset links usable. Save names and contact
+pages. Role changes leave invitations and password reset codes usable. Save names and contact
 details separately.
 
-To configure delivery of these links, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending: only the newest link works. If a retry says nothing changed, wait a minute before trying again.
+To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest link works. If a retry says nothing changed, wait a minute before trying again.
 
 To sign in with a different email address, choose **Change** beside the address on the sign-in screen.
 
 On the passkey screen, **Log in with passkey** starts passkey verification and **Use your password**
 opens the password screen.
-On the password screen, **I’ve forgotten my password** requests an email with a link to choose
-a new password. The acknowledgement is the same for every address; it does not confirm that an
-account exists or can sign in. Resetting a password does not enable a disabled account.
+On the password screen, choose **I’ve forgotten my password**. Enter the six-digit code from your
+email, type your new password twice and choose **Save password**. The box checks the code, so you
+can do this on the local network. If you request another code, use the most recent one.
+The acknowledgement is the same for every address. Resetting a password does not enable a
+disabled account.
 
 Waitron asks you to sign in again before you invite someone, resend an invitation, reset their
 login, disable or re-enable their account, or change an email, role or account status in **Users**.

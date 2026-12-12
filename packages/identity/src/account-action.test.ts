@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ACCOUNT_ACTION_TTL_MS,
   completeAccountAction,
+  completePasswordResetByCode,
   confirmEmailChangeByCode,
   inspectAccountAction,
   issueAccountAction,
@@ -167,6 +168,71 @@ describe("management account actions", () => {
         data: { reason: "account_action_completed" },
       }),
     ]);
+  });
+
+  describe("password reset codes", () => {
+    const keyRing = TOTP_KEY_RING;
+    const now = new Date("2026-03-10T12:00:00.000Z");
+    const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+
+    async function issue(personId: string, issuedAt = now) {
+      const action = await run((tx) =>
+        issueAccountAction(tx, { personId, purpose: "password_reset", keyRing, now: issuedAt }),
+      );
+      expect(action.code).toEqual(expect.stringMatching(/^\d{6}$/));
+      return action;
+    }
+
+    function redeem(email: string, code: string, attemptedAt = now) {
+      return run((tx) =>
+        completePasswordResetByCode(tx, {
+          email,
+          code,
+          password: "a replacement password",
+          keyRing,
+          now: attemptedAt,
+        }),
+      );
+    }
+
+    it("only accepts the newest code for its intended account and consumes it once", async () => {
+      const email = "code-owner@x.com";
+      const personId = await seedManager(suite.db, { email });
+      await seedManager(suite.db, { email: "code-other@x.com" });
+      vi.mocked(randomInt)
+        .mockImplementationOnce(() => 123456)
+        .mockImplementationOnce(() => 987);
+      const older = await issue(personId);
+      const newest = await issue(personId, later(1));
+      expect(newest.code).toBe("000987");
+      expect(await redeem("code-other@x.com", newest.code!, later(1))).toBeNull();
+      expect(await redeem(email, older.code!, later(1))).toBeNull();
+      expect(await redeem(` ${email.toUpperCase()} `, newest.code!, later(1))).toEqual({
+        personId,
+        session: null,
+      });
+      expect(await redeem(email, newest.code!, later(1))).toBeNull();
+    });
+
+    it("expires after ten minutes and carries the attempt limit through another send", async () => {
+      const email = "code-limit@x.com";
+      const personId = await seedManager(suite.db, { email });
+      vi.mocked(randomInt)
+        .mockImplementationOnce(() => 123456)
+        .mockImplementationOnce(() => 567890)
+        .mockImplementationOnce(() => 246810);
+      const first = await issue(personId);
+      expect(first.codeExpiresAt).toBe(later(10).toISOString());
+      for (let attempt = 0; attempt < 4; attempt++) {
+        expect(await redeem(email, "654321")).toBeNull();
+      }
+      expect(await redeem(email, first.code!, later(10))).toBeNull();
+      const next = await issue(personId, later(11));
+      expect(await redeem(email, "654321", later(11))).toBeNull();
+      expect(await redeem(email, next.code!, later(11))).toBeNull();
+      const fresh = await issue(personId, later(30));
+      expect(await redeem(email, fresh.code!, later(30))).toMatchObject({ personId });
+    });
   });
 
   it("does not mint a hidden invitation code even when a code key is supplied", async () => {

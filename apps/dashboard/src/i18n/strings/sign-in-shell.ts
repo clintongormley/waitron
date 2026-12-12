@@ -27,9 +27,7 @@ export const catalanSignInAndShell = {
   "account.hide_password_confirmation": "Amaga la confirmació de la contrasenya",
   "account.pin_mismatch": "Els PIN no coincideixen.",
   "account.validating_link": "S’està comprovant l’enllaç…",
-  "account.resend_link": "Envia un enllaç nou",
-  "account.link_resent":
-    "Si el compte està disponible, s’ha enviat un enllaç nou de configuració o de restabliment.",
+  "account.resend_email": "Envia un correu nou",
   "login.heading": "Inicia la sessió per continuar",
   "login.google_heading": "Inicia la sessió amb Google",
   "login.password_heading": "Inicia la sessió amb contrasenya",
@@ -61,14 +59,17 @@ export const catalanSignInAndShell = {
   "login.passkey_forgotten":
     "Aquesta clau d’accés ja no està registrada a Waitron. S’ha demanat al navegador que la suprimeixi.",
   "login.reset_by_email": "He oblidat la contrasenya",
-  "login.reset_by_email_hint": "Rep un correu amb un enllaç per triar una contrasenya nova.",
+  "login.reset_by_email_hint": "Rep un codi per correu per triar una contrasenya nova.",
   "login.check_email": "Comprova el correu",
   "login.reset_sent":
-    "Si hi ha un compte per a {email}, rebràs un enllaç per triar una contrasenya nova.",
-  "login.reset_delivery_hint":
-    "Obre l’enllaç del correu per continuar. Si no t’ha arribat, comprova la carpeta de correu brossa.",
-  "login.resend_link": "Torna a enviar l’enllaç",
-  "login.resend_countdown": "Torna a enviar l’enllaç d’aquí a {seconds} s",
+    "Si hi ha un compte per a {email}, rebràs un correu. Introdueix el codi per triar una contrasenya nova.",
+  "login.reset_code": "Codi",
+  "login.reset_code_required": "Introdueix el codi de sis dígits",
+  "login.reset_code_invalid": "No s’ha pogut verificar el codi per restablir la contrasenya.",
+  "login.repeat_password": "Torna-la a escriure",
+  "login.save_password": "Desa la contrasenya",
+  "login.resend_code": "Envia un codi nou",
+  "login.resend_countdown": "Envia un codi nou d’aquí a {seconds} s",
   "form.email_required": "Introdueix una adreça electrònica",
   "form.password_required": "Introdueix una contrasenya",
   "form.pin_required": "Introdueix un PIN",
@@ -237,12 +238,12 @@ export const valencianSignInAndShell = {
   "login.passkey_unknown": "Esta clau d’accés ja no està registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",
-  "login.reset_delivery_hint":
-    "Obri l’enllaç del correu per a continuar. Si no t’ha arribat, comprova la carpeta de correu brossa.",
-  "login.reset_by_email_hint": "Rep un correu amb un enllaç per a triar una contrasenya nova.",
+  "login.reset_by_email_hint": "Rep un codi per correu per a triar una contrasenya nova.",
   "login.reset_sent":
-    "Si hi ha un compte per a {email}, rebràs un enllaç per a triar una contrasenya nova.",
-  "login.resend_countdown": "Torna a enviar l’enllaç d’ací a {seconds} s",
+    "Si hi ha un compte per a {email}, rebràs un correu. Introduïx el codi per a triar una contrasenya nova.",
+  "login.reset_code_required": "Introduïx el codi de sis dígits",
+  "login.reset_code_invalid": "No s’ha pogut verificar el codi per a restablir la contrasenya.",
+  "login.resend_countdown": "Envia un codi nou d’ací a {seconds} s",
   "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",
   "nav.search": "Busca pàgines",

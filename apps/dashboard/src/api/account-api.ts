@@ -197,6 +197,16 @@ export class AccountApi extends VenueApi {
       },
     );
   }
+  completePasswordResetByCode(input: {
+    email: string;
+    code: string;
+    password: string;
+  }): Promise<{ personId: string; authenticated: false }> {
+    return this.#request("/management-api/account-actions/complete", "POST", {
+      ...input,
+      purpose: "password_reset",
+    });
+  }
   logout(): Promise<void> {
     return this.#request<void>("/management-api/session", "DELETE");
   }

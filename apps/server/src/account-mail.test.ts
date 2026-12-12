@@ -134,6 +134,49 @@ describe("account mail owner", () => {
       ).toMatchObject({ personId });
     },
   );
+  it("submits the reset code and its expiry using Cloud's password reset format", async () => {
+    deps.owners = [
+      accountActionMail({
+        keyRing: { current: { version: 1, key: Buffer.alloc(32, 21) } },
+        emailChangeUrl: "https://box.test/",
+        venueLocale: "es-ES",
+        readTimeZone: async () => "Europe/Madrid",
+        readPrivacyNoticeUrl: async () => null,
+      }),
+    ];
+    deps.resolveAccountRelay = async () => ({
+      id: randomUUID(),
+      revision: 1,
+      enabled: true,
+      expiresAt: new Date(time.getTime() + 3600000).toISOString(),
+    });
+    const submit = vi.fn<NonNullable<MailSenderDeps["sendCloudEmail"]>>().mockResolvedValue({
+      status: "sent",
+    });
+    deps.resolveDelivery = async () => ({
+      mode: "local_capture",
+      smtp: { url: "smtp://capture.test", from: "sender" },
+    });
+    deps.sendCloudEmail = submit;
+    vi.mocked(randomInt).mockImplementationOnce(() => 12345);
+    await queue();
+    await runMailPass(deps);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.any(String),
+      {
+        class: "password_reset",
+        recipient: "person@example.test",
+        displayName: "Recipient",
+        locale: "es-ES",
+        timeZone: "Europe/Madrid",
+        expiresAt: "2026-11-09T12:10:00.000Z",
+        code: "012345",
+      },
+      expect.any(AbortSignal),
+    );
+    expect(connections).toEqual([]);
+  });
   it("ends an ambiguous Cloud claim without retry or SMTP fallback", async () => {
     await queue();
     deps.resolveAccountRelay = async () => ({

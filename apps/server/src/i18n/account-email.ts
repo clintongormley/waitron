@@ -2,6 +2,8 @@ export const ACCOUNT_EMAIL_WORDS = {
   en: {
     invitationSubject: "Set up your Waitron account",
     resetSubject: "Reset your Waitron password",
+    code: (code: string) => `Code: ${code}`,
+    codeExpiry: (expiry: string) => `Expires: ${expiry}`,
     emailChangeSubject: "Confirm your new Waitron email",
     hello: (name: string) => `Hello ${name},`,
     yourRoles: (roles: string) => `Your roles: ${roles}.`,
@@ -21,6 +23,8 @@ export const ACCOUNT_EMAIL_WORDS = {
   es: {
     invitationSubject: "Configura tu cuenta de Waitron",
     resetSubject: "Restablece tu contraseña de Waitron",
+    code: (code: string) => `Código: ${code}`,
+    codeExpiry: (expiry: string) => `Caduca: ${expiry}`,
     emailChangeSubject: "Confirma tu nuevo correo de Waitron",
     hello: (name: string) => `Hola ${name},`,
     yourRoles: (roles: string) => `Tus roles: ${roles}.`,

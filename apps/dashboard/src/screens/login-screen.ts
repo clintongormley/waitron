@@ -37,6 +37,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { PasskeyOptions } from "../api/account-api.js";
 import { signalUnknownPasskey } from "../passkey-signals.js";
 import { preparePermissionReturn } from "../permission-continuation.js";
+import { loginRecoveryForm, resetCodeFields } from "./login-recovery-form.js";
 import {
   forgetLoginPreference,
   readLoginPreference,
@@ -294,6 +295,8 @@ export class LoginScreen extends LitElement {
   @state() private busy = false;
   @state() private email = actionEmailFromUrl() || this.rememberedLogin?.email || "";
   @state() private password = "";
+  @state() private resetCode = "";
+  @state() private repeatPassword = "";
   @state() private secondFactor = "";
   @state() private factorMode: "totp" | "recovery" = "totp";
   @state() private pin = "";
@@ -308,7 +311,6 @@ export class LoginScreen extends LitElement {
   @state() private token: string | null = new URLSearchParams(window.location.search).get("token");
   @state() private actionPurpose: AccountActionPurpose | null = actionPurposeFromUrl();
   @state() private actionValidated = false;
-  @state() private actionResent = false;
   private readonly resetDeadlines = new Map<string, number>();
   readonly #resetClock = new TickingClock(
     this,
@@ -383,7 +385,6 @@ export class LoginScreen extends LitElement {
     this.token = null;
     this.actionPurpose = null;
     this.actionValidated = false;
-    this.actionResent = false;
     this.#resetLoginForm();
   };
 
@@ -495,6 +496,8 @@ export class LoginScreen extends LitElement {
         return new Set(["password"]);
       case "factor":
         return new Set(["one-time-code"]);
+      case "reset-sent":
+        return new Set(resetCodeFields);
       case "setup-passkey":
         return new Set(this.passkeyFactorRequired ? ["one-time-code"] : []);
       default:
@@ -524,6 +527,13 @@ export class LoginScreen extends LitElement {
         errors["one-time-code"] = t("form.factor_required");
       // On the code step the password is not shown, so this reaches the message above the action.
       if (this.password === "") errors.password = t("form.password_required");
+    } else if (this.step === "reset-sent") {
+      if (!/^[0-9]{6}$/.test(this.resetCode)) errors["reset-code"] = t("login.reset_code_required");
+      if (this.password === "") errors["new-password"] = t("form.password_required");
+      else if (this.password.length < 8) errors["new-password"] = codeMessage("password.too_short");
+      if (this.repeatPassword === "") errors["repeat-password"] = t("form.password_required");
+      else if (this.password !== this.repeatPassword)
+        errors["repeat-password"] = t("account.password_mismatch");
     } else if (this.step === "setup-passkey") {
       if (this.passkeyFactorRequired && this.secondFactor === "")
         errors["one-time-code"] = t("form.factor_required");
@@ -562,9 +572,11 @@ export class LoginScreen extends LitElement {
       messages.unshift(
         this.errorKey === "password.invalid" && (this.step === "password" || this.step === "factor")
           ? t("login.failed")
-          : this.errorKey === "passkey.not_registered"
-            ? t(this.passkeyForgotten ? "login.passkey_forgotten" : "login.passkey_unknown")
-            : codeMessage(this.errorKey, undefined, this.refusal?.params),
+          : this.step === "reset-sent" && this.errorKey === "account_action.invalid"
+            ? t("login.reset_code_invalid")
+            : this.errorKey === "passkey.not_registered"
+              ? t(this.passkeyForgotten ? "login.passkey_forgotten" : "login.passkey_unknown")
+              : codeMessage(this.errorKey, undefined, this.refusal?.params),
       );
     const invalid = this.attempted ? Object.keys(this.#validate()) : [];
     return {
@@ -600,12 +612,14 @@ export class LoginScreen extends LitElement {
 
   #clearSecrets(): void {
     for (const input of this.shadowRoot?.querySelectorAll<HTMLElementTagNameMap["wt-input"]>(
-      'wt-input[name="password"], wt-input[name="new-password"], wt-input[name="new-pin"], wt-input[name="one-time-code"]',
+      'wt-input[name="password"], wt-input[name="new-password"], wt-input[name="new-pin"], wt-input[name="one-time-code"], wt-input[name="repeat-password"], wt-input[name="reset-code"]',
     ) ?? []) {
       input.maskPassword();
       input.value = "";
     }
     this.password = "";
+    this.repeatPassword = "";
+    this.resetCode = "";
     this.secondFactor = "";
     this.factorMode = "totp";
     this.pin = "";
@@ -665,7 +679,6 @@ export class LoginScreen extends LitElement {
       this.token = null;
       this.actionPurpose = null;
       this.actionValidated = false;
-      this.actionResent = false;
       this.#resetLoginForm();
     };
     if (new URLSearchParams(window.location.search).has("token")) {
@@ -693,7 +706,6 @@ export class LoginScreen extends LitElement {
       this.email = inspection.email;
       this.actionPurpose = inspection.purpose;
       this.actionValidated = true;
-      this.actionResent = false;
       this.#focusField("new-password");
     } catch (error) {
       if (!this.#current(generation)) return;
@@ -706,11 +718,22 @@ export class LoginScreen extends LitElement {
   async #requestAccountLink(): Promise<void> {
     if (this.busy) return;
     const generation = this.#generation;
+    const connection = this.#connection;
+    const email = this.email;
+    if (!isValidEmail(email)) {
+      await this.#cancelAccountAction();
+      return;
+    }
     this.busy = true;
     this.errorKey = null;
     try {
-      await this.api.requestPasswordReset(this.email);
-      if (this.#current(generation)) this.actionResent = true;
+      await this.api.requestPasswordReset(email);
+      if (!this.#current(generation)) return;
+      await this.#cancelAccountAction();
+      if (!this.isConnected || this.#connection !== connection || this.token !== null) return;
+      this.#cancelPasskeyCeremony();
+      this.email = email;
+      this.#markResetSent();
     } catch (error) {
       if (!this.#current(generation)) return;
       this.errorKey = codeOf(error);
@@ -780,7 +803,7 @@ export class LoginScreen extends LitElement {
     if (this.busy) return;
     this.errorKey = null;
     if (this.#resetSeconds() > 0) {
-      this.step = "reset-sent";
+      this.#showResetForm();
       return;
     }
     const generation = this.#generation;
@@ -788,10 +811,7 @@ export class LoginScreen extends LitElement {
     try {
       await this.api.requestPasswordReset(this.email);
       if (!this.#current(generation)) return;
-      this.resetDeadlines.set(this.email.trim().toLowerCase(), Date.now() + 60_000);
-      this.#resetClock.stop();
-      this.#resetClock.start();
-      this.step = "reset-sent";
+      this.#markResetSent();
     } catch (error) {
       if (!this.#current(generation)) return;
       this.errorKey = codeOf(error);
@@ -800,9 +820,26 @@ export class LoginScreen extends LitElement {
     }
   }
 
+  #markResetSent(): void {
+    this.resetDeadlines.set(this.email.trim().toLowerCase(), Date.now() + 60_000);
+    this.#resetClock.stop();
+    this.#resetClock.start();
+    this.#showResetForm();
+  }
+
+  #showResetForm(): void {
+    if (this.step !== "reset-sent") this.#clearSecrets();
+    this.resetCode = "";
+    this.attempted = false;
+    this.step = "reset-sent";
+    this.#focusField("reset-code");
+  }
+
   async #completeAccount(): Promise<void> {
-    if (this.busy || !this.actionValidated || this.token === null) return;
-    if (this.actionPurpose === null) {
+    const resetByCode = this.step === "reset-sent" && this.token === null;
+    if (this.busy || (!resetByCode && (!this.actionValidated || this.token === null))) return;
+    const purpose = resetByCode ? "password_reset" : this.actionPurpose;
+    if (purpose === null) {
       this.errorKey = "account_action.invalid";
       return;
     }
@@ -814,28 +851,29 @@ export class LoginScreen extends LitElement {
     const generation = this.#generation;
     const submittedEmail = this.email;
     try {
-      const out =
-        this.actionPurpose === "invitation"
-          ? await this.api.completeAccountAction(
-              this.token,
-              this.actionPurpose,
-              this.password,
-              this.pin,
-            )
-          : await this.api.completeAccountAction(this.token, this.actionPurpose, this.password);
+      const out = resetByCode
+        ? await this.api.completePasswordResetByCode({
+            email: submittedEmail,
+            code: this.resetCode,
+            password: submittedPassword,
+          })
+        : await this.api.completeAccountAction(
+            this.token!,
+            purpose,
+            submittedPassword,
+            ...(purpose === "invitation" ? [this.pin] : []),
+          );
       if (!this.#current(generation)) return;
-      const accountSetup = this.actionPurpose === "invitation";
-      const completedEmail = submittedEmail;
       this.busy = false;
       const connection = this.#connection;
       await this.#cancelAccountAction();
       if (!this.isConnected || connection !== this.#connection) return;
-      this.email = completedEmail;
+      this.email = submittedEmail;
       if (out.authenticated) {
         this.password = submittedPassword;
         this.#offerPasskey({
           personId: out.personId,
-          accountSetup,
+          accountSetup: purpose === "invitation",
           loginMethod: "password",
           rememberEmail: false,
         });
@@ -1307,7 +1345,6 @@ export class LoginScreen extends LitElement {
             !this.actionValidated
               ? html`
                   <p role="status">${t("account.validating_link")}</p>
-                  ${this.actionResent ? html`<p role="status">${t("account.link_resent")}</p>` : nothing}
                   <wt-form-actions .error=${form.bottom}>
                     <wt-button
                       slot="cancel"
@@ -1319,13 +1356,13 @@ export class LoginScreen extends LitElement {
                     >
                   </wt-form-actions>
                   ${
-                    this.errorKey === "account_action.invalid" || this.actionResent
+                    this.errorKey === "account_action.invalid"
                       ? html`<wt-button
                           variant="ghost"
                           data-test="resend-account-link"
                           ?disabled=${this.busy}
                           @click=${() => void this.#requestAccountLink()}
-                          >${t("account.resend_link")}</wt-button
+                          >${t("account.resend_email")}</wt-button
                         >`
                       : nothing
                   }
@@ -1604,23 +1641,28 @@ export class LoginScreen extends LitElement {
                           </wt-form-actions>
                         `
                       : this.step === "reset-sent"
-                        ? html`
-                            <h1>${t("login.check_email")}</h1>
-                            ${this.#renderLoginContext()}
-                            <p data-test="reset-sent" role="status">
-                              ${fill("login.reset_sent", { email: this.email })}
-                            </p>
-                            <p class="alternative-hint">${t("login.reset_delivery_hint")}</p>
-                            <wt-form-actions .error=${form.bottom}>
-                              <wt-button
-                                variant="primary"
-                                data-test="resend-reset"
-                                ?disabled=${this.busy || resetSeconds > 0}
-                                @click=${() => void this.#requestPasswordReset()}
-                                >${resetSeconds > 0 ? t("login.resend_countdown").replace("{seconds}", String(resetSeconds)) : t("login.resend_link")}</wt-button
-                              >
-                            </wt-form-actions>
-                          `
+                        ? loginRecoveryForm({
+                            email: this.email,
+                            values: {
+                              "reset-code": this.resetCode,
+                              "new-password": this.password,
+                              "repeat-password": this.repeatPassword,
+                            },
+                            errors: form.fields,
+                            error: form.bottom,
+                            busy: this.busy,
+                            blocked: form.blocked,
+                            resendSeconds: resetSeconds,
+                            change: (field, value) => {
+                              if (field === "reset-code") this.resetCode = value.trim();
+                              else if (field === "new-password") this.password = value;
+                              else this.repeatPassword = value;
+                              this.#dismissRefusal(field);
+                            },
+                            submit: () => void this.#completeAccount(),
+                            resend: () => void this.#requestPasswordReset(),
+                            changeAccount: () => this.#cancelLogin(),
+                          })
                         : nothing
         }
         ${this.#privacyLink()}

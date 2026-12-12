@@ -255,8 +255,9 @@ describe("a running venue's account email clock", () => {
             return true;
           })
           .toBe(true);
-        const oldTime = path === "invitation" ? "14:00 CEST" : "14:30 CEST";
-        const newTime = path === "invitation" ? "13:00 WEST" : "13:30 WEST";
+        const minute = { invitation: "00", password_reset: "10", profile: "30" }[path];
+        const oldTime = `14:${minute} CEST`;
+        const newTime = `13:${minute} WEST`;
         const before = await send(0);
         expect(before).toContain(oldTime);
         expect(before).not.toContain(newTime);
@@ -310,9 +311,9 @@ describe("a running venue's account email clock", () => {
         expect(unchanged).not.toContain(oldTime);
         console.info("Account email expiry evidence", {
           path,
-          before: before.match(/This single-use link expires at .+/)?.[0],
-          after: after.match(/This single-use link expires at .+/)?.[0],
-          unchanged: unchanged.match(/This single-use link expires at .+/)?.[0],
+          before: before.match(/(?:This single-use link expires at|Expires:) .+/)?.[0],
+          after: after.match(/(?:This single-use link expires at|Expires:) .+/)?.[0],
+          unchanged: unchanged.match(/(?:This single-use link expires at|Expires:) .+/)?.[0],
         });
       } finally {
         await close();

@@ -25,7 +25,7 @@ correo que ofrezca inicio de sesión con nombre de usuario y contraseña. Si el 
 iniciar sesión, usa durante la configuración uno que lo ofrezca y cámbialo después por el tuyo en **Sistema → Correo**, donde **Usar
 autenticación** puede quedar desactivado. Puedes omitir el servidor en desarrollo o si
 [eliges Cloud para el correo del personal durante la configuración de prueba](email.md#cloud-staff-email).
-Si usas tu propio servidor, al guardarlo las invitaciones y los enlaces para restablecer
+Si usas tu propio servidor, al guardarlo las invitaciones y los códigos para restablecer
 contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver cómo se envían las
 facturas. En un servidor de pruebas, Cloud envía las facturas si has activado el correo de pago
 en Waitron Cloud y has dejado en blanco el servidor de correo. Si guardas tu propio servidor de correo, tiene prioridad. Los
@@ -65,7 +65,7 @@ si puedes exportar informes.
 En un servidor de pruebas, abre **Preparación** e inicia sesión en Waitron Cloud. En el paso de correo,
 marca **Enviar el correo del personal a través de Waitron Cloud**. Deja el servidor de correo
 en blanco y continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
-al personal, enlaces para restablecer contraseñas y códigos de cambio de correo.
+al personal, códigos para restablecer contraseñas y códigos de cambio de correo.
 
 Si el servidor no ha podido comprobar el correo del personal en Cloud, pulsa **Volver a intentar**.
 Si te pide que vuelvas a iniciar sesión, pulsa **Iniciar sesión en Waitron Cloud** y continúa desde
@@ -88,10 +88,10 @@ no está disponible, pulsa **Configurar servidor de correo**. Si la página ofre
 
 ## Correo de cuentas a través de Cloud de prueba {#cloud-account-email}
 
-Tu servidor de correo guardado envía las invitaciones, los enlaces para restablecer contraseñas y
+Tu servidor de correo guardado envía las invitaciones, los códigos para restablecer contraseñas y
 los códigos de cambio de correo. Si dejas el servidor en blanco y activas el correo de Cloud de
 prueba, Cloud envía esos mensajes. Si **Sistema → Correo** indica que Waitron Cloud envía las
-invitaciones y los enlaces para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
+invitaciones y los códigos para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
 el servidor de correo.
 En Demostración fuera de desarrollo, activa el correo de Cloud para enviar al buzón real del
 destinatario. Si no lo activas, abre la **Bandeja de correo** de Demostración.
@@ -100,12 +100,12 @@ En un servidor configurado para enviar registros fiscales de prueba, los encarga
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud de prueba
 si activas el correo de Cloud y dejas en blanco el servidor de correo.
 
-Los enlaces de Cloud vuelven a tu servidor. Ábrelos desde una red que pueda acceder a él. La
+Los enlaces de invitación de Cloud vuelven a tu servidor. Ábrelos desde una red que pueda acceder a él. La
 invitación de Cloud no incluye tus roles ni el enlace opcional de privacidad del local. Si no
 llega un correo, solicita un enlace o código nuevo; un mensaje anterior aún puede llegar después.
 Si dependes del correo de Cloud y deja de estar disponible, restablece Cloud. Fuera de
 Demostración, también puedes añadir un servidor de correo en **Sistema → Correo**. Si los ajustes
-de correo guardados no funcionan, las invitaciones, los enlaces para restablecer contraseñas y
+de correo guardados no funcionan, las invitaciones, los códigos para restablecer contraseñas y
 los códigos de cambio de correo que ya están en cola quedan pendientes. Corrige los ajustes y
 envía otra prueba antes de solicitar un enlace o código nuevo.
 

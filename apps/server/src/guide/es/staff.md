@@ -46,18 +46,19 @@ electrónico hasta que lo añadas con **Editar…**. Solo puedes cambiar el acce
 Abre **Roles de acceso — lo que puede hacer**, marca los roles necesarios y desmarca los que
 quieras quitar. Pulsa **Guardar roles de acceso**. Los roles bloqueados siguen marcados. Solo
 puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol de acceso** puede
-entrar y usar sus páginas personales. Cambiar los roles no cancela sus invitaciones ni enlaces para
+entrar y usar sus páginas personales. Cambiar los roles no cancela sus invitaciones ni códigos para
 restablecer la contraseña. Guarda los nombres y datos de contacto por separado.
 
-Para configurar el envío de estos enlaces, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla: solo funciona el enlace más reciente. Si un reintento indica que no ha cambiado nada, espera un minuto.
+Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona el enlace más reciente. Si un reintento indica que no ha cambiado nada, espera un minuto.
 
 Para iniciar sesión con otra dirección de correo, pulsa **Cambiar** junto a la dirección en la pantalla de inicio de sesión.
 
 En la pantalla de passkey, **Entrar con passkey** inicia la verificación y
-**Usar tu contraseña** abre la pantalla de contraseña. En la pantalla de contraseña, **¿Has olvidado tu contraseña?** solicita un
-correo con un enlace para elegir una nueva. La confirmación es la misma para todas las direcciones;
-no confirma que exista una cuenta ni que pueda acceder. Restablecer la contraseña no habilita una
-cuenta deshabilitada.
+**Usar tu contraseña** abre la pantalla de contraseña. Allí, pulsa **¿Has olvidado tu contraseña?**.
+Introduce el código de seis dígitos de tu correo, escribe dos veces la contraseña nueva y pulsa
+**Guardar contraseña**. El servidor comprueba el código, así que puedes hacerlo desde la red local.
+Si solicitas otro código, usa el más reciente. La confirmación es la misma para todas las direcciones.
+Restablecer la contraseña no habilita una cuenta deshabilitada.
 
 Waitron te pide que vuelvas a identificarte antes de invitar a alguien, reenviar una invitación,
 restablecer su acceso, deshabilitar o volver a habilitar su cuenta, o cambiar un correo, rol o

@@ -56,6 +56,26 @@ export function composeAccountEmail(
   };
   const expiry = expiryInVenue(message.expiresAt);
   const codeExpiry = expiryInVenue(message.codeExpiresAt ?? message.expiresAt);
+  const privacy =
+    config.privacyNoticeUrl === undefined
+      ? ""
+      : `<p><a href="${escapeHtml(config.privacyNoticeUrl)}">${escapeHtml(copy.privacy)}</a></p>`;
+  if (message.purpose === "password_reset" && message.code !== undefined) {
+    const lines = [
+      copy.hello(message.displayName),
+      subject,
+      copy.code(message.code),
+      copy.codeExpiry(codeExpiry),
+    ];
+    return {
+      subject,
+      text: [
+        ...lines,
+        ...(config.privacyNoticeUrl === undefined ? [] : [copy.privacy, config.privacyNoticeUrl]),
+      ].join("\n"),
+      html: [...lines.map((line) => `<p>${escapeHtml(line)}</p>`), privacy].join("\n"),
+    };
+  }
   const codeCopy =
     message.code !== undefined && message.purpose === "email_change"
       ? copy.emailChangeCode(message.code, codeExpiry)
@@ -83,10 +103,6 @@ ${rolesLine === undefined ? "" : `<p>${escapeHtml(rolesLine)}</p>\n`}<p><a href=
 ${codeCopy === undefined ? "" : `<p>${escapeHtml(codeCopy)}</p>`}
 <p>${escapeHtml(copy.expires(expiry))}</p>
 <p>${escapeHtml(copy.ignore)}</p>
-${
-  config.privacyNoticeUrl === undefined
-    ? ""
-    : `<p><a href="${escapeHtml(config.privacyNoticeUrl)}">${escapeHtml(copy.privacy)}</a></p>`
-}`;
+${privacy}`;
   return { subject, text, html };
 }

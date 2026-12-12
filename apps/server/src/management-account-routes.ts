@@ -10,6 +10,7 @@ import {
   queueAccountRecovery,
   inspectAccountAction,
   completeAccountAction,
+  completePasswordResetByCode,
   endManagementSession,
 } from "@waitron/identity";
 import type { PasswordThrottle } from "@waitron/provisioning";
@@ -175,7 +176,25 @@ export function mountManagementAccountRoutes(
         purpose?: unknown;
         password?: unknown;
         pin?: unknown;
+        email?: unknown;
+        code?: unknown;
       }>(c);
+      if (
+        body.purpose === "password_reset" &&
+        body.token === undefined &&
+        typeof body.email === "string" &&
+        typeof body.code === "string" &&
+        typeof body.password === "string"
+      ) {
+        const { email, code, password } = body;
+        completionRateLimiter.check(email.trim().toLowerCase());
+        const reset = await withTransaction(deps.db, (tx) =>
+          completePasswordResetByCode(tx, { email, code, password, keyRing: credentialKeyRing }),
+        );
+        if (reset === null) throw new AppError("account_action.invalid", {});
+        clearManagementCookie(c);
+        return c.json({ personId: reset.personId, authenticated: false });
+      }
       completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
       if (
         typeof body.token !== "string" ||

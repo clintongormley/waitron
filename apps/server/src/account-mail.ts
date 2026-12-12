@@ -40,8 +40,9 @@ export function accountActionMail(deps: {
       return { recipient: issued.email, prepared: { issued, origin: params.origin, roles } };
     },
     async compose({ issued, origin, roles }) {
+      const resetCode = issued.purpose === "password_reset" ? issued.code : undefined;
       let actionUrl = deps.emailChangeUrl;
-      if (issued.purpose !== "email_change") {
+      if (issued.purpose !== "email_change" && resetCode === undefined) {
         const url = new URL("/account", origin ?? deps.emailChangeUrl);
         url.searchParams.set("token", issued.token);
         url.searchParams.set("purpose", issued.purpose);
@@ -62,10 +63,14 @@ export function accountActionMail(deps: {
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          expiresAt: issued.expiresAt,
-          ...(issued.purpose === "email_change"
-            ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
-            : { token: issued.token }),
+          ...(resetCode === undefined
+            ? {
+                expiresAt: issued.expiresAt,
+                ...(issued.purpose === "email_change"
+                  ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
+                  : { token: issued.token }),
+              }
+            : { code: resetCode, expiresAt: issued.codeExpiresAt! }),
         },
       };
     },

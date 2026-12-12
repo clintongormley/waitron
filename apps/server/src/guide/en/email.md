@@ -23,7 +23,7 @@ address. Setup tests only a mail server that offers a username-and-password logi
 without a login, use one that has a login during setup, then switch to yours in **System → Email**,
 where **Use authentication** can stay off. You can skip the mail server in development or when you
 [choose Cloud for staff email during test setup](email.md#cloud-staff-email). If you use your own mail server, saving it
-sends invitations and password-reset links to real inboxes. Check **System → Email** to see how
+sends invitations and password reset codes to real inboxes. Check **System → Email** to see how
 invoices are sent. On a test box, Cloud sends invoices if you have enabled paid email in Waitron
 Cloud and left the mail server blank. Your own mail server takes priority when you save one. Development boxes
 keep invoice email locally.
@@ -57,7 +57,7 @@ To see an earlier day, open **Sales & takings** and select the day. Choose a pri
 
 In Prepare on a test box, sign in to Waitron Cloud and tick **Send staff email through Waitron
 Cloud** on the email step. Leave the mail server blank and continue. Once the box restarts and
-connects, Cloud can send staff invitations, password-reset links and email-change codes.
+connects, Cloud can send staff invitations, password reset codes and email-change codes.
 
 If the box could not check Cloud staff email, choose **Try again**. If it asks you to sign in again,
 choose **Sign in to Waitron Cloud** and continue from the venue details. You can also enter and
@@ -78,9 +78,9 @@ first if the page offers it.
 
 ## Account email through test Cloud {#cloud-account-email}
 
-Invitations, password-reset links and email-change codes use your saved mail server. If you
+Invitations, password reset codes and email-change codes use your saved mail server. If you
 leave the mail server blank and enable email through test Cloud, Cloud sends those messages.
-If **System → Email** shows that Waitron Cloud sends invitations and password-reset links, you can
+If **System → Email** shows that Waitron Cloud sends invitations and password reset codes, you can
 send them with the mail server left blank.
 In Demo outside development, enable Cloud email to send to the recipient's real inbox. Otherwise,
 open Demo's **Email inbox**.
@@ -88,7 +88,7 @@ open Demo's **Email inbox**.
 On a box configured for test filings, managers with an email address can receive certificate
 expiry reminders through test Cloud when Cloud email is on and the box has no mail server.
 
-Cloud account links lead back to your box. Open them on a network that can reach it. Cloud's
+Cloud invitation links lead back to your box. Open them on a network that can reach it. Cloud's
 invitation does not list your roles or include the venue's optional privacy link. If an email
 does not arrive, request a fresh link or code; an earlier message may still arrive later.
 If you rely on Cloud email and it becomes unavailable, restore Cloud. Outside Demo, you can

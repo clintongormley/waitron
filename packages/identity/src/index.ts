@@ -143,6 +143,7 @@ export {
   ACCOUNT_ACTION_CODE_ATTEMPTS,
   ACCOUNT_ACTION_CODE_TTL_MS,
   completeAccountAction,
+  completePasswordResetByCode,
   inspectAccountAction,
   issueAccountAction,
   issueQueuedAccountAction,

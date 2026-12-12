@@ -260,8 +260,7 @@ describe("login-screen", () => {
     expect(localStorage.getItem("waitron-login-preference")).toBeNull();
   });
 
-  it("uses a reset heading and unified Spanish replacement confirmation for a reset link", async () => {
-    expect(t("account.link_resent", "es-ES")).toContain("restablecer");
+  it("uses the reset heading for a password reset link", async () => {
     history.replaceState(null, "", "/account?token=reset&purpose=password_reset");
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
     await flush(el);
@@ -942,8 +941,10 @@ describe("login-screen", () => {
       await flush(el);
 
       expect(api.requestPasswordReset).toHaveBeenCalledWith("pending@example.test");
-      expect(el.shadowRoot!.textContent).toContain(t("account.link_resent"));
-      expect(el.shadowRoot!.querySelector("[data-test=resend-account-link]")).not.toBeNull();
+      expect(field(el, "reset-code")).toBeTruthy();
+      expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent).toContain(
+        "pending@example.test",
+      );
     },
   );
 
@@ -1358,6 +1359,38 @@ describe("login-screen", () => {
     expect(resend().disabled).toBe(true);
     el.remove();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("checks the repeated password before asking the box to redeem the email code", async () => {
+    const completePasswordResetByCode = vi
+      .fn()
+      .mockResolvedValue({ personId: "person-1", authenticated: false });
+    const api = stubApi({ completePasswordResetByCode });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    await openPassword(el, "bea@x.com");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=reset-by-email]")!.click();
+    await flush(el);
+
+    expect(field(el, "reset-code")).toBeTruthy();
+    input(el, "reset-code", "012345");
+    input(el, "new-password", "a replacement password");
+    input(el, "repeat-password", "a different password");
+    pressEnter(el, "repeat-password");
+    await flush(el);
+    expect(field(el, "repeat-password").error).toBe(t("account.password_mismatch"));
+    expect(completePasswordResetByCode).not.toHaveBeenCalled();
+
+    input(el, "repeat-password", "a replacement password");
+    await el.updateComplete;
+    pressEnter(el, "repeat-password");
+    await flush(el);
+    expect(completePasswordResetByCode).toHaveBeenCalledExactlyOnceWith({
+      email: "bea@x.com",
+      code: "012345",
+      password: "a replacement password",
+    });
+    expect(field(el, "email").value).toBe("bea@x.com");
+    expect(field(el, "reset-code")).toBeNull();
   });
 
   it("opens a hidden password field from the alternative choices", async () => {
@@ -1952,7 +1985,7 @@ describe("login-screen: emailed account links", () => {
     return { el, api };
   }
 
-  it("sends one new link when Resend is pressed twice before the first request lands", async () => {
+  it("sends one new recovery email when Resend is pressed twice before the first request lands", async () => {
     const request = deferred<void>();
     const { el, api } = await mountExpiredLink({
       requestPasswordReset: vi.fn().mockReturnValue(request.promise),
@@ -1962,10 +1995,10 @@ describe("login-screen: emailed account links", () => {
     request.resolve();
     await flush(el);
     expect(api.requestPasswordReset).toHaveBeenCalledExactlyOnceWith("pending@example.test");
-    expect(el.shadowRoot!.textContent).toContain(t("account.link_resent"));
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
   });
 
-  it("does not report a resent link whose answer arrives after the screen is removed", async () => {
+  it("does not open the code form when a resend answers after the screen is removed", async () => {
     const request = deferred<void>();
     const { el } = await mountExpiredLink({
       requestPasswordReset: vi.fn().mockReturnValue(request.promise),
@@ -1973,7 +2006,7 @@ describe("login-screen: emailed account links", () => {
     click(el, "resend-account-link");
     await whileDetached(el, () => request.resolve());
     expect(el.shadowRoot!.textContent).toContain(t("account.validating_link"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("account.link_resent"));
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
   });
 
   it("explains a refused resend", async () => {
@@ -1983,7 +2016,7 @@ describe("login-screen: emailed account links", () => {
     click(el, "resend-account-link");
     await flush(el);
     expect(await bottomOf(el)).toBe(codeMessage("account_action.rate_limited"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("account.link_resent"));
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
   });
 
   async function mountValidatedInvitation(overrides: Partial<DashboardApi> = {}) {
