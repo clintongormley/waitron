@@ -301,7 +301,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   override updated(changed: PropertyValues): void {
     this.coverUnderlay?.(this.active);
     this.#watchListClosing();
-    if (this.step && changed.has("error") && this.error !== null) void this.#afterRefusal();
+    if (changed.has("error") && this.error !== null) void this.#afterRefusal();
   }
 
   #watchedList?: ShadowRoot;
@@ -327,7 +327,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   /** A refusal disables Authorise or locks the pad, which drops the focus they held to the page,
-   * where the sheet around the step no longer hears Escape. The browser drops it only when it next
+   * where a sheet around the step no longer hears Escape. The browser drops it only when it next
    * draws, so focus still on either of them now is about to be lost. */
   async #afterRefusal(): Promise<void> {
     const controls = [
@@ -335,16 +335,21 @@ export class TillSupervisorOverrideDialog extends LitElement {
     ];
     await Promise.all(controls.map((control) => control.updateComplete));
     if (!this.isConnected) return;
+    // While the approver waits, a window leaves focus on the page: it hears Escape from there, and
+    // the pad takes the digits typed once the wait ends, which Who approves would keep.
+    const move = this.step || this.#wait.remaining === 0;
     const unusable = this.renderRoot.querySelectorAll(".authorize[disabled], .pad-wrap[inert]");
     if (
-      !this.matches(":focus-within") ||
-      [...unusable].some((control) => control.matches(":focus-within"))
+      move &&
+      (!this.matches(":focus-within") ||
+        [...unusable].some((control) => control.matches(":focus-within")))
     )
       this.#focusEntry();
     if (this.#refusalFor(this.selected) === null) return;
     if (this.#wait.remaining === 0) this.#showDots();
     this.#uncutKeys();
-    const rows = scrollersOf(this).find((scroller) => scroller !== null);
+    const pad = this.renderRoot.querySelector("till-numeric-pad");
+    const rows = pad && scrollersOf(pad).find((scroller) => scroller !== null);
     if (rows) this.#refit.observe(rows);
   }
 
@@ -353,16 +358,18 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.#errorText() !== "") this.#uncutKeys();
   });
 
-  /** Where the buttons' top edge cuts a key row, scrolls the rows just far enough that the row is
-   * whole: back with no wait running, where the rows are scrolled that far, so it lies below the
+  /** Where the edge above the buttons cuts a key row, scrolls the rows just far enough that the row
+   * is whole: back with no wait running, where the rows are scrolled that far, so it lies below the
    * edge and the dots row above it moves down rather than up out of view; otherwise on, so it lies
    * above. */
   #uncutKeys(): void {
     const pad = this.renderRoot.querySelector("till-numeric-pad");
     const rows = pad === null ? undefined : scrollersOf(pad).at(-1);
-    const actions = this.renderRoot.querySelector(".step-actions");
-    if (pad === null || rows == null || actions === null) return;
-    const line = actions.getBoundingClientRect().top;
+    if (pad === null || rows == null) return;
+    // The step's buttons stick over the foot of the rows; the others' stand below them.
+    const line =
+      this.renderRoot.querySelector(".step-actions")?.getBoundingClientRect().top ??
+      rows.getBoundingClientRect().bottom;
     const cut = [...(pad.shadowRoot?.querySelectorAll("[data-key]") ?? [])]
       .map((key) => key.getBoundingClientRect())
       .find(({ top, bottom }) => top < line && bottom > line);
@@ -372,7 +379,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     else rows.scrollTop += cut.bottom - line;
   }
 
-  /** Scrolls the rows around a short step so the empty dots row starts them, as far as they scroll. */
+  /** Where the rows scroll, scrolls them so the empty dots row starts them, as far as they scroll. */
   #showDots(): void {
     const dots = this.renderRoot.querySelector(".pin-dots");
     const rows = dots === null ? null : scrollersOf(dots).at(-1);
