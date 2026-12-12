@@ -1590,8 +1590,9 @@ before they take you to the payment. When you select only some dishes in **Items
 warns that the payment cancels the printed receipt or full invoice.
 
 On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
-after this**. If the guest wants a separate document, choose **Separate receipt** or
-**Separate invoice** in place of **Part payment**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
+after this**. If the guest wants a separate document, change **Part payment** to the option beside
+it. It reads **Separate invoice** when the payment has full invoice details and **Separate receipt**
+otherwise. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
 payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right

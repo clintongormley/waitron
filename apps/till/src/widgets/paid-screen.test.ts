@@ -200,7 +200,7 @@ describe("till-paid-screen", () => {
       {
         heading: "Split equally",
         label: "Guest 2: card at the reader",
-        receiptLine: "Own receipt prints when the card goes through",
+        receiptLine: "Separate receipt prints when the card goes through",
       },
       '<p slot="result" data-held>Card payment in progress</p>',
     );
@@ -210,10 +210,10 @@ describe("till-paid-screen", () => {
     expect(tick(el)?.checkVisibility() ?? false).toBe(false);
     expect(amountBlock(el).checkVisibility()).toBe(true);
     expect(text(amountBlock(el))).toBe(
-      "Guest 2: card at the reader Own receipt prints when the card goes through",
+      "Guest 2: card at the reader Separate receipt prints when the card goes through",
     );
     const line = [...amountBlock(el).querySelectorAll("div")].find(
-      (shown) => text(shown) === "Own receipt prints when the card goes through",
+      (shown) => text(shown) === "Separate receipt prints when the card goes through",
     );
     expect(line?.checkVisibility()).toBe(true);
     const label = amountBlock(el).shadowRoot!.querySelector('[part="label"]')!;
@@ -226,7 +226,7 @@ describe("till-paid-screen", () => {
       {
         heading: "Split equally",
         label: "Guest 2: card at the reader",
-        receiptLine: "Own receipt prints when the card goes through",
+        receiptLine: "Separate receipt prints when the card goes through",
       },
       '<p slot="result" data-held>Card payment in progress</p>',
     );
@@ -239,12 +239,12 @@ describe("till-paid-screen", () => {
     Object.assign(el, {
       heading: "Paid",
       label: "Guest 2 paid",
-      receiptLine: "Own receipt sent to Bar",
+      receiptLine: "Separate receipt sent to Bar",
     });
     el.innerHTML = "";
     await expect
       .poll(() => text(statuses()[0]!))
-      .toBe("Guest 2 paid €24.43 by card Own receipt sent to Bar");
+      .toBe("Guest 2 paid €24.43 by card Separate receipt sent to Bar");
     expect(statuses()).toEqual([announcer]);
   });
 

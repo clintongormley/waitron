@@ -18,8 +18,7 @@ export interface OwnReceiptView {
 
 /** The question's answer, the payment's amount, and the language its line names (null for none:
  * in the usual Pay window the payer's line takes the bill's place, language and all). `switched`
- * is an answer given on An amount's Part payment | Separate receipt choice, which leaves only the
- * payer's line to draw. */
+ * is an answer given on An amount, so Pay draws only the payer's line. */
 export interface OwnReceiptAnswer {
   answer: boolean | null;
   applied: string;

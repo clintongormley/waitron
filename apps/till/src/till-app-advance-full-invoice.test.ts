@@ -515,7 +515,7 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(paidScreen(el)!.receiptLine).toBe("Separate invoice sent to Barra");
   });
 
-  it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Own receipt on Paid once pressed again", async () => {
+  it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Separate receipt on Paid once pressed again", async () => {
     const el = await cardSeparateChosen(fullInvoiceBill);
     await pressOnLine(el, "[data-receipt-instead]");
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
@@ -573,8 +573,16 @@ describe("till-app: a part payer's own full invoice", () => {
       await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
     }
     await backToAmount(el);
+    const separateLabel = () =>
+      segmentedButton(
+        dialog(el)!.shadowRoot!,
+        "[data-amount-receipt] wt-segmented-control",
+        "separate",
+      )?.textContent?.trim();
+    if (heldReceipt) await expect.poll(separateLabel).toBe("Separate receipt");
     quoted = "3500.00";
     await type(el, "amount", "3500");
+    if (heldReceipt) await expect.poll(separateLabel).toBe("Separate invoice");
     await reviewAmount(el);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
     return el;

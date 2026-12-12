@@ -339,10 +339,10 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
   it.each([
     [
       { by: "email", address: "acme@example.es" },
-      "Own invoice is being emailed to acme@example.es",
+      "Separate invoice is being emailed to acme@example.es",
     ],
-    [{ by: "print", printer: "Office" }, "Own invoice goes to Office"],
-    [{ by: "print", printer: null }, "Own invoice goes to the A4 printer"],
+    [{ by: "print", printer: "Office" }, "Separate invoice goes to Office"],
+    [{ by: "print", printer: null }, "Separate invoice goes to the A4 printer"],
   ] as const)(
     "on a full-invoice bill, says how the payer's own invoice was sent (%o)",
     async (delivery, line) => {
@@ -363,12 +363,12 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     } as const;
     const { el, quotes } = await started(false, { savedInvoice: first });
     await takeAmount(el, quotes, "p1", { hasTicket: true });
-    expect(paid(el)?.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+    expect(paid(el)?.receiptLine).toBe("Separate invoice is being emailed to first@example.es");
 
     el.savedInvoice = { ...first, delivery: { by: "email", address: "second@example.es" } };
     await settle(el);
 
-    expect(paid(el)?.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+    expect(paid(el)?.receiptLine).toBe("Separate invoice is being emailed to first@example.es");
   });
 
   it.each([
@@ -378,7 +378,7 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
         line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true },
         invoice: { invoiceType: "F1", recipient: acmeRecipient, delivery: acmeChoice },
       },
-      "Own invoice is being emailed to acme@example.com",
+      "Separate invoice is being emailed to acme@example.com",
     ],
   ] as const)(
     "on a full-invoice bill, says what was sent for the payer's own receipt, not the bill's (%o)",
@@ -608,12 +608,12 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       { change: null, paymentId: "p1" },
       separateReceipt,
     );
-    expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+    expect(paid(el)!.receiptLine).toBe("Separate invoice is being emailed to first@example.es");
 
     el.savedInvoice = { ...first, delivery: { by: "email", address: "second@example.es" } };
     await settle(el);
 
-    expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+    expect(paid(el)!.receiptLine).toBe("Separate invoice is being emailed to first@example.es");
   });
 
   it.each([
@@ -623,7 +623,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true },
         invoice: { invoiceType: "F1", recipient: acmeRecipient, delivery: acmeChoice },
       },
-      "Own invoice is being emailed to acme@example.com",
+      "Separate invoice is being emailed to acme@example.com",
     ],
   ] as const)(
     "on a full-invoice bill, says what was sent for Guest 1's own receipt, not the bill's (%o)",
@@ -778,7 +778,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
   it("on a phone, the own receipt waits beside a card at the reader", async () => {
     const el = await cardAtReader();
 
-    const waiting = "Own receipt prints when the card goes through";
+    const waiting = "Separate receipt prints when the card goes through";
     const line = [...paid(el)!.shadowRoot!.querySelectorAll("div")].find(
       (shown) => text(shown) === waiting,
     );
@@ -800,14 +800,14 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
   it("on a phone, a card that goes through after the printer was switched off says it was not printed", async () => {
     const el = await cardAtReader();
     await cardThrough(el, equipmentItem("p1", "Bar", { available: false }));
-    expect(paid(el)!.receiptLine).toBe("Own receipt not printed: Bar is switched off");
+    expect(paid(el)!.receiptLine).toBe("Separate receipt not printed: Bar is switched off");
   });
 
   it.each([
     [null, "Separate receipt sent to Bar"],
     [
       { line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true } },
-      "Own invoice is being emailed to acme@example.com",
+      "Separate invoice is being emailed to acme@example.com",
     ],
   ] as const)(
     "Check again keeps the guest's own receipt and the invoice it first named, which the request sent again still asks for (%o)",

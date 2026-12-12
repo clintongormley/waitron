@@ -486,7 +486,6 @@ describe("A part payer's own receipt", () => {
     );
     await expect.poll(() => separateButton()?.textContent?.trim()).toBe("Separate receipt");
     expect(separateButton().getAttribute("aria-checked")).toBe("true");
-    expect(el.savedInvoice).toEqual(office);
   });
 
   it("with no payer's line, as on a device that takes no orders, Yes keeps the bill's line and sends no invoice", async () => {

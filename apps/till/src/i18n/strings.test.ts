@@ -490,11 +490,11 @@ it("says why a guest's own receipt was not printed, by its cause, in both langua
     ]),
   ).toEqual([
     [
-      "Own receipt not printed: no receipt printer is assigned to this device",
+      "Separate receipt not printed: no receipt printer is assigned to this device",
       "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
     ],
     [
-      "Own receipt not printed: {printer} is switched off",
+      "Separate receipt not printed: {printer} is switched off",
       "Ticket propio sin imprimir: {printer} está desactivada",
     ],
   ]);
