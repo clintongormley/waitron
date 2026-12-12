@@ -4,7 +4,7 @@ import { placeOrder } from "./order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
-import { devices, invoiceSeries, sales } from "@waitron/db";
+import { devices, invoiceSeries, saleLines, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { recordCorrection, recordSale, recordVoid } from "@waitron/core";
 import { loginWithPin, startManagementSession } from "@waitron/identity";
@@ -197,9 +197,16 @@ export function credit(venue: BillVenue, billId: string, base: string, total: st
 }
 
 /** A corrective raising the bill's invoice by `base` at 10%, totalling `total`, through
- * `recordCorrection`. */
-export function charge(venue: BillVenue, billId: string, base: string, total: string) {
-  return correctInvoice(venue, billId, "1", base, total);
+ * `recordCorrection`. With `onDish` it raises the bill's one dish above its price, which is filed
+ * by differences and not as a restatement. */
+export function charge(
+  venue: BillVenue,
+  billId: string,
+  base: string,
+  total: string,
+  { onDish = false } = {},
+) {
+  return correctInvoice(venue, billId, "1", base, total, onDish);
 }
 
 async function correctInvoice(
@@ -208,6 +215,7 @@ async function correctInvoice(
   quantity: "1" | "-1",
   base: string,
   total: string,
+  onDish = false,
 ): Promise<void> {
   const name = quantity === "-1" ? "Descuento" : "Surcharge";
   const saleId = await invoiceOf(venue, billId);
@@ -218,6 +226,9 @@ async function correctInvoice(
       .where(
         and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
       );
+    const [dish] = onDish
+      ? await tx.select({ id: saleLines.id }).from(saleLines).where(eq(saleLines.saleId, saleId))
+      : [];
     const session = await adminSession(venue, tx);
     await recordCorrection(tx, venue.backend, {
       operationDescription: "Restaurante",
@@ -235,6 +246,7 @@ async function correctInvoice(
           unitPrice: base,
           vatRate: "10.00",
           lineTotal: quantity === "-1" ? `-${base}` : base,
+          ...(dish && { correctsLineId: dish.id }),
         },
       ],
       clock: venue.clock,

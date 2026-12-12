@@ -21,6 +21,7 @@ import {
   refunds,
   copiedBillAnswers,
   returnedSaleBills,
+  triggerRaised,
   withTransaction,
 } from "@waitron/db";
 import { saleId } from "@waitron/shared";
@@ -28,11 +29,13 @@ import { seedPerson, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { archiveTo, openBackupQuery } from "@waitron/store";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { recordTakeover } from "../test/takeover-fixture.js";
+import { openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { inspectReturnedPayments } from "./handover-return.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { appendToChain, readChainHead } from "./chain.js";
+import type { ChainRange } from "./handover-unreturned.js";
+import { currentSif } from "./registro-sif.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import {
   makeReturnedBatches,
@@ -535,7 +538,7 @@ it("reads only the named tail of an earlier box's chain, with its delivery state
   ]);
 });
 
-it("reads two earlier boxes' records box by box", async () => {
+it("reads two earlier boxes' records in the order their installations were opened", async () => {
   const one = await seedNode(suite.db, "One");
   const two = await seedNode(suite.db, "Two");
   const appended = [
@@ -552,17 +555,8 @@ it("reads two earlier boxes' records box by box", async () => {
     ]),
   );
 
-  const [first, second] = [one, two].sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1));
-  const inBoxOrder = [first!, second!].flatMap((node) =>
-    appended.filter((record) => record.nodeId === node.nodeId).map((record) => record.recordId),
-  );
-  expect(returned.records.map((row) => row.id)).toEqual(inBoxOrder);
-  expect(returned.records.map((row) => [row.node_id, row.secuencia])).toEqual([
-    [first!.nodeId, 1],
-    [first!.nodeId, 2],
-    [second!.nodeId, 1],
-    [second!.nodeId, 2],
-  ]);
+  const [one1, two1, one2, two2] = appended.map((record) => record.recordId);
+  expect(returned.records.map((row) => row.id)).toEqual([one1, one2, two1, two2]);
 });
 
 it("reads a whole earlier chain with its corrective's parent sale and payments", async () => {
@@ -901,6 +895,25 @@ it("returns late tender and settlement facts even for an already-held original",
       receiveReturnedOriginals(tx, source.nodeId, returned, now),
     ),
   ).toEqual({ complete: true });
+});
+
+it("stores a late void sent with its sale's held record but not the sale", async () => {
+  const source = await original("Source", 1, copyBase);
+  await receiveOwn(source);
+  await suite.db.insert(saleVoids).values({
+    id: "late-void",
+    saleId: source.saleId,
+    reason: "Incorrect invoice",
+    voidedAt: "2026-07-20T17:21:00.000Z",
+  });
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  expect(returned.voids.map((row) => row.id)).toEqual(["late-void"]);
+  returned.sales = [];
+
+  expect(await receiveOwnBatch(source, returned)).toEqual({ complete: true });
+  expect(receiver.db.all<ReturnRow>(sql`select * from sale_voids`)).toEqual(returned.voids);
 });
 
 it.each(["node", "series", "sif"])(
@@ -2027,8 +2040,12 @@ function readTail(node: SeededNode, after: number) {
 
 async function receiveOwn(node: SeededNode) {
   const own = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, node.nodeId));
-  await withTransaction(receiver.db, (tx) =>
-    receiveReturnedOriginals(tx, node.nodeId, own, returnedAt),
+  await receiveOwnBatch(node, own);
+}
+
+function receiveOwnBatch(node: SeededNode, batch: ReturnedOriginals) {
+  return withTransaction(receiver.db, (tx) =>
+    receiveReturnedOriginals(tx, node.nodeId, batch, returnedAt),
   );
 }
 
@@ -2298,34 +2315,36 @@ it("counts an earlier box's batch complete when both hold its record and void it
   expect(receiver.db.all(sql`select id from sale_voids`)).toEqual([{ id: "receiver-void" }]);
 });
 
-/** Two earlier boxes, the one whose id sorts first having corrected the other's last record. */
+/**
+ * Two earlier boxes, the first to open its installation having corrected the other's last record,
+ * so that the order the installations opened puts the correction first.
+ */
 async function correctionOfAnEarlierBox(records = 1) {
   const main = await seedNode(suite.db, "Main");
   const sender = await seedNode(suite.db, "Sender");
-  const [corrector, corrected] = [await seedNode(suite.db, "One"), await seedNode(suite.db, "Two")]
-    .sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1))
-    .map((node) => node!);
+  const corrector = await seedNode(suite.db, "One");
+  const corrected = await seedNode(suite.db, "Two");
   await withoutIdentityTriggers(suite.db, async (tx) => {
     await tx.execute(sql`update verifactu_identities set numero_instalacion = 'corrector',
-      nif = (select nif from verifactu_identities where id = ${corrected!.sifId})
-      where id = ${corrector!.sifId}`);
+      nif = (select nif from verifactu_identities where id = ${corrected.sifId})
+      where id = ${corrector.sifId}`);
   });
   await copyBase();
   const targets = [];
   for (let invoice = 1; invoice <= records; invoice++)
-    targets.push(await appendOriginal(corrected!, "Corrected", invoice));
+    targets.push(await appendOriginal(corrected, "Corrected", invoice));
   const target = targets.at(-1)!;
-  await recordTakeover(suite.db, corrected!.nodeId, corrector!.nodeId);
+  await recordTakeover(suite.db, corrected.nodeId, corrector.nodeId);
   const [identity] = suite.db.all<{ numero_instalacion: string }>(
-    sql`select numero_instalacion from verifactu_identities where id = ${corrector!.sifId}`,
+    sql`select numero_instalacion from verifactu_identities where id = ${corrector.sifId}`,
   );
-  const pending = altaFor(corrector!, target.saleId, records, records + 1);
+  const pending = altaFor(corrector, target.saleId, records, records + 1);
   pending.input.IDEmisorFactura = target.issuerTaxId;
   pending.input.SistemaInformatico.NumeroInstalacion = identity!.numero_instalacion;
   pending.input.NumSerieFactura = `Corrected/${records}`;
   pending.input.Subsanacion = "S";
   await withTransaction(suite.db, (tx) =>
-    appendToChain(tx, corrector!.nodeId, { ...pending, correctsRegistroId: target.recordId }),
+    appendToChain(tx, corrector.nodeId, { ...pending, correctsRegistroId: target.recordId }),
   );
   await checkFixture();
   const [correction] = suite.db.all<{ id: string }>(
@@ -2334,28 +2353,17 @@ async function correctionOfAnEarlierBox(records = 1) {
   const both = () =>
     withTransaction(suite.db, (tx) =>
       readReturnedOriginals(tx, [
-        { nodeId: corrector!.nodeId, sifId: corrector!.sifId, after: 0 },
-        { nodeId: corrected!.nodeId, sifId: corrected!.sifId, after: 0 },
+        { nodeId: corrector.nodeId, sifId: corrector.sifId, after: 0 },
+        { nodeId: corrected.nodeId, sifId: corrected.sifId, after: 0 },
       ]),
     );
-  return { main, sender, corrected: corrected!, targets, correctionId: correction!.id, both };
-}
-
-function inBoxOrder(returned: ReturnedOriginals) {
-  returned.records.sort(
-    (a, b) =>
-      (String(a.node_id) < String(b.node_id)
-        ? -1
-        : String(a.node_id) > String(b.node_id)
-          ? 1
-          : 0) || Number(a.secuencia) - Number(b.secuencia),
-  );
-  return returned;
+  return { main, sender, corrected, targets, correctionId: correction!.id, both };
 }
 
 it("takes a correction of another earlier box's record sent before that record in one batch", async () => {
   const { main, sender, targets, correctionId, both } = await correctionOfAnEarlierBox();
-  const returned = inBoxOrder(await both());
+  const returned = await both();
+  returned.records.reverse();
   expect(returned.records.map((row) => row.id)).toEqual([correctionId, targets[0]!.recordId]);
 
   expect(await receiveOthers(sender.nodeId, returned, main.nodeId)).toEqual({ complete: true });
@@ -2390,7 +2398,7 @@ it("holds back a correction whose earlier record's box clashes, without a databa
     receiveReturnedOriginals(tx, corrected.nodeId, clashing, returnedAt),
   );
 
-  expect(await receiveOthers(sender.nodeId, inBoxOrder(await both()), main.nodeId)).toEqual({
+  expect(await receiveOthers(sender.nodeId, await both(), main.nodeId)).toEqual({
     complete: false,
     refusal: "fiscal.return_record_clash",
   });
@@ -2408,6 +2416,203 @@ it("refuses records that correct each other rather than looping", async () => {
     params: { reason: "correction cycle" },
   });
   expect(heldRecordIds()).toEqual([]);
+});
+
+/** A sale in the order it was filed; a sale by the other box opens that box's next installation. */
+interface Filed {
+  box: "first" | "second";
+  at: string;
+  /** Which earlier sale it corrects, by place in the list. */
+  corrects?: number;
+  /** Which earlier sale it restates; without it a correction is by differences. */
+  restates?: number;
+}
+
+/**
+ * Files `filed` on two earlier boxes that take over from each other, then gives the receiver every
+ * installation. The first box's node id and the first installation's id sort last, so an order by
+ * either is not the filing order.
+ */
+async function fileAcrossTakeovers(filed: readonly Filed[]) {
+  const main = await seedNode(suite.db, "Main");
+  const sender = await seedNode(suite.db, "Sender");
+  const [second, first] = [await seedNode(suite.db, "One"), await seedNode(suite.db, "Two")].sort(
+    (a, b) => (a.nodeId < b.nodeId ? -1 : 1),
+  );
+  const boxes = { first: first!, second: second! };
+  const ranges: ChainRange[] = [];
+  const saleIds: ReturnType<typeof saleId>[] = [];
+  let filing: Filed["box"] | undefined;
+  for (const [index, { box, at, corrects, restates }] of filed.entries()) {
+    if (box !== filing) {
+      const node = boxes[box];
+      const from = filing === undefined ? node : boxes[filing];
+      node.sifId = `installation-${9 - ranges.length}`;
+      await withoutIdentityTriggers(suite.db, async (tx) => {
+        await openSuccessorInstallation(tx, from.nodeId, node.nodeId);
+        await tx.execute(sql`update verifactu_identities set id = ${node.sifId}
+          where id = ${(await currentSif(tx, node.nodeId)).id}`);
+      });
+      ranges.push({ nodeId: node.nodeId, sifId: node.sifId, after: 0 });
+      filing = box;
+    }
+    const sale = await seedSale(suite.db, boxes[box], index + 1, {
+      issuedAt: `2026-07-20T${at}:00+02:00`,
+      ...(corrects === undefined ? {} : { correctsSaleId: saleIds[corrects]! }),
+      ...(restates === undefined
+        ? {}
+        : { restatesSaleId: saleIds[restates]!, restatedTotal: 100, restatedVatBreakdown: [] }),
+    });
+    await appendOriginal(boxes[box], box, index + 1, sale);
+    saleIds.push(sale);
+  }
+  await copyBase();
+  const batches = async (select: string | readonly ChainRange[] = ranges) =>
+    makeReturnedBatches(await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, select)));
+  return { main, sender, ...boxes, saleIds, batches };
+}
+
+/** The sales the receiver holds, in the order it stored them, as places in `saleIds`. */
+function storedOrder(saleIds: readonly string[]) {
+  return receiver.db
+    .all<{ id: string }>(sql`select id from sales order by rowid`)
+    .map((row) => saleIds.indexOf(row.id));
+}
+
+describe("the order returned sales are stored in", () => {
+  it.each<[string, Filed[]]>([
+    [
+      "one box's, after its clock went back",
+      [
+        { box: "first", at: "12:00" },
+        { box: "first", at: "12:30", corrects: 0 },
+        { box: "first", at: "12:10", corrects: 0 },
+      ],
+    ],
+    [
+      "a first box whose clock went back before its correction, then a second box's correction",
+      [
+        { box: "first", at: "12:00" },
+        { box: "first", at: "12:45" },
+        { box: "first", at: "12:20", corrects: 0, restates: 0 },
+        { box: "second", at: "12:30", corrects: 0 },
+      ],
+    ],
+    [
+      "a second box's restatement of a first box's, filed after another sale",
+      [
+        { box: "first", at: "12:00" },
+        { box: "first", at: "12:40" },
+        { box: "first", at: "12:41", corrects: 0, restates: 0 },
+        { box: "second", at: "12:10", corrects: 0, restates: 2 },
+      ],
+    ],
+    [
+      "a restatement, then a correction by a second box whose clock was behind",
+      [
+        { box: "first", at: "12:00" },
+        { box: "first", at: "12:30", corrects: 0, restates: 0 },
+        { box: "second", at: "12:10", corrects: 0 },
+      ],
+    ],
+    [
+      "a second box's between two installations of the first",
+      [
+        { box: "first", at: "12:00" },
+        { box: "first", at: "12:30", corrects: 0 },
+        { box: "second", at: "12:20", corrects: 0 },
+        { box: "first", at: "12:10", corrects: 0 },
+      ],
+    ],
+  ])("is the order they were filed in: %s", async (_name, filed) => {
+    const { main, sender, saleIds, batches } = await fileAcrossTakeovers(filed);
+    const [batch, ...more] = await batches();
+    expect(more).toEqual([]);
+    batch!.sales = [...saleIds].reverse().map((id) => batch!.sales.find((row) => row.id === id)!);
+    batch!.records.reverse();
+    expect(await receiveOthers(sender.nodeId, batch!, main.nodeId)).toEqual({ complete: true });
+    expect(storedOrder(saleIds)).toEqual(filed.map((_, index) => index));
+  });
+
+  it("places a cancelled sale by its invoice, not by its cancellation", async () => {
+    const { main, sender, earlier } = await boxesWithAnEarlierOne();
+    const cancelled = await appendOriginal(earlier, "Earlier", 1);
+    const later = await appendOriginal(earlier, "Earlier", 2);
+    const cancellation = anulacionFor(earlier, cancelled.saleId, 1, 35);
+    cancellation.input.IDEmisorFacturaAnulada = cancelled.issuerTaxId;
+    cancellation.input.NumSerieFacturaAnulada = "Earlier/1";
+    cancellation.input.SistemaInformatico.NumeroInstalacion = cancelled.installation;
+    await withTransaction(suite.db, (tx) => appendToChain(tx, earlier.nodeId, cancellation));
+
+    expect(await receiveOthers(sender.nodeId, await readTail(earlier, 0), main.nodeId)).toEqual({
+      complete: true,
+    });
+    expect(storedOrder([cancelled.saleId, later.saleId])).toEqual([0, 1]);
+  });
+
+  it("is the order they were filed in when the boxes' sales take more than one batch", async () => {
+    const filed: Filed[] = [
+      { box: "first", at: "12:00" },
+      ...Array.from({ length: 50 }, (): Filed => ({ box: "first", at: "12:05" })),
+      { box: "first", at: "12:20", corrects: 0, restates: 0 },
+      { box: "second", at: "12:30", corrects: 0 },
+    ];
+    const { main, sender, saleIds, batches } = await fileAcrossTakeovers(filed);
+    const sent = await batches();
+    expect(sent.length).toBeGreaterThan(1);
+    for (const batch of sent)
+      expect(await receiveOthers(sender.nodeId, batch, main.nodeId)).toEqual({ complete: true });
+    expect(storedOrder(saleIds)).toEqual(filed.map((_, index) => index));
+  });
+
+  it("puts a corrected sale with no record in the batch before the sale that corrects it", async () => {
+    const { second, saleIds, batches } = await fileAcrossTakeovers([
+      { box: "first", at: "12:00" },
+      { box: "second", at: "12:10", corrects: 0, restates: 0 },
+    ]);
+    const [own] = await batches(second.nodeId);
+    expect(own!.records).toHaveLength(1);
+    expect(await receiveOwnBatch(second, own!)).toEqual({ complete: true });
+    expect(storedOrder(saleIds)).toEqual([0, 1]);
+  });
+
+  it("takes a box's restatement of an earlier box's once that box's records are held", async () => {
+    const { main, first, second, saleIds, batches } = await fileAcrossTakeovers([
+      { box: "first", at: "12:00" },
+      { box: "first", at: "12:30", corrects: 0, restates: 0 },
+      { box: "second", at: "12:10", corrects: 0, restates: 1 },
+    ]);
+    const [own] = await batches(second.nodeId);
+    await expect(receiveOwnBatch(second, own!)).rejects.toSatisfy((error) =>
+      triggerRaised(error, "a restatement names its invoice or a restatement of it"),
+    );
+    expect(storedOrder(saleIds)).toEqual([]);
+
+    const [earlier] = await batches([{ nodeId: first.nodeId, sifId: first.sifId, after: 0 }]);
+    expect(await receiveOthers(second.nodeId, earlier!, main.nodeId)).toEqual({ complete: true });
+    expect(await receiveOwnBatch(second, own!)).toEqual({ complete: true });
+    expect(storedOrder(saleIds)).toEqual([0, 1, 2]);
+  });
+});
+
+it("packs a receipt's latest restatement without the ones it replaced", async () => {
+  const node = await seedNode(suite.db, "Source");
+  const receipt = await seedSale(suite.db, node, 1);
+  let latest = receipt;
+  for (let invoice = 2; invoice <= 102; invoice++)
+    latest = await seedSale(suite.db, node, invoice, {
+      correctsSaleId: receipt,
+      restatesSaleId: latest,
+      restatedTotal: 100,
+      restatedVatBreakdown: [],
+    });
+  await appendOriginal(node, "Source", 102, latest);
+
+  const [batch, ...more] = makeReturnedBatches(
+    await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, node.nodeId)),
+  );
+  expect(more).toEqual([]);
+  expect(batch!.sales.map((row) => row.id).sort()).toEqual([receipt, latest].sort());
 });
 
 async function returnedLinks() {

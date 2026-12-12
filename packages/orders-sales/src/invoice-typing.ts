@@ -121,9 +121,7 @@ async function namedInvoice(tx: Transaction, saleId: string): Promise<DatedInvoi
  * read as the receipt's standing. Ordered by `rowid`, not `issued_at`, which a clock stepped back
  * can put out of order: `sales` is append-only, so SQLite gives a new row one more than the
  * table's largest `rowid`, and `VACUUM` and `VACUUM INTO` kept that order when measured
- * (node:sqlite in `node:26-slim`, Node v26.13.1, 2026-11-30). That is the order rows were written
- * on this box. A handover return writes them by issue time, so after a clock stepped back a
- * replacement recorded after the swap can sort before the credit on the box that receives them.
+ * (node:sqlite in `node:26-slim`, Node v26.13.1, 2026-11-30).
  */
 async function standingAtReissue(
   tx: Transaction,

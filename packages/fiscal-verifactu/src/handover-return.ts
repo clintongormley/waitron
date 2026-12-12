@@ -57,34 +57,50 @@ function departmentIds(sales: ReturnRow[]) {
 
 /** The records one box wrote, or the named ranges of other boxes' chains. */
 function selectedRecords(select: string | readonly ChainRange[]) {
-  if (typeof select === "string") return { where: sql`node_id = ${select}`, order: sql`secuencia` };
+  if (typeof select === "string") return sql`node_id = ${select}`;
   // Each range is a search of the (node_id, secuencia) index; `cross join` pins the ranges as the
   // outer loop.
-  const where = sql`id in (select picked.id from json_each(${JSON.stringify(select)}) chosen
+  return sql`id in (select picked.id from json_each(${JSON.stringify(select)}) chosen
     cross join verifactu_records picked
       on picked.node_id = json_extract(chosen.value, '$.nodeId')
       and picked.sif_id = json_extract(chosen.value, '$.sifId')
       and picked.secuencia > json_extract(chosen.value, '$.after'))`;
-  return { where, order: sql`node_id, secuencia` };
 }
 
 /**
- * Records in the given box-then-position order, except that a correction comes after the record
- * it corrects when that record is among them. A correction may name a record of a box its writer
- * took over from, and the receiver checks that reference as each record goes in.
+ * Records in the order they were filed, whatever any clock said: by installation in the order the
+ * installations were opened, then by position. A box takes over on a copy of the database of the box
+ * before it and opens its installation there, and an identity row is never deleted, so `rowid` gives
+ * that order. It says nothing of when two boxes that traded at the same time filed: one
+ * installation's records come before the other's, except those a correction needs first.
+ */
+function inFilingOrder(tx: Transaction, records: ReturnRow[]): ReturnRow[] {
+  const opened = new Map(
+    tx
+      .all<ReturnRow>(sql`select id from verifactu_identities order by rowid`)
+      .map((row, index) => [row.id, index]),
+  );
+  return correctionsAfterTargets(
+    [...records].sort(
+      (a, b) =>
+        opened.get(a.sif_id)! - opened.get(b.sif_id)! || Number(a.secuencia) - Number(b.secuencia),
+    ),
+  );
+}
+
+/**
+ * Records in the given order, except that a correction comes after the record it corrects when that
+ * record is among them, with the earlier records of that one's box. The receiver checks the
+ * reference as each record goes in.
  */
 function correctionsAfterTargets(records: ReturnRow[]): ReturnRow[] {
   const byId = new Map(records.map((row) => [row.id, row]));
+  const lastOfBox = new Map<ReturnRow[string] | undefined, ReturnRow>();
   const before = new Map(
-    records.map((row, index) => {
-      const previous = records[index - 1];
-      return [
-        row,
-        [
-          previous?.node_id === row.node_id ? previous : undefined,
-          byId.get(row.corrects_registro_id),
-        ].filter((dependency) => dependency !== undefined),
-      ];
+    records.map((row) => {
+      const dependencies = [lastOfBox.get(row.node_id), byId.get(row.corrects_registro_id)];
+      lastOfBox.set(row.node_id, row);
+      return [row, dependencies.filter((dependency) => dependency !== undefined)];
     }),
   );
   const placed = new Set<ReturnRow>();
@@ -117,7 +133,7 @@ export async function readReturnedOriginals(
 ): Promise<ReturnedOriginals> {
   const chosen = selectedRecords(select);
   const saleIds = sql`(with recursive parents(id) as (
-    select sale_id from verifactu_records where ${chosen.where}
+    select sale_id from verifactu_records where ${chosen}
     union select s.corrects_sale_id from sales s join parents p on p.id = s.id
       where s.corrects_sale_id is not null
     union select s.credits_sale_id from sales s join parents p on p.id = s.id
@@ -134,9 +150,10 @@ export async function readReturnedOriginals(
       on r.provider = p.provider and r.provider_payment_ref = p.payment_ref
     where r.sale_id in ${saleIds} and r.state = 'pending'
   ) order by id`);
-  const read = tx.all<ReturnRow>(sql`
-    select * from verifactu_records where ${chosen.where} order by ${chosen.order}`);
-  const records = typeof select === "string" ? read : correctionsAfterTargets(read);
+  const records = inFilingOrder(
+    tx,
+    tx.all<ReturnRow>(sql`select * from verifactu_records where ${chosen}`),
+  );
   // A sale received from another box is stored without its bill; returned_sale_bills names that
   // bill when this box held it, and the next box needs it to link the sale to its own copy.
   const bills = new Map(
@@ -154,7 +171,7 @@ export async function readReturnedOriginals(
       working_order_id: sale.working_order_id ?? bills.get(sale.id) ?? null,
     }));
   const devices = tx.all<ReturnRow>(sql`select * from devices where id in (
-    select device_id from verifactu_records where ${chosen.where}
+    select device_id from verifactu_records where ${chosen}
     union select device_id from sales where id in ${saleIds}
     union select device_id from refunds where sale_id in ${saleIds} and state <> 'failed'
     union select p.device_id from payments p join refunds r
@@ -170,7 +187,7 @@ export async function readReturnedOriginals(
     e.mensaje_error, e.enviado_en, e.confirmado_en, e.reconciled_resubmit_at
     from verifactu_submissions e
     join verifactu_records r on r.id = e.registro_id
-    where ${chosen.where} order by e.registro_id`);
+    where ${chosen} order by e.registro_id`);
   const tenders = tx.all<ReturnRow>(
     sql`select * from tenders where sale_id in ${saleIds} order by id`,
   );
@@ -373,15 +390,7 @@ export async function receiveReturnedOriginals(
   const allowedPositions = new Set<string>();
   const blocked = new Set<ReturnRow[string]>();
   const withheld = new Set<ReturnRow[string]>();
-  const inBoxOrder = [...returned.records].sort(
-    (a, b) =>
-      (String(a.node_id) < String(b.node_id)
-        ? -1
-        : String(a.node_id) > String(b.node_id)
-          ? 1
-          : 0) || Number(a.secuencia) - Number(b.secuencia),
-  );
-  for (const record of others ? correctionsAfterTargets(inBoxOrder) : inBoxOrder) {
+  for (const record of inFilingOrder(tx, returned.records)) {
     if (blocked.has(record.node_id) || withheld.has(record.node_id)) continue;
     const own = held(tx, "verifactu_records", record.id);
     const [collision] = tx.all<ReturnRow>(sql`select * from verifactu_records where
@@ -453,7 +462,7 @@ export async function receiveReturnedOriginals(
   // For another box's batch, a sale or payment row that differs from the receiver's leaves the
   // receiver's in place without making the batch incomplete; only its records decide that.
   let saleRowsDiffer = false;
-  for (const sale of orderedSales(returned.sales.filter((row) => needed.has(row.id)))) {
+  for (const sale of salesInFilingOrder(returned.sales, allowed)) {
     if (!held(tx, "sales", sale.id)) {
       const createdAt = now.toISOString();
       await restoreStaff(tx, returned.staff, sale.operator_id, createdAt);
@@ -718,20 +727,25 @@ export async function receiveReturnedOriginals(
     : { complete: !missing };
 }
 
-function orderedSales(sales: ReturnRow[]): ReturnRow[] {
+/**
+ * The sales `records`, in filing order, stand for, each at its first record: the order to store
+ * them in, since readers of a sale's corrections take `rowid` as the order they were filed. A sale
+ * without a record here is stored only as one that another corrects or credits, before it. A
+ * restated sale needs no such step: it is the corrected sale, or a restatement, which nothing
+ * corrects or credits, so only its own earlier record brings it here. All of them go in after the
+ * sales the receiver already holds, whenever those were filed.
+ */
+function salesInFilingOrder(sales: ReturnRow[], records: ReturnRow[]): ReturnRow[] {
   const remaining = new Map(sales.map((sale) => [sale.id, sale]));
   const ordered: ReturnRow[] = [];
-  function visit(sale: ReturnRow) {
+  function visit(id: ReturnRow[string] | undefined) {
+    const sale = remaining.get(id!);
+    if (!sale) return;
     remaining.delete(sale.id);
-    for (const parent of [sale.corrects_sale_id, sale.credits_sale_id])
-      if (remaining.has(parent)) visit(remaining.get(parent)!);
+    for (const parent of [sale.corrects_sale_id, sale.credits_sale_id]) visit(parent);
     ordered.push(sale);
   }
-  for (const sale of [...sales].sort(
-    (a, b) => Date.parse(String(a.issued_at)) - Date.parse(String(b.issued_at)),
-  )) {
-    if (remaining.has(sale.id)) visit(sale);
-  }
+  for (const record of records) visit(record.sale_id);
   return ordered;
 }
 

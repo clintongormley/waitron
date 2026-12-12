@@ -6,12 +6,14 @@ import { appendToChain } from "../chain.js";
 import type { ReturnRow } from "../handover-return.js";
 import { altaFor, seedSale, type SeededNode } from "./seed.js";
 
+/** Copies what a returned record's receiver must already hold, after the tables named in `before`. */
 export async function copyReturnFiscalMetadata(
   source: Database,
   receiver: Database,
+  before: readonly string[] = [],
 ): Promise<void> {
   await withTransaction(receiver, async (tx) => {
-    for (const table of ["nodes", "invoice_series", "verifactu_identities"]) {
+    for (const table of [...before, "nodes", "invoice_series", "verifactu_identities"]) {
       for (const row of source.all<ReturnRow>(sql`select * from ${sql.identifier(table)}`)) {
         const entries = Object.entries(row);
         await tx.execute(sql`insert into ${sql.identifier(table)}

@@ -86,8 +86,7 @@ async function correctionsSelection(
 /**
  * The total of each correction {@link earlierCorrectionsOf} reads for `targetId`, without their
  * lines; with `upTo`, only those written no later than that sale, in the order this box wrote its
- * rows (`rowid`). A handover return writes rows by issue time, so after a clock stepped back a
- * later correction can count as earlier (A1884 D9; see `standingAtReissue`).
+ * rows (`rowid`).
  */
 export async function earlierCorrectionTotalsOf(
   tx: Transaction,
