@@ -63,6 +63,8 @@ export const catalanFloor = {
   "party.changed_bill_requested": "Els comensals han demanat el compte.",
   "party.changed_bill_request_cancelled": "S’ha anul·lat la petició de compte dels comensals.",
   "service_zone.basket_active": "No s’ha pogut canviar de zona perquè hi ha plats a la cistella.",
+  "service_zone.order_in_progress":
+    "No s’ha pogut canviar de zona perquè hi ha una comanda en curs.",
   "service_zone.load_error": "No s’han pogut carregar les cartes d’aquesta zona.",
   "table.action_guests": "Comensals",
   "table.action_join": "Uneix taules",

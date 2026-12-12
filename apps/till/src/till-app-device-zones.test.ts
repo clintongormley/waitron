@@ -1402,7 +1402,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(api.listZoneOffers).not.toHaveBeenCalled();
   });
 
-  it("keeps the basket and refuses another zone while an order is in flight", async () => {
+  it("explains the pending order when a zone change is refused with an empty basket", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"));
     expect(counter(el)!.store.lines).toHaveLength(0);
     Object.assign(el, { submitting: true });
@@ -1412,10 +1412,15 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(alert(el)).toBeNull();
 
     await pickZone(el, "shop");
-    await vi.waitFor(() => expect(alert(el)).toBe(REFUSAL));
+    await vi.waitFor(() =>
+      expect(alert(el)).toBe("Could not change zones while an order is in progress."),
+    );
     expect(counter(el)!.selectedServiceZoneId).toBe("bar");
     expect(counter(el)!.shadowRoot!.querySelector("till-basket")).not.toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
+
+    await pickZone(el, "bar");
+    expect(alert(el)).toBeNull();
   });
 
   it("adds only the chooser's own step, which picking the zone showing takes back, and re-reads no stations", async () => {

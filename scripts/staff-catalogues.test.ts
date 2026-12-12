@@ -196,7 +196,7 @@ const tillTableCodes = Object.fromEntries(
 function tillTableChangeText(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^copied_bill\.|^party\.changed(?:_|$)|^departure\.left_unpaid$|^service_zone\.(basket_active|load_error)$/.test(
+      /^copied_bill\.|^party\.changed(?:_|$)|^departure\.left_unpaid$|^service_zone\.(basket_active|load_error|order_in_progress)$/.test(
         key,
       ),
     ),
