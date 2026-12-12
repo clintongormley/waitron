@@ -136,6 +136,22 @@ export class TillOwnTime {
     return clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot);
   }
 
+  /** Opening More reads the open questions again, unless a Clock in or an answer is under way. */
+  refreshCheckTimes(): void {
+    const snapshot = this.attendanceSnapshot;
+    if (
+      !this.clockAvailable ||
+      this.#attendanceGate !== null ||
+      snapshot === null ||
+      snapshot.busy ||
+      snapshot.reading ||
+      snapshot.uncertainCommandId != null ||
+      snapshot.retryCommand != null
+    )
+      return;
+    void this.#attendance?.refresh();
+  }
+
   get checkTimesCount(): number {
     return this.attendanceSnapshot?.inbox?.prompts.length ?? 0;
   }
@@ -662,7 +678,10 @@ export class TillOwnTime {
     const version = this.#attendanceGateVersion;
     const controller = this.#attendance;
     try {
-      if (this.#attendanceRefreshClock) await this.#clocking?.refresh();
+      if (this.#attendanceRefreshClock) {
+        this.#clocking?.forgetFailedWrite();
+        await this.#clocking?.refresh();
+      }
       if (
         version !== this.#attendanceGateVersion ||
         controller !== this.#attendance ||
@@ -689,20 +708,23 @@ export class TillOwnTime {
 
   /** Answer later goes on to the clock-in the person asked for, when it can be made now. */
   async #cancelAttendance(): Promise<void> {
-    if (this.attendanceSnapshot?.busy) return;
+    if (this.attendanceSnapshot?.busy || this.#attendanceSettling) return;
     ++this.#attendancePanelVersion;
+    let failed = false;
     if (
       this.#attendanceGate !== null &&
       !clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
     ) {
       await this.#settleAttendanceGate();
       if (this.#attendanceGate === null) return;
+      failed = true;
     }
     this.#attendanceGate = null;
     ++this.#attendanceGateVersion;
     this.#attendanceSettling = false;
     this.attendancePage = false;
-    await this.#resumeAfterClockPrompt();
+    // A clock-in that could not be made leaves its message where Clock in was pressed.
+    if (!failed || !this.clockPage) await this.#resumeAfterClockPrompt();
   }
 
   async onClockAction(event: CustomEvent<{ action: TillClockAction }>): Promise<void> {

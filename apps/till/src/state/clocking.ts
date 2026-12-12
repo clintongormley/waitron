@@ -94,6 +94,13 @@ export class ClockingController {
     await this.#read();
   }
 
+  /** A new attempt stands on its own read, not on a refused write before it. */
+  forgetFailedWrite(): void {
+    if (this.#snapshot.error !== "write") return;
+    this.#snapshot = { ...this.#snapshot, error: null, refusal: null };
+    this.#publish();
+  }
+
   #publish(): void {
     this.#changed({ ...this.#snapshot });
   }

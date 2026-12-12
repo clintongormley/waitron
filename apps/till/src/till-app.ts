@@ -13381,10 +13381,11 @@ export class TillApp extends LitElement {
                             if (!event.detail.open) return;
                             const chooser = event.composedPath()[0] as HTMLElement;
                             this.#kitchenEntryCounts.open(chooser, this.api, this.#live);
-                            if (chooser.matches("[data-test=more-menu]"))
-                              void this.shadowRoot
-                                ?.querySelector("till-hours-approval-screen")
-                                ?.refresh();
+                            if (!chooser.matches("[data-test=more-menu]")) return;
+                            this.#ownTime.refreshCheckTimes();
+                            void this.shadowRoot
+                              ?.querySelector("till-hours-approval-screen")
+                              ?.refresh();
                           }}
                           .hoursApprovalCount=${canApproveHours ? (approvalCount ?? 0) : undefined}
                           .floorApprovalPending=${canApproveHours && approvalCount === null}

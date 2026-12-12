@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { en } from "./i18n/strings.js";
 import {
@@ -21,6 +21,7 @@ import {
   attendancePrompt,
 } from "../test/attendance-fixtures.js";
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
+import type { TillClockState } from "./api/attendance-api.js";
 import { ServerRouter } from "./api/server-router.js";
 import type { TillApp } from "./till-app.js";
 import type { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
@@ -131,7 +132,7 @@ describe("till attendance sign-in flow", () => {
     expect(questions(f.el)).toBeNull();
     const shell = f.el.shadowRoot!.querySelector("till-shell")!;
     expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
-    expect(shell.shadowRoot!.querySelector("wt-menu-row[data-my-hours]")).not.toBeNull();
+    expect(shell.shadowRoot!.querySelector("button[data-my-hours]")).not.toBeNull();
   });
 
   it("answering from the menu's Clock in drops the count", async () => {
@@ -151,7 +152,7 @@ describe("till attendance sign-in flow", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
     const shell = f.el.shadowRoot!.querySelector("till-shell")!;
     await vi.waitFor(() =>
-      expect(shell.shadowRoot!.querySelector("wt-menu-row[data-my-hours]")).not.toBeNull(),
+      expect(shell.shadowRoot!.querySelector("button[data-my-hours]")).not.toBeNull(),
     );
     expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
   });
@@ -475,10 +476,11 @@ describe("till attendance sign-in flow", () => {
     await signIn(f.el);
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
-    f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
     await shellAction(f.el, '[data-clock-action="in"]');
     await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
     expect(f.api.clockIn).not.toHaveBeenCalled();
+    f.api.getAttendanceInbox.mockResolvedValue(empty());
     await questionButton(f.el, "[data-confirm]");
     await working(f.el);
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
@@ -606,6 +608,114 @@ describe("till attendance sign-in flow", () => {
     expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
     expect(f.api.logout).toHaveBeenCalledTimes(1);
     expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("a second Answer later while the clock-in is being made is ignored, and clocks in once", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    const reads = f.api.getClockState.mock.calls.length;
+    const held = deferred<TillClockState>();
+    f.api.getClockState.mockReturnValueOnce(held.promise);
+    await questionButton(f.el, "[data-cancel]");
+    await vi.waitFor(() => expect(f.api.getClockState).toHaveBeenCalledTimes(reads + 1));
+    await questionButton(f.el, "[data-cancel]");
+    held.resolve(f.state());
+    await vi.waitFor(() => expect(f.api.clockIn).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(questions(f.el)).toBeNull());
+    await working(f.el);
+    expect(f.state().state).toBe("working");
+    expect(clockPage(f.el)).toBeNull();
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["page", "menu"] as const)(
+    "a refused clock-in after Answer later is made by the next Clock in and Answer later (%s)",
+    async (from) => {
+      const f = await clockApp();
+      f.api.getAttendanceInbox.mockResolvedValue(inbox());
+      f.api.clockIn.mockRejectedValueOnce({ code: "server.internal", status: 500 });
+      await signIn(f.el);
+      const clockIn = async () => {
+        if (from === "page") return askAtClockIn(f);
+        await shellAction(f.el, '[data-clock-action="in"]');
+        await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
+      };
+      if (from === "menu") {
+        await pageButton(f.el, "[data-cancel]");
+        await working(f.el);
+      }
+      await clockIn();
+      await questionButton(f.el, "[data-cancel]");
+      await vi.waitFor(() => expect(f.api.clockIn).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(questions(f.el)).toBeNull());
+      await clockIn();
+      await questionButton(f.el, "[data-cancel]");
+      await vi.waitFor(() => expect(f.api.clockIn).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(questions(f.el)).toBeNull());
+      await working(f.el);
+      expect(clockPage(f.el)).toBeNull();
+      expect(f.state().state).toBe("working");
+    },
+  );
+
+  it("when Answer later cannot read the clock, the clock-in page says so and nothing is clocked", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    f.api.getClockState.mockRejectedValueOnce(new TypeError("clock offline"));
+    await questionButton(f.el, "[data-cancel]");
+    await vi.waitFor(() =>
+      expect((clockPage(f.el) as (HTMLElement & { error: string }) | null)?.error).toBe(
+        t("clock.read_error"),
+      ),
+    );
+    expect(questions(f.el)).toBeNull();
+    expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("when Answer later from the menu cannot read the clock, More says so as for any Clock in", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    await shellAction(f.el, '[data-clock-action="in"]');
+    await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
+    f.api.getClockState.mockRejectedValueOnce(new TypeError("clock offline"));
+    await questionButton(f.el, "[data-cancel]");
+    await vi.waitFor(() => expect(questions(f.el)).toBeNull());
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    await vi.waitFor(() =>
+      expect(
+        shell.shadowRoot!.querySelector(".clock-message[role=status]")?.textContent?.trim(),
+      ).toBe(t("clock.read_error")),
+    );
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("reads the open questions again each time More opens", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    await openTillMore(shell);
+    await vi.waitFor(() =>
+      expect(
+        shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-badge"]>(
+          "[data-my-hours] wt-count-badge",
+        )?.count,
+      ).toBe(1),
+    );
+    await userEvent.keyboard("{Escape}");
+    f.api.getAttendanceInbox.mockResolvedValue(empty());
+    await openTillMore(shell);
+    await vi.waitFor(() => expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull());
   });
 
   it.each([{ enabled: false }, { action: false }])(
@@ -957,7 +1067,9 @@ it("Cancel can return to work during uncertainty, and My hours can recover it wi
   expect(
     shell.shadowRoot!.querySelector('[data-clock-action="in"]')!.hasAttribute("disabled"),
   ).toBe(true);
-  expect(shell.shadowRoot!.querySelector("[data-my-hours]")!.hasAttribute("disabled")).toBe(false);
+  const myHours = shell.shadowRoot!.querySelector("[data-my-hours]")!;
+  expect(myHours.hasAttribute("disabled")).toBe(false);
+  expect(myHours.hasAttribute("aria-disabled")).toBe(false);
   await shellAction(f.el, "[data-my-hours]");
   await vi.waitFor(() =>
     expect(f.el.shadowRoot!.querySelector("till-hours-screen")?.blocked).toBe(false),
@@ -1015,9 +1127,13 @@ it("returns to sign-in when revisiting My hours finds the attendance session clo
   f.api.getAttendanceInbox.mockResolvedValue(empty());
   await signIn(f.el);
   await working(f.el);
+  const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+  await openTillMore(shell);
+  await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(2));
+  await f.api.getAttendanceInbox.mock.results[1]!.value;
   f.api.getAttendanceInbox.mockRejectedValueOnce({ code: "session.not_open" });
 
-  await shellAction(f.el, "[data-my-hours]");
+  await userEvent.click(shell.shadowRoot!.querySelector<HTMLElement>("[data-my-hours]")!);
 
   await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
   expect(f.el.shadowRoot!.querySelector("till-hours-screen")).toBeNull();
