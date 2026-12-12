@@ -961,7 +961,8 @@ declare module "@waitron/shared" {
      * Money has been taken on the bill. Paying it in one go by the
      * single-payment routes, placing it and merging it with another bill are refused while it has
      * any pending or received bill payment, even one given back in full; abandoning it and finishing its table are refused while it still holds money,
-     * except by Reopen bill, which moves the money to the reopened bill.
+     * except by Reopen bill, which moves the money to the reopened bill. Close without paying
+     * refuses a bill with nothing served that holds a payment on account.
      */
     "bill.payments_received": { workingOrderId: string };
     /** The bill has been presented (placed), so it takes no new order. */

@@ -242,7 +242,12 @@ it("answers the cancel ending when nothing was served, money paid or not", async
   };
   expect(await read(bill, neither)).toMatchObject({ ...cancel, paid: "0.00", unpaid: "0.00" });
   await payCash(bill, "5.00");
-  expect(await read(bill, neither)).toMatchObject({ ...cancel, paid: "5.00", unpaid: "-5.00" });
+  expect(await read(bill, neither)).toMatchObject({
+    ...cancel,
+    needs: ["sale.rectify"],
+    paid: "5.00",
+    unpaid: "-5.00",
+  });
 
   const spread = await seated("takeaway");
   await sendDishes(spread, [{ name: "Burger" }, { name: "Red wine bottle" }]);
