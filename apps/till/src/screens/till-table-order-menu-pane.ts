@@ -55,7 +55,6 @@ export class TableOrderMenuPane {
     }));
   }
 
-  /** A filtered grid must leave the saved order's names visible. */
   readonly #browserProducts = memoVisibleProducts();
   readonly #searchProducts = memoVisibleProducts();
   readonly #unfilteredProducts = memoVisibleProducts();
