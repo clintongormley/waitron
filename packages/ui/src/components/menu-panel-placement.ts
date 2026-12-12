@@ -120,10 +120,11 @@ export function placeMenuPanel(
   style.position = "absolute";
   const placedLeft = Math.max(start, Math.min(left, end - width));
   style.left = `${placedLeft}px`;
-  // A column that opens with a line stops the panel's shadow there.
+  // A column that opens with a line stops the panel's shadow at both its ends.
+  const pastEnd = placedLeft + width - (frame.width - parseFloat(padding.paddingRight));
   style.clipPath =
     parseFloat(padding.getPropertyValue("--wt-step-sheet-veil-line")) > 0
-      ? `inset(-100vh -100vw -100vh ${parseFloat(padding.paddingLeft) - placedLeft}px)`
+      ? `inset(-100vh ${Math.min(0, pastEnd)}px -100vh ${parseFloat(padding.paddingLeft) - placedLeft}px)`
       : "";
 
   const first = parseFloat(padding.paddingTop) + gap;

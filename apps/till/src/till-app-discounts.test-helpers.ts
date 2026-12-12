@@ -102,7 +102,7 @@ const pinWindow = (pin: TillSupervisorOverrideDialog) =>
     .shadowRoot!.querySelector("dialog")!
     .getBoundingClientRect();
 
-/** The approver's window is centred in the order column and leaves the menu beside it uncovered. */
+/** The approver's window is centred in the order column and fits inside it. */
 export function expectPinInOrderColumn(el: TillApp, pin: TillSupervisorOverrideDialog): void {
   const { left, right } = pinWindow(pin);
   const column = orderColumn(el);

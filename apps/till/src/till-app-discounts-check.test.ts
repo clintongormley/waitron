@@ -338,6 +338,63 @@ describe("the pay paths ask Check the discount when the box refuses because one 
       },
     );
 
+    it("with the approver's PIN back in the middle of the screen once it is not for the order column", async () => {
+      await pageAt(1024, 768);
+      const el = await raised.table();
+      inSheet(el, "[data-check-remove]")[0]!.click();
+      await flush(el, 6);
+      const pin = approver(el);
+      expectPinInOrderColumn(el, pin);
+
+      pin.inOrderColumn = false;
+      await pin.updateComplete;
+      await pin.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      expectPinInMiddle(pin);
+    });
+
+    it.each(surfaces)(
+      "with the approver's PIN still in the %s's order column when a swipe begun before it opened closes the sheet under it",
+      async (surface) => {
+        await pageAt(1024, 768);
+        let answer!: (approvers: object[]) => void;
+        needsApprover.listApprovers.mockReturnValueOnce(
+          new Promise((resolve) => (answer = resolve)),
+        );
+        const el = await raised[surface]();
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await flush(el, 6);
+        expect(approver(el)).toBeNull();
+
+        const grip = inSheet(el, "wt-step-sheet")[0]!.shadowRoot!.querySelector(".handle")!;
+        const { left, top } = grip.getBoundingClientRect();
+        const pointer = (type: string, target: EventTarget, down: number) =>
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              composed: true,
+              pointerId: 7,
+              pointerType: "touch",
+              clientX: left,
+              clientY: top + down,
+            }),
+          );
+        pointer("pointerdown", grip, 0);
+        pointer("pointermove", grip, 40);
+        answer([{ personId: "p-m", displayName: "Martha" }]);
+        await vi.waitFor(() => expect(approver(el)).not.toBeNull());
+        await flush(el, 6);
+        const pin = approver(el);
+        expectPinInOrderColumn(el, pin);
+
+        pointer("pointermove", window, 90);
+        pointer("pointerup", window, 90);
+        await vi.waitFor(() => expect(sheet(el)).toBeNull());
+        await flush(el, 6);
+        expect(approver(el)).toBe(pin);
+        expectPinInOrderColumn(el, pin);
+      },
+    );
+
     it.each(surfaces)(
       "with the approver's PIN in the middle of a phone, upright and sideways, from the %s",
       async (surface) => {

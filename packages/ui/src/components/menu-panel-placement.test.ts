@@ -124,6 +124,20 @@ test.each([
 );
 
 test.each([
+  { line: "1px", triggerLeft: 100, clip: "inset(-100vh -124px -100vh -48px)" },
+  { line: "1px", triggerLeft: 280, clip: "inset(-100vh 0px -100vh -172px)" },
+  { line: "0px", triggerLeft: 100, clip: "" },
+])(
+  "stops the shadow at both ends of a column that opens with a $line line, for an opener at $triggerLeft",
+  async ({ line, triggerLeft, clip }) => {
+    const { panel, show } = await placement(140, triggerLeft);
+    panel.parentElement!.style.setProperty("--wt-step-sheet-veil-line", line);
+    show(40);
+    expect(panel.style.clipPath).toBe(clip);
+  },
+);
+
+test.each([
   ["width", "0px"],
   ["height", "0px"],
   ["visibility", "hidden"],

@@ -272,11 +272,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) step = false;
   /** The host is checking the sent PIN: Authorise shows it, and nothing more is sent meanwhile. */
   @property({ attribute: false }) busy = false;
-  /** Where the order's column starts, when the sheet opens over that column alone. */
+  /** Where the order's column starts, for the rising sheet alone; the ordinary window uses
+   * `inOrderColumn`. */
   @property({ attribute: false }) panelInset = 0;
   /** Centres the ordinary window in the order column, where the order has one. */
   @property({ attribute: false }) inOrderColumn = false;
-  #column?: OrderColumnPlace;
+  readonly #column = new OrderColumnPlace(this);
   /** Why the approval is asked for, above the picker and the PIN pad. */
   @property({ attribute: false }) reason?: string;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
@@ -409,7 +410,6 @@ export class TillSupervisorOverrideDialog extends LitElement {
    * attempt) must show, even after the operator dismissed the previous one by typing — so any
    * change to `error` re-arms it. */
   override willUpdate(changed: PropertyValues): void {
-    if (this.inOrderColumn) this.#column ??= new OrderColumnPlace(this);
     if (changed.has("error")) {
       // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
       if (this.step && this.selected === undefined && this.error !== null)
@@ -519,7 +519,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.sheet) return this.#renderSheet(this.sheet);
     return html`<wt-dialog
       ${trackDialog()}
-      .panelInset=${this.#column?.insets.start}
+      .panelInset=${this.inOrderColumn ? this.#column.insets.start : undefined}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       .heading=${this.#text("title")}

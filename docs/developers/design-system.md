@@ -951,7 +951,11 @@ The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.t
 panel not joined to a bar, or a centred or wide form `modal`. The page behind it has the veil.
 `--wt-row-actions-sheet-inline-inset` keeps the sheet and its veil inside a part of the window, such
 as the till's order column. The till's `orderSheetPlacement` sets it, and stops the veil short of the
-column's own line and of a bar under the screen, so both stay sharp.
+column's own line and of a bar under the screen, so both stay sharp. It also stops the shadow of a
+sheet inside the column at both ends of the column; a panel beside its row, over the menu, keeps its
+shadow. The discounts check, the changed-dish question and an approver's PIN window over either take
+their place from `OrderColumnPlace` in `apps/till/src/screens/table-action-panel-placement.ts`, which
+follows the column when it changes size and gives the whole screen on a phone.
 
 A line under the last thing in a sheet is covered, however deep its row is in the page's own markup;
 the row keeps its height. A box that ends the sheet keeps its bottom edge.

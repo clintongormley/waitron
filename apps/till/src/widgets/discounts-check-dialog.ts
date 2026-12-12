@@ -83,11 +83,14 @@ export function approverPinStep(
 
 /** The PIN step a refused Remove waits on; nothing while none does. */
 export function discountApproval(
-  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval" | "check">,
+  discounts: Pick<
+    BillDiscountsController,
+    "approval" | "approve" | "cancelApproval" | "approvalOverSheet"
+  >,
 ) {
   return approverPinStep(discounts.approval, {
     sheet: "discount",
-    inOrderColumn: discounts.check !== null,
+    inOrderColumn: discounts.approvalOverSheet,
     confirm: (detail) => void discounts.approve(detail),
     cancel: () => discounts.cancelApproval(),
   });

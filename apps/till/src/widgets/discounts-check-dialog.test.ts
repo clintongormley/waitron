@@ -376,7 +376,7 @@ describe("discountApproval", () => {
       approval: approval === null ? null : { authorizers: [approver], error: null, ...approval },
       approve: vi.fn(async () => {}),
       cancelApproval: vi.fn(),
-      check: null,
+      approvalOverSheet: false,
     };
     const host = document.createElement("div");
     document.body.append(host);

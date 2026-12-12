@@ -138,6 +138,8 @@ interface Asking {
   /** The bill as sent with the refusal `past` came from; a PIN approves only that revision. */
   removal: DiscountRemoval;
   past: PastLimits;
+  /** The sheet was open under the PIN step as it opened; a swipe already begun can still close it. */
+  overSheet: boolean;
   /** The bill moved under an earlier PIN, so `past` was asked for again. */
   changed: boolean;
   authorizers: StaffMember[];
@@ -464,6 +466,7 @@ export class BillDiscountsController implements ReactiveController {
           discountId,
           removal,
           past,
+          overSheet: this.asking,
           changed: false,
           authorizers,
           error: null,
@@ -487,6 +490,11 @@ export class BillDiscountsController implements ReactiveController {
     const words = pastLimitWords(past, this.#ports.held(counter), PIN_WORDING.removing);
     const prompt = changed ? `${t("bill_discount.approval_changed")} ${words}` : words;
     return { authorizers, error, prompt };
+  }
+
+  /** Whether the PIN step opened over the sheet, true still once the sheet has closed under it. */
+  get approvalOverSheet(): boolean {
+    return this.#asking?.overSheet ?? false;
   }
 
   /** What the Discount sheet says of the held discounts `preview` says the discount
