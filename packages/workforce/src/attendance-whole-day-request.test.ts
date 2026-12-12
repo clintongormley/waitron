@@ -10,6 +10,7 @@ import type {
 import { upsertAttendanceQuestion } from "./attendance-questions.js";
 import { projectCorrectionItems, readAttendanceRevision } from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
+import type { ClockEntryKind } from "./record-types.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 
 const f = attendanceFixture();
@@ -41,7 +42,7 @@ const retime = (entryId: string, time: string): AttendanceChange => ({
   at: at(time),
   offsetMinutes: 0,
 });
-const missing = (kind: "in" | "out", time: string, date?: string): AttendanceChange => ({
+const missing = (kind: ClockEntryKind, time: string, date?: string): AttendanceChange => ({
   target: { missingKind: kind },
   at: at(time, date),
   offsetMinutes: 0,
@@ -160,12 +161,11 @@ it("refusing a worker's whole-day request refuses every change in it", async () 
   expect(await sessions()).toEqual(unchanged);
 });
 
-it("a whole-day request with one change is one item that applies on approval", async () => {
+it("a whole-day request with one change is one item under the request's own id that applies on approval", async () => {
   const times = await recordedDay();
-  await send(wholeDay([retime(times.clockOut, "17:30")]));
-  const [item] = await queue();
-  expect(await queue()).toEqual([{ id: item!.id, status: "waiting-manager", changes: 1 }]);
-  await send({ action: "approve", itemId: item!.id }, f.manager);
+  const { commandId } = await send(wholeDay([retime(times.clockOut, "17:30")]));
+  expect(await queue()).toEqual([{ id: commandId, status: "waiting-manager", changes: 1 }]);
+  await send({ action: "approve", itemId: commandId }, f.manager);
   expect(await sessions()).toEqual([
     { startedAt: at("09:00"), endedAt: at("17:30"), breakMinutes: 30 },
   ]);
@@ -191,15 +191,20 @@ it("an automatic-out question stays answered once its whole-day request is appro
   expect((await sessions())[0]).toMatchObject({ startedAt: at("08:30") });
 });
 
-it("a missing-times question is answered by a whole-day request changing another time, and a refusal reopens it", async () => {
+it("a missing-times question is answered by a whole-day request that fills its missing clock-out and adds a break, and a refusal reopens it", async () => {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
   const openEntryId = (await f.entries())[0]!.id;
   const questionId = await question("missing-times", { missingKinds: ["out"], openEntryId });
   expect(await pendingQuestions()).toEqual([questionId]);
-  await send(wholeDay([retime(openEntryId, "08:30"), missing("out", "17:00")], questionId));
+  await send(
+    wholeDay(
+      [missing("break_start", "12:00"), missing("break_end", "12:30"), missing("out", "17:00")],
+      questionId,
+    ),
+  );
   expect(await pendingQuestions()).toEqual([]);
   const [item] = await queue();
-  expect(await queue()).toEqual([{ id: item!.id, status: "waiting-manager", changes: 2 }]);
+  expect(await queue()).toEqual([{ id: item!.id, status: "waiting-manager", changes: 3 }]);
   await send({ action: "decline", itemId: item!.id }, f.manager);
   expect(await pendingQuestions()).toEqual([questionId]);
 });
@@ -215,11 +220,112 @@ it("a whole-day request refuses a change dated outside its day", async () => {
 });
 
 it("a whole-day request sent with a question refuses a date that is not the question's day", async () => {
-  const { questionId, openEntryId } = await automaticOutQuestion();
+  const { questionId } = await automaticOutQuestion();
   const before = await f.entries();
   await expect(
-    send(wholeDay([retime(openEntryId, "08:30")], questionId, "2026-01-04")),
+    send(
+      wholeDay(
+        [missing("in", "10:00", "2026-01-04"), missing("out", "14:00", "2026-01-04")],
+        questionId,
+        "2026-01-04",
+      ),
+    ),
   ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
   expect(await f.entries()).toEqual(before);
   expect(await pendingQuestions()).toEqual([questionId]);
+});
+
+it.each([
+  [
+    "three changes",
+    ["08:30", "12:15", "17:30"],
+    { startedAt: "08:30", endedAt: "17:30", breakMinutes: 15 },
+  ],
+  [
+    "two changes that only move times",
+    ["08:30", undefined, "17:30"],
+    { startedAt: "08:30", endedAt: "17:30", breakMinutes: 30 },
+  ],
+] as const)(
+  "settling a dispute on a worker's whole-day request (%s) applies the worker's times",
+  async (_, [clockIn, breakStart, clockOut], expected) => {
+    const times = await recordedDay();
+    const workerChanges = [
+      retime(times.clockIn, clockIn),
+      ...(breakStart ? [retime(times.breakStart, breakStart)] : []),
+      retime(times.clockOut, clockOut),
+    ];
+    await send(wholeDay(workerChanges));
+    const [request] = await queue();
+    const edit = await send(
+      {
+        action: "propose",
+        personId: f.personId,
+        date: "2026-01-05",
+        replaces: request!.id,
+        reason: "Rota says otherwise",
+        changes: [
+          retime(times.clockIn, "08:45"),
+          retime(times.breakStart, "12:20"),
+          retime(times.clockOut, "17:15"),
+        ],
+      },
+      f.manager,
+    );
+    await send({ action: "disagree", itemId: edit.commandId, reason: "My times were right" });
+    const disputed = (await f.run((tx) => api.readAttendanceManagerQueue(tx))).items;
+    expect(disputed.map((item) => [item.id, item.status])).toEqual([[edit.commandId, "disputed"]]);
+    expect(disputed[0]!.workerVersion).toEqual({ itemId: request!.id, changes: workerChanges });
+    await send({ action: "approve", itemId: edit.commandId }, f.manager);
+    expect(await queue()).toEqual([]);
+    expect(await sessions()).toEqual([
+      {
+        startedAt: at(expected.startedAt),
+        endedAt: at(expected.endedAt),
+        breakMinutes: expected.breakMinutes,
+      },
+    ]);
+  },
+);
+
+async function missingClockOutQuestion() {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T17:10:00Z")));
+  const openEntryId = (await f.entries())[0]!.id;
+  await f.process({ facts: [] });
+  const [asked] = await f.questions();
+  expect(asked).toMatchObject({ kind: "missing-times", missingKinds: ["out"], openEntryId });
+  return { questionId: asked!.id, openEntryId };
+}
+
+it("a whole-day request from a missing clock-out question that does not fill the clock-out is refused", async () => {
+  const { questionId, openEntryId } = await missingClockOutQuestion();
+  const before = await f.entries();
+  await expect(send(wholeDay([retime(openEntryId, "17:00")], questionId))).rejects.toMatchObject({
+    code: "correction.invalid",
+    params: { reason: "question_kind" },
+  });
+  expect(await f.entries()).toEqual(before);
+  expect(await pendingQuestions()).toEqual([questionId]);
+});
+
+it("a whole-day request filling a missing clock-out and moving the clock-in answers the question, and a refusal reopens it", async () => {
+  const { questionId, openEntryId } = await missingClockOutQuestion();
+  await send(wholeDay([retime(openEntryId, "17:00"), missing("out", "23:00")], questionId));
+  expect(await pendingQuestions()).toEqual([]);
+  const [item] = await queue();
+  expect(await queue()).toEqual([{ id: item!.id, status: "waiting-manager", changes: 2 }]);
+  await send({ action: "decline", itemId: item!.id }, f.manager);
+  expect(await pendingQuestions()).toEqual([questionId]);
+});
+
+it("end-of-day does not ask again once a whole-day request filling the missing clock-out is approved", async () => {
+  const { questionId, openEntryId } = await missingClockOutQuestion();
+  await send(wholeDay([retime(openEntryId, "17:00"), missing("out", "23:00")], questionId));
+  const [item] = await queue();
+  await send({ action: "approve", itemId: item!.id }, f.manager);
+  expect(await sessions()).toEqual([
+    { startedAt: at("17:00"), endedAt: at("23:00"), breakMinutes: 0 },
+  ]);
+  await f.process({ facts: [] });
+  expect(await pendingQuestions()).toEqual([]);
 });

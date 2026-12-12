@@ -20,18 +20,17 @@ export function answerForQuestion(
     (c) => c.questionId === question.id && c.personId === question.personId,
   );
   const byId = new Map(entries.map((e) => [e.entryId, e]));
-  const wholeDay = items.find(
-    (item) =>
-      (item.status === "waiting-manager" || item.status === "approved" || item.replaced) &&
-      related.some(
-        (c) => c.id === item.id && c.input.action === "request" && c.input.date !== undefined,
-      ),
-  );
-  if (wholeDay) return { resolvedByEntryId: wholeDay.requestEntryIds[0]!, missingKinds: [] };
   const itemFor = new Map(
     items.flatMap((item) => item.requestEntryIds.map((id) => [id, item] as const)),
   );
   if (question.kind === "automatic-out") {
+    const wholeDay = items.find(
+      (item) =>
+        (item.status === "waiting-manager" || item.status === "approved" || item.replaced) &&
+        related.some(
+          (c) => c.id === item.id && c.input.action === "request" && c.input.date !== undefined,
+        ),
+    );
     const confirmation = entries
       .filter(
         (e) =>
@@ -57,6 +56,7 @@ export function answerForQuestion(
     );
     return {
       resolvedByEntryId:
+        wholeDay?.requestEntryIds[0] ??
         confirmation?.entryId ??
         effective?.entryId ??
         request?.requestEntryIds[0] ??

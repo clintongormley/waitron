@@ -18,7 +18,11 @@ import {
   recordInstant,
   requestCorrectionGroup,
 } from "./corrections.js";
-import { projectCorrectionItems, readAttendanceRevision } from "./attendance-responses.js";
+import {
+  projectCorrectionItems,
+  readAttendanceRevision,
+  wholeDayCommand,
+} from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
 import { isRecordDate } from "./record-dates.js";
@@ -326,6 +330,15 @@ export async function executeAttendanceCommand(
           invalid("question_kind");
       }
     }
+    if (
+      question?.kind === "missing-times" &&
+      date !== undefined &&
+      missingKinds!.some(
+        (kind) =>
+          !payload.changes.some((c) => "missingKind" in c.target && c.target.missingKind === kind),
+      )
+    )
+      invalid("question_kind");
     entryIds = await requestCorrectionGroup(
       tx,
       payload.changes.map((change) => ({
@@ -351,6 +364,9 @@ export async function executeAttendanceCommand(
       ? await findItem(tx, workerVersion.itemId, false)
       : undefined;
     const keepRecorded = workerVersion && !previous;
+    const [previousCommand] = previous
+      ? await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, previous.id))
+      : [];
     const actor = { nodeId: input.nodeId, actorPersonId: authorizer, origin: input.origin };
     if (keepRecorded) entryIds = item!.responseEntryIds;
     else
@@ -362,7 +378,9 @@ export async function executeAttendanceCommand(
           ...(payload.action === "disagree" ? { reason: payload.reason } : {}),
         },
         payload.action,
-        !previous && date !== undefined,
+        previous
+          ? previousCommand !== undefined && wholeDayCommand(previousCommand.input)
+          : date !== undefined,
       );
     const reviewedProposal =
       payload.action === "accept" &&
