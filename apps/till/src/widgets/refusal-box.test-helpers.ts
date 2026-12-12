@@ -52,3 +52,22 @@ export async function closeRefusalBox(): Promise<void> {
   await close.click();
   await expect.poll(() => close.query()).toBeNull();
 }
+
+function* footRefusals(root: ParentNode): Generator<HTMLElementTagNameMap["till-foot-refusal"]> {
+  if (root instanceof Element && root.shadowRoot) yield* footRefusals(root.shadowRoot);
+  for (const each of root.querySelectorAll("*")) {
+    if (each.localName === "till-foot-refusal")
+      yield each as HTMLElementTagNameMap["till-foot-refusal"];
+    if (each.shadowRoot) yield* footRefusals(each.shadowRoot);
+  }
+}
+
+/** The box a window's foot shows, once it has been placed. */
+export async function shownFootRefusal(
+  window: Element,
+): Promise<HTMLElementTagNameMap["till-foot-refusal"]> {
+  const shown = () => [...footRefusals(window)].find((box) => !box.hidden);
+  await expect.poll(shown).toBeDefined();
+  for (let at = 0; at < 20; at += 1) await new Promise(requestAnimationFrame);
+  return shown()!;
+}

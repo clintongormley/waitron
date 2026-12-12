@@ -79,6 +79,27 @@ export const refusalRoomStyles = css`
   }
 `;
 
+/** The lowest primary button shown in `steps`, or the lowest match for `buttons`. */
+export const nextStepIn = (
+  steps: Element,
+  buttons = 'wt-button[variant="primary"]',
+): HTMLElement | undefined =>
+  [...matchesIn(steps, buttons)]
+    .filter((button) => button.checkVisibility())
+    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+
+/** Scrolls `step` up until it ends at `limit` or above. */
+export function scrollClear(step: HTMLElement | undefined, limit: number): void {
+  const over = step ? step.getBoundingClientRect().bottom - limit : 0;
+  if (over > 0) scrollAreaOf(step!).scrollBy({ top: over });
+}
+
+/** How much of the `room` left at the end of what `inside` scrolls in is scrolled into view. */
+export function roomUsed(inside: Element, room: number): number {
+  const area = scrollAreaOf(inside);
+  return Math.max(0, area.scrollTop + area.clientHeight - (area.scrollHeight - room));
+}
+
 /** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
  * the page while none is reported. */
 export class RefusalBox implements ReactiveController {
@@ -193,10 +214,7 @@ export class RefusalBox implements ReactiveController {
     const shown = `${height} ${stack.textContent}`;
     if (dragging || shown === this.#revealed) return;
     this.#revealed = shown;
-    const step = this.#from?.nextStep();
-    const over =
-      step && step.getBoundingClientRect().bottom - (innerHeight - bottom - height - clear);
-    if (over !== undefined && over > 0) scrollAreaOf(step!).scrollBy({ top: over });
+    scrollClear(this.#from?.nextStep(), innerHeight - bottom - height - clear);
   };
 
   /** Takes away the room under the next step but for the part the page is scrolled into, so the
@@ -204,8 +222,7 @@ export class RefusalBox implements ReactiveController {
   #leaveRoom(style: CSSStyleDeclaration, footShown: boolean): void {
     const room = parseFloat(style.getPropertyValue("--till-refusal-room"));
     const step = footShown && room > 0 ? this.#from?.nextStep() : undefined;
-    const area = step && scrollAreaOf(step);
-    const used = area ? area.scrollTop + area.clientHeight - (area.scrollHeight - room) : 0;
+    const used = step ? roomUsed(step, room) : 0;
     if (used > 0) style.setProperty("--till-refusal-room", `${used}px`);
     else style.removeProperty("--till-refusal-room");
   }
@@ -357,10 +374,7 @@ export class RefusalFoot implements ReactiveController {
 
   nextStep(): HTMLElement | undefined {
     const steps = this.#shown(this.#steps);
-    const buttons = steps === undefined ? [] : [...primaryButtons(steps)];
-    return buttons
-      .filter((button) => button.checkVisibility())
-      .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+    return steps && nextStepIn(steps);
   }
 
   sayUnsent(unsent: boolean): void {
@@ -370,11 +384,11 @@ export class RefusalFoot implements ReactiveController {
   }
 }
 
-/** The primary buttons in `root`, through the shadow roots of what it holds. */
-function* primaryButtons(root: Element | ShadowRoot): Generator<HTMLElement> {
+/** What matches `selector` in `root`, through the shadow roots of what it holds. */
+function* matchesIn(root: Element | ShadowRoot, selector: string): Generator<HTMLElement> {
   for (const node of root.querySelectorAll<HTMLElement>("*")) {
-    if (node.matches('wt-button[variant="primary"]')) yield node;
-    if (node.shadowRoot !== null) yield* primaryButtons(node.shadowRoot);
+    if (node.matches(selector)) yield node;
+    if (node.shadowRoot !== null) yield* matchesIn(node.shadowRoot, selector);
   }
 }
 

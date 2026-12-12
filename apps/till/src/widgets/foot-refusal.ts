@@ -2,7 +2,15 @@ import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { setFootMessageDrawing } from "@waitron/ui/src/components/wt-form-actions.js";
-import { holds, refusalBox, refusalStackStyles } from "./refusal-box.js";
+import {
+  holds,
+  nextStepIn,
+  refusalBox,
+  refusalStackStyles,
+  roomUsed,
+  scrollClear,
+} from "./refusal-box.js";
+import { scrollAreaOf } from "./row-text.js";
 import { t } from "../i18n/t.js";
 
 /** What a window remembers of ✕: each step of Pay draws a new row, so the box alone cannot. */
@@ -23,6 +31,16 @@ function windowOf(box: Element): Element {
     if (at instanceof Element && at.localName === "wt-dialog") return at;
   const row = (box.getRootNode() as ShadowRoot).host ?? box;
   return (row.getRootNode() as ShadowRoot).host ?? row;
+}
+
+/** A window's steps where they stand above its foot rather than in it, marked
+ * `data-refusal-steps`. A step sheet's are its own content, outside the dialog it draws. */
+function stepsOf(window: Element): HTMLElement | undefined {
+  const { host } = window.getRootNode() as ShadowRoot;
+  const holder = host?.localName === "wt-step-sheet" ? host : window;
+  for (const each of everyElement(holder))
+    if (each instanceof HTMLElement && each.hasAttribute("data-refusal-steps")) return each;
+  return undefined;
 }
 
 /** A press that tries again — the window's main button, or a greyed one that still answers taps —
@@ -116,6 +134,11 @@ export class TillFootRefusal extends LitElement {
   #moves?: AbortController;
   readonly #resized = new ResizeObserver(() => this.#placeLater());
 
+  /** The box leaves room under these to float in. */
+  #steps: HTMLElement | undefined;
+  /** The box's height and words, and the steps' height, when the next step was last scrolled clear. */
+  #revealed = "";
+
   /** Scrolling the window's content or turning the screen can move a field's error under the box. */
   readonly #placeLater = (): void => {
     requestAnimationFrame(() => this.place());
@@ -139,6 +162,10 @@ export class TillFootRefusal extends LitElement {
       target?.addEventListener("scroll", this.#placeLater, listening);
     globalThis.addEventListener("resize", this.#placeLater, listening);
     this.#resized.observe(window);
+    this.#steps = stepsOf(window);
+    if (this.#steps === undefined) return;
+    this.#resized.observe(this);
+    this.#resized.observe(this.#steps);
   }
 
   override disconnectedCallback(): void {
@@ -146,6 +173,7 @@ export class TillFootRefusal extends LitElement {
     this.#words.disconnect();
     this.#moves?.abort();
     this.#resized.disconnect();
+    this.#leaveRoom();
     const shown = this.#shown!;
     shown.boxes.delete(this);
     // The window's next step draws its own box a little later; the words are gone only if no box
@@ -168,6 +196,34 @@ export class TillFootRefusal extends LitElement {
         overlaps(banner.getBoundingClientRect(), error.getBoundingClientRect()),
       );
     this.toggleAttribute("data-over-field", over);
+    this.#clearSteps();
+  }
+
+  #clearSteps(): void {
+    const steps = this.#steps;
+    if (steps === undefined || !this.isConnected) return;
+    if (this.hidden) return this.#leaveRoom();
+    const height = this.offsetHeight;
+    const tokens = getComputedStyle(this);
+    const gap = parseFloat(tokens.getPropertyValue("--wt-space-2"));
+    // As over the order screen's foot: past the box's shadow.
+    const clear = parseFloat(tokens.getPropertyValue("--wt-space-4"));
+    steps.style.marginBlockEnd = `${height + gap + clear}px`;
+    const shown = `${height} ${steps.offsetHeight} ${this.#said}`;
+    if (shown === this.#revealed) return;
+    this.#revealed = shown;
+    const step = nextStepIn(steps) ?? nextStepIn(steps, "wt-button, wt-choice-tile") ?? steps;
+    scrollClear(step, this.getBoundingClientRect().top - clear);
+  }
+
+  /** Takes away the room but for the part scrolled into, so the box going moves nothing above it. */
+  #leaveRoom(): void {
+    this.#revealed = "";
+    const steps = this.#steps;
+    const room = steps ? parseFloat(steps.style.marginBlockEnd) || 0 : 0;
+    if (room === 0) return;
+    const used = scrollAreaOf(steps!).scrollTop > 0 ? Math.min(room, roomUsed(steps!, room)) : 0;
+    steps!.style.marginBlockEnd = used > 0 ? `${used}px` : "";
   }
 
   override updated(): void {
