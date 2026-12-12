@@ -1,3 +1,7 @@
+import {
+  filingRefusalAlert,
+  filingSummaryAlert,
+} from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
@@ -252,21 +256,8 @@ describe("dashboard-alerts-bell", () => {
 
   it("links a filing incident using the summary below the five displayed alerts", async () => {
     setLocale("en-GB");
-    const incident: AlertView = {
-      ...event("filing"),
-      code: "fiscal.registro_rechazado",
-      params: { registroId: "record/open", codigo: 1100, mensaje: "A required field is missing" },
-      area: "fiscal",
-      screen: "fiscal-filing",
-    };
-    const summary: AlertView = {
-      ...ongoing,
-      key: "fiscal.filing_cases_open",
-      code: "fiscal.filing_cases_open",
-      params: { count: 2, openCaseRecordIds: ["record/open", "record/other"] },
-      area: "fiscal",
-      screen: "fiscal-filing",
-    };
+    const incident = filingRefusalAlert("record/open");
+    const summary = filingSummaryAlert("record/open", "record/other");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
       alerts: [incident, ...["1", "2", "3", "4"].map((id) => event(id)), summary],
       canOpen: (screen: string) => screen === "fiscal-filing",

@@ -1,3 +1,4 @@
+import { filingSummaryAlert } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { afterEach, describe, it } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -10,24 +11,15 @@ registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
 
 const alerts: AlertView[] = [
+  filingSummaryAlert("record/open"),
   {
     key: "incident:1",
     kind: "event",
     code: "fiscal.registro_rechazado",
-    params: { mensaje: "NIF", codigo: 4102, registroId: "record/open" },
+    params: { mensaje: "NIF", codigo: 4102 },
     severity: "error",
     since: "2026-09-14T12:00:00.000Z",
     area: "fiscal",
-  },
-  {
-    key: "fiscal.filing_cases_open",
-    kind: "ongoing",
-    code: "fiscal.filing_cases_open",
-    params: { count: 1, registroId: "record/open", openCaseRecordIds: ["record/open"] },
-    severity: "error",
-    since: null,
-    area: "fiscal",
-    screen: "fiscal-filing",
   },
   {
     key: "backup.disabled:local",

@@ -13,6 +13,7 @@ import "./widgets/menu-delete-dialog.js";
 import {
   FUTURE_DATE,
   NAMES_DESCRIPTION,
+  filingSummaryAlert,
   overview,
   refusedCase,
 } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
@@ -953,18 +954,7 @@ it("opens a filing case from the bell with Enter and returns to the previous pag
     {
       listAlerts: async () => ({
         visible: true,
-        alerts: [
-          {
-            key: "fiscal.filing_cases_open",
-            kind: "ongoing",
-            code: "fiscal.filing_cases_open",
-            params: { count: 1, registroId: "rec-1", openCaseRecordIds: ["rec-1"] },
-            severity: "error",
-            since: null,
-            area: "fiscal",
-            screen: "fiscal-filing",
-          },
-        ],
+        alerts: [filingSummaryAlert("rec-1")],
       }),
     },
     filingRequestFor(),

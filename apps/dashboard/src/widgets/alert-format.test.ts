@@ -1,3 +1,7 @@
+import {
+  filingRefusalAlert,
+  filingSummaryAlert,
+} from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData, t as tKit } from "@waitron/dashboard-kit";
@@ -24,17 +28,6 @@ import {
 
 afterEach(() => setLocale("es-ES"));
 
-const filingSummary: AlertView = {
-  key: "fiscal.filing_cases_open",
-  kind: "ongoing",
-  code: "fiscal.filing_cases_open",
-  params: { count: 1, registroId: "record/open", openCaseRecordIds: ["record/open"] },
-  severity: "error",
-  since: null,
-  area: "fiscal",
-  screen: "fiscal-filing",
-};
-
 it.each([
   [1, true, "/fiscal-filing/case/record%2Fopen", "This filing case needs a decision."],
   [1, false, undefined, "This filing case needs a decision."],
@@ -43,7 +36,10 @@ it.each([
   "formats a summary for %i case(s) with Fiscal filing access %s",
   (count, allowed, href, text) => {
     setLocale("en-GB");
-    const alert = { ...filingSummary, params: { ...filingSummary.params, count } };
+    const alert =
+      count === 1
+        ? filingSummaryAlert("record/open")
+        : filingSummaryAlert("record/open", "record/other");
     const host = document.createElement("div");
     const link = filingCaseLink(
       alert,
@@ -65,17 +61,11 @@ it.each([
   ["record/unlisted", true, undefined],
 ])("links incident record %s with Fiscal filing access %s", (record, allowed, href) => {
   setLocale("en-GB");
-  const alert: AlertView = {
-    ...filingSummary,
-    key: "incident:filing",
-    kind: "event",
-    code: "fiscal.registro_rechazado",
-    params: { registroId: record, codigo: 1100, mensaje: "A required field is missing" },
-  };
+  const alert = filingRefusalAlert(record);
   const host = document.createElement("div");
   const link = filingCaseLink(
     alert,
-    openFilingCaseIds([filingSummary]),
+    openFilingCaseIds([filingSummaryAlert("record/open")]),
     (screen) => allowed && screen === "fiscal-filing",
   );
   render(
