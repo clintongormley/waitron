@@ -762,13 +762,31 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "invoice_delivery.failed": {
-    en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed.",
-    es: "La factura completa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    en: "Full invoice {invoice} has not reached its customer: it has not been emailed or printed.",
+    es: "La factura completa {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
     variants: {
+      receipt: {
+        mode: "replace",
+        en: "Receipt {invoice} has not reached its customer: it has not been emailed or printed.",
+        es: "El ticket {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+        "ca-ES":
+          "El tiquet {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+        "ca-ES-valencia":
+          "El tiquet {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+      },
+      correctiveReceipt: {
+        mode: "replace",
+        en: "Corrective receipt {invoice} has not reached its customer: it has not been emailed or printed.",
+        es: "El ticket rectificativo {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+        "ca-ES":
+          "El tiquet rectificatiu {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+        "ca-ES-valencia":
+          "El tiquet rectificatiu {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+      },
       corrective: {
         mode: "replace",
-        en: "Corrective invoice {invoice} has not reached its customer: the last attempt to send or print it failed.",
-        es: "La factura rectificativa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+        en: "Corrective invoice {invoice} has not reached its customer: it has not been emailed or printed.",
+        es: "La factura rectificativa {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
       },
     },
   },
@@ -776,6 +794,20 @@ export const ALERT_MESSAGES: Readonly<
     en: "Full invoice {invoice} may not have reached its customer. Check before sending it again.",
     es: "Puede que la factura completa {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
     variants: {
+      receipt: {
+        mode: "replace",
+        en: "Receipt {invoice} may not have reached its customer.",
+        es: "Puede que el ticket {invoice} no haya llegado a su cliente.",
+        "ca-ES": "Pot ser que el tiquet {invoice} no hagi arribat al client.",
+        "ca-ES-valencia": "Pot ser que el tiquet {invoice} no haja arribat al client.",
+      },
+      correctiveReceipt: {
+        mode: "replace",
+        en: "Corrective receipt {invoice} may not have reached its customer.",
+        es: "Puede que el ticket rectificativo {invoice} no haya llegado a su cliente.",
+        "ca-ES": "Pot ser que el tiquet rectificatiu {invoice} no hagi arribat al client.",
+        "ca-ES-valencia": "Pot ser que el tiquet rectificatiu {invoice} no haja arribat al client.",
+      },
       corrective: {
         mode: "replace",
         en: "Corrective invoice {invoice} may not have reached its customer. Check before sending it again.",

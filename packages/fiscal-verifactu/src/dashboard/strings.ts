@@ -292,6 +292,8 @@ const en = {
     "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "Replacement issued. It is being emailed to the customer.",
+  "fiscal_filing.put_right.replace.issued_emailed_full":
+    "Replacement issued. It is being emailed to the customer.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
     "Replacement issued, not emailed. To print it or email it, open it on a till in Find a bill.",
   "fiscal_filing.put_right.none.not-yet":
@@ -708,6 +710,8 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.issued":
     "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta. Las impresiones siguientes son copias.",
   "fiscal_filing.put_right.replace.issued_emailed":
+    "Rectificativo emitido. Se está enviando por correo al cliente.",
+  "fiscal_filing.put_right.replace.issued_emailed_full":
     "Factura rectificativa emitida. Se está enviando por correo al cliente.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
     "Factura rectificativa emitida, sin enviar por correo. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",

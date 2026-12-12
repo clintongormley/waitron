@@ -5,12 +5,14 @@ type SaleDocument =
   | "enqueueSaleReceipt"
   | "enqueueAdvanceReceipt"
   | "enqueueCorrectiveReceipt"
+  | "emailCorrectiveReceipt"
   | "sendFiledCorrective"
   | "readSentCorrective"
   | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
-  | "deliverReissue";
+  | "deliverReissue"
+  | "deliverReissueCredit";
 
 export type OptionalDocumentDiagnostic = {
   operation: SaleDocument;

@@ -370,7 +370,9 @@ before sending it again.
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. An invoice
 correction's alert has no button: when it says the invoice has not reached its customer, open it in
-**Find a bill** on a till to print it or send it by email.
+**Find a bill** on a till to print it or send it by email. A receipt whose email failed
+has an alert too: **Go to Orders** opens its order. A receipt correction's alert has no button: open
+it in **Find a bill** on a till to print it. The alert goes once the receipt prints.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
@@ -638,7 +640,7 @@ supervisor or manager approves asking with their PIN. If the window says the box
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. An
 invoice correction or cancellation invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. When the card company answers by itself, a receipt correction or cancellation receipt goes by email to the address the receipt was emailed to, when the box can send email, instead of printing. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
@@ -653,7 +655,8 @@ on:
   **Check again** to read the latest status.
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more.
-- **Cancel this refund** ends one that has refunded nothing.
+- **Cancel this refund** ends one that has refunded nothing. If another part of the same refund has
+  already been paid back, that part is kept.
 
 A card refund still waiting for the card company opens the receipt's **Refund** window instead:
 choose **Check again** there.
@@ -1100,6 +1103,7 @@ A printed bill takes no more dishes. If the guests order something else, put it 
 
 If the guests then want to pay separately, open **⋮** and choose **Reopen bill**. This
 cancels the existing receipt and reopens the bill, ready for [**Move dishes**](table-service.md#move-dishes).
+If this device can print receipts, a cancellation receipt prints: give it to the customer.
 Money already paid counts towards it. Its discounts come back on the reopened bill, and you can
 remove them before you print it again. On a full invoice, the invoice is cancelled; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same

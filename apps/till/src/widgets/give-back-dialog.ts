@@ -17,7 +17,7 @@ import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles
 import { t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
 import type {
   GiveBackAsk,
   GiveBackLine,
@@ -76,7 +76,7 @@ import {
   withCorrective,
 } from "./corrective-choice.js";
 import "./give-back-under-way.js";
-import type { GiveBackUnderWayApi } from "./give-back-under-way.js";
+import type { GiveBackUnderWayApi, UnderWayNow } from "./give-back-under-way.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -96,13 +96,13 @@ import {
   lostFor,
   lostStep,
   money,
+  panelResult,
   readApprovers,
   recoveryLinkOf,
   recoveryText,
   refusalWords,
   resendRefused,
   restOutcome,
-  resultHeading,
   sendRefusalOf,
   signInEnded,
   stillStarting,
@@ -135,6 +135,7 @@ export class TillGiveBackDialog extends LitElement {
   @property() orderLabel = "";
   @property() namesLocale = "";
   @property({ type: Boolean }) fullInvoice = false;
+  @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) fill: GiveBackFill | null = null;
   @state() private view: GiveBackView | null = null;
   @state() private loadRefusal: Refusal | null = null;
@@ -154,8 +155,7 @@ export class TillGiveBackDialog extends LitElement {
   @state() private changedWhileChecking = false;
   @state() private step: Step | null = null;
   @state() private sending = false;
-  @state() private underWayBusy = false;
-  @state() private underWayHeld = false;
+  @state() private underWayNow: UnderWayNow = { busy: false, held: false };
   @state() private sendRefusal: Refusal | null = null;
   @state() private pendingStatus = "";
   @state() private approvers: StaffMember[] | null = null;
@@ -182,7 +182,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   /** A write in flight keeps the window open until its answer can be shown. */
   #writing(): boolean {
-    return this.sending || this.underWayBusy;
+    return this.sending || this.underWayNow.busy;
   }
 
   override connectedCallback(): void {
@@ -210,9 +210,7 @@ export class TillGiveBackDialog extends LitElement {
     this.#leave = undefined;
     super.disconnectedCallback();
   }
-  /** Whether the window holds something staff must read or finish, so a full-disk screen waits:
-   * a press out or waiting for its approver, its refusal, lost answer or outcome, or the same of
-   * a step of the under-way view or of Check again. */
+  /** Whether the window holds something staff must read or finish, so a full-disk screen waits. */
   #held(): boolean {
     return (
       this.sending ||
@@ -221,7 +219,7 @@ export class TillGiveBackDialog extends LitElement {
       this.approval !== undefined ||
       this.step?.kind === "lost" ||
       this.step?.kind === "done" ||
-      this.underWayHeld
+      this.underWayNow.held
     );
   }
   override updated(): void {
@@ -870,8 +868,10 @@ export class TillGiveBackDialog extends LitElement {
         },
         checkAgain: () => void this.#checkAgain(step),
       },
-      underWay === null ? undefined : this.#underWay(underWay),
+      underWay === null ? undefined : (earlier) => this.#underWay(underWay, earlier),
+      this.underWayNow.correction,
       this.fullInvoice,
+      this.receiptPrinter,
     );
   }
   #underWayOf(step: Step | null): InvoiceCorrectionView | null {
@@ -882,22 +882,23 @@ export class TillGiveBackDialog extends LitElement {
   readonly #close = () => void this.refundDialog?.requestClose("cancel");
   readonly #coverRefund = (covered: boolean) =>
     this.refundDialog?.toggleAttribute("data-approval-covered", covered);
-  #underWay(correction: InvoiceCorrectionView) {
+  #underWay(correction: InvoiceCorrectionView, earlier: string | null = null) {
     return html`<till-give-back-under-way
       .api=${this.api}
       .saleId=${this.saleId}
       .fullInvoice=${this.fullInvoice}
+      .receiptPrinter=${this.receiptPrinter}
       .correction=${correction}
+      .earlier=${earlier}
       .corrections=${this.corrections}
       .refunds=${this.refunds}
       .coverUnderlay=${this.#coverRefund}
       .capabilities=${this.capabilities}
       .permissions=${this.permissions}
       .close=${this.#close}
-      @give-back-busy=${(event: CustomEvent<{ busy: boolean; held: boolean }>) => {
+      @give-back-busy=${(event: CustomEvent<UnderWayNow>) => {
         event.stopPropagation();
-        this.underWayBusy = event.detail.busy;
-        this.underWayHeld = event.detail.held;
+        this.underWayNow = event.detail;
       }}
     ></till-give-back-under-way>`;
   }
@@ -930,7 +931,7 @@ export class TillGiveBackDialog extends LitElement {
         amount: this.draft.amount,
         extra: purpose !== null && this.choosingWay ? this.#extra() : "0.00",
       },
-      this.step?.kind === "done" && !underWay ? resultHeading(this.step.outcome) : undefined,
+      panelResult(this.step, underWay, this.underWayNow.correction),
     );
     return html`<wt-dialog
         ${trackDialog()}

@@ -23,6 +23,8 @@ import {
   seedWorkingOrder,
 } from "@waitron/db/testing/seed.js";
 import { createPrinter, enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { seedVoid } from "@waitron/reporting/test/fixtures.js";
+import { saleId as brandSaleId } from "@waitron/shared";
 import { claimInvoiceReceipt } from "./invoice-print.js";
 import {
   claimInvoiceDelivery,
@@ -31,6 +33,7 @@ import {
   startInvoiceEmail,
   expireInvoiceDeliveryClaims,
   INVOICE_DELIVERY_LEASE_MS,
+  recordUnsentInvoiceDelivery,
   reportInvoiceDelivery,
   reserveInvoiceDelivery,
   type InvoiceDelivery,
@@ -409,6 +412,92 @@ describe("invoiceDeliveryAlertSource", () => {
     await receiptJob(sale.saleId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
 
     expect(await alerts()).toEqual([]);
+  });
+
+  it.each([
+    ["failed", "invoice_delivery.failed", REPORTED],
+    ["unknown", "invoice_delivery.uncertain", EXPIRED],
+  ] as const)(
+    "raises an alert that names a receipt, for a simplified invoice whose email is %s",
+    async (status, code, since) => {
+      const v = await venue();
+      const { id } = await seedWorkingOrder(suite.db);
+      const sale = await recordSyntheticInvoice(suite.db, v.nodeId, {
+        full: false,
+        orderId: id,
+        operationDescription: "Restaurant",
+      });
+      await attempt(v, sale.saleId, "email", status);
+
+      expect(await alerts()).toEqual([
+        {
+          key: `invoice_delivery.undelivered:${sale.saleId}`,
+          code,
+          params: { invoice: sale.number, receipt: true, orderId: id },
+          severity: "error",
+          since: since.toISOString(),
+          screen: "orders",
+        },
+      ]);
+    },
+  );
+
+  it("raises for a simplified invoice recorded as undelivered, until a copy of it prints", async () => {
+    const v = await venue();
+    const sale = await invoice(v, false);
+    await withTransaction(suite.db, (tx) =>
+      recordUnsentInvoiceDelivery(tx, sale.saleId, {
+        requestKey: "unsent",
+        personId: "staff-one",
+        medium: "receipt",
+        failureCode: null,
+      }),
+    );
+    const copy = await receiptJob(sale.saleId, { receiptCopy: true });
+    expect(await alerts()).toEqual([
+      expect.objectContaining({
+        key: `invoice_delivery.undelivered:${sale.saleId}`,
+        code: "invoice_delivery.failed",
+      }),
+    ]);
+
+    await suite.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, copy));
+    expect(await alerts()).toEqual([]);
+  });
+
+  it("still raises for a full invoice when only a copy of it printed", async () => {
+    const v = await venue();
+    const sale = await invoice(v);
+    await attempt(v, sale.saleId, "email", "failed");
+    await receiptJob(sale.saleId, { receiptCopy: true, status: "done" });
+
+    expect(await alerts()).toHaveLength(1);
+  });
+
+  it("raises nothing for a simplified invoice that was emailed, is being emailed, or only printed", async () => {
+    const v = await venue();
+    for (const status of ["sent", "sending", "queued"] as const)
+      await attempt(v, (await invoice(v, false)).saleId, "email", status);
+    await receiptJob((await invoice(v, false)).saleId, { status: "done" });
+    const emailFailedThenPrinted = await invoice(v, false);
+    await attempt(v, emailFailedThenPrinted.saleId, "email", "failed");
+    await receiptJob(emailFailedThenPrinted.saleId, { status: "done" });
+
+    expect(await alerts()).toEqual([]);
+  });
+
+  it("raises nothing for a voided receipt, but still for a voided full invoice", async () => {
+    const v = await venue();
+    const receipt = await invoice(v, false);
+    const full = await invoice(v);
+    for (const { saleId } of [receipt, full]) await attempt(v, saleId, "email", "failed");
+    expect(await alerts()).toHaveLength(2);
+
+    for (const { saleId } of [receipt, full])
+      await seedVoid(suite.db, { saleId: brandSaleId(saleId) }, REPORTED.toISOString());
+    expect((await alerts()).map(({ key }) => key)).toEqual([
+      `invoice_delivery.undelivered:${full.saleId}`,
+    ]);
   });
 
   it("raises one alert per sale, and none of them carries the customer's details", async () => {

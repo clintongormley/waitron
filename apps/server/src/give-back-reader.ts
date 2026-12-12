@@ -21,6 +21,7 @@ import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import { refuseUnlessProviderRefunds, type TenderRefundDeps } from "./tender-refunds.js";
 import { claimTenderRefund, resolveClaimedTenderRefund } from "./tender-refund-sends.js";
+import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -93,10 +94,12 @@ export async function giveBackOnReader(
       readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, null, true),
     );
   for (const id of pressIds(ask)) running.add(id);
+  const holds: (() => void)[] = [];
   try {
-    return await runReaderParts(deps, cfg, saleId, ask, sequence);
+    return await runReaderParts(deps, cfg, saleId, ask, sequence, holds);
   } finally {
     for (const id of pressIds(ask)) running.delete(id);
+    for (const release of holds) release();
   }
 }
 
@@ -106,13 +109,14 @@ async function runReaderParts(
   saleId: SaleId,
   ask: GiveBackWrite,
   sequence: ReaderSequence,
+  holds: (() => void)[],
 ): Promise<GiveBackOutcome> {
   let refusal: WaitReason | null = null;
   let refusalReason: RefundRefusalReason | undefined;
   for (const [index, step] of sequence.parts.entries()) {
     let settled: SettledPart | null;
     try {
-      settled = await readerPart(deps, cfg, saleId, sequence, step);
+      settled = await readerPart(deps, cfg, saleId, sequence, step, holds);
     } catch (error) {
       if (index === 0 || !(error instanceof AppError)) throw error;
       refusal = reasonOf(error);
@@ -121,13 +125,15 @@ async function runReaderParts(
     if (settled === null) break;
     refusalReason = settled.refusalReason;
     if (settled.correctionId !== undefined && settled.state === "completed")
-      await fileCorrectionAutomatically(deps, settled.correctionId).catch((error: unknown) => {
-        deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-          correctionId: settled.correctionId,
-          refundId: settled.id,
-          errorCode: codeOf(error),
-        });
-      });
+      await fileCorrectionAutomatically(deps, settled.correctionId, true).catch(
+        (error: unknown) => {
+          deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+            correctionId: settled.correctionId,
+            refundId: settled.id,
+            errorCode: codeOf(error),
+          });
+        },
+      );
     if (settled.correctionId !== undefined && settled.state === "failed") {
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
@@ -155,13 +161,15 @@ async function runReaderParts(
 
 /** Writes one reader part in its own transaction, then waits for the card company's answer as
  * Refund a payment does; null when nothing was sent: another send of these ids wrote the part, or
- * the correction's leg holds nothing on this card. */
+ * the correction's leg holds nothing on this card. A correction's leg holds that correction from
+ * the background pass (`holdCorrectionFiling`), its release added to `holds`. */
 async function readerPart(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
   saleId: SaleId,
   sequence: ReaderSequence,
   step: ReaderSequence["parts"][number],
+  holds: (() => void)[],
 ): Promise<SettledPart | null> {
   let release: (() => void) | undefined;
   try {
@@ -191,6 +199,7 @@ async function readerPart(
         { backend: deps.backend, reading },
       );
       if (begun.replayed) return null;
+      if (correctionId !== undefined) holds.push(holdCorrectionFiling(deps.db, correctionId));
       const carried = await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, begun.refund, {
         beforeCompletion: (refund) => refuseUnlessProviderRefunds(tx, deps, refund),
       });

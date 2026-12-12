@@ -43,9 +43,12 @@ import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
-const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
+export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
 export const reissueRequestKey = (invoiceSaleId: string) => `reissue:${invoiceSaleId}`;
+
+/** The request key under which Make a full invoice emails the credit it filed beside `invoiceSaleId`. */
+export const reissueCreditRequestKey = (invoiceSaleId: string) => `reissue-credit:${invoiceSaleId}`;
 
 /**
  * The way the newest corrective full invoice of the correction target `targetId` that has a way
@@ -118,9 +121,9 @@ async function readPreviousCorrectiveWay(
   return null;
 }
 
-/** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
- * replaced went), and the customer its latest version names; instead, when one has a way, the way of the
- * corrective full invoices filed against it ({@link readPreviousCorrectiveWay}). */
+/** The way of the corrective full invoices filed against the invoice `targetId` when one has a way
+ * ({@link readPreviousCorrectiveWay}), else how that invoice went, else, for a replacement, the same
+ * of the invoice it replaced; and the customer the latest version of `targetId` names. */
 export async function readWayOf(
   tx: Transaction,
   targetId: string,
@@ -136,10 +139,9 @@ export async function readWayOf(
     .where(eq(sales.id, await latestVersionOf(tx, brandSaleId(targetId))));
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
-  const way =
-    (await readPreviousCorrectiveWay(tx, targetId)) ??
-    (await readOriginalWay(tx, targetId)) ??
-    (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
+  const wayOf = async (id: string) =>
+    (await readPreviousCorrectiveWay(tx, id)) ?? (await readOriginalWay(tx, id));
+  const way = (await wayOf(targetId)) ?? (target!.replaces ? await wayOf(target!.corrects!) : null);
   return { way, customerName: latest!.customerName };
 }
 

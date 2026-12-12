@@ -62,6 +62,28 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 const ownOriginal = alias(printJobs, "owed_own_original");
 const laterOriginal = alias(printJobs, "owed_later_original");
 
+/**
+ * Neither voided nor a receipt made a full invoice, whose customer gets the full invoice instead.
+ * A receipt's replacement does not count as that receipt.
+ * `saleId` names `sales.id` or a column equal to it.
+ */
+export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): SQL {
+  return and(
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(saleVoids)
+        .where(eq(saleVoids.saleId, saleId)),
+    ),
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(saleReissues)
+        .where(eq(saleReissues.originalSaleId, saleId)),
+    ),
+  )!;
+}
+
 // A print that gave up, and an email that failed, still owe the ticket; a delivery that may have
 // arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column equal to it,
 // and the caller's query has `sales` in its FROM: the check reads its `corrects_sale_id` and
@@ -69,12 +91,7 @@ const laterOriginal = alias(printJobs, "owed_later_original");
 function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     isNull(sales.correctsSaleId),
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(saleVoids)
-        .where(eq(saleVoids.saleId, saleId)),
-    ),
+    neitherVoidedNorReissued(q, saleId),
     // Found through the bill's unique key, as `unpaid_departures.sale_id` has no index; its one
     // writer, `insertDeparture`, names the bill's own sale.
     notExists(
@@ -87,13 +104,6 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
             eq(unpaidDepartures.saleId, saleId),
           ),
         ),
-    ),
-    // A receipt made a full invoice is credited: the customer gets the full invoice instead.
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(saleReissues)
-        .where(eq(saleReissues.originalSaleId, saleId)),
     ),
     notExists(
       q

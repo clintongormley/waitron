@@ -633,8 +633,8 @@ export class FiscalFilingScreen extends LitElement {
   @state() private refusal = "";
   @state() private caseChanged = false;
   @state() private caseUnavailable = false;
-  @state() private replacementIssued: "issued" | "issued_emailed" | "issued_not_emailed" | null =
-    null;
+  @state() private replacementIssued:
+    "issued" | "issued_emailed" | "issued_emailed_full" | "issued_not_emailed" | null = null;
 
   #generation = 0;
   #unsubscribeLocale?: () => void;
@@ -935,13 +935,16 @@ export class FiscalFilingScreen extends LitElement {
     if (!sameOpening()) return;
     this.#scope?.commit(sent);
     this.#dismiss();
+    const full = found.record.tipoFactura === "F1";
     this.replacementIssued = !replaces
       ? null
-      : found.record.tipoFactura !== "F1"
-        ? "issued"
-        : answer.sent === "email"
-          ? "issued_emailed"
-          : "issued_not_emailed";
+      : answer.sent === "email"
+        ? full
+          ? "issued_emailed_full"
+          : "issued_emailed"
+        : full
+          ? "issued_not_emailed"
+          : "issued";
   }
 
   #replacement(found: FilingCaseView, problem: string): TemplateResult {

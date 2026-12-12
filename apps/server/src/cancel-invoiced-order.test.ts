@@ -5,7 +5,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -42,6 +42,8 @@ import {
 import { mountTillApi } from "./till-api.js";
 import { billShare, takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import * as fixture from "./testing/cancel-invoice-venue.js";
 import "./errors.js";
 import { failingDerivationsOf, watchDerivations, watchedOrder } from "./testing/watched-scrypt.js";
@@ -114,8 +116,8 @@ const creditsOf = (saleId: string) => fixture.creditsOf(venue, saleId);
 const linesOf = (saleId: string) => fixture.linesOf(venue, saleId);
 const activeCorrective = () => fixture.activeCorrective(venue);
 
-function cancel(id: string, cookie = supervisorCookie) {
-  return send(venue.app, cookie, "POST", `/api/working-orders/${id}/cancel`, { reason: REASON });
+function cancel(id: string, cookie = supervisorCookie, app = venue.app) {
+  return send(app, cookie, "POST", `/api/working-orders/${id}/cancel`, { reason: REASON });
 }
 
 function amendmentsOf(billId: string) {
@@ -256,6 +258,56 @@ function receivePayment(billId: string) {
   );
 }
 
+/**
+ * A party seated with a Small beer, its 1.00 cash part payment given back in full, then marked as
+ * left without paying: its placed bill holds a payment given back, so a cancel credits it.
+ */
+async function departedAfterGivenBack() {
+  const party = await seatedWith(venue, "Small beer");
+  const paid = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${party.tabId}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "1.00",
+      method: "cash",
+      tendered: "1.00",
+      applied: "1.00",
+      tip: "0.00",
+    },
+  );
+  expect(paid.status).toBe(200);
+  const givenBack = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${party.tabId}/payments/${(paid.json.payment as { id: string }).id}/refunds`,
+    {
+      submissionId: randomUUID(),
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Overcharged",
+      override: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(givenBack.status, JSON.stringify(givenBack)).toBe(200);
+  const [{ revision }] = venue.db.all<{ revision: number }>(
+    sql`select revision from parties where id = ${party.partyId}`,
+  );
+  const departed = await send(
+    venue.app,
+    supervisorCookie,
+    "POST",
+    `/api/parties/${party.partyId}/unpaid-departure`,
+    { billId: party.tabId, expectedPartyRevision: revision, reason: "Se marcharon sin pagar" },
+  );
+  expect(departed.status, JSON.stringify(departed)).toBe(200);
+  return party;
+}
+
 describe("cancelling a placed order whose invoice was issued", () => {
   it("files the published 0.055 kg portion exactly after unit precision falls", async () => {
     await inTx(venue, async (tx) => {
@@ -338,48 +390,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
   });
 
   it("credits a bill its party left unpaid after its part payment was given back in full, tendering nothing", async () => {
-    const party = await seatedWith(venue, "Small beer");
-    const paid = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${party.tabId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "1.00",
-        method: "cash",
-        tendered: "1.00",
-        applied: "1.00",
-        tip: "0.00",
-      },
-    );
-    expect(paid.status).toBe(200);
-    const givenBack = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${party.tabId}/payments/${(paid.json.payment as { id: string }).id}/refunds`,
-      {
-        submissionId: randomUUID(),
-        appliedAmount: "1.00",
-        tipAmount: "0.00",
-        reason: "Overcharged",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
-    expect(givenBack.status, JSON.stringify(givenBack)).toBe(200);
-    const [{ revision }] = venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${party.partyId}`,
-    );
-    const departed = await send(
-      venue.app,
-      supervisorCookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      { billId: party.tabId, expectedPartyRevision: revision, reason: "Se marcharon sin pagar" },
-    );
-    expect(departed.status, JSON.stringify(departed)).toBe(200);
+    const party = await departedAfterGivenBack();
     const original = await invoiceOf(party.tabId);
 
     const answer = await cancel(party.tabId);
@@ -395,6 +406,35 @@ describe("cancelling a placed order whose invoice was issued", () => {
       ),
     ).toHaveLength(1);
     expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+  });
+
+  it("prints the credit of a cancelled bill whose receipt was emailed to a guest once on the till's receipt printer, as an original, emailing nothing on a box that can email and opening no drawer", async () => {
+    const party = await departedAfterGivenBack();
+    const original = await invoiceOf(party.tabId);
+    const printer = await letTheTillPrintReceipts(venue);
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    await markDelivered(venue, original.id, { medium: "email", recipient: "guest@example.test" });
+    const drawerJobs = () =>
+      venue.db.all(sql`select id from print_jobs where kind = 'drawer'`).length;
+    const drawersBefore = drawerJobs();
+
+    expect(await cancel(party.tabId, supervisorCookie, mailApp)).toEqual({
+      status: 200,
+      json: { filed: "corrective" },
+    });
+
+    const [credit] = await creditsOf(original.id);
+    expect(
+      venue.db.all(
+        sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${credit!.id}`,
+      ),
+    ).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(
+      venue.db.all(sql`select medium from invoice_deliveries where sale_id = ${credit!.id}`),
+    ).toEqual([]);
+    expect(drawerJobs()).toBe(drawersBefore);
   });
 
   it("refuses an operator without sale.rectify on a bill holding a payment as not permitted, writing nothing", async () => {

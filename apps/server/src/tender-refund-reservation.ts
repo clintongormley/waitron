@@ -237,12 +237,16 @@ export async function cancelsStillOwedBy(tx: Transaction, saleId: string): Promi
   return sale?.workingOrderId == null ? [] : readCancelsStillOwed(tx, sale.workingOrderId);
 }
 
-async function isCorrectionLeg(tx: Transaction, refundId: string): Promise<boolean> {
+/** The correction the refund `refundId` is a leg of, if any. */
+export async function correctionOfLeg(
+  tx: Transaction,
+  refundId: string,
+): Promise<string | undefined> {
   const [leg] = await tx
-    .select({ id: invoiceCorrectionRefunds.id })
+    .select({ id: invoiceCorrectionRefunds.invoiceCorrectionId })
     .from(invoiceCorrectionRefunds)
     .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundId));
-  return leg !== undefined;
+  return leg?.id;
 }
 
 type RefundActor = { requestedBy: string } & (
@@ -260,7 +264,7 @@ export async function authorizeStoredTenderRefund(
     .where(eq(adjustmentRefunds.refundId, refund.id));
   // No cancel's approval covers a correction's leg.
   const cancels =
-    links.length === 0 || (await isCorrectionLeg(tx, refund.id))
+    links.length === 0 || (await correctionOfLeg(tx, refund.id)) !== undefined
       ? []
       : await cancelsForSale(
           tx,
