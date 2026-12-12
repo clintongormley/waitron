@@ -833,14 +833,15 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
   The remaining fiscal audit includes other filing, conflict-recovery, clock and initial setup refusals.
+  In Setup’s restore screens, say when the master key is wrong even if the backup names no key (A1897 follow-up).
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
 - **Regional languages** (bundle of 3, size L, needs the owner). C125, the staff screens in every
   official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
-  labels, the box’s startup waiting and public handover status pages, and Find a bill’s cancellation
-  and refund labels are staged for Catalan and Valencian.
+  labels, the box’s startup waiting, public handover and restore clock pages, and Find a bill’s
+  cancellation and refund labels are staged for Catalan and Valencian.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

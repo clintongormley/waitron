@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import type { ModuleClockSetRequest } from "@waitron/module";
 import { authorityKey } from "@waitron/credentials";
@@ -9,6 +9,19 @@ import { decodeMasterKeyCode, encodeMasterKeyCode, SUPPORTED_LOCALES } from "@wa
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
 import { attachmentPath } from "./restore-flow.js";
 import { createStartClockWaiting } from "./start-clock-waiting.js";
+
+const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) => {
+      const [tag] = args;
+      return regionalLocales.find((locale) => locale === tag) ?? actual.resolveLoginLocale(...args);
+    },
+  };
+});
 
 const KEY = encodeMasterKeyCode(Uint8Array.from({ length: 16 }, (_, i) => i * 13 + 5));
 let browser: Browser | undefined;
@@ -117,13 +130,13 @@ async function open(
       }, ms);
     }) as typeof setTimeout;
   });
-  await page.goto("http://waitron.local:8080/pos/");
+  const response = await page.goto("http://waitron.local:8080/pos/");
   // The look counter must see the page's first look, or every wait on it passes at once.
   if (options.paused)
     expect(
       await page.evaluate(() => (window as unknown as { looks: { armed: number } }).looks.armed),
     ).toBe(1);
-  return { ...subject, sets, control };
+  return { ...subject, sets, control, response };
 }
 
 async function enterKey(page: Page, key: string) {
@@ -229,10 +242,71 @@ it("shows nothing of the clock until the key is entered, and refuses a wrong key
     await enterKey(page, "not-the-key");
     await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
     expect(await page.locator("#clock-key-error").innerText()).toBe(words.keyRefused);
+    expect(await page.getByRole("alert").count()).toBe(0);
     expect(await field.getAttribute("aria-invalid")).toBe("true");
     expect(await field.getAttribute("aria-describedby")).toBe("clock-key-error");
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
   }));
+
+it("shows a form refusal without marking a valid key wrong when the request's origin is refused", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, 0);
+    await page.route("**/restore-clock/challenge", (route) =>
+      route.fallback({
+        headers: { ...route.request().headers(), origin: "https://elsewhere.example" },
+      }),
+    );
+    const challenge = page.waitForResponse("**/restore-clock/challenge", { timeout: 2_000 });
+    await enterKey(page, KEY);
+    expect((await challenge).status()).toBe(403);
+    await expect.poll(() => page.getByRole("alert").allTextContents()).toEqual([words.setRefused]);
+    expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
+    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
+    expect(await page.locator("#clock-step").isVisible()).toBe(false);
+  }));
+
+it("shows a form refusal when setting the clock returns an unreadable answer", () =>
+  withPage("en-GB", async (page) => {
+    await open(page, DAY_MS);
+    await enterKey(page, KEY);
+    await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
+    await page.route("**/restore-clock/set", (route) =>
+      route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" }),
+    );
+    await page.getByRole("button", { name: words.thisDevice }).click();
+    await expect.poll(() => page.getByRole("alert").allTextContents()).toEqual([words.setRefused]);
+    expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
+    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
+    expect(await page.getByRole("status").innerText()).toBe("");
+  }));
+
+it.each(regionalLocales)("opens and uses the restore clock form in %s", (locale) =>
+  withPage(locale, async (page) => {
+    await page.setExtraHTTPHeaders({ "Accept-Language": locale });
+    const { response } = await open(page, DAY_MS, { setRefusal: "synchronised" });
+    expect(response?.status()).toBe(503);
+    expect(await page.locator("html").getAttribute("lang")).toBe(locale);
+    expect(await page.getByRole("navigation", { name: "Idioma" }).isVisible()).toBe(true);
+    const copy = START_CLOCK_WAITING_WORDS[locale];
+    const field = page.getByLabel(copy.keyLabel);
+    const submit = page.getByRole("button", { name: copy.keyContinue });
+    await field.fill("not-the-key", { timeout: 1_000 });
+    await submit.click({ timeout: 1_000 });
+    await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
+    expect(await page.locator("#clock-key-error").innerText()).toBe(copy.keyRefused);
+    await field.fill(KEY);
+    await submit.click();
+    await expect
+      .poll(() => page.locator("#clock-device").innerText())
+      .toContain(dateIn(locale, NOON_MS));
+    await page
+      .getByRole("button", { name: copy.thisDevice, exact: true })
+      .click({ timeout: 1_000 });
+    await expect
+      .poll(() => page.getByRole("status").innerText())
+      .toBe(copy.setReasons.synchronised);
+  }),
+);
 
 it.each(["en-GB", "es-ES"] as const)(
   "a wrong master key on the restore waiting page names the key expected for this backup (%s)",

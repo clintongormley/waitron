@@ -300,7 +300,7 @@ export interface BoxMessage {
   style?: string;
 }
 const messageBody = ({ title, body }: BoxMessage) => `<h1>${escapeHtml(title)}</h1>\n${body}`;
-const languageLabel = (locale: SupportedLocale) => (locale === "es-ES" ? "Idioma" : "Language");
+const languageLabel = (locale: WaitingUiLocale) => (locale === "en-GB" ? "Language" : "Idioma");
 
 // Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
 const SWITCH_ANSWER = `<script>
@@ -330,7 +330,7 @@ document.addEventListener("submit", ({ target: form }) => {
 </script>`;
 
 export function renderBoxMessage(
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   message: BoxMessage,
   choice: URLSearchParams | BoxMessage,
 ): string {
