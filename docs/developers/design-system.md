@@ -612,6 +612,12 @@ When a wide table's menu can start another round, give `till-menu-browser` an `o
 callback. It opens the editable bill and runs the supplied dish pick on the new bill's menu. The
 same picker takes care of quantities and modifiers there.
 
+Use [`OrderMenuBrowser`](../../apps/till/src/widgets/order-menu-browser.ts) to render the full
+dish browser in Counter and Table Order. Keep one instance per screen so it can reuse the selected
+menu's filtered and unfiltered dish lists. Pass the screen's menu eligibility, draft lock,
+last-orders state and tile settings to `render()`. The screen can omit the menu picker and still
+show set menus held by the bill.
+
 When a dish tap, the options sheet's **Add** or the dish information's **Add** is refused because
 the order's edits are locked (`store.editsLocked`) and the pick does not go to a new round through
 `openRoundFor`, `till-menu-browser` dispatches `order-edit-refused`: bubbling, composed, with no

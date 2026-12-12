@@ -17,12 +17,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { storedListing } from "../state/adjust-target.js";
 import { DraftUndo, undoBar } from "./draft-undo.js";
 import { menuSheetFoot, tableMenuSheet } from "./table-menu-sheet.js";
-import {
-  type MenuFilters,
-  EMPTY_MENU_FILTERS,
-  memoVisibleProducts,
-  shownMenu,
-} from "../menu-filter.js";
+import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import {
   compareDecimal,
   decimal,
@@ -35,11 +30,11 @@ import {
   type OrderingCopy,
   type OwnSetMenuOffers,
 } from "../state/set-menus.js";
-import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
+import { newOrderItems } from "../state/new-order-count.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
-import "../widgets/menu-browser.js";
+import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
@@ -51,7 +46,6 @@ import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { MenuCover } from "../widgets/menu-cover.js";
-import "../widgets/diet-filter.js";
 import "../widgets/custom-item-dialog.js";
 import type { CustomItemDetail } from "../widgets/custom-item-dialog.js";
 import "../widgets/supervisor-override-dialog.js";
@@ -240,12 +234,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = NO_ORDERING_COPIES;
   @property({ attribute: false }) ownSetMenuOffer?: OwnSetMenuOffers;
   @property({ attribute: false }) setMenuCourses: Readonly<Record<string, string>> = {};
-  readonly #browserProducts = memoVisibleProducts();
-  readonly #searchProducts = memoVisibleProducts();
-  readonly #unfilteredProducts = memoVisibleProducts();
-  readonly #unfilteredSearchProducts = memoVisibleProducts();
-
-  readonly #inOrder = memoNewOrderByProduct();
+  readonly #menuBrowser = new OrderMenuBrowser();
   readonly #lastOrders = new LastOrdersRead(this, () => ({
     api: this.api,
     zoneId: this.selectedServiceZoneId,
@@ -260,65 +249,46 @@ export class TillCounterScreen extends LitElement {
     () => this.renderRoot.querySelector(".basket-cell") ?? this,
   );
 
-  #pickFilters(filters: MenuFilters): void {
-    this.selectedFilters = filters;
-  }
-
   #menusOn(): boolean {
     return menusOffered(this.service, this.menus);
   }
 
   #menu(): TemplateResult | typeof nothing {
     const hasMenuBox = this.#menusOn();
-    const menu = !hasMenuBox
-      ? undefined
-      : this.menuSelectionRequired
-        ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
-        : shownMenu(this.menus, this.selectedMenuId);
     const copies =
       this.stage === "order" && (this.service?.open === true || hasMenuBox)
         ? this.setMenuCopies
         : NO_ORDERING_COPIES;
-    if (menu === undefined && copies.length === 0 && !hasMenuBox) return nothing;
-    const served = this.products.filter((product) =>
-      this.menus.some((each) => each.id === product.menuId && each.orderable),
-    );
-    return html`<till-menu-browser
-      .hasMenuBox=${hasMenuBox}
-      .menu=${menu}
-      .setMenuBill=${copies.length === 0 ? undefined : this.setMenuBill}
-      .setMenuCopies=${copies}
-      .ownSetMenuOffer=${this.ownSetMenuOffer}
-      .setMenuCourses=${this.setMenuCourses}
-      .filters=${this.selectedFilters}
-      .products=${this.#browserProducts(this.products, menu?.id ?? "", this.selectedFilters)}
-      .unfilteredProducts=${this.#unfilteredProducts(this.products, menu?.id ?? "", EMPTY_MENU_FILTERS)}
-      .menus=${this.menus}
-      .servedProducts=${this.#searchProducts(served, "", this.selectedFilters)}
-      .unfilteredServedProducts=${this.#unfilteredSearchProducts(served, "", EMPTY_MENU_FILTERS)}
-      .store=${this.store}
-      .locked=${!this.#editsDraft || (this.roundNumber !== undefined && (this.busy || this.orderInFlight || this.store.editsLocked))}
-      .weighs=${!this.wide && this.#editsDraft}
-      .inOrder=${this.#inOrder(this.store.lines)}
-      .lastOrders=${this.#lastOrders.state}
-      .readOrderSheetInsets=${this.#readOrderSheetInsets}
-      countWords="items"
-      .customItem=${this.#takesCustomItems()}
-      mergeUnitDishes
-      wrap-dish-names
-      ?beside-order=${this.wide}
-    >
-      ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
-      ${
-        menu === undefined
-          ? nothing
-          : html`<till-diet-filter
-              slot="filters"
-              .selected=${this.selectedFilters}
-              @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) => this.#pickFilters(e.detail.filters)}
-            ></till-diet-filter>`
-      }
-    </till-menu-browser>`;
+    if (!hasMenuBox && copies.length === 0) return nothing;
+    return this.#menuBrowser.render({
+      hasMenuBox,
+      menus: this.menus,
+      service: this.service,
+      selectedMenuId: this.selectedMenuId,
+      menuSelectionRequired: this.menuSelectionRequired,
+      products: this.products,
+      filters: this.selectedFilters,
+      selectFilters: (filters) => {
+        this.selectedFilters = filters;
+      },
+      setMenuBill: copies.length === 0 ? undefined : this.setMenuBill,
+      setMenuCopies: copies,
+      ownSetMenuOffer: this.ownSetMenuOffer,
+      setMenuCourses: this.setMenuCourses,
+      store: this.store,
+      locked:
+        !this.#editsDraft ||
+        (this.roundNumber !== undefined &&
+          (this.busy || this.orderInFlight || this.store.editsLocked)),
+      weighs: !this.wide && this.#editsDraft,
+      lastOrders: this.#lastOrders.state,
+      readOrderSheetInsets: this.#readOrderSheetInsets,
+      countWords: "items",
+      customItem: this.#takesCustomItems(),
+      mergeUnitDishes: true,
+      wrapDishNames: true,
+      besideOrder: this.wide,
+    });
   }
 
   /** Closed as soon as the line is added, so a second Add in the same moment finds it shut. A
