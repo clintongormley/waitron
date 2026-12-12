@@ -558,7 +558,7 @@ describe("live device zones", () => {
     expect(api.getDeviceZones).toHaveBeenCalledTimes(3);
     expect(api.getTill).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      "Clear the basket before changing zones",
+      "Could not change zones because the basket has items.",
     );
   });
 
@@ -1254,7 +1254,7 @@ it("opens a prepared counter from the narrow floor without the old queue shortcu
 });
 
 describe("picking a Counter zone while the basket has lines or an order is in flight", () => {
-  const REFUSAL = "Clear the basket before changing zones";
+  const REFUSAL = "Could not change zones because the basket has items.";
   const heldOrder = {
     kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0, ownerRevision: 0 },
     id: "wo-1",

@@ -260,7 +260,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "copied_bill.not_marked": {
     en: "This bill no longer needs that answer: another till has answered it, or it is closed.",
     es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada.",
-    "ca-ES": "La pregunta ja s’ha respost en un altre punt de venda o el compte s’ha tancat.",
+    "ca-ES": "La pregunta ja s’ha respost en una altra caixa o el compte s’ha tancat.",
   },
   "working_order.out_of_date": {
     en: "Someone else changed this order.",

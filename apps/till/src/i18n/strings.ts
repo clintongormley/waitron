@@ -2956,7 +2956,7 @@ export const en = {
   "menu.sold_out": "Sold out",
   "menu.filtered_out": "Nothing matches the filter",
   "service_zone.load_error": "Could not load menus for this zone",
-  "service_zone.basket_active": "Clear the basket before changing zones",
+  "service_zone.basket_active": "Could not change zones because the basket has items.",
   // A basket refreshed against a newly published menu. `{name}` and `{price}` are substituted at
   // the call site; `t()` does not interpolate.
   "basket_refresh.title": "The menu has changed",
@@ -6049,7 +6049,7 @@ export const es: Record<StringKey, string> = {
   "menu.sold_out": "Agotado",
   "menu.filtered_out": "Nada coincide con el filtro",
   "service_zone.load_error": "No se pudieron cargar las cartas de esta zona",
-  "service_zone.basket_active": "Vacía la cesta antes de cambiar de zona",
+  "service_zone.basket_active": "No se pudo cambiar de zona porque hay platos en la cesta.",
   "basket_refresh.title": "La carta ha cambiado",
   "basket_refresh.changed": "Precios nuevos",
   "basket_refresh.each": "{price} c/u",

@@ -489,9 +489,30 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
     "party.changed_gone": expect.stringContaining("estan en esta taula"),
     "service_zone.basket_active": expect.stringContaining("en la cistella"),
     "service_zone.load_error": expect.stringContaining("d’esta zona"),
+    "copied_bill.body": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.paid": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.close": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.refused_payments": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.refused_unsent": expect.stringContaining("en el servidor anterior"),
+    "table.bill_paid_on_old_box": expect.stringContaining("en el servidor anterior"),
+    "table.bill_paid_on_old_box_unnumbered": expect.stringContaining("en el servidor anterior"),
   });
   expect(localizedCodeText(tillTableChangeCodes, "ca-ES-valencia")["group.not_found"]).toContain(
     "estan en esta taula",
+  );
+});
+
+it("explains the blocked zone change in English, Spanish, Catalan and Valencian", () => {
+  const basketRefusal = "service_zone.basket_active";
+  expect(tillEnglish[basketRefusal]).toBe("Could not change zones because the basket has items.");
+  expect(tillSpanish[basketRefusal]).toBe(
+    "No se pudo cambiar de zona porque hay platos en la cesta.",
+  );
+  expect(tillCatalogues["ca-ES"][basketRefusal]).toBe(
+    "No s’ha pogut canviar de zona perquè hi ha plats a la cistella.",
+  );
+  expect(tillCatalogues["ca-ES-valencia"][basketRefusal]).toBe(
+    "No s’ha pogut canviar de zona perquè hi ha plats en la cistella.",
   );
 });
 

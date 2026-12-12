@@ -22,7 +22,7 @@ export const catalanFloor = {
   "copied_bill.refused_payment_in_flight":
     "Encara no se sap el resultat d’un pagament amb targeta d’aquest compte.",
   "copied_bill.refused_refund_in_progress":
-    "Una devolució a la targeta d’aquest compte encara espera la resposta del proveïdor de pagaments.",
+    "Una devolució a la targeta d’aquest compte encara espera la resposta del proveïdor de la targeta.",
   "copied_bill.refused_unsent":
     "El compte té plats sense enviar i no es pot tancar com a pagat al servidor anterior.",
   "copied_bill.number_too_long": "El número de factura no pot superar els {max} caràcters",
@@ -62,7 +62,7 @@ export const catalanFloor = {
   "party.changed_other": "S’han modificat els plats o els comptes dels comensals.",
   "party.changed_bill_requested": "Els comensals han demanat el compte.",
   "party.changed_bill_request_cancelled": "S’ha anul·lat la petició de compte dels comensals.",
-  "service_zone.basket_active": "No es pot canviar de zona perquè hi ha plats a la cistella.",
+  "service_zone.basket_active": "No s’ha pogut canviar de zona perquè hi ha plats a la cistella.",
   "service_zone.load_error": "No s’han pogut carregar les cartes d’aquesta zona.",
   "table.action_guests": "Comensals",
   "table.action_join": "Uneix taules",
@@ -354,14 +354,20 @@ export const catalanFloor = {
 
 export const valencianFloor = {
   "copied_bill.body":
-    "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que es pagara després al servidor anterior.",
+    "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que es pagara després en el servidor anterior.",
+  "copied_bill.paid": "Pagat en el servidor anterior",
+  "copied_bill.close": "Tanca’l com a pagat en el servidor anterior",
+  "copied_bill.refused_payments":
+    "El compte ja té un pagament i no es pot tancar com a pagat en el servidor anterior.",
+  "copied_bill.refused_unsent":
+    "El compte té plats sense enviar i no es pot tancar com a pagat en el servidor anterior.",
   "copied_bill.refused_payment_in_flight":
     "Encara no se sap el resultat d’un pagament amb targeta d’este compte.",
   "copied_bill.refused_refund_in_progress":
-    "Una devolució a la targeta d’este compte encara espera la resposta del proveïdor de pagaments.",
+    "Una devolució a la targeta d’este compte encara espera la resposta del proveïdor de la targeta.",
   "party.changed_tables": "Els comensals ara estan en {tables}.",
   "party.changed_gone": "Els comensals ja no estan en esta taula.",
-  "service_zone.basket_active": "No es pot canviar de zona perquè hi ha plats en la cistella.",
+  "service_zone.basket_active": "No s’ha pogut canviar de zona perquè hi ha plats en la cistella.",
   "service_zone.load_error": "No s’han pogut carregar les cartes d’esta zona.",
   "floor.unsent_yours": "La teua comanda sense enviar: {n} articles",
   "floor.unsent_yours_one": "La teua comanda sense enviar: 1 article",
