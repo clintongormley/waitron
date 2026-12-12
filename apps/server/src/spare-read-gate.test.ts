@@ -191,17 +191,22 @@ it("serves the handover page and its built assets while private reads remain clo
 const VENUE = "https://waitron.local";
 const OWN = "https://box-bbbb.waitron.local";
 
-it.each([
-  ["ca-ES", "Obre"],
-  ["ca-ES-valencia", "Obri"],
-])("shows the silent main box’s duration and switch link in %s", async (locale, open) => {
-  const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
-  const response = await app.request(`${OWN}/servers`, { headers: { "Accept-Language": locale } });
-  expect(response.status).toBe(200);
-  const html = await response.text();
-  expect(html).toMatch(/El servidor principal no respon des de fa 1\s+minut\b/);
-  expect(html).toContain(`<a href="/handover/emergency">${open} la pàgina de canvi</a>`);
-});
+it.each(previewLocales)(
+  "shows the silent main box’s duration and switch link in %s",
+  async (locale) => {
+    const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
+    const response = await app.request(`${OWN}/servers`, {
+      headers: { "Accept-Language": locale },
+    });
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    const words = SPARE_WORDS[locale];
+    const duration = formatDuration(65_000, locale);
+    expect(html).toContain(escapeHtml(words.mainSilent.replace("{duration}", duration)));
+    expect(html).toMatch(/\b1\s+minut\b/);
+    expect(html).toContain(`<a href="/handover/emergency">${escapeHtml(words.openSwitch)}</a>`);
+  },
+);
 
 it.each(previewLocales)(
   "answers in %s when the main box is back or a spare refuses an API read",
@@ -212,11 +217,11 @@ it.each(previewLocales)(
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain(`<html lang="${locale}">`);
-    expect(html).toContain("El servidor principal torna a respondre.");
+    expect(html).toContain(escapeHtml(SPARE_WORDS[locale].mainBack));
     const refusal = await app.request(`${OWN}/api/box/status`, { headers });
     expect(refusal.status).toBe(403);
     expect(await refusal.json()).toEqual({
-      error: { code: "node.spare", params: {}, message: "És el servidor de reserva del local." },
+      error: { code: "node.spare", params: {}, message: SPARE_WORDS[locale].refusal },
     });
   },
 );

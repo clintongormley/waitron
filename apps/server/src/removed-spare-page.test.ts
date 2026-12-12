@@ -52,19 +52,13 @@ it("offers the box's secure address and keeps the selected language on a connect
 });
 
 it.each([
-  ["es-ES", "en-GB", "es", "Parar", "Empezar de nuevo", "Este servidor se está reiniciando."],
-  ["ca-ES", "es-ES", "ca-ES", "Atura", "Torna a començar", "Aquest servidor s’està reiniciant."],
-  [
-    "ca-ES-valencia",
-    "es-ES",
-    "ca-ES-valencia",
-    "Para",
-    "Torna a començar",
-    "Este servidor s’està reiniciant.",
-  ],
+  ["es-ES", "en-GB", "es"],
+  ["ca-ES", "es-ES", "ca-ES"],
+  ["ca-ES-valencia", "es-ES", "ca-ES-valencia"],
 ] as const)(
   "keeps the %s language chosen in setup through the notice, confirmation and restart",
-  async (locale, browser, lang, stop, startAgain, restarting) => {
+  async (locale, browser, lang) => {
+    const { confirm: explanation, stop, startAgain, restarting } = REMOVED_SPARE_WORDS[locale];
     const app = new Hono();
     const stage = vi.fn(async () => true);
     mountRemovedSparePage(app, { removed: () => true, stage, restart: () => {}, log: () => {} });
@@ -86,7 +80,7 @@ it.each([
       expect(body).toContain(`<html lang="${lang}">`);
       expect(body).toContain(`action="${action}"`);
       expect(body).toContain(`name="lang" value="${locale}"`);
-      expect(body).toContain(REMOVED_SPARE_WORDS[locale].confirm);
+      expect(body).toContain(explanation);
       expect(body).toContain(`formaction="/" formmethod="get">${stop}</button>`);
       expect(body).toContain(`value="reset">${startAgain}</button>`);
       expect(body).toMatch(

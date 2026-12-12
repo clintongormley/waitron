@@ -388,17 +388,18 @@ describe("a closed gate's page for a person", () => {
   it.each(previewLocales)(
     "shows the %s standing-down page and names a known successor",
     async (locale) => {
+      const words = STANDING_DOWN_PAGE_WORDS[locale];
       const headers = { "Accept-Language": locale };
       const known = await closedApp().request("/pos/", { headers });
       expect(known.status).toBe(503);
       const html = await known.text();
       expect(html).toContain(`<html lang="${locale}">`);
-      expect(html).toContain("<p>Un altre servidor ha pres el relleu del local.</p>");
+      expect(html).toContain(`<p>${words.body}</p>`);
       const unknown = await closedApp({ successorKnown: false }).request("/pos/", { headers });
       expect(unknown.status).toBe(503);
       const withoutSuccessor = await unknown.text();
-      expect(withoutSuccessor).toContain("<p>S’està reiniciant…</p>");
-      expect(withoutSuccessor).not.toContain("ha pres el relleu");
+      expect(withoutSuccessor).toContain(`<p>${words.restarting}</p>`);
+      expect(withoutSuccessor).not.toContain(words.body);
     },
   );
 
