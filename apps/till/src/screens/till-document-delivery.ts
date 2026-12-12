@@ -1,5 +1,6 @@
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
+import { diag } from "../diagnostics.js";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
@@ -105,6 +106,7 @@ interface TillDocumentDeliveryCallbacks {
   live(): TillLiveConnection | undefined;
   deviceId(): string | undefined;
   canChoosePrinter(): boolean;
+  mayPrintReceipt(): boolean;
   equipment(): DeviceEquipment | null;
   readEquipment(): Promise<boolean>;
   saveEquipment(
@@ -260,6 +262,31 @@ export class TillDocumentDelivery {
     // A found receipt prints from Print again's sheet.
     if (receipt !== null || orderId === undefined) return;
     await this.reprint(orderId, this.callbacks.result()?.locale);
+  }
+
+  /** Settles, never rejects, once the request has its answer. */
+  askForOwedReceipt(): Promise<void> | undefined {
+    const owed = this.callbacks.orderId();
+    if (!this.callbacks.settlementOpen() || owed === undefined) return;
+    return this.printOwedReceipt(owed);
+  }
+
+  /** The receipt of a bill whose invoice was issued with no receipt window to close. */
+  printOwedReceipt(billId: string): Promise<void> | undefined {
+    if (!this.callbacks.mayPrintReceipt()) return;
+    return this.callbacks
+      .api()
+      .printReceipt(billId, { ifOwed: true })
+      .catch((error: unknown) => {
+        const code = (error as { code?: unknown } | null | undefined)?.code;
+        diag.record(
+          "warn",
+          "receipt.owed_request_failed",
+          typeof code === "string"
+            ? { code }
+            : { errorType: error instanceof Error ? error.name : "Unknown" },
+        );
+      });
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */

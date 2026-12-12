@@ -29,7 +29,7 @@ const changes = [
   ["google_disconnected", "Google sign-in was disconnected from your account."],
 ] as const;
 
-async function queue(change: string, locale: string | null = "en-GB") {
+async function queue(change: string, locale: string | null = "en-GB", editorName?: string) {
   await seedVenue(suite.db, { name: "Corner Bistro" });
   const [person] = await seedPersons(suite.db, {
     displayName: "Recipient",
@@ -41,7 +41,7 @@ async function queue(change: string, locale: string | null = "en-GB") {
       kind: "security_change",
       dedupeKey: "security-change",
       personId: person!.id,
-      params: { change },
+      params: editorName === undefined ? { change } : { change, editorName },
       now: queuedAt,
       notAfter: new Date(queuedAt.getTime() + 86400000),
     }),
@@ -152,3 +152,39 @@ it("cancels a notice with no current address", async () => {
     recipient: null,
   });
 });
+
+it.each([
+  [
+    "en-GB",
+    "Your Waitron PIN was changed",
+    "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00.",
+  ],
+  [
+    "es-ES",
+    SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.subject,
+    SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.text("Alex", "Corner Bistro", "13 nov 2026 13:00"),
+  ],
+])(
+  "names the manager in %s over SMTP and in Cloud's signed notice",
+  async (locale, subject, text) => {
+    await queue("pin_changed_by_manager", locale, "Alex");
+    const { send, composed } = await deliver();
+    expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      to: "original@example.test",
+      subject,
+      text,
+    });
+    expect(composed?.staffNotice).toEqual({
+      class: "security_change",
+      displayName: "Corner Bistro",
+      locale,
+      timeZone: "Europe/Madrid",
+      expiresAt: "2026-11-14T12:00:00.000Z",
+      facts: {
+        change: "pin_changed_by_manager",
+        editorName: "Alex",
+        at: "2026-11-13T12:00:00.000Z",
+      },
+    });
+  },
+);

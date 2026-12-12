@@ -471,6 +471,15 @@ sistema encuentra su dirección junto a **Cable** en **Red** dentro de
 si el dispositivo encuentra ese nombre, pero una VPN activada en el dispositivo puede impedir
 abrirlo, así que desactívala; [Servidores](servers.md) lo explica.
 
+## Poner el PIN de alguien {#set-staff-pin}
+
+Cuando alguien necesite un PIN para la caja, abre **Más** (☰) y elige **Poner el PIN de alguien**.
+Verás las cuentas activas cuyo PIN puedes poner. Elige su nombre y pásale el dispositivo. Esa persona
+escribe dos veces su nuevo PIN. **Guardar** y **Cancelar** cierran tu sesión en esa caja.
+
+Cuando sustituyes un PIN, se cierran las sesiones de caja de esa persona. Si tiene correo electrónico,
+Waitron le avisa de que lo has cambiado. Puedes poner un PIN aunque el correo no funcione.
+
 ## Devolver un pago entero o una parte {#refund-payment}
 
 Cuando tengas que devolver un pago de una cuenta, empieza por ese pago para comprobar cuánto queda

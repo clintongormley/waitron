@@ -375,6 +375,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) clockingAvailable = true;
   @property({ attribute: false }) clockNotice?: StaffNotice;
   @property({ attribute: false }) notices: readonly StaffNotice[] = [];
+  @property({ attribute: false }) pinFeedback?: "visit.pin_changed" | "manager_pin.saved" | "";
 
   /** `undefined` while the fetch is in flight. */
   @state() private staff?: StaffMember[];
@@ -386,7 +387,6 @@ export class TillLockScreen extends LitElement {
   @state() private signingIn = false;
   @state() private kitchenRead: FirstReadView = "quiet";
   @state() private finding = false;
-  @state() private pinChanged = false;
   @property() changedOwnPinFor?: string;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
@@ -509,7 +509,8 @@ export class TillLockScreen extends LitElement {
 
   /** The read is wrapped because localStorage can throw in a private window. */
   #preselectRemembered(): void {
-    if (this.deviceId === undefined || this.staff === undefined) return;
+    if (this.deviceId === undefined || this.staff === undefined || this.pinFeedback !== undefined)
+      return;
     let remembered: string | null = null;
     try {
       remembered = localStorage.getItem(lastOperatorKey(this.deviceId));
@@ -522,7 +523,7 @@ export class TillLockScreen extends LitElement {
   }
 
   #select(person: StaffMember): void {
-    this.pinChanged = false;
+    this.pinFeedback = undefined;
     this.selected = person;
     this.pin = "";
     this.errorKey = undefined;
@@ -541,7 +542,7 @@ export class TillLockScreen extends LitElement {
   async #findYourself(): Promise<void> {
     this.#cancelVisitRead?.();
     this.finding = true;
-    this.pinChanged = false;
+    this.pinFeedback = undefined;
     this.visitStaff = undefined;
     this.visitStaffRead = "quiet";
     const { result, cancel } = startFirstRead(
@@ -571,7 +572,7 @@ export class TillLockScreen extends LitElement {
     if (visit === undefined) return;
     this.#visitIdle?.stop();
     this.visit = undefined;
-    this.pinChanged = pinChanged === true;
+    this.pinFeedback = pinChanged ? "visit.pin_changed" : undefined;
     pageSignIn.clear(pageSignIn.VISIT_KEY);
     const ending = this.api
       .logout(visit)
@@ -901,11 +902,11 @@ export class TillLockScreen extends LitElement {
     return html`<h1 class="heading">${this.deviceName ?? t(fallback)}</h1>`;
   }
 
-  /** `notice` floats under the heading, over the top of the list. */
   #renderList(notice: TemplateResult | typeof nothing) {
+    const pinFeedback = this.pinFeedback || (this.changedOwnPinFor && "visit.pin_changed");
     return html`
       ${this.#renderHeading("login.pick_operator")} ${notice}
-      ${this.pinChanged || this.changedOwnPinFor ? html`<p class="status pin-changed" role="status">${t("visit.pin_changed")}</p>` : nothing}
+      ${pinFeedback ? html`<p class="status pin-changed" role="status">${t(pinFeedback)}</p>` : nothing}
       ${this.#renderRoster()}
       ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
     `;

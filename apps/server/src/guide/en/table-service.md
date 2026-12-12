@@ -444,6 +444,15 @@ under **Network** on [Box status](box-status.md#network). `http://waitron.local/
 too where the device can find that name, but a VPN switched on in the device can stop it opening,
 so switch the VPN off; [opening the box](servers.md) says more.
 
+## Set a colleague's PIN {#set-staff-pin}
+
+When a colleague needs a till PIN, open **More** (☰) and choose **Set someone's PIN**. The list shows
+the active accounts whose PIN you can set. Choose their name and hand them the device. They enter
+the new PIN twice. **Save** and **Cancel** both end your sign-in on that till.
+
+When you replace a PIN, your colleague is signed out of every till. If they have an email address,
+Waitron emails them that you changed it. You can set a PIN even when email is unavailable.
+
 ## Refund all or part of a payment {#refund-payment}
 
 When a bill's payment needs returning, start with that payment so you can see how much remains

@@ -2047,6 +2047,7 @@ export class TillApp extends LitElement {
   @state() private pinClockNotice?: StaffNotice;
   @state() private ownPinChangedFor?: string;
   @state() private pinNotices: StaffNotice[] = [];
+  @state() private pinHandover?: "manager_pin.saved" | "";
 
   @state() private tableSelectedMenuId = "";
   /** Bumped when the waiter goes back to the floor, starts opening a table, selects a tab that hides
@@ -2454,6 +2455,7 @@ export class TillApp extends LitElement {
     live: () => this.#live,
     deviceId: () => this.deviceId,
     canChoosePrinter: () => this.capabilities.includes("print-receipt"),
+    mayPrintReceipt: () => this.#mayPrintReceipt,
     equipment: () => this.deviceEquipment,
     readEquipment: () => this.#equipmentFlow.readEquipmentBounded(),
     saveEquipment: (event) => this.#equipmentFlow.onEquipmentChange(event),
@@ -2704,7 +2706,7 @@ export class TillApp extends LitElement {
     error: () => this.errorKey,
     setError: (error) => (this.errorKey = error),
     hasOwnEditWaiting: () => this.#draftSync?.ownEditWaiting === true,
-    askForOwedReceipt: () => void this.#askForOwedReceipt(),
+    askForOwedReceipt: () => void this.#documentDelivery.askForOwedReceipt(),
     clearDocument: () => (this.settlementDocument = null),
     clearTicket: () => {
       this.ticketWorkingOrderId = undefined;
@@ -3710,6 +3712,7 @@ export class TillApp extends LitElement {
     { personId, displayName, permissions }: Omit<LoggedInDetail, "locale">,
     switched = false,
   ): Promise<void> {
+    this.pinHandover = undefined;
     this.#stopSignInRead();
     if (this.#tenderRefundScope?.personId !== personId) this.#clearTenderRefundSession();
     if (this.deviceId !== undefined) {
@@ -9275,7 +9278,7 @@ export class TillApp extends LitElement {
       rereadAmounts: (billId, visit) => app.#rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
-      printOwedReceipt: (billId) => app.#printOwedReceipt(billId),
+      printOwedReceipt: (billId) => app.#documentDelivery.printOwedReceipt(billId),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       openHistoricalReceipt: (row, cancellation, fill) =>
         app.#openHistoricalReceipt(row, cancellation, fill),
@@ -9522,29 +9525,8 @@ export class TillApp extends LitElement {
     await this.#floorRead.refresh();
   }
 
-  /** Settles, never rejects, once the request has its answer. */
-  #askForOwedReceipt(): Promise<void> | undefined {
-    const owed = this.ticketWorkingOrderId;
-    if (this.settlementDocument === null || owed === undefined) return;
-    return this.#printOwedReceipt(owed);
-  }
-
-  /** The receipt of a bill whose invoice was issued with no receipt window to close. */
-  #printOwedReceipt(billId: string): Promise<void> | undefined {
-    if (!this.#mayPrintReceipt) return;
-    return this.api.printReceipt(billId, { ifOwed: true }).catch((error: unknown) => {
-      const code = (error as { code?: unknown } | null | undefined)?.code;
-      diag.record(
-        "warn",
-        "receipt.owed_request_failed",
-        typeof code === "string"
-          ? { code }
-          : { errorType: error instanceof Error ? error.name : "Unknown" },
-      );
-    });
-  }
-
   #endOperatorSession(signingOut = false): void {
+    this.pinHandover = undefined;
     this.#restore.clear();
     this.#kitchenEntryCounts.close();
     this.floorAllZones = false;
@@ -10019,7 +10001,7 @@ export class TillApp extends LitElement {
       limit.done();
       this.overpaidBusy = false;
     }
-    if (kept?.status === "settled") void this.#printOwedReceipt(billId);
+    if (kept?.status === "settled") void this.#documentDelivery.printOwedReceipt(billId);
     if (!this.#hasLeftOrder(billId, visit)) await this.#rereadAmounts(billId, visit, kept);
   }
 
@@ -10050,7 +10032,7 @@ export class TillApp extends LitElement {
       await this.#reloadCounterOrder(id, session);
       return;
     }
-    void this.#printOwedReceipt(id);
+    void this.#documentDelivery.printOwedReceipt(id);
     await this.#newSaleAfterSettled();
   }
 
@@ -10597,7 +10579,7 @@ export class TillApp extends LitElement {
         return true;
       }
     }
-    if (settled && paidOn !== undefined) void this.#printOwedReceipt(paidOn);
+    if (settled && paidOn !== undefined) void this.#documentDelivery.printOwedReceipt(paidOn);
     const now = own();
     if (now !== null) {
       this.billPaying = {
@@ -11176,7 +11158,7 @@ export class TillApp extends LitElement {
       return;
     }
     if (result.invoice !== undefined && result.paidOn !== undefined)
-      void this.#printOwedReceipt(result.paidOn);
+      void this.#documentDelivery.printOwedReceipt(result.paidOn);
     this.billPaying = {
       ...withoutPayInvoices(now),
       ...shown,
@@ -11266,7 +11248,7 @@ export class TillApp extends LitElement {
     this.result = invoice;
     const id = paidOn ?? open.billId;
     const document = settlementForPaidBill(open, payment, context, atCounter);
-    if (split) void this.#printOwedReceipt(id);
+    if (split) void this.#documentDelivery.printOwedReceipt(id);
     this.#showTicket(id, open.printed !== true, document);
     if (atCounter) this.#counterPaid.open(document, id, invoice.orderNumber, open.visit);
     if (split) await this.#rereadPayingOrder(open);
@@ -11676,7 +11658,7 @@ export class TillApp extends LitElement {
     const paying = open.payId === undefined ? null : this.#billPayingNow(open.payId);
     const before = (paying?.balance ?? open.live?.balance)?.status;
     if (before !== undefined && before !== "settled" && result.balance.status === "settled")
-      void this.#printOwedReceipt(open.billId);
+      void this.#documentDelivery.printOwedReceipt(open.billId);
     const refunded = refundNoticeOf(open, result.refund);
     if (paying !== null)
       this.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -11806,9 +11788,13 @@ export class TillApp extends LitElement {
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   /** Keeps the basket: it belongs to the till. */
-  async #onLogout(endServerSession = true, pinChanged = false): Promise<void> {
+  async #onLogout(
+    endServerSession = true,
+    pinChanged = false,
+    pinHandover?: "manager_pin.saved" | "",
+  ): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
-    const owedReceipt = this.#askForOwedReceipt();
+    const owedReceipt = this.#documentDelivery.askForOwedReceipt();
     // Lock locally before the server request, which can fail or hang.
     this.#tableToResume =
       this.#inShell() &&
@@ -11841,6 +11827,7 @@ export class TillApp extends LitElement {
     this.stations = [];
     this.#stationsLoaded = false;
     this.#counterListRefresh.abandonListRefreshes();
+    this.pinHandover = pinHandover;
     this.#setScreen("lock");
     this.#equipmentFlow.startPinScreenPoll();
     this.#configureSessionActivity();
@@ -11880,6 +11867,7 @@ export class TillApp extends LitElement {
   async #onLocaleSelected(event: CustomEvent<{ code: string }>): Promise<void> {
     const { code } = event.detail;
     if (this.screen === "lock" || this.deviceMode) {
+      this.pinHandover = undefined;
       if (this.operatorName === "") this.#preLoginChoice = code;
       if (this.deviceMode) this.#saveDisplayLanguage(code);
       this.#lockLanguagePicks += 1;
@@ -12792,6 +12780,7 @@ export class TillApp extends LitElement {
         .clockNotice=${this.pinClockNotice}
         .changedOwnPinFor=${this.ownPinChangedFor}
         .notices=${this.pinNotices}
+        .pinFeedback=${this.pinHandover}
         @check-again=${() => void this.router?.checkNow()}
         @box-answers-again=${this.#onSalesWait}
       ></till-lock-screen>`;
@@ -13371,6 +13360,24 @@ export class TillApp extends LitElement {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout(false, true) }}
+                          .managerPin=${
+                            !signingIn &&
+                            this.permissions.includes("person.manage") &&
+                            this.permissions.includes("person.admin")
+                              ? {
+                                  api: this.api,
+                                  session: this.#operatorSession,
+                                  prepare: (open: () => void) =>
+                                    this.#requestLeave(open, "signout"),
+                                  finish: (saved: boolean) =>
+                                    void this.#onLogout(
+                                      true,
+                                      false,
+                                      saved ? "manager_pin.saved" : "",
+                                    ),
+                                }
+                              : undefined
+                          }
                           .legalName=${this.issuer?.venueName ?? ""}
                           .clockAvailable=${this.#ownTime.clockAvailable}
                           .clockState=${this.#ownTime.clockState}

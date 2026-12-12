@@ -4,11 +4,15 @@ import { and, eq, isNotNull, or } from "drizzle-orm";
 import { persons, personRoles, roles, webauthnCredentials, type Transaction } from "@waitron/db";
 import type { PersonAuthority } from "./authority.js";
 
+export function actorCovers(actor: PersonAuthority, target: PersonAuthority): boolean {
+  return (
+    (actor.admin || !target.admin) &&
+    [...target.permissions].every((permission) => actor.permissions.has(permission))
+  );
+}
+
 export function assertActorCovers(actor: PersonAuthority, target: PersonAuthority): void {
-  if (
-    (!actor.admin && target.admin) ||
-    [...target.permissions].some((permission) => !actor.permissions.has(permission))
-  )
+  if (!actorCovers(actor, target))
     throw new AppError("person.holds_more", { personId: target.personId });
 }
 

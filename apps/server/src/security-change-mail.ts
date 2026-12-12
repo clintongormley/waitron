@@ -1,14 +1,16 @@
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { formatAbsoluteTime } from "@waitron/shared";
-import { cloudEmailLocale } from "./cloud-email.js";
+import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { SECURITY_CHANGE_EMAIL_WORDS } from "./i18n/security-change-email.js";
 
 interface SecurityChangeWords {
   locale: string;
   venue: string;
-  change: keyof typeof SECURITY_CHANGE_EMAIL_WORDS.en.changes;
+  facts:
+    | { change: keyof typeof SECURITY_CHANGE_EMAIL_WORDS.en.changes }
+    | { change: "pin_changed_by_manager"; editorName: string };
 }
 
 export function securityChangeMail(deps: {
@@ -31,24 +33,45 @@ export function securityChangeMail(deps: {
         prepared: {
           locale: person.locale ?? deps.venueLocale,
           venue: (await readVenue(tx)).name,
-          change: mail.params.change as SecurityChangeWords["change"],
+          facts: mail.params as SecurityChangeWords["facts"],
         },
       };
     },
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
+      const { change } = words.facts;
+      const locale = cloudEmailLocale(words.locale);
+      const notice = {
+        class: "security_change" as const,
+        displayName: words.venue,
+        locale,
+        timeZone,
+        expiresAt: mail.notAfter,
+      };
+      if (change === "pin_changed_by_manager") {
+        const copy = SECURITY_CHANGE_EMAIL_WORDS[locale === "es-ES" ? "es" : "en"].managerPin;
+        const when = formatAbsoluteTime(mail.queuedAt, locale, { timeZone });
+        return {
+          subject: copy.subject,
+          text: copy.text(words.facts.editorName, words.venue, when),
+          staffNotice: {
+            ...notice,
+            facts: {
+              change,
+              editorName: cloudNoticeLabel(words.facts.editorName),
+              at: mail.queuedAt,
+            },
+          },
+        };
+      }
       const copy = SECURITY_CHANGE_EMAIL_WORDS[words.locale === "es-ES" ? "es" : "en"];
       const when = formatAbsoluteTime(mail.queuedAt, words.locale, { timeZone });
       return {
         subject: copy.subject,
-        text: copy.text(words.venue, copy.changes[words.change], when),
+        text: copy.text(words.venue, copy.changes[change], when),
         staffNotice: {
-          class: "security_change",
-          displayName: words.venue,
-          locale: cloudEmailLocale(words.locale),
-          timeZone,
-          expiresAt: mail.notAfter,
-          facts: { change: words.change, at: mail.queuedAt },
+          ...notice,
+          facts: { change, at: mail.queuedAt },
         },
       };
     },
