@@ -7586,7 +7586,8 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 receipt goes back to `open` through `reopenBill` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger's third to-open branch allows the status-only
 update while that row is open. `bill_reopenings_check_insert` refuses a row whose status or settled
-time is not the bill's, or whose sale is neither the bill's own receipt nor a corrective of it.
+time is not the bill's, or whose sale is not the document that stands for the bill: the newest
+version of its receipt, or of the full invoice that receipt was made or moved into.
 `working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it
 is closed lets the bill go only to the status and settled time the latest row recorded; until the
 bill is back, its invoice type, customer, party and bill number cannot change.

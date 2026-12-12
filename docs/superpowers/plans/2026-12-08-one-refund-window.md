@@ -541,6 +541,9 @@ sale the reopening started from, `latestVersionOf` at reopen), `closed_at`, `clo
 (unique, null when nothing was filed). A partial unique index allows one open reopening
 (`closed_at IS NULL`) per bill. A trigger lets the `closed_*` and `corrective_sale_id` columns be set
 once, from null, and nothing else change; deletes are refused.
+(2026-12-12: `reopened_version_id` is the document that stands for the bill: `latestVersionOf` of
+`correctionTargetFor` of its own sale. So it names a full invoice the receipt was made or moved into,
+or a refused one's replacement, and the insert check accepts no other document.)
 
 **Triggers** (`packages/db/triggers/core.sql`):
 - `working_orders_enforce_transition` (`:900`): new branches placed→open and settled→open, allowed
@@ -844,6 +847,13 @@ the latest version, and the receipt's payment lines.
   (`sale-line-dishes.test.ts`, "refuses deleting a dish line a sale line points at"). On a reopened
   bill such a dish is kept as cancelled (quantity zero) and leaves the pricing; find the existing
   cancelled-dish state first (`rg -n 'line_service_cancellations|cancelled' apps/server/src/working-order-removal.ts`).
+- **A dish moved off a reopened bill in a closed party** (2026-12-12, measured by the review of PR
+  2a-ii-a) lands on a new open bill in that party, where cancelling a dish, moving it back and Print
+  the bill all answer `party.not_open`. The guard (`apps/server/src/reopened-party-guard.ts`) also
+  admits an open bill in a closed party. Print the bill does not use that guard:
+  `apps/server/src/meal-end.ts:90` calls `runServiceCommand` (`apps/server/src/parties.ts:950`), whose default check wants an open party, and then
+  `checkPartyRevision` and `checkAndBumpParty`, which want one too. One test for each of the three:
+  cancel a dish there, move it back, print that bill.
 
 - [ ] **Step 1: failing tests** (spec §8.3): reopened and closed with no change → nothing filed,
   status back to what it was, `settled_at` restored; one 100% discount on the Wine → one corrective,
@@ -950,6 +960,20 @@ treats an `open` bill as "no receipt yet" must learn about it.
     today answers a bill that is not `placed` as sent (`:431`) and goes on to move its dishes to a
     new bill (`moveItemsToNewBill`, `:257-276`, whose `refuseClosedBill` passes an `open` bill,
     `apps/server/src/bill-actions.ts:69-73`).
+  - **Moving guests and joining tables** (2026-12-12): `combineParties`
+    (`apps/server/src/table-actions.ts:254`) clears the bill number of each of the party's bills and
+    then moves the open and placed ones, so a reopened bill answers a raw 500 from
+    `working_orders_reopened_bill_held`. It refuses `bill.reopened` before anything is written. One
+    case moving guests onto a seated table, one joining tables. Step 0's search misses it, because it
+    reads `billsTaking(tx, from, ["open", "placed"])`: also list that function's callers.
+  - **A copied bill** (2026-12-12): a bill settled while its "Has this table paid?" was unanswered (a
+    card payment under way can do that) asks it again once reopened, and the answer "paid on the old
+    box" answers a raw 500: `endCopiedBillAsPaid` (`apps/server/src/copied-bill-answer.ts:119`)
+    abandons the bill. A reopened bill does not ask (`isUnansweredCopy`,
+    `apps/server/src/copied-bill-mark.ts`, which every reader of the mark must then agree with), and
+    `endCopiedBillAsPaid` and its other caller, `closeBillsSoldOnOldBox`
+    (`apps/server/src/copied-bill-return.ts:161`), leave it alone: the answer refuses
+    `bill.reopened`. One case reopening such a bill, one sending the answer.
 - Modify (2026-12-12, found building Task 2a.3): `heldDiscountBillRevision`
   (`apps/server/src/bill-discounts-give.ts:160`) refuses any bill that has a sale with
   `tab.not_open`, so removing a discount from a reopened bill is refused; it accepts a reopened one.
@@ -1138,6 +1162,17 @@ before writing its test, and write the expectation as found, as Task 2b.3 does: 
 refuses by name, or the close files one correction whose `corrects_sale_id` is the new F1, naming the
 new customer; never a raw error, and nothing filed against the old invoice. The PR body states which,
 for the owner.
+
+_2026-12-12, built in PR 2a-ii-a: Reopen accepts such a bill, and its row names the new customer's
+invoice. The same rule covers a receipt made a full invoice, a full invoice corrected in part, and
+the replacement of one AEAT refused (`apps/server/src/bill-reopen-full-invoice.test.ts`; add this
+task's cases to it). `bill.closed_at_zero` refuses only when what stands is zero, not for the move's
+credit. What is left is the close: `changeSinceLastClose` and `authorizeReopening` must start from
+the same document, `latestVersionOf` of `correctionTargetFor` of the bill's own sale, not from its
+own sale as §7 says. `recordCorrection`'s `correctsSaleId` is the invoice itself, never a correction of
+it. The new invoice's rows have no `sale_line_dishes` links (only a bill's own sale gets them, through
+`linkSaleDishes`), so the close pairs them with the receipt's by line number, as
+`correctionTargetLines` (`apps/server/src/cancelled-lines.ts`) does._
 
 - [ ] **Step 1: failing tests**: in `bill-reopen-full-invoice.test.ts`, one per row above, asserting
   record type (`R1`/`R4`), `S`/`I`, the reason stored on the corrective sale, the customer on each
