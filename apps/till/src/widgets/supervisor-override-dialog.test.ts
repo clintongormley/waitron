@@ -46,8 +46,7 @@ async function shownError(el: TillSupervisorOverrideDialog) {
   await el.updateComplete;
   return root(el).querySelector('[role="alert"]');
 }
-const pad = (el: TillSupervisorOverrideDialog) =>
-  root(el).querySelector<HTMLElement & { value: string }>("till-numeric-pad");
+const pad = (el: TillSupervisorOverrideDialog) => root(el).querySelector("till-numeric-pad");
 const padWrap = (el: TillSupervisorOverrideDialog) =>
   root(el).querySelector<HTMLElement>(".pad-wrap")!;
 const whoApproves = (el: TillSupervisorOverrideDialog) => root(el).querySelector("wt-combobox")!;
@@ -191,8 +190,9 @@ describe("till-supervisor-override-dialog", () => {
     expect(buttonNames(el)).toEqual(["Cancel"]);
   });
 
-  it("choosing a supervisor enters PIN mode for that person", async () => {
+  it("choosing an approver names them in Who approves and unlocks the pad", async () => {
     const { el } = await mount();
+    expect(padWrap(el).inert).toBe(true);
     await chooseApprover(el, "sup-1");
     expect(whoApproves(el).value).toBe("sup-1");
     await whoApproves(el).updateComplete;
@@ -1116,27 +1116,51 @@ describe("every form of the prompt draws alike", () => {
   );
 
   it.each(["window", "sheet", "step"] as const)(
-    "keeps the Spanish Clear label inside its key on a phone with large text in the %s",
+    "keeps the Clear label inside its key in English, Spanish and Catalan, and full size in English at 390 px, in the %s",
     async (form) => {
-      await pageAt(363, 735, 130);
       const font = await loadPhoneFont();
       try {
-        const { el, host } = await mount(forms[form]);
-        setLocale("es-ES");
-        host.style.setProperty("--wt-font-family", PHONE_FONT);
-        await chooseApprover(el, "sup-1");
-        const clear =
-          pad(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-            '[data-key="clear"]',
-          )!;
-        await clear.updateComplete;
-        const text = document.createRange();
-        text.selectNodeContents(clear);
-        const letters = text.getBoundingClientRect();
-        const key = clear.getBoundingClientRect();
-        expect(clear.textContent!.trim()).toBe("Borrar todo");
-        expect(letters.left).toBeGreaterThanOrEqual(key.left);
-        expect(letters.right).toBeLessThanOrEqual(key.right);
+        for (const [width, height, scale] of [
+          [363, 735, 130],
+          [390, 844, 100],
+          [1280, 800, 100],
+        ] as const) {
+          await pageAt(width, height, scale);
+          const { el, host } = await mount(forms[form]);
+          host.style.setProperty("--wt-font-family", PHONE_FONT);
+          await chooseApprover(el, "sup-1");
+          const key = (name: string) =>
+            pad(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+              `[data-key="${name}"]`,
+            )!;
+          const fontSize = (name: string) =>
+            getComputedStyle(key(name).shadowRoot!.querySelector("button")!).fontSize;
+          for (const [locale, label] of [
+            ["en-GB", "Clear"],
+            ["es-ES", "Borrar todo"],
+            ["ca-ES", "Esborra-ho tot"],
+          ] as const) {
+            setLocale(locale);
+            el.requestUpdate();
+            await el.updateComplete;
+            await pad(el)!.updateComplete;
+            const clear = key("clear");
+            await clear.updateComplete;
+            expect(clear.textContent!.trim()).toBe(label);
+            const text = document.createRange();
+            text.selectNodeContents(clear);
+            const letters = text.getBoundingClientRect();
+            const box = clear.getBoundingClientRect();
+            const at = `${locale} at ${width}x${height}, ${scale}%: ${letters.width} in ${box.width}`;
+            expect.soft(letters.left, at).toBeGreaterThanOrEqual(box.left);
+            expect.soft(letters.right, at).toBeLessThanOrEqual(box.right);
+            if (locale === "en-GB" && width === 390)
+              expect.soft(fontSize("clear"), at).toBe(fontSize("1"));
+          }
+          cleanupWidgets();
+          // Undoes the large text, which the next pageAt would keep.
+          await resetPage();
+        }
       } finally {
         document.fonts.delete(font);
         await resetPage();
@@ -1235,6 +1259,28 @@ describe("every form of the prompt draws alike", () => {
     await chosen("window");
     await expect.element(page.getByRole("button", { name: "Authorise" })).toBeVisible();
     expect(page.getByRole("button", { name: "Authorize" }).elements()).toEqual([]);
+  });
+
+  it.each(
+    (["window", "sheet", "step"] as const).flatMap((form) =>
+      (
+        [
+          ["Cancel", ".cancel"],
+          ["Who approves", "wt-combobox"],
+        ] as const
+      ).map(([name, selector]) => [name, form, selector] as const),
+    ),
+  )("leaves focus on %s when a wrong PIN comes back, in the %s", async (_name, form, selector) => {
+    const el = await chosen(form);
+    await expect.poll(() => root(el).activeElement).toBe(pad(el));
+    await userEvent.keyboard("1{Enter}");
+    const held = root(el).querySelector<HTMLElement>(selector)!;
+    held.focus();
+    el.error = { code: "pin.invalid", personId: "sup-1" };
+    await shownError(el);
+    for (let frame = 0; frame < 3; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(root(el).activeElement).toBe(held);
   });
 
   it("shows the pad's focus ring after an approver chosen by keyboard, never after one chosen by tap", async () => {

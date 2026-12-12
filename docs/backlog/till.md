@@ -317,7 +317,7 @@ same groups: none draws a line under an unmet group, Add or Change dish stays gr
 rule is met, Save stays disabled until then but is drawn `primary` once something has changed, and each group's rule (“Choose one”, “Choose at least 2”) is in its heading and in its
 accessible name. The supervisor override dialog
 (`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
-empty, before any press. In the Refund sheet, the approver picker is marked as required.
+empty, before any press. In every form, **Who approves** is marked as required.
 
 ## The profile editor reads people and the venue's departments and zones
 

@@ -15,9 +15,10 @@ class ProofLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   cancelled = 0;
   submitted: OverrideConfirmDetail[] = [];
+  authorizers = [{ personId: "manager-1", displayName: "Ana" }];
   override render() {
     return html`<till-supervisor-override-dialog
-        .authorizers=${[{ personId: "manager-1", displayName: "Ana" }]}
+        .authorizers=${this.authorizers}
         @override-cancel=${() => this.cancelled++}
         @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => this.submitted.push(event.detail)}
       ></till-supervisor-override-dialog
@@ -133,6 +134,22 @@ it("selecting an authorizer without typing is exempt, and deleting all digits re
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => app.cancelled).toBe(1);
   expect((await question(app)).open).toBe(false);
+});
+it("choosing another approver drops the first's digits, and sends only the second's", async () => {
+  const { app, form } = await mount();
+  app.authorizers = [...app.authorizers, { personId: "manager-2", displayName: "Luis" }];
+  app.requestUpdate();
+  await app.updateComplete;
+  await pick(form);
+  await key(form, "1");
+  expect(unload()).toBe(true);
+  await chooseApprover(form, "manager-2");
+  await pad(form).updateComplete;
+  expect(unload()).toBe(false);
+  expect((await question(app)).open).toBe(false);
+  expect(pad(form).value).toBe("");
+  await userEvent.keyboard("27{Enter}");
+  expect(app.submitted).toEqual([{ personId: "manager-2", pin: "27" }]);
 });
 it("Authorise sends exact leading-zero proof once and clears the warning without asking", async () => {
   const { app, form } = await mount();
@@ -317,10 +334,11 @@ class ProofLeaveStepApp extends LitElement {
   readonly leave = new LeaveController(this);
   cancelled = 0;
   submitted: OverrideConfirmDetail[] = [];
+  authorizers = [{ personId: "manager-1", displayName: "Ana" }];
   override render() {
     return html`<till-supervisor-override-dialog
         step
-        .authorizers=${[{ personId: "manager-1", displayName: "Ana" }]}
+        .authorizers=${this.authorizers}
         @override-cancel=${() => this.cancelled++}
       ></till-supervisor-override-dialog
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
