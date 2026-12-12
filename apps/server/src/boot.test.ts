@@ -1781,12 +1781,9 @@ describe("startServer, against a migrated venue directory", () => {
     }
   });
 
-  it.each([
-    ["preproduction", 500],
-    ["production", 503],
-  ] as const)(
-    "%s setup boot gates the Cloud recovery seat",
-    async (environment, expectedStatus) => {
+  it.each(["preproduction", "production"] as const)(
+    "%s setup boots with v2 Cloud recovery",
+    async (environment) => {
       const held = await retainHttpListener();
       const port = held.port;
       const adoption = adoptRetainedListeners([held]);
@@ -1853,23 +1850,20 @@ describe("startServer, against a migrated venue directory", () => {
             `https://127.0.0.1:${port}/setup-api/cloud-recovery/status`,
             via,
           );
-          expect(response.status).toBe(expectedStatus);
+          expect(response.status).toBe(500);
           const body = await response.json();
-          expect(body.error.code).toBe(
-            environment === "production" ? "setup.not_ready" : "server.internal",
+          expect(body.error.code).toBe("server.internal");
+          const started = await localFetch(
+            `https://127.0.0.1:${port}/setup-api/cloud-recovery/start`,
+            { ...via, method: "POST" },
           );
-          if (environment === "preproduction") {
-            const started = await localFetch(
-              `https://127.0.0.1:${port}/setup-api/cloud-recovery/start`,
-              { ...via, method: "POST" },
-            );
-            expect(JSON.parse(String(outbound.mock.calls[0]?.[1]?.body))).toMatchObject({
-              version: 2,
-              target,
-            });
-            expect(await started.json()).toMatchObject({ state: "awaiting_owner" });
-            expect(readTarget).toHaveBeenCalledOnce();
-          }
+          expect(started.status).toBe(200);
+          expect(JSON.parse(String(outbound.mock.calls[0]?.[1]?.body))).toMatchObject({
+            version: 2,
+            target,
+          });
+          expect(await started.json()).toMatchObject({ version: 2, state: "awaiting_owner" });
+          expect(readTarget).toHaveBeenCalledOnce();
         } finally {
           await close();
         }

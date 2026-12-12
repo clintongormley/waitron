@@ -1,3 +1,4 @@
+import { recoveryVerificationTarget } from "./testing/recovery-verification-target.js";
 import { mkdir } from "node:fs/promises";
 import { createPublicKey, generateKeyPairSync, randomUUID, verify } from "node:crypto";
 import { chmod, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -31,6 +32,7 @@ afterEach(async () => {
 async function fixture(
   phase: "staged" | "restored" | "reported" = "reported",
   cloud?: { stateDir: string; origin: string },
+  environment: "preproduction" | "production" = "preproduction",
 ) {
   const cloudOrigin = cloud?.origin ?? origin;
   const stateDir = cloud?.stateDir ?? (await mkdtemp(join(tmpdir(), "waitron-replacement-")));
@@ -40,13 +42,31 @@ async function fixture(
   const publicKey = key.publicKey.export({ format: "der", type: "spki" }).toString("base64url");
   const requestId = randomUUID();
   const oldInstallationId = randomUUID();
+  const target = recoveryVerificationTarget();
+  const cloudEnvironment = environment === "production" ? "production" : "test";
+  let replyEnvironment = cloudEnvironment;
   await mkdir(join(stateDir, "cloud"), { recursive: true });
   await writeFile(
     join(stateDir, "cloud/recovery.json"),
     JSON.stringify({
-      version: 1,
+      ...(environment === "preproduction"
+        ? { version: 1 }
+        : {
+            version: 2,
+            protocol: "backup-data-restore/v1",
+            target,
+            snapshotVerification: {
+              protocol: "backup-data-restore/v1",
+              target,
+              policyDigest: target.policyDigest,
+              requestDigest: "a".repeat(64),
+              archiveSha256: "b".repeat(64),
+              archiveBytes: 1,
+              pointId,
+            },
+          }),
       origin: cloudOrigin,
-      environment: "preproduction",
+      environment,
       requestId,
       publicKey,
       privateKey,
@@ -89,7 +109,7 @@ async function fixture(
       venueId: registration.venueId,
       oldInstallationId,
       nodeId: mode === "wrong" ? randomUUID() : nodeId,
-      environment: "test",
+      environment: replyEnvironment,
       publicKey: payload[6],
       peerPublicKey: payload[7],
       state: mode === "complete" ? "complete" : "awaiting_owner",
@@ -103,6 +123,7 @@ async function fixture(
     stateDir,
     origin: cloudOrigin,
     nodeId,
+    environment,
     fetch: fetchImpl as typeof fetch,
   };
   const connection = createCloudConnection({
@@ -112,7 +133,7 @@ async function fixture(
     readVenueName: async () => "",
     recordVenueId: async () => {},
     forgetVenueId: async () => {},
-    environment: "test",
+    environment: cloudEnvironment,
   });
   return {
     stateDir,
@@ -122,6 +143,9 @@ async function fixture(
     connection,
     setMode: (value: typeof mode) => {
       mode = value;
+    },
+    setReplyEnvironment: (value: typeof cloudEnvironment) => {
+      replyEnvironment = value;
     },
     privateKey,
     publicKey,
@@ -306,6 +330,26 @@ it("restarts an interrupted registration import without changing the proposed ke
   expect(saved.view.registration).toEqual(registration);
   f.connection.importReplacement = originalImport;
   await createCloudReplacement({ ...f.options, connection: f.connection }).resume();
+  expect((await f.connection.status()).registration).toEqual(registration);
+});
+
+it("reuses production keys after restart and refuses a test completion", async () => {
+  const f = await fixture("reported", undefined, "production");
+  const options = { ...f.options, connection: f.connection };
+  const proposal = await createCloudReplacement(options).prepare();
+  expect(f.requests.at(-1)?.payload[5]).toBe("production");
+  const restarted = createCloudReplacement(options);
+  f.setMode("complete");
+  f.setReplyEnvironment("test");
+  await expect(restarted.check()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect((await f.connection.status()).state).toBe("not_connected");
+  f.setReplyEnvironment("production");
+  expect(await restarted.check()).toMatchObject({
+    environment: "production",
+    publicKey: proposal.publicKey,
+    peerPublicKey: proposal.peerPublicKey,
+    registration,
+  });
   expect((await f.connection.status()).registration).toEqual(registration);
 });
 

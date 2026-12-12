@@ -64,7 +64,10 @@ function target(revision = "a".repeat(40)): BackupVerificationTarget {
   };
   return { version: 1, ...input, ...backupVerificationTargetDigests(input) };
 }
-async function fixture(artifact: Uint8Array = Buffer.from("archive")) {
+async function fixture(
+  artifact: Uint8Array = Buffer.from("archive"),
+  environment: ArchiveRestoreRequest["environment"] = "preproduction",
+) {
   const root = await mkdtemp(join(tmpdir(), "waitron-qualified-restore-"));
   roots.push(root);
   const stateDir = join(root, "state");
@@ -92,7 +95,7 @@ async function fixture(artifact: Uint8Array = Buffer.from("archive")) {
     version: 2,
     protocol: "backup-data-restore/v1",
     origin: "https://cloud.example.test",
-    environment: "preproduction",
+    environment,
     requestId,
     code: "12345678",
     publicKey,
@@ -107,7 +110,7 @@ async function fixture(artifact: Uint8Array = Buffer.from("archive")) {
   const request: ArchiveRestoreRequest & { snapshotVerification: SnapshotRecoveryVerification } = {
     artifact,
     recoveryKey: "test-key",
-    environment: "preproduction",
+    environment,
     managedCloud: { requestId, pointId },
     snapshotVerification: verification,
   };
@@ -155,7 +158,7 @@ it("target is rechecked after asynchronous staging validation", async () => {
   ).rejects.toThrow(unavailable);
   await expect(f.marker()).rejects.toMatchObject({ code: "ENOENT" });
 });
-it("qualified staging refuses a non-Cloud environment before writing payloads", async () => {
+it("qualified staging refuses an environment different from the saved approval", async () => {
   const f = await fixture();
   await expect(
     stageRestoreRequest(f.stateDir, { ...f.request, environment: "production" }),
@@ -241,6 +244,39 @@ it("matching v2 stages the complete descriptor and fresh request key", async () 
     snapshotVerification: f.verification,
     snapshotRequestKey: f.publicKey,
   });
+});
+
+it("resumes a matching production snapshot after restart and records its placement", async () => {
+  const f = await fixture(undefined, "production");
+  await stageRestoreRequest(f.stateDir, f.request);
+  const restore = vi.fn(async () => {});
+  const onManagedCloudRestored = vi.fn(async () => {});
+  expect(
+    await runStagedRestore(
+      {
+        ...f.deps,
+        readEnvironment: async () => "production",
+        onManagedCloudRestored,
+      },
+      restore,
+    ),
+  ).toBe(true);
+  expect(restore).toHaveBeenCalledWith(expect.objectContaining({ environment: "production" }));
+  expect(onManagedCloudRestored).toHaveBeenCalledWith({ requestId, pointId }, "production");
+});
+
+it.each([
+  ["preproduction", "production"],
+  ["production", "preproduction"],
+] as const)("keeps a staged %s Cloud snapshot out of a %s box", async (backup, destination) => {
+  const f = await fixture(undefined, backup);
+  await stageRestoreRequest(f.stateDir, f.request);
+  const before = await f.evidence();
+  const restore = vi.fn(async () => {});
+  const deps = { ...f.deps, readEnvironment: async () => destination };
+  await expect(runStagedRestore(deps, restore)).rejects.toThrow(unavailable);
+  expect(restore).not.toHaveBeenCalled();
+  expect(await f.evidence()).toEqual(before);
 });
 
 it("binary change after staging prevents placement or marker mutation", async () => {

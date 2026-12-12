@@ -1035,7 +1035,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **A2003. Public Demo pilot and going live (owner, 2026-12-11).** Verify public Demo signup on a
   released on-prem box after following its trust guide, before opening signup in Cloud.
   At go-live, carry the preparation box's setup into a fresh real database and keep the Cloud venue
-  and menu address.
+  and menu address. The real box starts its ordinary Cloud backups after the switch.
 
 - **Everything needing a third box or a Cloud peer** (bundle of 8, 1 important, size L, waits for another entry). Holds A1205, A1275, A1276. [Detail](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
 

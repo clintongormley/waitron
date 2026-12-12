@@ -1,3 +1,4 @@
+import { recoveryVerificationTarget as target } from "./testing/recovery-verification-target.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { mkdir } from "node:fs/promises";
@@ -16,10 +17,7 @@ import {
   reportSavedCloudRestore,
   type CloudRecoveryOptions,
 } from "./cloud-recovery.js";
-import {
-  backupVerificationTargetDigests,
-  type BackupVerificationTarget,
-} from "./backup-verification-protocol.js";
+import { backupVerificationTargetDigests } from "./backup-verification-protocol.js";
 import * as verificationRuntime from "./backup-verification-target.js";
 import * as v2 from "./cloud-recovery-v2.js";
 
@@ -36,24 +34,6 @@ async function refusedLocally(promise: Promise<unknown>) {
   expect(error).toBeInstanceOf(Error);
   expect((error as Error).message).toBe(unavailable);
   expect(error).not.toHaveProperty("code");
-}
-function target(revision = "e".repeat(40)): BackupVerificationTarget {
-  const value = {
-    runtime: { release: "2026.10.20", revision, fingerprint: "f".repeat(64) },
-    modules: [
-      {
-        name: "core",
-        packageVersion: "1.2.3",
-        requires: {},
-        schema: 2,
-        migrationTable: "__drizzle_migrations_db",
-        migrationDigest: "a".repeat(64),
-        semanticsVersion: 1,
-        policyDigest: "b".repeat(64),
-      },
-    ],
-  };
-  return { version: 1, ...value, ...backupVerificationTargetDigests(value) };
 }
 const point = {
   id: "047bacd4-df70-4881-a835-c6dd75ae7ecf",
@@ -497,6 +477,24 @@ describe("target-bound snapshot recovery v2", () => {
       requestId: saved.requestId,
       pointId: point.id,
       phase: "reported",
+    });
+  });
+  it("restarts production recovery in the same environment and stages a production archive", async () => {
+    const f = await fixture();
+    const options = { ...f.options, environment: "production" } as const;
+    await createCloudRecoveryClient(options).start();
+    const restarted = createCloudRecoveryClient(options);
+    expect(await restarted.status()).toMatchObject({ state: "approved", point: { id: point.id } });
+    const calls = f.calls.length;
+    await refusedLocally(createCloudRecoveryClient(f.options).status());
+    expect(f.calls).toHaveLength(calls);
+    await restarted.restore(async (request) => {
+      expect(request.environment).toBe("production");
+    }, point.id);
+    expect(await f.saved()).toMatchObject({
+      version: 2,
+      environment: "production",
+      phase: "staged",
     });
   });
   it("leaves a version 2 restore pending without contacting Cloud from a different build", async () => {
@@ -944,7 +942,7 @@ describe("target-bound snapshot recovery v2", () => {
     const s = await f.saved();
     if (fault === "version") s.version = 3;
     if (fault === "origin") s.origin = null;
-    if (fault === "environment") s.environment = "production";
+    if (fault === "environment") s.environment = "test";
     if (fault === "request") s.requestId = "bad";
     if (fault === "code-type") s.code = 12345678;
     if (fault === "code-value") s.code = "123";

@@ -75,12 +75,7 @@ async function exchange(
 ) {
   try {
     const registration = state.view?.registration;
-    if (
-      !registration ||
-      state.environment !== "test" ||
-      state.lifecycle?.revoked ||
-      !state.lifecycle?.lease
-    )
+    if (!registration || state.lifecycle?.revoked || !state.lifecycle?.lease)
       throw new AppError("cloud.binding_conflict", {});
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) unavailable();
     const { installationId } = registration;

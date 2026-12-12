@@ -9,6 +9,7 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:cry
 import { link, lstat, readFile, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AppError } from "@waitron/shared";
+import type { DeploymentEnvironment } from "./config.js";
 import { createCloudRecoveryClient, reportSavedCloudRestore } from "./cloud-recovery.js";
 import type { CloudConnection } from "./cloud-client.js";
 import type { CloudRegistration } from "./cloud-client-types.js";
@@ -28,7 +29,7 @@ export interface ReplacementView {
   venueId: string;
   oldInstallationId: string;
   nodeId: string;
-  environment: "test";
+  environment: "test" | "production";
   publicKey: string;
   peerPublicKey: string;
   state: "awaiting_owner" | "complete";
@@ -55,6 +56,7 @@ interface SavedReplacement {
 export interface ReplacementOptions {
   stateDir: string;
   origin: string;
+  environment: DeploymentEnvironment;
   nodeId: string;
   connection: CloudConnection;
   fetch?: typeof fetch;
@@ -68,13 +70,14 @@ function unavailable(): never {
 
 export function createCloudReplacement(options: ReplacementOptions) {
   const path = join(resolve(options.stateDir), CLOUD_REPLACEMENT_FILE);
+  const environment = options.environment === "production" ? "production" : "test";
   const recoveryOptions = {
     stateDir: options.stateDir,
     origin: options.origin,
-    environment: "preproduction" as const,
+    environment: options.environment,
     fetch: options.fetch,
   };
-  const recovery = createCloudRecoveryClient(recoveryOptions);
+  const recovery = createCloudRecoveryClient({ ...recoveryOptions, snapshotProtocol: 2 });
   const fetchImpl = options.fetch ?? fetch;
   async function locked<T>(work: () => Promise<T>): Promise<T> {
     if (active.has(path)) throw new AppError("cloud.busy", {});
@@ -228,7 +231,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
       !uuid(value.venueId) ||
       !uuid(value.oldInstallationId) ||
       value.nodeId !== state.nodeId ||
-      value.environment !== "test" ||
+      value.environment !== environment ||
       value.publicKey !== state.publicKey ||
       value.peerPublicKey !== state.peerPublicKey ||
       typeof value.state !== "string" ||
@@ -305,7 +308,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
         saved.requestId,
         sent,
         saved.nodeId,
-        "test",
+        environment,
         saved.publicKey,
         saved.peerPublicKey,
         Date.now(),

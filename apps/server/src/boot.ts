@@ -1330,16 +1330,15 @@ async function bootServer(
     const openBoundedBucket = (bucket: BucketConfig) =>
       boundObjectStore(createS3FolderStore(bucket));
     let cloudRecoveryTarget: ReturnType<typeof currentBackupVerificationTarget> | undefined;
-    const cloudRecovery =
-      cloudOrigin && config.environment === "preproduction"
-        ? createCloudRecoveryClient({
-            stateDir: config.stateDir,
-            origin: cloudOrigin,
-            environment: config.environment,
-            snapshotProtocol: 2,
-            target: () => (cloudRecoveryTarget ??= currentBackupVerificationTarget()),
-          })
-        : undefined;
+    const cloudRecovery = cloudOrigin
+      ? createCloudRecoveryClient({
+          stateDir: config.stateDir,
+          origin: cloudOrigin,
+          environment: config.environment,
+          snapshotProtocol: 2,
+          target: () => (cloudRecoveryTarget ??= currentBackupVerificationTarget()),
+        })
+      : undefined;
     const cloudSignIn =
       cloudOrigin &&
       cloudAccountSignIn &&
@@ -4212,10 +4211,11 @@ async function bootServer(
       );
   }
   const cloudReplacement =
-    cloudConnection && cloudOrigin && config.environment !== "production"
+    cloudConnection && cloudOrigin
       ? createCloudReplacement({
           stateDir: config.stateDir,
           origin: cloudOrigin,
+          environment: config.environment,
           nodeId: tradingContext.nodeId,
           connection: cloudConnection,
         })

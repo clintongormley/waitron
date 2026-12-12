@@ -39,6 +39,7 @@ import { keyRingVariables, loadBoxEnv } from "./box-env.js";
 import { refuseUnactivatedEmergencyCopy } from "./emergency-copy-placement.js";
 import {
   DEFAULT_HTTP_HOST,
+  deploymentEnvironment,
   localBackupsDir,
   readTunnelControlDir,
   resolveConfigDir,
@@ -716,12 +717,15 @@ async function runAdmittedEntry(
             retireRestoreDiskKey: restoreDiskHost(deps.baseEnv).retireRestoreDiskKey,
             recoverySecret: readVariable(deps.baseEnv, "WAITRON_MASTER_KEY"),
             recoveryOperationPath: readVariable(deps.baseEnv, "WAITRON_RECOVERY_OPERATION_FILE"),
-            onManagedCloudRestored: async (binding) => {
+            readEnvironment: async () =>
+              deploymentEnvironment(await deps.loadBoxEnv(deps.baseEnv, deps.stateDir)),
+            onManagedCloudRestored: async (binding, environment) => {
               if (recoveryOrigin)
                 await createCloudRecoveryClient({
                   stateDir: deps.stateDir,
                   origin: recoveryOrigin,
-                  environment: "preproduction",
+                  environment,
+                  snapshotProtocol: 2,
                 }).markRestored(binding);
             },
             startClockConfirmation: () => offered,
@@ -809,11 +813,12 @@ async function runAdmittedEntry(
 
     // Ordering 5 in the doc comment above.
     const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir);
+    let env: NodeJS.ProcessEnv;
     try {
       await (deps.clearReplacedDatabases ?? clearReplacedDatabases)(deps.venueDir, deps.log);
       await (deps.clearRestoreSecretFiles ?? clearRestoreSecretFiles)(deps.stateDir, deps.log);
 
-      const env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);
+      env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);
       // Ordering 9 in the doc comment above.
       await refuseUnactivatedEmergencyCopy(
         deps.venueDir,
@@ -836,7 +841,7 @@ async function runAdmittedEntry(
       void reportSavedCloudRestore({
         stateDir: deps.stateDir,
         origin: recoveryOrigin,
-        environment: "preproduction",
+        environment: deploymentEnvironment(env),
       }).catch(() => {});
     }
   } catch (error) {

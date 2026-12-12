@@ -299,7 +299,6 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
     if (request.kind === "stream") return undefined;
     const binding = await readSnapshotRecoveryBinding(stateDir, request);
     if (binding) {
-      if (request.environment !== "preproduction") cloudRecoveryUnavailable();
       try {
         assertSnapshotRecoveryTarget(binding.verification, currentBackupVerificationTarget());
       } catch {
@@ -477,7 +476,11 @@ export interface StagedRestoreDeps {
   recoverySecret?: unknown;
   retireRestoreDiskKey?: RetireRestoreDiskKey;
   recoveryOperationPath?: string;
-  onManagedCloudRestored?: (binding: { requestId: string; pointId: string }) => Promise<void>;
+  readEnvironment?: () => Promise<DeploymentEnvironment>;
+  onManagedCloudRestored?: (
+    binding: { requestId: string; pointId: string },
+    environment: DeploymentEnvironment,
+  ) => Promise<void>;
   /** Absent, the restore's series check asks the box's host service. */
   timeServiceSynchronised?: () => Promise<boolean>;
   /** Absent, the box's own boot reading. */
@@ -523,6 +526,7 @@ export async function runStagedRestore(
     candidate.snapshotRequestKey === undefined
       ? undefined
       : await readSnapshotRecoveryBinding(deps.stateDir, {
+          environment: candidate.environment,
           managedCloud: candidate.managedCloud as ArchiveRestoreRequest["managedCloud"],
           snapshotVerification: candidate.snapshotVerification as
             SnapshotRecoveryVerification | undefined,
@@ -548,7 +552,6 @@ export async function runStagedRestore(
       if (
         !snapshot ||
         candidate.version !== 2 ||
-        candidate.environment !== "preproduction" ||
         candidate.kind !== undefined ||
         candidate.snapshotRequestKey !== snapshot.publicKey ||
         (candidate.nodeRecoveryKey !== undefined &&
@@ -622,7 +625,7 @@ async function runHeld(
     (marker.kind !== undefined && marker.kind !== "stream") ||
     (marker.kind === "stream" && marker.managedCloud !== undefined) ||
     (marker.managedCloud !== undefined &&
-      (marker.environment !== "preproduction" ||
+      ((!snapshot && marker.environment !== "preproduction") ||
         typeof marker.managedCloud !== "object" ||
         marker.managedCloud === null ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
@@ -635,6 +638,11 @@ async function runHeld(
     throw new Error("invalid staged restore request");
   }
   const environment: DeploymentEnvironment = marker.environment;
+  if (
+    marker.managedCloud !== undefined &&
+    environment !== ((await deps.readEnvironment?.()) ?? "preproduction")
+  )
+    cloudRecoveryUnavailable();
   const operation =
     marker.recoveryOperation === undefined
       ? isUnset(deps.recoveryOperationPath)
@@ -764,7 +772,7 @@ async function runHeld(
   }
   const managedCloud = marker.managedCloud as { requestId: string; pointId: string } | undefined;
   await run();
-  if (managedCloud) await deps.onManagedCloudRestored?.(managedCloud);
+  if (managedCloud) await deps.onManagedCloudRestored?.(managedCloud, environment);
   const operationPath = join(deps.stateDir, SETUP_OPERATION);
   const removed = await unlink(operationPath).then(
     () => true,
