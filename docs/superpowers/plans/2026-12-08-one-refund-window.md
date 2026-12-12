@@ -128,7 +128,7 @@ time as "21:04": use `formatClockTime` for a payment received in the current tra
 | Foot buttons (Reopen bill, Email / Print the bill, Close no changes, Pay) | `wt-foot-button-bar`, DESIGN.md's till foot piece, for the closed and reopened states; the open bill's foot (`#paySection`, `till-table-order-screen.ts:3509`) is unchanged | `packages/ui/src/components/wt-foot-button-bar.ts` |
 | Email step | `wt-invoice-email-dialog` via `renderInvoiceEmailDialog` | `packages/ui/src/components/wt-invoice-email-dialog.ts`, `apps/till/src/widgets/invoice-email-dialog.ts:36-80` |
 | Refund window (frames 4, 4b, 4c) | `till-bill-refund-dialog` in its `wt-step-sheet` shell | `apps/till/src/widgets/bill-refund-dialog.ts` |
-| How to refund / What to refund bars | `wt-segmented-control` | `packages/ui/src/components/wt-segmented-control.ts` (replaces `refundPayout`'s radios, `apps/till/src/widgets/refund-payout.ts`) |
+| Refund method / What to refund bars | `wt-segmented-control` | `packages/ui/src/components/wt-segmented-control.ts` (replaces `refundPayout`'s radios, `apps/till/src/widgets/refund-payout.ts`) |
 | Amount to refund field | `amountEntry` | `bill-refund-dialog.ts:784-807` |
 | Reason | `reasonPicker` | `bill-refund-dialog.ts:681-705` |
 | Holder's PIN | `till-supervisor-override-dialog` | `apps/till/src/widgets/supervisor-override-dialog.ts` |
@@ -1590,12 +1590,12 @@ question), after 4b-ii. Pieces: §3's table. Words: spec §5.
 ### Task 4b.1: frame 4, the refund window
 
 **Files:**
-- Modify: `apps/till/src/widgets/bill-refund-dialog.ts` (162 lines spare): **How to refund** is a
+- Modify: `apps/till/src/widgets/bill-refund-dialog.ts` (162 lines spare): **Refund method** is a
   full-width `wt-segmented-control` **To the card** / **In cash** (keys `refund_payout.to_card`,
-  `refund_payout.in_cash`; legend: a new key `refund.how` "How to refund" / "Cómo devolver", since
-  today's `give_back.how` reads "How it goes back", `apps/till/src/i18n/strings.ts:187`, and goes
-  with 4c; **12 December 2026: the owner chose "Refund method" in English;
-  the Spanish stays «Cómo devolver»**), no hint line, replacing
+  `refund_payout.in_cash`; legend: a new key `refund.how` with the words of today's
+  `give_back.how`, "Refund method" / «Cómo devolver» / «Com retornar», since `give_back.*` goes with
+  4c; **12 December 2026: the owner chose "Refund method" in English, replacing "How to refund"; the
+  Spanish stays «Cómo devolver»**), no hint line, replacing
   `refundPayout`'s radios (`apps/till/src/widgets/refund-payout.ts`; delete it and
   `cashPayoutNote` once no caller is left); a cash payment shows **In cash** alone; opened from a
   payment's ⋮, **What to refund**: a `wt-segmented-control` of the `refundableWithoutOwing` figure

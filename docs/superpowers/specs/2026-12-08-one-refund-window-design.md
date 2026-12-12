@@ -297,7 +297,8 @@ The 2 December refund sheet (frame `2-refund`), with these changes only:
 - The payments it lists include an advance: a receipt-shaped icon (a small portrait rectangle with
   lines) instead of the card icon, **Paid in advance**, and muted "€20.00 · receipt T-0398 · 19 Nov".
   Waitron still chooses cash first, then the newest card, then an advance (2 Dec §3).
-- **How to refund** (refund words, owner 8 Dec): **To the card** and **In cash** as a full-width pick-one bar
+- **Refund method** (the owner's English, 12 December 2026; "How to refund" in the frames and on
+  8 Dec): **To the card** and **In cash** as a full-width pick-one bar
   (`wt-segmented-control`, the chosen option filled with the text colour, DESIGN.md "Tabs, pick-one
   bar and on/off pills"), replacing the 2 December frame's radios; **no hint line** under it. When
   the person lacks the cash permission and chooses cash, Refund asks for a holder's PIN through
