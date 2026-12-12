@@ -62,6 +62,15 @@ function shiftFor(shifts: readonly MyShift[], now: number): MyShift | undefined 
   );
 }
 
+export function todayShiftLabel(shifts: readonly MyShift[], now: number): string | undefined {
+  const shift = shiftFor(shifts, now);
+  if (!shift) return undefined;
+  const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
+  const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
+  const range = formatTimeRange(start.slice(11, 16), shortAttendanceLabel(end, start.slice(0, 10)));
+  return `${range}${shift.description ? ` · ${shift.description}` : ""}`;
+}
+
 @customElement("till-clock-in-screen")
 export class TillClockInScreen extends LitElement {
   readonly #clock = new TickingClock(this);
@@ -186,15 +195,8 @@ export class TillClockInScreen extends LitElement {
         >
       </div>`;
     }
-    const shift = shiftFor(this.shifts, this.#clock.now);
-    if (!shift) return nothing;
-    const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
-    const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
-    const range = formatTimeRange(
-      start.slice(11, 16),
-      shortAttendanceLabel(end, start.slice(0, 10)),
-    );
-    const label = `${range}${shift.description ? ` · ${shift.description}` : ""}`;
+    const label = todayShiftLabel(this.shifts, this.#clock.now);
+    if (label === undefined) return nothing;
     return html`<div class="details" data-rota>
       <p>${t("clock.shift_today")}</p>
       <strong>${label}</strong>

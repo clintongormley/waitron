@@ -12774,6 +12774,7 @@ export class TillApp extends LitElement {
       html`<till-lock-screen
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
+        .clockingAvailable=${this.#clockingAvailable}
         .live=${this.#live}
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}

@@ -1,4 +1,5 @@
 import { sessionStorageOrNull } from "./local-storage.js";
+import type { DeviceSessionApi, StaffMember } from "../api/device-session-api.js";
 
 /**
  * Who this tab believes is signed in, kept in `sessionStorage`. A reopened tab, or one this page
@@ -13,6 +14,7 @@ export interface PageSignIn {
 }
 
 const KEY = "waitron.pageSignIn";
+export const VISIT_KEY = "waitron.pageAccountVisit";
 
 function isPageSignIn(value: unknown): value is PageSignIn {
   if (typeof value !== "object" || value === null) return false;
@@ -25,9 +27,9 @@ function isPageSignIn(value: unknown): value is PageSignIn {
   );
 }
 
-export function read(): PageSignIn | undefined {
+export function read(key = KEY): PageSignIn | undefined {
   try {
-    const stored = sessionStorageOrNull()?.getItem(KEY);
+    const stored = sessionStorageOrNull()?.getItem(key);
     if (stored == null) return undefined;
     const value: unknown = JSON.parse(stored);
     if (!isPageSignIn(value)) return undefined;
@@ -43,9 +45,9 @@ export function reloaded(): boolean {
   return load?.type === "reload";
 }
 
-export function save(note: PageSignIn): void {
+export function save(note: PageSignIn, key = KEY): void {
   try {
-    sessionStorageOrNull()?.setItem(KEY, JSON.stringify(note));
+    sessionStorageOrNull()?.setItem(key, JSON.stringify(note));
   } catch {
     // Without the note a reload asks for the PIN again.
   }
@@ -56,10 +58,56 @@ export function stampIdleBy(idleBy: number | null): void {
   if (note !== undefined) save({ ...note, idleBy });
 }
 
-export function clear(): void {
+export function clear(key = KEY): void {
   try {
-    sessionStorageOrNull()?.removeItem(KEY);
+    sessionStorageOrNull()?.removeItem(key);
   } catch {
     // A note left behind still has to pass the box's check before it signs anyone in.
+  }
+}
+
+export async function resumeAccountVisit(api: Pick<DeviceSessionApi, "resume">) {
+  const note = read(VISIT_KEY);
+  if (!note) return undefined;
+  clear(VISIT_KEY);
+  const { personId, idleBy } = note;
+  if (!reloaded() || idleBy === null || idleBy <= Date.now()) return undefined;
+  const answer = await api.resume(personId).catch(() => undefined);
+  return answer?.visit && answer.personId === personId && idleBy > Date.now()
+    ? { person: answer, idleBy }
+    : undefined;
+}
+
+export const VISIT_IDLE_MS = 30_000;
+
+export class AccountVisitIdle {
+  #deadline = 0;
+  #timer?: ReturnType<typeof setTimeout>;
+
+  constructor(
+    private readonly api: Pick<DeviceSessionApi, "noteVisitActivity">,
+    private readonly person: StaffMember,
+    private readonly expire: () => void,
+  ) {}
+
+  arm(idleBy: number): void {
+    this.stop();
+    this.#deadline = idleBy;
+    const { personId, displayName } = this.person;
+    save({ personId, displayName, idleBy }, VISIT_KEY);
+    this.#timer = setTimeout(this.expire, Math.max(0, idleBy - Date.now()));
+  }
+
+  stop(): void {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+  }
+
+  touch(): void {
+    if (Date.now() >= this.#deadline) return this.expire();
+    this.arm(Date.now() + VISIT_IDLE_MS);
+    void this.api.noteVisitActivity(this.person).catch((error: { status?: number }) => {
+      if (this.#timer !== undefined && [401, 403, 409].includes(error.status ?? 0)) this.expire();
+    });
   }
 }

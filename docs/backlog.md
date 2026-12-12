@@ -747,12 +747,11 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 - **A2010. One account section on every device, so staff never need the dashboard (owner,
   2026-12-11).** You (clocking, My hours, My schedule, Change PIN, language, phone) opens from the
-  till's ☰ name row, from Someone else… on any till's sign-in and from a kitchen screen's ⋮ for
-  anyone with a PIN; the dashboard's account menu gains My hours and My schedule, and Account
+  till's ☰ name row and from a kitchen screen's ⋮ for anyone with a PIN. The dashboard's account
+  menu gains My hours and My schedule, and Account
   settings gets one name, one Edit form and a Sign-in tab. Emailed codes replace invitation and
   reset links; Forgot PIN? on the till; a manager's Set someone's PIN is the offline fallback.
-  Demo people get first and last names. The till visit has a server session. The till screens,
-  kitchen entry, dashboard changes and email flows remain open.
+  Demo people get first and last names.
   [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)
 
 - **A1089: account-access recovery needs an authenticated decision when no offered sign-in works.**

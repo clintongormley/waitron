@@ -257,6 +257,11 @@ After you change the idle timeout, clocking or the available screens in a device
 profile, an open till picks up the change when it has no order open. After the till picks up a new
 starting screen, sign out and sign in again to open it.
 
+If you only need to clock in or use your own account, choose **Someone else…** on the till's
+sign-in screen. Find your name, then enter your PIN. You can check your hours and schedule, change
+your PIN, choose your language or update your phone. Choose **Done** when you hand back the till.
+It also returns to sign-in after 30 seconds without a touch or key press.
+
 ## Plan the rota {#rota}
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.

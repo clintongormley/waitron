@@ -47,6 +47,13 @@ import type { SalesWait } from "../api/server-router.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
+import { operatorRoster, visitPicker, visitPickerStyles } from "./till-account-visit-picker.js";
+import {
+  accountVisitScreen,
+  visitPanelStyles,
+  type AccountVisitor,
+} from "./till-account-visit-screen.js";
+import * as pageSignIn from "../state/page-sign-in.js";
 
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
 const lastOperatorKey = (deviceId: string): string => `waitron.lastOperator.${deviceId}`;
@@ -88,6 +95,8 @@ export class TillLockScreen extends LitElement {
     noticeLineStyles,
     firstReadNoticeStyles,
     serverConnectionNoticeStyles,
+    visitPickerStyles,
+    visitPanelStyles,
     css`
       :host {
         display: flex;
@@ -373,6 +382,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) cloudEmergencyRefused = false;
 
   @property({ type: Boolean }) loggedOutByOther = false;
+  @property({ type: Boolean }) clockingAvailable = true;
   @property({ attribute: false }) clockNotice?: StaffNotice;
   @property({ attribute: false }) notices: readonly StaffNotice[] = [];
 
@@ -385,6 +395,12 @@ export class TillLockScreen extends LitElement {
   /** Stays set after a successful login: the till keeps this screen up while its first reads wait. */
   @state() private signingIn = false;
   @state() private kitchenRead: FirstReadView = "quiet";
+  @state() private finding = false;
+  @state() private visitStaff?: StaffMember[];
+  @state() private visitSearch = "";
+  @state() private visitStaffFailed = false;
+  @state() private visit?: AccountVisitor;
+  #visitApi?: TillApi;
 
   readonly #venueLogo = new VenueLogoController(this);
   /** A `pin.throttled` back-off. */
@@ -396,6 +412,8 @@ export class TillLockScreen extends LitElement {
   #staffLive?: { stop(): void };
   #initialStaffRead?: Promise<void>;
   #stopKitchenRead?: () => void;
+  #visitIdle?: pageSignIn.AccountVisitIdle;
+  #endingVisit?: Promise<void>;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -437,6 +455,7 @@ export class TillLockScreen extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
+    if (changed.has("deviceId") && this.deviceId && !this.#kitchen()) void this.#resumeVisit();
     if (this.#boxAnswersAgain(changed) && this.bootFailed)
       this.dispatchEvent(new CustomEvent("box-answers-again", { bubbles: true, composed: true }));
     if (changed.has("live")) {
@@ -465,6 +484,9 @@ export class TillLockScreen extends LitElement {
     this.staff = undefined;
     this.errorKey = undefined;
     this.signingIn = false;
+    this.finding = false;
+    this.#visitIdle?.stop();
+    this.visit = undefined;
   }
 
   async #loadStaff(): Promise<void> {
@@ -505,12 +527,74 @@ export class TillLockScreen extends LitElement {
   }
 
   #cancel(): void {
+    if (this.finding && this.signingIn) return;
     this.#submission++;
     this.selected = undefined;
     this.pin = "";
     this.errorKey = undefined;
     this.signingIn = false;
     this.#throttle.stop();
+  }
+
+  async #findYourself(): Promise<void> {
+    const connection = this.#connection;
+    this.finding = true;
+    this.visitStaff = undefined;
+    this.visitStaffFailed = false;
+    try {
+      const staff = await this.api.listVisitStaff();
+      if (connection === this.#connection) this.visitStaff = staff;
+    } catch {
+      if (connection === this.#connection) this.visitStaffFailed = true;
+    }
+  }
+
+  async #closeVisitPicker(): Promise<void> {
+    this.finding = false;
+    this.visitSearch = "";
+    await this.updateComplete;
+    this.#button(".someone-else")?.focus();
+  }
+
+  #endVisit(): void {
+    const visit = this.visit;
+    if (visit === undefined) return;
+    this.#visitIdle?.stop();
+    this.visit = undefined;
+    pageSignIn.clear(pageSignIn.VISIT_KEY);
+    const ending = this.api
+      .logout(visit)
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.#endingVisit === ending) this.#endingVisit = undefined;
+      });
+    this.#endingVisit = ending;
+    void this.#closeVisitPicker();
+  }
+
+  #showVisit(visit: AccountVisitor, idleBy: number): void {
+    this.selected = undefined;
+    this.pin = "";
+    this.signingIn = false;
+    this.#visitApi = this.api.forAccountVisit(visit, () => {
+      if (this.visit === visit) this.#endVisit();
+    });
+    this.visit = visit;
+    this.#visitIdle = new pageSignIn.AccountVisitIdle(this.api, visit, () => this.#endVisit());
+    this.#visitIdle.arm(idleBy);
+  }
+
+  async #resumeVisit(): Promise<void> {
+    const connection = this.#connection;
+    const submission = this.#submission;
+    const restored = await pageSignIn.resumeAccountVisit(this.api);
+    if (
+      restored &&
+      connection === this.#connection &&
+      submission === this.#submission &&
+      !this.finding
+    )
+      this.#showVisit(restored.person, restored.idleBy);
   }
 
   #onPadChange(event: Event): void {
@@ -531,16 +615,26 @@ export class TillLockScreen extends LitElement {
     const connection = this.#connection;
     const submission = ++this.#submission;
     const submitted = this.pin;
+    const visit = this.finding;
     this.signingIn = true;
     try {
-      const signedOut = this.untilSignedOut();
+      const signedOut = this.#endingVisit ?? this.untilSignedOut();
       if (signedOut !== undefined) {
         await signedOut;
         if (!this.isConnected || submission !== this.#submission) return;
       }
-      const { personId, permissions, locale } = await this.api.login(person.personId, submitted);
+      const { personId, permissions, locale } = await (visit
+        ? this.api.loginVisit(person.personId, submitted)
+        : this.api.login(person.personId, submitted));
       if (!this.isConnected || connection !== this.#connection) return;
       this.pin = "";
+      if (visit) {
+        this.#showVisit(
+          { personId, displayName: person.displayName, locale },
+          Date.now() + pageSignIn.VISIT_IDLE_MS,
+        );
+        return;
+      }
       this.#remember(personId);
       this.dispatchEvent(
         new CustomEvent<LoggedInDetail>("logged-in", {
@@ -586,9 +680,30 @@ export class TillLockScreen extends LitElement {
   }
 
   override render() {
+    if (this.visit)
+      return accountVisitScreen({
+        person: this.visit,
+        api: this.#visitApi!,
+        staff: this.visitStaff ?? [],
+        clockingAvailable: this.clockingAvailable,
+        done: () => this.#endVisit(),
+        activity: () => this.#visitIdle?.touch(),
+      });
     if (this.mainServerSilent) return this.#renderMainServer();
     const salesWait = this.#visibleSalesWait();
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
+    if (this.finding && !this.selected && !this.#kitchen())
+      return html`<div class="screen">
+        ${visitPicker({
+          staff: this.visitStaff,
+          failed: this.visitStaffFailed,
+          query: this.visitSearch,
+          search: (value) => (this.visitSearch = value),
+          choose: (person) => this.#select(person),
+          back: () => void this.#closeVisitPicker(),
+          retry: () => void this.#findYourself(),
+        })}
+      </div>`;
     const pinScreen = this.selected !== undefined && !this.#kitchen();
     const noBox = this.#noBoxCausedFailure()
       ? serverConnectionNotice(true, undefined, {
@@ -774,7 +889,19 @@ export class TillLockScreen extends LitElement {
 
   /** `notice` floats under the heading, over the top of the list. */
   #renderList(notice: TemplateResult | typeof nothing) {
-    return html` ${this.#renderHeading("login.pick_operator")} ${notice} ${this.#renderRoster()} `;
+    return html`
+      ${this.#renderHeading("login.pick_operator")} ${notice} ${this.#renderRoster()}
+      ${
+        this.deviceId === undefined || this.staff === undefined
+          ? nothing
+          : html` <wt-button
+              class="someone-else"
+              variant="ghost"
+              @click=${() => void this.#findYourself()}
+              >${t("login.someone_else")}</wt-button
+            >`
+      }
+    `;
   }
 
   #renderRoster() {
@@ -790,22 +917,7 @@ export class TillLockScreen extends LitElement {
           </p>`
         : html`<p class="status">${t("login.no_staff")}</p>`;
     }
-    return html`
-      <div class="roster">
-        ${this.staff.map(
-          (person) => html`
-            <wt-button
-              class="operator-button"
-              size="lg"
-              data-person=${person.personId}
-              @click=${() => this.#select(person)}
-            >
-              ${person.displayName}
-            </wt-button>
-          `,
-        )}
-      </div>
-    `;
+    return operatorRoster(this.staff, (person) => this.#select(person));
   }
 
   #button(selector: string): HTMLElement | null {
@@ -851,7 +963,13 @@ export class TillLockScreen extends LitElement {
         ></till-numeric-pad>
       </div>
       <div class="actions">
-        <wt-button class="cancel" size="lg" variant="secondary" @click=${() => this.#cancel()}>
+        <wt-button
+          class="cancel"
+          size="lg"
+          variant="secondary"
+          .disabled=${this.finding && this.signingIn}
+          @click=${() => this.#cancel()}
+        >
           ${t("login.not_person").replace("{name}", () => person.displayName)}
         </wt-button>
         <wt-button

@@ -1,3 +1,4 @@
+import { PERSON_HEADER } from "@waitron/shared";
 import type { WtWaitronLockup } from "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -26,12 +27,26 @@ import {
   tokenColour,
 } from "../widgets/test-helpers.js";
 import { TillLockScreen } from "./till-lock-screen.js";
-import type { TillApi } from "../api/client.js";
+import { TillApi } from "../api/client.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
+import { loadedAs } from "../../test/page-load.js";
+import { hoursView } from "../../test/hours-fixtures.js";
 
 const ana: StaffMember = { personId: "p1", displayName: "Ana" };
 const ben: StaffMember = { personId: "p2", displayName: "Ben" };
+
+function reloadVisitor(): void {
+  loadedAs("reload");
+  sessionStorage.setItem(
+    "waitron.pageAccountVisit",
+    JSON.stringify({ ...ben, idleBy: Date.now() + 30_000 }),
+  );
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.removeItem("waitron.pageAccountVisit");
+  });
+}
 
 function stubApi(
   overrides: Partial<Record<"listStaff" | "login" | "getLocales", unknown>> = {},
@@ -90,6 +105,197 @@ afterEach(() => {
 });
 
 describe("till-lock-screen", () => {
+  it("searches the paired till's PIN holders outside the regular sign-in list", async () => {
+    const locale = currentLocale();
+    onTestFinished(() => setLocale(locale));
+    setLocale("en-GB");
+    const api = new TillApi("", async (url) => {
+      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/session/visit/staff") return Response.json([ana, ben]);
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await expect.element(page.getByRole("button", { name: "Ana", exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Ben", exact: true }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole("button", { name: "Someone else…" }).click({ timeout: 2000 });
+    await expect.element(page.getByRole("heading", { name: "Find yourself" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Ben", exact: true })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Type your name" }).fill("be", { timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: "Ana", exact: true }))
+      .not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(query(el, ".someone-else")));
+    expect(query(el, '[data-person="p2"]')).toBeNull();
+  });
+
+  it.each(["Done", "idle"])("opens a limited visit and ends it on %s", async (end) => {
+    const locale = currentLocale();
+    onTestFinished(() => setLocale(locale));
+    setLocale("en-GB");
+    let endedVisitor: string | null = null;
+    let activeVisitor: string | null = null;
+    const api = new TillApi("", async (url, init) => {
+      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/session/visit/staff") return Response.json([ben]);
+      if (url === "/api/session/visit" && init?.method === "POST") {
+        expect(JSON.parse(String(init.body))).toEqual({ personId: "p2", pin: "0123" });
+        return Response.json({ personId: "p2", permissions: [], locale: null, visit: true });
+      }
+      if (url === "/api/session" && init?.method === "DELETE") {
+        endedVisitor = new Headers(init.headers).get(PERSON_HEADER);
+        return Response.json({ ok: true });
+      }
+      if (url === "/api/session/visit/activity" && init?.method === "POST") {
+        activeVisitor = new Headers(init.headers).get(PERSON_HEADER);
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const loggedIn = vi.fn();
+    el.addEventListener("logged-in", loggedIn);
+    await page.getByRole("button", { name: "Someone else…" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Ben", exact: true }).click({ timeout: 2000 });
+    await type(el, "0123");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    click(el, ".submit");
+    await flushFake(el);
+    await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+    expect(query(el, '[data-person="p1"]')).toBeNull();
+    if (end === "Done") click(el, "[data-visit-done]");
+    else {
+      await vi.advanceTimersByTimeAsync(20_000);
+      query(el, "[data-visit-done]")!.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, composed: true }),
+      );
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(activeVisitor).toBe("p2");
+      expect(query(el, "[data-visit-done]")).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    await flushFake(el);
+    expect(loggedIn).not.toHaveBeenCalled();
+    expect(endedVisitor).toBe("p2");
+    expect(query(el, '[data-person="p1"]')).not.toBeNull();
+  });
+
+  it("reloads the same account visit without signing in as an operator", async () => {
+    reloadVisitor();
+    const api = new TillApi("", async (url, init) => {
+      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/session" && init?.method === "GET") {
+        expect(new Headers(init.headers).get(PERSON_HEADER)).toBe("p2");
+        return Response.json({
+          ...ben,
+          permissions: [],
+          locale: null,
+          visit: true,
+          telephone: null,
+        });
+      }
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const loggedIn = vi.fn();
+    el.addEventListener("logged-in", loggedIn);
+    await expect
+      .element(page.getByRole("heading", { name: "Ben" }), { timeout: 2000 })
+      .toBeVisible();
+    expect(loggedIn).not.toHaveBeenCalled();
+    expect(query(el, '[data-person="p1"]')).toBeNull();
+  });
+
+  it("uses the visitor's identity for clocking, phone changes and a day of hours", async () => {
+    const locale = currentLocale();
+    setLocale("en-GB");
+    reloadVisitor();
+    onTestFinished(() => setLocale(locale));
+    let clock = {
+      personId: "p2",
+      businessDay: "2026-10-12",
+      state: "out",
+      lastEntryId: null as string | null,
+      firstClockIn: true,
+      shiftStart: null,
+      breakStart: null,
+    };
+    const api = new TillApi("", async (url, init) => {
+      if (url === "/api/staff") return Response.json([ana]);
+      if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
+        return new Response(null, { status: 401 });
+      if (url === "/api/session")
+        return Response.json({
+          ...ben,
+          permissions: [],
+          locale: null,
+          visit: true,
+          telephone: null,
+        });
+      if (url === "/api/clock/state") return Response.json(clock);
+      if (url === "/api/session/visit/activity") return new Response(null, { status: 204 });
+      if (String(url).startsWith("/api/schedule/shifts?")) return Response.json([]);
+      if (url === "/api/schedule/swaps" || url === "/api/schedule/absences")
+        return Response.json([]);
+      if (url === "/api/clock/in" && init?.method === "POST")
+        return Response.json((clock = { ...clock, state: "working", lastEntryId: "entry" }));
+      if (url === "/api/attendance/inbox")
+        return Response.json({
+          personId: "p2",
+          revision: "revision",
+          prompts: [],
+          items: [],
+          timeZone: "Europe/Madrid",
+        });
+      if (url === "/api/attendance/hours?kind=week")
+        return Response.json(hoursView({ personId: "p2", selection: { kind: "week" } }));
+      if (url === "/api/attendance/day?date=2026-01-05")
+        return Response.json({
+          personId: "p2",
+          date: "2026-01-05",
+          revision: "revision",
+          timeZone: "Europe/Madrid",
+          record: { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
+          items: [],
+        });
+      if (url === "/api/session/phone" && init?.method === "PUT") {
+        expect(JSON.parse(String(init.body))).toEqual({ telephone: "612 345 678" });
+        return Response.json({ telephone: "612 345 678" });
+      }
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await page.getByRole("button", { name: /^Clock in/ }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: "Start break" }), { timeout: 2000 })
+      .toBeVisible();
+    await page.getByRole("button", { name: "Phone", exact: true }).click({ timeout: 2000 });
+    await page.getByRole("textbox", { name: "Phone" }).fill("612 345 678", { timeout: 2000 });
+    await page.getByRole("button", { name: "Save", exact: true }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: "Phone 612 345 678" }), { timeout: 2000 })
+      .toBeVisible();
+    const wentToCounter = vi.fn();
+    el.addEventListener("back-to-counter", wentToCounter);
+    await page.getByRole("button", { name: "My schedule", exact: true }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
+    expect(wentToCounter).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: "My hours", exact: true }).click({ timeout: 2000 });
+    const hoursDay = () =>
+      query(el, "till-account-visit")
+        ?.shadowRoot?.querySelector("till-hours-screen")
+        ?.shadowRoot?.querySelector<HTMLElement>('[data-fix="2026-01-05"]');
+    await vi.waitFor(() => expect(hoursDay()).toBeTruthy());
+    hoursDay()!.click();
+    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+  });
+
   it("reads again for a job change delivered while the initial staff read waits", async () => {
     const live = liveConnectionFixture();
     let answer!: (value: StaffMember[]) => void;

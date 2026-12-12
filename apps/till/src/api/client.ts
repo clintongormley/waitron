@@ -211,6 +211,12 @@ export class TillApi extends FindBillApi {
     this.#personRefused = onRefused;
   }
 
+  forAccountVisit(person: SessionPerson, onRefused: () => void): TillApi {
+    const api = new TillApi(this.#baseUrl, this.#fetchImpl);
+    api.namePersonFrom(() => person, onRefused);
+    return api;
+  }
+
   /**
    * `fetchImpl` is read into a local so it is invoked as a free function, not as a method of `this`
    * (which would rebind a native `fetch`).

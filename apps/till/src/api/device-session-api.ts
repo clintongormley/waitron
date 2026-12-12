@@ -129,6 +129,8 @@ export interface SessionResult {
 /** `GET /api/session` success: the session's person as {@link SessionResult} names them. */
 export interface ResumedSession extends SessionResult {
   displayName: string;
+  visit?: true;
+  telephone?: string | null;
 }
 /**
  * `POST /api/device/join` success: the pending REQUEST's id and the two-digit number an admin picks out
@@ -319,10 +321,32 @@ export class DeviceSessionApi extends MenuApi {
       "GET",
     );
   }
+  listVisitStaff(): Promise<StaffMember[]> {
+    return this.#request("/api/session/visit/staff", "GET", undefined, undefined, {
+      namesPerson: false,
+    });
+  }
   login(personId: string, pin: string): Promise<SessionResult> {
     return this.#request<SessionResult>("/api/session", "POST", { personId, pin }, undefined, {
       namesPerson: false,
     });
+  }
+  loginVisit(personId: string, pin: string): Promise<SessionResult & { visit: true }> {
+    return this.#request("/api/session/visit", "POST", { personId, pin }, undefined, {
+      namesPerson: false,
+    });
+  }
+  async noteVisitActivity(person: SessionPerson): Promise<void> {
+    await this.#request("/api/session/visit/activity", "POST", undefined, undefined, {
+      headers: { [PERSON_HEADER]: person.personId },
+      namesPerson: false,
+    });
+  }
+  putTelephone(telephone: string | null): Promise<{ telephone: string | null }> {
+    return this.#request("/api/session/phone", "PUT", { telephone });
+  }
+  async putPin(currentPin: string, pin: string): Promise<void> {
+    await this.#request("/api/session/pin", "PUT", { currentPin, pin });
   }
   /** `GET /api/session` — whether `personId` still holds this device's session, and as whom. */
   resume(personId: string): Promise<ResumedSession> {
