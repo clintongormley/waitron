@@ -7582,6 +7582,15 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 
 ## Only one file sets a placed order back to open
 
+2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
+receipt goes back to `open` through `reopenBill` (`apps/server/src/bill-reopen.ts`), which first
+writes a `bill_reopenings` row. The transition trigger's third to-open branch allows the status-only
+update while that row is open. `bill_reopenings_check_insert` refuses a row whose status or settled
+time is not the bill's, or whose sale is neither the bill's own receipt nor a corrective of it.
+`working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it
+is closed lets the bill go only to the status and settled time the latest row recorded; until the
+bill is back, its invoice type, customer, party and bill number cannot change.
+
 Pay > Items on a Counter order already sent to the kitchen moves the chosen dishes inside the
 payment's transaction. `withSentOrderOpen` (`apps/server/src/sent-order-open.ts`) switches the
 order to `open` for the move and back to `placed` after it. The database allows that switch only as
@@ -7624,7 +7633,8 @@ has first written a held discount row on, so it rests on the write-path guard
 (`scripts/write-path-tables.test.ts`, which reads text only) keeping those writes to
 `packages/adjustments/src/pending-discounts.ts`.
 
-`scripts/sent-order-open.test.ts` reads literals. It finds a `status` property set to the literal
+`scripts/sent-order-open.test.ts` reads literals, and allows the write in `sent-order-open.ts` and in
+`reopenBill` alone. It finds a `status` property set to the literal
 `"open"` inside a `.set(…)` call or a `set: {…}` object, and `status = 'open'` in one string or
 template naming `update working_orders … set`. It does not see a status held in a variable, built
 by a call, spread from another object, or interpolated into `sql`. It also checks that the open

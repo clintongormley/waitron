@@ -2018,3 +2018,18 @@ it("words Keep the difference's refusal of a second open bill in both languages"
     "Otra cuenta de esta mesa sigue abierta.",
   );
 });
+
+it("words Reopen bill's refusals in both languages", () => {
+  for (const [code, en, es] of [
+    ["bill.not_closed", "This bill is not closed", "Esta cuenta no está cerrada"],
+    ["bill.reopened", "This bill has been reopened", "Esta cuenta se ha reabierto"],
+    [
+      "bill.closed_at_zero",
+      "This bill's receipt was corrected to zero",
+      "El ticket de esta cuenta se corrigió a cero",
+    ],
+  ] as const) {
+    expect(codeMessage(code, "en")).toBe(en);
+    expect(codeMessage(code, "es")).toBe(es);
+  }
+});

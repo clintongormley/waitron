@@ -984,9 +984,15 @@ declare module "@waitron/shared" {
     /** Close without paying: the unserved dishes can't be taken off the receipt, because it spreads
      * its amounts across VAT rates or takes off a payment on account they were counted against. */
     "bill.receipt_not_reducible": { workingOrderId: string };
-    /** Reopen bill refuses a bill its party left without paying, once that party has closed, when
-     * the request names no table or counter to reopen it at. */
+    /** Reopen bill refuses a bill its party left without paying; `/split-after-print` only once
+     * that party has closed and the request names no table or counter to reopen it at. */
     "bill.left_unpaid": { workingOrderId: string };
+    /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen. */
+    "bill.not_closed": { workingOrderId: string };
+    /** The bill was closed, has been reopened and has not closed again. */
+    "bill.reopened": { workingOrderId: string };
+    /** Corrections took the bill's receipt to zero, after which none can restate it. */
+    "bill.closed_at_zero": { workingOrderId: string };
     /** Reopen bill or Close without paying found no ticket on the bill. */
     "bill.not_issued": { workingOrderId: string };
     /**
