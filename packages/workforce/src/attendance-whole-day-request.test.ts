@@ -288,6 +288,36 @@ it.each([
   },
 );
 
+it("an automatic-out question stays answered by its whole-day request through a manager's edit, the worker's dispute and approval of the worker's times", async () => {
+  const { questionId, openEntryId } = await automaticOutQuestion();
+  const [automaticOut] = (await f.entries()).filter((e) => e.id !== openEntryId);
+  const workerChanges = [retime(openEntryId, "08:30"), retime(automaticOut!.id, "16:30")];
+  await send(wholeDay(workerChanges, questionId));
+  const [request] = await f.run((tx) => api.readAttendanceManagerQueue(tx)).then((q) => q.items);
+  const answeredBy = async () =>
+    (await f.suite.db.select().from(api.attendanceQuestions)).map((q) => q.resolvedByEntryId);
+  expect(await answeredBy()).toEqual([request!.requestEntryIds[0]]);
+  const edit = await send(
+    {
+      action: "propose",
+      personId: f.personId,
+      date: "2026-01-05",
+      replaces: request!.id,
+      reason: "Rota says otherwise",
+      changes: [retime(openEntryId, "08:45"), retime(automaticOut!.id, "17:15")],
+    },
+    f.manager,
+  );
+  expect(await answeredBy()).toEqual([request!.requestEntryIds[0]]);
+  await send({ action: "disagree", itemId: edit.commandId, reason: "My times were right" });
+  expect(await pendingQuestions()).toEqual([]);
+  await send({ action: "approve", itemId: edit.commandId }, f.manager);
+  expect(await answeredBy()).toEqual([request!.requestEntryIds[0]]);
+  expect(await sessions()).toEqual([
+    { startedAt: at("08:30"), endedAt: at("16:30"), breakMinutes: 0 },
+  ]);
+});
+
 async function missingClockOutQuestion() {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T17:10:00Z")));
   const openEntryId = (await f.entries())[0]!.id;

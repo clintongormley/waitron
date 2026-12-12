@@ -21,7 +21,7 @@ import {
 import {
   projectCorrectionItems,
   readAttendanceRevision,
-  wholeDayCommand,
+  commandDate,
 } from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
@@ -62,28 +62,25 @@ async function canonicalQuestion(tx: Transaction, id: string) {
   for (;;) {
     if (visited.has(id)) invalid("question_cycle");
     visited.add(id);
-    const [row] = await tx.select().from(attendanceQuestions).where(eq(attendanceQuestions.id, id));
+    const [row] = await tx
+      .select({ question: attendanceQuestions, businessDay: attendanceDays.businessDay })
+      .from(attendanceQuestions)
+      .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId))
+      .where(eq(attendanceQuestions.id, id));
     if (!row) invalid("question_missing");
-    if (!row.canonicalQuestionId) return row;
-    id = row.canonicalQuestionId;
+    if (!row.question.canonicalQuestionId) return row;
+    id = row.question.canonicalQuestionId;
   }
-}
-async function questionDay(
-  tx: Transaction,
-  question: typeof attendanceQuestions.$inferSelect,
-): Promise<string | undefined> {
-  const [day] = await tx
-    .select({ businessDay: attendanceDays.businessDay })
-    .from(attendanceDays)
-    .where(eq(attendanceDays.id, question.attendanceDayId));
-  return day?.businessDay;
 }
 async function normalize(
   tx: Transaction,
   command: AttendanceCommand,
 ): Promise<AttendanceCommandPayload> {
   if (command.action === "confirm")
-    return { action: "confirm", questionId: (await canonicalQuestion(tx, command.questionId)).id };
+    return {
+      action: "confirm",
+      questionId: (await canonicalQuestion(tx, command.questionId)).question.id,
+    };
   if (command.action === "request" || command.action === "propose") {
     const reason = command.reason.trim();
     if (!reason || reason.length > 500) invalid("reason");
@@ -108,7 +105,7 @@ async function normalize(
           questionId:
             command.questionId === null
               ? null
-              : (await canonicalQuestion(tx, command.questionId)).id,
+              : (await canonicalQuestion(tx, command.questionId)).question.id,
           changes,
           reason,
           ...(command.date !== undefined && { date: command.date }),
@@ -129,7 +126,11 @@ async function normalize(
   }
   return { action: command.action, itemId: command.itemId };
 }
-async function findItem(tx: Transaction, id: string, replay: boolean): Promise<CorrectionItem> {
+async function findItem(
+  tx: Transaction,
+  id: string,
+  replay: boolean,
+): Promise<{ item: CorrectionItem; command: typeof attendanceAnswers.$inferSelect | undefined }> {
   const [command] = await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, id));
   const [entry] = command ? [] : await readRecordedEntries(tx, { entryId: id });
   const personId = command?.personId ?? entry?.personId;
@@ -143,7 +144,7 @@ async function findItem(tx: Transaction, id: string, replay: boolean): Promise<C
     (i) => i.id === id || (replay && i.requestEntryIds.includes(id)),
   );
   if (!item) throw new AppError("correction.not_pending", { correctionId: id });
-  return item;
+  return { item, command: receipts.find((receipt) => receipt.id === item.id) };
 }
 async function authority(
   tx: Transaction,
@@ -218,9 +219,11 @@ export async function executeAttendanceCommand(
     invalid("command_reused");
   const questionId =
     payload.action === "confirm" || payload.action === "request" ? payload.questionId : null;
-  const question = questionId === null ? undefined : await canonicalQuestion(tx, questionId);
-  const item =
+  const asked = questionId === null ? undefined : await canonicalQuestion(tx, questionId);
+  const question = asked?.question;
+  const found =
     "itemId" in payload ? await findItem(tx, payload.itemId, saved !== undefined) : undefined;
+  const item = found?.item;
   const personId =
     question?.personId ??
     item?.personId ??
@@ -232,18 +235,9 @@ export async function executeAttendanceCommand(
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
     throw new AppError("attendance.not_pending", { entryId: question.id });
-  const [itemCommand] = item
-    ? await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, item.id))
-    : [];
-  const proposal = item?.direction === "manager_proposal" ? itemCommand : undefined;
-  const date =
-    payload.action === "propose" || payload.action === "request"
-      ? payload.date
-      : itemCommand?.input.action === "propose" || itemCommand?.input.action === "request"
-        ? itemCommand.input.date
-        : undefined;
-  if (question && date !== undefined && date !== (await questionDay(tx, question)))
-    invalid("target_scope");
+  const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
+  const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
+  if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
   let reviewedEntries: string[] | undefined;
   let nextDate: string | undefined;
   if (date !== undefined) {
@@ -262,7 +256,7 @@ export async function executeAttendanceCommand(
         .filter((entryId) => effective.has(entryId)),
     ].sort();
     if (payload.action === "propose" && payload.replaces !== undefined) {
-      const replaced = await findItem(tx, payload.replaces, false);
+      const { item: replaced } = await findItem(tx, payload.replaces, false);
       const first = replaced.changes[0]!;
       const replacedDate =
         replaced.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
@@ -362,13 +356,11 @@ export async function executeAttendanceCommand(
     const workerVersion = takingWorkerTime ? item!.workerVersion : undefined;
     if (takingWorkerTime && !workerVersion)
       throw new AppError("correction.not_pending", { correctionId: item!.id });
-    const previous = workerVersion?.itemId
+    const previousFound = workerVersion?.itemId
       ? await findItem(tx, workerVersion.itemId, false)
       : undefined;
+    const previous = previousFound?.item;
     const keepRecorded = workerVersion && !previous;
-    const [previousCommand] = previous
-      ? await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, previous.id))
-      : [];
     const actor = { nodeId: input.nodeId, actorPersonId: authorizer, origin: input.origin };
     if (keepRecorded) entryIds = item!.responseEntryIds;
     else
@@ -380,8 +372,9 @@ export async function executeAttendanceCommand(
           ...(payload.action === "disagree" ? { reason: payload.reason } : {}),
         },
         payload.action,
-        previous
-          ? previousCommand !== undefined && wholeDayCommand(previousCommand.input)
+        previousFound
+          ? previousFound.command !== undefined &&
+              commandDate(previousFound.command.input) !== undefined
           : date !== undefined,
       );
     const reviewedProposal =

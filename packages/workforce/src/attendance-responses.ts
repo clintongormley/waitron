@@ -56,8 +56,8 @@ function responses(
     .sort(compareRecording);
 }
 
-export function wholeDayCommand(input: AttendanceCommandPayload): boolean {
-  return (input.action === "propose" || input.action === "request") && input.date !== undefined;
+export function commandDate(input: AttendanceCommandPayload): string | undefined {
+  return input.action === "propose" || input.action === "request" ? input.date : undefined;
 }
 
 function isWorkerTime(time: TimeEntryRecord): boolean {
@@ -104,7 +104,7 @@ export function projectCorrectionItems(
   const assigned = new Set<string>();
   const groups: { id: string; requests: TimeEntryRecord[]; fullDay?: boolean }[] = [];
   for (const command of commands) {
-    const fullDay = wholeDayCommand(command.input);
+    const fullDay = commandDate(command.input) !== undefined;
     if (
       (command.action !== "request" && command.action !== "propose") ||
       (!fullDay && command.entryIds.length !== 2) ||
@@ -162,11 +162,7 @@ export function projectCorrectionItems(
         workDate = workDates.get(recordRoot(previous, byId).entryId);
     }
     const date =
-      (input?.action === "propose" || input?.action === "request") && input.date
-        ? input.date
-        : workDate !== entryDate(first)
-          ? workDate
-          : undefined;
+      (input && commandDate(input)) || (workDate !== entryDate(first) ? workDate : undefined);
     return {
       id: group.id,
       requestEntryIds: group.requests.map((r) => r.entryId),
