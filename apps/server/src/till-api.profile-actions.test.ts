@@ -959,6 +959,12 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
   {
     proof: "matching request (tested)",
     actions: [],
+    basis: "The manager's staff permissions govern this action on the session's matching device.",
+    routes: ["GET /api/session/manager-pin", "PUT /api/session/manager-pin"],
+  },
+  {
+    proof: "matching request (tested)",
+    actions: [],
     basis:
       "Request proof: till-api.session-resume.test.ts. A reloaded page reads its own sign-in and the profile's admission; no selling action applies.",
     routes: ["GET /api/session"],

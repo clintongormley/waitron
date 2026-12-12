@@ -161,8 +161,8 @@ it.each([
   ],
   [
     "es-ES",
-    "Se cambió tu PIN de Waitron",
-    "Alex ha cambiado tu PIN en Corner Bistro el 13 nov 2026 13:00.",
+    SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.subject,
+    SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.text("Alex", "Corner Bistro", "13 nov 2026 13:00"),
   ],
 ])(
   "names the manager in %s over SMTP and in Cloud's signed notice",

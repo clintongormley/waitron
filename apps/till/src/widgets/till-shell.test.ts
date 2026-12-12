@@ -5,6 +5,7 @@ import { cleanupWidgets, mountHandheldFloor, mountWidget, openTillMore } from ".
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
+import type { TillManagerPin } from "./till-manager-pin.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 
 const loadLocales = async () => [
@@ -39,20 +40,47 @@ it("hands over the PIN pad and saves only after the two entries match", async ()
   expect
     .soft(parseFloat(style.borderRadius))
     .toBeGreaterThan(firstKey.getBoundingClientRect().height / 2);
-  const type = async (pin: string) => {
-    for (const digit of pin) await page.getByRole("button", { name: digit, exact: true }).click();
-  };
-  await type("2468");
+  await page.getByRole("button", { name: "2", exact: true }).click();
+  await expect.element(page.getByText("●", { exact: true })).toBeVisible();
+  await userEvent.keyboard("468");
   await page.getByRole("button", { name: "Next", exact: true }).click();
   expect(putManagerPin).not.toHaveBeenCalled();
-  await type("2460");
+  await userEvent.keyboard("2460");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.element(page.getByText("The PINs do not match.")).toBeVisible();
   expect(putManagerPin).not.toHaveBeenCalled();
-  await type("2468");
+  expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe(
+    "Lucy, choose your PIN",
+  );
+  await userEvent.keyboard("1357");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await userEvent.keyboard("1357");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect(putManagerPin).toHaveBeenCalledExactlyOnceWith("staff-1", "2468");
+  expect(putManagerPin).toHaveBeenCalledExactlyOnceWith("staff-1", "1357");
   await expect.element(page.getByRole("dialog", { name: /repeat/i })).not.toBeInTheDocument();
+});
+
+it.each([
+  ["person.holds_more", "You can't set this person's PIN."],
+  ["person.not_found", "This person's account is unavailable."],
+])("explains a refused PIN save for %s", async (code, message) => {
+  await mountWidget<TillManagerPin>("till-manager-pin", {
+    manager: "Alex Reed",
+    api: {
+      listManagerPinStaff: async () => [
+        { personId: "staff-1", displayName: "Lucy Lane", firstNames: "Lucy", hasPin: true },
+      ],
+      putManagerPin: async () => {
+        throw Object.assign(new Error(code), { code });
+      },
+    },
+  });
+  await page.getByRole("button", { name: /Lucy Lane.*Has a PIN/ }).click();
+  await userEvent.keyboard("2468");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await userEvent.keyboard("2468");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent(message);
 });
 
 describe("the Point of Sale shell", () => {

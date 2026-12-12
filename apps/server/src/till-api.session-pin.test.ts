@@ -135,6 +135,13 @@ it("only lists active people the signed-in manager can set a PIN for", async () 
     body: JSON.stringify({ personId: administrator!.id, pin: "2468" }),
   });
   expect(await refusal.json()).toMatchObject({ error: { code: "person.holds_more" } });
+  const pendingRefusal = await app.request("/api/session/manager-pin", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ personId: pending!.id, pin: "2468" }),
+  });
+  expect(pendingRefusal.status).toBe(401);
+  expect(await pendingRefusal.json()).toMatchObject({ error: { code: "person.not_found" } });
 });
 
 it("replaces the PIN with no mail transport and ends the colleague's old till session", async () => {
@@ -190,6 +197,29 @@ it("keeps the manager's own PIN outside the handover", async () => {
     body: JSON.stringify({ personId: manager!.id, pin: "2468" }),
   });
   expect.soft(save.status).toBe(403);
+});
+
+it("gives an active colleague their first PIN without queuing a replacement notice", async () => {
+  const app = mountApp();
+  const [manager, colleague] = await seedPersons(suite.db, [
+    { displayName: `Manager ${randomUUID()}`, role: "manager", pinHash: hashPin("1234") },
+    {
+      displayName: `Colleague ${randomUUID()}`,
+      email: `colleague-${randomUUID()}@example.test`,
+      role: "staff",
+    },
+  ]);
+  const headers = await signedHeaders(app, manager!.id, "1234");
+  const update = await app.request("/api/session/manager-pin", {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ personId: colleague!.id, pin: "2468" }),
+  });
+  expect(update.status).toBe(204);
+  await signedHeaders(app, colleague!.id, "2468");
+  expect(
+    await suite.db.select().from(outgoingMail).where(eq(outgoingMail.personId, colleague!.id)),
+  ).toEqual([]);
 });
 
 describe("POST /api/session PIN checks", () => {
