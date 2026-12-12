@@ -369,7 +369,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     else rows.scrollTop += cut.bottom - line;
   }
 
-  /** Scrolls the rows around a short step so the emptied dots start them, as far as they scroll. */
+  /** Scrolls the rows around a short step so the empty dots row starts them, as far as they scroll. */
   #showDots(): void {
     const dots = this.renderRoot.querySelector(".pin-dots");
     const rows = dots === null ? null : scrollersOf(dots).at(-1);

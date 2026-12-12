@@ -1665,7 +1665,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
   });
 
-  it("on a sideways phone scrolls the emptied dots into view after a wrong PIN, cutting no key row with the buttons", async () => {
+  it("on a sideways phone scrolls the empty dots row into view after a wrong PIN, cutting no key row with the buttons", async () => {
     await page.viewport(844, 390);
     try {
       const { el, step } = await tappedRefusal({ code: "pin.invalid" });

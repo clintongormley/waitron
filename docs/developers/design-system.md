@@ -2743,8 +2743,8 @@ app's own `override-confirm` listener, the cash drawer's approval, hears it too.
 `requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
 digits before calling `proceed`; with none typed it does not ask.
 After a refusal, where the rows around the step scroll, it scrolls them so the buttons' top edge
-cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the emptied dots to the
-top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far
+cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the empty dots row to
+the top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far
 enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
 just far enough that it lies wholly above; while the approver waits out too many wrong PINs it
 always scrolls on. While the refusal's line shows, it repeats that last check whenever the rows
