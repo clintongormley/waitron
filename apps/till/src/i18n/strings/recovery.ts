@@ -10,10 +10,6 @@ export const catalanRecovery = {
   "recovery.charged": "La targeta ja s’ha cobrat.",
   "recovery.manual_card": "Si ja s’ha fet un cobrament al datàfon, continua vigent.",
   "bill_pay.card_recovery_open": "Comprova els pagaments amb targeta o inicia la sessió",
-  "bill_pay.charged_clock_unconfirmed":
-    "La targeta s’ha cobrat, però el pagament no es registra fins que es confirmi l’hora del servidor.",
-  "bill_pay.charged_clock_unusable":
-    "La targeta s’ha cobrat, però el pagament no es registra fins que s’arregli l’hora del servidor.",
   "sale.unconfirmed": "El servidor no ha respost. Pot ser que la venda s’hagi fet.",
   "server.waiting_sales": "Ara mateix cap servidor no accepta vendes.",
   "server.checking_backup":
@@ -156,10 +152,6 @@ export const valencianRecovery = {
   "recovery.open": "Obri la recuperació",
   "recovery.issuance_stopped": "L’emissió de factures noves està parada.",
   "recovery.manual_card": "Si ja s’ha fet un cobrament en el datàfon, continua vigent.",
-  "bill_pay.charged_clock_unconfirmed":
-    "La targeta s’ha cobrat, però el pagament no es registra fins que es confirme l’hora del servidor.",
-  "bill_pay.charged_clock_unusable":
-    "La targeta s’ha cobrat, però el pagament no es registra fins que s’arregle l’hora del servidor.",
   "staff_notice.storage.disk_full": "No es pot guardar res perquè no queda espai en el servidor",
   "staff_notice.storage.space_low": "Queda poc espai en el servidor",
   "staff_notice.clock.device_wrong": "L’hora d’este dispositiu és incorrecta",

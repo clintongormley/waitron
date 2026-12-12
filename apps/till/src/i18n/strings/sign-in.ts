@@ -232,8 +232,7 @@ export const galicianSignInAndShell = {
   "pad.clear": "Borra todo",
   "pad.decimal": "Separador decimal",
   "pin.invalid": "PIN incorrecto.",
-  "pin.throttled":
-    "Demasiados intentos cun PIN incorrecto. O teclado está bloqueado temporalmente.",
+  "pin.throttled": "Demasiados intentos cun PIN incorrecto.",
   "press_buzz.label": "Vibra ao premer un botón",
   "problem_report.title": "Comunica un problema",
   "profile.open": "Perfil",

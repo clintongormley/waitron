@@ -768,7 +768,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
     es: "Ahora no se puede devolver ni registrar dinero de platos o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
-      "Ara no es poden retornar ni registrar diners de plats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+      "Ara no es poden retornar ni registrar diners pels plats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
   },
   "sale.correction_amount_invalid": {
     en: "Enter an amount above zero and no more than is left to refund on this receipt for the dishes chosen or as goodwill.",
@@ -2162,13 +2162,13 @@ const GIVE_BACK_CHAIN_UNSOUND = {
     en: "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking, but the extra paid on top can be refunded.",
     es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor, pero lo pagado de más sí se puede devolver.",
     "ca-ES":
-      "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor, però l’import pagat de més sí que es pot retornar.",
+      "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor, però l’import pagat de més sí que es pot retornar.",
   },
   fullInvoiceNoExtra: {
     en: "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
     es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
-      "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+      "Ara no es poden retornar ni registrar diners pels plats, pels plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
   },
 };
 
@@ -2236,9 +2236,9 @@ const GIVE_BACK_RECORDS_NEED_CHECKING = {
     en: "The refund cannot be recorded on this receipt yet because the box's receipt and invoice records need checking.",
     es: "El dinero devuelto aún no se puede registrar en este ticket porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
-      "Els diners retornats encara no es poden registrar en aquest tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
+      "Encara no es pot registrar la devolució al tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
     "ca-ES-valencia":
-      "Els diners retornats encara no es poden registrar en este tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
+      "Encara no es pot registrar la devolució en el tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
   },
   fullInvoice: {
     en: "No more can be refunded or recorded on this full invoice because the box's receipt and invoice records need checking.",
