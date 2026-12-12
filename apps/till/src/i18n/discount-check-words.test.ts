@@ -164,11 +164,19 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
 it.each([
   ["ca-ES", "aquest menú ja no és al compte"],
   ["ca-ES-valencia", "este menú ja no està en el compte"],
-])("describes a percentage for a named menu in %s", (locale, reason) => {
+])("describes a percentage and an amount for a named menu in %s", (locale, reason) => {
   setLocale(locale);
   const words = checkWords({ ...half, percentBp: 1100 }, null, null);
   expect(plain(words.sentence)).toBe(
     `El descompte en Menú del día (11 %) ja no s’aplica: ${reason}.`,
+  );
+  const amount = checkWords(
+    { ...half, action: "discount_amount", percentBp: null, amount: "11.00" },
+    null,
+    null,
+  );
+  expect(plain(amount.sentence)).toBe(
+    `El descompte en Menú del día (11,00 €) ja no s’aplica: ${reason}.`,
   );
 });
 

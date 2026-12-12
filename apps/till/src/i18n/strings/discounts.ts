@@ -5,10 +5,10 @@ export const catalanDiscounts = {
   "comp.what": "A què",
   "comp.whole_dish": "Plat i extres",
   "comp.how_much": "Quant",
-  "discount.kind_free": "De franc",
-  "discount.kind_percent": "Un percentatge",
-  "discount.kind_amount": "Un import",
-  "discount.percent_up_to": "màxim {percent}",
+  "discount.kind_free": "de franc",
+  "discount.kind_percent": "un percentatge",
+  "discount.kind_amount": "un import",
+  "discount.percent_up_to": "fins a un {percent}",
   "discount.bill_limit": "fins a {amount} per compte",
   "discount.make_free": "Deixa {n} {dish} de franc",
   "discount.make_one_free": "Deixa {dish} de franc",
@@ -30,12 +30,13 @@ export const catalanDiscounts = {
   "adjust.amount_too_large": "Introdueix un import de fins a {total}",
   "adjust.over_simplified_limit": "El compte superaria el límit d’una factura simplificada.",
   "adjust.takes_off": "Descompta {amount} del compte",
-  "adjust.bill_goes": "El compte passa de {before} a {after}",
+  "adjust.bill_goes": "El compte tenia {before} i ara té {after}",
   "adjust.bill_stays": "El compte queda en {total}",
   "adjust.replaces_percent": "Substitueix el descompte del menú ({value}, {amount}).",
-  "adjust.replaces_amount": "Substitueix el descompte de {amount} del menú.",
+  "adjust.replaces_amount": "Substitueix el descompte del menú ({amount}).",
   "adjust.replaces_free": "Substitueix el descompte que deixava el menú de franc ({amount}).",
-  "adjust.nearest": "Amb aquests preus, el descompte queda en {amount} en lloc de {asked}.",
+  "adjust.nearest":
+    "Amb aquests preus, el descompte queda en {amount}. L’import demanat era {asked}.",
   "adjust.approval_reason": "El motiu «{reason}» requereix el PIN d’algú que el pugui aprovar.",
   "adjust.approval_bill_limit": "Se supera el límit de descomptes del compte ({limit}).",
   "adjust.approval_served": "Cal el PIN d’algú que pugui autoritzar descomptes.",
@@ -51,7 +52,7 @@ export const catalanDiscounts = {
     "{line} ja no és al compte després d’un canvi en un altre dispositiu. S’ha tornat a llegir el compte.",
 
   "bill_discount.heading": "Descomptes",
-  "bill_discount.amount": "Descompte de {amount}",
+  "bill_discount.amount": "Descompte ({amount})",
   "bill_discount.set_menu": "Menú",
   "bill_discount.on_dish": "Descompte",
   "bill_discount.no_longer_applies": "Ja no s’aplica",
@@ -81,7 +82,7 @@ export const catalanDiscounts = {
   "discount_check.target_set_menu": "el menú",
   "discount_check.target_named": "{name}",
   "discount_check.what_percent": "descompte en {target} ({value})",
-  "discount_check.what_amount": "descompte de {value} en {target}",
+  "discount_check.what_amount": "descompte en {target} ({value})",
   "discount_check.what_comp": "{target} de franc",
   "discount_check.the_discount": "el {what}",
   "discount_check.gone": "{name} ja no s’aplica: {reason}.",
@@ -112,9 +113,9 @@ export const catalanDiscounts = {
   "discount_check.not_paid": "Un descompte ha impedit el cobrament",
   "discount_check.not_paid_many": "{n} descomptes han impedit el cobrament",
   "discount_check.dish_changed":
-    "{from} tenia un descompte de {amount}. Ara és {to}: vols conservar el descompte de {amount}, canviar-lo o treure’l?",
+    "{from} tenia un descompte ({amount}). Ara és {to}. Vols conservar el descompte ({amount}), canviar-lo o treure’l?",
   "discount_check.dish_repriced":
-    "Ha canviat el preu de {dish}. Té un descompte de {amount}: vols conservar-lo, canviar-lo o treure’l?",
+    "Ha canviat el preu de {dish}. Vols conservar el descompte ({amount}), canviar-lo o treure’l?",
   "discount_check.keep": "Conserva",
   "discount_check.keep_named": "Conserva: {name}",
   "discount_check.change_amount": "Canvia l’import",
@@ -133,7 +134,7 @@ export const catalanDiscounts = {
   "discount_check.past_reason":
     "Si el treus o el canvies, els descomptes amb el motiu «{reason}» superaran el límit.",
   "discount_check.past_bill_limit":
-    "Si el treus o el canvies, els descomptes del compte superaran el límit de {limit}.",
+    "Si el treus o el canvies, els descomptes del compte superaran el límit ({limit}).",
   "discount_check.ask_approval": "Demana autorització",
   "discount_check.approvers_failed": "No s’ha pogut saber qui ho pot autoritzar.",
   "discount_check.approver_refused":
@@ -141,10 +142,10 @@ export const catalanDiscounts = {
   "discount_check.new_amount_too_large": "El nou import supera el del descompte actual.",
 
   "cancel_below_paid.paid":
-    "Si ho cancel·les, el compte queda per sota dels {amount} que ja s’han pagat.",
+    "Si ho cancel·les, el compte queda per sota de l’import que ja s’ha pagat ({amount}).",
   "cancel_below_paid.unknown": "Si ho cancel·les, el compte queda per sota del que ja s’ha pagat.",
   "cancel_below_paid.remove_percent": "Treu el descompte ({value})",
-  "cancel_below_paid.remove_amount": "Treu el descompte de {value}",
+  "cancel_below_paid.remove_amount": "Treu el descompte ({value})",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiscounts = {
@@ -153,9 +154,10 @@ export const valencianDiscounts = {
   "adjust.amount_invalid": "Introduïx un import, com ara 2,50",
   "adjust.amount_too_large": "Introduïx un import de fins a {total}",
   "adjust.replaces_percent": "Substituïx el descompte del menú ({value}, {amount}).",
-  "adjust.replaces_amount": "Substituïx el descompte de {amount} del menú.",
+  "adjust.replaces_amount": "Substituïx el descompte del menú ({amount}).",
   "adjust.replaces_free": "Substituïx el descompte que deixava el menú de franc ({amount}).",
-  "adjust.nearest": "Amb estos preus, el descompte queda en {amount} en lloc de {asked}.",
+  "adjust.nearest":
+    "Amb estos preus, el descompte queda en {amount}. L’import demanat era {asked}.",
   "adjust.approval_reason": "El motiu «{reason}» requerix el PIN d’algú que el puga aprovar.",
   "adjust.approval_served": "Cal el PIN d’algú que puga autoritzar descomptes.",
   "adjust.approval_any": "Cal el PIN d’algú que ho puga autoritzar.",
@@ -179,9 +181,9 @@ export const valencianDiscounts = {
   "discount_check.placed_remove_only":
     "Una vegada enviada la comanda, no es pot aplicar un altre descompte.",
   "discount_check.dish_changed":
-    "{from} tenia un descompte de {amount}. Ara és {to}: vols conservar el descompte de {amount}, canviar-lo o traure’l?",
+    "{from} tenia un descompte ({amount}). Ara és {to}. Vols conservar el descompte ({amount}), canviar-lo o traure’l?",
   "discount_check.dish_repriced":
-    "Ha canviat el preu de {dish}. Té un descompte de {amount}: vols conservar-lo, canviar-lo o traure’l?",
+    "Ha canviat el preu de {dish}. Vols conservar el descompte ({amount}), canviar-lo o traure’l?",
   "discount_check.remove_whole": "Trau",
   "discount_check.remove_whole_named": "Trau: {name}",
   "discount_check.new_amount_invalid": "Introduïx un import superior a zero i de fins a {amount}",
@@ -193,11 +195,11 @@ export const valencianDiscounts = {
   "discount_check.past_reason":
     "Si el traus o el canvies, els descomptes amb el motiu «{reason}» superaran el límit.",
   "discount_check.past_bill_limit":
-    "Si el traus o el canvies, els descomptes del compte superaran el límit de {limit}.",
+    "Si el traus o el canvies, els descomptes del compte superaran el límit ({limit}).",
   "cancel_below_paid.paid":
-    "Si ho cancel·les, el compte queda per davall dels {amount} que ja s’han pagat.",
+    "Si ho cancel·les, el compte queda per davall de l’import que ja s’ha pagat ({amount}).",
   "cancel_below_paid.unknown":
     "Si ho cancel·les, el compte queda per davall del que ja s’ha pagat.",
   "cancel_below_paid.remove_percent": "Trau el descompte ({value})",
-  "cancel_below_paid.remove_amount": "Trau el descompte de {value}",
+  "cancel_below_paid.remove_amount": "Trau el descompte ({value})",
 } satisfies Partial<Record<StringKey, string>>;

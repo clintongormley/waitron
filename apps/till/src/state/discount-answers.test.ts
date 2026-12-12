@@ -530,6 +530,14 @@ describe("reasonWords", () => {
     );
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("words the approval thresholds in %s", (locale) => {
+    setLocale(locale);
+    const words = reasonWords({ ...regular, maxPercentBp: 1100, maxAmount: "11.00" }, dish);
+    expect(words.replace(/\s/g, " ")).toBe(
+      "Un percentatge o un import · fins a un 11 % · fins a 11,00 € per compte",
+    );
+  });
+
   it("adds the bill limit, and nothing for Always", () => {
     expect(reasonWords({ ...free, maxAmount: "30.00" }, dish)).toBe(
       `Free · up to ${money("30.00")}\u00a0a\u00a0bill`,
