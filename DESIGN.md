@@ -844,8 +844,16 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### The till's ☰ menu and bottom bar
 
-- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order You, the zone, Bills and cash, Your time, This phone, with `wt-menu-row` rows and no leading icons.
+- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order You, Waiting for you (only while something waits), Bills and cash, Your time, This device, with `wt-menu-row` rows and no leading icons.
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
+- **The count of open questions:** while Check your times questions are open, ☰'s **Your time** row and
+  the **My hours** row inside it each carry an amber `wt-count-badge` of their number before the arrow,
+  as the Waiting for you rows do, and each row's spoken name says it. With no My schedule, My hours sits
+  on the first layer and carries it alone. These questions put nothing on ☰ itself: its number is for
+  incoming transfers, and its dot means "on a break".
+- **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your
+  hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`
+  (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
 ### The floor map's Key (till)
@@ -909,11 +917,16 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   opening look 7 Dec (desk `done/20261207-0043-h-a1761-3-startup.md`). Set aside: frame `m`'s
   top tabs. Later words win: All zones gives every counter the device can use a card after the
   room maps, busy or quiet (the Counter entry, board `c4`).
-- **Floor ☰ menu and zone sheet:** `mockups/2026-12-01-floor-menu/floor-menu-two-layers.html`
-  `#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`. Spec:
-  `2026-12-01-till-floor-menu-two-layers-design.md`. Approved 1 Dec. Set aside: `aj` 1's one-layer
-  ☰, `floor-menu.html`, `#zones`. Later words win for the zone list: Seating and Counters groups,
-  a seating area's alert as a dot, a counter's "2 ready" (the Counter entry, board `c4`).
+- **Floor ☰ menu:** `mockups/2026-12-09-calmer-phone-till/` `m1a`–`m1h` (the first layer by rights
+  and state, and `m1e` the Cash layer), white over a frosted screen as `m2b`, moving as `m3d`–`m3f`.
+  Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec ("Build it as drawn"). What This
+  device opens: `#phone` of the 1 Dec file below, without second lines. Set aside: `set-aside/` in
+  that folder; the 1 Dec file's `#top-busy`, `#top-quiet`, `#bills` and `#wide`; `aj` 1's one-layer
+  ☰; `floor-menu.html`.
+- **Floor zone sheet:** `mockups/2026-12-01-floor-menu/floor-menu-two-layers.html` `#zone`, `#zones2`.
+  Spec: `2026-12-01-till-floor-menu-two-layers-design.md`. Approved 1 Dec. Set aside: `#zones`.
+  Later words win for the zone list: Seating and Counters groups, a seating area's alert as a dot, a
+  counter's "2 ready" (the Counter entry, board `c4`).
 - **Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot,
   the Send check):** `mockups/2026-12-09-order-screen-quieter/` `b1` frames 1–3, `b3` frames 11–12,
   `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu
@@ -1074,7 +1087,11 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   owner asked to change. Set aside: `2-refund`, for `4-refund` in the Refunds entry.
 - **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
   `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
-  §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov).
+  §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). Later words win for
+  when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
+  `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
+  questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
+  next clock-in. For the ☰ menu's own look, see its entry, not these frames.
 - **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then the other jobs (taking an order, clearing a table); with All
   zones, the most urgent items by station across every zone, then the other jobs; with one station
