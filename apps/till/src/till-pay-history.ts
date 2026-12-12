@@ -23,6 +23,19 @@ export function payParentIndex(steps: ReadonlyMap<number, Step>, step: Step): nu
     : beforeDuplicateSteps(steps, step.retiredParent, step);
 }
 
+/** The entry Back from the receipt of a payment taken in Pay returns to: the one below the entry of
+ * `collect`, the order collected, if Pay opened over it, or the one Pay opened from. */
+export function payReceiptParent(
+  steps: ReadonlyMap<number, Step>,
+  pay: PayStep,
+  collect: (Position & { billId: string }) | undefined,
+): number {
+  const page = collect && steps.get(collect.index);
+  if (!page || collect.billId !== pay.counterBill) return pay.parent;
+  // Pay may have opened from a copy of that entry, which a Forward left above it.
+  return page.route === steps.get(pay.parent)?.route ? page.parent : pay.parent;
+}
+
 export function payChildParent(
   steps: ReadonlyMap<number, Step>,
   pay: PayStep,

@@ -13,6 +13,7 @@ import {
   payChildBack,
   payChildParent,
   payDialogsLocked,
+  payReceiptParent,
   showsPay,
   withinPay,
 } from "./till-pay-history.js";
@@ -356,6 +357,7 @@ export class TillNavigation {
   }
 
   openCounterCollect(billId: string): void {
+    this.#windowSteps.toPageEntry(() => this.read("till-tab") === "counter");
     this.#afterRemoval(() => {
       if (this.read("till-tab") !== "counter") return;
       const previous = this.read("till-collect");
@@ -585,18 +587,20 @@ export class TillNavigation {
     ticketBill: string | undefined,
   ): void {
     const pay = this.#currentPay();
+    const collect = this.#counterCollect();
     if (!pay) {
-      const collect = this.#counterCollect()?.billId;
-      if (
-        collect !== undefined &&
-        collect === ticketBill &&
-        collect === this.read("till-collect") &&
-        receipt?.surface === "counter" &&
-        !receipt.keepsBasket
-      ) {
-        const step = this.#step();
-        if (step) this.#writePay("receipt", step.parent, true, collect);
-      }
+      const page = collect && this.#steps.get(collect.index);
+      if (!page || collect.billId !== ticketBill) return;
+      if (receipt?.surface !== "counter" || receipt.keepsBasket) return;
+      const current = () =>
+        this.#counterCollect() === collect &&
+        // Signing out restarts the count of entries, so the entry below is no longer known.
+        collect.epoch === this.#position()?.epoch &&
+        collect.billId === this.read("till-collect");
+      this.#windowSteps.toPageEntry(current);
+      this.#afterRemoval(() => {
+        if (current()) this.#writePay("receipt", page.parent, true, collect.billId);
+      });
       return;
     }
     if (pay.phase === "receipt") return;
@@ -606,15 +610,8 @@ export class TillNavigation {
       receiptFor !== undefined &&
       (pay.counterBill ?? this.tableAddress()?.billId) === receiptFor
     ) {
-      const collect = this.#counterCollect();
-      const parent =
-        receipt?.keepsBasket !== true &&
-        collect?.billId === pay.counterBill &&
-        collect?.index === pay.parent
-          ? this.#steps.get(collect.index)?.parent
-          : undefined;
-      const receiptParent = parent ?? pay.parent;
-      this.#payMove(() => this.#writePay("receipt", receiptParent, true, pay.counterBill));
+      const parent = payReceiptParent(this.#steps, pay, receipt?.keepsBasket ? undefined : collect);
+      this.#payMove(() => this.#writePay("receipt", parent, true, pay.counterBill));
     } else if (!payOpen) this.#payMove(() => this.#retirePay(pay.parent));
   }
 

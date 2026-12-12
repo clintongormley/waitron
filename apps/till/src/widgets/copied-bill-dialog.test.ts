@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
@@ -49,12 +50,14 @@ function deepActive(): Element | null {
   return active;
 }
 
-const accessibleName = (sheet: TillCopiedBillDialog) =>
+const nativeDialog = (sheet: TillCopiedBillDialog) =>
   sheet
     .shadowRoot!.querySelector("wt-step-sheet")!
     .shadowRoot!.querySelector("wt-dialog")!
-    .shadowRoot!.querySelector("dialog")!
-    .getAttribute("aria-label");
+    .shadowRoot!.querySelector("dialog")!;
+
+const accessibleName = (sheet: TillCopiedBillDialog) =>
+  nativeDialog(sheet).getAttribute("aria-label");
 
 async function type(field: Input, value: string) {
   await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
@@ -329,7 +332,7 @@ describe("askIfPaid", () => {
 
     it("a tap on the veiled bill answers nothing; a tap on the sheet does not", async () => {
       await page.viewport(414, 1400);
-      const { answer, host } = await ask();
+      const { answer, host, sheet } = await ask();
       host.insertAdjacentHTML(
         "beforeend",
         '<div data-test-veiled style="position:fixed;inset:0 auto auto 0;width:40px;height:40px"></div>',
@@ -337,6 +340,7 @@ describe("askIfPaid", () => {
       const settled = vi.fn();
       void answer.then(settled);
 
+      await slidIn(nativeDialog(sheet));
       await commands.mouseDrag(["till-copied-bill-dialog [data-copied-body]"]);
       await settle();
       expect(settled, "a tap on the sheet").not.toHaveBeenCalled();
@@ -358,6 +362,8 @@ describe("askIfPaid", () => {
       .querySelector("till-copied-bill-dialog")!
       .shadowRoot!.querySelector("wt-step-sheet");
     expect(shared?.open).toBe(true);
+    await shared!.updateComplete;
+    await slidIn(nativeDialog(host.querySelector("till-copied-bill-dialog")!));
     const handle = 'till-copied-bill-dialog wt-step-sheet [part="handle"]';
     await commands.touchGesture({ at: handle, moveBy: { x: 0, y: 80 } });
     await expect(answer).resolves.toBeNull();
@@ -367,11 +373,12 @@ describe("askIfPaid", () => {
 
   it("lets staff scroll a long refusal without dismissing the question", async () => {
     await page.viewport(390, 420);
-    const { one, press, answer } = await ask({
+    const { sheet, one, press, answer } = await ask({
       label: "Table 9",
       refusal: "This bill has received payments. ".repeat(12),
     });
     const rows = one("wt-step-sheet").shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
+    await slidIn(nativeDialog(sheet));
     await commands.touchGesture({
       at: "till-copied-bill-dialog [data-copied-body]",
       moveBy: { x: 0, y: -70 },

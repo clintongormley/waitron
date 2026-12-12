@@ -483,11 +483,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
-- **The Counter's own payment, destinations' windows, the Counter's phone menu and the floor basket
-  take no history step** (left open by A1984, #5707, and A2014). Decision 7 of the till's browser
-  Back design gives every dialog a step; windows over a table's order, on the floor, on the Counter
-  and over Pay have one.
-  [Detail](backlog/till.md#the-counters-own-payment-destinations-windows-the-counters-phone-menu-and-the-floor-basket-take-no-history-step-left-open-by-a1984-5707-and-a2014).
+- **The Counter's paid pane, the delivery screen over a table's paid receipt, destinations'
+  windows, the Counter's phone menu and the floor basket take no history step** (left open by A1984, #5707, and
+  A2014). Decision 7 of the till's browser Back design gives every dialog a step; windows over a
+  table's order, on the floor, on the Counter, its own payment included, and over Pay have one.
+  [Detail](backlog/till.md#the-counters-paid-pane-the-delivery-screen-destinations-windows-the-counters-phone-menu-and-the-floor-basket-take-no-history-step-left-open-by-a1984-5707-and-a2014).
 
 - **A1988. The Counter on the new order column (owner, 2026-12-09).** Add one check at Pay or Send
   for orders that need preparation. Ask about allergies and ask the name where no number prints. Print the number and receipt as two joined tickets when numbers

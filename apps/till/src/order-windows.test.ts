@@ -42,12 +42,11 @@ async function openInTender(screen: string): Promise<WtDialog> {
   return openIn(tender.attachShadow({ mode: "open" }));
 }
 
-it("leaves out a window the Counter's payment draws, and keeps one a table's order's payment draws", async () => {
+it("counts a window the Counter's payment draws, as one a table's order's payment draws", async () => {
   const counterPay = await openInTender("till-counter-screen");
   const overOrder = await openInTender("till-table-order-screen");
 
-  expect(orderWindows()).toEqual([overOrder]);
-  expect(shown).toEqual([counterPay, overOrder]);
+  expect(orderWindows()).toEqual([counterPay, overOrder]);
 });
 
 /** Opens a window drawn by a new element named `name`, carrying `attribute` if given, and returns

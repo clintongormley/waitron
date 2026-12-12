@@ -27,20 +27,14 @@ function isOrderWindow(each: Element): each is OrderWindow {
 
 const payHost = "till-bill-pay-dialog";
 
-/** Whether Pay, or the Counter's own payment, draws `each`. */
+/** Whether Pay draws `each`. */
 function insidePay(each: Element): boolean {
-  let tender = false;
-  for (let at = renderedParent(each); at; at = renderedParent(at)) {
-    if (!(at instanceof Element)) continue;
-    if (at.localName === payHost) return true;
-    if (tender && at.localName === "till-counter-screen") return true;
-    tender ||= at.localName === "till-tender-pay";
-  }
+  for (let at = renderedParent(each); at; at = renderedParent(at))
+    if (at instanceof Element && at.localName === payHost) return true;
   return false;
 }
 
-/** The open windows, the earliest opened first, leaving out what Pay or the Counter's own payment
- * draws. */
+/** The open windows, the earliest opened first, leaving out what Pay draws. */
 function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
@@ -80,8 +74,7 @@ function openOverPay(): Element[] {
 }
 
 /** The windows, sheets and action menus open over the page shown, the earliest opened first: over
- * Pay, those opened over its current phase window; over any other page, all but what Pay or the
- * Counter's own payment draws. */
+ * Pay, those opened over its current phase window; over any other page, all but what Pay draws. */
 export function orderWindows(overPay = false): OrderWindow[] {
   return (overPay ? openOverPay() : openOutsidePay()).map(closerOf).filter(isOrderWindow);
 }
