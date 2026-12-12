@@ -236,23 +236,33 @@ it("retires a counter take-over when browser history leaves the counter", async 
     "none",
   );
   const screenShown = () => el.shadowRoot!.querySelector("till-shell")?.activeScreen;
+  const paths: Record<string, string> = {};
   for (const screen of ["floor", "counter"]) {
     emit(shell(el), "screen-select", { screen });
     await flush(el);
     expect(screenShown()).toBe(screen);
+    paths[screen] = location.pathname;
   }
   const prompt = () => el.shadowRoot!.querySelector("till-bill-edit-conflicts-dialog");
   move();
   await vi.waitFor(() => expect(prompt()).not.toBeNull());
-  for (const screen of ["floor", "counter"]) {
+  await expect.poll(() => location.pathname).toBe(`${paths.counter}/window/1`);
+  for (const [screen, step] of [
+    ["counter", "back"],
+    ["floor", "back"],
+    ["counter", "forward"],
+    ["counter", "forward"],
+  ] as const) {
     const moved = new Promise<void>((done) =>
       window.addEventListener("popstate", () => done(), { once: true }),
     );
-    if (screen === "floor") history.back();
+    if (step === "back") history.back();
     else history.forward();
     await moved;
     await flush(el);
     expect(screenShown()).toBe(screen);
+    await expect.poll(() => location.pathname).toBe(paths[screen]);
+    if (screen === "counter" && step === "back") await expect.poll(prompt).toBeNull();
     expect(prompt()).toBeNull();
   }
 });
