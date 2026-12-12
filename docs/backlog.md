@@ -460,8 +460,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill).
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
-  menus that slide in on frosted glass, menu sections that say what they hold, and no table-shortcut
-  band. Design first: mock-ups to the owner.
+  menus that slide back out when closed, menu sections that say what they hold, and no
+  table-shortcut band. Drawn and approved; the plan is in the detail.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
 - **A1976. Refusals the person notices (owner, 2026-12-09).** The floating red box on the

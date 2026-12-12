@@ -198,11 +198,12 @@ Single-use colours:
 
 Colours are semantic, not literal: there is no `--wt-color-blue`; the one named set is the calendar
 palette, where the colour's name is what the operator picks. There are two overlays. The scrim,
-`--wt-color-scrim`, goes behind dialogs, sheets and the dashboard's drawer. The veil,
+`--wt-color-scrim`, goes behind ordinary dialogs and the dashboard's drawer. The veil,
 `--wt-color-veil` with `backdrop-filter: blur(var(--wt-blur-veil))`, or `--wt-color-veil-solid` and
-no blur under `prefers-reduced-transparency: reduce`, goes only over what a dropdown left open in
-place covers. All three are in `structure.css`, derived from the page colour. Reuse one of the two
-rather than inventing a third.
+no blur under `prefers-reduced-transparency: reduce`, goes behind a till sheet (see
+[Menu sheets](#menu-sheets)) and over what a dropdown left open in place covers. The veil's two
+colours are in `structure.css`, derived from the page colour. Reuse one of the two overlays rather
+than inventing a third.
 
 `--wt-color-primary-text` is the primary colour as small text. It holds its own value rather than
 reading `--wt-color-primary`, so a deployment that overrides the primary colour has to override this
@@ -349,9 +350,9 @@ focus-zoom or OS-text-size run has been made.
 | --- | --- | --- |
 | [Chrome's text-scale guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/respect-os-text-scale.md) | “Unsupported in: Firefox and Safari.” | The opt-in is a progressive enhancement; Safari/iPad system Text Size is outside this change. |
 
-`--wt-duration-move` is read by `ReorderController` (`packages/ui/src/reorder-table.ts`) and a
-bottom sheet rising into view. The floor rings' pulse keyframes are in `packages/ui/src/floor-ring.ts`;
-a forgotten station card (`station-queue-styles.ts`) keeps its own keyframe and reads
+`--wt-duration-move` is read by `ReorderController` (`packages/ui/src/reorder-table.ts`) and by a
+till sheet and the veil behind it as they come in (`menu-sheet-styles.ts`). The floor rings' pulse
+keyframes are in `packages/ui/src/floor-ring.ts`; a forgotten station card (`station-queue-styles.ts`) keeps its own keyframe and reads
 `--wt-duration-pulse-fast`.
 
 `wt-button` exposes its inner `<button>` as `part="button"`, so a screen can layer its own accent
@@ -599,8 +600,11 @@ dialog's outer body clips its content, so the panel supplies the scrolling. Set 
 `aria-label` and put any heading or description in the panel itself. Send Back through
 `requestClose` to keep the dialog's leave check. In a wide till order, set `panelInset` on the
 dialog to the measured edge of the order column, in pixels; unset, a full-screen dialog uses
-`--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet risen from the bottom; its
-handle is `part="handle"`, so a sheet can take its touch gestures.
+`--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet that slides up its own
+height from the bottom, with a line over its top and down its sides; its handle is `part="handle"`,
+so a sheet can take its touch gestures. The panel does not draw what is behind it: for the veil in
+place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the dialog's
+`::part(dialog)::backdrop`, as the till's clocking-out window does.
 
 `wt-top-bar`: set `back-label` to the previous screen's name and handle `wt-back` to navigate. Set
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
@@ -920,8 +924,9 @@ What each element sends, and what its code does not show at a glance:
   closed. `wt-selecting-cancel` — `{}`, for Cancel and for an Escape not already claimed.
 
 For a till question that blocks work on the page, set `modal` on `wt-step-sheet`. Its `wt-dialog`
-handles the dimmed page and returns focus to the opener. Set `focus-sheet` to start focus on the sheet
-itself. The screen decides whether to close on `wt-step-sheet-dismiss`. The
+draws the veil over the page in place of the scrim, and returns focus to the opener. Set
+`focus-sheet` to start focus on the sheet itself. The screen decides whether to close on
+`wt-step-sheet-dismiss`. The
 [till sheet guard](../../scripts/till-sheet-implementations.test.ts) counts literal legacy names in
 application and package source. Code that builds the names or draws a copy using other names escapes
 that check.
@@ -938,7 +943,22 @@ checks the destination, handles refusals and closes the sheet.
 #### Menu sheets
 
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the
-till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. A `wt-step-sheet`'s `floor` and
+till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`.
+
+The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.ts`. A sheet has a
+`--wt-color-border` line over its top and down its sides, and all the way round when it is a wide
+panel not joined to a bar, or a centred or wide form `modal`. The page behind it has the veil.
+`--wt-row-actions-sheet-inline-inset` keeps the sheet and its veil inside a part of the window, such
+as the till's order column.
+
+A sheet comes in over `--wt-duration-move`, and the veil fades in with it. One at the bottom, or a
+wide panel joined to a bar (`dock-to-bar`), slides its own height. Any other wide panel moves
+`--wt-space-4` from the side of the button or row it opens from, and fades in. A centred or wide
+form `modal` only fades in. A step that takes the place of its open menu does not move, nor does the
+menu when it takes its place back. With `prefers-reduced-motion: reduce` nothing moves or fades.
+Closing has no motion: the sheet and the veil go at once.
+
+A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.
 Set `--wt-step-sheet-panel-top` to a window y, such as the top of the column the sheet is beside, to
 keep a `wt-step-sheet`'s wide panel's top a gap below it; the till's `orderSheetPlacement` sets it.

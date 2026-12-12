@@ -632,37 +632,36 @@ table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the own
 The owner, 9 December 2026, on an Android phone: "too much text, too many things going on. we need
 to look for things that don't need to be there", "some of the fonts are too big, so it feels
 crowded. more whitespace would make it feel calmer". A design critique at 390 px the same day scored
-the order screen under an alert lowest. Mock-ups go to the owner before anything is built; Pay, Cash
-and Paid stay as approved unless the owner says otherwise. Every point below is the owner's unless
-marked as the critique's.
+the order screen under an alert lowest. The owner approved the mock-ups on 10 December, "Build it as
+drawn (Recommended)" (`~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone-till/`); Pay, Cash
+and Paid keep their approved layout. The [plan](../superpowers/plans/2026-12-12-a1975-calmer-phone-till.md)
+cuts the work into pull requests. Every point below is the owner's unless marked as the critique's.
 
 - **The floor's menu sheet.** Remove the sub-lines "Working since…", "Find a bill, transfers" and
-  "Language, settings, report a problem"; make its row text a little smaller.
+  "Language, settings, report a problem"; make its row text 14 px, as on every till menu, the bill's
+  ⋮ included (owner, 9 December 22:00, "B: money kept (Recommended)").
 - **The menu's sections say what they hold** (`apps/till/src/widgets/floor-menu-layers.ts`).
   "Bills and cash" holds Find a bill, cash, close the drawer and Transfers, and a waiter without cash
   rights sees only Find a bill and Transfers. Transfers is not about bills or cash. Find a bill
   already finds paid receipts and card payments (its Kind filter and its search by card digits or
   amount), and nothing in the menu says so. Regroup and rename for every combination of rights.
-- **Every pop-up menu slides in from where it comes from and back out when closed** (no slide with
-  reduced motion), has a shadow along its top edge, and is frosted glass: slightly see-through white
-  with the screen behind blurred, still passing contrast in both themes (the owner chose frosted
-  glass over solid white). Open for the mock-ups: the owner later wondered whether the frosting
-  belongs on the screen behind, with the menu itself solid white or light grey so that it stands out
-  against it ("i'm not sure if the popup menu should be white or grey, to stand out against the
-  frosted background"); draw white and grey over a frosted screen, in both themes, beside the
-  see-through menu, for the owner to choose. Each version has a grey border down its sides as well
-  as the shadow on its top edge ("i think maybe it needs a grey border on the sides too"). `DESIGN.md`'s Motion section gains a line for it, and
-  the change is made in the shared sheet so every menu gets it.
+- **Every pop-up menu slides back out to where it came from when closed** (no slide with reduced
+  motion), and the frost behind it fades with it. Sheets already are solid white over a frosted
+  screen (owner, 9 December 21:50, "White over frosted (Recommended)", in place of the see-through
+  menu) and slide or fade in; closing has no motion yet. The plan's PR 1b builds it, and its
+  pictures take the plan's open questions 1 and 2 to the owner: which sheets go at once, and how a
+  wide panel beside its button moves.
 - **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
-  fit") and the floor. A table where you have unsent dishes carries the unsent mark on the table
+  fit") and the floor. A table with any unsent order carries the unsent mark on the table
   itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band
-  or no mark). A forgotten table with unsent dishes shows both marks; today the red hides the
-  pencil. The band also carries the way back to a bill left part-way through
+  or no mark), except while somebody has that order open (owner, 9 December 21:50: "any unsent order,
+  but not while somebody has that order open"). A forgotten table with unsent dishes shows both
+  marks; today the red hides the pencil. The band also carries the way back to a bill left part-way through
   (`apps/till/src/state/bar-tables.ts`): keep that working.
 - **Floor list:** drop the "OTHER JOBS" heading when nothing is above it
   (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
-  1 item" to a few words; show a time over an hour as "since yesterday 17:16" instead of
-  "21 h 7 min ago".
+  1 item" to a few words. An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
+  21:50, "No, keep how long ago").
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
@@ -674,7 +673,9 @@ marked as the critique's.
   `till/g` draws about 15. Twelve text sizes are in use, against the few `DESIGN.md` names
   (13, 15, 17 and 26 px are off the scale; "Hello, Marta" is 26). Bring them back to the scale.
 - **PIN screen (critique).** Report a problem, ⓘ, theme, language, "Not Marta Ruiz?" and "Choose
-  another device" sit round the keypad. The screen has no approved drawing: draw one first.
+  another device" sit round the keypad. Drawn and approved: `p0`–`p3` of the mock-ups. On the
+  greeting, somebody Waitron knows is clocked out is offered "I'm not working" in place of "Not now";
+  A1979 builds that button.
 - **Device chooser (critique):** "Choose a device" and "Select a device" say the same thing, and five
   filled teal buttons break the one-teal rule.
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two
