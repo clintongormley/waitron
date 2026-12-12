@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { closeLayer, layerGone, layerLeaving, leaveLayer } from "./leaving-layer.js";
+import { closeLayer, endLeaving, layerGone, layerLeaving, leaveLayer } from "./leaving-layer.js";
 import { cleanup, frames, host, mount } from "./test-helpers.js";
 
 beforeEach(() => commands.emulateReducedMotion("no-preference"));
@@ -110,4 +110,34 @@ it("keeps the sheet's height while it leaves, whatever goes from inside it, and 
   slide().finish();
   await gone;
   expect([open(), sheet.style.height, layerGone(layer)]).toEqual([false, "", undefined]);
+});
+
+it("left again while it slides away, as a sheet closed by hand is when it next draws, still says when it has gone", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  slide().finish();
+  leaveLayer(layer, sheet);
+  let gone = false;
+  void layerGone(layer)!.then(() => (gone = true));
+  leaveLayer(layer, sheet);
+  slide().finish();
+  await expect.poll(open).toBe(false);
+  await expect.poll(() => gone).toBe(true);
+});
+
+it("ending a slide closes a layer that is leaving and leaves an open one alone", async () => {
+  const { layer, sheet, slide, open } = await shown();
+  slide().finish();
+  endLeaving(null);
+  endLeaving(layer);
+  expect(open()).toBe(true);
+  leaveLayer(layer, sheet);
+  expect(layerLeaving(layer)).toBe(true);
+  endLeaving(layer);
+  expect([open(), layerLeaving(layer)]).toEqual([false, false]);
+});
+
+it("closes an open layer that is not leaving", async () => {
+  const { layer, open } = await shown();
+  closeLayer(layer);
+  expect(open()).toBe(false);
 });

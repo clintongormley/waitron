@@ -55,9 +55,7 @@ export function closeLayer(layer: HTMLElement): void {
   run.settle();
 }
 
-/** Closes `layer` now if it is leaving; answers whether it was. */
-export function endLeaving(layer: HTMLElement | null | undefined): boolean {
-  const was = layer != null && leaving.has(layer);
-  if (was) closeLayer(layer);
-  return was;
+/** Closes `layer` now if it is leaving. */
+export function endLeaving(layer: HTMLElement | null | undefined): void {
+  if (layer && leaving.has(layer)) closeLayer(layer);
 }
