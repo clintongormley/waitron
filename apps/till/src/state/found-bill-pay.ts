@@ -112,16 +112,18 @@ export class FoundBillPay {
   constructor(private readonly host: FoundBillPayHost) {}
 
   /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
-   * window keeps the amount it read, so it closes, and opens again on a bill that still owes. */
+   * window keeps the amount it read, so unless the bill still owes that, it closes, and opens again
+   * on a bill that still owes. */
   opened(payId: number, marks: Map<string, CardOutcomeMark>): void {
     const { host } = this;
-    const billId = host.collectionBill()!.workingOrderId;
+    const { workingOrderId: billId, stillOwed } = host.collectionBill()!;
     const session = host.session();
     void settleCardMark(marks, host.api(), billId, {
       idle: () => !host.submitting() && host.payOpen(payId) && session === host.session(),
-      reread: async (settled) => {
+      reread: async ({ status, outstanding }) => {
+        if (status !== "settled" && outstanding === stillOwed) return true;
         host.paidLate(billId);
-        if (!settled) host.reopen(billId);
+        if (status !== "settled") host.reopen(billId);
         return true;
       },
       redraw: () => host.showRefusal(payId, null),

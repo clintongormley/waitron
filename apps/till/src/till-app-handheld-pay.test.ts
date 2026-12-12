@@ -2986,7 +2986,10 @@ describe("a presented bill on a handheld", () => {
 
   /** The table's Pay closed on a reader timeout and opened again, the box then holding that card as
    * `state` and the table's bills as `bills`. */
-  async function reopenedOnceEnded(state: "received" | "failed", bills: PartyBill[]) {
+  async function reopenedOnceEnded(
+    state: "received" | "failed",
+    bills: () => Promise<PartyBill[]>,
+  ) {
     const dropWholeBill = vi.fn();
     const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
     const { el } = await openPresented({
@@ -3003,21 +3006,43 @@ describe("a presented bill on a handheld", () => {
     expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
     emit(presented(el)!, "presented-pay-close");
     await vi.waitFor(() => expect(presented(el)).toBeNull());
-    getPartyBills.mockResolvedValue(bills);
+    getPartyBills.mockClear().mockImplementation(bills);
     emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
     await vi.waitFor(() => expect(presented(el)).not.toBeNull());
-    return { el, dropWholeBill };
+    return { el, dropWholeBill, getPartyBills };
   }
 
   it("the presented Pay opened again once the box has ended the card as not taken offers every way", async () => {
-    const { el, dropWholeBill } = await reopenedOnceEnded("failed", [placedBill]);
+    const { el, dropWholeBill } = await reopenedOnceEnded("failed", async () => [placedBill]);
 
     await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
     expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-4", "sub-1");
   });
 
+  it("the presented Pay opened again once the box has ended the card as not taken, another device having paid part of the bill since, offers every way for what is still owed", async () => {
+    const { el } = await reopenedOnceEnded("failed", async () => [
+      { ...placedBill, outstanding: "32.00" },
+    ]);
+
+    await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
+    expect(presented(el)!.amount).toBe("32.00");
+  });
+
+  it("the presented Pay opened again on a card the box has taken stays, with only Check again, when the bill cannot be read again", async () => {
+    const { el, getPartyBills } = await reopenedOnceEnded("received", async () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    await vi.waitFor(() => expect(getPartyBills).toHaveBeenCalled());
+    await flush(el);
+    expect(presented(el)).not.toBeNull();
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+  });
+
   it("the presented Pay opened again once the box has taken part of the bill on the card offers every way for what is still owed", async () => {
-    const { el } = await reopenedOnceEnded("received", [{ ...placedBill, outstanding: "32.00" }]);
+    const { el } = await reopenedOnceEnded("received", async () => [
+      { ...placedBill, outstanding: "32.00" },
+    ]);
 
     await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
     expect(presented(el)!.amount).toBe("32.00");

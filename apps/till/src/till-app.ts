@@ -6837,15 +6837,18 @@ export class TillApp extends LitElement {
   }
 
   async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
-    if (open.surface === "counter") {
-      await this.#reloadCounterOrder(open.billId, open.visit);
-      return;
-    }
+    if (open.surface === "counter") await this.#reloadCounterOrder(open.billId, open.visit);
+    else await this.#rereadPartyBills();
+  }
+
+  async #rereadPartyBills(): Promise<boolean> {
     for (let tries = 0; tries < 2; tries++) {
       const read = this.#loadPartyBills(undefined, true, false, false, true);
       const answer = await withinLimit(read, TABLE_REQUEST_LIMIT_MS);
-      if (answer?.bills == null || answer.read === this.#partyBillsRead) return;
+      if (answer?.bills == null) return false;
+      if (answer.read === this.#partyBillsRead) return true;
     }
+    return false;
   }
 
   #focusPay(target?: "language"): void {
@@ -9867,10 +9870,7 @@ export class TillApp extends LitElement {
     close: (id) => this.#closePresented(id),
     showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
     rereadSetup: () => this.#noteSetupRevision(undefined, true),
-    rereadBills: async () => {
-      const { bills, read } = await this.#loadPartyBills();
-      return bills !== null && read === this.#partyBillsRead;
-    },
+    rereadBills: () => this.#rereadPartyBills(),
   });
 
   /** Pay's reader card answered on the presented sheet `id`, while `here` holds. */

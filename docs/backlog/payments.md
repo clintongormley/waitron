@@ -357,9 +357,10 @@ Remaining Stripe qualification and maintenance.
   payments** in the dashboard; the till no longer links there (owner, 2026-12-12, A1945). If the
   retained payment is read as received and settles the bill, reopening reads its stored receipt
   without resending to the reader; a receipt-read failure leaves it recorded and its hold ended.
-  Once **Check again** comes back still pending, the till says a manager can finalise the payment in
-  the dashboard, except where the box records the payment by itself or the refusal names its own
-  recovery page.
+  Once the box has answered **Check again** with the payment still pending or charged but not
+  recorded, or where the device cannot press **Check again**, the till says a manager can finalise
+  the payment in the dashboard, except where the box records the payment by itself or the refusal
+  names its own recovery page.
 
 - **Handheld reader selection** (owner decisions 2026-09-18)
   ([2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)

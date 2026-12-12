@@ -7,6 +7,7 @@ import type { PayRefusal } from "../widgets/pay-refusal.js";
 import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
 import {
   CHARGED_NOT_RECORDED,
+  isPaymentInFlight,
   isPaymentsReceived,
   isRecordedLater,
   refusedBeforeRoute,
@@ -89,7 +90,8 @@ export function unansweredCard(mark: CardOutcomeMark): StringKey {
 
 /** Pay sends a new submission only after the box shows no payment pending on the bill and still
  * owing what Pay showed (`TillApi.pay`'s `owed`), so any answer on Pay clears Pay's part of the
- * mark; the bill-payment window's part (`fromWindow`) is left. */
+ * mark; the bill-payment window's part (`fromWindow`) is left. `pending` with no `submissionId`: the
+ * box refused a new one because a payment is pending, which is said of the card Pay marked, if any. */
 export function noteCardOutcome(
   marks: Map<string, CardOutcomeMark>,
   billId: string,
@@ -97,6 +99,10 @@ export function noteCardOutcome(
   unanswered: Unanswered | false,
 ): void {
   const { checkedAgain, recordedLater, ...mark } = marks.get(billId) ?? {};
+  if (unanswered === "pending" && submissionId === undefined) {
+    if (mark.submissionId === undefined) return;
+    submissionId = mark.submissionId;
+  }
   const resent = submissionId !== undefined && mark.submissionId === submissionId;
   if (unanswered) {
     const unsettled = unanswered === "pending" || unanswered === "charged";
@@ -119,15 +125,15 @@ export function noteCardOutcome(
 export interface MarkedPay {
   /** The same Pay is open and sending nothing. */
   idle(): boolean;
-  /** Reads the bill again for what it owes now, or closes Pay; false when it could not be read. */
-  reread(settled: boolean): Promise<boolean>;
+  /** Brings Pay to what the box now says the bill owes, or closes it; false when it could not. */
+  reread(balance: BillBalance): Promise<boolean>;
   redraw(): void;
 }
 
 /** When Pay opens, gives back every way to pay if the box has ended Pay's unconfirmed card: it can
- * record or fail one by itself, or a manager can record its outcome in the dashboard. A card it
- * took changes what the bill owes, so the bill is read again first. With no answer the mark stays,
- * and Check again still asks the box. */
+ * record or fail one by itself, or a manager can record its outcome in the dashboard. The card, or
+ * another device since, may have changed what the bill owes, so Pay takes that in first. With no
+ * answer the mark stays, and Check again still asks the box. */
 export async function settleCardMark(
   marks: Map<string, CardOutcomeMark>,
   api: Pick<TillApi, "getBillBalance" | "dropWholeBill">,
@@ -140,7 +146,7 @@ export async function settleCardMark(
   const state = balance?.payments.find((sent) => sent.submissionId === submissionId)?.state;
   if (balance === undefined || state === undefined || state === "pending") return;
   if (!pay.idle() || marks.get(billId)?.submissionId !== submissionId) return;
-  if (state === "received" && !(await pay.reread(balance.status === "settled"))) return;
+  if (!(await pay.reread(balance))) return;
   if (marks.get(billId)?.submissionId !== submissionId) return;
   api.dropWholeBill(billId, submissionId);
   noteCardOutcome(marks, billId, submissionId, false);
@@ -176,6 +182,7 @@ export async function answerReader(
           !refusedBeforeRoute(error) &&
           submissionId !== undefined;
         if (marked) host.cardOutcome(billId, submissionId, unansweredBy(error));
+        else if (isPaymentInFlight(error)) host.cardOutcome(billId, undefined, "pending");
         throw error;
       },
     );

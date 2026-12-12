@@ -33,7 +33,7 @@ interface PresentedTenderHost {
   close(id: number): void;
   showRefusal(id: number, refusal: PayRefusal | null): void;
   rereadSetup(): void;
-  /** Reads the table's bills again, answering whether they were read. */
+  /** Reads the table's bills again, answering whether the till now shows that read. */
   rereadBills(): Promise<boolean>;
 }
 
@@ -75,8 +75,8 @@ export class PresentedTender {
     if (open === null) return;
     void settleCardMark(marks, api, open.billId, {
       idle: () => !this.host.submitting() && this.host.current(open.id) !== null,
-      reread: async (settled) => {
-        if (settled) this.host.close(open.id);
+      reread: async ({ status }) => {
+        if (status === "settled") this.host.close(open.id);
         return await this.host.rereadBills();
       },
       redraw: () => this.host.showRefusal(open.id, null),
