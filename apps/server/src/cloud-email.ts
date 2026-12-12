@@ -427,7 +427,9 @@ export type CloudStaffNotice = CloudEmailDetails &
     | { class: "certificate_reminder"; facts: FiscalCertificateReminder["notice"]["facts"] }
     | {
         class: "security_change";
-        facts: { change: keyof typeof SECURITY_CHANGE_EMAIL_WORDS.en.changes; at: string };
+        facts:
+          | { change: keyof typeof SECURITY_CHANGE_EMAIL_WORDS.en.changes; at: string }
+          | (EditorFacts & { change: "pin_changed_by_manager" });
       }
     | {
         class: "role_membership_changed";

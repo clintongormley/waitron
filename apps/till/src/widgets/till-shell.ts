@@ -24,6 +24,7 @@ import { HelpIdleController } from "../state/help-idle.js";
 import type { FormFactor } from "../layout.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { TillClockState } from "../api/attendance-api.js";
+import type { ManagerPinStaff } from "../api/device-session-api.js";
 import type { BarTable } from "../state/bar-tables.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -49,6 +50,7 @@ import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
+import type { ManagerPinOptions } from "./till-manager-pin.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
 import { signedInAccountStyles, type SignedInAccount } from "./till-signed-in-account.js";
@@ -66,6 +68,20 @@ export type ShellAffordance = "station" | "expo" | "schedule" | "find-bill";
  */
 @customElement("till-shell")
 export class TillShell extends LitElement {
+  @property({ attribute: false }) managerPin?: ManagerPinOptions;
+  @state() private managerPinSelection?: { person: ManagerPinStaff; session: number };
+
+  readonly chooseManagerPin = (person: ManagerPinStaff): void => {
+    const options = this.managerPin;
+    if (options === undefined) return;
+    const open = () => {
+      if (this.isConnected && this.managerPin?.session === options.session)
+        this.managerPinSelection = { person, session: options.session };
+    };
+    if (options.prepare) options.prepare(open);
+    else open();
+  };
+
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -491,6 +507,7 @@ export class TillShell extends LitElement {
           ? brandMark(this.#venueLogo.state, this.legalName)
           : nothing;
     const floorShortcuts = this.#tableShortcuts(shortcuts);
+    const { managerPin, managerPinSelection } = this;
     return html`
       <div class="shell" ?data-fallback-controls=${fallbackFooter}>
         ${
@@ -551,6 +568,19 @@ export class TillShell extends LitElement {
               .done=${this.#closePin}
               .pinChanged=${pin.pinChanged}
             ></till-own-account-editor>`
+          : nothing
+      }
+      ${
+        managerPin && managerPinSelection?.session === managerPin.session
+          ? html`<till-manager-pin
+              .api=${managerPin.api}
+              .person=${managerPinSelection.person}
+              .manager=${this.operatorName}
+              .finish=${(saved: boolean) => {
+                this.managerPinSelection = undefined;
+                managerPin.finish?.(saved);
+              }}
+            ></till-manager-pin>`
           : nothing
       }
       <till-guide-sheet

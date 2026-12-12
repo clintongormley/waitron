@@ -3,8 +3,10 @@ import {
   assertPinLength,
   checkedPersonTelephone,
   hashPinAsync,
+  listManagerPinStaff,
   persons,
   replacePersonPin,
+  setManagerPin,
   tillSessions,
   verifyThrottledCredential,
   type PinThrottle,
@@ -22,6 +24,7 @@ import { run } from "./till-api-errors.js";
 import {
   assertRequestDevice,
   assertStillSignedIn,
+  canonicaliseUuid,
   requireSession,
   visitDeadline,
 } from "./till-session.js";
@@ -38,6 +41,41 @@ export function mountTillAccountRoutes(
     await assertRequestDevice(deps, c, session);
     return session;
   };
+
+  const managerSession = async (c: Context) => {
+    const session = await requireSession(deps, c, { permission: "person.manage" });
+    await assertRequestDevice(deps, c, session);
+    return session;
+  };
+
+  app.get("/api/session/manager-pin", (c) =>
+    run(c, log, async () => {
+      const session = await managerSession(c);
+      const staff = await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        return listManagerPinStaff(tx, session.personId, deps.venueLocale);
+      });
+      return c.json(staff, { headers: { "Cache-Control": "no-store" } });
+    }),
+  );
+
+  app.put("/api/session/manager-pin", (c) =>
+    run(c, log, async () => {
+      const session = await managerSession(c);
+      const body = await readJsonBody<{ personId?: unknown; pin?: unknown }>(c);
+      const personId = canonicaliseUuid(body.personId);
+      if (personId === null) throw new AppError("profile.invalid", { field: "personId" });
+      if (typeof body.pin !== "string" || /\D/.test(body.pin))
+        throw new AppError("profile.invalid", { field: "pin" });
+      assertPinLength(body.pin);
+      const pinHash = await hashPinAsync(body.pin);
+      await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        await setManagerPin(tx, { actorId: session.personId, personId, pinHash });
+      });
+      return c.body(null, 204);
+    }),
+  );
 
   app.get("/api/session/visit/staff", (c) =>
     run(c, log, async () => {

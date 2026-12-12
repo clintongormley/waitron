@@ -15,11 +15,11 @@ afterEach(() => {
   setHelpMode(false);
 });
 
-test("lays decorative leading content before an action label inside the one button", async () => {
+test("lays decorative leading content before an action's name and description in one button", async () => {
   const row = await mount(
-    '<wt-menu-row action label="Ana" chevron><span slot="leading" aria-hidden="true">A</span></wt-menu-row>',
+    '<wt-menu-row action label="Ana" description="Has a PIN" chevron><span slot="leading" aria-hidden="true">A</span></wt-menu-row>',
   );
-  const action = page.getByRole("button", { name: "Ana", exact: true });
+  const action = page.getByRole("button", { name: "Ana Has a PIN", exact: true });
   const leading = row.querySelector("span")!;
   const label = row.shadowRoot!.querySelector(".label")!;
   expect(leading.getBoundingClientRect().width).toBeGreaterThan(0);
