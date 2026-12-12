@@ -822,17 +822,30 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   in a column pinned to the end under a blank heading, after the status, and keeps the shorter
   height a row without ⋮ has (about 50 px in Fiscal filing, against about 68 px with ⋮). The
   chevron is drawn over the row's own link, so the row stays one link and one keyboard stop. A row
-  with other actions keeps its ⋮ menu. Fiscal filing draws it (`caseView`,
-  `packages/fiscal-verifactu/src/dashboard/filing-case-address.ts`); the owner's 12:14 answer
-  extends it to the other lists whose rows open, naming Invoices and Orders, which do not draw it yet.
+  with other actions keeps its ⋮ menu. Use `rowLinkColumn` for a column that only opens records, and
+  `rowLinkChevron` inside a column that also holds ⋮ menus; both are in
+  `packages/ui/src/row-activate.ts`. Fiscal filing, Invoices, Find an invoice customer (for a person
+  with access to Invoices), Units' list of products, Translations and the adjustment report's By
+  person table draw it on every row. Orders draws it on a row with nothing to print, Printers on an
+  office printer the person cannot manage, Modules on a provider whose only action is Configure, and
+  Floor plans, on a phone, on a zone the person can edit. A column holding only chevrons has a blank
+  heading, keeps a name for screen readers, and stays out of the column chooser. A column that mixes
+  the two keeps its ⋮ heading and centres both marks on one line. An ordinary one-line Invoices row
+  is about 51 px. In Orders, where › and ⋮ rows share one list, every row is the same height, about
+  49 px on a computer and 53 px on a phone, with its text and its mark centred; a row with three or
+  more lines of data is taller. In Translations on a phone, the › opens all the names, and the count
+  under a language, such as "4 missing", opens only the missing ones.
 - **Owner decision:** a mark in place of a ⋮ that only held View, on Fiscal filing and the other
   lists whose rows open, 11 Dec 2026, 12:14 (`~/waitron-campaign-shared/desk/answered/20261211-1213-h-a1844-view-menu.md`);
   the › chevron and the shorter rows, 11 Dec 2026, 17:56, "› chevron (Recommended)" and "Keep
   shorter rows (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-1748-h-a1844-row-marker.md`);
-  A1844 (#5743).
+  A1844 (#5743); equal row heights in Orders, 12 Dec 2026, 10:40, "I think we should make them all
+  the same height in that case" (`~/waitron-campaign-shared/desk/done/20261211-2154-d-a2000-chevrons.md`);
+  the other lists, 12 Dec 2026, 21:27, "Land it (Recommended)"
+  (`~/waitron-campaign-shared/desk/done/20261212-2125-d-a2000-5791-land.md`), A2000 (#5791).
 - **An item named inside text:** where a dashboard window or sentence names an item that has its own address, such as an invoice number in Order details or in Fiscal filing's red conflict notice, or "filing case" in an alert about one open case on the Alerts page, in the Alerts bell, in the alert pop-up or on Box status, the name itself is the link: teal, underlined, normal weight, at the text's own height. It is plain text for a person who may not open that item, and in the conflict notice for a series conflict (which has no case) or a case outside the loaded list. An alert that covers several cases has no link. In customer search each invoice's whole row is the link, for a person with access to Invoices, so its number stays plain text. On the Alerts page's Open and Handled tabs, in the bell and on Box status, a filing incident whose record has one of the newest 200 open cases ends "This record has a filing case.", with "filing case" as the link, for a person who may open Fiscal filing; in every other instance that sentence is left out. Box status shows incidents with the same words as one sentence, which has that ending only when every incident behind it points to the same case; otherwise the sentence has no link, and the row's Go to Fiscal filing button, where shown, opens the list. The alert pop-up shows the same sentence after its message, under the same conditions, for one filing incident or for the alert that one case needs a decision; otherwise it leaves the sentence out. The sentence sits beside the message, or, where it does not fit, below it and in line with its text. When an incident and that alert arrive together about the same case, the pop-up shows the incident's message and the link; a person who may not open Fiscal filing sees the count instead. If the case closes while the pop-up is showing, the message stays and the sentence goes. Any other alerts that arrive together show only their count ("2 new alerts"), with no link. Pressing the message or the count opens the bell.
 - **Decision:** the link, the owner, 4 Dec 2026, "i agree" (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §2, D2 point 6); its look, the watcher, 10 Dec 2026 00:47 (`~/waitron-campaign-h/questions.md`); the conflict notice, the watcher, 11 Dec 2026 21:33 (`~/waitron-campaign-h/questions.md`, #5786); customer search, the watcher, 10 Dec 2026 21:01 (#5728); the case in Alerts, the watcher, 11 Dec 2026 23:44 (#5802); filing incidents in Alerts, the watcher, 12 Dec 2026 03:00 (`~/waitron-campaign-h/questions.md`, #5823); both in the Alerts bell, the watcher, 12 Dec 2026 04:58 (`~/waitron-campaign-h/questions.md`, #5836); the one-case summary on Box status, the watcher, 12 Dec 2026 07:10 (`~/waitron-campaign-h/questions.md`, #5847); filing incidents on Box status, one sentence for the same words, the watcher, 12 Dec 2026 09:23 and 09:42 (`~/waitron-campaign-h/questions.md`, #5858); the alert pop-up, the watcher, 12 Dec 2026 12:00 and 12:45 (`~/waitron-campaign-h/questions.md`, #5890).
-- **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with its periods; its zone count, such as "2 zones", opens the zones in place under it, each with its table count, and a zone opens its plan.
+- **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with its periods; its zone count, such as "2 zones", opens the zones in place under it, one row per zone with its table count. A zone the person can edit ends in › and opens its plan.
 - **Products' Tree on a phone:** one row per category, product and variant, each level starting 12 px further in. The count under the name ("2 variants") is the only thing that opens a branch; an empty category's count is plain grey text. The price sits beside the name, or below it at the right where a narrow list would squeeze the name. The photo or colour square sits before ⋮.
 - **Owner decision:** 7 Dec 2026 14:02, "Its ⋮ menu" ("1. yes") and "Yes, through the set" ("2- yes") (`~/waitron-campaign-shared/desk/done/20261207-1401-p-a1920-products-switch.md`, `…-a1920-floor-zones.md`); zones opening in place, 11 Dec 2026 14:11, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-1346-d-a1920-floor-plans-phone.md`, #5740); the Tree, 8 Dec 2026 21:00, "Build it as drawn (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1941-d-a1920-tree-drawing-3.md`), and its build, 10 Dec 2026 12:47 (`~/waitron-campaign-shared/desk/done/20261209-2213-d-a1920-tree.md`, #5684).
 - **A value a device takes from its profile:** on a wide equipment list it is muted, with a muted ↳ before it, and one muted note under the table explains the mark: "↳ comes from the device's profile." A value set on the device itself is in ordinary text with no mark. Supported but not assigned reads a muted None; not supported, or a battery that has never reported, a muted dash (—).
@@ -1049,7 +1062,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Top bar and title row
 
-- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
+- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (24 px, named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); the Counter's, 9 Dec 2026, A1988 §4.1; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
 
 ### Sub-page heading
@@ -1190,8 +1203,10 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
   is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. In both
   menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
-  line, sits above Finish table (#5794, approved 12 Dec, desk `done/20261211-2350-k-5794-order-title.md`). Move
-  dishes: `till/h` 3; a table's long-press sheet on the floor: `till/v` (sheets only). Spec:
+  line, sits above Finish table (#5794, approved 12 Dec, desk `done/20261211-2350-k-5794-order-title.md`). In both
+  menus every row's icon is 22 px at the default text size and grows with it, and the table's row and
+  Guests carry the two-person icon (`menu-guests`, #5895). Move dishes: `till/h` 3; a table's
+  long-press sheet on the floor: `till/v` (sheets only). Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
   (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`.
 - **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
