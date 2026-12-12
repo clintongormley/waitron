@@ -112,6 +112,14 @@ export class OrdersScreen extends LitElement {
         display: block;
         color: var(--wt-color-text-muted);
       }
+      wt-data-table::part(order-row-action) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-block-size: var(--wt-tap-min);
+        min-inline-size: var(--wt-tap-min);
+        vertical-align: text-top;
+      }
       wt-toast {
         position: fixed;
         inset-block-end: calc(var(--wt-space-3) + env(safe-area-inset-bottom));
@@ -474,27 +482,31 @@ export class OrdersScreen extends LitElement {
         pinned: "end",
         align: "end",
         cell: (row) =>
-          canPrintFromRow(row)
-            ? html`<wt-row-actions
-                align="end"
-                label=${`${t("orders.col.actions")}: ${row.invoiceNumber ?? row.label ?? row.id}`}
-                ><wt-button
-                  icon="menu-open"
-                  @click=${(event: Event) => {
-                    event.stopPropagation();
-                    void this.#openDetails(row.id, event.currentTarget as HTMLElement);
-                  }}
-                  >${t("orders.view")}</wt-button
-                ><wt-button
-                  icon="menu-print"
-                  @click=${(event: Event) => {
-                    event.stopPropagation();
-                    this.#openPrint(row);
-                  }}
-                  >${t("orders.print_document.title_dialog")}</wt-button
-                ></wt-row-actions
-              >`
-            : rowLinkChevron(),
+          html`<span part="order-row-action"
+            >${
+              canPrintFromRow(row)
+                ? html`<wt-row-actions
+                    align="end"
+                    label=${`${t("orders.col.actions")}: ${row.invoiceNumber ?? row.label ?? row.id}`}
+                    ><wt-button
+                      icon="menu-open"
+                      @click=${(event: Event) => {
+                        event.stopPropagation();
+                        void this.#openDetails(row.id, event.currentTarget as HTMLElement);
+                      }}
+                      >${t("orders.view")}</wt-button
+                    ><wt-button
+                      icon="menu-print"
+                      @click=${(event: Event) => {
+                        event.stopPropagation();
+                        this.#openPrint(row);
+                      }}
+                      >${t("orders.print_document.title_dialog")}</wt-button
+                    ></wt-row-actions
+                  >`
+                : rowLinkChevron()
+            }</span
+          >`,
       },
     ];
   }
@@ -680,6 +692,7 @@ export class OrdersScreen extends LitElement {
         }
       </div>
       <wt-data-table
+        dense-rows
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("orders.title")}
         viewKey="waitron.orders.table"

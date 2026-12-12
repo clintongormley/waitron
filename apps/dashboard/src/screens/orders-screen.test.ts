@@ -1487,6 +1487,39 @@ describe("dashboard Orders", () => {
     ).not.toBeNull();
   });
 
+  it.each([390, 1440])(
+    "keeps Orders rows equally compact with and without Print at %i px",
+    async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      await page.viewport(width, 800);
+      onTestFinished(() => page.viewport(...viewport));
+      const invoiced = { ...ROW, correctives: [] };
+      const rows: OrderRowDto[] = [
+        { ...invoiced, id: "order-only", invoiceNumber: null, invoiceType: null },
+        invoiced,
+        { ...invoiced, id: "invoice-only", kind: "sale" },
+      ];
+      const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
+        api: stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows }) }),
+      });
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await expect.poll(() => table.shadowRoot!.querySelectorAll("tbody tr").length).toBe(3);
+      const root = table.shadowRoot!;
+      expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(2);
+      const menu = root.querySelector("tbody wt-row-actions")!;
+      const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]')!;
+      const heights = [...root.querySelectorAll("tbody tr")].map(
+        (row) => row.getBoundingClientRect().height,
+      );
+      expect(
+        Math.max(...heights) - Math.min(...heights),
+        JSON.stringify(heights),
+      ).toBeLessThanOrEqual(1);
+      expect(Math.max(...heights)).toBeLessThan(55);
+      expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    },
+  );
+
   it("shows statuses and table headings in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await loaded();
