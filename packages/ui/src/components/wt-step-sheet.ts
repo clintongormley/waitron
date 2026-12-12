@@ -53,6 +53,8 @@ interface Room {
   added: Map<WtStepSheet, number>;
 }
 const rooms = new WeakMap<HTMLElement, Room>();
+/** The step last opened from each anchor. */
+const stepsFrom = new WeakMap<Element, WtStepSheet>();
 
 /** Pads `scroller` by the most any sheet has added, or puts its own padding back. */
 function padBy(scroller: HTMLElement, room: Room): void {
@@ -122,7 +124,7 @@ export class WtStepSheet extends LitElement {
         max-inline-size: var(--wt-form-max-width);
         margin-block: 0;
         max-block-size: calc(var(--wt-dialog-band) - var(--wt-tap-min));
-        border: 0;
+        border-block-end: 0;
         border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
         box-shadow: var(--wt-menu-sheet-shadow);
       }
@@ -147,8 +149,6 @@ export class WtStepSheet extends LitElement {
       }
       wt-dialog .sheet {
         max-height: none;
-      }
-      :where(wt-dialog) .sheet {
         border: 0;
       }
       wt-dialog .rows {
@@ -490,6 +490,7 @@ export class WtStepSheet extends LitElement {
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
       this.toggleAttribute("data-over-menu", this.#menu !== null);
       this.#setInPlace(this.#menu !== null);
+      if (this.anchor) stepsFrom.set(this.anchor, this);
       this.layer.showPopover();
       surfaceShown(this.layer);
       windowToggled(this, true);
@@ -499,7 +500,8 @@ export class WtStepSheet extends LitElement {
     this.#carried =
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
     // Back to a menu whose step is still open.
-    if (actions) this.#setInPlace(this.#carried !== undefined);
+    const step = actions && stepsFrom.get(actions.host);
+    if (actions) this.#setInPlace(step !== undefined && step.#isShown());
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {

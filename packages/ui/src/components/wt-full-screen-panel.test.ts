@@ -23,7 +23,6 @@ const SHEET_TOKENS = [
   "--wt-color-border: rgb(4, 5, 6)",
   "--wt-field-line-width: 2px",
   "--wt-duration-move: 9s",
-  "--wt-space-4: 23px",
 ].join(";");
 
 async function mountPanel(attributes: string): Promise<WtFullScreenPanel> {
@@ -49,6 +48,7 @@ function riseOf(panel: WtFullScreenPanel) {
   return animations.map((rise) => ({
     property: rise.transitionProperty,
     path: (rise.effect as KeyframeEffect).getKeyframes().map((frame) => frame.translate),
+    easing: rise.effect!.getTiming().easing,
   }));
 }
 
@@ -147,9 +147,11 @@ test("a rising panel rises from below on first draw", async () => {
   const look = getComputedStyle(panel);
   expect(look.transitionProperty).toBe("translate");
   expect(look.transitionDuration).toBe("9s");
-  expect(riseOf(panel)).toEqual([{ property: "translate", path: ["0px 23px", "0px"] }]);
+  expect(riseOf(panel)).toEqual([
+    { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
+  ]);
   panel.getAnimations()[0]!.finish();
-  expect(getComputedStyle(panel).translate).toBe("0px");
+  expect(getComputedStyle(panel).translate).toBe("none");
   expect(panel.getAnimations()).toEqual([]);
 });
 
@@ -162,7 +164,9 @@ test("a rising panel rises again each time it is shown after being hidden", asyn
   expect(panel.getAnimations()).toEqual([]);
   panel.hidden = false;
   expect(getComputedStyle(panel).display).toBe("grid");
-  expect(riseOf(panel)).toEqual([{ property: "translate", path: ["0px 23px", "0px"] }]);
+  expect(riseOf(panel)).toEqual([
+    { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
+  ]);
 });
 
 test("a rising panel does not move when reduced motion is asked for", async () => {

@@ -21,7 +21,10 @@ test.each([
     )) as WtStepSheet;
     el.open = true;
     await el.updateComplete;
-    const edge = getComputedStyle(el.shadowRoot!.querySelector('[part="sheet"]')!);
+    const edge = getComputedStyle(
+      el.shadowRoot!.querySelector("wt-dialog")?.shadowRoot!.querySelector("dialog") ??
+        el.shadowRoot!.querySelector('[part="sheet"]')!,
+    );
     expect(edge.boxShadow).toBe("none");
     expect(edge.borderTopStyle).toBe("solid");
     expect(edge.borderTopWidth).toBe("1px");

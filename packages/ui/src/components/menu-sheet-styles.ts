@@ -3,6 +3,36 @@ import { css } from "lit";
 /* Each component places these under its own selectors: the layer on the full-window popover, the
    surface on the sheet inside it. */
 
+/** Inside `@media (prefers-reduced-motion: no-preference)`. */
+const fadeInStyles = css`
+  transition: opacity var(--wt-duration-move) ease-out;
+  @starting-style {
+    opacity: 0;
+  }
+`;
+
+/** The frost a sheet draws over what is behind it, fading in. */
+export const sheetVeilStyles = css`
+  background: var(--wt-color-veil);
+  backdrop-filter: blur(var(--wt-blur-veil));
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--wt-color-veil-solid);
+    backdrop-filter: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    ${fadeInStyles}
+  }
+`;
+
+/** The same frost on the `::backdrop` of a `wt-dialog` holding a sheet, drawn only inside the
+ * backdrop's inline padding: masked rather than inset, so a tap beside it still reaches the dialog. */
+export const sheetBackdropStyles = css`
+  box-sizing: border-box;
+  padding-inline: var(--wt-dialog-inset-inline-start, 0px) 0;
+  mask: linear-gradient(var(--wt-color-bg), var(--wt-color-bg)) content-box;
+  ${sheetVeilStyles}
+`;
+
 export const sheetLayerStyles = css`
   --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
   inset: 0 0 var(--wt-row-actions-bottom) 0;
@@ -25,18 +55,7 @@ export const sheetLayerStyles = css`
     z-index: -1;
     inset-block: 0;
     inset-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
-    background: var(--wt-color-veil);
-    backdrop-filter: blur(var(--wt-blur-veil));
-    @media (prefers-reduced-transparency: reduce) {
-      background: var(--wt-color-veil-solid);
-      backdrop-filter: none;
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      transition: opacity var(--wt-duration-move) ease-out;
-      @starting-style {
-        opacity: 0;
-      }
-    }
+    ${sheetVeilStyles}
   }
   &[data-in-place]::before {
     transition: none;
@@ -150,12 +169,12 @@ export const menuSheetForcedEdgeStyles = css`
   border-block-start: var(--wt-field-line-width) solid CanvasText;
 `;
 
-/** Inside `@media (prefers-reduced-motion: no-preference)`, on an open window or rising panel. */
-export const sheetEnterStyles = css`
-  transition: translate var(--wt-duration-move);
-  translate: 0 0;
+/** Inside `@media (prefers-reduced-motion: no-preference)`, on a sheet that slides up its own
+ * height. */
+export const sheetSlideStyles = css`
+  transition: translate var(--wt-duration-move) ease-out;
   @starting-style {
-    translate: 0 var(--wt-space-4);
+    translate: 0 100%;
   }
 `;
 
@@ -170,11 +189,21 @@ export const stepSheetRules = css`
   :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
   }
+  wt-dialog::part(dialog)::backdrop {
+    ${sheetBackdropStyles}
+    padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+  }
+  :host(:is([data-centered], [data-form-wide])) wt-dialog::part(dialog) {
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
   @media (prefers-reduced-motion: no-preference) {
     wt-dialog[open]::part(dialog) {
-      ${sheetEnterStyles}
+      ${sheetSlideStyles}
     }
-    :host(:not([modal], [data-in-place])) .sheet {
+    :host(:is([data-centered], [data-form-wide])) wt-dialog[open]::part(dialog) {
+      ${fadeInStyles}
+    }
+    :host(:not([modal])) .sheet {
       transition:
         translate var(--wt-duration-move) ease-out,
         opacity var(--wt-duration-move) ease-out;
@@ -184,6 +213,9 @@ export const stepSheetRules = css`
     }
     :host([dock-to-bar]) .sheet {
       transition-property: translate;
+    }
+    :host([data-in-place]) .sheet {
+      transition: none;
     }
     :host([data-sheet-panel][data-placing]) .sheet {
       transition: none;

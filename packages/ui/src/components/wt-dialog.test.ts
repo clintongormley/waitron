@@ -467,14 +467,16 @@ test("paints its shadow from the shadow-2 token", async () => {
   expect(getComputedStyle(dialog).boxShadow).toBe("rgb(9, 10, 11) 1px 2px 3px 4px");
 });
 
-test("backdrop paints from the scrim token", async () => {
+test("backdrop paints from the scrim token, with no blur and nothing fading in", async () => {
   // ::backdrop exists only once the dialog is modal.
   const el = (await mount("<wt-dialog>body</wt-dialog>")) as Openable;
   el.open = true;
   await el.updateComplete;
   host.style.setProperty("--wt-color-scrim", "rgb(9, 10, 11)");
   const dialog = el.shadowRoot!.querySelector("dialog")!;
-  expect(getComputedStyle(dialog, "::backdrop").backgroundColor).toBe("rgb(9, 10, 11)");
+  const scrim = getComputedStyle(dialog, "::backdrop");
+  expect(scrim.backgroundColor).toBe("rgb(9, 10, 11)");
+  expect([scrim.backdropFilter, scrim.transitionDuration]).toEqual(["none", "0s"]);
 });
 
 test("closes on Escape by default", async () => {

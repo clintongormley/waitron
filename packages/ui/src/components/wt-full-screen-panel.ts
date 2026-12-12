@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
-import { menuSheetHandleStyles, sheetEnterStyles, sheetTopStyles } from "./menu-sheet-styles.js";
+import { menuSheetHandleStyles, sheetSlideStyles, sheetTopStyles } from "./menu-sheet-styles.js";
 
 @customElement("wt-full-screen-panel")
 export class WtFullScreenPanel extends LitElement {
@@ -38,7 +38,7 @@ export class WtFullScreenPanel extends LitElement {
 
       @media (prefers-reduced-motion: no-preference) {
         :host([rising]) {
-          ${sheetEnterStyles}
+          ${sheetSlideStyles}
         }
       }
 

@@ -44,6 +44,8 @@ afterEach(cleanup);
 const layer = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="layer"]')!;
 const sheet = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
 const veil = (el: Element) => getComputedStyle(layer(el), "::before");
+const nativeDialog = (el: Element) =>
+  el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
 const veiled = (of: CSSStyleDeclaration) => of.content !== "none" && of.display !== "none";
 const handle = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
 const back = (el: Element) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]');
@@ -2855,6 +2857,50 @@ describe("the veil over the page", () => {
     expect([veil(el).backgroundColor, veil(el).backdropFilter]).toEqual(["rgb(1, 2, 3)", "none"]);
   });
 
+  it.each([
+    [390, "", "0px"],
+    [1280, "", "0px"],
+    [1280, "centered", "1px"],
+    [1280, "form-layout", "1px"],
+  ])(
+    "behind a sheet that is a window, at %i wide (%s), covers only its inline inset, and a tap beside that still closes it",
+    async (width, attributes, foot) => {
+      await page.viewport(width, 844);
+      const el = await openSheet(
+        `modal ${attributes} style="--wt-row-actions-sheet-inline-inset: 100px 50px"`,
+      );
+      const tokens = {
+        "--wt-color-veil": "rgb(1, 2, 3)",
+        "--wt-blur-veil": "7px",
+        "--wt-color-border": "rgb(4, 5, 6)",
+        "--wt-color-scrim": "rgb(7, 8, 9)",
+      };
+      for (const [name, value] of Object.entries(tokens)) host.style.setProperty(name, value);
+      const frost = getComputedStyle(nativeDialog(el), "::backdrop");
+      expect([frost.backgroundColor, frost.backdropFilter]).toEqual(["rgb(1, 2, 3)", "blur(7px)"]);
+      expect([frost.paddingInline, frost.maskClip]).toEqual(["100px 50px", "content-box"]);
+      const line = getComputedStyle(nativeDialog(el));
+      expect([line.borderTopColor, line.borderTopWidth]).toEqual(["rgb(4, 5, 6)", "1px"]);
+      expect([line.borderLeftWidth, line.borderRightWidth]).toEqual(["1px", "1px"]);
+      expect(line.borderBottomWidth).toBe(foot);
+      expect(getComputedStyle(sheet(el)).borderTopWidth, "one line, not two").toBe("0px");
+      const reasons: string[] = [];
+      el.addEventListener("wt-step-sheet-dismiss", (event) =>
+        reasons.push((event as CustomEvent<{ reason: string }>).detail.reason),
+      );
+      await userEvent.click(document.documentElement, { position: { x: 20, y: 20 }, force: true });
+      expect(reasons).toEqual(["backdrop"]);
+    },
+  );
+
+  it("behind a window is denser and not blurred under reduced transparency", async () => {
+    await commands.emulateReducedTransparency(true);
+    const el = await openSheet("modal");
+    host.style.setProperty("--wt-color-veil-solid", "rgb(1, 2, 3)");
+    const frost = getComputedStyle(nativeDialog(el), "::backdrop");
+    expect([frost.backgroundColor, frost.backdropFilter]).toEqual(["rgb(1, 2, 3)", "none"]);
+  });
+
   it("leaves a wide panel beside its anchor a line all round, and one joined to the bar none at its foot", async () => {
     await page.viewport(1280, 900);
     host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
@@ -2906,6 +2952,28 @@ describe("how a sheet comes in", () => {
     for (const run of layer(el).getAnimations({ subtree: true })) run.finish();
     expect(sheet(el).getBoundingClientRect().bottom).toBe(844);
   });
+
+  it.each([
+    [390, "modal", [SLIDE]],
+    [1280, "modal", [SLIDE]],
+    [390, "modal centered", [SLIDE]],
+    [390, "modal form-layout", [SLIDE]],
+    [1280, "modal centered", [FADE]],
+    [1280, "modal form-layout", [FADE]],
+  ])(
+    "as a window at %i wide (%s), slides up or fades in, and closes at once",
+    async (width, attributes, moves) => {
+      await page.viewport(width, 844);
+      const el = await openSheet(`${attributes} ${SLOW}`);
+      const dialog = nativeDialog(el);
+      expect(transitionsOf(dialog)).toEqual(moves);
+      expect(transitionsOf(dialog, "::backdrop")).toEqual([FADE]);
+      el.open = false;
+      await el.updateComplete;
+      expect(dialog.open).toBe(false);
+      expect(getComputedStyle(dialog).display).toBe("none");
+    },
+  );
 
   it("slides up again each time it opens", async () => {
     await page.viewport(390, 844);
@@ -3010,6 +3078,45 @@ describe("how a sheet comes in", () => {
       await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
       expect(transitionsOf(sheet(step)), "opened later with no menu open").not.toEqual([]);
       expect(veilMoves(step)).toEqual([FADE]);
+    },
+  );
+
+  it.each([
+    [390, "taken off the page"],
+    [390, "closed"],
+    [1280, "taken off the page"],
+  ])(
+    "Back at %i wide, the step %s as its menu shows again: the menu appears in place under a full veil",
+    async (width, leaves) => {
+      await page.viewport(width, 900);
+      const menu = (await mount(
+        '<wt-row-actions label="Dish" bottom-sheet style="position: fixed; top: 600px; left: 20px; --wt-duration-move: 9s"><button>Cancel</button></wt-row-actions>',
+      )) as WtRowActions;
+      const step = document.createElement("wt-step-sheet") as WtStepSheet;
+      step.anchor = menu;
+      step.innerHTML = ROWS;
+      step.open = true;
+      host.append(step);
+      await step.updateComplete;
+      await slidIn(sheet(step));
+
+      menu.show();
+      if (leaves === "closed") step.open = false;
+      else step.remove();
+      await step.updateComplete;
+      const surface = actionSheetPart(menu.shadowRoot!, "sheet");
+      await expect.poll(() => getComputedStyle(surface).opacity).toBe("1");
+      const menuLayer = menu.shadowRoot!.querySelector("[popover]")!;
+      expect(transitionsOf(menuLayer, "::before")).toEqual([]);
+      expect(transitionsOf(surface)).toEqual([]);
+      expect(getComputedStyle(surface).translate).toBe("none");
+      expect(getComputedStyle(menuLayer, "::before").opacity).toBe("1");
+
+      menu.hide();
+      await frames(2);
+      menu.show();
+      await expect.poll(() => transitionsOf(surface), "opened later on its own").not.toEqual([]);
+      expect(transitionsOf(menuLayer, "::before")).toEqual([FADE]);
     },
   );
 });
