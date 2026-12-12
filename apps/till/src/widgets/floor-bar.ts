@@ -30,7 +30,8 @@ import {
 import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
 import { counterZoneAlertDot, floorZoneDot } from "./floor-zone-dot.js";
-import { collectedMinutes, type FloorCollectionJob } from "../state/floor-jobs.js";
+import type { FloorCollectionJob } from "../state/floor-jobs.js";
+import { elapsedMinutes } from "../state/table-signals.js";
 
 import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -38,7 +39,6 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 export type ZoneJob = {
   kind: MapKind;
   words: string;
-  pill?: string;
   warning?: boolean;
 };
 type Marks = ReadonlyMap<string, ZoneJob>;
@@ -473,7 +473,7 @@ export function floorZoneControls(
                   >
                     <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
                     <wt-menu-row label=${name}>
-                      ${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.pill ?? mark.words)}
+                      ${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.words)}
                     </wt-menu-row>
                   </button>`;
                 }),
@@ -585,20 +585,15 @@ function floorZoneGroup(label: string | undefined, rows: TemplateResult[]) {
   </div>`;
 }
 
-export function zoneMark({
-  kind,
-  words,
-  pill,
-  warning,
-}: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
+export function zoneMark({ kind, words, warning }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
   if (kind === "ready")
     return html`<wt-lozenge
       class="floor-zone-badge"
       data-mark="ready"
       tone=${warning ? "warning" : "success"}
-      >${pill ?? words}</wt-lozenge
+      >${words}</wt-lozenge
     >`;
-  return html`<span class="floor-zone-mark" data-mark=${kind ?? nothing}>${pill ?? words}</span>`;
+  return html`<span class="floor-zone-mark" data-mark=${kind ?? nothing}>${words}</span>`;
 }
 
 export function floorZoneMarks(
@@ -620,19 +615,11 @@ export function floorZoneMarks(
     if (kind === null) continue;
     const members = rows.filter((row) => row.kinds.includes(kind)).map((row) => row.table);
     const job = floorJob(kind, members, now);
+    const ready = kind === "ready";
     const words = job
-      ? [job.text, job.time].filter(Boolean).join(" ")
+      ? [ready ? t("floor.job_collect_short") : job.text, job.time].filter(Boolean).join(" ")
       : kindWords(kind, members, now);
-    const pill =
-      kind === "ready" && job
-        ? [t("floor.job_collect_short"), job.time].filter(Boolean).join(" ")
-        : undefined;
-    marks.set(zoneId, {
-      kind,
-      words,
-      pill,
-      warning: pill !== undefined && readyJobWarns(members, now),
-    });
+    marks.set(zoneId, { kind, words, warning: ready && readyJobWarns(members, now) });
   }
   return marks;
 }
@@ -643,6 +630,6 @@ export function floorCollectionMark({ station, since }: FloorCollectionJob, now:
   return {
     kind: "ready",
     words: `${action} ${elapsedAgo(since, now)}`,
-    warning: collectedMinutes(since, now) >= station.readyWarningAfterMinutes,
+    warning: elapsedMinutes(since, now) >= station.readyWarningAfterMinutes,
   };
 }

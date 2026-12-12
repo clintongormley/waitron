@@ -15,8 +15,9 @@ import {
   type FloorJobActions,
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
-import { collectedMinutes, type FloorCollectionJob, type floorJobs } from "../state/floor-jobs.js";
+import type { FloorCollectionJob, floorJobs } from "../state/floor-jobs.js";
 import {
+  elapsedMinutes,
   readyByStation,
   tableWarning,
   type StationReady,
@@ -171,7 +172,7 @@ function collectionRows(
           dishQuantityText(name, quantity),
         );
         const detail = dishes?.length ? dishes.join(" · ") : readyText(station.count);
-        const minutes = Number.isFinite(since) ? collectedMinutes(since, now) : undefined;
+        const minutes = Number.isFinite(since) ? elapsedMinutes(since, now) : undefined;
         return row(
           table,
           "ready",

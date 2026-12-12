@@ -367,7 +367,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) writeZone?: (changes: Record<string, string>) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
-  @property({ attribute: false }) openCounterFromCue?: FloorChooserActions["openCounter"];
+  @property({ attribute: false }) openCounterFromCard?: FloorChooserActions["openCounter"];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) refreshCounterOrders?: () => void;
   #counterWatch?: { stop(): void };
@@ -770,7 +770,7 @@ export class TillFloorScreen extends LitElement {
                       (key) => this.#selectZone(key),
                       jobList,
                       this.#showAllZones ? this.counterCards : [],
-                      this.openCounterFromCue ?? this.#openCounterFloor,
+                      this.openCounterFromCard ?? this.#openCounterFloor,
                       this.#drawnAt,
                     )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
