@@ -1,4 +1,5 @@
 import { catalanAlerts, valencianAlerts } from "./strings/alerts.js";
+import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { catalanCardReaders, valencianCardReaders } from "./strings/card-readers.js";
 import { catalanDiagnostics, valencianDiagnostics } from "./strings/diagnostics.js";
 import {
@@ -10972,6 +10973,7 @@ export const regionalDashboardCatalogues = {
     ...catalanCardReaders,
     ...catalanDiagnostics,
     ...catalanAlerts,
+    ...catalanBoxStatus,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -11001,6 +11003,7 @@ export const regionalDashboardCatalogues = {
     ...valencianCardReaders,
     ...valencianDiagnostics,
     ...valencianAlerts,
+    ...valencianBoxStatus,
   },
 };
 

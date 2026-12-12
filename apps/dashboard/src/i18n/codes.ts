@@ -8,6 +8,7 @@ import { formatBytes, type RegionalStaffText } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
+import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { vatRateText } from "./domain.js";
 
 // Add new codes with BOTH columns.
@@ -2851,10 +2852,14 @@ export const CODE_MESSAGES: Readonly<
   "fiscal.not_filing": {
     en: "This box does not send records to the tax agency.",
     es: "Este servidor no envía registros a Hacienda.",
+    "ca-ES": "Aquest servidor no envia registres a Hisenda.",
+    "ca-ES-valencia": "Este servidor no envia registres a Hisenda.",
   },
   "fiscal.awaiting_certificate": {
-    en: "No record can be sent until the tax agency's certificate is installed. Install it in Venue settings.",
-    es: "No se puede enviar ningún registro hasta que se instale el certificado de la AEAT. Instálalo en Ajustes del local.",
+    en: en["box_status.retry_awaiting_certificate"],
+    es: es["box_status.retry_awaiting_certificate"],
+    "ca-ES": catalanBoxStatus["box_status.retry_awaiting_certificate"],
+    "ca-ES-valencia": valencianBoxStatus["box_status.retry_awaiting_certificate"],
   },
   "storage.disk_full": {
     en: "Not saved: the box is out of disk space.",
@@ -2873,14 +2878,20 @@ export const CODE_MESSAGES: Readonly<
   "clock.check_expired": {
     en: "The check took too long.",
     es: "La comprobación ha tardado demasiado.",
+    "ca-ES": "La comprovació de l’hora ha trigat massa.",
+    "ca-ES-valencia": "La comprovació de l’hora ha tardat massa.",
   },
   "clock.set_refused": {
     en: "The box's clock was not set.",
     es: "No se ha puesto en hora el servidor.",
+    "ca-ES": "No s’ha posat en hora el rellotge del servidor.",
+    "ca-ES-valencia": "No s’ha posat en hora el rellotge del servidor.",
   },
   "clock.set_failed": {
     en: "The box could not set its clock.",
     es: "El servidor no ha podido poner su reloj en hora.",
+    "ca-ES": catalanBoxStatus["box_status.clock.admin.set.failed.refused"],
+    "ca-ES-valencia": catalanBoxStatus["box_status.clock.admin.set.failed.refused"],
   },
   "theme.name_taken": {
     en: "A theme with this name already exists.",
