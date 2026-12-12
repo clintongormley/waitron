@@ -675,11 +675,11 @@ export const ALERT_MESSAGES: Readonly<
   },
   "invoice_correction.unfinished": {
     en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
-    es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido su documento. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
   },
   "invoice_correction.filing_refused": {
     en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
-    es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir su documento. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
   },
   "route.dish_not_sent": {
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
