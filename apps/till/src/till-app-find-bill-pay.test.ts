@@ -1064,6 +1064,13 @@ const offered = (shown: Element) =>
 /** The red line over Pay's buttons. */
 const redLine = (shown: Element) =>
   shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+/** Pay's red line as a person reads it, the manager's words after its message included. */
+const shownLine = (shown: Element) =>
+  shown
+    .shadowRoot!.querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector('[role="alert"]')!
+    .textContent!.replace(/\s+/g, " ")
+    .trim();
 
 it("after a reader timeout, Pay over the window takes only the reader's button, labelled Check again, Cash and Other card machine greyed, also once S/101 is opened again, and Check again resends the same submission", async () => {
   const { el, posts } = await findBill(
@@ -1098,7 +1105,7 @@ it("after a reader timeout, Pay over the window takes only the reader's button, 
 });
 
 it.each(["cash", "manual"])(
-  "after a reader timeout, Pay over the window shows Check again and no Check card payments / sign in link, and greyed %s sends the box nothing and says why",
+  "after a reader timeout, Pay over the window shows Check again and no link, and greyed %s sends the box nothing and says why",
   async (way) => {
     const { el, posts } = await findBill([() => readerAnswer("timeout")]);
     const shown = await openPay(el);
@@ -1119,6 +1126,27 @@ it.each(["cash", "manual"])(
     expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
   },
 );
+
+it("Check again on Pay over the window, answered as still pending, adds that a manager can finalise the payment", async () => {
+  const { el, posts } = await findBill([
+    () => readerAnswer("timeout"),
+    () => readerAnswer("pending"),
+  ]);
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  expect(shownLine(shown)).not.toContain(t("bill_pay.recheck_or_manager"));
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await vi.waitFor(() =>
+    expect(shownLine(shown)).toBe(
+      `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
+    ),
+  );
+  expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
+  expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
+});
 
 it("a reader timeout whose resend the reader then declines leaves S/101 reading as unconfirmed no longer, and Pay offers every way again", async () => {
   const { el, posts } = await findBill([
@@ -1237,7 +1265,7 @@ it.each([
   ["got no reply from the box", lostReply, "sale.unconfirmed"],
   ["the reader did not answer", () => readerAnswer("timeout"), "card_timeout"],
 ] as const)(
-  "after a Charge that %s, a resend the box answers as still pending makes Pay and the window say only that the payment could not be confirmed, and Pay takes only Check again, Cash and Other card machine greyed",
+  "after a Charge that %s, a resend the box answers as still pending makes Pay and the window say the payment could not be confirmed, Pay adds that a manager can finalise it, and Pay takes only Check again, Cash and Other card machine greyed",
   async (_, first, refused) => {
     const { el, posts } = await findBill([first, () => readerAnswer("pending")]);
     const shown = await openPay(el);
@@ -1249,7 +1277,9 @@ it.each([
     await vi.waitFor(() => expect(shown.busy).toBe(false));
     expect(posts[1]!.body!.submissionId).toBe(posts[0]!.body!.submissionId);
     expect(shown.refusal).toBeNull();
-    expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
+    expect(shownLine(shown)).toBe(
+      `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
+    );
     expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
 
     emit(shown, "presented-pay-close");

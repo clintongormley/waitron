@@ -157,7 +157,15 @@ async function mountApp(overrides: Record<string, unknown> = {}, theme?: "light"
 const sent = (): BillPaymentRequest[] =>
   vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
 
-/** The confirmation offers Check again, and no link to the dashboard's Check card payments. */
+/** The confirmation's red line, as a person reads it: the dialog draws it above its footer. */
+const confirmationLine = (el: TillApp) =>
+  text(
+    dialog(el)!
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-error]"),
+  );
+
+/** The confirmation offers Check again, with no link. */
 function expectCheckAgainWithoutLink(el: TillApp): void {
   expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   expect(inDialog(el, "[data-recovery]")).toBeNull();
@@ -6915,6 +6923,10 @@ describe("till-app: a bill payment on the card reader", () => {
     await press(el, "[data-pay-confirm]");
     expect(sent()[1]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(true);
+    expect(confirmationLine(el)).toBe(
+      `${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
+    );
+    expectCheckAgainWithoutLink(el);
     await press(el, "[data-pay-confirm]");
     expect(sent()[2]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(false);
@@ -6922,6 +6934,26 @@ describe("till-app: a bill payment on the card reader", () => {
     await type(el, "amount", "40");
     await takeBillPaymentFromDialog(el);
     expect(sent()[3]!.submissionId).not.toBe(sent()[0]!.submissionId);
+  });
+
+  it("a payment Check again left pending still offers a manager once Pay is opened again", async () => {
+    const takeBillPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "sale.charged_not_recorded", reason: "partial_refund" })
+      .mockResolvedValueOnce(
+        onReader("pending", "pending", { reserved: "40.00", outstanding: "80.00" }),
+      );
+    const el = await takeOnReader(takeBillPayment);
+    const charged = codeMessage("sale.charged_not_recorded");
+    expect(confirmationLine(el)).toBe(charged);
+    await press(el, "[data-pay-confirm]");
+    expect(confirmationLine(el)).toBe(`${charged} ${t("bill_pay.recheck_or_manager")}`);
+
+    await closeBillPay(el);
+    await openDialog(el, "share");
+
+    expect(confirmationLine(el)).toBe(`${charged} ${t("bill_pay.recheck_or_manager")}`);
+    expectCheckAgainWithoutLink(el);
   });
 
   it("A1399: a cash full-disk refusal without a row keeps the form unlocked", async () => {

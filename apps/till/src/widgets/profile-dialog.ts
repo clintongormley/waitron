@@ -6,7 +6,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { recoveryLink } from "./recovery-refusal.js";
 import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -127,7 +126,6 @@ export class TillProfileDialog extends LitElement {
         ></wt-combobox>
       </div>
       <wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
-        ${recoveryLink(typeof this.notice === "object" && this.notice?.code === "device.payment_in_progress" ? { code: this.notice.code, recoveryUrl: "/check-card-payments" } : null)}
         <wt-button
           slot="cancel"
           data-test="profile-cancel"

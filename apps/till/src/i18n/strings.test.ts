@@ -6,17 +6,43 @@ import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
-  ["en-GB", "Check card payments / sign in", "This device has no card reader it can use."],
+  ["en-GB", "This device has no card reader it can use."],
+  ["es-ES", "Este dispositivo no tiene un lector de tarjetas que pueda usar."],
+])("names the missing reader in %s", (locale, refusal) => {
+  expect(codeMessage("reader.not_found", locale)).toBe(refusal);
+});
+
+it.each([
+  [
+    "en-GB",
+    "Check again, or ask a manager to finalise the payment in the dashboard.",
+    "Ask a manager to finalise the payment in the dashboard.",
+  ],
   [
     "es-ES",
-    "Comprobar pagos con tarjeta / acceder",
-    "Este dispositivo no tiene un lector de tarjetas que pueda usar.",
+    "Comprueba de nuevo o pide a un encargado que finalice el pago en el panel.",
+    "Pide a un encargado que finalice el pago en el panel.",
+  ],
+  [
+    "ca-ES",
+    "Comprova-ho de nou o demana a un responsable que finalitzi el pagament al tauler.",
+    "Demana a un responsable que finalitzi el pagament al tauler.",
+  ],
+  [
+    "ca-ES-valencia",
+    "Comprova-ho de nou o demana a un responsable que finalitze el pagament en el tauler.",
+    "Demana a un responsable que finalitze el pagament en el tauler.",
+  ],
+  [
+    "gl-ES",
+    "Comproba de novo ou pídelle a unha persoa responsable que finalice o pagamento no panel.",
+    "Pídelle a unha persoa responsable que finalice o pagamento no panel.",
   ],
 ])(
-  "names the card recovery link and the missing reader in %s",
-  (locale, recoveryLabel, refusal) => {
-    expect(catalogues[locale]?.["bill_pay.card_recovery_open"]).toBe(recoveryLabel);
-    expect(codeMessage("reader.not_found", locale)).toBe(refusal);
+  "asks for a manager to finalise a card payment Check again cannot settle, in %s",
+  (locale, afterCheck, withoutCheck) => {
+    expect(t("bill_pay.recheck_or_manager", locale)).toBe(afterCheck);
+    expect(t("bill_pay.manager_finalises", locale)).toBe(withoutCheck);
   },
 );
 

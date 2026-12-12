@@ -1478,8 +1478,7 @@ When this device is approved for another profile you are allowed to use, open **
 **Device profile** and tap **Switch**.
 
 Before switching, park or clear the order in progress. If a card payment is still in progress,
-choose **Check card payments / sign in** to check its outcome, signing in there if asked.
-Then try **Switch** again. **Cancel** keeps the current profile.
+wait until its result is known, then try **Switch** again. **Cancel** keeps the current profile.
 Other staff signed in on this device are signed out if the new profile does not allow them to sign in.
 To choose which zones this device shows, see
 [Choose the zones this device shows](table-service.md#device-zones).
@@ -1527,7 +1526,6 @@ If Waitron says a check failed and the new invoice record was not saved, the inv
 fault in Waitron. The attempt does not use an invoice number. Invoices already stored stay unchanged.
 
 If you already charged the card, do not charge it again. Keep the bill and payment details.
-If the till offers **Check card payments / sign in**, choose it to check the charge.
 
 ## Pay and send at a table {#pay-and-send}
 

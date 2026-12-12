@@ -1569,8 +1569,7 @@ Cuando este dispositivo está aprobado para otro perfil que tienes permiso para 
 **Perfil de dispositivo** y toca **Cambiar**.
 
 Antes de cambiar, aparca o vacía el pedido en curso. Si hay un pago con tarjeta en curso,
-elige **Comprobar pagos con tarjeta / acceder** para consultar el resultado e inicia
-sesión allí si se solicita. Después, vuelve a pulsar **Cambiar**. **Cancelar** mantiene el
+espera a conocer el resultado y vuelve a pulsar **Cambiar**. **Cancelar** mantiene el
 perfil actual.
 Las otras personas que tengan sesión en este dispositivo salen de ella si el nuevo perfil no les
 permite iniciar sesión.
@@ -1623,7 +1622,6 @@ facturación, la operación de factura ha encontrado un fallo de Waitron. El int
 número de factura. Las facturas ya guardadas no cambian.
 
 Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago.
-Si la caja ofrece **Comprobar pagos con tarjeta / acceder**, elígelo para comprobar el cobro.
 
 ## Cobra y envía desde una mesa {#pay-and-send}
 

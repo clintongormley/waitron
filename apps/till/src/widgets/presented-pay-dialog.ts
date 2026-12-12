@@ -8,7 +8,7 @@ import {
   openingMachine,
 } from "./other-card-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
-import { payRecoveryLink, recoveryLink } from "./recovery-refusal.js";
+import { orManagerFinalises, recoveryLink } from "./recovery-refusal.js";
 import {
   CashPayHost,
   cashCheck,
@@ -58,6 +58,7 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import {
   heldForEquipment,
   payNeedsReader,
+  readerChoices,
   readyPayReader,
   type FixedReader,
 } from "../state/pay-equipment.js";
@@ -67,8 +68,6 @@ type Field = "tendered";
 
 const UNCONFIRMED = "deferred_close.payment_unconfirmed";
 const UNANSWERED_REFUSALS = new Set(["card_timeout", "sale.unconfirmed"]);
-/** Where a card payment with an unknown outcome is looked into, under the dashboard's own sign-in. */
-const CHECK_CARD_PAYMENTS = { code: UNCONFIRMED, recoveryUrl: "/check-card-payments" };
 
 export type PresentedPayDetail =
   | { method: "card"; readerId?: string; simulationOutcome?: SimulationOutcome }
@@ -164,6 +163,8 @@ export class TillPresentedPayDialog extends LitElement {
   /** Pay's own card on this bill has an unknown outcome: only the reader takes a payment, and Cash
    * and Other card machine are greyed out. */
   @property({ type: Boolean }) readerOnly = false;
+  /** The box answered that card's Check again with no outcome. */
+  @property({ type: Boolean }) checkedAgain = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
     return this.capabilities.includes("hand-keyed-card-payment");
@@ -596,11 +597,15 @@ export class TillPresentedPayDialog extends LitElement {
     const retry =
       this.shownRefusal?.code === "declined" ||
       (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
-    const recovery =
-      this.readerOnly && this.shownRefusal?.recoveryUrl === undefined
-        ? CHECK_CARD_PAYMENTS
-        : this.shownRefusal;
-    const checksAgain = this.takesReaderCard && this.readerOnly && !retry;
+    const unsettled = this.readerOnly && this.shownRefusal?.recoveryUrl === undefined;
+    const checkAgain = !unsettled
+      ? null
+      : !this.takesReaderCard ||
+          (payNeedsReader(this) && readerChoices(this.equipment).length === 0)
+        ? "unavailable"
+        : this.checkedAgain
+          ? "pressed"
+          : null;
     return quietPay({
       title: t("action.pay"),
       subtitle: this.billName,
@@ -627,8 +632,9 @@ export class TillPresentedPayDialog extends LitElement {
           ${this.#deferred()}
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
-      actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
-          >${payRecoveryLink(recovery, checksAgain)}</wt-form-actions
+      actions: html`<wt-form-actions
+          .error=${orManagerFinalises(this.#bottomMessage(errors), checkAgain)}
+          >${recoveryLink(this.shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
           card: this.takesReaderCard

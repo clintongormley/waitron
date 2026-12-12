@@ -336,6 +336,20 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
   };
 }
 
+/** What the box records by itself once its disk or clock is put right, so no manager is needed. */
+const RECORDED_LATER: ReadonlySet<string | undefined> = new Set([
+  "disk_full",
+  "clock_unusable",
+  "clock_unconfirmed",
+]);
+
+/** `refusal` of a payment whose Check again the box answered as still pending. */
+export function afterCheckAgain(refusal: PayRefusal): PayRefusal {
+  return refusal.recoveryUrl !== undefined || RECORDED_LATER.has(refusal.reason)
+    ? refusal
+    : { ...refusal, checkedAgain: true };
+}
+
 export function isPaymentInFlight(error: unknown): boolean {
   return (error as { code?: unknown } | undefined)?.code === "order.payment_in_flight";
 }

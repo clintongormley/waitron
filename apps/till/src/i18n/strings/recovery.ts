@@ -9,7 +9,6 @@ export const catalanRecovery = {
   "recovery.issuance_stopped": "L’emissió de factures noves està aturada.",
   "recovery.charged": "La targeta ja s’ha cobrat.",
   "recovery.manual_card": "Si ja s’ha fet un cobrament al datàfon, continua vigent.",
-  "bill_pay.card_recovery_open": "Comprova els pagaments amb targeta o inicia la sessió",
   "sale.unconfirmed": "El servidor no ha respost. Pot ser que la venda s’hagi fet.",
   "server.waiting_sales": "Ara mateix cap servidor no accepta vendes.",
   "server.checking_backup":
@@ -205,7 +204,10 @@ export const galicianRecovery = {
   "recovery.issuance_stopped": "A emisión de novas facturas está detida.",
   "recovery.charged": "Xa se fixo o cobramento con tarxeta.",
   "recovery.manual_card": "Se xa se fixo un cobramento no datáfono, segue sendo válido.",
-  "bill_pay.card_recovery_open": "Comproba os pagamentos con tarxeta ou inicia sesión",
+  "bill_pay.recheck_or_manager":
+    "Comproba de novo ou pídelle a unha persoa responsable que finalice o pagamento no panel.",
+  "bill_pay.manager_finalises":
+    "Pídelle a unha persoa responsable que finalice o pagamento no panel.",
   "sale.unconfirmed": "O servidor non respondeu. Pode que a venda se completase.",
   "server.waiting_sales": "Agora mesmo ningún servidor acepta vendas.",
   "server.checking_backup":

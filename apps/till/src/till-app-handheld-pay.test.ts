@@ -2901,7 +2901,7 @@ describe("a presented bill on a handheld", () => {
   });
 
   it.each(["cash", "manual"])(
-    "after a reader timeout the presented Pay shows Check again and no Check card payments / sign in link, and greyed %s sends nothing and says why",
+    "after a reader timeout the presented Pay shows Check again and no link, and greyed %s sends nothing and says why",
     async (way) => {
       const pay = readerSend("timeout");
       const { el, stubs } = await openPresented({ pay });
@@ -2925,6 +2925,39 @@ describe("a presented bill on a handheld", () => {
       expect(await sheetMessage(el)).toBe(t("deferred_close.payment_unconfirmed"));
     },
   );
+
+  it("Check again answered as still pending adds that a manager can finalise the payment, kept once Pay is opened again", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    const line = () =>
+      text(
+        inPresented(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLElement>(
+          '[role="alert"]',
+        )!,
+      );
+    await takeOnReader(el);
+    expect(line()).toBe(`${t("card.no_answer")}. ${t("card.pending_check")}`);
+
+    pay.mockImplementation(async (_req, options) => {
+      options?.onSubmission?.("sub-1");
+      return { outcome: "timeout", pending: true } as never;
+    });
+    await takeOnReader(el);
+
+    const both = `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`;
+    expect(line()).toBe(both);
+    expect(inPresented(el, "[data-recovery]")).toBeNull();
+    emit(presented(el)!, "presented-pay-close");
+    await vi.waitFor(() => expect(presented(el)).toBeNull());
+    emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+    await flush(el);
+    expect(line()).toBe(both);
+
+    pay.mockImplementation(readerSend("declined"));
+    await takeOnReader(el);
+    expect(line()).toBe(t("bill_pay.card_declined"));
+  });
 
   it("the presented Pay closed after a reader timeout and opened again says a payment could not be confirmed, until the reader answers", async () => {
     const pay = readerSend("timeout");

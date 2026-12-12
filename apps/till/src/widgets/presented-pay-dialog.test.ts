@@ -1307,17 +1307,15 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     { over: "no refusal", refusal: null },
     {
       over: "sale.charged_not_recorded",
-      refusal: { code: "sale.charged_not_recorded", recoveryUrl: "/check-card-payments" },
+      refusal: { code: "sale.charged_not_recorded" },
     },
-  ])(
-    "shows Check again and no Check card payments / sign in link over $over",
-    async ({ refusal }) => {
-      const el = await mount({ readerOnly: true, refusal });
-      expect(recovery(el)).toBeNull();
-      expect(text(charge(el))).toBe(t("bill_pay.recheck"));
-      expect(charge(el).disabled).toBe(false);
-    },
-  );
+  ])("shows Check again, no link and no manager over $over", async ({ refusal }) => {
+    const el = await mount({ readerOnly: true, refusal });
+    expect(recovery(el)).toBeNull();
+    expect(actions(el).error).toBe(refusal === null ? said() : refusalText(refusal));
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(charge(el).disabled).toBe(false);
+  });
 
   it("shows Check again, not Try again, and no link while the Demo card reader's payment waits for its answer", async () => {
     const el = await mount({
@@ -1344,13 +1342,58 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(text(recovery(el))).toBe(t("recovery.open"));
   });
 
-  it("keeps Check card payments / sign in where the device takes no card on a reader, so Pay shows no Check again", async () => {
-    const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
+  /** What the red line says, as a person reads it. */
+  const line = (el: TillPresentedPayDialog) =>
+    text(actions(el).shadowRoot!.querySelector('[role="alert"]'));
 
-    expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();
-    const link = recovery(el);
-    expect(link?.getAttribute("href")).toBe("/check-card-payments");
-    expect(text(link)).toBe(t("bill_pay.card_recovery_open"));
+  it("says nothing of a manager until Check again has come back with no outcome, then offers both", async () => {
+    const el = await mount({ readerOnly: true, refusal: null });
+    expect(line(el)).toBe(said());
+
+    el.checkedAgain = true;
+    await el.updateComplete;
+
+    expect(line(el)).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
+    expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    expect(recovery(el)).toBeNull();
+  });
+
+  const noReader = {
+    roles: equipmentWith(null).roles.map((role) =>
+      role.role === "card_terminal" ? { ...role, choices: [] } : role,
+    ),
+  };
+  it("leaves the manager out where a reader can still be picked for Check again", async () => {
+    const el = await mount({ readerOnly: true, equipment: equipmentWith(null) });
+
+    expect(tender(el, "card")!.disabled).toBe(true);
+    expect(line(el)).toBe(said());
+  });
+
+  it.each([
+    {
+      device: "may not take cards on a reader",
+      over: { capabilities: ["hand-keyed-card-payment"] },
+    },
+    { device: "has no reader it can pick", over: { equipment: noReader } },
+  ] as { device: string; over: Partial<TillPresentedPayDialog> }[])(
+    "asks for a manager alone, with no link, where the device $device, so Check again cannot be pressed",
+    async ({ over }) => {
+      const el = await mount({ readerOnly: true, checkedAgain: true, ...over });
+
+      const card = tender(el, "card");
+      expect(card === null || card.disabled).toBe(true);
+      expect(recovery(el)).toBeNull();
+      expect(line(el)).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
+    },
+  );
+
+  it("leaves the manager out over a refusal that names a recovery page", async () => {
+    const refusal = { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" };
+    const el = await mount({ readerOnly: true, checkedAgain: true, refusal });
+
+    expect(line(el)).toBe(refusalText(refusal));
+    expect(recovery(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
   });
 
   it("keeps every way to pay and no link once the card is answered", async () => {

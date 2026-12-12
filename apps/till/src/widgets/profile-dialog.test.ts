@@ -124,25 +124,28 @@ describe("till-profile-dialog", () => {
   });
 });
 
-it.each(["en", "es"])("unfinished card offers check and sign in in %s", async (locale) => {
-  setLocale(locale);
-  try {
-    const el = await mountDialog({ notice: { code: "device.payment_in_progress" } });
-    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-recovery]");
-    expect(link?.getAttribute("href")).toBe("/check-card-payments");
-    expect(link?.textContent).toBe(t("bill_pay.card_recovery_open"));
-    expect(await bottom(el)).toContain(t("profile.payment_recovery"));
-    expect(picker(el).error).toBe("");
-    const seen = switches(el);
-    let closed = 0;
-    el.addEventListener("close", () => closed++);
-    button(el, "profile-cancel").click();
-    expect(closed).toBe(1);
-    expect(seen).toEqual([]);
-    el.notice = { code: "device_profile.not_admitted" };
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("a[data-recovery]")).toBeNull();
-  } finally {
-    setLocale("en");
-  }
-});
+it.each(["en", "es"])(
+  "unfinished card says why the profile stays, with no link, in %s",
+  async (locale) => {
+    setLocale(locale);
+    try {
+      const el = await mountDialog({ notice: { code: "device.payment_in_progress" } });
+      expect(el.shadowRoot!.querySelector("a")).toBeNull();
+      expect(await bottom(el)).toBe(
+        `${codeMessage("device.payment_in_progress")} ${t("profile.payment_recovery")}`,
+      );
+      expect(picker(el).error).toBe("");
+      const seen = switches(el);
+      let closed = 0;
+      el.addEventListener("close", () => closed++);
+      button(el, "profile-cancel").click();
+      expect(closed).toBe(1);
+      expect(seen).toEqual([]);
+      el.notice = { code: "device_profile.not_admitted" };
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("a[data-recovery]")).toBeNull();
+    } finally {
+      setLocale("en");
+    }
+  },
+);

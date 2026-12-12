@@ -113,6 +113,7 @@ export const catalanPay = {
   "bill_pay.late_not_charged":
     "No s’ha cobrat el pagament anterior de {amount} amb targeta. L’import continua pendent.",
   "bill_pay.late_received": "S’ha cobrat el pagament anterior de {amount} amb targeta.",
+  "bill_pay.manager_finalises": "Demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.method": "Forma de pagament",
   "bill_pay.method_booking": "Pagament de la reserva",
   "bill_pay.method_other_terminal": "Un altre datàfon",
@@ -160,6 +161,8 @@ export const catalanPay = {
   "bill_pay.reading": "S’estan llegint els pagaments del compte…",
   "bill_pay.received": "Ja pagat",
   "bill_pay.recheck": "Comprova-ho de nou",
+  "bill_pay.recheck_or_manager":
+    "Comprova-ho de nou o demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.refund": "Fes una devolució",
   "bill_pay.refund_failed_row": "No s’ha completat la devolució de {amount}",
   "bill_pay.refund_label": "Retorna el pagament {n}, {amount}",
@@ -534,6 +537,9 @@ export const valencianPay = {
     "El dispositiu ja no té eixe lector. És possible que s’haja fet el primer cobrament.",
   "bill_pay.reader_not_shown_unknown":
     "El dispositiu no mostra cap lector disponible. És possible que s’haja fet el primer cobrament.",
+  "bill_pay.recheck_or_manager":
+    "Comprova-ho de nou o demana a un responsable que finalitze el pagament en el tauler.",
+  "bill_pay.manager_finalises": "Demana a un responsable que finalitze el pagament en el tauler.",
   "bill_pay.remove_tip": "Trau la propina",
   "bill_pay.scope_items_none": "Tria els plats que paga este comensal",
   "bill_pay.share_back": "Dividix a parts iguals",

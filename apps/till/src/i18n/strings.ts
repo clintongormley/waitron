@@ -2651,6 +2651,9 @@ export const en = {
   "bill_pay.unconfirmed_elsewhere_handheld": "A payment on this bill could not be confirmed.",
   "bill_pay.unanswered_title": "Payment not confirmed",
   "bill_pay.recheck": "Check again",
+  "bill_pay.recheck_or_manager":
+    "Check again, or ask a manager to finalise the payment in the dashboard.",
+  "bill_pay.manager_finalises": "Ask a manager to finalise the payment in the dashboard.",
   "bill_pay.sending_title": "Waiting for the box",
   "bill_pay.sending": "A payment on this bill is still waiting for the box.",
   "bill_pay.reader_not_held": "This device no longer has that card reader. No card was charged.",
@@ -2662,7 +2665,6 @@ export const en = {
   "bill_pay.not_checked":
     "The box could not check this payment. The first payment may have gone through.",
   "bill_pay.ticket_unread": "Payment recorded. The receipt could not be loaded.",
-  "bill_pay.card_recovery_open": "Check card payments / sign in",
   "bill_pay.payment_failed": "This payment is recorded as not taken.",
   "bill_pay.cancel_reader": "Cancel payment",
   "bill_pay.stop_requested": "Stop requested. Checking the payment…",
@@ -5729,6 +5731,9 @@ export const es: Record<StringKey, string> = {
   "bill_pay.unconfirmed_elsewhere_handheld": "Un pago de esta cuenta no se ha podido confirmar.",
   "bill_pay.unanswered_title": "Cobro sin confirmar",
   "bill_pay.recheck": "Comprobar de nuevo",
+  "bill_pay.recheck_or_manager":
+    "Comprueba de nuevo o pide a un encargado que finalice el pago en el panel.",
+  "bill_pay.manager_finalises": "Pide a un encargado que finalice el pago en el panel.",
   "bill_pay.sending_title": "Esperando al servidor",
   "bill_pay.sending": "Un cobro de esta cuenta sigue esperando al servidor.",
   "bill_pay.reader_not_held":
@@ -5742,7 +5747,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.not_checked":
     "El servidor no pudo comprobar este pago. Es posible que el primer pago se haya completado.",
   "bill_pay.ticket_unread": "Pago registrado. No se pudo cargar el ticket.",
-  "bill_pay.card_recovery_open": "Comprobar pagos con tarjeta / acceder",
   "bill_pay.payment_failed": "Este cobro consta como no cobrado.",
   "bill_pay.cancel_reader": "Cancelar cobro",
   "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
