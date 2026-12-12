@@ -478,7 +478,11 @@ async function itemsMove(
   holdSourceInvoice: boolean,
   invoice: { choice?: ItemsInvoiceChoice; emailAvailable: boolean },
   read?: BillRead,
-): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+): Promise<{
+  sourceId: string;
+  mealEndedBy?: string;
+  move: () => Promise<{ billId: string }>;
+}> {
   // As `PUT /invoice-choice` does, on an open bill as on a printed one.
   if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
   const chosen =
@@ -490,6 +494,7 @@ async function itemsMove(
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
     sourceId: source.fromBillId,
+    ...(source.mealEndedBy === undefined ? {} : { mealEndedBy: source.mealEndedBy }),
     move: async () => {
       const moved = await moveItemsToNewBill(
         tx,
@@ -573,7 +578,7 @@ export async function payForItems(
     if (earlier !== undefined) return { ...earlier, request: payment(null), replay: true };
     if (emailUnreadable !== undefined) throw emailUnreadable.error;
     await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
-    const { sourceId, move } = await itemsMove(
+    const { sourceId, mealEndedBy, move } = await itemsMove(
       tx,
       deps,
       cfg,
@@ -599,6 +604,7 @@ export async function payForItems(
       sourceId,
       request: payment(await readBillEditState(tx, billId)),
       replay: false,
+      mealEndedBy,
     };
   };
   const pending = diskFullBeforePayment(deps);
@@ -653,12 +659,13 @@ export async function payForItems(
   return withIssuanceTransaction(
     deps.db,
     async (tx) => {
-      const { billId, sourceId, request } = await billFor(tx, false);
+      const { billId, sourceId, request, mealEndedBy } = await billFor(tx, false);
       let reading: TrustedReading | undefined;
       const paid = await takeBillPaymentIn(tx, deps, cfg, billId, request, operator, {
         preRead,
         print,
         read: () => (reading = deps.clock.now()),
+        ...(mealEndedBy === undefined ? {} : { mealEndedBy }),
       });
       return {
         billId,

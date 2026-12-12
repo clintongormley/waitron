@@ -788,6 +788,8 @@ export interface TakeBillPaymentOptions {
   print?: string;
   /** Takes the payment's one clock reading, for a caller that answers beside it on the same one. */
   read?: () => TrustedReading;
+  /** When the meal of the bill's items had ended by, for an invoice issued later. */
+  mealEndedBy?: string;
 }
 
 /** {@link takeBillPayment} of a bill with no counter basket, in the caller's issuance transaction. */
@@ -823,6 +825,7 @@ async function takeBillPaymentWithin(
     print,
     basket,
     read = () => deps.clock.now(),
+    mealEndedBy,
   }: TakeBillPaymentOptions & { basket?: CounterPayment },
 ): Promise<BillPaymentResult | SettledBill> {
   const begun = await beginBillPayment(
@@ -872,7 +875,12 @@ async function takeBillPaymentWithin(
     cfg,
     workingOrderId,
     operator.personId,
-    { figures: begun.figures, printers, guestCount: req.guestCount },
+    {
+      figures: begun.figures,
+      printers,
+      guestCount: req.guestCount,
+      ...(mealEndedBy === undefined ? {} : { mealEndedBy }),
+    },
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
   if (invoice === null) await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);

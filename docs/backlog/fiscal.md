@@ -1109,17 +1109,18 @@ the box adds by itself, and how the record reaches the tax office.
 
 LATER-SALE-DATE (below) says the meal ends at the first of printing the bill, the last payment or
 the close of the business day. Among the paths that issue a receipt on a later day, these still file
-the issue date alone; whether each should carry the payments' or the print's day is open (lane L's
+the issue date alone. Under that rule each should carry the earlier of the print's day and the last
+payment's day, no later than the day the business day ended; what is left is building it (lane L's
 review of #5763):
 
 - **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
   (`line-cancel-api.ts`) passes no payment moment, unchanged since #5662. Tried on #5763's branch,
   11 December: 6.00 paid on 10 December, the Burger cancelled on 11 December, an F2 of 6.00 filed
   11-12-2026 with no sale date, whether or not the bill was opened on the 10th.
-- **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt is issued
-  when the card completes, with no meal end from the printed bill (read, not run).
-- **Pay for items' own new bill** is dated when it is paid, although its dishes were printed
-  earlier (read, not run).
+- **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt, and the
+  receipt for the items paid for, are issued when the card completes, with no meal end from the
+  printed bill (read, not run). Paid in cash or by a hand-keyed card, both take the printed
+  bill's meal end.
 - **A reopened bill its payments do not cover exactly**, printed or paid on a later day, takes no
   meal end from the original printing (read, not run).
 - **Other issues that pass no meal end** (read, not run): moving dishes off a bill

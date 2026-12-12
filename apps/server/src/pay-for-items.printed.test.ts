@@ -728,6 +728,43 @@ describe("Pay for items on a printed bill", () => {
       issuedOn: "10-11-2026",
     });
   });
+
+  it.each([
+    ["cash", cashFor("15.00")],
+    ["a hand-keyed card", { method: "card", applied: "15.00" }],
+  ])(
+    "printed on the 9th, the hake paid for on the 10th in %s: the hake's own receipt files the 9th",
+    async (_, pay) => {
+      const clockAt = (time: string) => {
+        vi.setSystemTime(new Date(`2026-11-${time}:00.000+01:00`));
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+      };
+      clockAt("09T12:00");
+      const party = await seated("soup", "hake");
+      clockAt("09T13:00");
+      await printed(party);
+      clockAt("10T14:00");
+
+      const paid = await payItems(
+        party.tabId,
+        await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], pay),
+      );
+
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      const hake = paid.json.billId as string;
+      expect(await statusOf(venue, hake)).toBe("settled");
+      const { id } = await fixture.invoiceOf(venue, hake);
+      const { kind, total, operationDate, issuedOn } = filedInvoiceOf(venue.db, id);
+      expect({ kind, total, operationDate, issuedOn }).toEqual({
+        kind: "F2",
+        total: "15.00",
+        operationDate: "09-11-2026",
+        issuedOn: "10-11-2026",
+      });
+    },
+  );
 });
 
 describe("Pay for items on a printed bill with an advance", () => {

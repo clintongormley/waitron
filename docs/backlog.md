@@ -239,7 +239,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 - **Receipts issued a day after the meal ended that still carry only the issue date** (fiscal; the
   owner lands it): cancelling a dish on a bill paid the day before, and other paths issuing a
-  receipt on a later day, file no sale date; whether each should is open.
+  receipt on a later day, file no sale date; the date each should carry is decided, and building
+  it is what is left.
   [Detail](backlog/fiscal.md#receipts-issued-a-day-after-the-meal-ended-that-still-carry-only-the-issue-date)
 
 - **Allocated standby adoption still needs the primary's venue copy and fresh establishment
