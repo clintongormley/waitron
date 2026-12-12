@@ -160,8 +160,8 @@ export class WtTabs extends LitElement {
         vertical-align: middle;
       }
       .mark svg {
-        inline-size: 1em;
-        block-size: 1em;
+        inline-size: var(--wt-font-size-md);
+        block-size: var(--wt-font-size-md);
       }
       button:hover {
         background: var(--wt-color-surface);
