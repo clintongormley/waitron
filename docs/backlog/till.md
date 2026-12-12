@@ -696,7 +696,9 @@ the same box above those buttons. Still to move, in this order
 - **Paid, the sheets and the windows that draw their own red line,** and the screens outside the shell (the PIN screen, clocking in). **Show the list**
   goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
-  this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
+  this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint. In an
+  unfinished refund, once ✕ closes "This receipt was cancelled, …", the window no longer says
+  that the refund cannot be recorded.
 - **The floor map, the kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
   stripe; and the new words for a missing permission, a wrong PIN and being logged out.
 
