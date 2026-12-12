@@ -412,7 +412,12 @@ be found is solid teal from the start.
 - **Dashboard sidebar:** flat text rows in muted ink on the page grey; hover brings full ink and a
   white surface. The current page is bold teal text with a teal leading edge and no fill. Group
   headers are small, uppercase and teal, each a collapsible toggle; a search box sits on top.
-- **Tabs:** the selected tab carries a teal underline, the same idea as the sidebar's edge.
+- **Tabs:** the selected tab carries a teal underline, the same idea as the sidebar's edge. A tab
+  holding an invalid setting shows its label in the danger colour with the warning triangle after
+  it, whether or not it is selected; when selected it keeps the teal underline. A Help badge comes
+  after the triangle. Where a phone draws the tabs as sections (Device profiles), the section
+  holding the invalid setting opens, shows its field error and carries no triangle. Owner, 12 Dec
+  2026, "Approve, lane D lands it (Recommended)" (desk `done/20261212-0536-d-5824-tab-warning.md`).
 - **Banner:** full width, the venue's logo (or the Waitron lockup) and the legal name on the left,
   the account menu at the right once signed in.
 
@@ -1005,8 +1010,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   - **The list** (`c1`): the counter opens on Ready to hand over, Preparing and Parked, each headed
     by its name and count; three columns side by side on a till, where an empty one keeps its
     heading and stays blank; stacked on a phone, where an empty one is not shown. A row is the
-    number and name, then muted dishes and minutes (no minutes on a parked row), the amount at the
-    right unless it has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
+    number and name, then muted dishes and minutes (no minutes on a parked row; on
+    a preparing one they turn amber, then red, when it is late), the amount at the right unless it
+    has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
     which also hands it over. The muted dishes are one line, `2 × Croqueta, Caña`, cut with `…`;
     a row opened to its full dish list shows the list instead (owner, 11 Dec 2026, 15:39, "Hide
     summary when open (Recommended)", `~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`;
@@ -1031,7 +1037,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   - **Zone list and All zones** (`c4`): All zones first, then the seating areas under Seating and
     the counters under Counters (the labels only when the device has both). A seating area's
     alert is only a dot in its most urgent alert's colour; a counter row says only "2 ready",
-    muted. All zones gives each counter a card (name with ›, its alert's dot, Ready with the
+    muted, then the dot of its most urgent late order, in line with the seating areas' dots.
+    All zones gives each counter a card (name with ›, its alert's dot, Ready with the
     ready orders' numbers and names, Preparing, Parked, a zero muted). The swipe and arrow loop
     starts at All zones, then the rooms; counters are not in it. The owner: "the alert in the
     dropdown is very long - we should just signal the colour of the alert".
@@ -1109,7 +1116,15 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`). A counter shows
   only its own alerts, on the late order's row (its minutes in amber or red) and as its dot in the
   zone list and on its All zones card; the line of other zones' jobs does not show on a counter
-  (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas").
+  (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas"). All zones'
+  other jobs also list each Counter order that is late in preparation, under the same titles as
+  the tables' ("Chase the Cold bar" in red, "Running late" in amber) with its minutes, then the
+  order and its counter, and a › that opens that counter's list. Tables and Counter orders share
+  one order, the most urgent kind first and the oldest first among late ones. On a till up to
+  1,152 px wide, when a room shares its row with two or more counter cards, the jobs column
+  narrows from 352 to about 304 px and a long title wraps. Owner, 12 Dec 10:43, "Approve, land it
+  (Recommended)" (desk `done/20261211-2256-f-a1988-counter-jobs.md`; pictures
+  `~/waitron-campaign-f/receipts/a1988-counter-preparation-alerts/pictures-1024-fix/`).
 - **Bills left from before an emergency switch:**
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
