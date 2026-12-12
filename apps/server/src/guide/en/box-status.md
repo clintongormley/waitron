@@ -58,7 +58,8 @@ Alerts that belong to none of the rows are counted below the rows, beside **See 
 
 In **Tax agency**, select **filing case** where it appears in an incident or a summary for one
 open case. The case opens over [Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or
-the browser’s link menu opens it in a new tab.
+the browser’s link menu opens it in a new tab. When the same reason covers several records,
+**Go to Fiscal filing** opens the list.
 
 When nothing is wrong, each row says:
 

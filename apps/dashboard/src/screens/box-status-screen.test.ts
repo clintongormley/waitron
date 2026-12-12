@@ -1151,7 +1151,7 @@ describe("dashboard-box-status-screen", () => {
   );
 
   it.each([false, true])(
-    "keeps distinct incident links with a health notice: %s",
+    "shows one reason for 30 matching refusals with a health notice: %s",
     async (withNotice) => {
       const notices: BoxHealth["notices"] = withNotice
         ? [
@@ -1164,54 +1164,79 @@ describe("dashboard-box-status-screen", () => {
             },
           ]
         : [];
-      const first = filingRefusalAlert("record/one");
-      const second = { ...filingRefusalAlert("record/two"), key: "incident:second" };
+      const recordIds = Array.from({ length: 30 }, (_, index) => `record/${index}`);
+      const refusals = recordIds.map((id) => ({
+        ...filingRefusalAlert(id),
+        key: `incident:${id}`,
+      }));
       const { el } = await mount(
         stubApi({}, health({ notices }), [
-          first,
-          second,
-          filingSummaryAlert("record/one", "record/two"),
+          ...refusals,
+          filingSummaryAlert(recordIds[0]!, ...recordIds.slice(1)),
         ]),
         (screen) => screen === "fiscal-filing",
       );
       const tax = q(el, "[data-test=row-tax]")!;
-      expect(tax.querySelector(".line a")?.getAttribute("href")).toBe(
-        withNotice ? undefined : "/fiscal-filing/case/record%2Fone",
+      const reason = alertMessage(refusals[0]!.code, refusals[0]!.params);
+      const lines = [...tax.querySelectorAll(".line, [data-test=row-alert]")];
+      expect(lines.filter((line) => text(line).includes(reason)).map((line) => text(line))).toEqual(
+        [reason],
       );
-      expect(
-        [...tax.querySelectorAll("[data-test=row-alert] a")].map((link) =>
-          link.getAttribute("href"),
-        ),
-      ).toEqual(
-        withNotice
-          ? ["/fiscal-filing/case/record%2Fone", "/fiscal-filing/case/record%2Ftwo"]
-          : ["/fiscal-filing/case/record%2Ftwo"],
-      );
+      expect(text(tax.querySelector(withNotice ? "[data-test=row-alert]" : ".line"))).toBe(reason);
+      expect(tax.querySelectorAll("a")).toHaveLength(0);
+      expect(text(tax.querySelector("[data-test=go-to]"))).toBe("Go to Fiscal filing");
     },
   );
 
-  it("folds repeated incidents for the same case and repeated plain incidents", async () => {
-    const linked = filingRefusalAlert("record/open");
-    const plain = { ...filingRefusalAlert("record/unlisted"), key: "incident:unlisted" };
+  it("links distinct refusal reasons to their own cases", async () => {
+    const first = filingRefusalAlert("record/one");
+    const second = filingRefusalAlert("record/two");
     const { el } = await mount(
       stubApi({}, health(), [
-        linked,
-        { ...linked, key: "incident:linked-repeat" },
-        plain,
-        { ...plain, key: "incident:unlisted-repeat" },
-        filingSummaryAlert("record/open"),
+        first,
+        {
+          ...second,
+          key: "incident:second",
+          params: { ...second.params, mensaje: "Invalid date" },
+        },
+        filingSummaryAlert("record/one", "record/two"),
       ]),
       (screen) => screen === "fiscal-filing",
     );
     const tax = q(el, "[data-test=row-tax]")!;
-    expect(text(tax.querySelector(".line"))).toContain("This record has a filing case.");
-    const alerts = [...tax.querySelectorAll("[data-test=row-alert]")];
-    expect(alerts.map((paragraph) => paragraph.querySelector("a")?.getAttribute("href"))).toEqual([
-      undefined,
-      "/fiscal-filing/case/record%2Fopen",
-    ]);
-    expect(text(alerts[0]!)).toBe(alertMessage(plain.code, plain.params));
+    expect(tax.querySelector(".line a")?.getAttribute("href")).toBe(
+      "/fiscal-filing/case/record%2Fone",
+    );
+    expect(tax.querySelector("[data-test=row-alert] a")?.getAttribute("href")).toBe(
+      "/fiscal-filing/case/record%2Ftwo",
+    );
   });
+
+  it.each([false, true])(
+    "links a repeated refusal only when every incident has the same case (unlisted incident: %s)",
+    async (mixed) => {
+      const linked = filingRefusalAlert("record/open");
+      const unlisted = { ...filingRefusalAlert("record/unlisted"), key: "incident:unlisted" };
+      const { el } = await mount(
+        stubApi({}, health(), [
+          linked,
+          ...(mixed ? [unlisted] : []),
+          { ...linked, key: "incident:linked-repeat" },
+          filingSummaryAlert("record/open"),
+        ]),
+        (screen) => screen === "fiscal-filing",
+      );
+      const tax = q(el, "[data-test=row-tax]")!;
+      const headline = tax.querySelector(".line");
+      const reason = alertMessage(linked.code, linked.params);
+      const href = "/fiscal-filing/case/record%2Fopen";
+      expect(text(headline)).toBe(mixed ? reason : `${reason} This record has a filing case.`);
+      expect(headline?.querySelector("a")?.getAttribute("href")).toBe(mixed ? undefined : href);
+      const alerts = [...tax.querySelectorAll("[data-test=row-alert]")];
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]?.querySelector("a")?.getAttribute("href")).toBe(href);
+    },
+  );
 
   it("keeps the tax row's Go to action for several filing cases", async () => {
     const { el } = await mount(

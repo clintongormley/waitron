@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { alertMessage } from "../i18n/alerts.js";
 import {
   filingCaseLink,
+  type FilingCaseLink,
   openFilingCaseIds,
   renderAlertMessage,
   wholeTimes,
@@ -10,21 +11,30 @@ import type { PartRow } from "./box-status-rows.js";
 
 export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string) => boolean) {
   const openIds = openFilingCaseIds(row.alerts);
-  const seen = new Set<string>();
-  let headline: ReturnType<typeof renderAlertMessage> | undefined;
-  const paragraphs: TemplateResult[] = [];
+  const bySentence = new Map<
+    string,
+    { alert: PartRow["alerts"][number]; caseLink: FilingCaseLink | undefined }
+  >();
   for (const alert of row.alerts) {
     const sentence = alertMessage(alert.code, alert.params);
     const caseLink = filingCaseLink(alert, openIds, canOpen);
-    const key = JSON.stringify([sentence, caseLink?.href ?? null]);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const group = bySentence.get(sentence);
+    if (group === undefined) {
+      bySentence.set(sentence, { alert, caseLink });
+    } else if (group.caseLink?.href !== caseLink?.href) {
+      group.caseLink = undefined;
+    }
+  }
+
+  let headline: ReturnType<typeof renderAlertMessage> | undefined;
+  const paragraphs: TemplateResult[] = [];
+  for (const [sentence, { alert, caseLink }] of bySentence) {
     const words = renderAlertMessage(
       alert,
       caseLink,
       (href, label) => html`<a href=${href}>${label}</a>`,
     );
-    if (headline === undefined && sentence === row.line) {
+    if (sentence === row.line) {
       headline = words;
     } else {
       paragraphs.push(html`<p class="alert" data-test="row-alert">${words}</p>`);
