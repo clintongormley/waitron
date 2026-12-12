@@ -774,12 +774,12 @@ describe("till-app: Back on a wide till's order while a window is open", () => {
       await pressBack(el);
 
       await expect.poll(() => openDialogs(document)).toEqual([]);
-      expect(location.pathname).toBe(address);
+      await expect.poll(() => location.pathname).toBe(address);
       expect(order.isConnected).toBe(true);
 
       await pressBack(el);
       await expect.poll(() => order.isConnected).toBe(false);
-      expect(location.pathname).not.toContain("/table/");
+      await expect.poll(() => location.pathname).not.toContain("/table/");
     },
   );
 });
