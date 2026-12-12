@@ -26,7 +26,9 @@ import {
   RESTRICTED_RESET_WORDS,
   RESTRICTED_RETURN_WORDS,
   RESTRICTED_MAIN_BOX_WORDS,
+  type RestrictedDownloadWords,
 } from "./i18n/restricted-page.js";
+import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import type { ReplacedResetMarker } from "./replaced-reset.js";
 
@@ -135,7 +137,7 @@ export async function readSuccessor(
 }
 
 /** The successor as HTML: its address in bold, then its role where it is known to be main. */
-export function successorText(successor: Successor, locale: SupportedLocale): string {
+export function successorText(successor: Successor, locale: WaitingUiLocale): string {
   if (successor.kind === "id") return `<strong>${escapeHtml(successor.id)}</strong>`;
   const role = successor.main ? ` (${escapeHtml(RESTRICTED_MAIN_BOX_WORDS[locale])})` : "";
   return `<strong>${escapeHtml(successor.host)}</strong>${role}`;
@@ -256,7 +258,7 @@ async function readView(
 /** What the download form shows after a refusal: fields marked beside them, the bottom line. */
 function downloadMessages(
   download: OldBoxDownloadState | undefined,
-  words: (typeof RESTRICTED_DOWNLOAD_WORDS)[SupportedLocale],
+  words: RestrictedDownloadWords,
 ): { email?: string; password?: string; totp?: string; message?: string; askCode: boolean } {
   if (download === undefined) return { askCode: false };
   const shown = refusalMessages(download, words);
@@ -265,7 +267,7 @@ function downloadMessages(
 
 function refusalMessages(
   download: OldBoxDownloadState,
-  words: (typeof RESTRICTED_DOWNLOAD_WORDS)[SupportedLocale],
+  words: RestrictedDownloadWords,
 ): { email?: string; password?: string; totp?: string; message?: string; askCode?: true } {
   switch (download.refusal) {
     case "insecure":
@@ -392,7 +394,7 @@ function downloadSection(view: RestrictedView, locale: SupportedLocale, secure: 
  */
 export function downloadForm(
   introText: string,
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   secure: boolean,
   download?: OldBoxDownloadState,
   returnTo?: string,

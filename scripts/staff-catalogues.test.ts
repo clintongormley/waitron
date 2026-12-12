@@ -13,6 +13,16 @@ import {
 import { catalanBackups, valencianBackups } from "../apps/dashboard/src/i18n/strings/backups.js";
 import { catalanDevices, valencianDevices } from "../apps/dashboard/src/i18n/strings/devices.js";
 import { catalanServers, valencianServers } from "../apps/dashboard/src/i18n/strings/servers.js";
+import {
+  RESTRICTED_DOWNLOAD_WORDS,
+  RESTRICTED_MAIN_BOX_WORDS,
+} from "../apps/server/src/i18n/restricted-page.js";
+import {
+  BUCKET_WAIT_WORDS,
+  REPLACED_PAGE_WORDS,
+  SHUTDOWN_WAIT_WORDS,
+  WAITING_PAGE_WORDS,
+} from "../apps/server/src/i18n/waiting-page.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
 import {
   catalanUsersAndAccessRoles,
@@ -505,6 +515,16 @@ const topics: {
     name: "Valencian recovery pack",
     english: packText("en"),
     base: packText("ca-ES-valencia"),
+  },
+  {
+    name: "Catalan startup waiting pages",
+    english: startupText("en-GB"),
+    base: startupText("ca-ES"),
+  },
+  {
+    name: "Valencian startup waiting pages",
+    english: startupText("en-GB"),
+    base: startupText("ca-ES-valencia"),
   },
   {
     name: "Spanish till order counts",
@@ -1745,6 +1765,38 @@ function packText(locale: keyof typeof PACK_WORDS): Strings {
     cloudQr: cloudQr("{host}"),
   };
 }
+
+function startupText(locale: string): Strings {
+  const wording = (catalogue: Readonly<Record<string, unknown>>) => catalogue[locale];
+  return Object.fromEntries([
+    ...textLeaves("peer", wording(WAITING_PAGE_WORDS)),
+    ...textLeaves("backup", wording(BUCKET_WAIT_WORDS)),
+    ...textLeaves("stopped", wording(SHUTDOWN_WAIT_WORDS)),
+    ...textLeaves("replaced", wording(REPLACED_PAGE_WORDS)),
+    ...textLeaves("download", wording(RESTRICTED_DOWNLOAD_WORDS)),
+    ...textLeaves("successor", wording(RESTRICTED_MAIN_BOX_WORDS)),
+  ]);
+}
+
+function textLeaves(key: string, value: unknown): [string, string][] {
+  if (typeof value === "string") return value === "" ? [] : [[key, value]];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([part, text]) => textLeaves(`${key}.${part}`, text));
+}
+
+it.each([
+  ["ca-ES", catalanServers],
+  ["ca-ES-valencia", valencianServers],
+] as const)(
+  "names the %s carry-on action as quoted in the Servers warning",
+  (locale, dashboard) => {
+    const text = startupText(locale);
+    const action = text["peer.carryOn.action"];
+    expect(action).toBe("Continua com a servidor principal");
+    expect(text["peer.carryOn.heading"]).toBe(action);
+    expect(dashboard["servers.reset_warning"]).toContain(`«${action}»`);
+  },
+);
 
 function orderCounts(strings: Strings): Strings {
   return Object.fromEntries(

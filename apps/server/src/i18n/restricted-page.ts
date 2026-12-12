@@ -1,5 +1,6 @@
 import type { ReturnState } from "../return-records.js";
 import type { SupportedLocale } from "@waitron/shared";
+import type { WaitingUiLocale } from "./waiting-page.js";
 
 /** The words of the page a stepped-down box serves (`../restricted-page.ts`). */
 export const RESTRICTED_PAGE_WORDS: Readonly<
@@ -66,9 +67,11 @@ export const RESTRICTED_RESET_WORDS: Readonly<
 };
 
 /** The successor's role, after its address, where this box knows it is the main box (the waiting page's Carry on, `../carry-on.ts`). */
-export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<SupportedLocale, string>> = {
+export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<WaitingUiLocale, string>> = {
   "en-GB": "main box",
   "es-ES": "servidor principal",
+  "ca-ES": "servidor principal",
+  "ca-ES-valencia": "servidor principal",
 };
 
 /** The page's one line while the return needs the person; a confirmed return needs nothing. */
@@ -145,7 +148,39 @@ export interface RestrictedDownloadWords {
   failed: string;
 }
 
-export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, RestrictedDownloadWords>> =
+const catalanDownload: RestrictedDownloadWords = {
+  email: "Correu electrònic",
+  password: "Contrasenya",
+  totp: "Codi de l’autenticador",
+  throttled: (minutes) =>
+    `Hi ha hagut massa intents incorrectes. El bloqueig acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}.`,
+  emailMissing: "Falta el correu electrònic.",
+  passwordMissing: "Falta la contrasenya.",
+  fixFields: "Hi ha camps marcats que cal corregir.",
+  failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  heading: "Descarrega les dades d’aquest servidor",
+  emergency:
+    "Aquest servidor pot tenir dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborri aquest servidor.",
+  planned: "Descarrega els registres de facturació que el nou servidor principal no té.",
+  waiting:
+    "Si un altre servidor s’ha fet càrrec del local mentre aquest estava apagat o sense connexió, pot ser que aquest tingui dades que l’altre no té. Pots descarregar-les abans que s’esborri aquest servidor.",
+  action: "Descarrega",
+  insecure: "No es poden descarregar les dades d’aquest servidor amb una connexió HTTP.",
+  wipeUnderWay: "No es poden descarregar les dades perquè el servidor s’està esborrant.",
+  otherPage: "La sol·licitud de descàrrega prové d’una altra pàgina.",
+  busy: "Aquest servidor ja està creant el fitxer.",
+  signInRefused:
+    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. Els comptes són els de l’última vegada que aquest servidor portava el local.",
+  passkeyAction: "Inicia sessió amb una passkey",
+  passkeyRefused:
+    "No s’ha pogut iniciar la sessió amb aquesta passkey. Les passkeys són les de l’última vegada que aquest servidor portava el local.",
+  passkeyExpired: "La sol·licitud d’inici de sessió amb passkey ha caducat.",
+  passkeyCancelled: "L’inici de sessió amb passkey no s’ha completat.",
+  totpRequired: "Falta el codi de l’autenticador.",
+  notPermitted: "Aquest compte no pot descarregar les dades d’aquest servidor.",
+};
+
+export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, RestrictedDownloadWords>> =
   {
     "en-GB": {
       email: "Email",
@@ -215,5 +250,21 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, Restric
         "Vuelve a introducir tu contraseña y el código de tu aplicación de autenticación.",
       notPermitted:
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+    },
+    "ca-ES": catalanDownload,
+    "ca-ES-valencia": {
+      ...catalanDownload,
+      heading: "Descarrega les dades d’este servidor",
+      emergency:
+        "Este servidor pot tindre dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborre este servidor.",
+      waiting:
+        "Si un altre servidor s’ha fet càrrec del local mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
+      insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
+      busy: "Este servidor ja està creant el fitxer.",
+      signInRefused:
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor portava el local.",
+      passkeyRefused:
+        "No s’ha pogut iniciar la sessió amb esta passkey. Les passkeys són les de l’última vegada que este servidor portava el local.",
+      notPermitted: "Este compte no pot descarregar les dades d’este servidor.",
     },
   };

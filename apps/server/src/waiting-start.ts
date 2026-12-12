@@ -6,7 +6,6 @@ import type { Database, NodeDatabase } from "@waitron/db";
 import type { SignedMembershipDocument } from "@waitron/membership";
 import type { WaitronModule } from "@waitron/module";
 import { codeOf } from "@waitron/server-kit";
-import type { SupportedLocale } from "@waitron/shared";
 import type { NewerBucketMain } from "./stream-host.js";
 import type { StartedServer } from "./boot.js";
 import { mountCarryOn, type CarryOnTurn } from "./carry-on.js";
@@ -17,7 +16,7 @@ import { createHandoverGate } from "./handover-gate.js";
 import { stepDown, type StepDownRequest, type StepDownResult } from "./handover-stepdown.js";
 import { healthApp, type HealthState } from "./health.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
+import { WAITING_PAGE_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
 import type { Logger } from "./logger.js";
 import { mountNodeApi } from "./node-api.js";
 import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
@@ -167,7 +166,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     const below = async (
       c: Context,
       other: string,
-      locale: SupportedLocale,
+      locale: WaitingUiLocale,
       destination: string,
       download?: OldBoxDownloadState,
     ): Promise<string | { page: string }> => {

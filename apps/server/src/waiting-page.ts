@@ -1,16 +1,12 @@
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import {
-  FALLBACK_LOCALE,
-  isAppError,
-  isDashboardPath,
-  type SupportedLocale,
-} from "@waitron/shared";
+import { FALLBACK_LOCALE, isAppError, isDashboardPath } from "@waitron/shared";
 import {
   BUCKET_WAIT_WORDS,
   REPLACED_PAGE_WORDS,
   SHUTDOWN_WAIT_WORDS,
   WAITING_PAGE_WORDS,
+  type WaitingUiLocale,
 } from "./i18n/waiting-page.js";
 import { codeOf } from "@waitron/server-kit";
 import { errnoOf } from "./errno.js";
@@ -26,7 +22,7 @@ export function failureFields(error: unknown): Record<string, string | null> {
   return { errorCode: codeOf(error), errno: errnoOf(error) ?? null };
 }
 
-export function otherBoxPhrase(names: readonly (string | null)[], locale: SupportedLocale): string {
+export function otherBoxPhrase(names: readonly (string | null)[], locale: WaitingUiLocale): string {
   const text = WAITING_PAGE_WORDS[locale];
   const shown = [...new Set(names.map((name) => name ?? text.otherBox))];
   return shown.length === 0
@@ -71,7 +67,7 @@ function leaveWhenDone(destination: string): string {
 `;
 }
 
-export function renderBucketWaitingPage(locale: SupportedLocale, destination: string): string {
+export function renderBucketWaitingPage(locale: WaitingUiLocale, destination: string): string {
   const { title, body } = BUCKET_WAIT_WORDS[locale];
   return renderLogoBoxPage(
     locale,
@@ -81,7 +77,7 @@ export function renderBucketWaitingPage(locale: SupportedLocale, destination: st
 }
 
 export function renderShutdownWaitingPage(
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   form: string,
   destination: string,
 ): string {
@@ -99,7 +95,7 @@ ${form}${leaveWhenDone(pageReturnPath(destination))}`,
 /** The waiting page, with `section` (escaped HTML, such as the carry-on form) below its body. */
 export function renderWaitingPage(
   other: string,
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   section = "",
   destination = "/",
 ): string {
@@ -122,7 +118,7 @@ ${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(page
 export type WaitingPageSection = (
   c: Context,
   other: string,
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   destination: string,
 ) => Promise<string | { page: string }>;
 

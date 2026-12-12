@@ -27,7 +27,7 @@ import {
   webauthnCredentials,
 } from "@waitron/identity";
 import { signingPasskey } from "@waitron/identity/test/passkey-signer.js";
-import type { SignedMembershipDocument } from "@waitron/membership";
+import type { MembershipNode, SignedMembershipDocument } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   appendHandoverEventTx,
@@ -54,6 +54,19 @@ import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { readBoxAddresses } from "./restricted-page.js";
 import { BOX_FORM_STYLE } from "./guide-pages.js";
 import { startWaiting, type WaitingStartDeps } from "./waiting-start.js";
+
+const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) => {
+      const [tag] = args;
+      return regionalLocales.find((locale) => locale === tag) ?? actual.resolveLoginLocale(...args);
+    },
+  };
+});
 
 const NODE_ID = "00000000-0000-4000-8000-0000000000aa";
 const SPARE_ID = "00000000-0000-4000-8000-0000000000cc";
@@ -789,24 +802,24 @@ describe("the waiting start", () => {
       sockets.push(socket);
       return { incoming: { socket } };
     };
-    const page = async (secure = true) =>
+    const page = async (secure = true, locale = "en-GB") =>
       (
         await h
           .app()
           .request(
             "https://box.test/",
-            { headers: { "accept-language": "en-GB" } },
+            { headers: { "accept-language": locale } },
             secure ? tls() : {},
           )
       ).text();
-    const post = (fields: Record<string, string>, secure = true) =>
+    const post = (fields: Record<string, string>, secure = true, locale = "en-GB") =>
       h.app().request(
         "https://box.test/carry-on",
         {
           method: "POST",
           headers: {
             "content-type": "application/x-www-form-urlencoded",
-            "accept-language": "en-GB",
+            "accept-language": locale,
           },
           body: new URLSearchParams(fields).toString(),
         },
@@ -825,13 +838,20 @@ describe("the waiting start", () => {
     const ADMIN = { email: "owner@example.test", password: "dashPass123" };
     const events = () => suite.node.select().from(nodeHandoverEvents);
     /** This box's held chart in its venue copy, where the known-handover sentence reads addresses. */
-    const holdChart = () =>
+    const holdChart = (successorIsMain = false) =>
       writeNodeMembership(suite.db, {
         ...CHART,
         body: {
           ...CHART.body,
           nodes: [
-            ...CHART.body.nodes,
+            ...CHART.body.nodes.map((entry): MembershipNode =>
+              successorIsMain
+                ? {
+                    ...entry,
+                    standing: entry.nodeId === SPARE_ID ? "serving-primary" : "serving-secondary",
+                  }
+                : entry,
+            ),
             { nodeId: TERRACE_ID, contactUrl: "https://terrace.example", standing: "sell-only" },
           ],
         },
@@ -1118,6 +1138,17 @@ describe("the waiting start", () => {
       );
     });
 
+    it.each(regionalLocales)("renders both HTTPS forms in the %s preview", async (locale) => {
+      const shown = await page(true, locale);
+      expect.soft(shown).toContain(`<html lang="${locale}">`);
+      expect.soft(shown).toContain('action="/carry-on"');
+      expect
+        .soft(shown)
+        .toContain('<button type="submit" disabled>Continua com a servidor principal</button>');
+      expect.soft(shown).toContain('action="/old-box-data"');
+      expect.soft(shown).toContain('<button type="submit">Descarrega</button>');
+    });
+
     it("draws its whole page in the box pages' typeface and colours", async () => {
       const head = (await page()).split("</head>")[0]!;
       const body = /\nbody \{\n([^}]*)\}/.exec(head)?.[1];
@@ -1162,8 +1193,8 @@ describe("the waiting start", () => {
       expect(await events()).toEqual([]);
     });
 
-    it("a box with a restriction refuses `handover.known_handover`", async () => {
-      await holdChart();
+    const recordSuccessor = async (successorIsMain = false) => {
+      await holdChart(successorIsMain);
       await withNodeTransaction(suite.node, (tx) =>
         recordHandoverRestrictionTx(tx, {
           nodeId: NODE_ID,
@@ -1173,6 +1204,10 @@ describe("the waiting start", () => {
           membershipTerm: 4,
         }),
       );
+    };
+
+    it("a box with a restriction refuses `handover.known_handover`", async () => {
+      await recordSuccessor();
       const sentence =
         "This box has already handed over to <strong>spare.example</strong>. It cannot carry on as the main box.";
       const shown = await page();
@@ -1190,6 +1225,18 @@ describe("the waiting start", () => {
       expect(refused).toContain('<a href="/">Back to this box&#39;s status</a>');
       await stillWaiting();
       expect(await events()).toEqual([]);
+    });
+
+    it.each(regionalLocales)("names the known successor in the %s preview", async (locale) => {
+      await recordSuccessor(true);
+      const shown = await page(true, locale);
+      const answer = await post({ ...ADMIN, ...BOTH }, true, locale);
+      expect(answer.status).toBe(409);
+      for (const html of [shown, await answer.text()]) {
+        expect(html).toContain(`<html lang="${locale}">`);
+        expect(html).toContain("<strong>spare.example</strong> (servidor principal)");
+        expect(html).not.toContain("<form");
+      }
     });
 
     it("a box that is the source of an open handover refuses `handover.known_handover`", async () => {
