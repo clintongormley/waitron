@@ -28,7 +28,7 @@ describe("staffing strings", () => {
   it("names the holders, and past the cut-off says how many more", () => {
     const names = (count: number) => Array.from({ length: count }, (_, index) => `P${index + 1}`);
     expect(holderNames([], 5, "en")).toBe("No people");
-    expect(holderNames([], 5, "es")).toBe("Nadie");
+    expect(holderNames([], 5, "es")).toBe("Sin personas");
     expect(holderNames(["Ana", "Marc"], 5, "en")).toBe("Ana, Marc");
     expect(holderNames(names(5), 5, "en")).toBe("P1, P2, P3, P4, P5");
     expect(holderNames(names(6), 5, "en")).toBe("P1, P2, P3, P4, P5 plus 1 more");

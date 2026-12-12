@@ -18,7 +18,7 @@ Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows
 | Department (grey band) | name | its setup notes, as today | `Counter service · Paid before preparation`, or `Table service` |
 | Zone | handle, name | its setup notes, as today | only what the zone sets for itself, for example `Counter service · Paid at collection` |
 
-- The values are today's cell words, so there are no new strings. They explain themselves without their column headings, with one exception: a table-service department with a counter zone also has a counter payment. There the heading goes in front: `Table service · Counter payment: Paid before preparation`, through `phoneRowLabelled`.
+- The values are today's cell words, so this list needs no new strings. They explain themselves without their column headings, with one exception: a table-service department with a counter zone also has a counter payment. There the heading goes in front: `Table service · Counter payment: Paid before preparation`, through `phoneRowLabelled`.
 - A zone that follows its department in everything has no details line. The wide table's dash, and the heading help that explains it, are not needed on a phone.
 - Nothing sits at the end of the name line: neither setting is a status.
 - The details and notes of a zone start under its name, not under its handle.
@@ -40,6 +40,7 @@ Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows
 5. A dated pointer at decision 6 of the 29 Nov spec.
 6. `apps/dashboard/src/screens/access-roles-screen.ts`: use `titleRowStyles` and drop its own heading, toolbar and title margins; the link's words use the page's own name ("Staff roles", "Roles de personal"). Catalan stays as it is: that page has no Catalan name yet.
 7. Prep stations' Add button is cut off at 320 px in Spanish (seen by lane P): let it fit.
+8. `packages/staffing/src/dashboard/strings.ts`: a staff role nobody holds reads "Sin personas" in Spanish instead of "Nadie", which says too little without its label on a phone (the watcher, 12 Dec 05:36). It changes at every width.
 
 The drag code does not change.
 

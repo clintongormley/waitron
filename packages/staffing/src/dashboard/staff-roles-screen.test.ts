@@ -1205,7 +1205,7 @@ describe("the staff roles page", () => {
     await mount(fakeRequest(() => [waiter, runner]));
     expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Roles de personal");
     expect(cells("role-w").slice(0, 3)).toEqual(["Waiter", "En todas partes", "Ana, Marc"]);
-    expect(cells("role-r").slice(0, 3)).toEqual(["Runner", "En todas partes", "Nadie"]);
+    expect(cells("role-r").slice(0, 3)).toEqual(["Runner", "En todas partes", "Sin personas"]);
     expect(el.shadowRoot!.querySelector("[data-test=new-staff-role]")!.textContent!.trim()).toBe(
       "Añadir rol de personal",
     );
