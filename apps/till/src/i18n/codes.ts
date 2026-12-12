@@ -252,10 +252,15 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "copied_bill.unanswered": {
     en: "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
     es: "Esta cuenta viene de la copia con la que arrancó este servidor y todavía no tiene respuesta a «¿Ha pagado esta mesa?».",
+    "ca-ES":
+      "El compte prové de la còpia amb què es va posar en marxa aquest servidor. Encara no s’ha respost «La taula ja ha pagat?».",
+    "ca-ES-valencia":
+      "El compte prové de la còpia amb què es va posar en marxa este servidor. Encara no s’ha respost «La taula ja ha pagat?».",
   },
   "copied_bill.not_marked": {
     en: "This bill no longer needs that answer: another till has answered it, or it is closed.",
     es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada.",
+    "ca-ES": "La pregunta ja s’ha respost en una altra caixa o el compte s’ha tancat.",
   },
   "working_order.out_of_date": {
     en: "Someone else changed this order.",
@@ -506,26 +511,36 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "group.not_held": {
     en: "Those items have already gone to the station.",
     es: "Esos artículos ya se han enviado a la estación.",
+    "ca-ES": "Els plats ja s’han enviat a l’estació.",
   },
   "group.line_cancelled": {
     en: "That item has been cancelled, so there is nothing to send.",
     es: "Ese artículo se ha cancelado, así que no hay nada que enviar.",
+    "ca-ES": "El plat s’ha cancel·lat i no es pot enviar.",
   },
   "group.not_waiting": {
     en: "Only the next group to fire can be snoozed.",
     es: "Solo se puede posponer el siguiente grupo por marchar.",
+    "ca-ES": "Només es pot ajornar el següent grup de plats pendent d’enviar.",
   },
   "group.not_found": {
     en: "Those items are no longer on this table.",
     es: "Esos artículos ya no están en esta mesa.",
+    "ca-ES": "Els plats ja no són en aquesta taula.",
+    "ca-ES-valencia": "Els plats ja no estan en esta taula.",
   },
   "group.held_leaves_party": {
     en: "Items still on hold cannot move to the counter until their group is fired.",
     es: "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo.",
+    "ca-ES":
+      "Els plats en espera no es poden moure al taulell mentre el seu grup estigui pendent d’enviar.",
+    "ca-ES-valencia":
+      "Els plats en espera no es poden moure al taulell mentre el seu grup estiga pendent d’enviar.",
   },
   "group.line_held": {
     en: "This item is on hold and cannot be sent or served yet",
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
+    "ca-ES": "El plat està en espera i encara no es pot enviar ni servir.",
   },
   "deferred_close.ineligible": {
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
@@ -572,18 +587,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.payments_received": {
     en: "This bill has taken payments, so it cannot be merged into another bill.",
     es: "Esta cuenta ya ha recibido pagos, por lo que no se puede añadir a otra cuenta.",
+    "ca-ES": "El compte ja ha rebut pagaments i no es pot afegir a un altre compte.",
   },
   "bill.not_empty": {
     en: "Dishes were added to this bill, so it cannot be closed as empty.",
     es: "Se han añadido platos a esta cuenta, así que no se puede cerrar como vacía.",
+    "ca-ES": "S’han afegit plats al compte i no es pot tancar com a buit.",
   },
   "bill.last_bill": {
     en: "This is now the table's only bill, so it stays open.",
     es: "Ahora es la única cuenta de la mesa, así que sigue abierta.",
+    "ca-ES": "El compte és l’únic de la taula i continua obert.",
   },
   "bill.merge_invoice_choice_required": {
     en: "The bills' invoice details have changed.",
     es: "Los datos de factura de las cuentas han cambiado.",
+    "ca-ES": "Han canviat les dades de facturació dels comptes.",
   },
   "working_order.not_placed": {
     en: "This bill is no longer waiting for payment",
@@ -925,6 +944,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.other_party": {
     en: "That bill belongs to other guests",
     es: "Esa cuenta es de otros clientes",
+    "ca-ES": "El compte és d’uns altres comensals.",
   },
   "bill.received_exceeds_total": {
     en: "The bill would owe less than has already been paid on it.",
@@ -943,6 +963,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.all_items_chosen": {
     en: "These are all the items on this bill.",
     es: "Son todos los artículos de esta cuenta.",
+    "ca-ES": "El compte només té aquests plats.",
+    "ca-ES-valencia": "El compte només té estos plats.",
   },
   "bill.not_overpaid": {
     en: "This bill has nothing paid over what it comes to.",
@@ -1008,6 +1030,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.pay_or_remove_before_move": {
     en: "This bill cannot be moved while it has dishes waiting for payment.",
     es: "Esta cuenta no se puede mover mientras tenga platos pendientes de cobro.",
+    "ca-ES": "El compte no es pot moure mentre tingui plats pendents de cobrament.",
+    "ca-ES-valencia": "El compte no es pot moure mentre tinga plats pendents de cobrament.",
   },
   "bill.not_at_table": {
     en: "This bill is not at a table",
@@ -1309,18 +1333,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "line_recall.discounted": {
     en: "This dish has a discount, so it can't go back to New order.",
     es: "Este plato tiene un descuento, así que no puede volver a Nuevo pedido.",
+    "ca-ES": "El plat té un descompte i no pot tornar a Comanda nova.",
   },
   "line_recall.custom_item": {
     en: "This dish has its own price, so it can't go back to New order.",
     es: "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido.",
+    "ca-ES": "El plat té un preu propi i no pot tornar a Comanda nova.",
   },
   "line_recall.set_menu_dish": {
     en: "This dish is part of a set menu, so it can't go back to New order.",
     es: "Este plato es parte de un menú, así que no puede volver a Nuevo pedido.",
+    "ca-ES": "El plat forma part d’un menú i no pot tornar a Comanda nova.",
   },
   "line_recall.cancelled_part": {
     en: "Part of this dish is cancelled.",
     es: "Parte de este plato está cancelada.",
+    "ca-ES": "S’ha cancel·lat una part del plat.",
   },
   "ticket.already_fired": {
     en: "This item has already been sent and cannot be changed.",

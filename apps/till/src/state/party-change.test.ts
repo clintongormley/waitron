@@ -44,6 +44,21 @@ describe("partyChangeMessage", () => {
     ).toBe("Another device changed 4 and B1, so it has been reloaded. The party is now at B1.");
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("names both destination tables in %s", (locale) => {
+    setLocale(locale);
+    const changed = t("party.changed", locale);
+    const moved = t("party.changed_tables", locale);
+    expect(changed).not.toBe(t("party.changed", "en"));
+    expect(moved).not.toBe(t("party.changed_tables", "en"));
+    expect(
+      partyChangeMessage({
+        tables: tableLabels(tables, ["t4"]),
+        kind: "tables",
+        now: tableLabels(tables, ["t9", "b1"]),
+      }),
+    ).toBe(`${changed.replace("{table}", "4")} ${moved.replace("{tables}", "9 i B1")}`);
+  });
+
   it("names the tables the same way in Spanish", () => {
     setLocale("es");
     expect(

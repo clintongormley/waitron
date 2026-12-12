@@ -699,6 +699,10 @@ export const valencianOrderEntry = {
     "S’ha cancel·lat el tiquet i s’ha reobert el compte. Els plats estan en {shown}.",
   "table.bill_credited_full":
     "S’ha anul·lat la factura de {customer} i s’ha reobert el compte. Els plats estan en {shown}.",
+  "table.bill_paid_on_old_box":
+    "{gone} es va pagar en el servidor anterior i està tancat. Ara es mostra {shown}.",
+  "table.bill_paid_on_old_box_unnumbered":
+    "El compte es va pagar en el servidor anterior i està tancat. Ara es mostra {shown}.",
   "table.bill_gone": "{gone} ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_name_not_open": "El compte ja no està obert i el nom no s’ha guardat.",

@@ -1902,54 +1902,60 @@ describe("till-app", () => {
     expect(currentApi.listStations).toHaveBeenCalledTimes(stationReads + 1);
   });
 
-  it("visibly refuses a service-zone change while the basket has lines", async () => {
-    const zoneOffers = fixtureOffers({ menus: [defaultMenu], products: [coffee] });
-    zoneOffers.zones = [
-      {
-        id: "zone-counter",
-        name: "Counter",
-        departmentId: "department-default",
-        departmentName: "Restaurant",
-        serviceMode: "prepay",
-      },
-      {
-        id: "zone-deli",
-        name: "Deli",
-        departmentId: "department-deli",
-        departmentName: "Deli",
-        serviceMode: "prepay",
-      },
-    ];
-    const listZoneOffers = vi.fn();
-    const { el } = await mountApp({
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(zoneOffers)),
-      listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers),
-      listZoneOffers,
-    });
-    const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    await c.updateComplete;
-    const zoneMenu = shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      "[data-floor-zone-chooser]",
-    )!;
-    await zoneMenu.updateComplete;
-    await userEvent.click(zoneMenu.shadowRoot!.querySelector("button")!);
-    await userEvent.click(
-      zoneMenu.querySelector<HTMLElement>('[data-floor-counter-zone="zone-deli"]')!,
-    );
-    await flush(el);
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
+    "visibly refuses a service-zone change with items in the basket in %s",
+    async (locale) => {
+      const zoneOffers = fixtureOffers({ menus: [defaultMenu], products: [coffee] });
+      zoneOffers.zones = [
+        {
+          id: "zone-counter",
+          name: "Counter",
+          departmentId: "department-default",
+          departmentName: "Restaurant",
+          serviceMode: "prepay",
+        },
+        {
+          id: "zone-deli",
+          name: "Deli",
+          departmentId: "department-deli",
+          departmentName: "Deli",
+          serviceMode: "prepay",
+        },
+      ];
+      const listZoneOffers = vi.fn();
+      const { el } = await mountApp({
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(zoneOffers)),
+        listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers),
+        listZoneOffers,
+      });
+      await toCounter(el);
+      setLocale(locale);
+      await flush(el);
+      const c = counter(el)!;
+      c.store.addProduct(c.products[0]!, "1");
+      await c.updateComplete;
+      const zoneMenu = shell(el)!.shadowRoot!.querySelector<
+        HTMLElementTagNameMap["wt-row-actions"]
+      >("[data-floor-zone-chooser]")!;
+      await zoneMenu.updateComplete;
+      await userEvent.click(zoneMenu.shadowRoot!.querySelector("button")!);
+      await userEvent.click(
+        zoneMenu.querySelector<HTMLElement>('[data-floor-counter-zone="zone-deli"]')!,
+      );
+      await flush(el);
 
-    expect(
-      zoneMenu
-        .querySelector('[data-floor-counter-zone="zone-counter"]')!
-        .getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(c.selectedServiceZoneId).toBe("zone-counter");
-    expect(listZoneOffers).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      t("service_zone.basket_active"),
-    );
-  });
+      expect(
+        zoneMenu
+          .querySelector('[data-floor-counter-zone="zone-counter"]')!
+          .getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(c.selectedServiceZoneId).toBe("zone-counter");
+      expect(listZoneOffers).not.toHaveBeenCalled();
+      const refusal = el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
+      expect(refusal).toContain(t("service_zone.basket_active", locale));
+      expect(refusal).not.toContain(t("service_zone.basket_active", "en"));
+    },
+  );
 
   it("ignores a late counter-zone response and keeps the accepted zone for new orders", async () => {
     const defaultZoneOffers = fixtureOffers({ menus: [defaultMenu], products: [coffee] });

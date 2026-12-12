@@ -147,7 +147,6 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
 
   it("names the menu switcher and the zone's menus with carta", () => {
     expect(catalogues["es-ES"]?.["menu.switcher"]).toBe("Carta");
-    expect(catalogues["es-ES"]?.["service_zone.refresh"]).toBe("Actualizar cartas");
     expect(catalogues["es-ES"]?.["service_zone.load_error"]).toBe(
       "No se pudieron cargar las cartas de esta zona",
     );

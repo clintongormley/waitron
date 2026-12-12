@@ -193,6 +193,24 @@ const tillTableCodes = Object.fromEntries(
   ),
 );
 
+function tillTableChangeText(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^copied_bill\.|^party\.changed(?:_|$)|^departure\.left_unpaid$|^service_zone\.(basket_active|load_error|order_in_progress)$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+const tillTableChangeCodes = Object.fromEntries(
+  Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
+    /^(copied_bill|group|line_recall)\.|^bill\.(payments_received|not_empty|last_bill|merge_invoice_choice_required|other_party|all_items_chosen|pay_or_remove_before_move)$/.test(
+      code,
+    ),
+  ),
+);
+
 const floorHelpKeys = Object.keys(tillHelpEnglish).filter(
   (key): key is keyof typeof tillHelpEnglish => key.startsWith("help.floor."),
 );
@@ -467,7 +485,35 @@ it("uses Valencian prepositions for order destinations and purposes", () => {
     "table.split_guests_at": "Comensals en {table}",
     "table.bill_credited": expect.stringContaining("Els plats estan en {shown}."),
     "table.bill_credited_full": expect.stringContaining("Els plats estan en {shown}."),
+    "party.changed_tables": expect.stringContaining("estan en {tables}"),
+    "party.changed_gone": expect.stringContaining("estan en esta taula"),
+    "service_zone.basket_active": expect.stringContaining("en la cistella"),
+    "service_zone.load_error": expect.stringContaining("d’esta zona"),
+    "copied_bill.body": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.paid": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.close": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.refused_payments": expect.stringContaining("en el servidor anterior"),
+    "copied_bill.refused_unsent": expect.stringContaining("en el servidor anterior"),
+    "table.bill_paid_on_old_box": expect.stringContaining("en el servidor anterior"),
+    "table.bill_paid_on_old_box_unnumbered": expect.stringContaining("en el servidor anterior"),
   });
+  expect(localizedCodeText(tillTableChangeCodes, "ca-ES-valencia")["group.not_found"]).toContain(
+    "estan en esta taula",
+  );
+});
+
+it("explains the blocked zone change in English, Spanish, Catalan and Valencian", () => {
+  const basketRefusal = "service_zone.basket_active";
+  expect(tillEnglish[basketRefusal]).toBe("Could not change zones because the basket has items.");
+  expect(tillSpanish[basketRefusal]).toBe(
+    "No se pudo cambiar de zona porque hay platos en la cesta.",
+  );
+  expect(tillCatalogues["ca-ES"][basketRefusal]).toBe(
+    "No s’ha pogut canviar de zona perquè hi ha plats a la cistella.",
+  );
+  expect(tillCatalogues["ca-ES-valencia"][basketRefusal]).toBe(
+    "No s’ha pogut canviar de zona perquè hi ha plats en la cistella.",
+  );
 });
 
 it("covers the Galician till shell help with translated labels and valid text", () => {
@@ -663,6 +709,18 @@ const topics: {
     english: localizedCodeText(tillTableCodes, "en"),
     base: localizedCodeText(tillTableCodes, "ca-ES"),
     overrides: localizedCodeText(tillTableCodes, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian till table changes, copied bills and zone switching",
+    english: tillTableChangeText(tillEnglish),
+    base: tillTableChangeText(tillCatalogues["ca-ES"]),
+    overrides: tillTableChangeText(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till copied-bill, bill and dish refusals",
+    english: localizedCodeText(tillTableChangeCodes, "en"),
+    base: localizedCodeText(tillTableChangeCodes, "ca-ES"),
+    overrides: localizedCodeText(tillTableChangeCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian till order entry",

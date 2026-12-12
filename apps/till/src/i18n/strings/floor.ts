@@ -6,7 +6,30 @@ export const catalanFloor = {
   "bill_pay.items_own_bill_printed": "S’anul·la el tiquet i es torna a obrir el compte.",
   "bill_pay.items_own_bill_printed_full":
     "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
+  "copied_bill.heading": "La taula ja ha pagat?",
+  "copied_bill.body":
+    "El compte prové de la còpia amb què es va posar en marxa aquest servidor. És possible que es pagués després al servidor anterior.",
+  "copied_bill.normal": "No ha pagat: tracta’l com un compte normal",
+  "copied_bill.paid": "Pagat al servidor anterior",
+  "copied_bill.back": "Torna al compte",
+  "copied_bill.number_body":
+    "El tiquet dels comensals mostra el número de factura del servidor anterior.",
+  "copied_bill.number_label": "Número de factura",
+  "copied_bill.close": "Tanca’l com a pagat al servidor anterior",
+  "copied_bill.unknown": "No se sap",
+  "copied_bill.refused_payments":
+    "El compte ja té un pagament i no es pot tancar com a pagat al servidor anterior.",
+  "copied_bill.refused_payment_in_flight":
+    "Encara no se sap el resultat d’un pagament amb targeta d’aquest compte.",
+  "copied_bill.refused_refund_in_progress":
+    "Una devolució a la targeta d’aquest compte encara espera la resposta del proveïdor de la targeta.",
+  "copied_bill.refused_unsent":
+    "El compte té plats sense enviar i no es pot tancar com a pagat al servidor anterior.",
+  "copied_bill.number_too_long": "El número de factura no pot superar els {max} caràcters",
+  "copied_bill.answered_elsewhere":
+    "La pregunta «La taula ja ha pagat?» ja s’ha respost en un altre dispositiu o el compte s’ha tancat.",
   "counter.floor_ready": "A punt per lliurar",
+  "departure.left_unpaid": "Sense pagar",
   "department_transfer.accept_from": "Accepta el traspàs · de {department}",
   "department_transfer.incoming": "Traspassos entrants pendents",
   "department_transfer.incoming_notice": "Traspàs entrant d’un compte",
@@ -32,6 +55,17 @@ export const catalanFloor = {
   "table.bill_credited_full":
     "S’ha anul·lat la factura ({customer}) i s’ha tornat a obrir el compte. Els plats són a {shown}.",
   "menu.zone_closed": "{zone} està tancada.",
+  "party.changed": "Un altre dispositiu ha modificat {table} i s’han tornat a carregar les dades.",
+  "party.changed_tables": "Els comensals ara són a {tables}.",
+  "party.changed_bills": "Els comptes dels comensals han canviat i queden {amount} per pagar.",
+  "party.changed_gone": "Els comensals ja no són en aquesta taula.",
+  "party.changed_other": "S’han modificat els plats o els comptes dels comensals.",
+  "party.changed_bill_requested": "Els comensals han demanat el compte.",
+  "party.changed_bill_request_cancelled": "S’ha anul·lat la petició de compte dels comensals.",
+  "service_zone.basket_active": "No s’ha pogut canviar de zona perquè hi ha plats a la cistella.",
+  "service_zone.order_in_progress":
+    "No s’ha pogut canviar de zona perquè hi ha una comanda en curs.",
+  "service_zone.load_error": "No s’han pogut carregar les cartes d’aquesta zona.",
   "table.action_guests": "Comensals",
   "table.action_join": "Uneix taules",
   "table.action_move_to_table": "Mou a una altra taula",
@@ -321,6 +355,22 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "copied_bill.body":
+    "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que es pagara després en el servidor anterior.",
+  "copied_bill.paid": "Pagat en el servidor anterior",
+  "copied_bill.close": "Tanca’l com a pagat en el servidor anterior",
+  "copied_bill.refused_payments":
+    "El compte ja té un pagament i no es pot tancar com a pagat en el servidor anterior.",
+  "copied_bill.refused_unsent":
+    "El compte té plats sense enviar i no es pot tancar com a pagat en el servidor anterior.",
+  "copied_bill.refused_payment_in_flight":
+    "Encara no se sap el resultat d’un pagament amb targeta d’este compte.",
+  "copied_bill.refused_refund_in_progress":
+    "Una devolució a la targeta d’este compte encara espera la resposta del proveïdor de la targeta.",
+  "party.changed_tables": "Els comensals ara estan en {tables}.",
+  "party.changed_gone": "Els comensals ja no estan en esta taula.",
+  "service_zone.basket_active": "No s’ha pogut canviar de zona perquè hi ha plats en la cistella.",
+  "service_zone.load_error": "No s’han pogut carregar les cartes d’esta zona.",
   "floor.unsent_yours": "La teua comanda sense enviar: {n} articles",
   "floor.unsent_yours_one": "La teua comanda sense enviar: 1 article",
   "table.action_join": "Unix taules",

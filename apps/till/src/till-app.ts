@@ -4051,21 +4051,21 @@ export class TillApp extends LitElement {
     );
   }
 
-  async #selectCounterZone(
-    zoneId: string,
-    counterFloor = false,
-    fromHistory = false,
-  ): Promise<void> {
+  async #selectCounterZone(zoneId: string, counterFloor = false, fromHistory = false) {
     if (!this.#canOpenCounterZone(zoneId)) return;
-    if (this.#counterHasItems || this.#counterOrderInFlight()) {
-      // The zone the counter is already on changes no service area, so it acts as the Counter tab.
+    const hasItems = this.#counterHasItems;
+    if (hasItems || this.#counterOrderInFlight()) {
       if (zoneId === this.counterServiceZoneId) {
-        if (this.errorKey === "service_zone.basket_active") this.errorKey = undefined;
+        if (
+          this.errorKey === "service_zone.basket_active" ||
+          this.errorKey === "service_zone.order_in_progress"
+        )
+          this.errorKey = undefined;
         if (this.activeTabKey !== "counter" || this.drill !== undefined)
           this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
         return;
       }
-      this.errorKey = "service_zone.basket_active";
+      this.errorKey = hasItems ? "service_zone.basket_active" : "service_zone.order_in_progress";
       this.requestUpdate();
       return;
     }
