@@ -167,7 +167,7 @@ export class TillManagerPin extends LitElement {
       return;
     }
     if (this.draft !== this.first) {
-      this.draft = "";
+      this.first = this.draft = "";
       this.error = t("visit.pin_mismatch");
       return;
     }
@@ -178,7 +178,13 @@ export class TillManagerPin extends LitElement {
       this.#pick();
       this.saved = true;
     } catch (error) {
-      this.error = codeMessage((error as { code?: string } | null)?.code ?? "server.internal");
+      const code = (error as { code?: string } | null)?.code;
+      this.error =
+        code === "person.not_found"
+          ? t("manager_pin.unavailable")
+          : code === "person.holds_more" || code === "authorization.not_permitted"
+            ? t("manager_pin.refused")
+            : codeMessage(code ?? "server.internal");
       this.first = this.draft = "";
     } finally {
       this.busy = false;

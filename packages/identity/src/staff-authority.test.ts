@@ -257,7 +257,7 @@ describe("non-admin sign-in authority", () => {
       ["email", "password", "PIN replacement", "PIN clearing"].includes(name),
     ),
   )("keeps a manager's own $name change available", async ({ change, field }) => {
-    const actor = await openManagementSession(suite.db, "manager");
+    const actor = await managerWithoutAdminAuthority();
     const before = await row(actor.personId);
     await run((tx) => change(tx, actor.token, actor.personId.toUpperCase()));
     expect((await row(actor.personId))[field]).not.toEqual(before[field]);

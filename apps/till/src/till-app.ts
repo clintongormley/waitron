@@ -13371,7 +13371,7 @@ export class TillApp extends LitElement {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout(false, true) }}
-                          .managerPin=${!signingIn && this.permissions.includes("person.manage") ? { api: this.api, session: this.#operatorSession } : undefined}
+                          .managerPin=${!signingIn && this.permissions.includes("person.manage") && this.permissions.includes("person.admin") ? { api: this.api, session: this.#operatorSession } : undefined}
                           .legalName=${this.issuer?.venueName ?? ""}
                           .clockAvailable=${this.#ownTime.clockAvailable}
                           .clockState=${this.#ownTime.clockState}
