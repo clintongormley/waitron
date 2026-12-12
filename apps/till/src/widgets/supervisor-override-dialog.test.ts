@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "@waitron/ui/src/components/wt-banner.js";
-import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
+import { slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
@@ -1189,6 +1189,14 @@ describe("every form of the prompt draws alike", () => {
       for (let frame = 0; frame < 3; frame++)
         await new Promise((resolve) => requestAnimationFrame(resolve));
     };
+    /** Its first approver chosen, once a rising sheet has stopped moving. */
+    async function settled(form: Form) {
+      const { el } = await mount(forms[form]);
+      const panel = root(el).querySelector("wt-full-screen-panel");
+      if (panel) await slidIn(panel);
+      await chooseApprover(el, "sup-1");
+      return el;
+    }
     const wrongPin = { code: "pin.invalid", personId: "sup-1" };
     const wait = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 };
     const linesOf = (words: Element) => {
@@ -1201,7 +1209,7 @@ describe("every form of the prompt draws alike", () => {
     };
 
     it.each(allForms)("draws as the floating refusal box, in the %s", async (form) => {
-      const el = await chosen(form);
+      const el = await settled(form);
       el.error = wrongPin;
       await el.updateComplete;
       const box = document.createElement("wt-banner");
@@ -1247,7 +1255,7 @@ describe("every form of the prompt draws alike", () => {
         await pageAt(width, height);
         try {
           for (const error of [wrongPin, wait]) {
-            const el = await chosen(form);
+            const el = await settled(form);
             el.error = error;
             await el.updateComplete;
             await frames();
@@ -1255,9 +1263,9 @@ describe("every form of the prompt draws alike", () => {
             const cancel = boxOf(el, ".cancel");
             expect(box.left).toBeCloseTo(cancel.left, 0);
             expect(box.right).toBeCloseTo(boxOf(el, ".authorize").right, 0);
-            expect(cancel.top - box.bottom).toBeCloseTo(8, 0);
             for (const key of keysOf(el))
               expect(key.bottom, `${key.key} and the strip`).toBeLessThanOrEqual(box.top);
+            expect(cancel.top - box.bottom).toBeCloseTo(8, 0);
             cleanupWidgets();
           }
         } finally {
@@ -1279,7 +1287,7 @@ describe("every form of the prompt draws alike", () => {
       async (form, width, height) => {
         await pageAt(width, height);
         try {
-          const el = await chosen(form);
+          const el = await settled(form);
           await typePin(el, "1111");
           root(el).querySelector<HTMLElement>(".authorize")!.click();
           await el.updateComplete;
@@ -1304,7 +1312,7 @@ describe("every form of the prompt draws alike", () => {
     );
 
     it.each(allForms)("goes when Authorise is pressed, and comes back, in the %s", async (form) => {
-      const el = await chosen(form);
+      const el = await settled(form);
       el.error = wrongPin;
       await el.updateComplete;
       await typePin(el, "2222");
@@ -1316,7 +1324,7 @@ describe("every form of the prompt draws alike", () => {
     });
 
     it.each(allForms)("goes when another approver is chosen, in the %s", async (form) => {
-      const el = await chosen(form);
+      const el = await settled(form);
       el.error = wrongPin;
       await el.updateComplete;
       await typePin(el, "2");

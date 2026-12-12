@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { chooseApprover } from "./approval-step.test-helpers.js";
@@ -94,6 +95,7 @@ describe.each(["light", "dark"] as const)(
         },
         theme,
       );
+      await slidIn(el.shadowRoot!.querySelector("wt-full-screen-panel")!);
       await chooseApprover(el, "sup-1");
       el.error = { code: "pin.invalid", personId: "sup-1" };
       await expect.element(page.getByRole("alert")).toHaveTextContent("Wrong PIN.");
