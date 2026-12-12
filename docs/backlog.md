@@ -535,6 +535,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Not served and Fire confirmations share a file, and Take over draft has its own.
   New order’s draft dishes, routing warnings, Send and Undo share a file.
   Table Order’s action window holds the draft and draws the table and bill action steps.
+  The Floor keeps its table dialogs and refusal sentences in separate files. The zone calculation
+  is the next Floor move.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till

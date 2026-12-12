@@ -18,14 +18,8 @@ import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { floorListCard, floorWaitingDialog } from "./floor-list-cards.js";
-import {
-  floorSeatDialog,
-  readSeatBooking,
-  seatHeading,
-  type FloorSeating,
-} from "./floor-seating.js";
-import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
+import { floorListCard } from "./floor-list-cards.js";
+import type { FloorSeating } from "./floor-seating.js";
 import { floorBookingRefusal, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
@@ -66,36 +60,16 @@ import {
   buildZoneTabs,
   floorRingStyles,
   floorTrayStyles,
-  inNumberOrder,
   resolveActiveTabKey,
 } from "@waitron/ui";
 import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
+import type { FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import { FloorBookingMove, type FloorRefusal } from "../widgets/floor-move-booking.js";
 import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
-import "../widgets/today-name-dialog.js";
-import type {
-  TillTodayNameDialog,
-  TodayNameDetail,
-  TodayNameRefusal,
-} from "../widgets/today-name-dialog.js";
 import "../widgets/floor-zone-menu.js";
 import { codeMessage } from "../i18n/codes.js";
-import {
-  detailsHeading,
-  groupName,
-  needsMovingToday,
-  normalGroupName,
-  onTodaysPlan,
-  savedNameUnder,
-  seatsGuests,
-  sheetActions,
-  shownName,
-  tableSentence,
-  tablesTitle,
-  type CarriedRevision,
-} from "../state/floor-today.js";
+import { needsMovingToday, seatsGuests, type CarriedRevision } from "../state/floor-today.js";
 import { floorMapCopy, listedTables, mapTables } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
@@ -123,11 +97,10 @@ import {
 import {
   FloorJobActions,
   type FloorBillRequest,
-  type FloorOrderOpen,
   type FloorJobSettled,
 } from "../state/floor-job-actions.js";
 
-import { type Waiting, needsClearing } from "./floor-table-indicators.js";
+import { needsClearing } from "./floor-table-indicators.js";
 
 import {
   FloorLayoutEdits,
@@ -136,31 +109,18 @@ import {
   type Refused,
   type ZonedTable,
 } from "./till-floor-layout-edits.js";
+import {
+  FloorTableDialogs,
+  type FloorTableDetails,
+  type Renaming,
+} from "./till-floor-table-dialogs.js";
+import { floorRefusalText } from "./till-floor-refusal-text.js";
+
 export type {
   FloorJoinRefusal,
   FloorRefreshDetail,
   TodayAction,
 } from "./till-floor-layout-edits.js";
-
-export interface RenameShown {
-  table: TableState;
-  heading: string;
-  normalName: string;
-  savedValue: string;
-}
-
-export interface Renaming {
-  tableId: string;
-  /** The name at opening. The waiter's draft lives in the window's own `value`; this one is never
-   * changed, so a floor read never replaces what the waiter typed. */
-  value: string;
-  /** The tables of its group at opening, or null: a rename in a group renames the group, so the
-   * window closes when that changes before Save. */
-  group: string | null;
-  /** What the window showed at Save, until the answer arrives. */
-  sent: RenameShown | null;
-  refusal: TodayNameRefusal | null;
-}
 
 function placedAt(table: TableState, pending: Map<string, TodayPlacement>): TableState {
   const placement = pending.get(table.id);
@@ -236,7 +196,7 @@ export class TillFloorScreen extends LitElement {
     party: NonNullable<TableState["party"]>,
   ) => boolean;
   readonly #jobActions = new FloorJobActions(this, (cause) => {
-    this.refusal = cause === null ? null : this.#refusalText((cause ?? {}) as Refused);
+    this.refusal = cause === null ? null : floorRefusalText(this.tables, (cause ?? {}) as Refused);
   });
   #jobChange = Number.POSITIVE_INFINITY;
   /** The device has a station view, so each station's ready work links into it. */
@@ -268,30 +228,31 @@ export class TillFloorScreen extends LitElement {
   @state() private clearing: TableState | null = null;
   @state() private moving: TableState | null = null;
   /** The table whose details sheet is open, read afresh from `tables` on each render. */
-  @state() private details: { tableId: string; restoreFocus: () => void; draft: boolean } | null =
-    null;
+  @state() private details: FloorTableDetails | null = null;
   @state() private refusal: FloorRefusal = null;
   @state() private renaming: Renaming | null = null;
 
   readonly #layoutEdits = new FloorLayoutEdits({
     host: this,
     zone: () => this.#zone,
-    openTable: (table, seat, seatingRefusal) => this.#openTable(table, seat, seatingRefusal),
-    shownAs: (table) => this.#shownAs(table),
-    linkOf: (table) => this.#linkOf(table),
-    linkName: (linkId) => this.#linkName(linkId),
-    mergeName: (table) => this.#mergeName(table),
-    refusalText: (refused, withBookingTime) => this.#refusalText(refused, withBookingTime),
+    openTable: (table, seat, seatingRefusal) =>
+      this.#tableDialogs.openTable(table, seat, seatingRefusal),
+    shownAs: (table) => this.#tableDialogs.shownAs(table),
+    linkOf: (table) => this.#tableDialogs.linkOf(table),
+    linkName: (linkId) => this.#tableDialogs.linkName(linkId),
+    mergeName: (table) => this.#tableDialogs.mergeName(table),
+    refusalText: (refused, withBookingTime) =>
+      floorRefusalText(this.tables, refused, withBookingTime),
     setRefusal: (refusal, booked) => (this.refusal = this.#bookingMove.offer(refusal, booked)),
     clearRefusedZone: () => {
       this.refusedZoneId = null;
     },
     requestFloorRefresh: (detail) => this.#requestFloorRefresh(detail),
     openRename: (table) => {
-      this.renaming = this.#renameOpening(table);
+      this.renaming = this.#tableDialogs.renameOpening(table);
     },
     renaming: () => this.renaming,
-    renameShown: (renaming) => this.#renameShown(renaming),
+    renameShown: (renaming) => this.#tableDialogs.renameShown(renaming),
     setRenaming: (renaming) => {
       this.renaming = renaming;
     },
@@ -320,12 +281,50 @@ export class TillFloorScreen extends LitElement {
   );
   readonly #deliveryMove = new FloorDeliveryMove(this, () => this.#requestFloorRefresh());
 
+  readonly #tableDialogs = new FloorTableDialogs({
+    host: this,
+    zone: () => this.#zone,
+    showAllZones: () => this.#showAllZones,
+    drawnAt: () => this.#drawnAt,
+    emit: (type, detail) => this.#emit(type, detail),
+    layoutEdits: this.#layoutEdits,
+    jobActions: this.#jobActions,
+    deliveryMove: this.#deliveryMove,
+    seating: () => this.seating,
+    setSeating: (value) => {
+      this.seating = value;
+    },
+    clearing: () => this.clearing,
+    setClearing: (value) => {
+      this.clearing = value;
+    },
+    moving: () => this.moving,
+    setMoving: (value) => {
+      this.moving = value;
+    },
+    details: () => this.details,
+    setDetails: (value) => {
+      this.details = value;
+    },
+    renaming: () => this.renaming,
+    setRenaming: (value) => {
+      this.renaming = value;
+    },
+    setRefusal: (value) => {
+      this.refusal = value;
+    },
+    setRefusedZoneId: (value) => {
+      this.refusedZoneId = value;
+    },
+  });
+
   constructor() {
     super();
     new FloorTablePress(
       this,
       (id) => this.tables.find((table) => table.id === id)?.party?.id,
-      (tableId, restoreFocus, draft) => this.#showDetails(tableId, restoreFocus, draft),
+      (tableId, restoreFocus, draft) =>
+        this.#tableDialogs.showDetails(tableId, restoreFocus, draft),
     );
     new AllZonesPaging(this, (direction) => this.#pageZone(direction));
   }
@@ -390,7 +389,7 @@ export class TillFloorScreen extends LitElement {
     this.#zone = this.#zoneOnScreen();
     this.refusal = this.#bookingMove.reconcile(this.#zone, this.refusal);
     this.#layoutEdits.reconcileDialogs();
-    if (this.renaming !== null && this.#renameShown(this.renaming) === undefined) {
+    if (this.renaming !== null && this.#tableDialogs.renameShown(this.renaming) === undefined) {
       if (this.renaming.refusal !== null) this.refusal = codeMessage(this.renaming.refusal.code);
       this.renaming = null;
     }
@@ -497,219 +496,14 @@ export class TillFloorScreen extends LitElement {
     this.#reminderTimer = setTimeout(() => this.requestUpdate(), delayUntil(next));
   }
 
-  #openTable(
-    table: TableState,
-    seat: { heading: string; withTableIds: string[] } | null = null,
-    seatingRefusal?: string,
-    job?: FloorOrderOpen,
-  ): void {
-    if (this.offlineAt !== undefined || !this.tables.some(({ id }) => id === table.id)) return;
-    if (needsClearing(table)) {
-      this.clearing = table;
-      return;
-    }
-    if (needsMovingToday(table)) {
-      this.moving = table;
-      return;
-    }
-    if (table.party === null && !table.hasOpenTab) {
-      const zone = this.zones.find((candidate) => candidate.id === table.zoneId);
-      if (zone !== undefined && (!seatsGuests(zone) || (zone.closed && !this.canChangeToday))) {
-        this.refusal = null;
-        this.refusedZoneId = zone.id;
-        return;
-      }
-      this.refusedZoneId = null;
-      if (!this.canChangeToday) {
-        this.refusal = codeMessage("device.forbidden_action");
-        return;
-      }
-      if (seatingRefusal !== undefined) {
-        this.refusal = seatingRefusal;
-        return;
-      }
-      const seating =
-        seat === null
-          ? { table, ...seatHeading(table, this.#mergeOf(table)), booking: undefined }
-          : { table, ...seat, booking: null };
-      this.seating = seating;
-      if (seat === null) void this.#readSeatBooking(seating);
-      return;
-    }
-    this.#emit("open-table", { tableId: table.id, seated: true, ...job });
-  }
-
-  async #readSeatBooking(seating: FloorSeating): Promise<void> {
-    const { api, operatorSession } = this;
-    const booking = await readSeatBooking(api, seating.table.id);
-    if (
-      this.isConnected &&
-      this.seating === seating &&
-      this.api === api &&
-      this.operatorSession === operatorSession
-    )
-      this.seating = { ...seating, booking };
-  }
-
-  #onSeatConfirm(detail: SeatConfirmDetail, seating: FloorSeating): void {
-    if (
-      this.seating !== seating ||
-      !this.canChangeToday ||
-      [seating.table.id, ...(seating.withTableIds ?? [])].some(
-        (id) => !this.tables.some((table) => table.id === id),
-      )
-    )
-      return;
-    this.seating = null;
-    const { table, withTableIds } = seating;
-    this.#emit("open-table", {
-      tableId: table.id,
-      seated: false,
-      ...detail,
-      ...(withTableIds === undefined ? {} : { withTableIds }),
-    });
-  }
-
   #onDetails(event: Event): void {
     event.stopPropagation();
     const tableId = (event as CustomEvent<{ tableId: string }>).detail.tableId;
     const opener = (event.currentTarget as WtFloorMap).tableOpener(tableId);
-    this.#showDetails(tableId, () => opener?.focus({ preventScroll: true }), this.#compactFloor);
-  }
-
-  #showDetails(tableId: string, restoreFocus: () => void, draft: boolean): void {
-    if (this.offlineAt === undefined && this.tables.some(({ id }) => id === tableId))
-      this.details = { tableId, restoreFocus, draft };
-  }
-
-  /** The tables of the merge `table` is drawn in, or null for a table drawn on its own. */
-  #mergeOf(table: TableState): TableState[] | null {
-    const joinId = table.today?.joinId;
-    if (joinId == null) return null;
-    if (this.#showAllZones && table.zoneId !== this.#zone.activeKey) {
-      if (!onTodaysPlan(table)) return null;
-      return this.tables.filter(
-        (each) =>
-          each.zoneId === table.zoneId && each.today?.joinId === joinId && onTodaysPlan(each),
-      );
-    }
-    const ids = new Set(
-      this.#zone.onMap.filter((drawn) => drawn.joinId === joinId).map((drawn) => drawn.id),
-    );
-    return ids.has(table.id) ? this.#zone.visible.filter((each) => ids.has(each.id)) : null;
-  }
-
-  /** The name of the merge `table` is drawn in, or null for a table drawn on its own. */
-  #mergeName(table: TableState): string | null {
-    const members = this.#mergeOf(table);
-    return members === null ? null : groupName(members);
-  }
-
-  /** The name `table` is shown under: its merge's, else its own. */
-  #shownAs(table: TableState): string {
-    return this.#mergeName(table) ?? shownName(table);
-  }
-
-  /** The party `table` is linked to on the map (a party drawn as two or more groups), or null. */
-  #linkOf(table: TableState): string | null {
-    return this.#zone.onMap.find((drawn) => drawn.id === table.id)?.linkId ?? null;
-  }
-
-  /** A linked party's name as one list: every one of its tables, a group with a name for today
-   * by that name once, in their first tables' order. */
-  #linkName(linkId: string): string {
-    const ids = new Set(
-      this.#zone.onMap.filter((drawn) => drawn.linkId === linkId).map((drawn) => drawn.id),
-    );
-    const tables = this.#zone.visible.filter((each) => ids.has(each.id));
-    if (tables.every((each) => each.today?.name == null && each.today?.joinName == null))
-      return tablesTitle(tables.map((each) => each.label).sort(inNumberOrder));
-    const groups = new Map<string, TableState[]>();
-    for (const each of tables) {
-      const key = each.today?.joinId ?? `table:${each.id}`;
-      groups.set(key, [...(groups.get(key) ?? []), each]);
-    }
-    const firstLabel = (members: TableState[]) =>
-      members.map((each) => each.label).sort(inNumberOrder)[0]!;
-    return tablesTitle(
-      [...groups.values()]
-        .sort((a, b) => inNumberOrder(firstLabel(a), firstLabel(b)))
-        .flatMap((members) => {
-          const joinName = members[0]!.today?.joinName;
-          return joinName == null ? members.map(shownName).sort(inNumberOrder) : [joinName];
-        }),
-    );
-  }
-
-  #detailsSheet(): TemplateResult | typeof nothing {
-    const details = this.details;
-    if (details === null) return nothing;
-    const table = this.tables.find((candidate) => candidate.id === details.tableId)!;
-    const heading = detailsHeading(table, this.#mergeName(table));
-    const close = () => {
-      if (this.details !== details) return;
-      this.details = null;
-      details.restoreFocus();
-    };
-    return floorDetailsSheet({
-      table,
-      close,
-      heading,
-      savedName: savedNameUnder(table, heading),
-      now: this.#drawnAt,
-      primary: this.#detailsPrimary(table, details.draft),
-      actions: this.canChangeToday,
-      canSnoozeWarnings: this.canSnoozeWarnings,
-      tables: this.tables,
-      offersJoinWith: this.#layoutEdits.offersJoinWith(table),
-      api: this.api,
-      pendingDraftSave: this.pendingDraftSave,
-      billBusy: this.#jobActions.busy,
-      choose: (kind, partyId) =>
-        this.#openTable(table, null, undefined, {
-          floorAction: { kind, partyId },
-          ...(details.draft ? { draft: true } : {}),
-        }),
-      requestBill: (party, requested) => void this.#jobActions.requestBill(party, requested, close),
-      todayAction: (event) => this.#layoutEdits.onTodayAction(event),
-      moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
-    });
-  }
-
-  #detailsPrimary(table: TableState, draft: boolean): FloorDetailsOptions["primary"] {
-    if (needsClearing(table))
-      return { label: "floor.mark_cleared", run: () => this.#markCleared(table) };
-    if (needsMovingToday(table))
-      return this.canChangeToday
-        ? { label: "floor.mark_moved", run: () => this.#markMoved(table) }
-        : undefined;
-    if (table.party !== null || table.hasOpenTab)
-      return {
-        label: "floor.menu_open",
-        run: () => this.#openTable(table, null, undefined, draft ? { draft: true } : undefined),
-      };
-    if (this.canChangeToday) return { label: "floor.menu_seat", run: () => this.#openTable(table) };
-  }
-
-  #markCleared(table: TableState): void {
-    if (this.offlineAt !== undefined || !this.tables.some(({ id }) => id === table.id)) return;
-    this.clearing = null;
-    this.#emit("mark-cleared", { tableId: table.id });
-  }
-
-  #markMoved(table: TableState): void {
-    if (this.offlineAt !== undefined) return;
-    this.moving = null;
-    this.#layoutEdits.sendTodayAction(table, "mark-moved", (api, sent) =>
-      api.markMovedToday(table.id, sent),
-    );
-  }
-
-  #leaveHere(table: TableState): void {
-    if (this.offlineAt !== undefined) return;
-    this.moving = null;
-    this.#layoutEdits.sendTodayAction(table, "leave-here", (api, sent) =>
-      api.leaveHereToday(table.id, sent),
+    this.#tableDialogs.showDetails(
+      tableId,
+      () => opener?.focus({ preventScroll: true }),
+      this.#compactFloor,
     );
   }
 
@@ -755,120 +549,12 @@ export class TillFloorScreen extends LitElement {
     const { tableId } = (event as CustomEvent<{ tableId: string }>).detail;
     const found = this.tables.find((table) => table.id === tableId);
     if (found !== undefined)
-      this.#openTable(found, null, undefined, this.#compactFloor ? { draft: true } : undefined);
-  }
-
-  #refusalText(refused: Refused, withBookingTime = false): string {
-    const code = refused.code ?? "server.internal";
-    return this.#namedRefusal(code, refused, withBookingTime) ?? codeMessage(code);
-  }
-
-  /** The refusal's sentence naming its tables, or undefined when it names none or the floor read no
-   * longer has one of them. */
-  #namedRefusal(code: string, refused: Refused, withBookingTime: boolean): string | undefined {
-    const tableOf = (id: unknown) => this.tables.find((each) => each.id === id);
-    switch (code) {
-      case "table.needs_moving": {
-        const table = tableOf(refused.tableId);
-        return table === undefined ? undefined : tableSentence(table, "floor.needs_moving_first");
-      }
-      case "table.booked": {
-        const table = tableOf(refused.tableId);
-        if (table === undefined) return undefined;
-        return withBookingTime && typeof refused.time === "string"
-          ? fill(tableSentence(table, "floor.booked_at"), {
-              time: refused.time,
-            })
-          : tableSentence(table, "floor.booked_first");
-      }
-      case "table.open_delivery_order": {
-        const table = tableOf(refused.tableId);
-        return table === undefined ? undefined : tableSentence(table, "floor.open_delivery_first");
-      }
-
-      default:
-        return undefined;
-    }
-  }
-
-  /** A table in a group renames the group. */
-  #renameOpening(table: TableState): Renaming {
-    const members = this.#mergeRead(table);
-    return {
-      tableId: table.id,
-      value: (members === null ? table.today?.name : table.today?.joinName) ?? "",
-      group: this.#groupKey(table),
-      sent: null,
-      refusal: null,
-    };
-  }
-
-  /** The tables of `table`'s merge in the floor read now, or null for a table on its own.
-   * `#mergeOf` gives the merge as last drawn, which a floor read can be ahead of. */
-  #mergeRead(table: TableState): TableState[] | null {
-    const joinId = table.today?.joinId ?? null;
-    if (joinId === null || !onTodaysPlan(table)) return null;
-    return this.tables.filter(
-      (each) => each.zoneId === table.zoneId && each.today?.joinId === joinId && onTodaysPlan(each),
-    );
-  }
-
-  #groupKey(table: TableState): string | null {
-    const members = this.#mergeRead(table);
-    return members === null
-      ? null
-      : members
-          .map((each) => each.id)
-          .sort()
-          .join(" ");
-  }
-
-  /** The table Rename was opened on, while it still offers Rename. */
-  #renamable(tableId: string): TableState | undefined {
-    return this.tables.find((each) => each.id === tableId && sheetActions(each).includes("rename"));
-  }
-
-  /** While its name is out, the window keeps what it showed until its table leaves the floor read;
-   * otherwise it is shown, as the floor reads the table now, while the table offers Rename in the
-   * group it was opened in. */
-  #renameShown(renaming: Renaming): RenameShown | undefined {
-    if (renaming.sent !== null)
-      return this.tables.some((each) => each.id === renaming.tableId) ? renaming.sent : undefined;
-    const table = this.#renamable(renaming.tableId);
-    if (table === undefined || this.#groupKey(table) !== renaming.group) return undefined;
-    const members = this.#mergeRead(table);
-    const name = members === null ? shownName(table) : groupName(members);
-    return {
-      table,
-      heading: t("floor.rename_title").replace("{table}", () => name),
-      normalName: members === null ? table.label : normalGroupName(members),
-      savedValue: (members === null ? table.today?.name : table.today?.joinName) ?? "",
-    };
-  }
-
-  #renameWindow(): TemplateResult | typeof nothing {
-    const renaming = this.renaming;
-    const shown = renaming === null ? undefined : this.#renameShown(renaming);
-    if (renaming === null || shown === undefined) return nothing;
-    return html`<till-today-name-dialog
-      .heading=${shown.heading}
-      .value=${renaming.value}
-      .savedValue=${shown.savedValue}
-      .normalName=${shown.normalName}
-      .busy=${renaming.sent !== null}
-      .refusal=${renaming.refusal}
-      @today-name-confirm=${(event: CustomEvent<TodayNameDetail>) => {
-        event.stopPropagation();
-        void this.#layoutEdits.rename(
-          event.currentTarget as TillTodayNameDialog,
-          event.detail.name,
-        );
-      }}
-      @today-name-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.renaming = null;
-      }}
-    ></till-today-name-dialog>`;
+      this.#tableDialogs.openTable(
+        found,
+        null,
+        undefined,
+        this.#compactFloor ? { draft: true } : undefined,
+      );
   }
 
   #requestFloorRefresh(detail?: FloorRefreshDetail, movedBooking?: boolean): void {
@@ -1054,7 +740,7 @@ export class TillFloorScreen extends LitElement {
       jobs === null
         ? nothing
         : floorJobList(jobs, this.#drawnAt, {
-            open: (table, job) => this.#openTable(table, null, undefined, job),
+            open: (table, job) => this.#tableDialogs.openTable(table, null, undefined, job),
             card: (table) => this.#card(table),
             allZones: this.#showAllZones,
             rooms: this.#showAllZones ? this.#zone.tabs : undefined,
@@ -1066,8 +752,8 @@ export class TillFloorScreen extends LitElement {
             collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
             canFire: this.canChangeToday,
             canPay: this.canPayFloorJobs,
-            clear: (table) => this.#markCleared(table),
-            move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
+            clear: (table) => this.#tableDialogs.markCleared(table),
+            move: this.canChangeToday ? (table) => this.#tableDialogs.markMoved(table) : undefined,
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
@@ -1191,7 +877,8 @@ export class TillFloorScreen extends LitElement {
                     )
                 : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
-        ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#dialogs()}
+        ${this.useFloorFooter ? nothing : this.pagingDots()}
+        ${this.#tableDialogs.render(this.#bookingMove)}
       </section>
     `;
   }
@@ -1206,7 +893,7 @@ export class TillFloorScreen extends LitElement {
         : this.floorReadFailed && this.offlineAt === undefined
           ? floorEmptyState(false, false, true, retry)
           : floorStationList(station.name, rows, this.#drawnAt, {
-              open: (table) => this.#openTable(table),
+              open: (table) => this.#tableDialogs.openTable(table),
               rooms: this.#zone.tabs,
               offline: this.offlineAt !== undefined,
               collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
@@ -1221,23 +908,8 @@ export class TillFloorScreen extends LitElement {
       ${this.showOfflineNotice ? offlineFloorNotice(this.offlineAt, retry, this.offlineRetrying, true) : nothing}${floorRefusal(
         typeof this.refusal === "string" ? this.refusal : (this.refusal?.booking ?? null),
       )}
-      ${content}${this.#dialogs()}
+      ${content}${this.#tableDialogs.render(this.#bookingMove)}
     </section>`;
-  }
-
-  #dialogs() {
-    return html`${floorSeatDialog(
-      this.seating,
-      this.tables,
-      this.zones,
-      (detail, seating) => this.#onSeatConfirm(detail, seating),
-      () => {
-        this.seating = null;
-      },
-    )}
-    ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
-    ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()} ${this.#renameWindow()}
-    ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()} ${this.#bookingMove.render()}`;
   }
 
   readonly #openCounterFloor = (zoneId: string) =>
@@ -1281,7 +953,7 @@ export class TillFloorScreen extends LitElement {
           offline,
           this.tables,
           () =>
-            this.#openTable(
+            this.#tableDialogs.openTable(
               table,
               null,
               undefined,
@@ -1304,22 +976,6 @@ export class TillFloorScreen extends LitElement {
     return this.reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  #waitingDialog(kind: Waiting): TemplateResult | typeof nothing {
-    return floorWaitingDialog(
-      kind,
-      kind === "clear" ? this.clearing : this.moving,
-      this.#actsOn(kind),
-      {
-        close: () => {
-          if (kind === "clear") this.clearing = null;
-          else this.moving = null;
-        },
-        leaveHere: (table) => this.#leaveHere(table),
-        markWaiting: (action, table) => this.#markWaiting(action, table),
-      },
-    );
-  }
-
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
       tables: this.tables,
@@ -1329,21 +985,12 @@ export class TillFloorScreen extends LitElement {
       canSnoozeWarnings: this.canSnoozeWarnings,
       prefersReducedMotion: () => this.#prefersReducedMotion(),
       fireDue: (shown) => this.#fireDue(shown),
-      actsOn: (kind) => this.#actsOn(kind),
-      open: (shown) => this.#openTable(shown),
-      leaveHere: (shown) => this.#leaveHere(shown),
-      markWaiting: (kind, shown) => this.#markWaiting(kind, shown),
+      actsOn: (kind) => this.#tableDialogs.actsOn(kind),
+      open: (shown) => this.#tableDialogs.openTable(shown),
+      leaveHere: (shown) => this.#tableDialogs.leaveHere(shown),
+      markWaiting: (kind, shown) => this.#tableDialogs.markWaiting(kind, shown),
       snooze: (shown, warning) => this.#onWarningSnooze(shown, warning),
     });
-  }
-
-  #actsOn(kind: Waiting): boolean {
-    return kind === "clear" || this.canChangeToday;
-  }
-
-  #markWaiting(kind: Waiting, table: TableState): void {
-    if (kind === "clear") this.#markCleared(table);
-    else this.#markMoved(table);
   }
 
   #onWarningSnooze(table: TableState, warning: TableWarning): void {
