@@ -44,6 +44,29 @@ const HOST_SILENT_AFTER_START: Words = {
     "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Waitron no pot ajustar el rellotge fins que este component responga.",
 };
 
+/** Each receipt document by the variant that marks it, named as Find a bill and Orders name it. */
+const RECEIPT_DOCUMENTS: Readonly<Record<string, readonly [string, string, string]>> = {
+  receipt: ["Receipt", "El ticket", "El tiquet"],
+  receiptCorrection: ["Receipt correction", "La corrección de ticket", "La correcció de tiquet"],
+  receiptCancellation: ["Cancellation receipt", "El ticket de anulación", "El tiquet d’anul·lació"],
+  receiptReplacement: [
+    "Replacement receipt correction",
+    "La corrección de ticket por sustitución",
+    "La correcció de tiquet per substitució",
+  ],
+  receiptCredit: ["Credit of a receipt", "El abono de un ticket", "L’abonament d’un tiquet"],
+};
+
+const receiptVariants = (words: (en: string, es: string, ca: string) => Words) =>
+  Object.fromEntries(
+    Object.entries(RECEIPT_DOCUMENTS).map(([variant, names]) => [
+      variant,
+      { mode: "replace" as const, ...words(...names) },
+    ]),
+  );
+
+const lowerFirst = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
 export const ALERT_MESSAGES: Readonly<
   Record<
     string,
@@ -792,24 +815,12 @@ export const ALERT_MESSAGES: Readonly<
     en: "Full invoice {invoice} has not reached its customer: it has not been emailed or printed.",
     es: "La factura completa {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
     variants: {
-      receipt: {
-        mode: "replace",
-        en: "Receipt {invoice} has not reached its customer: it has not been emailed or printed.",
-        es: "El ticket {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
-        "ca-ES":
-          "El tiquet {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
-        "ca-ES-valencia":
-          "El tiquet {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
-      },
-      correctiveReceipt: {
-        mode: "replace",
-        en: "Corrective receipt {invoice} has not reached its customer: it has not been emailed or printed.",
-        es: "El ticket rectificativo {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
-        "ca-ES":
-          "El tiquet rectificatiu {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
-        "ca-ES-valencia":
-          "El tiquet rectificatiu {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
-      },
+      ...receiptVariants((en, es, ca) => ({
+        en: `${en} {invoice} has not reached its customer: it has not been emailed or printed.`,
+        es: `${es} {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.`,
+        "ca-ES": `${ca} {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.`,
+        "ca-ES-valencia": `${ca} {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.`,
+      })),
       corrective: {
         mode: "replace",
         en: "Invoice correction {invoice} has not reached its customer: it has not been emailed or printed.",
@@ -831,20 +842,12 @@ export const ALERT_MESSAGES: Readonly<
     en: "Full invoice {invoice} may not have reached its customer. Check before sending it again.",
     es: "Puede que la factura completa {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
     variants: {
-      receipt: {
-        mode: "replace",
-        en: "Receipt {invoice} may not have reached its customer.",
-        es: "Puede que el ticket {invoice} no haya llegado a su cliente.",
-        "ca-ES": "Pot ser que el tiquet {invoice} no hagi arribat al client.",
-        "ca-ES-valencia": "Pot ser que el tiquet {invoice} no haja arribat al client.",
-      },
-      correctiveReceipt: {
-        mode: "replace",
-        en: "Corrective receipt {invoice} may not have reached its customer.",
-        es: "Puede que el ticket rectificativo {invoice} no haya llegado a su cliente.",
-        "ca-ES": "Pot ser que el tiquet rectificatiu {invoice} no hagi arribat al client.",
-        "ca-ES-valencia": "Pot ser que el tiquet rectificatiu {invoice} no haja arribat al client.",
-      },
+      ...receiptVariants((en, es, ca) => ({
+        en: `${en} {invoice} may not have reached its customer.`,
+        es: `Puede que ${lowerFirst(es)} {invoice} no haya llegado a su cliente.`,
+        "ca-ES": `Pot ser que ${lowerFirst(ca)} {invoice} no hagi arribat al client.`,
+        "ca-ES-valencia": `Pot ser que ${lowerFirst(ca)} {invoice} no haja arribat al client.`,
+      })),
       corrective: {
         mode: "replace",
         en: "Invoice correction {invoice} may not have reached its customer. Check before sending it again.",

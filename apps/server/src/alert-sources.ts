@@ -67,7 +67,7 @@ import {
 } from "./invoice-delivery-status.js";
 import { neitherVoidedNorReissued } from "./owed-receipts.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
-import { cancellingIds } from "./corrective-to-zero.js";
+import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
 import type { AwaitingCertStatus } from "./pass.js";
 import type { SealedStateStatus } from "./sealed-state.js";
@@ -690,7 +690,6 @@ async function undeliveredCandidates(tx: Transaction) {
     id: sales.id,
     workingOrderId: sales.workingOrderId,
     correctsSaleId: sales.correctsSaleId,
-    replacesOriginal: sales.replacesOriginal,
     creditsSaleId: sales.creditsSaleId,
     full: sql<boolean>`${deliversAsFullInvoiceSql()}`.mapWith(Boolean),
     code: invoiceSeries.code,
@@ -762,6 +761,14 @@ export async function readUndeliveredInvoices(
   });
 }
 
+/** The alert wording's variant for a corrective or a receipt's credit, so it has Find a bill's name. */
+function correctiveVariant(full: boolean, name: CorrectiveName | undefined): string {
+  if (name === "receiptCredit") return "receiptCredit";
+  if (name === "replacesOriginal") return full ? "replacement" : "receiptReplacement";
+  if (name === "cancellation") return full ? "cancellation" : "receiptCancellation";
+  return full ? "corrective" : "receiptCorrection";
+}
+
 /** The alert names the invoice number, whether it is a receipt, and its Orders destination or, for a
  * corrective or a receipt's credit, which kind it is, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
@@ -773,27 +780,21 @@ export function invoiceDeliveryAlertSource(deps: {
     async read({ tx, now }): Promise<readonly OngoingAlert[]> {
       const alerts: OngoingAlert[] = [];
       const undelivered = await readUndeliveredInvoices(tx, now, deps.testPages);
-      const cancelling = await cancellingIds(
+      const names = await correctiveNames(
         tx,
-        undelivered.filter(({ sale }) => sale.correctsSaleId !== null).map(({ sale }) => sale.id),
+        undelivered.map(({ sale }) => sale.id),
       );
       for (const { sale, found } of undelivered) {
         const invoice = formatInvoiceNumber(sale.code, sale.number);
         // Neither has an order of its own, so its alert names no screen.
         const corrective = sale.correctsSaleId !== null || sale.creditsSaleId !== null;
-        const params = !corrective
-          ? {
+        const params = corrective
+          ? { invoice, [correctiveVariant(sale.full, names.get(sale.id))]: true }
+          : {
               invoice,
               ...(sale.full ? {} : { receipt: true }),
               orderId: sale.workingOrderId ?? sale.id,
-            }
-          : !sale.full
-            ? { invoice, correctiveReceipt: true }
-            : sale.replacesOriginal
-              ? { invoice, replacement: true }
-              : cancelling.has(sale.id)
-                ? { invoice, cancellation: true }
-                : { invoice, corrective: true };
+            };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
           severity: "error",

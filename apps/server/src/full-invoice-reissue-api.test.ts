@@ -827,7 +827,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(await alertOf(saleId)).toBeUndefined();
   });
 
-  it("lists the credit on the dashboard as a corrective receipt, linking nowhere, once its email fails", async () => {
+  it("lists the credit on the dashboard as a receipt's credit, linking nowhere, once its email fails", async () => {
     const answer = await write(
       (await receipt()).saleId,
       request({ medium: "email", recipient: "ana@example.com" }),
@@ -843,7 +843,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(await alertOf(creditSaleId!)).toEqual({
       key: `invoice_delivery.undelivered:${creditSaleId}`,
       code: "invoice_delivery.failed",
-      params: { invoice: expect.stringMatching(/\S/), correctiveReceipt: true },
+      params: { invoice: expect.stringMatching(/\S/), receiptCredit: true },
       severity: "error",
       since: expect.any(String),
     });

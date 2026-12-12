@@ -497,14 +497,50 @@ it.each([
   ],
   [
     "invoice_delivery.failed",
-    "correctiveReceipt",
+    "receiptCorrection",
     {
-      en: "Corrective receipt T1/4 has not reached its customer: it has not been emailed or printed.",
-      es: "El ticket rectificativo T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+      en: "Receipt correction T1/4 has not reached its customer: it has not been emailed or printed.",
+      es: "La corrección de ticket T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
       "ca-ES":
-        "El tiquet rectificatiu T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+        "La correcció de tiquet T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
       "ca-ES-valencia":
-        "El tiquet rectificatiu T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+        "La correcció de tiquet T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+    },
+  ],
+  [
+    "invoice_delivery.failed",
+    "receiptCancellation",
+    {
+      en: "Cancellation receipt T1/4 has not reached its customer: it has not been emailed or printed.",
+      es: "El ticket de anulación T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+      "ca-ES":
+        "El tiquet d’anul·lació T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+      "ca-ES-valencia":
+        "El tiquet d’anul·lació T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+    },
+  ],
+  [
+    "invoice_delivery.failed",
+    "receiptReplacement",
+    {
+      en: "Replacement receipt correction T1/4 has not reached its customer: it has not been emailed or printed.",
+      es: "La corrección de ticket por sustitución T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+      "ca-ES":
+        "La correcció de tiquet per substitució T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+      "ca-ES-valencia":
+        "La correcció de tiquet per substitució T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+    },
+  ],
+  [
+    "invoice_delivery.failed",
+    "receiptCredit",
+    {
+      en: "Credit of a receipt T1/4 has not reached its customer: it has not been emailed or printed.",
+      es: "El abono de un ticket T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+      "ca-ES":
+        "L’abonament d’un tiquet T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+      "ca-ES-valencia":
+        "L’abonament d’un tiquet T1/4 no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
     },
   ],
   [
@@ -519,12 +555,43 @@ it.each([
   ],
   [
     "invoice_delivery.uncertain",
-    "correctiveReceipt",
+    "receiptCorrection",
     {
-      en: "Corrective receipt T1/4 may not have reached its customer.",
-      es: "Puede que el ticket rectificativo T1/4 no haya llegado a su cliente.",
-      "ca-ES": "Pot ser que el tiquet rectificatiu T1/4 no hagi arribat al client.",
-      "ca-ES-valencia": "Pot ser que el tiquet rectificatiu T1/4 no haja arribat al client.",
+      en: "Receipt correction T1/4 may not have reached its customer.",
+      es: "Puede que la corrección de ticket T1/4 no haya llegado a su cliente.",
+      "ca-ES": "Pot ser que la correcció de tiquet T1/4 no hagi arribat al client.",
+      "ca-ES-valencia": "Pot ser que la correcció de tiquet T1/4 no haja arribat al client.",
+    },
+  ],
+  [
+    "invoice_delivery.uncertain",
+    "receiptCancellation",
+    {
+      en: "Cancellation receipt T1/4 may not have reached its customer.",
+      es: "Puede que el ticket de anulación T1/4 no haya llegado a su cliente.",
+      "ca-ES": "Pot ser que el tiquet d’anul·lació T1/4 no hagi arribat al client.",
+      "ca-ES-valencia": "Pot ser que el tiquet d’anul·lació T1/4 no haja arribat al client.",
+    },
+  ],
+  [
+    "invoice_delivery.uncertain",
+    "receiptReplacement",
+    {
+      en: "Replacement receipt correction T1/4 may not have reached its customer.",
+      es: "Puede que la corrección de ticket por sustitución T1/4 no haya llegado a su cliente.",
+      "ca-ES": "Pot ser que la correcció de tiquet per substitució T1/4 no hagi arribat al client.",
+      "ca-ES-valencia":
+        "Pot ser que la correcció de tiquet per substitució T1/4 no haja arribat al client.",
+    },
+  ],
+  [
+    "invoice_delivery.uncertain",
+    "receiptCredit",
+    {
+      en: "Credit of a receipt T1/4 may not have reached its customer.",
+      es: "Puede que el abono de un ticket T1/4 no haya llegado a su cliente.",
+      "ca-ES": "Pot ser que l’abonament d’un tiquet T1/4 no hagi arribat al client.",
+      "ca-ES-valencia": "Pot ser que l’abonament d’un tiquet T1/4 no haja arribat al client.",
     },
   ],
 ] as const)("words %s for a %s as one, in every language", (code, variant, words) => {

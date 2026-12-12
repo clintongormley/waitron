@@ -173,7 +173,7 @@ async function alertOf(saleId: string) {
   return found && { code: found.code, params: found.params, screen: found.screen };
 }
 
-const listedAs = (kind: "replacement" | "correctiveReceipt") => ({
+const listedAs = (kind: "replacement" | "receiptReplacement") => ({
   code: "invoice_delivery.failed",
   params: { invoice: expect.stringMatching(/\S/), [kind]: true },
   screen: undefined,
@@ -415,7 +415,7 @@ describe("a receipt's replacement sent by Fix's Send the replacement", () => {
     const answer = await putRight(await refused(await receipt()), mailWorks);
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toEqual(undelivered(`replacement:${answer.saleId}`));
-    expect(await alertOf(answer.saleId)).toEqual(listedAs("correctiveReceipt"));
+    expect(await alertOf(answer.saleId)).toEqual(listedAs("receiptReplacement"));
   });
 
   it("is emailed to the address a copy of the receipt, printed at payment, was later emailed to", async () => {
@@ -461,7 +461,7 @@ describe("a receipt's replacement sent by Fix's Send the replacement", () => {
     const answer = await putRight(await refused(saleId), mailWorks);
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toEqual(undelivered(`replacement:${answer.saleId}`));
-    expect(await alertOf(answer.saleId)).toEqual(listedAs("correctiveReceipt"));
+    expect(await alertOf(answer.saleId)).toEqual(listedAs("receiptReplacement"));
   });
 
   it("is recorded and listed as undelivered when this box cannot send invoice email", async () => {
@@ -470,7 +470,7 @@ describe("a receipt's replacement sent by Fix's Send the replacement", () => {
     const answer = await putRight(await refused(saleId));
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toEqual(undelivered(`replacement:${answer.saleId}`));
-    expect(await alertOf(answer.saleId)).toEqual(listedAs("correctiveReceipt"));
+    expect(await alertOf(answer.saleId)).toEqual(listedAs("receiptReplacement"));
   });
 
   it("answers a repeated request that nothing was sent once its email has failed", async () => {

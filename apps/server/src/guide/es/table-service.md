@@ -396,7 +396,8 @@ En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abri
 demás avisos de factura no tienen botón: cuando uno dice que la factura no ha llegado a su cliente,
 ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo. Si falla el
 correo de un ticket, también aparece un aviso: **Ir a Pedidos** abre su pedido. El aviso de una
-corrección de ticket no tiene botón: ábrela en **Buscar cuenta** en una caja para imprimirla. El aviso
+corrección de ticket, un ticket de anulación o un abono de un ticket no tiene botón: abre el documento
+en **Buscar cuenta** en una caja para imprimirlo. El aviso
 desaparece cuando se imprime el ticket.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o

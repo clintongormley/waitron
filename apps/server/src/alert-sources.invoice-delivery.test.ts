@@ -286,6 +286,29 @@ describe("invoiceDeliveryAlertSource", () => {
     ]);
   });
 
+  it.each([
+    ["receiptCorrection", { total: "-0.01" }],
+    ["receiptCancellation", { total: "-1.00" }],
+    ["receiptReplacement", { replaces: true }],
+  ] as const)("marks a receipt's corrective %s, naming no screen", async (kind, change) => {
+    const v = await venue();
+    const original = await invoice(v, false);
+    const corrective = await withTransaction(suite.db, (tx) =>
+      insertCorrective(tx, original.saleId, change),
+    );
+    await attempt(v, corrective, "email", "failed");
+
+    expect(await alerts()).toEqual([
+      {
+        key: `invoice_delivery.undelivered:${corrective}`,
+        code: "invoice_delivery.failed",
+        params: { invoice: expect.stringMatching(/\//), [kind]: true },
+        severity: "error",
+        since: REPORTED.toISOString(),
+      },
+    ]);
+  });
+
   it("links the alert to the bill containing the full invoice", async () => {
     const v = await venue();
     const { id } = await seedWorkingOrder(suite.db);
