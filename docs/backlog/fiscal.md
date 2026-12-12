@@ -1113,8 +1113,9 @@ the issue date alone. Under that rule each should carry the earlier of the print
 payment's day, no later than the day the business day ended; what is left is building it (lane L's
 review of #5763):
 
-- **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
-  (`line-cancel-api.ts`) passes no payment moment, unchanged since #5662. Tried on #5763's branch,
+- **Cancelling a dish**, or several in one request, so that a bill paid into the day before is paid
+  exactly: the cancel's issue (`cancelCompletingBill`, `line-cancel-api.ts`) passes no payment
+  moment, unchanged since #5662. Tried on #5763's branch,
   11 December: 6.00 paid on 10 December, the Burger cancelled on 11 December, an F2 of 6.00 filed
   11-12-2026 with no sale date, whether or not the bill was opened on the 10th.
 - **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt, and the
