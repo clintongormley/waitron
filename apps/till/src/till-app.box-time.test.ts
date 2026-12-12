@@ -4,6 +4,7 @@ import type { TillApp } from "./till-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { es } from "./i18n/strings.js";
 import {
+  actionButtons,
   cleanupWidgets,
   expectActionsSideBySide,
   expectActionsStacked,
@@ -137,6 +138,7 @@ describe("Check the time's buttons, in Spanish", () => {
     challenge: () => Promise<unknown>,
     presses: readonly string[],
     confirm?: () => Promise<unknown>,
+    height = 844,
   ): Promise<Element> {
     onTestFinished(resetPage);
     await usePhoneFont();
@@ -151,7 +153,7 @@ describe("Check the time's buttons, in Spanish", () => {
       opened.shadowRoot!.querySelector<HTMLElement>(`[data-box-time="${name}"]`)!.click();
       await settle(el);
     }
-    await pageAt(width, 844);
+    await pageAt(width, height);
     return opened.shadowRoot!.querySelector("wt-form-actions")!;
   }
 
@@ -237,4 +239,32 @@ describe("Check the time's buttons, in Spanish", () => {
       await vi.waitFor(() => expectActionsSideBySide(row, labels), 5_000);
     },
   );
+
+  it("at 700 px keep Close first on the first line where the three choices take two", async () => {
+    const row = await stepAt(700, differs, []);
+    await vi.waitFor(async () => {
+      const [close, ...choices] = await actionButtons(row);
+      expect(close!.label).toBe(es["box_time.close"]);
+      expect(close!.left).toBeCloseTo(0, 0);
+      expect(close!.top).toBeCloseTo(choices[0]!.top, 0);
+      expect(choices.at(-1)!.top).toBeGreaterThan(close!.top);
+    }, 5_000);
+  });
+
+  it("on a small phone held sideways leave room to read every line of the two times above them", async () => {
+    const row = await stepAt(568, differs, [], undefined, 320);
+    const body = row.closest("wt-dialog")!.shadowRoot!.querySelector("[part=body]")!;
+    const lines = [...row.parentElement!.querySelectorAll("[data-box-time-words] :is(p, dt, dd)")];
+    expect(lines.length).toBeGreaterThan(4);
+    await vi.waitFor(() => {
+      for (const line of lines) {
+        line.scrollIntoView({ block: "start" });
+        const { top, bottom } = line.getBoundingClientRect();
+        expect(top, line.textContent!).toBeGreaterThanOrEqual(
+          Math.floor(body.getBoundingClientRect().top),
+        );
+        expect(bottom, line.textContent!).toBeLessThanOrEqual(row.getBoundingClientRect().top);
+      }
+    }, 5_000);
+  });
 });
