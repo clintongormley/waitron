@@ -1164,6 +1164,9 @@ several of them more broadly — the token rule there binds any component or vie
 `packages/ui/src/*.ts` (not `index.ts`) export only, and
 `scripts/no-hardcoded-chrome-views.test.ts` the dashboard's, the till's, the customer menu's and modules' dashboard
 views (below).
+Its shared-control focus case scans CSS templates in `packages/ui` and `packages/ui-core`. It checks
+plain `:focus` for an outline or a centred spread shadow, and checks `:focus-within` for the shared
+ring token. The shadow check reads a first shadow that starts with three zero lengths and a spread.
 The shared package also runs `packages/ui-core/src/no-hardcoded-chrome.test.ts` and
 `packages/ui-core/src/tap-target-and-focus.test.ts` directly over its own controls.
 

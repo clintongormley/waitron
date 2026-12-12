@@ -26,6 +26,7 @@ export function offlinePageStyles(): string {
     "--wt-radius-md",
     "--wt-radius-lg",
     "--wt-font-family",
+    "--wt-state-outline",
     "--wt-focus-ring",
     "--wt-focus-offset",
   ];

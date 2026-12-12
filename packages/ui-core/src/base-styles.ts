@@ -1,4 +1,7 @@
 import { css } from "lit";
+import { trackPointerFocus } from "./pointer-focus.js";
+
+if (typeof document !== "undefined") trackPointerFocus();
 
 export const pageTitleStyles = css`
   h1 {

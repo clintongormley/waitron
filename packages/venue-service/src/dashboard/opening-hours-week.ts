@@ -187,7 +187,10 @@ export class OpeningHoursWeekView extends LitElement {
         text-decoration: underline;
       }
       .day-title-button:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+        outline: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-focus)
+        );
         outline-offset: var(--wt-focus-offset);
       }
       .ruler,
@@ -249,7 +252,10 @@ export class OpeningHoursWeekView extends LitElement {
         user-select: none;
       }
       .day-name:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+        outline: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-focus)
+        );
         outline-offset: var(--wt-focus-offset);
       }
       .name {

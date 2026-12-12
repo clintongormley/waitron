@@ -96,6 +96,7 @@ export const floorCounterCardStyles = css`
     padding-block: var(--wt-space-2);
     padding-inline: var(--counter-card-compact-inset, var(--counter-card-inset, var(--wt-space-4)));
     border: 0;
+    outline: none;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -127,7 +128,7 @@ export const floorCounterCardStyles = css`
     inset: 0;
   }
   .floor-counter-card:has(button:focus-visible) {
-    outline: 2px solid var(--wt-color-focus);
+    outline: var(--wt-focus-ring);
   }
   .floor-counter-card wt-icon {
     flex: none;

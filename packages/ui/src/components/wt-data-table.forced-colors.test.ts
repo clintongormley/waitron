@@ -75,13 +75,17 @@ test("a filtered heading draws a thick line under its label in forced colours", 
 test("the table search keeps a visible keyboard focus border", async () => {
   const el = await table();
   const search = tableSearchInput(el.shadowRoot!);
-  search.focus();
   const frame = (search.getRootNode() as ShadowRoot).querySelector('[part="field"]')!;
-  const box = frame.getBoundingClientRect();
-  const at = await elementPixels(el.parentElement!);
-  expect(at(box.left - 3, box.top + box.height / 2)).not.toEqual(
-    at(box.left - 7, box.top + box.height / 2),
-  );
+  const secondBorderPixel = async () => {
+    const box = frame.getBoundingClientRect();
+    const at = await elementPixels(el.parentElement!);
+    return at(box.left + 1.5, box.top + box.height / 2);
+  };
+  const resting = await secondBorderPixel();
+  await userEvent.tab();
+  search.focus();
+  expect(search.matches(":focus-visible")).toBe(true);
+  expect(await secondBorderPixel()).not.toEqual(resting);
 });
 
 test("a non-clickable joined row keeps its side mark", async () => {

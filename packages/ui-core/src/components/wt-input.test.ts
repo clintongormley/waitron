@@ -1083,6 +1083,32 @@ test.each([
   expect(focused.outlineOffset).toBe("4px");
 });
 
+test("typing in a clicked invalid field keeps its danger line and navigation restores the ring", async () => {
+  const el = await mount('<wt-input label="Email" invalid></wt-input><button>Next</button>');
+  const { field, input, label } = parts(el);
+  const style = getComputedStyle(field);
+  const dangerLine = style.boxShadow;
+  await userEvent.click(page.elementLocator(label));
+  expect(el.shadowRoot!.activeElement).toBe(input);
+  expect(style.boxShadow).toBe(dangerLine);
+  expect(style.outlineStyle).toBe("none");
+
+  await userEvent.keyboard("x ");
+  expect(input.value).toBe("x ");
+  expect(style.boxShadow).toBe(dangerLine);
+  expect(style.outlineStyle).toBe("none");
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(style.outlineStyle).toBe("solid");
+  await userEvent.click(page.elementLocator(input));
+  expect(style.outlineStyle).toBe("none");
+
+  await userEvent.tab();
+  expect(document.activeElement).toBe(host.querySelector("button"));
+  await userEvent.tab({ shift: true });
+  expect(el.shadowRoot!.activeElement).toBe(input);
+  expect(style.outlineStyle).toBe("solid");
+});
+
 test("the value paints from the field-value token", async () => {
   const el = await mount('<wt-input label="Name" value="Ann"></wt-input>');
   host.style.setProperty("--wt-color-text", "rgb(41, 42, 43)");

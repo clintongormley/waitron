@@ -1473,7 +1473,7 @@ test("only the row the keyboard is on carries the active outline", async () => {
   const { el, trigger } = await mountWithOptions();
   // The class alone is not the promise in this test's name: with the `.active` outline rule
   // deleted the class assertion below still passes, so the painted outline is asserted too.
-  host.style.setProperty("--wt-focus-ring", "3px solid rgb(1, 2, 3)");
+  host.style.setProperty("--wt-state-outline", "3px solid rgb(1, 2, 3)");
   await userEvent.click(trigger);
   await userEvent.keyboard("{ArrowDown}{ArrowDown}");
   const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
@@ -1484,7 +1484,6 @@ test("only the row the keyboard is on carries the active outline", async () => {
 
 test("the add row takes the active outline only when the keyboard is on it", async () => {
   const { el, trigger } = await mountWithOptions();
-  host.style.setProperty("--wt-focus-ring", "3px solid rgb(1, 2, 3)");
   el.allowAdd = true;
   await el.updateComplete;
   await userEvent.click(trigger);

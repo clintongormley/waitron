@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   BOX_FORM_STYLE,
+  boxPageAnswer,
   GUIDE_PAGE_TOKENS,
   GUIDE_THEME_KEY,
   mountGuidePages,
@@ -727,6 +728,12 @@ describe("the box pages' form style", () => {
         disabled: "rgb(22, 53, 62)",
       },
     } as const;
+    const formOrigin = "http://waitron-box.test/";
+    const app = new Hono().get("/", (c) =>
+      boxPageAnswer(c, renderBoxPage("en", "Form", form, BOX_FORM_STYLE), 200),
+    );
+    const response = await app.request(formOrigin);
+    const html = await response.text();
     const browser = await chromium.launch();
     try {
       for (const scheme of ["light", "dark"] as const) {
@@ -735,7 +742,14 @@ describe("the box pages' form style", () => {
           colorScheme: scheme,
           hasTouch: true,
         });
-        await page.setContent(renderBoxPage("en", "Form", form, BOX_FORM_STYLE));
+        await page.route(formOrigin, (route) =>
+          route.fulfill({
+            status: response.status,
+            headers: Object.fromEntries(response.headers),
+            body: html,
+          }),
+        );
+        await page.goto(formOrigin);
         const style = (selector: string, property: string) =>
           page
             .locator(selector)
@@ -762,15 +776,28 @@ describe("the box pages' form style", () => {
         await outlineButton.hover();
         expect.soft(await style("button.secondary", "background-color"), scheme).toBe(cardFill);
         expect(await style("button.secondary", "border-top-color"), scheme).toBe(colours.primary);
-        // A keyboard-focused invalid field keeps its red line and adds the focus ring, so focus
-        // stays visible on it; unfocused, it has no ring.
         expect(await style("#f-email", "outline-style"), scheme).toBe("none");
+        await page.locator("#f-email").click();
+        expect(await page.evaluate(() => document.activeElement?.id), scheme).toBe("f-email");
+        expect(await style("#f-email", "outline-style"), scheme).toBe("none");
+        expect(await style("#f-email", "box-shadow"), scheme).toContain(colours.danger);
         await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
         expect(await page.evaluate(() => document.activeElement?.id), scheme).toBe("f-email");
         expect(await style("#f-email", "outline-style"), scheme).toBe("solid");
         expect(await style("#f-email", "outline-width"), scheme).toBe("2px");
         expect(await style("#f-email", "outline-color"), scheme).toBe(colours.primary);
         expect(await style("#f-email", "box-shadow"), scheme).toContain(colours.danger);
+
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        expect(await page.locator("#f-tick").evaluate((el) => el === document.activeElement)).toBe(
+          true,
+        );
+        expect(await style("#f-tick", "outline-style"), scheme).toBe("solid");
+        await page.locator("#f-tick").tap();
+        expect(await page.locator("#f-tick").isChecked()).toBe(true);
+        expect(await style("#f-tick", "outline-style"), scheme).toBe("none");
         await page.close();
       }
     } finally {

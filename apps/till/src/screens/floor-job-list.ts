@@ -595,7 +595,7 @@ export const floorJobListStyles = css`
     overflow-wrap: anywhere;
   }
   .floor-job-open:focus-visible {
-    outline: 1px solid var(--wt-color-focus);
+    outline: var(--pointer-focus-ring, 1px solid var(--wt-color-focus));
     outline-offset: -1px;
   }
   .floor-job-open:has(.booking-table):has(+ wt-button) {

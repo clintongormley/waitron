@@ -93,6 +93,31 @@ test("clicking the visible label toggles the switch", async () => {
   expect(el.checked).toBe(true);
 });
 
+test("clicking a switch already reached by Tab removes its ring", async () => {
+  const el = await mount('<wt-switch label="Training mode"></wt-switch><button>Next</button>');
+  const { shadowRoot } = el;
+  const input = shadowRoot!.querySelector("input")!;
+  const track = getComputedStyle(shadowRoot!.querySelector(".track")!);
+  host.querySelector("button")!.focus();
+  await userEvent.tab({ shift: true });
+  expect(shadowRoot!.activeElement).toBe(input);
+  expect(track.outlineStyle).toBe("solid");
+
+  await userEvent.click(input);
+  expect(input.checked).toBe(true);
+  expect(shadowRoot!.activeElement).toBe(input);
+  expect(track.outlineStyle).toBe("none");
+
+  await userEvent.keyboard(" ");
+  expect(input.checked).toBe(false);
+  expect(track.outlineStyle).toBe("solid");
+
+  await userEvent.tab();
+  await userEvent.tab({ shift: true });
+  expect(shadowRoot!.activeElement).toBe(input);
+  expect(track.outlineStyle).toBe("solid");
+});
+
 test("checked track paints from the primary token", async () => {
   const el = await mount("<wt-switch checked></wt-switch>");
   host.style.setProperty("--wt-color-primary", "rgb(16, 17, 18)");

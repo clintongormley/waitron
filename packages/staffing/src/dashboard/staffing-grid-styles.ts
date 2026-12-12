@@ -115,6 +115,10 @@ export const staffingGridStyles = css`
     outline-offset: var(--wt-focus-offset);
     z-index: 2;
   }
+  button.block[data-picked],
+  button.block[aria-expanded="true"] {
+    outline: var(--wt-state-outline);
+  }
   .block .name {
     font-weight: var(--wt-font-weight-bold);
   }

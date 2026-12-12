@@ -281,7 +281,7 @@ export class WtFloorPlanCanvas extends LitElement {
       }
 
       .table[data-refused] {
-        outline: var(--wt-focus-ring);
+        outline: var(--wt-state-outline);
         outline-color: var(--wt-color-danger);
       }
 

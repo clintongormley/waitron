@@ -147,7 +147,10 @@ export class RotaByArea extends LitElement {
       }
       button:focus-visible,
       [tabindex="-1"]:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+        outline: var(
+          --pointer-focus-ring,
+          var(--wt-field-line-width-active) solid var(--wt-color-focus)
+        );
         outline-offset: var(--wt-focus-offset);
       }
       small {

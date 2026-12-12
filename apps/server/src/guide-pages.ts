@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { trackPointerFocus } from "@waitron/ui-core/pointer-focus";
 import { PAGE_THEME_SCRIPT as THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
 import type { Context, Hono } from "hono";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
@@ -45,6 +46,8 @@ const policy = ({ inline, connectSelf, formSelf }: BoxPageScripts): string =>
   `default-src 'none'; style-src 'unsafe-inline'; script-src ${[THEME_SCRIPT, ...inline].map(scriptSource).join(" ")}; ${connectSelf ? "connect-src 'self'; " : ""}base-uri 'none'; form-action ${formSelf === true ? "'self'" : "'none'"}; frame-ancestors 'self'`;
 
 const CSP = policy({ inline: [], connectSelf: false });
+const POINTER_FOCUS = `(${trackPointerFocus.toString()})();`;
+const POINTER_FOCUS_TAG = `<script>${POINTER_FOCUS}</script>`;
 
 function tokenDeclarations(): string {
   return Object.entries(GUIDE_PAGE_TOKENS)
@@ -167,7 +170,6 @@ box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-colo
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus {
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
 }
-/* The red line wins over the focus line, so focus on an invalid field is the ring. */
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible {
 outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
@@ -262,7 +264,7 @@ export function renderBoxPage(
 <meta name="color-scheme" content="light dark">
 ${head}<title>${escapeHtml(documentTitle)}</title>
 <style>${BOX_PAGE_STYLE}${extraStyle}</style>
-${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}</head>
+${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}${extraStyle.includes(BOX_FORM_STYLE) ? POINTER_FOCUS_TAG : ""}</head>
 <body${bodyAttributes}>
 <main>
 <header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div>${header}</header>
@@ -370,9 +372,16 @@ export function boxPageAnswer(
   cache: "no-cache" | "no-store" = "no-cache",
   scripts?: BoxPageScripts,
 ): Response {
+  const pageScripts = html.includes(POINTER_FOCUS_TAG)
+    ? {
+        ...scripts,
+        connectSelf: scripts?.connectSelf ?? false,
+        inline: [...(scripts?.inline ?? []), POINTER_FOCUS],
+      }
+    : scripts;
   return c.html(html, status, {
     "Cache-Control": cache,
-    "Content-Security-Policy": scripts === undefined ? CSP : policy(scripts),
+    "Content-Security-Policy": pageScripts === undefined ? CSP : policy(pageScripts),
   });
 }
 

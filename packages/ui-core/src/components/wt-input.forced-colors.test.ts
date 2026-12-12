@@ -1,3 +1,4 @@
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { cleanup, elementPixels, emulateForcedColours, mount } from "../test-helpers.js";
 import "./wt-input.js";
@@ -84,14 +85,15 @@ test("the theme does not change a field's height", async () => {
   expect(field.offsetHeight).toBe(without);
 });
 
-test("a focused invalid field's bottom edge is still thicker than a focused valid one's", async () => {
-  const focusedEdge = async (markup: string) => {
+test("a clicked invalid field keeps a thicker bottom edge than a clicked valid field", async () => {
+  const clickedEdge = async (markup: string) => {
     const el = await mount(markup);
-    el.shadowRoot!.querySelector("input")!.focus();
+    await userEvent.click(page.elementLocator(el.shadowRoot!.querySelector("label")!));
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("input"));
     return edgeRows(fieldOf(el));
   };
-  const valid = await focusedEdge('<wt-input label="Name"></wt-input>');
-  expect(await focusedEdge('<wt-input label="Name" invalid></wt-input>')).toBeGreaterThan(valid);
+  const valid = await clickedEdge('<wt-input label="Name"></wt-input>');
+  expect(await clickedEdge('<wt-input label="Name" invalid></wt-input>')).toBeGreaterThan(valid);
 });
 
 test("an active invalid field's bottom edge is still thicker than an active valid one's", async () => {

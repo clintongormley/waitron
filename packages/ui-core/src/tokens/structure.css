@@ -187,7 +187,8 @@
   /* currentColor resolves where the token is read, so the track follows each spinner's own text. */
   --wt-color-spinner-track: color-mix(in srgb, currentColor 40%, transparent);
 
-  --wt-focus-ring: 2px solid var(--wt-color-focus);
+  --wt-state-outline: 2px solid var(--wt-color-focus);
+  --wt-focus-ring: var(--pointer-focus-ring, var(--wt-state-outline));
   --wt-focus-offset: 2px;
 
   --wt-selected-ring: 2px solid var(--wt-color-primary);

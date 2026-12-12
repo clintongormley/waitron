@@ -1194,9 +1194,13 @@ describe("the restricted page's download section", () => {
       const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, body]) =>
         createHash("sha256").update(body!).digest("base64"),
       );
-      expect(scripts).toHaveLength(2);
-      expect(response.headers.get("content-security-policy")).toBe(
-        `default-src 'none'; style-src 'unsafe-inline'; script-src ${scripts.map((hash) => `'sha256-${hash}'`).join(" ")}; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`,
+      expect(scripts).toHaveLength(3);
+      const policy = response.headers.get("content-security-policy")!;
+      expect(policy.match(/'sha256-[^']+'/g)?.sort()).toEqual(
+        scripts.map((hash) => `'sha256-${hash}'`).sort(),
+      );
+      expect(policy.replace(/script-src (?:'sha256-[^']+' ?)+;/, "script-src;")).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'; script-src; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
       );
     },
   );
@@ -1228,7 +1232,7 @@ describe("the restricted page's download section", () => {
     for (const options of [{ secure: false }, { resetOrdered: true }]) {
       const { response, html } = await answer("en-GB", options);
       expect(html).not.toContain("passkey");
-      expect(html.match(/<script>/g)).toHaveLength(1);
+      expect(html.match(/<script>/g)).toHaveLength(2);
       expect(response.headers.get("content-security-policy")).not.toContain("connect-src");
     }
   });

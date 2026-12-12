@@ -69,6 +69,9 @@ export class PaintGrid extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: calc(-2 * var(--wt-focus-offset));
       }
+      .day[data-adding]::after {
+        outline: var(--wt-state-outline);
+      }
       .block,
       .all-closed,
       .preview {
@@ -98,6 +101,9 @@ export class PaintGrid extends LitElement {
         padding-inline: calc(var(--wt-space-1) + 2 * var(--wt-focus-offset));
         padding-block-start: calc(3 * var(--wt-focus-offset));
         z-index: 2;
+      }
+      button.block[aria-expanded="true"] {
+        outline: var(--wt-state-outline);
       }
       button.block:focus-visible::after {
         content: "";

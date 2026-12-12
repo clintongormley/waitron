@@ -1249,6 +1249,10 @@ describe("venue-routing-grid", () => {
 
     it("keeps a hovered painted cell's fill and outlines it, and outlines a keyboard-focused one the same way", async () => {
       const { el } = await mount();
+      const outside = document.createElement("button");
+      outside.textContent = "Outside grid";
+      el.after(outside);
+      await userEvent.click(outside);
       const box = combo(el, "c:drinks", "terrace")!;
       const td = cell(el, "c:drinks", "terrace");
       expect(td.dataset.stationColour).toBe("blue");
@@ -1266,8 +1270,8 @@ describe("venue-routing-grid", () => {
       expect(hovered.cursor).toBe("pointer");
       const hoverOutline = [hovered.outlineStyle, hovered.outlineWidth, hovered.outlineColor];
       await userEvent.unhover(box);
+      await userEvent.tab();
       box.focus({ focusVisible: true } as FocusOptions);
-      await userEvent.keyboard("{Shift}");
       expect(box.matches(":focus-visible")).toBe(true);
       const focused = getComputedStyle(box);
       expect([focused.outlineStyle, focused.outlineWidth, focused.outlineColor]).toEqual(

@@ -97,18 +97,6 @@ export const tableFilterStyles = css`
     max-width: none;
   }
 
-  .table-search:focus-within {
-    border-radius: var(--wt-radius-md);
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
-  }
-
-  @media (forced-colors: active) {
-    .table-search:focus-within {
-      outline: var(--wt-field-line-width-active) solid Highlight;
-    }
-  }
-
   .table-search-end {
     --compact-search-basis: calc(var(--wt-tap-min) * 3);
     display: flex;

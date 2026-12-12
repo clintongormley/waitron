@@ -50,6 +50,17 @@ function rowKeys(el: WtDataTable<Row>): string[] {
   );
 }
 
+test("clicking table search keeps its editing border without an outer ring", async () => {
+  const el = await table({ searchable: true, searchLabel: "Find items" });
+  el.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
+  const search = el.shadowRoot!.querySelector(".table-search")!;
+  const field = search.shadowRoot!.querySelector('[part="field"]')!;
+  await userEvent.click(page.getByRole("searchbox", { name: "Find items" }));
+  expect(search.shadowRoot!.activeElement).toBe(field.querySelector("input"));
+  expect(getComputedStyle(field).borderColor).toBe("rgb(4, 5, 6)");
+  expect(getComputedStyle(search).outlineStyle).toBe("none");
+});
+
 test("text rows re-sort when the page language changes", async () => {
   document.documentElement.lang = "en";
   // The native Spanish name supplies its accented n without duplicating translated text.

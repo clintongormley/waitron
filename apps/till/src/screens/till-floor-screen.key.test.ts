@@ -342,6 +342,20 @@ describe("till-floor-screen: the map's Key", () => {
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten", "bill"]);
   });
 
+  it("keeps a counter card's outline for keyboard focus only", async () => {
+    await pageAt(390, 844);
+    const el = await mount({ allZones: true, counterCards: counters });
+    const card = el.shadowRoot!.querySelector(".floor-counter-card")!;
+    const button = card.querySelector("button")!;
+    await userEvent.keyboard("{Tab}");
+    button.focus();
+    expect(getComputedStyle(card).outlineStyle).toBe("solid");
+    expect(getComputedStyle(button).outlineStyle).toBe("none");
+    await userEvent.click(button);
+    expect(el.shadowRoot!.activeElement).toBe(button);
+    expect(getComputedStyle(card).outlineStyle).toBe("none");
+  });
+
   it("keeps the counter cards inside the phone floor's margins", async () => {
     await pageAt(390, 844);
     const el = await mount({ allZones: true, counterCards: counters });

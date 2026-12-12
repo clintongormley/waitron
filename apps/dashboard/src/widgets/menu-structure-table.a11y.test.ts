@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
@@ -310,6 +310,7 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
       expect(link.getAttribute("aria-label")).toBe(
         t("product.edit_named").replace("{name}", "Burger"),
       );
+      await userEvent.tab();
       link.focus();
       expect(table.shadowRoot!.activeElement).toBe(link);
       expect(getComputedStyle(link).outlineStyle).not.toBe("none");

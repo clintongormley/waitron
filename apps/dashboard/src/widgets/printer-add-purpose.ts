@@ -150,7 +150,7 @@ export const printerPurposeStyles = css`
       opacity: 0.5;
     }
     .printer-purpose-choice input:focus-visible {
-      outline: 2px solid var(--wt-color-primary);
+      outline: var(--pointer-focus-ring, 2px solid var(--wt-color-primary));
       outline-offset: 2px;
     }
   }

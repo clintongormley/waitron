@@ -2187,7 +2187,7 @@ describe("the menus list's Status column and its changes link", () => {
             `${id}'s tap height`,
           ).toBeGreaterThanOrEqual(44);
           const edge = table(el).shadowRoot.querySelector(".scroll")!.getBoundingClientRect().left;
-          await userEvent.keyboard("{Shift}");
+          await userEvent.tab();
           activator.focus();
           expect(activator.matches(":focus-visible"), `${id} focused as from the keyboard`).toBe(
             true,

@@ -70,6 +70,9 @@ export class SeasonChips extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
+      .chip:has(wt-row-actions[data-open]) {
+        outline: var(--wt-state-outline);
+      }
       .chip-text {
         min-inline-size: 0;
       }
