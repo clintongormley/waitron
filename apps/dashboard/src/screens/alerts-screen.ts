@@ -1,7 +1,11 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { filingAlertCaseHref, filingCaseHref, filingScreenId } from "@waitron/dashboard-modules";
+import {
+  filingAlertCaseHref,
+  filingIncidentCaseHref,
+  filingScreenId,
+} from "@waitron/dashboard-modules";
 import { subscribeLocalDay } from "@waitron/shared";
 import {
   ChangeObserver,
@@ -230,16 +234,9 @@ export class AlertsScreen extends LitElement {
         href: this.canOpen(filingScreenId) ? summaryHref : null,
       };
     }
-    const { registroId } = alert.params;
-    if (
-      alert.kind === "event" &&
-      alert.code.startsWith("fiscal.") &&
-      typeof registroId === "string" &&
-      registroId !== "" &&
-      openIds.has(registroId) &&
-      this.canOpen(filingScreenId)
-    ) {
-      return { message: "alerts.incident_filing_case", href: filingCaseHref(registroId) };
+    const incidentHref = filingIncidentCaseHref(alert, openIds);
+    if (incidentHref !== undefined && this.canOpen(filingScreenId)) {
+      return { message: "alerts.incident_filing_case", href: incidentHref };
     }
     return undefined;
   }
