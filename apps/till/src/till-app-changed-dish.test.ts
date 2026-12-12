@@ -11,6 +11,7 @@ import {
   expectPinInOrderColumn,
 } from "./till-app-discounts.test-helpers.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -845,8 +846,8 @@ describe("where the sheet opens", () => {
       await pageAt(1024, 768);
       await frames(3);
       expectPinInOrderColumn(el, pin);
-      await userEvent.click(pin.shadowRoot!.querySelector<HTMLElement>(".supervisor-button")!);
-      await expect.poll(() => pin.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+      await chooseApprover(pin, pin.authorizers[0]!.personId);
+      expect(pin.shadowRoot!.querySelector(".pad-wrap")!.matches("[inert]")).toBe(false);
       expectPinInOrderColumn(el, pin);
     },
   );
