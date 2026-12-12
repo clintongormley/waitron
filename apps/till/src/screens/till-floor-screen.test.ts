@@ -572,7 +572,7 @@ describe("till-floor-screen", () => {
     try {
       const { el } = await mount({
         tables: [table({ today: { ...today(), seats: 1 } })],
-        viewOverride: new Map([["z1", "list"]]),
+        viewMemory: { read: () => "list", remember: () => {} },
       });
       expect(el.shadowRoot!.querySelector('[data-table="t1"] .capacity')?.textContent).toBe(
         "1 pax",
