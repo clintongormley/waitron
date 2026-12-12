@@ -290,6 +290,42 @@ describe("runEntry", () => {
       await rm(stateDir, { recursive: true, force: true });
     }
   });
+  it("uses the box's loaded production environment to place and mark a managed restore", async () => {
+    const binding = { requestId: "request", pointId: "point" };
+    const markRestored = vi.fn(async () => {});
+    const { createCloudRecoveryClient } =
+      await vi.importActual<typeof cloudRecovery>("./cloud-recovery.js");
+    const client = vi
+      .spyOn(cloudRecovery, "createCloudRecoveryClient")
+      .mockImplementation((options) => ({
+        ...createCloudRecoveryClient(options),
+        markRestored,
+      }));
+    const origin = "https://cloud.example.test";
+    try {
+      await runEntry(
+        deps({
+          baseEnv: { WAITRON_CLOUD_ORIGIN: origin },
+          loadBoxEnv: vi.fn(async (base) => ({ ...base, WAITRON_ENV: "production" })),
+          runStagedRestore: async ({ readEnvironment, onManagedCloudRestored }) => {
+            const environment = await readEnvironment!();
+            expect(environment).toBe("production");
+            await onManagedCloudRestored?.(binding, environment);
+            return true;
+          },
+        }),
+      );
+      expect(client).toHaveBeenCalledWith({
+        stateDir: "/state",
+        origin,
+        environment: "production",
+        snapshotProtocol: 2,
+      });
+      expect(markRestored).toHaveBeenCalledExactlyOnceWith(binding);
+    } finally {
+      client.mockRestore();
+    }
+  });
   it.each(["preproduction", "production"] as const)(
     "keeps a %s server started if the Cloud restore report fails",
     async (environment) => {
