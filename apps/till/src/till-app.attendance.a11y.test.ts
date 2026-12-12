@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import { clockApp, signIn } from "../test/clock-app.js";
+import { askAtClockIn, clockApp, signIn } from "../test/clock-app.js";
 import { attendanceInbox, attendanceItem, attendancePrompt } from "../test/attendance-fixtures.js";
 const locale = currentLocale();
 afterEach(() => {
@@ -53,6 +53,7 @@ describe.each(["light", "dark"] as const)("real attendance flow accessibility in
         timeZone: "Europe/Madrid",
       });
       await signIn(f.el);
+      await askAtClockIn(f);
       await vi.waitFor(() =>
         expect(
           f.el.shadowRoot!.querySelector("workforce-attendance-questions")?.inbox?.prompts.length,

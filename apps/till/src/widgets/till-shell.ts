@@ -179,6 +179,8 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) clockState: TillClockState | null = null;
   @property({ type: Boolean }) clockAvailable = false;
   @property({ type: Boolean }) hoursBusy = false;
+  /** Open Check your times questions, counted on Your time and My hours. */
+  @property({ type: Number }) checkTimesCount = 0;
   @property({ attribute: false }) hoursApprovalCount?: number;
   @property({ type: Boolean }) floorApprovalPending = false;
   @property({ type: Boolean }) clockBusy = false;

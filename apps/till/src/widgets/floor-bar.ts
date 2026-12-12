@@ -109,14 +109,28 @@ export function floorMoreRow(
   ></wt-menu-row>`;
 }
 
-export function floorHoursRows(busy: boolean, press: () => void) {
+export function floorHoursRows(busy: boolean, count: number, press: () => void) {
+  const label = t("hours.mine");
+  if (count > 0)
+    return html`<button
+      type="button"
+      data-row-choice
+      data-my-hours
+      ?disabled=${busy}
+      aria-label=${`${label} ${count}`}
+      @click=${press}
+    >
+      <wt-menu-row chevron label=${label}>
+        <wt-count-badge tone="warning" .count=${count}></wt-count-badge>
+      </wt-menu-row>
+    </button>`;
   return html`<wt-menu-row
     action
     divider
     chevron
     data-my-hours
     .disabled=${busy}
-    .label=${t("hours.mine")}
+    .label=${label}
     @click=${press}
   ></wt-menu-row>`;
 }

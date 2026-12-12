@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import { clockApp, signIn } from "../test/clock-app.js";
+import { askAtClockIn, clockApp, signIn } from "../test/clock-app.js";
 import { attendanceInbox, attendancePrompt } from "../test/attendance-fixtures.js";
 import { SessionActivity } from "./session-activity.js";
 import type { TillApp } from "./till-app.js";
@@ -20,6 +20,7 @@ async function edit(options: Parameters<typeof clockApp>[0] = {}) {
     timeZone: "Europe/Madrid",
   });
   await signIn(f.el);
+  await askAtClockIn(f);
   await vi.waitFor(() =>
     expect(
       f.el

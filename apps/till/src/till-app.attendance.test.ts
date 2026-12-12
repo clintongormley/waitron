@@ -4,6 +4,7 @@ import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { en } from "./i18n/strings.js";
 import {
+  askAtClockIn,
   clockApp,
   clockPage,
   clockState,
@@ -68,9 +69,93 @@ function inbox(): AttendanceInbox {
     timeZone: "Europe/Madrid",
   };
 }
+async function myHoursCount(el: TillApp) {
+  const shell = el.shadowRoot!.querySelector("till-shell")!;
+  return vi.waitFor(() => {
+    const row = shell.shadowRoot!.querySelector<HTMLButtonElement>("button[data-my-hours]");
+    expect(row).not.toBeNull();
+    return row!;
+  });
+}
 const empty = (): AttendanceInbox => ({ ...inbox(), prompts: [], items: [] });
 
 describe("till attendance sign-in flow", () => {
+  it("sign-in with an open question shows Clock in, not Check your times, and counts it on My hours", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1));
+    await f.api.getAttendanceInbox.mock.results[0]!.value;
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot!.querySelector("[data-clock-in]")).toBeTruthy(),
+    );
+    await f.el.updateComplete;
+    expect(questions(f.el)).toBeNull();
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(questions(f.el)).toBeNull();
+    const row = await myHoursCount(f.el);
+    expect(row.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
+    expect(row.querySelector("wt-count-badge")!.tone).toBe("warning");
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("Clock in on the sign-in prompt asks first, and Answer later goes on to the clock-in", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await vi.waitFor(() =>
+      expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).toBeTruthy(),
+    );
+    expect(f.api.clockIn).not.toHaveBeenCalled();
+    await questionButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    expect(f.state().state).toBe("working");
+    expect(questions(f.el)).toBeNull();
+    expect(clockPage(f.el)).toBeNull();
+    expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
+    expect((await myHoursCount(f.el)).querySelector("wt-count-badge")!.count).toBe(1);
+  });
+
+  it("with no open questions, Clock in clocks in straight away and nothing is counted", async () => {
+    const f = await clockApp();
+    await signIn(f.el);
+    await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1));
+    await f.api.getAttendanceInbox.mock.results[0]!.value;
+    await pageButton(f.el, "[data-clock-in]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1);
+    expect(questions(f.el)).toBeNull();
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
+    expect(shell.shadowRoot!.querySelector("wt-menu-row[data-my-hours]")).not.toBeNull();
+  });
+
+  it("answering from the menu's Clock in drops the count", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect((await myHoursCount(f.el)).querySelector("wt-count-badge")!.count).toBe(1);
+    await shellAction(f.el, '[data-clock-action="in"]');
+    await vi.waitFor(() =>
+      expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).toBeTruthy(),
+    );
+    f.api.getAttendanceInbox.mockResolvedValue(empty());
+    await questionButton(f.el, "[data-confirm]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    await vi.waitFor(() =>
+      expect(shell.shadowRoot!.querySelector("wt-menu-row[data-my-hours]")).not.toBeNull(),
+    );
+    expect(shell.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
+  });
+
   it("keeps Check your times open through an outage and its refused Retry", async () => {
     const origin = "https://box.example.test";
     let reply: "offline" | "backup" | "trading" = "offline";
@@ -99,6 +184,8 @@ describe("till attendance sign-in flow", () => {
     f.api.getAttendanceInbox.mockReturnValueOnce(pending.promise).mockRejectedValue(offline);
     await signIn(f.el);
     await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalled());
+    await pageButton(f.el, "[data-clock-in]");
+    await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
     const open = questions(f.el)!;
     const banner = () =>
       f.el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
@@ -178,7 +265,7 @@ describe("till attendance sign-in flow", () => {
     });
     f.api.getAttendanceInbox.mockResolvedValue(inbox());
     await signIn(f.el);
-    await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
+    await askAtClockIn(f);
     await vi.waitFor(() =>
       expect(
         f.el.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot?.textContent,
@@ -223,7 +310,7 @@ describe("till attendance sign-in flow", () => {
     });
     f.api.getAttendanceInbox.mockResolvedValue(inbox());
     await signIn(f.el);
-    await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
+    await askAtClockIn(f);
     await vi.waitFor(() =>
       expect(
         f.el.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot?.textContent,
@@ -253,15 +340,16 @@ describe("till attendance sign-in flow", () => {
     expect(openDrawer).not.toHaveBeenCalled();
   });
 
-  it("shows questions before Clock in and confirmation appends once before the clock page", async () => {
+  it("Clock in on the sign-in prompt asks first, and confirmation appends once before the clock-in", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());
     await signIn(f.el);
-    await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
+    await askAtClockIn(f);
     expect(clockPage(f.el)).toBeNull();
     expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
+    expect(f.api.clockIn).not.toHaveBeenCalled();
     await questionButton(f.el, "[data-confirm]");
-    await vi.waitFor(() => expect(clockPage(f.el)).not.toBeNull());
+    await working(f.el);
     expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
     expect(f.api.sendAttendanceCommand).toHaveBeenCalledWith(
       {
@@ -272,13 +360,16 @@ describe("till attendance sign-in flow", () => {
       },
       { signal: expect.any(AbortSignal) },
     );
-    expect(f.api.clockIn).not.toHaveBeenCalled();
-    await pageButton(f.el, "[data-clock-in]");
-    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    expect(f.api.sendAttendanceCommand.mock.invocationCallOrder[0]).toBeLessThan(
+      f.api.clockIn.mock.invocationCallOrder[0]!,
+    );
+    expect(clockPage(f.el)).toBeNull();
+    expect(questions(f.el)).toBeNull();
   });
 
-  it("an already-working operator answers a proposal with distinct times, then returns to work", async () => {
-    const f = await clockApp({ state: clockState("working", "in") });
+  it("a proposal waiting for the worker is asked at Clock in with distinct times, then clocks in", async () => {
+    const f = await clockApp();
     const item = attendanceItem({ personId: "p1" });
     const prompt = attendancePrompt({
       kind: "proposal",
@@ -293,11 +384,13 @@ describe("till attendance sign-in flow", () => {
       .mockResolvedValueOnce({ ...empty(), prompts: [prompt], items: [item] })
       .mockResolvedValue(empty());
     await signIn(f.el);
+    await askAtClockIn(f);
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.textContent).toMatch(
         /A manager proposed\s+18:00\s+instead of\s+17:00/,
       ),
     );
+    expect(f.api.clockIn).not.toHaveBeenCalled();
     await questionButton(f.el, "[data-accept]");
     await working(f.el);
     expect(f.api.sendAttendanceCommand).toHaveBeenCalledWith(
@@ -305,6 +398,29 @@ describe("till attendance sign-in flow", () => {
       { signal: expect.any(AbortSignal) },
     );
     expect(clockPage(f.el)).toBeNull();
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("an already-working operator with a proposal goes to work with it counted, unasked", async () => {
+    const f = await clockApp({ state: clockState("working", "in") });
+    const item = attendanceItem({ personId: "p1" });
+    const prompt = attendancePrompt({
+      kind: "proposal",
+      questionId: null,
+      itemId: item.id,
+      personId: "p1",
+      businessDay: null,
+      day: null,
+      history: item.history,
+    });
+    f.api.getAttendanceInbox.mockResolvedValue({ ...empty(), prompts: [prompt], items: [item] });
+    await signIn(f.el);
+    await working(f.el);
+    const row = await myHoursCount(f.el);
+    expect(row.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
+    expect(questions(f.el)).toBeNull();
+    expect(clockPage(f.el)).toBeNull();
+    expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
     expect(f.api.clockIn).not.toHaveBeenCalled();
   });
 
@@ -319,28 +435,35 @@ describe("till attendance sign-in flow", () => {
   });
 
   it.each([false, true])(
-    "Cancel works while the initial inbox is held and its late answer never reopens the gate (empty=%s)",
+    "Answer later works while the inbox is held at Clock in and its late answer never reopens the gate (empty=%s)",
     async (emptyReply) => {
       const f = await clockApp();
       const held = deferred<AttendanceInbox>();
       f.api.getAttendanceInbox.mockReturnValueOnce(held.promise);
       await signIn(f.el);
       await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1));
+      await pageButton(f.el, "[data-clock-in]");
+      await vi.waitFor(() => expect(questions(f.el)).not.toBeNull());
+      expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1);
+      expect(f.api.clockIn).not.toHaveBeenCalled();
       await questionButton(f.el, "[data-cancel]");
       await working(f.el);
+      expect(f.api.clockIn).toHaveBeenCalledTimes(1);
       held.resolve(emptyReply ? empty() : inbox());
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       await f.el.updateComplete;
       expect(questions(f.el)).toBeNull();
       expect(clockPage(f.el)).toBeNull();
-      expect(f.api.clockIn).not.toHaveBeenCalled();
+      expect(f.api.clockIn).toHaveBeenCalledTimes(1);
       expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
       await shellAction(f.el, ".logout");
       await vi.waitFor(() =>
         expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
       );
+      f.setState(clockState());
       f.api.getAttendanceInbox.mockResolvedValueOnce(inbox());
       await signIn(f.el);
+      await askAtClockIn(f);
       await vi.waitFor(() =>
         expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).not.toBeNull(),
       );
@@ -363,40 +486,51 @@ describe("till attendance sign-in flow", () => {
     expect(clockPage(f.el)).toBeNull();
   });
 
-  it("Answer later goes to work if the clock read failed before questions could load", async () => {
+  it("a failed clock read at sign-in shows on the clock-in page, and Not now goes to work", async () => {
     const f = await clockApp();
     f.api.getClockState.mockRejectedValueOnce(new TypeError("clock offline"));
     await signIn(f.el);
-    await vi.waitFor(() => expect(questions(f.el)?.error).toBe(t("clock.read_error")));
-    await questionButton(f.el, "[data-cancel]");
+    await vi.waitFor(() =>
+      expect((clockPage(f.el) as (HTMLElement & { error: string }) | null)?.error).toBe(
+        t("clock.read_error"),
+      ),
+    );
+    expect(questions(f.el)).toBeNull();
+    await pageButton(f.el, "[data-cancel]");
     await working(f.el);
+    expect(questions(f.el)).toBeNull();
     expect(clockPage(f.el)).toBeNull();
     expect(f.api.getAttendanceInbox).not.toHaveBeenCalled();
     expect(f.api.clockIn).not.toHaveBeenCalled();
     expect(f.api.endBreak).not.toHaveBeenCalled();
   });
 
-  it("Answer later offers End break even after the questions read failed", async () => {
+  it("End break is offered at sign-in after the questions read failed, and asks nothing", async () => {
     const f = await clockApp({ state: clockState("on_break", "break") });
     f.api.getAttendanceInbox.mockRejectedValueOnce(new TypeError("offline"));
     await signIn(f.el);
-    await vi.waitFor(() =>
-      expect(questions(f.el)?.shadowRoot!.querySelector("[data-retry]")).not.toBeNull(),
-    );
-    await questionButton(f.el, "[data-cancel]");
+    await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(1));
+    await Promise.allSettled([f.api.getAttendanceInbox.mock.results[0]!.value]);
     await vi.waitFor(() =>
       expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-end-break]")).toBeTruthy(),
     );
+    expect(questions(f.el)).toBeNull();
     expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
     expect(f.api.endBreak).not.toHaveBeenCalled();
+    await pageButton(f.el, "[data-end-break]");
+    await working(f.el);
+    expect(f.api.endBreak).toHaveBeenCalledTimes(1);
+    expect(questions(f.el)).toBeNull();
   });
 
-  it("a refused read offers Retry, then Answer later goes on to Clock in without a write", async () => {
+  it("a refused read offers Retry, then Answer later makes the clock-in without a write", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox
       .mockRejectedValueOnce(new TypeError("offline"))
+      .mockRejectedValueOnce(new TypeError("offline"))
       .mockResolvedValueOnce(inbox());
     await signIn(f.el);
+    await askAtClockIn(f);
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.querySelector("[data-retry]")).not.toBeNull(),
     );
@@ -404,12 +538,11 @@ describe("till attendance sign-in flow", () => {
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).not.toBeNull(),
     );
-    await questionButton(f.el, "[data-cancel]");
-    await vi.waitFor(() =>
-      expect(clockPage(f.el)?.shadowRoot?.querySelector("[data-clock-in]")).toBeTruthy(),
-    );
-    expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
     expect(f.api.clockIn).not.toHaveBeenCalled();
+    await questionButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
   it("uncertain writes use Retry read to recover the receipt without a second POST", async () => {
@@ -424,6 +557,7 @@ describe("till attendance sign-in flow", () => {
       .mockRejectedValueOnce(new TypeError("offline"))
       .mockImplementationOnce(async () => ({ commandId, entryIds: ["answer"], replayed: true }));
     await signIn(f.el);
+    await askAtClockIn(f);
     await questionButton(f.el, "[data-confirm]");
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.textContent).toContain(
@@ -433,8 +567,10 @@ describe("till attendance sign-in flow", () => {
     expect(
       questions(f.el)!.shadowRoot!.querySelector("[data-confirm]")!.hasAttribute("disabled"),
     ).toBe(true);
+    expect(f.api.clockIn).not.toHaveBeenCalled();
     await questionButton(f.el, "[data-retry]");
-    await vi.waitFor(() => expect(clockPage(f.el)).not.toBeNull());
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
     expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
     expect(f.api.getAttendanceCommand).toHaveBeenCalledWith(commandId, {
       signal: expect.any(AbortSignal),
@@ -447,6 +583,7 @@ describe("till attendance sign-in flow", () => {
     f.api.getAttendanceInbox.mockResolvedValueOnce(inbox());
     f.api.sendAttendanceCommand.mockReturnValueOnce(held.promise);
     await signIn(f.el);
+    await askAtClockIn(f);
     await questionButton(f.el, "[data-confirm]");
     await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
     questions(f.el)!.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }));
@@ -459,6 +596,7 @@ describe("till attendance sign-in flow", () => {
       prompts: inbox().prompts.map((p) => ({ ...p, personId: "p2" })),
     });
     await signIn(f.el, "p2");
+    await askAtClockIn(f);
     await vi.waitFor(() => expect(questions(f.el)?.inbox?.personId).toBe("p2"));
     const commandId = f.api.sendAttendanceCommand.mock.calls[0]![0].commandId;
     held.resolve({ commandId, entryIds: ["old-answer"], replayed: false });
@@ -467,6 +605,7 @@ describe("till attendance sign-in flow", () => {
     expect(questions(f.el)?.inbox?.personId).toBe("p2");
     expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
     expect(f.api.logout).toHaveBeenCalledTimes(1);
+    expect(f.api.clockIn).not.toHaveBeenCalled();
   });
 
   it.each([{ enabled: false }, { action: false }])(
@@ -515,6 +654,7 @@ describe("till correction editors", () => {
       .mockResolvedValueOnce(inbox())
       .mockRejectedValueOnce(new TypeError("refresh offline"));
     await signIn(f.el);
+    await askAtClockIn(f);
     await questionButton(f.el, "[data-edit]");
     await fillCorrection(f.el, "attendanceTime0", "02:10");
     await fillCorrection(f.el, "attendanceReason", "Closed late");
@@ -559,6 +699,7 @@ describe("till correction editors", () => {
       .mockResolvedValueOnce({ ...empty(), prompts: [missing] })
       .mockResolvedValue(empty());
     await signIn(f.el);
+    await askAtClockIn(f);
     await questionButton(f.el, "[data-edit]");
     const editor = await correction(f.el);
     expect(
@@ -585,7 +726,7 @@ describe("till correction editors", () => {
   });
 
   it("disagreement requires a reason and sends no invented time or manager identity", async () => {
-    const f = await clockApp({ state: clockState("working", "in") });
+    const f = await clockApp();
     const item = attendanceItem({ personId: "p1" });
     f.api.getAttendanceInbox
       .mockResolvedValueOnce({
@@ -603,6 +744,7 @@ describe("till correction editors", () => {
       })
       .mockResolvedValue(empty());
     await signIn(f.el);
+    await askAtClockIn(f);
     await questionButton(f.el, "[data-disagree]");
     const editor = await correction(f.el);
     expect(editor.shadowRoot!.querySelector("wt-input")).toBeNull();
@@ -617,6 +759,7 @@ describe("till correction editors", () => {
       itemId: "proposal",
       reason: "The original time is right",
     });
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
   it("Fix my hours offers both ends of a missing shift", async () => {
@@ -648,6 +791,7 @@ it("a known absent receipt offers an explicit retry of the identical command, wi
   f.api.sendAttendanceCommand.mockRejectedValueOnce(new TypeError("lost response"));
   f.api.getAttendanceCommand.mockResolvedValueOnce(null);
   await signIn(f.el);
+  await askAtClockIn(f);
   await questionButton(f.el, "[data-confirm]");
   await vi.waitFor(() =>
     expect(
@@ -657,8 +801,10 @@ it("a known absent receipt offers an explicit retry of the identical command, wi
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
   const sent = structuredClone(f.api.sendAttendanceCommand.mock.calls[0]![0]);
   f.api.getAttendanceInbox.mockResolvedValue(empty());
+  expect(f.api.clockIn).not.toHaveBeenCalled();
   await questionButton(f.el, "[data-retry-command]");
-  await vi.waitFor(() => expect(clockPage(f.el)).not.toBeNull());
+  await working(f.el);
+  expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(2);
   expect(f.api.sendAttendanceCommand.mock.calls[1]![0]).toEqual(sent);
 });
@@ -756,7 +902,7 @@ it.each(["editor", "day"])("retries a lost retime from the %s", async (surface) 
   );
 });
 
-it("a submitted correction goes to the manager and the worker can continue to Clock in", async () => {
+it("a submitted correction goes to the manager and the clock-in goes ahead", async () => {
   const f = await clockApp();
   const item = attendanceItem({
     id: "new-request",
@@ -774,11 +920,14 @@ it("a submitted correction goes to the manager and the worker can continue to Cl
     replayed: false,
   }));
   await signIn(f.el);
+  await askAtClockIn(f);
   await questionButton(f.el, "[data-edit]");
   await fillCorrection(f.el, "attendanceTime0", "02:15");
   await fillCorrection(f.el, "attendanceReason", "Closed late");
+  expect(f.api.clockIn).not.toHaveBeenCalled();
   await saveCorrection(f.el);
-  await vi.waitFor(() => expect(clockPage(f.el)).not.toBeNull());
+  await working(f.el);
+  expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   expect(f.el.shadowRoot!.querySelector("[data-attendance-pin]")).toBeNull();
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
 });
@@ -795,6 +944,7 @@ it("Cancel can return to work during uncertainty, and My hours can recover it wi
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockImplementationOnce(async () => ({ commandId, entryIds: ["answer"], replayed: true }));
   await signIn(f.el);
+  await askAtClockIn(f);
   await questionButton(f.el, "[data-confirm]");
   await vi.waitFor(() =>
     expect(questions(f.el)?.shadowRoot!.textContent).toContain(
@@ -826,6 +976,7 @@ it("My hours resends an absent response only when the worker presses Retry respo
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce(null);
   await signIn(f.el);
+  await askAtClockIn(f);
   await questionButton(f.el, "[data-confirm]");
   await vi.waitFor(() =>
     expect(questions(f.el)?.shadowRoot!.textContent).toContain(
@@ -896,21 +1047,30 @@ it("keeps Retry read usable when the initial clock read fails before attendance 
   const f = await clockApp({ props: { router } });
   f.api.getClockState.mockRejectedValueOnce(new TypeError("clock offline"));
   await signIn(f.el);
-  const retry = () => questions(f.el)?.shadowRoot!.querySelector("[data-retry]");
+  const retry = () =>
+    clockPage(f.el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-first-read-retry]",
+    );
   await vi.waitFor(() => expect(retry() ?? null).not.toBeNull());
-  expect(retry()!.hasAttribute("disabled")).toBe(false);
+  expect(retry()!.disabled).toBe(false);
+  expect(questions(f.el)).toBeNull();
+  expect(f.api.getAttendanceInbox).not.toHaveBeenCalled();
 
   await router.probeNow();
   f.api.getClockState.mockRejectedValueOnce({ code: "server.waiting_sales", status: 503 });
-  await questionButton(f.el, "[data-retry]");
+  await userEvent.click(retry()!);
   await vi.waitFor(() =>
-    expect(questions(f.el)?.shadowRoot?.textContent).toContain(t("server.none_answering")),
+    expect(clockPage(f.el)?.shadowRoot?.textContent).toContain(t("server.none_answering")),
   );
   expect(f.el.shadowRoot!.querySelector("wt-banner[data-server-notice]")).toBeNull();
+  expect(questions(f.el)).toBeNull();
 
   f.api.getAttendanceInbox.mockResolvedValueOnce(inbox());
-  await questionButton(f.el, "[data-retry]");
+  await vi.waitFor(() => expect(retry()?.disabled).toBe(false));
+  await userEvent.click(retry()!);
+  await askAtClockIn(f);
   await vi.waitFor(() => expect(questions(f.el)?.inbox?.prompts.length).toBe(1));
   expect(f.api.getClockState).toHaveBeenCalledTimes(3);
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
+  expect(f.api.clockIn).not.toHaveBeenCalled();
 });

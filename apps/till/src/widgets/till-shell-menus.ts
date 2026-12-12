@@ -191,7 +191,9 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
       transfer: (hasOtherActions) =>
         floorTransferRow(shell, () => emit("open-transfers"), hasOtherActions),
       time: [
-        shell.clockAvailable ? floorHoursRows(shell.hoursBusy, () => emit("my-hours")) : nothing,
+        shell.clockAvailable
+          ? floorHoursRows(shell.hoursBusy, shell.checkTimesCount, () => emit("my-hours"))
+          : nothing,
         schedule,
       ],
       settings: html`${chooser(shell, "segmented")}${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
@@ -201,6 +203,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
         className: "logout",
       }),
       poweredBy: poweredBy(context.logo),
+      timeCount: shell.clockAvailable ? shell.checkTimesCount : 0,
       approvals: shell.floorApprovalPending ? undefined : (shell.hoursApprovalCount ?? 0),
       incoming: shell.transferCount ?? 0,
       open: (action) => emit(action),

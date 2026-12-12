@@ -74,20 +74,14 @@ export function clockMessage({ refusal, error }: ClockingSnapshot): string {
       );
 }
 
-export function clockActionAfterDeferringQuestions(
-  clock: ClockingSnapshot,
-  attendance: AttendanceSnapshot | null,
-): SignInClockAction | false {
+/** The open Check your times questions already read, or null while they are unknown. */
+export function readCheckTimes(attendance: AttendanceSnapshot | null): number | null {
   if (
-    clock.state === null ||
-    clock.reading ||
-    clock.error !== null ||
-    clock.refusal !== null ||
     attendance === null ||
     attendance.reading ||
-    attendance.uncertainCommandId !== null ||
-    (attendance.inbox === null && attendance.readError === null)
+    attendance.readError !== null ||
+    attendance.inbox === null
   )
-    return false;
-  return signInClockAction(clock.state);
+    return null;
+  return attendance.inbox.prompts.length;
 }

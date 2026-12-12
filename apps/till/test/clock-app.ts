@@ -283,3 +283,20 @@ export async function shellAction(el: TillApp, selector: string) {
 export async function working(el: TillApp) {
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull());
 }
+/** Presses Clock in on the sign-in prompt once the sign-in's question read has settled, and waits
+ * for Check your times. */
+export async function askAtClockIn(f: ClockAppFixture) {
+  await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalled());
+  await Promise.allSettled(f.api.getAttendanceInbox.mock.results.map(({ value }) => value));
+  await vi.waitFor(() =>
+    expect(
+      clockPage(f.el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-clock-in]",
+      )?.disabled,
+    ).toBe(false),
+  );
+  await pageButton(f.el, "[data-clock-in]");
+  await vi.waitFor(() =>
+    expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
+  );
+}

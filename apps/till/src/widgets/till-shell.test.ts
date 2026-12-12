@@ -409,3 +409,70 @@ it("keeps the sheet usable after leaving and returning to the page", async () =>
     observe.mockRestore();
   }
 });
+
+it.each(["en-GB", "es-ES"] as const)(
+  "counts open Check your times questions on Your time and My hours, never on More (%s)",
+  async (locale) => {
+    const before = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        operatorName: "Ana",
+        clockAvailable: true,
+        affordances: ["schedule"],
+        checkTimesCount: 2,
+      });
+      const more = await openTillMore(el);
+      expect(more.shadowRoot!.querySelector("wt-count-badge")).toBeNull();
+      expect(more.querySelector("wt-count-badge[slot=badge]")).toBeNull();
+      expect(more.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
+        t("shell.more"),
+      );
+      const time = more.querySelector<HTMLElement>('[data-floor-layer-link="time"]')!;
+      expect(time.getAttribute("aria-label")).toBe(`${t("floor.menu_time")} 2`);
+      const timeBadge = time.querySelector("wt-count-badge")!;
+      expect([timeBadge.tone, timeBadge.count]).toEqual(["warning", 2]);
+      await userEvent.click(time);
+      await more.updateComplete;
+      const hours = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+      expect(hours.getAttribute("aria-label")).toBe(`${t("hours.mine")} 2`);
+      const hoursBadge = hours.querySelector("wt-count-badge")!;
+      expect([hoursBadge.tone, hoursBadge.count]).toEqual(["warning", 2]);
+      expect(more.querySelector(".schedule wt-count-badge")).toBeNull();
+      el.checkTimesCount = 0;
+      await el.updateComplete;
+      expect(more.querySelector("wt-count-badge")).toBeNull();
+      const plain = more.querySelector("[data-my-hours]")!;
+      expect(plain.localName).toBe("wt-menu-row");
+      expect(plain.hasAttribute("aria-label")).toBe(false);
+      await userEvent.click(more.querySelector<HTMLElement>("[data-floor-layer-back]")!);
+      await more.updateComplete;
+      const link = more.querySelector('[data-floor-layer-link="time"]')!;
+      expect(link.hasAttribute("aria-label")).toBe(false);
+      expect(link.querySelector("wt-count-badge")).toBeNull();
+    } finally {
+      setLocale(before);
+    }
+  },
+);
+
+it("puts the count on My hours alone when it sits on the first layer, with no My schedule", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    operatorName: "Ana",
+    clockAvailable: true,
+    checkTimesCount: 1,
+  });
+  const more = await openTillMore(el);
+  expect(more.querySelector('[data-floor-layer-link="time"]')).toBeNull();
+  const hours = more.querySelector<HTMLButtonElement>("button[data-my-hours]")!;
+  expect(hours.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
+  expect(hours.querySelector("wt-count-badge")!.count).toBe(1);
+  expect(more.querySelectorAll("wt-count-badge")).toHaveLength(1);
+  const opened = vi.fn();
+  el.addEventListener("my-hours", opened);
+  await userEvent.click(hours);
+  expect(opened).toHaveBeenCalledOnce();
+  el.hoursBusy = true;
+  await el.updateComplete;
+  expect(more.querySelector<HTMLButtonElement>("button[data-my-hours]")!.disabled).toBe(true);
+});

@@ -19,10 +19,10 @@ import { currentLocale, t } from "../i18n/t.js";
 import { AttendanceController, type AttendanceSnapshot } from "../state/attendance.js";
 import {
   breakPromptCanClose,
-  clockActionAfterDeferringQuestions,
   clockActionUnavailable,
   clockMessage,
   matchesClockIntent,
+  readCheckTimes,
   signInClockAction,
   type ClockIntent,
   type SignInClockAction,
@@ -82,7 +82,7 @@ export class TillOwnTime {
   #hoursSnapshot: HoursSnapshot | null = null;
   #attendancePersonId = "";
   #attendanceNeedsInitialRead = false;
-  #attendanceGate: "signin" | "in" | null = null;
+  #attendanceGate: "in" | null = null;
   #attendanceGateVersion = 0;
   #attendanceSettling = false;
   #attendanceRefreshClock = false;
@@ -134,6 +134,10 @@ export class TillOwnTime {
 
   get clockActionBusy(): boolean {
     return clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot);
+  }
+
+  get checkTimesCount(): number {
+    return this.attendanceSnapshot?.inbox?.prompts.length ?? 0;
   }
 
   get hoursBusy(): boolean {
@@ -298,6 +302,7 @@ export class TillOwnTime {
         if (this.#clockNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
           this.#clockNeedsInitialRead = false;
           this.clockPage = signInClockAction(snapshot.state);
+          if (!this.clockPage) void this.#resumeAfterClockPrompt();
         } else if (breakPromptCanClose(this.clockPage, snapshot)) {
           void this.#resumeAfterClockPrompt();
         }
@@ -335,11 +340,11 @@ export class TillOwnTime {
     controller?.stop();
   }
 
-  startAttendance(personId: string, signIn: number, session: number, prompt: boolean): void {
+  startAttendance(personId: string, signIn: number, session: number): void {
     this.#attendancePersonId = personId;
     this.#attendanceNeedsInitialRead = true;
-    this.#attendanceGate = prompt ? "signin" : null;
-    this.attendancePage = prompt;
+    this.#attendanceGate = null;
+    this.attendancePage = false;
     const api = this.callbacks.api();
     const current = () =>
       this.host.isConnected &&
@@ -447,8 +452,7 @@ export class TillOwnTime {
     return error ? codeMessage(error.code) : clockMessage(this.clockSnapshot);
   }
   async #retryAttendance(): Promise<void> {
-    if (this.#attendanceNeedsInitialRead) await this.#clocking?.refresh();
-    else await this.#attendance?.retryRead();
+    await this.#attendance?.retryRead();
     if (
       this.attendanceDayOpen &&
       this.attendanceSnapshot?.inbox &&
@@ -656,7 +660,6 @@ export class TillOwnTime {
     if (this.#attendanceSettling || this.#attendanceGate === null) return;
     this.#attendanceSettling = true;
     const version = this.#attendanceGateVersion;
-    const gate = this.#attendanceGate;
     const controller = this.#attendance;
     try {
       if (this.#attendanceRefreshClock) await this.#clocking?.refresh();
@@ -677,28 +680,29 @@ export class TillOwnTime {
       this.attendancePage = false;
       this.#attendanceRefreshClock = false;
       this.#clockNeedsInitialRead = false;
-      this.clockPage = gate === "signin" && signInClockAction(state);
-      if (gate === "in" && state.state === "out") await this.#performClockAction("in");
-      else if (!this.clockPage) await this.#resumeAfterClockPrompt();
+      if (state.state === "out") await this.#performClockAction("in");
+      else await this.#resumeAfterClockPrompt();
     } finally {
       if (version === this.#attendanceGateVersion) this.#attendanceSettling = false;
     }
   }
 
+  /** Answer later goes on to the clock-in the person asked for, when it can be made now. */
   async #cancelAttendance(): Promise<void> {
     if (this.attendanceSnapshot?.busy) return;
-    const action =
-      this.#attendanceGate === "signin" &&
-      clockActionAfterDeferringQuestions(this.clockSnapshot, this.attendanceSnapshot);
+    ++this.#attendancePanelVersion;
+    if (
+      this.#attendanceGate !== null &&
+      !clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
+    ) {
+      await this.#settleAttendanceGate();
+      if (this.#attendanceGate === null) return;
+    }
     this.#attendanceGate = null;
     ++this.#attendanceGateVersion;
-    ++this.#attendancePanelVersion;
     this.#attendanceSettling = false;
     this.attendancePage = false;
-    if (action) {
-      this.#clockNeedsInitialRead = false;
-      this.clockPage = action;
-    } else await this.#resumeAfterClockPrompt();
+    await this.#resumeAfterClockPrompt();
   }
 
   async onClockAction(event: CustomEvent<{ action: TillClockAction }>): Promise<void> {
@@ -713,13 +717,16 @@ export class TillOwnTime {
       this.clockOutOpen = state !== null && state.state !== "out";
       return;
     }
-    if (action === "in" && !this.clockPage && this.#attendance !== undefined) {
-      this.#attendanceGate = "in";
-      this.#attendanceGateVersion++;
-      this.#attendanceRefreshClock = true;
-      this.attendancePage = true;
-      await this.#attendance.refresh();
-      return;
+    if (action === "in" && this.#attendance !== undefined) {
+      const read = this.clockPage ? readCheckTimes(this.attendanceSnapshot) : null;
+      if (read !== 0) {
+        this.#attendanceGate = "in";
+        this.#attendanceGateVersion++;
+        this.#attendanceRefreshClock = true;
+        this.attendancePage = true;
+        if (read === null) await this.#attendance.refresh();
+        return;
+      }
     }
     await this.#performClockAction(action);
   }
