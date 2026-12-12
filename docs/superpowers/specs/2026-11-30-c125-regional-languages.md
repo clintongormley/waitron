@@ -335,6 +335,18 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | Diòxid de sofre i sulfits | «Diòxid de sofre i sulfits en quantitats superiors a 10 mg/kg» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | The shared staff group name omits the guide’s concentration threshold. |
 | Nous de macadàmia o d’Austràlia | Editorial wording carried from the kitchen ticket. | Valencian retains «Anous». |
 
+### Galician staff allergen wording checked on 12 December 2026
+
+| Staff label | Source wording | Use in Waitron |
+| --- | --- | --- |
+| Cereais con glute; Avea | «Cereais con glute» and «avea» ([A Coruña municipal markets’ food information guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The shared staff lookup keeps the kitchen ticket’s group and oat names. |
+| Dióxido de xofre e sulfitos | «Dióxido de xofre e sulfitos» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | Matches the kitchen ticket. |
+| Noces de macadamia ou de Australia | «noces macadamia ou noces de Australia» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The staff phrase retains both names from the kitchen ticket. |
+| Altramuces; Cebada; Anacardios; Castañas de Pará | «Altramuces», «cebada», «anacardios» and «castañas de Pará» ([Servizo Galego de Saúde, food labelling guide, p. 16](https://www.sergas.gal/gal/documentacionTecnica/docs/SaudePublica/Alimentos/Guia%20de%20indicacions%20obrigatorias%20no%20etiquetado%20dos%20produtos%20alimenticios.pdf#page=16)) | Staff screens and kitchen tickets use the guest names for these four terms (owner, 12 December, “Health words everywhere (Recommended)”, relayed by the watcher at 12:37 in the Lane E questions). |
+
+The Servizo Galego de Saúde guide on p. 16 uses «avena» where A Coruña’s guide uses «avea».
+Waitron keeps «Avea» for oats.
+
 ### Producing and checking words
 
 Use agents to draft translations against the current English keys in the owning app or module.

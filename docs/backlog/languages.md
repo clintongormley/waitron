@@ -14,9 +14,9 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician for Point of Sale (A1998):** sign-in, pairing, shell, recovery and staff notice
-  wording is staged for preview. Before offering Galician, match the till’s pairing instructions to
-  the Dashboard’s device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+- **Galician for Point of Sale (A1998):** stage the remaining till wording from held orders and
+  order entry through Hours and drawer. Before offering Galician, match the till’s pairing
+  instructions to the Dashboard’s device labels and complete the [remaining till rollout](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
   With Galician selected, check that both dates fit in the till’s clock dialog at phone width.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add

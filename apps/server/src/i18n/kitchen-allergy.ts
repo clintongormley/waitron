@@ -99,39 +99,9 @@ export const ALLERGEN_KIND_NAMES: Record<string, CapturedLabels> = {
 };
 
 type AllergenWords = Readonly<Record<AllergenCode | Kind, string>>;
-type TicketOnlyLanguage = "gl" | "eu";
+type TicketOnlyLanguage = "eu";
 
 const REGIONAL_ALLERGEN_NAMES = {
-  gl: {
-    gluten: "Cereais con glute",
-    crustaceans: "Crustáceos",
-    eggs: "Ovos",
-    fish: "Peixe",
-    peanuts: "Cacahuetes",
-    soybeans: "Soia",
-    milk: "Leite",
-    nuts: "Froitos de casca",
-    celery: "Apio",
-    mustard: "Mostaza",
-    sesame: "Grans de sésamo",
-    sulphites: "Dióxido de xofre e sulfitos",
-    lupin: "Chícharos de raposo",
-    molluscs: "Moluscos",
-    wheat: "Trigo",
-    rye: "Centeo",
-    barley: "Orxo",
-    oats: "Avea",
-    spelt: "Espelta",
-    kamut: "Trigo khorasan",
-    almonds: "Améndoas",
-    hazelnuts: "Abelás",
-    walnuts: "Noces",
-    cashews: "Anacardos",
-    pecans: "Pacanas",
-    brazil_nuts: "Noces do Brasil",
-    pistachios: "Pistachos",
-    macadamia: "Noces de macadamia ou de Australia",
-  },
   eu: {
     gluten: "Glutena duten zerealak",
     crustaceans: "Krustazeoak",
@@ -179,7 +149,7 @@ export function kitchenAllergenLabel(
   entry: { kinds?: readonly string[] },
   language: KitchenLanguage,
 ): string {
-  if (language === "ca" || language === "ca-ES-valencia") {
+  if (language === "ca" || language === "ca-ES-valencia" || language === "gl") {
     return allergenLabel(code, entry, language);
   }
   const name = allergenWord(code, language, ALLERGEN_NAMES);
