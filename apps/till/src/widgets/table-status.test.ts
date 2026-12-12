@@ -112,7 +112,7 @@ it.each([true, false])(
       ]),
     ).toEqual([
       ["danger", "Forgotten", null],
-      ["warning", "Check the table · 10 min ago", canAnswerWarnings ? "Snooze 5 min" : null],
+      ["warning", "Check the table · 10 min", canAnswerWarnings ? "Snooze 5 min" : null],
     ]);
   },
 );

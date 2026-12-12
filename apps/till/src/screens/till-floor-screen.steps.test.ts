@@ -631,7 +631,9 @@ describe("till-floor-screen: a table's order warning", () => {
         ]);
         const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
         const title = textRects(label, words["floor.check_table"]);
-        const elapsed = textRects(label, locale === "es" ? "hace 4 min" : "4 min ago");
+        const elapsed = textRects(label, "4 min");
+        expect(label.textContent).not.toContain("4 min ago");
+        expect(label.textContent).not.toContain("hace 4 min");
         expect(textRects(label, "·")).toHaveLength(0);
         expect(title).toHaveLength(1);
         expect(elapsed).toHaveLength(1);
