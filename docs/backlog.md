@@ -535,6 +535,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   or a second card on a wide Counter till. The phone still offers Take the next in the old window.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
+- **A2023. A manager records a card payment's outcome on the till (owner, 2026-12-12).** Where Check
+  again cannot settle a card payment, a manager signs in on the till in Find a bill and records it;
+  the till's "ask a manager to finalise the payment in the dashboard" then links to that step.
+  Drawings go to the owner first.
+
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** A cash refund of a card payment needs Give cash refunds. The till asks a
   holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
   refund windows, including an open correction.

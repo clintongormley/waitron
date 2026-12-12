@@ -251,7 +251,8 @@ Waitron no puede funcionar.** En Estado del servidor, **Ventas** y **Espacio en 
 en rojo.
 
 Si ves la ventana roja en el panel, pulsa **Abrir Estado del servidor**. Si ves **Iniciar sesión
-como encargado**, úsalo para abrir el inicio de sesión del encargado.
+como encargado**, úsalo para abrir el inicio de sesión del encargado. También puedes abrir
+**Comprobar pagos con tarjeta** durante la parada: abre primero Estado del servidor y elígelo en el menú.
 
 Pulsa **Liberar** para liberar espacio. En cuanto hay espacio suficiente, las cajas vuelven a
 poder guardar por sí solos; no hace falta reiniciar nada.

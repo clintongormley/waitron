@@ -58,9 +58,16 @@ nowhere to go because its printer is disabled, the dialog says only that
 to reenable an inactive printer. presumably it has been disabled for a reason. just say the
 printer is disabled”.
 
+A fifth exception, the owner's of 2026-12-12 (A1945, #5670): where **Check again** cannot settle a
+card payment, the till says “Check again, or ask a manager to finalise the payment in the
+dashboard.” (`bill_pay.recheck_or_manager`, and `bill_pay.manager_finalises` where the device cannot
+check again), stated at `orManagerFinalises` in `apps/till/src/widgets/recovery-refusal.ts`. The
+owner's words: “don't link to the dashboard. either add "or ask a manager to finalise the payment in
+the dashboard." or add the ability to do so to the handheld in find a bill, and link to that”.
+
 Since 2026-12-05 the third and fourth exceptions are the general rule: no refusal names a next
-step. The second still stands as an exception, because «Tell a manager» sends the person to
-somebody else.
+step. The second and the fifth still stand as exceptions, because they send the person to somebody
+else.
 
 The dashboard's full-screen warning opens the manager sign-in in place when the current person
 cannot open Box status (`#diskStopScreen` in `apps/dashboard/src/dashboard-app.ts`).

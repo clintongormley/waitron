@@ -230,7 +230,8 @@ When the disk is full, trading POS devices show **Disk full. Waitron cannot oper
 On Box status, **Sales** and **Disk space** turn red.
 
 If you see the red window on the dashboard, choose **Open Box status**. If you see
-**Sign in as a manager**, use it to open manager sign-in.
+**Sign in as a manager**, use it to open manager sign-in. You can also open **Check card payments**
+during the stop: open Box status first, then choose it in the menu.
 
 Press **Free** to free space. Once enough space is free, the tills can save again by themselves;
 nobody needs to restart anything.
