@@ -33,7 +33,7 @@ export const floorZoneDotStyles = css`
     outline: var(--floor-mark-outline, none);
     vertical-align: middle;
   }
-  [data-floor-alert-dot][data-mark="clearing"] {
+  [data-floor-alert-dot]:is([data-mark="clearing"], [data-mark="moving"]) {
     background: transparent;
   }
 `;
