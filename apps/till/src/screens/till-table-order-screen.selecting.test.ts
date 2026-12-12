@@ -711,7 +711,8 @@ it.each([390, 1280])(
     await endSlide(layer, panel);
     const drawn = () => {
       const { left, width, height } = panel.getBoundingClientRect();
-      return { left, width, height };
+      // A moving panel is measured with a little rounding: 383.00003 for 383.
+      return [left, width, height].map((px) => px.toFixed(2));
     };
     const before = drawn();
     q(el, '[data-draft-move-to="new"]').click();
