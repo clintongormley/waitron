@@ -222,8 +222,16 @@ export const printAgainSheetStyles = css`
     );
   }
 
+  /* The panel's line, over its top and at its foot, comes out of the space beside it: two fields and
+     Print only just fit on a sideways phone. */
   .print-again[data-sheet-panel]::part(rows) {
-    padding-block-end: calc(var(--wt-space-4) + env(safe-area-inset-bottom));
+    padding-block-end: calc(
+      var(--wt-space-4) + env(safe-area-inset-bottom) - var(--wt-field-line-width)
+    );
+  }
+
+  .print-again[data-sheet-panel] .print-again-content {
+    margin-block-start: calc(-1 * var(--wt-field-line-width));
   }
 
   /* Print sits var(--wt-space-3) under the fields: the row's own top padding and line make up the
