@@ -16,17 +16,12 @@ import type {
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { type SentSlice, byFiringOrder } from "../state/sent-panel.js";
-import {
-  sentPortionsApart,
-  sentRowPortionKey,
-  sentSliceNotPrinted,
-} from "../state/portion-groups.js";
+import { sentSliceNotPrinted } from "../state/portion-groups.js";
 import {
   type SentRow,
   type SentSection,
   rowAwaitsPayment,
   sentPortionId,
-  sentSections,
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
@@ -54,8 +49,10 @@ import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
 import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
 import { HeldHeadingDrag } from "./sent-heading-drag.js";
+import { buildSentModel, type SentModel, sliceId } from "./sent-orders-model.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
+import { courseDishCount, courseKey, courseSections, doneCourses } from "./sent-course-sections.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -79,23 +76,10 @@ export interface SentReorderDetail {
   expected: HeldOrder;
   heldGroupIds: string[];
 }
-interface SentModel {
-  sections: SentSection[];
-  reminder: ReleaseReminder | null;
-  unprintedLineIds: ReadonlySet<string>;
-  courseNames: ReadonlyMap<string, string>;
-  linesById: ReadonlyMap<string, TabLine>;
-  /** Each slice the sections list, by line id and kind; the first one listed. */
-  slices: ReadonlyMap<string, SentSlice>;
-}
-const sliceId = (slice: SentSlice) => JSON.stringify([slice.row.lineId, slice.kind]);
 const isHeld = (section: SentSection) => section.title.state === "held";
 
 /** The slices a row's information names: what is left of it, or else all of it. */
 const infoMembers = (row: SentRow) => (row.left.length > 0 ? row.left : row.slices);
-/** The served slices a row joins to what is left of it, which its information names apart. */
-const servedBeside = (row: SentRow) =>
-  row.left.length > 0 ? row.slices.filter((slice) => slice.kind === "served") : [];
 const firedLeft = (rows: readonly SentRow[]) =>
   rows.flatMap((row) => row.left).filter((slice) => slice.kind === "fired");
 const servable = (rows: readonly SentRow[]) =>
@@ -126,6 +110,7 @@ export class TillSentOrders extends LitElement {
   /** The dish whose Change… step is open, whose open row's More sheet stays open while busy. */
   @property({ attribute: false }) holdOpenLineId: string | undefined;
   @property({ type: Boolean }) tablePayFirst = false;
+  @property({ type: Boolean }) hasDraft = false;
   @property({ attribute: false }) now?: number;
   /** What an open row's More sheet holds, given the row and its drawn price. */
   @property({ attribute: false }) sheetFor?: (
@@ -133,11 +118,12 @@ export class TillSentOrders extends LitElement {
     price: string,
   ) => TemplateResult | typeof nothing;
   #opening = "";
+  #doneOpen = false;
+  readonly #courseOpen = new Map<string, boolean>();
   readonly #open = new OpenSentRow();
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
    * serve can move a row's first portion to another row. */
   #unfolded?: RowPortions;
-  #unfoldedFor?: { model: SentModel | null; stood?: RowPortions; row?: SentRow };
   readonly #portionsByRow = new WeakMap<SentRow, SentRow[]>();
   #pressedModel: SentModel | null = null;
   #pressedNow?: number;
@@ -276,21 +262,28 @@ export class TillSentOrders extends LitElement {
     const opening = JSON.stringify([this.scope, this.billId]);
     if (opening !== this.#opening) {
       this.#opening = opening;
+      this.#doneOpen = false;
+      this.#courseOpen.clear();
       this.#pressedModel = null;
       this.#pressedNow = undefined;
       this.#pressed = undefined;
       this.#unfolded = undefined;
       this.#releaseHeading();
     }
+    if (changed.has("hasDraft")) this.#courseOpen.clear();
     if (this.#headingPress && !this.#canReorder(this.#headingPress.expected))
       this.#releaseHeading();
     const rows = this.#rowsOfModel();
-    const unfolded = this.#unfoldedRow();
-    this.#open.keep(opening, rows, unfolded && this.#portionsOf(unfolded));
+    const unfolded = this.#unfoldedRows();
+    const oldBox = this.renderRoot.querySelector("li[data-open]");
+    const oldFocus = (this.renderRoot as ShadowRoot).activeElement;
+    if (this.#focusAfterServe === undefined && this.#open.portion() && oldBox?.contains(oldFocus))
+      this.#focusAfterServe = { opening, kind: "one", drawn: "", portions: [] };
+    this.#open.keep(opening, rows, this.#visiblePortions(rows, unfolded));
     // An open row of several dishes is drawn unfolded: one followed into a row it did not unfold,
     // as when a serve or the kitchen joins its dish to another row, closes.
     const open = rows.find((row) => this.#open.is(opening, row.id));
-    if (open !== undefined && unfolds(open) && open.id !== unfolded?.id) this.#open.close();
+    if (open !== undefined && unfolds(open) && !unfolded.includes(open)) this.#open.close();
   }
   /** Whether the last render drew anything; `data-empty` says so to the screen's layout. */
   #drawn = false;
@@ -300,10 +293,11 @@ export class TillSentOrders extends LitElement {
     clearTimeout(this.#reminderTimer);
     clearTimeout(this.#ageTimer);
     if (this.now !== undefined) return;
-    if (
-      this.#model()?.sections.some((section) => section.rows.some((row) => row.state === "ready"))
-    )
-      this.#ageTimer = setTimeout(() => this.requestUpdate(), 20_000);
+    const sections = this.#model()?.sections ?? [];
+    const nextDone = courseSections(sections, Date.now()).next;
+    const ready = sections.some((section) => section.rows.some((row) => row.state === "ready"));
+    const delay = Math.min(nextDone - Date.now(), ready ? 20_000 : Infinity);
+    if (Number.isFinite(delay)) this.#ageTimer = setTimeout(() => this.requestUpdate(), delay);
     const dueAt = reminderDueAt(this.#current()?.reminder);
     if (Number.isFinite(dueAt)) {
       const next = nextFireWarningChange(dueAt, Date.now());
@@ -332,68 +326,21 @@ export class TillSentOrders extends LitElement {
     ];
     const built = this.#built;
     if (built?.inputs.every((input, index) => input === inputs[index])) return built.model;
-    const model = this.#build();
+    const current = this.#current();
+    const model =
+      current === null
+        ? null
+        : buildSentModel(
+            current,
+            this.billId,
+            this.lines,
+            this.unprintedLineIds,
+            this.allergy,
+            this.#setMenuDishes,
+            this.discounts,
+          );
     this.#built = { inputs, model };
     return model;
-  }
-  #build(): SentModel | null {
-    const current = this.#current();
-    if (current === null) return null;
-    const apart = sentPortionsApart(
-      this.allergy,
-      this.#setMenuDishes,
-      this.discounts?.discounts ?? [],
-    );
-    const lines = this.#groupingLines(current);
-    const sections = sentSections(current, this.billId, (slice) =>
-      sentRowPortionKey(
-        slice,
-        lines,
-        apart(slice),
-        sentSliceNotPrinted(slice, this.unprintedLineIds),
-      ),
-    );
-    const courseNames = new Map<string, string>();
-    for (const course of current.retainedCourses)
-      if (!courseNames.has(course.id)) courseNames.set(course.id, course.name);
-    const slices = new Map<string, SentSlice>();
-    for (const section of sections)
-      for (const row of section.rows)
-        for (const slice of row.slices)
-          if (!slices.has(sliceId(slice))) slices.set(sliceId(slice), slice);
-    const linesById = new Map(this.lines.map((line) => [line.id, line]));
-    return {
-      sections,
-      reminder: current.reminder,
-      unprintedLineIds: this.unprintedLineIds,
-      courseNames,
-      linesById,
-      slices,
-    };
-  }
-  /** The bill's lines rows are grouped by: a line the bill reads served while the current orders
-   * have it waiting takes its waiting facts from the current orders, whose kitchen record is the
-   * ticket item the bill line's state and movability are read from. After a serve or an Undo the
-   * two arrive in either order, and the served line's facts would part it from its row for that
-   * draw. A line read the other way round needs nothing: a served portion's grouping reads none
-   * of what serving changes. */
-  #groupingLines(current: CurrentOrders): TabLine[] {
-    const waiting = new Map(
-      [...current.ungrouped, ...current.groups.flatMap((group) => group.rows)]
-        .filter((row) => row.servedAt === null)
-        .map((row) => [row.lineId, row.kitchen]),
-    );
-    return this.lines.map((line) => {
-      const kitchen = waiting.get(line.id);
-      return line.servedAt === null || kitchen === undefined
-        ? line
-        : {
-            ...line,
-            servedAt: null,
-            state: kitchen?.state ?? null,
-            movable: kitchen?.movable ?? false,
-          };
-    });
   }
   #dispatch(name: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -517,8 +464,9 @@ export class TillSentOrders extends LitElement {
       this.#model()
         ?.sections.filter((section) => (section.group?.id ?? null) === groupId)
         .flatMap((section) => section.rows) ?? [];
-    const unfolded = this.#unfoldedRow();
-    const portions = unfolded && rows.includes(unfolded) ? this.#portionsOf(unfolded) : [];
+    const portions = this.#unfoldedRows()
+      .filter((each) => rows.includes(each))
+      .flatMap((each) => this.#portionsOf(each));
     const live = [...rows, ...portions].find((each) => each.id === row.id);
     if (live === undefined || sentRowDrawn(live, this.lines) !== drawn) return;
     const line = sentPortionId(live.lead);
@@ -526,7 +474,9 @@ export class TillSentOrders extends LitElement {
       opening,
       live,
       () =>
-        portions.find((each) => sentPortionId(each.lead) === line && each.state !== "served")?.id,
+        [...portions, ...this.#portionsOf(live)].find(
+          (each) => sentPortionId(each.lead) === line && each.state !== "served",
+        )?.id,
     );
     this.#dispatch("serve-lines", { items: serve.items.map((item) => ({ ...item })) });
     if (!pointer && (this.renderRoot as ShadowRoot).activeElement === event.currentTarget)
@@ -597,7 +547,7 @@ export class TillSentOrders extends LitElement {
   #info(row: SentRow): void {
     if (!this.isConnected || this.busy) return;
     const members = infoMembers(row);
-    const served = servedBeside(row);
+    const served = row.servedBeside ?? [];
     const slices = this.#model()?.slices;
     const found = [...members, ...served].map((member) => slices?.get(sliceId(member)));
     const slice = found[0];
@@ -642,24 +592,38 @@ export class TillSentOrders extends LitElement {
   }
   /** Every drawn row, and the portions of the one unfolded. */
   #rows(): SentRow[] {
-    const unfolded = this.#unfoldedRow();
-    return [...this.#rowsOfModel(), ...(unfolded ? this.#portionsOf(unfolded) : [])];
+    return [
+      ...this.#rowsOfModel(),
+      ...this.#unfoldedRows().flatMap((row) => this.#portionsOf(row)),
+    ];
   }
-  /** The live row drawn unfolded: a row that holds a dish its unfolded
-   * row did not, as when a serve or the kitchen moves one into a row nobody unfolded, stays
-   * folded. */
-  #unfoldedRow(): SentRow | undefined {
-    const model = this.#model();
+  #unfoldedRows(): SentRow[] {
     const stood = this.#unfolded;
-    const known = this.#unfoldedFor;
-    if (known?.model === model && known.stood === stood) return known.row;
-    const row = stood && followRow(this.#rowsOfModel(), stood);
-    const shown =
-      row !== undefined &&
-      unfolds(row) &&
-      row.slices.every((slice) => stood!.portions.includes(sentPortionId(slice)));
-    this.#unfoldedFor = { model, stood, row: shown ? row : undefined };
-    return this.#unfoldedFor.row;
+    if (stood === undefined) return [];
+    const rows = this.#rowsOfModel();
+    const primary = followRow(rows, stood);
+    const chosen = this.#open.portion();
+    return rows.filter(
+      (row) =>
+        unfolds(row) &&
+        ((row === primary &&
+          row.slices.every((slice) => stood.portions.includes(sentPortionId(slice)))) ||
+          (row.state === "served" &&
+            chosen !== undefined &&
+            this.#portionsOf(row).some(
+              (part) => part.id === chosen.id || part.id === chosen.lands,
+            ))),
+    );
+  }
+  #visiblePortions(rows: readonly SentRow[], unfolded: readonly SentRow[]): Map<string, SentRow> {
+    const visible = new Map(
+      unfolded.flatMap((row) => this.#portionsOf(row).map((part) => [part.id, part] as const)),
+    );
+    if (this.#open.portion())
+      for (const row of rows)
+        if (row.quantity === "1" && row.state !== "cancelled_charged")
+          visible.set(this.#portionsOf(row)[0]!.id, row);
+    return visible;
   }
   #portionsOf(row: SentRow): SentRow[] {
     let portions = this.#portionsByRow.get(row);
@@ -676,7 +640,7 @@ export class TillSentOrders extends LitElement {
   #tapRow(row: SentRow, portion: boolean): void {
     const opening = this.#opening;
     const open = this.#open.is(opening, row.id);
-    const unfolded = row.id === this.#unfoldedRow()?.id;
+    const unfolded = this.#unfoldedRows().some((each) => each.id === row.id);
     if (portion) this.#open.toggle(opening, row, true);
     else if (unfolded && this.#portionsOf(row).some((each) => this.#open.is(opening, each.id)))
       this.#open.toggle(opening, row);
@@ -752,7 +716,7 @@ export class TillSentOrders extends LitElement {
     const names = headingName(this.#sectionName(section));
     const { state, firedAt } = section.title;
     const waiting = this.#waitingForPayment(section);
-    return html`${names === "" ? nothing : `${names}\u00a0· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
+    return html`${names === "" ? nothing : html`<span class="course-name">${names}</span>&nbsp;· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
   }
   #waitingForPayment(section: SentSection): boolean {
     return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
@@ -779,6 +743,7 @@ export class TillSentOrders extends LitElement {
     expected: HeldOrder,
     linesById: SentModel["linesById"],
     fireInReminder: boolean,
+    completed?: string,
   ): TemplateResult {
     const id = section.group?.id ?? "";
     const held = isHeld(section);
@@ -786,13 +751,36 @@ export class TillSentOrders extends LitElement {
     const released = servable(section.rows);
     const now = this.#displayNow();
     const opening = this.#opening;
-    const unfoldedId = this.#unfoldedRow()?.id;
+    const unfoldedRows = this.#unfoldedRows();
+    const expanded =
+      completed === undefined ? (this.#courseOpen.get(id) ?? !this.hasDraft) : undefined;
+    const title =
+      completed === undefined
+        ? this.#title(section)
+        : html`${this.#sectionName(section) ? `${this.#sectionName(section)} · ` : ""}${completed}`;
     return html`<section
       class="group"
       data-sent-section=${id}
       data-held-group=${held ? id : nothing}
     >
-      <wt-course-heading level="3" mark=${label ? "held" : nothing} mark-label=${label ?? nothing}>
+      <wt-course-heading
+        level="3"
+        mark=${label ? "held" : nothing}
+        mark-label=${label ?? nothing}
+        .expanded=${expanded}
+        @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+          this.#courseOpen.set(id, event.detail.open);
+          if (
+            !event.detail.open &&
+            this.renderRoot
+              .querySelector("li[data-open]")
+              ?.closest("[data-sent-section]")
+              ?.getAttribute("data-sent-section") === id
+          )
+            this.closeOpen();
+          this.requestUpdate();
+        }}
+      >
         ${
           held
             ? html`<span
@@ -803,10 +791,10 @@ export class TillSentOrders extends LitElement {
                 @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
                 >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
               >`
-            : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
+            : html`<span class="section-title" data-section-title>${title}</span>`
         }
         ${
-          held
+          held && expanded
             ? sentHeldActions(
                 section.group!,
                 expected,
@@ -817,9 +805,11 @@ export class TillSentOrders extends LitElement {
               )
             : nothing
         }
-        ${released.length > 0 || (!held && !this.#waitingForPayment(section)) ? this.#serveAll(section, released) : nothing}
+        ${expanded && (released.length > 0 || (!held && !this.#waitingForPayment(section))) ? this.#serveAll(section, released) : nothing}
+        ${expanded === false ? html`<span slot="end" class="course-count">${courseDishCount([section])}</span>` : nothing}
       </wt-course-heading>
       <ul
+        ?hidden=${expanded === false}
         @pointercancel=${() => this.#releasePointer()}
         @pointerleave=${() => this.#releasePointer()}
       >
@@ -827,7 +817,7 @@ export class TillSentOrders extends LitElement {
           section.rows,
           (row) => row.id,
           (row) => {
-            const unfolded = row.id === unfoldedId;
+            const unfolded = unfoldedRows.some((each) => each.id === row.id);
             return html`${this.#row(section, linesById, row, opening, now, {
               ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
               end: unfoldArrow(
@@ -949,22 +939,28 @@ export class TillSentOrders extends LitElement {
     if (!model || !this.#drawn) return nothing;
     const expected = this.#heldOrder()!;
     const now = this.#displayNow();
+    const courses = courseSections(model.sections, now);
     const saved =
       this.tablePayFirst &&
       model.sections.some(({ group, rows }) => group === null && rows.some(rowAwaitsPayment));
     return html`<section data-sent-panel ?data-course-prices=${this.coursePrices !== undefined}>
       <h2 class="visually-hidden">${t(saved ? "table.saved_dishes" : "table.sent_title")}</h2>
-      ${repeat(
-        model.sections,
-        (section) => section.group?.id ?? null,
-        (section) => {
-          const fireInReminder =
-            isHeld(section) &&
-            section.group?.id === model.reminder?.groupId &&
-            reminderDueAt(model.reminder) <= now;
-          return html`${this.#reminder(section, model.reminder, now)}${this.#section(section, expected, model.linesById, fireInReminder)}`;
+      ${doneCourses(
+        courses.done,
+        this.#doneOpen,
+        (event) => {
+          this.#doneOpen = event.detail.open;
+          this.requestUpdate();
         },
+        (section, state) => this.#section(section, expected, model.linesById, false, state),
       )}
+      ${repeat(courses.active, courseKey, (section) => {
+        const fireInReminder =
+          isHeld(section) &&
+          section.group?.id === model.reminder?.groupId &&
+          reminderDueAt(model.reminder) <= now;
+        return html`${this.#reminder(section, model.reminder, now)}${this.#section(section, expected, model.linesById, fireInReminder)}`;
+      })}
     </section>`;
   }
 }

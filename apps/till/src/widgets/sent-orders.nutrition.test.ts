@@ -69,7 +69,7 @@ async function mount(data: CurrentOrders) {
   return el;
 }
 const icons = (row: Element) =>
-  [...row.querySelectorAll(".sent-row-open wt-icon")].map((icon) => icon.getAttribute("name"));
+  [...row.querySelectorAll(".row-name wt-icon")].map((icon) => icon.getAttribute("name"));
 
 afterEach(() => {
   cleanupWidgets();

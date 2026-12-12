@@ -129,10 +129,13 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
   });
   it("uses inherited text/spacing tokens and keeps information targets at least 44px", async () => {
     const { el, host } = await mount();
+    host.style.setProperty("--wt-color-text", "rgb(10, 20, 30)");
     host.style.setProperty("--wt-color-text-muted", "rgb(12, 34, 56)");
     host.style.setProperty("--wt-space-2", "9px");
-    const row = el.shadowRoot!.querySelector<HTMLElement>(".sent-row")!;
-    expect(getComputedStyle(row).color).toBe("rgb(12, 34, 56)");
+    const row = el.shadowRoot!.querySelector<HTMLElement>("[data-fired-line]")!;
+    const served = el.shadowRoot!.querySelector<HTMLElement>("[data-served]")!;
+    expect(getComputedStyle(row).color).toBe("rgb(10, 20, 30)");
+    expect(getComputedStyle(served).color).toBe("rgb(12, 34, 56)");
     expect(getComputedStyle(row.querySelector(".row-price")!).marginInlineStart).toBe("9px");
     el.shadowRoot!.querySelector<HTMLElement>(
       '[data-fired-line="l-croq"] [data-sent-row]',

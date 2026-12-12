@@ -218,8 +218,10 @@ it.each([1280, 390])("at %ipx draws the same divider between Sent and New order"
 
   el.draftStore!.addProduct(beer, "1");
   await resized(el);
-  const rows = section.querySelectorAll("li");
-  const last = rows[rows.length - 1]!.getBoundingClientRect();
+  const headings = [...section.querySelectorAll("wt-course-heading")].filter((heading) =>
+    heading.checkVisibility(),
+  );
+  const last = headings.at(-1)!.getBoundingClientRect();
   const title = find(el, "#draft-title").getBoundingClientRect();
   expect(title.height).toBeGreaterThanOrEqual(48);
   expect(title.top - last.bottom).toBeCloseTo(15, 0);

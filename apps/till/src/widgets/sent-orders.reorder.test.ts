@@ -251,7 +251,7 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   expect(copy.inert).toBe(true);
   const titleStyle = getComputedStyle(source.querySelector("[data-section-title]")!);
   const copyStyle = getComputedStyle(copy);
-  expect(copyStyle.textTransform).toBe("uppercase");
+  expect(copyStyle.textTransform).toBe(titleStyle.textTransform);
   expect(copyStyle.letterSpacing).toBe(titleStyle.letterSpacing);
   expect(copyStyle.fontWeight).toBe(titleStyle.fontWeight);
   expect(copy.getBoundingClientRect().width).toBeGreaterThan(source.clientWidth * 0.8);

@@ -484,8 +484,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   windows with the shared buttons row, Pay included, have it, except the approval window, whose refusals keep the red line.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
-- **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Done and active courses,
-  dish sheets, alerts, one check at Send, and tips on by default with the guest's bill always at Pay.
+- **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Dish sheets, alerts,
+  one check at Send, and tips on by default with the guest's bill always at Pay.
   The Floor unsent dish count is its own slice. Drawings approved; spec
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).

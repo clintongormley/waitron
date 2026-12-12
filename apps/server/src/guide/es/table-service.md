@@ -757,6 +757,10 @@ Busca **Marchar platos principales** u otro grupo en espera en **Mesas**. Abre e
 busca el aviso justo encima de ese grupo. Toca **Marchar** para enviarlo a cocina o
 **Posponer 5 min** para volver más tarde.
 
+El grupo pasa a **Servidos**, arriba del pedido, diez segundos después de que marques el último
+plato como servido. Así puedes deshacer el toque mientras el grupo sigue entre los activos. Cuando añades un
+plato, los grupos anteriores se pliegan. Toca su encabezado para abrirlos mientras tomas el pedido.
+
 Para cambiar el orden de marcha de un grupo en espera, mantén pulsado su título y arrástralo hacia
 el encabezado de otro grupo en espera. Suelta cuando la línea discontinua marque el hueco que quieres.
 
@@ -778,9 +782,9 @@ va con ella, y la cuenta y la estación saben siempre qué hamburguesa es cuál.
 
 Mientras los platos son iguales sigues viendo una sola fila en la cuenta y
 entre los platos enviados, arriba del pedido. La fila se separa en cuanto un plato cambia, por
-ejemplo cuando a una hamburguesa se le aplica un descuento. Entre los platos enviados, una
-hamburguesa servida sigue en su fila, que entonces dice **1 de 2 servidos**. Toca una fila enviada
-para abrirla: **Servir 1** sirve un plato y, cuando quedan más, un segundo botón como **Servir 3**
+ejemplo cuando a una hamburguesa se le aplica un descuento. Cuando sirves una de dos hamburguesas,
+la servida pasa a una fila gris con una marca. Toca una fila enviada para abrirla. **Servir 1** sirve
+un plato y, cuando quedan más, un segundo botón como **Servir 3**
 los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una que ya puedas servir y **Servir 1** sirve solo ese plato. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, abre los detalles del plato y sus demás acciones.
 
 Si marcas un plato como servido por error en una cuenta abierta, abre **Más** (⋮) en su fila y

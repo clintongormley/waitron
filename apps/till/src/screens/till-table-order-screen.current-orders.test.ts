@@ -169,10 +169,9 @@ describe("Current orders and Sent service", () => {
       [...panel.shadowRoot!.querySelectorAll<HTMLElement>("[data-served-line]")].map(
         (line) => line.dataset.servedLine,
       ),
-    ).toEqual(["l-salad"]);
-    expect(text(sq(el, '[data-fired-line="l-croq"] .row-more')!)).toBe(
-      t("table.row_served_of").replace("{served}", "2").replace("{quantity}", "4"),
-    );
+    ).toEqual(["l-croq", "l-salad"]);
+    expect(text(sq(el, '[data-fired-line="l-croq"] .row-qty')!)).toBe("2");
+    expect(text(sq(el, '[data-served-line="l-croq"] .row-qty')!)).toBe("2");
     expect(text(sq(el, '[data-sent-section="g4"] [data-section-title]')!)).toContain(
       t("table.group_held"),
     );
@@ -394,8 +393,9 @@ describe("Current orders and Sent service", () => {
     await sentPanelFor(el);
     const serves = capture(el, "serve-lines");
     expect(sq(el, '[data-sent-section="g4"] [data-serve-all]')).toBeNull();
-    expect(sq(el, '[data-sent-section="g2"] [data-serve-all]')!.disabled).toBe(true);
-    for (const id of ["g1", "g2", "g3", ""]) {
+    expect(sq(el, '[data-done] [data-sent-section="g2"]')).not.toBeNull();
+    expect(sq(el, '[data-sent-section="g2"] [data-serve-all]')).toBeNull();
+    for (const id of ["g1", "g3", ""]) {
       const serve = sq(el, `[data-sent-section="${id}"] [data-serve-all]`)!;
       expect(text(serve)).toBe(t("table.serve_group"));
       await userEvent.click(serve);

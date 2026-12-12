@@ -41,6 +41,26 @@ export const sentOrdersStyles = [
     .reminder {
       position: relative;
     }
+    [data-done]::part(section),
+    [data-done]::part(body) {
+      padding: 0;
+    }
+    .course-count,
+    [data-done] .section-title {
+      color: var(--wt-color-text-muted);
+    }
+    .section-title {
+      text-transform: none;
+      letter-spacing: normal;
+    }
+    .course-name {
+      color: var(--wt-color-text);
+    }
+    .done-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--wt-space-2);
+    }
     .section-title[data-group-drag] {
       display: inline-flex;
       align-items: center;

@@ -356,26 +356,24 @@ describe("sentSections (till redesign PR 8a)", () => {
     expect(section!.title.state).toBe("fired");
   });
 
-  it("draws a line of 3 with 1 served as one row, 1 of 3 served, 2 left", () => {
+  it("separates the served and unserved quantities of one line without losing a cent", () => {
     const [section] = sentSections(
       current([
         group("g1", "fired", [
-          row("a", { quantity: "3.000", servedQuantity: "1.000", netAmount: "10.00" }),
+          row("a", { quantity: "5.000", servedQuantity: "3.000", netAmount: "10.03" }),
         ]),
       ]),
       "bill-1",
     );
-    expect(section!.rows).toHaveLength(1);
-    const [only] = section!.rows;
-    expect(only).toMatchObject({ quantity: "3", served: "1", amount: "10.00", state: "fired" });
-    expect(only!.slices.map((s) => [s.kind, s.quantity, s.amount])).toEqual([
-      ["served", "1", "3.33"],
-      ["fired", "2", "6.67"],
+    expect(section!.rows).toMatchObject([
+      { quantity: "2", served: "0", amount: "4.01", state: "fired" },
+      { quantity: "3", served: "3", amount: "6.02", state: "served" },
     ]);
-    expect(only!.left.map((s) => [s.row.lineId, s.quantity])).toEqual([["a", "2"]]);
+    expect(section!.rows[0]!.left.map((s) => [s.row.lineId, s.quantity])).toEqual([["a", "2"]]);
+    expect(section!.rows[1]!.left).toEqual([]);
   });
 
-  it("draws three identical lines of 1 with one served as one row, 1 of 3 served", () => {
+  it("separates the served portion from identical lines and still groups the two left", () => {
     const served = { servedQuantity: "1.000", servedAt: at(7), readyAt: at(5) };
     const rows = [
       row("b2", { lineNo: 2, courseId: "mains", ...served }),
@@ -390,14 +388,15 @@ describe("sentSections (till redesign PR 8a)", () => {
     const [section] = sentSections(current([group("g1", "fired", rows)]), "bill-1", (slice) =>
       sentRowPortionKey(slice, lines),
     );
-    expect(section!.rows).toHaveLength(1);
-    const [only] = section!.rows;
-    expect(only).toMatchObject({ quantity: "3", served: "1", amount: "9.00", state: "fired" });
-    expect(only!.slices.map((s) => s.row.lineId)).toEqual(["b1", "b2", "b3"]);
-    expect(only!.left.map((s) => s.row.lineId)).toEqual(["b1", "b3"]);
+    expect(section!.rows).toMatchObject([
+      { quantity: "2", served: "0", amount: "6.00", state: "fired" },
+      { quantity: "1", served: "1", amount: "3.00", state: "served" },
+    ]);
+    expect(ids(section!.rows)).toEqual([["b1", "b3"], ["b2"]]);
+    expect(section!.rows[0]!.left.map((s) => s.row.lineId)).toEqual(["b1", "b3"]);
   });
 
-  it("keeps identical unserved portions apart by readiness, served twins joining the first listed", () => {
+  it("keeps identical unserved portions apart by readiness, with served twins beside the first row", () => {
     const rows = [
       row("b1", { lineNo: 1, courseId: "mains" }),
       row("b2", { lineNo: 2, courseId: "mains", readyAt: at(5) }),
@@ -413,9 +412,10 @@ describe("sentSections (till redesign PR 8a)", () => {
     const [section] = sentSections(current([group("g1", "fired", rows)]), "bill-1", (slice) =>
       sentRowPortionKey(slice, lines),
     );
-    expect(ids(section!.rows)).toEqual([["b2", "b3", "b4"], ["b1"]]);
+    expect(ids(section!.rows)).toEqual([["b2"], ["b3", "b4"], ["b1"]]);
     expect(section!.rows.map((each) => [each.state, each.served, each.quantity])).toEqual([
-      ["ready", "2", "3"],
+      ["ready", "0", "1"],
+      ["served", "2", "2"],
       ["fired", "0", "1"],
     ]);
   });
@@ -455,7 +455,8 @@ describe("sentSections (till redesign PR 8a)", () => {
     expect(
       section!.rows.map((each) => [each.state, each.quantity, each.served, each.amount]),
     ).toEqual([
-      ["fired", "2", "1", "6.00"],
+      ["fired", "1", "0", "3.00"],
+      ["served", "1", "1", "3.00"],
       ["cancelled_charged", "1", "0", "3.00"],
     ]);
   });

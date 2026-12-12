@@ -763,7 +763,7 @@ export class TableOrderSentDishes {
       extraLine: (extra) => this.#sentBillLine(lead, extra),
       group: this.#sentGroup(lead),
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
-      quantity: share.quantity,
+      quantity: row.quantity,
       price,
       state: sentSliceState(slice!, this.#host.now),
       served:

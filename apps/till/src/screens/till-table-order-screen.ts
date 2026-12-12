@@ -1828,7 +1828,7 @@ export class TillTableOrderScreen extends LitElement {
         ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#focusNoteMenu)}
         ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
-          ${this.#sentView.render()}
+          ${this.#sentView.render(draft.lineCount > 0)}
           ${
             draft.lineCount === 0
               ? draftTitle("empty")

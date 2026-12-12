@@ -547,6 +547,8 @@ export const catalanOrderEntry = {
   "table.sent_other_bill": "Un altre compte",
   "table.sent_started": "Ja ha començat",
   "table.sent_title": "Enviats",
+  "table.done_courses": "Servits",
+  "table.course_served_at": "Servit {time}",
   "table.serve_group": "Serveix-ho tot",
   "table.split_anyway": "Separa igualment",
   "table.split_anyway_note": "Separa igualment deixa un compte buit a {kept}.",

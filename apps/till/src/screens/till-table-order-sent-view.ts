@@ -51,7 +51,7 @@ interface SentViewOptions {
 export class TableOrderSentView {
   constructor(private readonly options: SentViewOptions) {}
 
-  render(): TemplateResult {
+  render(hasDraft = false): TemplateResult {
     const { host } = this.options;
     const billId = host.orderId ?? "";
     const scope = JSON.stringify([host.serviceVisit, host.party?.id ?? null]);
@@ -66,6 +66,7 @@ export class TableOrderSentView {
       }
       ${host.currentOrders === null ? this.#sentFallback() : nothing}
       <till-sent-orders
+        .hasDraft=${hasDraft}
         .tablePayFirst=${host.tablePayFirst}
         .allergy=${this.options.allergy}
         .unprintedLineIds=${this.options.unprintedLineIds}

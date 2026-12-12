@@ -55,6 +55,10 @@ export function sentPortions(row: SentRow): SentRow[] {
   for (const slice of row.slices) push(lines, sentPortionId(slice), slice);
   return [...lines].flatMap(([id, slices]) => {
     const count = slices.reduce((total, slice) => total + Number(slice.quantity), 0);
+    // A portion keeps its place in the stored line when the two states draw separate rows.
+    const first = slices[0]!;
+    const start =
+      first.kind === "fired" || first.kind === "held" ? Number(first.row.servedQuantity) : 0;
     const amounts = shareAmong(sumDecimals(slices.map((slice) => decimal(slice.amount))), count);
     const kinds = slices.flatMap((slice) => Array<SentSlice>(Number(slice.quantity)).fill(slice));
     return kinds.map((slice, index) => ({
@@ -65,7 +69,7 @@ export function sentPortions(row: SentRow): SentRow[] {
           amount: toScale(amounts[index]!, MONEY_SCALE),
         },
       ]),
-      id: `${id}#${index}`,
+      id: `${id}#${start + index}`,
     }));
   });
 }

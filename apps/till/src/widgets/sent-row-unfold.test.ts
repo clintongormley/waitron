@@ -122,7 +122,7 @@ it("carries the arrow on rows of two or more identical portions only", async () 
   expect(portions(el)).toEqual([]);
 });
 
-it("unfolds one line of 3 into rows of one, each reading its own state, and the row keeps its count and price", async () => {
+it("unfolds the two unserved dishes of a split row, keeping the served dish and its price separate", async () => {
   const el = await mount(
     sentCurrent([
       sentDish("bravas", {
@@ -135,10 +135,9 @@ it("unfolds one line of 3 into rows of one, each reading its own state, and the 
   );
   await tap(el, arrow("bravas"));
   expect(expanded(el, "bravas")).toBe("true");
-  expect(text(find(el, "li:not([data-sent-portion]) .row-qty")!)).toBe("3");
-  expect(text(find(el, "li:not([data-sent-portion]) .row-price")!)).toBe("€10.00");
+  expect(text(find(el, "li:not([data-sent-portion]) .row-qty")!)).toBe("2");
+  expect(text(find(el, "li:not([data-sent-portion]) .row-price")!)).toBe("€6.67");
   expect(portionTexts(el)).toEqual([
-    ["1", "Served", "€3.33"],
     ["1", null, "€3.33"],
     ["1", null, "€3.34"],
   ]);
@@ -316,6 +315,26 @@ it("Serve 1 on a portion of one line sends one of it, not the whole line", async
   expect(serves).toEqual([{ items: [{ lineId: "bravas", quantity: "1" }] }]);
 });
 
+it("keeps keyboard focus on the portion moved to the served row and back after Undo", async () => {
+  const dish = sentDish("bravas", { quantity: "3.000", netAmount: "12.00" });
+  const el = await mount(sentCurrent([dish]));
+  await tap(el, arrow("bravas"));
+  await tapPortion(el, 2);
+  find(el, "li[data-open] [data-sent-serve=one]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  el.snapshot = { ...el.snapshot!, current: sentCurrent([{ ...dish, ...servedDish }]) };
+  await el.updateComplete;
+  const more = find(el, 'li[data-served-line="bravas"][data-open] [data-sent-more]');
+  expect(more).not.toBeNull();
+  await expect.poll(() => root(el).activeElement).toBe(more);
+  el.snapshot = { ...el.snapshot!, current: sentCurrent([dish]) };
+  await el.updateComplete;
+  await expect
+    .poll(() => root(el).activeElement?.closest("li[data-open]")?.getAttribute("data-sent-portion"))
+    .toBe("false:bravas#0");
+  expect(opened(el)).toEqual([[true, null, ["Serve 1"]]]);
+});
+
 it("serving one portion leaves the row unfolded, and a served portion offers no Serve", async () => {
   const el = await mount(
     sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2), burgerDish("burger-3", 3)]),
@@ -335,8 +354,8 @@ it("serving one portion leaves the row unfolded, and a served portion offers no 
   el.lines = [burgers[0]!, { ...burgers[1]!, servedAt: at(59) }, burgers[2]!];
   await el.updateComplete;
   expect(expanded(el, "burger-1")).toBe("true");
-  expect(portionTexts(el).map(([, state]) => state)).toEqual([null, "Served", null]);
-  expect(opened(el)).toEqual([[true, "Served", []]]);
+  expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
+  expect(opened(el)).toEqual([[false, "Served", []]]);
 });
 
 /** As the app draws a serve: the list busy, the bill's new `lines` drawn first, then the new
@@ -354,7 +373,7 @@ const servedLine = (line: TabLine) => ({ ...line, servedAt: at(59), movable: fal
 const servedDish = { servedQuantity: "1.000", servedAt: at(59) };
 
 it("keeps the row unfolded when serving its first portion moves that portion to another row", async () => {
-  // A ready burger on a row of its own; the served one joins it, so the row left starts with burger 2.
+  // A ready burger keeps its own row beside the dish just served.
   const lines = [
     burgerLine("burger-0", 1),
     ...burgers.map((line) => ({ ...line, lineNo: line.lineNo + 1 })),
@@ -388,21 +407,19 @@ it("keeps the row unfolded when serving its first portion moves that portion to 
     },
   );
   const readyRow = find(el, 'li:not([data-sent-portion]) [data-sent-row="burger-0"]')!;
-  expect(text(readyRow.closest("li")!.querySelector(".row-qty")!)).toBe("2");
-  expect(expanded(el, "burger-0")).toBe("false");
+  expect(text(readyRow.closest("li")!.querySelector(".row-qty")!)).toBe("1");
   expect(expanded(el, "burger-2")).toBe("true");
   expect(portionTexts(el)).toEqual([
     ["1", null, "€9.50"],
     ["1", null, "€9.50"],
   ]);
-  // The served burger's box closed when it left the row, and does not come back with its new row.
-  expect(opened(el)).toEqual([]);
+  expect(opened(el)).toEqual([[false, "Served", []]]);
   // Opening the other row unfolds it, and folds this one: one row is open and unfolded at a time.
-  await tap(el, arrow("burger-0"));
+  await tap(el, rowButton(el, "burger-0"));
   expect(expanded(el, "burger-0")).toBe("true");
   expect(expanded(el, "burger-2")).toBe("false");
-  expect(portions(el)).toHaveLength(2);
-  expect(opened(el)).toEqual([[false, "Ready 5 min ago · 1 of 2 served", ["Serve 1"]]]);
+  expect(portions(el)).toHaveLength(0);
+  expect(opened(el)).toEqual([[false, "Ready 5 min ago", ["Serve 1"]]]);
 });
 
 it("keeps a served portion's box drawn, and its row unfolded, through the draw of the bill's new lines", async () => {
@@ -430,9 +447,9 @@ it("keeps a served portion's box drawn, and its row unfolded, through the draw o
       expect(one.disabled).toBe(true);
     },
   );
-  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", null, null]);
-  expect(portions(el)[0]!.hasAttribute("data-open")).toBe(true);
-  expect(opened(el)).toEqual([[true, "Served", []]]);
+  expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
+  expect(find(el, 'li[data-served-line="burger-1"][data-open]')).not.toBeNull();
+  expect(opened(el)).toEqual([[false, "Served", []]]);
 });
 
 it("keeps a served portion open, reading Served, when the bill's new lines are drawn before its new current orders", async () => {
@@ -448,7 +465,7 @@ it("keeps a served portion open, reading Served, when the bill's new lines are d
     { lines: [{ ...burgers[0]!, servedAt: at(50), movable: false }, ...burgers.slice(1)] },
   );
   await tap(el, arrow("burger-2"));
-  await tapPortion(el, 2);
+  await tapPortion(el, 1);
   expect(opened(el)).toEqual([[true, null, ["Serve 1"]]]);
   await tap(el, "li[data-open] [data-sent-serve=one]");
   await drawServe(
@@ -460,12 +477,12 @@ it("keeps a served portion open, reading Served, when the bill's new lines are d
       burgerDish("burger-3", 3, servedDish),
     ]),
     () => {
-      expect(portions(el)).toHaveLength(3);
-      expect(portions(el)[2]!.hasAttribute("data-open")).toBe(true);
+      expect(portions(el)).toHaveLength(2);
+      expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
     },
   );
-  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", null, "Served"]);
-  expect(portions(el)[2]!.hasAttribute("data-open")).toBe(true);
+  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", "Served"]);
+  expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
   expect(opened(el)).toEqual([[true, "Served", []]]);
   expect(find(el, "li[data-open] [data-sent-more]")).not.toBeNull();
 });
@@ -481,7 +498,7 @@ it("keeps keyboard focus in a served portion's box through the draw of the bill'
     { lines: [{ ...burgers[0]!, servedAt: at(50), movable: false }, ...burgers.slice(1)] },
   );
   await tap(el, arrow("burger-2"));
-  await tapPortion(el, 2);
+  await tapPortion(el, 1);
   find(el, "li[data-open] [data-sent-serve=one]")!.focus();
   await userEvent.keyboard("{Enter}");
   el.lines = [
@@ -525,9 +542,9 @@ it("moves a box opened on one line of 3 to the dish its Serve 1 served", async (
   };
   el.busy = false;
   await el.updateComplete;
-  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", null, null]);
-  expect(portions(el)[0]!.hasAttribute("data-open")).toBe(true);
-  expect(opened(el)).toEqual([[true, "Served", []]]);
+  expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
+  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
+  expect(opened(el)).toEqual([[false, "Served", []]]);
   await tapPortion(el, 1);
   await tap(el, "li[data-open] [data-sent-serve=one]");
   el.snapshot = {
@@ -537,7 +554,7 @@ it("moves a box opened on one line of 3 to the dish its Serve 1 served", async (
     ]),
   };
   await el.updateComplete;
-  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", "Served", null]);
+  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", "Served"]);
   expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
   expect(opened(el)).toEqual([[true, "Served", []]]);
 });
@@ -624,7 +641,7 @@ it("sends nothing from a portion that changed since it was drawn, or while the l
 });
 
 it("does not unfold a row nobody unfolded once the dishes of an unfolded row are all served into it", async () => {
-  // A ready burger on a row of its own, burgers 1 and 2 unfolded; each serve joins its dish to it.
+  // A ready burger stays separate until the entire course is served.
   const lines = [burgerLine("burger-0", 1), burgerLine("burger-1", 2), burgerLine("burger-2", 3)];
   const el = await mount(
     sentCurrent([
@@ -659,15 +676,15 @@ it("does not unfold a row nobody unfolded once the dishes of an unfolded row are
       button.closest("li")!.querySelector("[data-sent-row]")!.getAttribute("aria-expanded"),
     ]);
   await serve(["burger-1"]);
-  expect(arrows()).toEqual([["burger-0", "false"]]);
+  expect(arrows()).toEqual([]);
   await serve(["burger-1", "burger-2"]);
-  expect(arrows()).toEqual([["burger-0", "false"]]);
+  expect(arrows()).toEqual([["burger-1", "true"]]);
   await serve(["burger-1", "burger-2", "burger-0"]);
   expect(arrows()).toEqual([["burger-0", "false"]]);
   expect(portions(el)).toEqual([]);
 });
 
-it("groups a served line by the bill's line once the current orders also read it served", async () => {
+it("puts an identical served dish beside the waiting row and separates dishes with different notes", async () => {
   const el = await mount(
     sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2), burgerDish("burger-3", 3)]),
     { lines: burgers },
@@ -687,8 +704,11 @@ it("groups a served line by the bill's line once the current orders also read it
     ]),
   };
   await el.updateComplete;
-  expect(rows()).toEqual([["burger-2", "3"]]);
-  // A note makes the served burger another dish, so it parts from the row.
+  expect(rows()).toEqual([
+    ["burger-2", "2"],
+    ["burger-1", "1"],
+  ]);
+  // A note makes the served burger a different dish while its served row stays visible.
   el.lines = [{ ...servedLine(burgers[0]!), note: "no onion" }, ...burgers.slice(1)];
   await el.updateComplete;
   expect(rows()).toEqual([
@@ -774,7 +794,7 @@ async function servedPortionOpen() {
     ]),
     () => {},
   );
-  expect(opened(el)).toEqual([[true, "Served", []]]);
+  expect(opened(el)).toEqual([[false, "Served", []]]);
   return el;
 }
 const unservedAgain = () =>
@@ -800,8 +820,8 @@ it("keeps a served portion's box open through an Undo whose bill's lines arrive 
   const el = await servedPortionOpen();
   el.lines = burgers;
   await el.updateComplete;
-  expect(portions(el)).toHaveLength(3);
-  expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
+  expect(portions(el)).toHaveLength(2);
+  expect(find(el, 'li[data-served-line="burger-2"][data-open]')).not.toBeNull();
   el.snapshot = { ...el.snapshot!, current: unservedAgain() };
   await el.updateComplete;
   openOnBurger2(el);
@@ -972,8 +992,7 @@ it("draws the arrow level with the price on a row with a second line, and centre
     sentCurrent([
       sentDish("bravas", {
         quantity: "3.000",
-        servedQuantity: "1.000",
-        servedAt: at(50),
+        readyAt: at(50),
       }),
       sentDish("water", {
         quantity: "2.000",
@@ -1009,8 +1028,7 @@ it("draws the arrow level with the price on a row whose name wraps, with or with
       sentDish("tonic", {
         name: long,
         quantity: "3.000",
-        servedQuantity: "1.000",
-        servedAt: at(50),
+        readyAt: at(50),
         lineNo: 2,
       }),
       sentDish("beer", { quantity: "2.000", lineNo: 3 }),
@@ -1049,8 +1067,8 @@ it("opens and unfolds a row of several dishes at one tap, and closes and folds i
   expect(expanded(el, "bravas")).toBe("false");
   await tap(el, rowButton(el, "bravas"));
   expect(expanded(el, "bravas")).toBe("true");
-  expect(opened(el)).toEqual([[false, "1 of 3 served", ["Serve 1", "Serve 2"]]]);
-  expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", null, null]);
+  expect(opened(el)).toEqual([[false, null, ["Serve 1", "Serve 2"]]]);
+  expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
   // Its rows of one follow the opened row, under it.
   const group = rowButton(el, "bravas").closest("li")!;
   expect(group.nextElementSibling).toBe(portions(el)[0]);
@@ -1192,8 +1210,7 @@ it("opens a held or served row of several dishes with its dishes under it, its a
         sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }),
         sentDish("bravas", {
           quantity: "3.000",
-          servedQuantity: "1.000",
-          servedAt: at(50),
+          readyAt: at(50),
           lineNo: 3,
         }),
       ],
@@ -1286,7 +1303,11 @@ it("takes a tap on Remove of a discount under an opened served row of several di
   };
   const el = await mount(
     sentCurrent([
-      sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }),
+      sentDish("done", {
+        quantity: "2.000",
+        servedQuantity: "2.000",
+        servedAt: new Date(now - 1000).toISOString(),
+      }),
     ]),
     {
       discounts: {
@@ -1378,7 +1399,13 @@ it("gives More its tap and the arrow the rest of its box on an opened held row w
 it("reads each dish's own state on an opened held or served row of several dishes, Held included", async () => {
   const el = await mount(
     sentCurrent(
-      [sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) })],
+      [
+        sentDish("done", {
+          quantity: "2.000",
+          servedQuantity: "2.000",
+          servedAt: new Date(now - 1000).toISOString(),
+        }),
+      ],
       [
         sentGroup("g", [
           sentDish("held", { quantity: "2.000", released: false, firedAt: null, lineNo: 2 }),

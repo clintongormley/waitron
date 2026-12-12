@@ -121,14 +121,17 @@ export const rowPortions = (row: SentRow): RowPortions => ({
  * left. */
 export const followRow = (rows: readonly SentRow[], { left, portions }: RowPortions) =>
   left.map((id) => rows.find((each) => holds(each.left, id))).find((each) => each !== undefined) ??
-  rows.find((each) => each.left.length === 0 && portions.some((id) => holds(each.slices, id)));
+  rows.find((each) => each.left.length === 0 && portions.some((id) => holds(each.slices, id))) ??
+  (left.length === 0
+    ? rows.find((each) => portions.some((id) => holds(each.left, id)))
+    : undefined);
 
 interface Opened extends RowPortions {
   opening: string;
   id: string;
   /** An unfolded row's portion: it stays on its own portion, or moves to the one its serve marked
    * served, and never follows its line into a folded row. */
-  unfolded: boolean;
+  portion?: string;
   /** The portion a serve sent from an unfolded portion marks served, which the box moves to once
    * it reads served: a line's portions are told apart only by their place. */
   lands?: string;
@@ -138,7 +141,7 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
   opening,
   id: row.id,
   ...rowPortions(row),
-  unfolded,
+  portion: unfolded ? row.id : undefined,
   lands,
 });
 
@@ -164,8 +167,12 @@ export class OpenSentRow {
    * portion the portion `lands` names, which the serve marks served. */
   serving(opening: string, row: SentRow, lands: () => string | undefined): void {
     if (this.is(opening, row.id)) {
-      const { unfolded } = this.#open!;
-      this.#open = opened(opening, row, unfolded, unfolded ? lands() : undefined);
+      const { portion } = this.#open!;
+      this.#open = {
+        ...opened(opening, row, false),
+        portion,
+        lands: portion ? lands() : undefined,
+      };
     }
   }
 
@@ -173,16 +180,26 @@ export class OpenSentRow {
     return this.#open?.opening === opening && this.#open.id === id;
   }
 
+  portion(): { id: string; lands?: string } | undefined {
+    const open = this.#open;
+    return open?.portion === undefined ? undefined : { id: open.portion, lands: open.lands };
+  }
+
   /** Follows the open row into `rows`, drawn under `opening`, or closes it. An open portion stays
    * open while `portions` holds it, or moves to the portion its serve marked served. */
-  keep(opening: string, rows: readonly SentRow[], portions: readonly SentRow[] = []): void {
+  keep(opening: string, rows: readonly SentRow[], portions: ReadonlyMap<string, SentRow>): void {
     const open = this.#open;
     if (open === undefined) return;
-    if (open.unfolded) {
-      const landed = portions.find((each) => each.id === open.lands && each.state === "served");
-      if (open.opening !== opening) this.#open = undefined;
-      else if (landed !== undefined) this.#open = { ...open, id: landed.id, lands: undefined };
-      else if (!portions.some((each) => each.id === open.id)) this.#open = undefined;
+    if (open.portion !== undefined) {
+      const landed = open.lands && portions.get(open.lands);
+      const id = landed && landed.state === "served" ? open.lands! : open.portion;
+      const row = open.opening === opening ? portions.get(id) : undefined;
+      this.#open = row && {
+        ...open,
+        id: row.id,
+        portion: id,
+        lands: id === open.lands ? undefined : open.lands,
+      };
       return;
     }
     const row = open.opening !== opening ? undefined : followRow(rows, open);

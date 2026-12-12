@@ -13,7 +13,7 @@ import {
 import { beer, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
+import { expandSentCourse, openSentDetails } from "../../test/open-sent-row.js";
 
 function snapshot() {
   const data = structuredClone(current());
@@ -68,6 +68,8 @@ describe.each(["en", "es"] as const)("stored nutrition on the table in %s", (loc
       await showView(el, "order", { ifShown: true });
       const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
       await panel.updateComplete;
+      for (const heading of panel.shadowRoot!.querySelectorAll("wt-course-heading"))
+        await expandSentCourse(heading);
       const checks = [
         ['[data-fired-line="l-croq"]', "allergen-milk", "diet-no_fish"],
         ['[data-served-line="l-salad"]', "allergen-eggs", "diet-halal"],

@@ -12,6 +12,7 @@ import {
   showView,
 } from "./till-table-order-screen.test-helpers.js";
 import { current, now, row } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { expandSentCourse } from "../../test/open-sent-row.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 const viewport = [innerWidth, innerHeight] as const;
@@ -68,6 +69,7 @@ async function onOrder(width: number, height: number, ungrouped = dishes, head =
   await showView(el, "order", { ifShown: true, scripted: true });
   await resized(el);
   await panel(el).updateComplete;
+  await expandSentCourse(panel(el).shadowRoot!.querySelector("wt-course-heading")!);
   // What the order scrolls in: side by side its own pane, narrow the host.
   return { el, host: el.wide ? pane(el) : host };
 }
