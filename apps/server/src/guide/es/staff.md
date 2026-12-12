@@ -275,6 +275,12 @@ un perfil de dispositivo, la caja aplica el cambio cuando no tiene ningún pedid
 reciba la nueva pantalla de inicio, cierra la sesión y vuelve a iniciarla para
 abrirla.
 
+Para acceder a tu cuenta, elige **Otra persona…** en la pantalla de inicio de sesión de la caja.
+Busca tu nombre e introduce tu PIN. Puedes consultar tus turnos, cambiar tu PIN, elegir tu idioma
+o actualizar tu teléfono. Si tu local registra el tiempo de trabajo, también puedes fichar y
+consultar tus horas. Pulsa **Listo** cuando devuelvas la caja.
+La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la pantalla ni pulsar una tecla.
+
 ## Planifica los turnos {#rota}
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige si quieres ver todos los turnos o solo los de un área. En **Mes** ves cuántas personas necesita cada área. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.

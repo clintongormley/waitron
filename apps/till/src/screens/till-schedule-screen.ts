@@ -97,7 +97,15 @@ export class TillScheduleScreen extends LitElement {
         --wt-form-actions-surface: var(--wt-color-bg);
       }
 
+      .screen > :not(wt-top-bar) {
+        max-inline-size: var(--wt-visit-schedule-width, none);
+        margin-inline: auto;
+      }
+
       wt-top-bar {
+        position: var(--wt-visit-top-bar-position, static);
+        inset-block-start: 0;
+        z-index: 1;
         margin-block-end: var(--wt-space-4);
         margin-inline: calc(-1 * var(--schedule-edge));
       }

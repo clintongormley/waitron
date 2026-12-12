@@ -113,6 +113,10 @@ export class PageSignInRestore {
       return this.#end();
     }
     if (idleEnded(note, host.timeoutSeconds())) return this.#endIdle(note);
+    if (asked.answer.visit) {
+      pageSignIn.clear();
+      return this.#end();
+    }
     this.#over();
     host.signIn(asked.answer);
   }

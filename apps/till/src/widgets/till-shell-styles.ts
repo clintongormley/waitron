@@ -117,20 +117,6 @@ export const tillShellStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .clock-dot {
-    width: var(--wt-space-2);
-    height: var(--wt-space-2);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-text-muted);
-  }
-
-  .clock-dot.working {
-    background: var(--wt-color-success);
-  }
-  .clock-dot.on_break {
-    background: var(--wt-color-warning);
-  }
-
   .clock-message {
     white-space: normal;
     max-width: calc(var(--wt-tap-min) * 6);

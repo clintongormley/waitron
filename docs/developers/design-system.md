@@ -653,6 +653,8 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
+On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
+
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
 `wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
@@ -797,7 +799,9 @@ What each element sends, and what its code does not show at a glance:
   ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
-- `wt-menu-row`: `busy` does not disable the button; also set `disabled` where a tap must do nothing.
+- `wt-menu-row`: use the `leading` slot for decorative content before the label, for example
+  `wt-initials` in a person row. The action button contains the leading item, label and trailing indicator.
+  `busy` does not disable the button; also set `disabled` where a tap must do nothing.
   Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
   layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet
   supplies its own inset.
