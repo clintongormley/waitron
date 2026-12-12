@@ -216,7 +216,7 @@ export class DepartmentsList extends LitElement {
       wt-data-table[phone-rows]::part(zone-grip) {
         margin-block-end: calc(-1 * var(--wt-space-4));
       }
-      /* The card's edge and the next row's cells cover an outward ring. */
+      /* The card's edge can clip an outward ring, and the next row's cells can cover it. */
       wt-data-table[phone-rows]::part(zone-grip):focus-visible,
       wt-data-table[phone-rows]::part(row-menu-trigger):focus-visible {
         outline-offset: calc(-1 * var(--wt-focus-offset));

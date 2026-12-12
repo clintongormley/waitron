@@ -27,7 +27,7 @@ Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows
 ## Pieces used
 - The row: `wt-data-table`'s `phoneRow` (`packages/ui/src/components/wt-data-table-phone-row.ts`), for the layout, the 48 rem switch and the hidden headings.
 - The department band: Periods' phone rule for it (`periods-list.styles.ts`, `[phone-rows]::part(department-cell)` and `::part(tree-cell)`), moved into one exported style both lists use, instead of a copy.
-- Unchanged: the heading and Add department button, `wt-row-actions`, row links, the drag handle and `departments-zones-drag.ts`, the setup notes, the page-wide notes, the unassigned-zones line and refusals.
+- Unchanged: the heading and Add department button, `wt-row-actions`, row links, how the drag handle works, the setup notes, the page-wide notes, the unassigned-zones line and refusals.
 - `phoneRowLabelled` comes from cut 6 (#5819), so this branch starts from that one and lands after it.
 - Access roles' heading: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`), as Devices, Card readers and Orders use.
 - No new shared piece, option, format or string. Search run: `rg "phoneRow|department-cell|titleRowStyles" apps packages`.
@@ -42,7 +42,7 @@ Part of "5 onward" in `docs/superpowers/plans/2026-12-07-d-a1920-phone-list-rows
 7. Prep stations' Add button is cut off at 320 px in Spanish (seen by lane P): let it fit.
 8. `packages/staffing/src/dashboard/strings.ts`: a staff role nobody holds reads "Sin personas" in Spanish instead of "Nadie", which says too little without its label on a phone (the watcher, 12 Dec 05:36). It changes at every width.
 
-The drag code does not change.
+How a drag works does not change. The copy that follows the pointer takes its weight from the row's name, so it stays bold on a phone.
 
 ## Tests (each starts red)
 - The test browser is 414 px wide by default, so these suites turn into phone rows. These change for that reason:
@@ -69,4 +69,4 @@ Before and after at 390 and 1440 px, English and Spanish, light and dark, plus o
 
 They go to lane P, then the owner.
 
-`Design rule change:` the List rows line that names the lists using phone rows gains Departments and zones; Current drawings → Departments and zones drops its remark about decision 6. No rule changes.
+`Design rule change:` the List rows line that names the lists using phone rows gains Departments and zones; Current drawings → Departments and zones drops its remark about decision 6. List rows also gains two entries: how this list looks on a phone, and its setup notes.
