@@ -1251,7 +1251,7 @@ describe("till-station-queue — courses & fire", () => {
     expect(sections[2]!.querySelector(".course-head")!.textContent).toContain("Principales");
   });
 
-  it("rail: a HELD course's line renders greyed (held) and non-advanceable — a span, never a bump button", async () => {
+  it("a held course has a full-ink dish name and no bump button", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [coursedOrder],
       stationId: "st-1",
@@ -1260,6 +1260,9 @@ describe("till-station-queue — courses & fire", () => {
     expect(held.classList.contains("held")).toBe(true);
     expect(el.shadowRoot!.querySelector('button[data-item="it-main"]')).toBeNull();
     expect(held.tagName).toBe("SPAN");
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    expect(getComputedStyle(held.querySelector(".line-name")!).color).toBe("rgb(4, 5, 6)");
   });
 
   it("a held line is dashed, keeping the solid left edge every dish row's state colours", async () => {
@@ -1335,7 +1338,7 @@ describe("till-station-queue — courses & fire", () => {
     );
   });
 
-  it("kanban: a held line renders greyed and non-advanceable in its state column too", async () => {
+  it("a held line stays non-advanceable in its column", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [coursedOrder],
       stationId: "st-1",
@@ -1966,7 +1969,7 @@ describe("till-station-queue — a seated party's groups", () => {
     );
   });
 
-  it("a held group's card says it is held, not released, and its lines are greyed and not bump targets", async () => {
+  it("a held group's card says it is held and has no bump targets", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [partyOrder],
       stationId: "st-1",
@@ -3332,7 +3335,7 @@ describe("the board's cards", () => {
     expect(stateWord(held!, "all-held")).toBeNull();
   });
 
-  it("a Ready dish on a Preparing card reads Ready, in English and in Spanish", async () => {
+  it("a Ready dish on a Preparing card reads Ready below its name, in English and Spanish", async () => {
     const mountMixed = async () =>
       (
         await mountWidget<TillStationQueue>("till-station-queue", {
@@ -3346,7 +3349,12 @@ describe("the board's cards", () => {
         })
       ).el;
     const english = cardsIn(column(await mountMixed(), "preparing"))[0]!;
-    expect(flat(stateWord(english, "plated")!)).toBe("Ready");
+    const ready = stateWord(english, "plated")!;
+    expect(flat(ready)).toBe("Ready");
+    const name = english.querySelector('[data-item="plated"] .line-name')!;
+    expect(ready.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      name.getBoundingClientRect().bottom,
+    );
     expect(stateWord(english, "cooking")).toBeNull();
     cleanupWidgets();
     const previous = currentLocale();

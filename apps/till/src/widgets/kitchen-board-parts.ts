@@ -122,7 +122,6 @@ export const kitchenBoardStyles = css`
     border-top-color: var(--wt-color-field-line);
     border-right-color: var(--wt-color-field-line);
     border-bottom-color: var(--wt-color-field-line);
-    color: var(--wt-color-text-muted);
   }
 
   .item-name,
@@ -138,7 +137,6 @@ export const kitchenBoardStyles = css`
   .line-crossrefs {
     display: flex;
     flex-direction: column;
-    padding-inline-start: var(--wt-space-3);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
@@ -150,8 +148,11 @@ export const kitchenBoardStyles = css`
     overflow-wrap: break-word;
   }
 
-  .item-customisation,
-  .line-customisation {
+  .dish-extras {
+    padding-inline-start: 0;
+  }
+
+  .dish-extras > .modifier {
     padding-inline-start: var(--wt-space-3);
   }
 
@@ -201,7 +202,6 @@ export const kitchenBoardStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-1) var(--wt-space-2);
-    padding-left: var(--wt-space-3);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }

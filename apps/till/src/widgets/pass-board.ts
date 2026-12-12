@@ -492,7 +492,7 @@ export class TillPassBoard extends LitElement {
               ).replaceAll("{station}", () => item.stationName)}</span
             >`
       }
-      ${dishNote(item, "item")}${dishModifiers(item, "item")}${queueCrossRefs(item, "item")}${dishAllergens(item, "item")}${kitchenAllergyBlock(item.allergy)}
+      ${dishModifiers(item, "item")}${dishNote(item, "item")}${queueCrossRefs(item, "item")}${dishAllergens(item, "item")}${kitchenAllergyBlock(item.allergy)}
     </li>`;
   }
 

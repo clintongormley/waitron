@@ -149,10 +149,8 @@ export const stationQueueStyles = css`
 
   .line-main {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
-    width: 100%;
+    flex-direction: column;
+    gap: var(--wt-space-1);
   }
 
   .line-move {

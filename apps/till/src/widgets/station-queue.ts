@@ -883,14 +883,14 @@ export class TillStationQueue extends LitElement {
     const next = NEXT[item.state];
     const line = held
       ? html`<span class="line state-${item.state} held" data-item=${item.id}
-          >${main}${attribution}${customisation}${modifiers}${crossRefs}${allergens}${allergy}</span
+          >${main}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}</span
         >`
       : html`<button
           class="line state-${item.state}"
           data-item=${item.id}
           @click=${() => this.#bump(card, group, members, next)}
         >
-          ${main}${attribution}${customisation}${modifiers}${crossRefs}${allergens}${allergy}
+          ${main}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}
           <span class="visually-hidden">${this.#bumpLabel(group, item.state)}</span>
         </button>`;
     if (!this.#movable(item)) return line;

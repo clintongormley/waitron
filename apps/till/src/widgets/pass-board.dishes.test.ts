@@ -74,11 +74,14 @@ async function expectLargerThanDefault(el: TillPassBoard, within: Element): Prom
 }
 
 describe("A773 pass board widget: dishes", () => {
-  it("draws a dish's option answers and extras as indented sub-text after its name", async () => {
+  it("aligns option answers, the note and Contains with the dish name, and indents only extras", async () => {
     const el = await inProgress([
       passItem({
         id: "ti-9",
         name: "Cortado",
+        crossRefs: [{ kind: "with", name: "Toast", stationName: "Grill" }],
+        note: "Sauce on the side",
+        asServed: { allergens: { milk: {} }, pending: false },
         optionSnapshots: [
           {
             listName: { en: "Size" },
@@ -110,7 +113,24 @@ describe("A773 pass board widget: dishes", () => {
     expect(
       [...subText.querySelectorAll(".modifier")].map((modifier) => modifier.textContent!.trim()),
     ).toEqual(["+ Leche avena", "+ 2 × Sirope"]);
-    expect(item.innerHTML.indexOf("Cortado")).toBeLessThan(item.innerHTML.indexOf("Kitchen large"));
+    const name = item.querySelector(".item-name")!.getBoundingClientRect();
+    const option = answer.getBoundingClientRect();
+    const extraText = document.createRange();
+    extraText.selectNodeContents(subText.querySelector(".modifier")!);
+    const extra = extraText.getBoundingClientRect();
+    const note = item.querySelector("[data-note] svg")!.getBoundingClientRect();
+    const crossRef = item.querySelector("[data-crossref]")!.getBoundingClientRect();
+    const contains = item.querySelector(".allergen-label")!.getBoundingClientRect();
+    expect.soft(option.left).toBe(name.left);
+    expect.soft(note.left).toBe(name.left);
+    expect.soft(crossRef.left).toBe(name.left);
+    expect.soft(contains.left).toBe(name.left);
+    expect.soft(option.top).toBeGreaterThan(name.top);
+    expect.soft(extra.left).toBeGreaterThan(name.left);
+    expect.soft(extra.top).toBeGreaterThan(option.top);
+    expect.soft(note.top).toBeGreaterThan(extra.top);
+    expect.soft(crossRef.top).toBeGreaterThan(note.top);
+    expect.soft(contains.top).toBeGreaterThan(crossRef.top);
   });
 
   it("draws a measured extra with its trimmed amount and unit", async () => {
@@ -503,6 +523,14 @@ describe("A773 pass board widget: dishes", () => {
           }),
         ],
       }),
+    );
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    expect(getComputedStyle(itemOf(el, "held-own").querySelector(".item-name")!).color).toBe(
+      "rgb(4, 5, 6)",
+    );
+    expect(getComputedStyle(itemOf(el, "held-elsewhere").querySelector(".item-name")!).color).toBe(
+      "rgb(1, 2, 3)",
     );
     const box = getComputedStyle(itemOf(el, "held-elsewhere"));
     expect([
