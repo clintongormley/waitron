@@ -5,7 +5,7 @@ On Prepare, a manager confirms a €1.00 SumUp reader charge after seeing the po
 ## Current design and pieces
 
 - **Current design.** DESIGN.md's Card readers entry, A1854 Questions 3 and 5, approved 4 December. `r1` shows the list and its action trigger, `r5` the open row menus and `r13` the Edit window. Set aside the retired `r14` switch. Lane P draws the new action and result before the Dashboard work.
-- **Pieces used.** The list in `apps/dashboard/src/screens/payments-screen.ts` keeps `wt-row-actions` for the action. `wt-dialog`, `wt-form-actions` and `wt-button` provide confirmation, and `formMessage` provides refusals. Use `wt-status` for each result if the drawing calls for status labels, and `packages/shared/src/money-format.ts` for the amount. Confirm the result piece against the approved drawing. Design rule change: Card readers gains a Prepare-only test action and separate charge and refund results, pending the drawing.
+- **Pieces used.** The list in `apps/dashboard/src/screens/payments-screen.ts` keeps `wt-row-actions` for the action. `wt-dialog`, `wt-form-actions` and `wt-button` provide confirmation, `formMessage` provides refusals, `wt-notice` reports results and `packages/shared/src/money-format.ts` formats the amount. Confirm the result piece against the approved drawing. Design rule change: Card readers gains a Prepare-only test action and separate charge and refund results, pending the drawing.
 
 ## Server and SumUp
 
