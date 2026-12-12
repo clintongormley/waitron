@@ -671,7 +671,12 @@ export class TillGiveBackUnderWay extends LitElement {
     }
     ${
       nothingBack && this.lostCard === null && this.#savedCash() === null
-        ? this.#choice("cancel", t("give_back.uw_cancel"), t("give_back.uw_cancel_hint"), end(null))
+        ? this.#choice(
+            "cancel",
+            t("give_back.uw_cancel"),
+            t(this.earlier === null ? "give_back.uw_cancel_hint" : "give_back.uw_cancel_rest_hint"),
+            end(null),
+          )
         : nothing
     }`;
   }

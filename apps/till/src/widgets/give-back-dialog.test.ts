@@ -3408,6 +3408,9 @@ describe("sending", () => {
       submit(el).click();
       await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
       await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cancel]")).not.toBeNull());
+      expect(text(inUnderWay(el, "[data-hint=cancel]"))).toBe(
+        "Keeps what is already refunded; refunds no more.",
+      );
       inUnderWay(el, "[data-choice=cancel]")!.click();
       await vi.waitFor(() => expect(inUnderWay(el, "[data-done]")).not.toBeNull());
       expect(said(el)).toEqual([
