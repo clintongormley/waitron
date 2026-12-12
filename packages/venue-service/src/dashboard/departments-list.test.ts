@@ -75,6 +75,29 @@ const model: VenueServiceView = {
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
 };
+const departmentPolicy = (departmentId: string, orderStart: "table" | "counter") => ({
+  departmentId,
+  orderStart,
+  paidWhen: "prepay" as const,
+  collectionNumber: "none" as const,
+  printTradingName: false,
+});
+const zonePolicy = (
+  zoneId: string,
+  orderStart: "table" | "counter" | null,
+  paidWhen: "prepay" | "ticket_then_pay" | null,
+) => ({
+  zoneId,
+  orderStart,
+  paidWhen,
+  collectionNumber: null,
+  effective: {
+    orderStart: orderStart ?? "counter",
+    paidWhen: paidWhen ?? "prepay",
+    collectionNumber: "none" as const,
+    printTradingName: false,
+  },
+});
 beforeEach(() => {
   setLocale("en");
   sessionStorage.clear();
@@ -86,6 +109,12 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
 });
+async function viewport(width: number, height = 844) {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(width, height);
+  expect(window.innerWidth).toBe(width);
+  onTestFinished(() => page.viewport(...previous));
+}
 async function setup(view = model, shadow = false) {
   const el = (await (shadow ? mountInShadowRoot : mount)(
     "<departments-list></departments-list>",
@@ -168,6 +197,7 @@ describe("department list", () => {
   });
 
   it("shows service columns and only active department and zone rows", async () => {
+    await viewport(1280);
     const el = await setup();
     const list = table(el);
     expect(list.viewKey).toBe("waitron.venue.departments-zones");
@@ -188,8 +218,10 @@ describe("department list", () => {
       ["Deli", "Counter service", "Paid before preparation"],
     ]);
   });
-  it("aligns a zone's row controls with the name", async () => {
+  it.each([1280, 390])("aligns a zone's row controls with the name (%i px)", async (width) => {
+    await viewport(width);
     const el = await setup();
+    expect(table(el).hasAttribute("phone-rows")).toBe(width === 390);
     const row = find(el, '[data-row-key="zone:z1"]')!;
     const middle = (control: Element) => {
       const box = control.getBoundingClientRect();
@@ -198,120 +230,373 @@ describe("department list", () => {
     const name = middle(row.querySelector('[part~="item-name"]')!);
     for (const control of [
       row.querySelector('wt-icon[name="grip"]')!,
-      row.querySelector('[part="inherited"]')!,
+      ...(width === 390 ? [] : [row.querySelector('[part="inherited"]')!]),
       row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
     ]) {
       expect(Math.abs(middle(control) - name)).toBeLessThanOrEqual(3);
     }
   });
-  it("keeps the department band and highlights every clickable cell on hover", async () => {
-    const el = await setup();
-    const departmentCells = [...rows(el)[0]!.querySelectorAll("td")];
-    const zone = find(el, '[data-row-key="zone:z1"] td')!;
-    const backgrounds = () => departmentCells.map((cell) => getComputedStyle(cell).backgroundColor);
-    await commands.parkPointer();
-    onTestFinished(() => commands.parkPointer());
-    const rest = backgrounds();
-    expect(new Set(rest).size).toBe(1);
-    await userEvent.hover(zone);
-    const active = getComputedStyle(zone).backgroundColor;
-    expect(rest[0]).not.toBe(active);
-    await userEvent.hover(departmentCells[0]!);
-    expect(backgrounds()).toEqual(departmentCells.map(() => active));
-    await commands.parkPointer();
-    await userEvent.keyboard("{Tab}");
-    departmentCells[0]!.querySelector<HTMLButtonElement>(".row-activate")!.focus();
-    expect(backgrounds()).toEqual(departmentCells.map(() => active));
+  it.each([1280, 390])(
+    "keeps the department band and highlights every clickable cell on hover (%i px)",
+    async (width) => {
+      await viewport(width);
+      const el = await setup();
+      const departmentCells = [...rows(el)[0]!.querySelectorAll("td")];
+      const zone = find(el, '[data-row-key="zone:z1"] td')!;
+      const backgrounds = () =>
+        departmentCells.map((cell) => getComputedStyle(cell).backgroundColor);
+      await commands.parkPointer();
+      onTestFinished(() => commands.parkPointer());
+      const rest = backgrounds();
+      expect(new Set(rest).size).toBe(1);
+      await userEvent.hover(zone);
+      const active = getComputedStyle(zone).backgroundColor;
+      expect(rest[0]).not.toBe(active);
+      await userEvent.hover(departmentCells[0]!);
+      expect(backgrounds()).toEqual(departmentCells.map(() => active));
+      await commands.parkPointer();
+      await userEvent.keyboard("{Tab}");
+      departmentCells[0]!.querySelector<HTMLButtonElement>(".row-activate")!.focus();
+      expect(backgrounds()).toEqual(departmentCells.map(() => active));
+    },
+  );
+  it.each([1280, 390])(
+    "keeps each setup note and its fix in the row it concerns (%i px)",
+    async (width) => {
+      await viewport(width);
+      const el = await setup({
+        ...model,
+        readiness: [
+          {
+            code: "department.no_periods",
+            departmentId: "d1",
+            departmentName: "Restaurant and bar",
+          },
+          { code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Dining room" },
+          {
+            code: "zone.menu_empty",
+            zoneId: "z2",
+            zoneName: "Bar",
+            menuId: "m~1",
+            menuName: "Lunch",
+          },
+          {
+            code: "zone.menu_empty",
+            zoneId: "z2",
+            zoneName: "Bar",
+            menuId: "m2",
+            menuName: "Dinner",
+          },
+        ],
+      });
+      const notes = (key: string) =>
+        [
+          ...table(el).shadowRoot!.querySelectorAll(`[data-row-key="${key}"] [part="setup-issue"]`),
+        ].map((note) => [
+          note.textContent!.replace(/\s+/g, " ").trim(),
+          note.querySelector("a")?.getAttribute("href"),
+        ]);
+      expect(notes("department:d1")).toEqual([
+        ["No opening periods yet. Set up periods", "/periods"],
+      ]);
+      expect(notes("department:d2")).toEqual([]);
+      expect(notes("zone:z1")).toEqual([["No published menu yet. Publish a menu", "/menus"]]);
+      expect(notes("zone:z2")).toEqual([
+        ["Lunch has no products yet. Add products", "/menus/menu/m%7E1/view/structure"],
+        ["Dinner has no products yet. Add products", "/menus/menu/m2/view/structure"],
+      ]);
+    },
+  );
+  it.each(["en", "es"] as const)(
+    "stacks a zone's notes under its name, above its own settings, on a phone (%s)",
+    async (locale) => {
+      setLocale(locale);
+      await viewport(390);
+      const el = await setup({
+        ...model,
+        readiness: [
+          {
+            code: "zone.menu_empty",
+            zoneId: "z2",
+            zoneName: "Bar",
+            menuId: "m1",
+            menuName: "Lunch",
+          },
+          {
+            code: "zone.menu_empty",
+            zoneId: "z2",
+            zoneName: "Bar",
+            menuId: "m2",
+            menuName: "A long seasonal dinner menu",
+          },
+        ],
+        salePolicies: { departments: [], zones: [zonePolicy("z2", "table", null)] },
+      });
+      host.style.width = "calc(100vw - 32px)";
+      if (locale === "es") host.style.setProperty("--wt-font-family", 'Verdana, "DejaVu Sans"');
+      await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
+      const row = find(el, '[data-row-key="zone:z2"]')!;
+      const name = row.querySelector('[part~="item-name"]')!.getBoundingClientRect();
+      const notes = [...row.querySelectorAll('[part="setup-issue"]')];
+      expect(notes).toHaveLength(2);
+      expect(notes[0]!.getBoundingClientRect().top - name.bottom).toBeLessThanOrEqual(5);
+      const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
+      let previousBottom = name.bottom;
+      for (const note of notes) {
+        const bounds = note.getBoundingClientRect();
+        expect(bounds.left).toBeCloseTo(name.left, 0);
+        expect(bounds.right).toBeLessThanOrEqual(menuLeft + 1);
+        expect(bounds.top).toBeGreaterThanOrEqual(previousBottom);
+        const link = note.querySelector("a")!;
+        expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+        previousBottom = bounds.bottom;
+      }
+      const service = row.querySelector('[part="policy-line"]')!;
+      expect(service.textContent).toBe(
+        locale === "en" ? "Table service" : VENUE_SERVICE_STRINGS.es["venue.table_service"],
+      );
+      const line = service.getBoundingClientRect();
+      expect(line.left).toBeCloseTo(name.left, 0);
+      expect(line.right).toBeLessThanOrEqual(menuLeft + 1);
+      expect(line.top).toBeGreaterThanOrEqual(previousBottom + 4);
+    },
+  );
+  it.each([390, 732])("aligns the department band and zone rows (%i px)", async (width) => {
+    await viewport(width);
+    const el = await setup({
+      ...model,
+      departments: [
+        { ...model.departments[0]!, name: "Restaurant, terrace and bar on the main ground floor" },
+        model.departments[1]!,
+      ],
+      readiness: [
+        {
+          code: "zone.menu_empty",
+          zoneId: "z1",
+          zoneName: "Dining room",
+          menuId: "m2",
+          menuName: "A long seasonal dinner menu",
+        },
+      ],
+    });
+    expect(table(el).hasAttribute("phone-rows")).toBe(true);
+    const band = find(el, '[data-row-key="department:d1"] td')!;
+    expect(getComputedStyle(band)).toMatchObject({
+      paddingBlockStart: "8px",
+      paddingBlockEnd: "8px",
+    });
+    const name = band.querySelector('[part~="department-name"]')!;
+    expect(getComputedStyle(name)).toMatchObject({ fontSize: "15px", lineHeight: "21px" });
+    const zone = find(el, '[data-row-key="zone:z1"]')!;
+    const grip = zone.querySelector('[part="zone-grip"]')!.getBoundingClientRect();
+    expect(grip.left).toBeCloseTo(name.getBoundingClientRect().left - 12, 0);
+    const cap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-cell-name-max-width"));
+    expect(name.getBoundingClientRect().width).toBeGreaterThan(cap);
+    if (width === 732)
+      expect(
+        zone.querySelector('[part="setup-issue"]')!.getBoundingClientRect().width,
+      ).toBeGreaterThan(2 * cap);
   });
-  it("keeps each setup note and its fix in the row it concerns", async () => {
+  it("spaces a department's wrapped notes and details as a zone's, on a phone", async () => {
+    setLocale("es");
+    await viewport(390);
     const el = await setup({
       ...model,
       readiness: [
         { code: "department.no_periods", departmentId: "d1", departmentName: "Restaurant and bar" },
         { code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Dining room" },
+      ],
+      salePolicies: {
+        departments: [departmentPolicy("d1", "table")],
+        zones: [zonePolicy("z1", "table", null)],
+      },
+    });
+    host.style.width = "280px";
+    await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
+    const band = find(el, '[data-row-key="department:d1"]')!;
+    const zone = find(el, '[data-row-key="zone:z1"]')!;
+    const linkDrop = (row: Element) => {
+      const note = row.querySelector('[part="setup-issue"]')!.getBoundingClientRect();
+      const link = row.querySelector('[part~="setup-issue"] a')!.getBoundingClientRect();
+      expect(link.left).toBeLessThan(note.left + 40);
+      expect(link.top - note.top).toBeGreaterThan(10);
+      return link.top - note.top;
+    };
+    expect(linkDrop(band)).toBeCloseTo(linkDrop(zone), 0);
+    const lineHeight = (row: Element, part: string) =>
+      getComputedStyle(row.querySelector(`[part~="${part}"]`)!).lineHeight;
+    for (const part of ["setup-issue", "policy-line"])
+      expect(lineHeight(band, part), part).toBe(lineHeight(zone, part));
+    expect(lineHeight(band, "department-name")).toBe("21px");
+  });
+  it("keeps every phone menu's and handle's keyboard outline in the card and uncovered", async () => {
+    await viewport(390);
+    const el = await setup({
+      ...model,
+      zones: [
+        ...model.zones,
         {
-          code: "zone.menu_empty",
-          zoneId: "z2",
-          zoneName: "Bar",
-          menuId: "m~1",
-          menuName: "Lunch",
-        },
-        {
-          code: "zone.menu_empty",
-          zoneId: "z2",
-          zoneName: "Bar",
-          menuId: "m2",
-          menuName: "Dinner",
+          id: "z4",
+          name: "Counter",
+          departmentId: "d2",
+          departmentName: "Deli",
+          serviceMode: "prepay",
+          active: true,
         },
       ],
+      salePolicies: {
+        departments: [departmentPolicy("d1", "table"), departmentPolicy("d2", "counter")],
+        zones: [zonePolicy("z1", "counter", null)],
+      },
     });
-    const notes = (key: string) =>
-      [
-        ...table(el).shadowRoot!.querySelectorAll(`[data-row-key="${key}"] [part="setup-issue"]`),
-      ].map((note) => [
-        note.textContent!.replace(/\s+/g, " ").trim(),
-        note.querySelector("a")?.getAttribute("href"),
-      ]);
-    expect(notes("department:d1")).toEqual([
-      ["No opening periods yet. Set up periods", "/periods"],
+    const list = table(el);
+    expect(list.hasAttribute("phone-rows")).toBe(true);
+    const card = list.shadowRoot!.querySelector(".scroll")!;
+    const edge = card.getBoundingClientRect();
+    const inside = {
+      top: edge.top + card.clientTop,
+      bottom: edge.bottom - card.clientTop,
+      left: edge.left + card.clientLeft,
+      right: edge.right - card.clientLeft,
+    };
+    const lines = [...list.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")];
+    expect(lines.map((row) => row.dataset.rowKey)).toEqual([
+      "department:d1",
+      "zone:z1",
+      "zone:z2",
+      "department:d2",
+      "zone:z4",
     ]);
-    expect(notes("department:d2")).toEqual([]);
-    expect(notes("zone:z1")).toEqual([["No published menu yet. Publish a menu", "/menus"]]);
-    expect(notes("zone:z2")).toEqual([
-      ["Lunch has no products yet. Add products", "/menus/menu/m%7E1/view/structure"],
-      ["Dinner has no products yet. Add products", "/menus/menu/m2/view/structure"],
-    ]);
-  });
-  it.each(["en", "es"])(
-    "keeps stacked notes and Service visible on a phone (%s)",
-    async (locale) => {
-      setLocale(locale);
-      const previous = [window.innerWidth, window.innerHeight] as const;
-      try {
-        await page.viewport(390, 844);
-        const el = await setup({
-          ...model,
-          readiness: [
-            {
-              code: "zone.menu_empty",
-              zoneId: "z2",
-              zoneName: "Bar",
-              menuId: "m1",
-              menuName: "Lunch",
-            },
-            {
-              code: "zone.menu_empty",
-              zoneId: "z2",
-              zoneName: "Bar",
-              menuId: "m2",
-              menuName: "A long seasonal dinner menu",
-            },
-          ],
-        });
-        host.style.width = "calc(100vw - 32px)";
-        if (locale === "es") host.style.setProperty("--wt-font-family", 'Verdana, "DejaVu Sans"');
-        await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
-        const row = find(el, '[data-row-key="zone:z2"]')!;
-        const name = row.querySelector('[part~="item-name"]')!.getBoundingClientRect();
-        const notes = [...row.querySelectorAll('[part="setup-issue"]')];
-        expect(notes).toHaveLength(2);
-        const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
-        const service = find(el, 'th[part="column-orderStart"]')!.getBoundingClientRect();
-        expect(service.right).toBeLessThanOrEqual(menuLeft + 1);
-        let previousBottom = name.bottom;
-        for (const note of notes) {
-          const bounds = note.getBoundingClientRect();
-          expect(bounds.left).toBeCloseTo(name.left, 0);
-          expect(bounds.right).toBeLessThanOrEqual(service.left);
-          expect(bounds.top).toBeGreaterThanOrEqual(previousBottom);
-          const link = note.querySelector("a")!;
-          expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
-          expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(service.left);
-          previousBottom = bounds.bottom;
-        }
-      } finally {
-        await page.viewport(...previous);
+    await userEvent.keyboard("{Tab}");
+    const menus: DOMRect[] = [];
+    for (const [index, row] of lines.entries()) {
+      const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+      menus.push(menu.getBoundingClientRect());
+      const grip = row.querySelector<HTMLElement>('[part~="zone-grip"]');
+      const covered = lines[index + 1]?.getBoundingClientRect().top ?? Infinity;
+      for (const control of grip ? [menu, grip] : [menu]) {
+        const name = `${row.dataset.rowKey} ${control === menu ? "menu" : "handle"}`;
+        control.focus();
+        expect(control.matches(":focus-visible"), name).toBe(true);
+        const style = getComputedStyle(control);
+        expect(style.outlineStyle, name).toBe("solid");
+        const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        const box = control.getBoundingClientRect();
+        expect.soft(box.top - reach, `${name} top`).toBeGreaterThanOrEqual(inside.top);
+        expect
+          .soft(box.bottom + reach, `${name} bottom`)
+          .toBeLessThanOrEqual(Math.min(covered, inside.bottom));
+        expect.soft(box.left - reach, `${name} left`).toBeGreaterThanOrEqual(inside.left);
+        expect.soft(box.right + reach, `${name} right`).toBeLessThanOrEqual(inside.right);
+        for (const y of [box.top + 1, box.bottom - 1])
+          expect
+            .soft(
+              control.contains(
+                (control.getRootNode() as ShadowRoot).elementFromPoint(box.left + box.width / 2, y),
+              ),
+              `${name} pressable at ${y}`,
+            )
+            .toBe(true);
       }
+    }
+    for (const [index, box] of menus.entries()) {
+      expect.soft(box.height).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width).toBeGreaterThanOrEqual(44);
+      if (index) expect.soft(box.top).toBeGreaterThanOrEqual(menus[index - 1]!.bottom);
+    }
+  });
+  it("says on a phone how each department trades and what a zone sets for itself", async () => {
+    await viewport(390);
+    const el = await setup({
+      ...model,
+      departments: [
+        ...model.departments,
+        { id: "d3", name: "Pizzeria", tradingName: "Pizza", active: true },
+      ],
+      zones: [
+        ...model.zones,
+        ...["z5", "z6", "z7"].map((id) => ({
+          id,
+          name: id,
+          departmentId: "d2",
+          departmentName: "Deli",
+          serviceMode: "prepay" as const,
+          active: true,
+        })),
+      ],
+      salePolicies: {
+        departments: [
+          departmentPolicy("d1", "table"),
+          departmentPolicy("d2", "counter"),
+          departmentPolicy("d3", "table"),
+        ],
+        zones: [
+          zonePolicy("z2", "counter", null),
+          zonePolicy("z5", null, "ticket_then_pay"),
+          zonePolicy("z6", "counter", "ticket_then_pay"),
+          zonePolicy("z7", "counter", "prepay"),
+        ],
+      },
+    });
+    const lines = Object.fromEntries(
+      [...table(el).shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")].map(
+        (row) => [
+          row.dataset.rowKey,
+          row.querySelector('[part="phone-row-detail"]')?.textContent!.replace(/\s+/g, " ").trim(),
+        ],
+      ),
+    );
+    expect(lines).toEqual({
+      "department:d1": "Table service · Counter payment: Paid before preparation",
+      "zone:z1": undefined,
+      "zone:z2": "Counter service",
+      "department:d2": "Counter service · Paid before preparation",
+      "zone:z5": "Paid at collection",
+      "zone:z6": "Counter service · Paid at collection",
+      "zone:z7": "Counter service · Paid before preparation",
+      "department:d3": "Table service",
+    });
+  });
+  it.each([1280, 390])(
+    "draws the tax-agency note as a link level with its dot, like its neighbours (%i px)",
+    async (width) => {
+      await viewport(width);
+      const el = await setup({
+        ...model,
+        readiness: [
+          {
+            code: "department.operation_description_required",
+            departmentId: "d1",
+            departmentName: "Restaurant and bar",
+          },
+          {
+            code: "department.no_periods",
+            departmentId: "d1",
+            departmentName: "Restaurant and bar",
+          },
+        ],
+      });
+      const [described, periods] = [
+        ...find(el, '[data-row-key="department:d1"]')!.querySelectorAll('[part="setup-issue"]'),
+      ];
+      const button = described!.querySelector("wt-button")!;
+      const control = button.shadowRoot!.querySelector("button")!;
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const words = text.getBoundingClientRect();
+      const dot = getComputedStyle(described!, "::before");
+      const dotMiddle =
+        described!.getBoundingClientRect().top +
+        parseFloat(dot.marginBlockStart) +
+        parseFloat(dot.blockSize) / 2;
+      expect(Math.abs(words.top + words.height / 2 - dotMiddle)).toBeLessThanOrEqual(1.5);
+      const sibling = periods!.querySelector("a")!;
+      const style = getComputedStyle(control);
+      expect(style.color).toBe(getComputedStyle(sibling).color);
+      expect(style.fontSize).toBe(getComputedStyle(sibling).fontSize);
+      expect(style.textDecorationLine).toBe("underline");
+      expect(style.textAlign).toBe("start");
+      expect(words.left).toBeCloseTo(periods!.firstElementChild!.getBoundingClientRect().left, 0);
     },
   );
   it("draws no public-holiday warning for a readiness code it does not know", async () => {
@@ -550,7 +835,9 @@ describe("department list", () => {
         });
         const list = table(el);
         list.scrollIntoView({ block: "center" });
-        expectRowMenusOnScreen(list, model.departments.length + 2);
+        expectRowMenusOnScreen(list, model.departments.length + 2, undefined, false);
+        const scroll = list.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
       } finally {
         await page.viewport(width, height);
       }

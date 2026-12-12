@@ -30,6 +30,7 @@ import { AccessRoleAddress, accessRoleHref } from "./access-role-address.js";
 import { dashboardPath } from "../navigation.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -49,22 +50,24 @@ export class AccessRolesScreen extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
         min-width: 0;
       }
-      .heading,
+      .actions,
       .toolbar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
         gap: var(--wt-space-3);
       }
       .toolbar {
-        justify-content: start;
         margin-block: var(--wt-space-4);
+      }
+      .staff-roles {
+        margin: 0 0 var(--wt-space-4);
       }
       a {
         color: var(--wt-color-primary-text);
@@ -764,7 +767,7 @@ export class AccessRolesScreen extends LitElement {
         ? this.#renderEditor()
         : html` <div class="heading">
               <h1 tabindex="-1">${t("access_roles.title")}</h1>
-              <div class="toolbar">
+              <div class="actions">
                 <wt-button variant="secondary" @click=${() => void this.#load()}
                   >${t("access_roles.refresh")}</wt-button
                 >
@@ -777,7 +780,7 @@ export class AccessRolesScreen extends LitElement {
                 >
               </div>
             </div>
-            ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
+            ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p class="staff-roles"><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
               searchable

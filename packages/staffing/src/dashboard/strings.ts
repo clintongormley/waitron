@@ -467,7 +467,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.empty_devices": "Al eliminarlo nadie podrá iniciar sesión en: {profiles}.",
   "staffing.role.retry": "Intentar de nuevo",
   "staffing.role.delete_error": "No se pudo eliminar el rol de personal: {reason}",
-  "staffing.role.holders_none": "Nadie",
+  "staffing.role.holders_none": "Sin personas",
   "staffing.role.holders_more": "{names} y {count} más",
   "staffing.role.heading_new": "Añadir rol de personal",
   "staffing.role.heading_edit": "Editar rol de personal",

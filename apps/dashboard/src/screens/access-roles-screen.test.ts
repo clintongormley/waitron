@@ -7,6 +7,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { es } from "../i18n/strings.js";
 import { CODE_MESSAGES } from "../i18n/codes.js";
 import {
@@ -39,8 +40,12 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
   expect(link?.textContent?.trim()).toBe(
     locale === "es-ES"
       ? es["access_roles.job_roles"]
-      : "Job roles put people on the rota and on devices; they grant no permissions.",
+      : "Staff roles put people on the rota and on devices; they grant no permissions.",
   );
+  const staffRoles = DASHBOARD_MODULES.flatMap(({ strings }) =>
+    Object.entries(strings[locale === "es-ES" ? "es" : "en"]),
+  ).find(([key]) => key === "nav.staff_roles")![1];
+  expect(link?.textContent?.toLowerCase()).toContain(`${staffRoles.toLowerCase()} p`);
   q(el, "create").click();
   await el.updateComplete;
   expect
@@ -99,11 +104,41 @@ it.each([
   expect(toggle.getAttribute("label")).toBe(label);
   expect(toggle.closest("section")!.getAttribute("aria-label")).toBe(area);
 });
-it("does not offer Job roles when the viewer cannot open it", async () => {
+async function atWidth(width: number) {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(width, 844);
+  onTestFinished(() => page.viewport(...previous));
+}
+it.each([390, 1440])("heads the list with the shared title spacing at %i px", async (width) => {
+  await atWidth(width);
+  const { el } = await mount({}, [...grants, "venue.view"]);
+  const box = (selector: string) => el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+  const top = el.getBoundingClientRect().top;
+  const heading = box(".heading");
+  expect(heading.top).toBe(top);
+  expect(Math.min(box(".heading > h1").top, q(el, "create").getBoundingClientRect().top)).toBe(top);
+  expect(heading.bottom).toBe(q(el, "create").getBoundingClientRect().bottom);
+  const [refresh, add] = [...el.shadowRoot!.querySelectorAll(".actions > wt-button")].map(
+    (button) => button.getBoundingClientRect(),
+  );
+  expect(add!.left - refresh!.right).toBe(12);
+  expect(box('p:has(> a[href="/staff-roles"])').top - heading.bottom).toBe(16);
+  expect(box("wt-data-table").top - box('p:has(> a[href="/staff-roles"])').bottom).toBe(16);
+});
+it("keeps the role editor's buttons and title spaced apart", async () => {
+  const { el } = await mount();
+  await edit(el, "accounts");
+  const toolbar = el.shadowRoot!.querySelector(".toolbar")!;
+  const title = el.shadowRoot!.querySelector("h1")!;
+  expect(getComputedStyle(toolbar).marginBlockStart).toBe("16px");
+  expect(title.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom).toBe(16);
+  expect(getComputedStyle(title).marginBlockEnd).toBe("16px");
+});
+it("does not offer Staff roles when the viewer cannot open it", async () => {
   const { el } = await mount({}, ["person.admin"]);
   expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).toBeNull();
 });
-it.each(["venue.view", "schedule.manage"])("links to Job roles with %s", async (permission) => {
+it.each(["venue.view", "schedule.manage"])("links to Staff roles with %s", async (permission) => {
   const { el } = await mount({}, ["person.admin", permission]);
   expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).not.toBeNull();
 });

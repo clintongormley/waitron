@@ -13109,7 +13109,7 @@ describe("Access roles item addresses", () => {
         'wt-banner[variant="floating-dismissible"]',
       ),
     ).toBeNull();
-    await userEvent.click(root.querySelector<HTMLElement>(".toolbar wt-button")!);
+    await userEvent.click(root.querySelector<HTMLElement>(".actions wt-button")!);
     await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
     expect(root.querySelector('[data-test="load-error"]')).toBeNull();
     const opened = navigationGuardFor(window)!.position.index;

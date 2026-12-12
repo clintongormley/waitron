@@ -2433,6 +2433,26 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it.each(["en", "es"] as const)(
+  "at 320 px, the add button wraps its words instead of being cut off (%s)",
+  async (locale) => {
+    setLocale(locale);
+    history.replaceState(null, "", "/prep-stations");
+    const el = await mount(api());
+    el.parentElement!.style.width = "288px";
+    const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+    await tabs.updateComplete;
+    const area = tabs.shadowRoot!.querySelector('[part="tab-actions"]')!;
+    expect(area.scrollWidth).toBeLessThanOrEqual(area.clientWidth);
+    const add = q(el, '[data-test="new-station"]')!;
+    expect(add.getBoundingClientRect().right).toBeLessThanOrEqual(
+      area.getBoundingClientRect().right,
+    );
+    const inner = add.shadowRoot!.querySelector("button")!;
+    expect(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
+  },
+);
+
 it.each([
   { locale: "en", theme: "light", width: 390 },
   { locale: "en", theme: "dark", width: 390 },

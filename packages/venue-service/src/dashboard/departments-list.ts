@@ -9,6 +9,10 @@ import {
   dragTargetBorder,
 } from "@waitron/ui/src/components/wt-drag-copy.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowLabelled,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -24,6 +28,7 @@ import { DepartmentsZonesDrag, type ZonePlacement } from "./departments-zones-dr
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
+import { phoneDepartmentBandStyles } from "./phone-department-band.styles.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
@@ -130,16 +135,6 @@ export class DepartmentsList extends LitElement {
         gap: var(--wt-space-1);
         max-inline-size: 100%;
       }
-      wt-data-table[narrow]::part(row-name) {
-        column-gap: 0;
-        max-inline-size: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
-      }
-      wt-data-table[narrow]::part(service-policy) {
-        display: inline-block;
-        max-inline-size: calc(var(--wt-tap-min) + var(--wt-space-5) + var(--wt-space-1));
-        overflow-wrap: anywhere;
-        white-space: normal;
-      }
       wt-data-table::part(name-notes) {
         display: flex;
         flex-direction: column;
@@ -168,9 +163,6 @@ export class DepartmentsList extends LitElement {
         min-height: var(--wt-tap-min);
         font: inherit;
         touch-action: none;
-      }
-      wt-data-table[narrow]::part(zone-grip) {
-        margin-inline-start: calc(-1 * var(--wt-space-4));
       }
       wt-data-table::part(zone-grip):focus-visible {
         outline: var(--wt-focus-ring);
@@ -203,6 +195,47 @@ export class DepartmentsList extends LitElement {
         margin-block-start: calc((1lh - var(--note-dot-size)) / 2);
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-warning);
+      }
+      /* As tall as its words plus the gap above a note, so it lines up with the dot and leaves the
+         name above it pressable. */
+      wt-data-table::part(setup-button) {
+        --wt-tap-min: 0;
+        --wt-action-border: 0;
+        --wt-action-padding: var(--wt-space-1) 0;
+        --wt-action-text-align: start;
+        margin-block: calc(-1 * var(--wt-space-1));
+      }
+      ${phoneDepartmentBandStyles}
+      wt-data-table[phone-rows]::part(row-menu) {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
+      wt-data-table[phone-rows]::part(zone-menu) {
+        margin-block: calc(-1 * var(--wt-space-1));
+      }
+      /* The tall handle must not push a one-line zone's details away from its name. */
+      wt-data-table[phone-rows]::part(zone-grip) {
+        margin-block-end: calc(-1 * var(--wt-space-4));
+      }
+      /* The card's edge can clip an outward ring, and the next row's cells can cover it. */
+      wt-data-table[phone-rows]::part(zone-grip):focus-visible,
+      wt-data-table[phone-rows]::part(row-menu-trigger):focus-visible {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+      wt-data-table[phone-rows]::part(item-name),
+      wt-data-table[phone-rows]::part(setup-issue) {
+        max-inline-size: none;
+      }
+      wt-data-table[phone-rows]::part(setup-issue) {
+        margin-block-start: 0;
+      }
+      wt-data-table[phone-rows]::part(row-detail) {
+        display: grid;
+        gap: var(--wt-space-1);
+        line-height: normal;
+      }
+      /* The handle's width, so a zone's details start under its name. */
+      wt-data-table[phone-rows]::part(zone-detail) {
+        margin-inline-start: calc(var(--wt-tap-min) - var(--wt-space-3) + var(--wt-space-1));
       }
       .unassigned wt-button {
         margin-inline: var(--wt-space-2);
@@ -286,8 +319,8 @@ export class DepartmentsList extends LitElement {
           this.receiptAvailable?.(row) === false
             ? t("venue.readiness.department_description")
             : html`<wt-button
-                variant="ghost"
-                size="sm"
+                part="setup-button"
+                variant="link"
                 data-test=${`description-setup-${row.id}`}
                 @click=${(event: Event) => {
                   event.stopPropagation();
@@ -340,7 +373,8 @@ export class DepartmentsList extends LitElement {
     const defaults = { orderStart: "counter", paidWhen: "prepay" };
     return own ?? department?.[field] ?? defaults[field];
   }
-  #policy(row: DepartmentZoneRow, field: PolicyField, rows: readonly DepartmentZoneRow[]) {
+  /** The setting's words, null where a zone follows its department, undefined where it does not apply. */
+  #policyText(row: DepartmentZoneRow, field: PolicyField, rows: readonly DepartmentZoneRow[]) {
     if (field === "paidWhen" && this.#value(row, "orderStart") === "table") {
       const counterZone =
         row.kind === "department" &&
@@ -350,20 +384,79 @@ export class DepartmentsList extends LitElement {
             other.departmentId === row.id &&
             this.#value(other, "orderStart") === "counter",
         );
-      if (!counterZone) return nothing;
+      if (!counterZone) return undefined;
     }
-    if (row.kind === "zone" && this.#zoneOverride(row.id, field) == null)
-      return html`<span part="inherited">—</span>`;
+    if (row.kind === "zone" && this.#zoneOverride(row.id, field) == null) return null;
     const labels = {
       table: "venue.table_service",
       counter: "venue.counter_service",
       prepay: "venue.paid_before_preparation",
       ticket_then_pay: "venue.paid_at_collection",
     } as const;
-    const value = this.#value(row, field);
-    return html`<span part=${field === "orderStart" ? "policy service-policy" : "policy"}
-      >${t(labels[value as keyof typeof labels])}</span
+    return t(labels[this.#value(row, field) as keyof typeof labels]);
+  }
+  #policy(row: DepartmentZoneRow, field: PolicyField, rows: readonly DepartmentZoneRow[]) {
+    const text = this.#policyText(row, field, rows);
+    if (text === undefined) return nothing;
+    return text === null
+      ? html`<span part="inherited">—</span>`
+      : html`<span part="policy">${text}</span>`;
+  }
+  #nameLine(row: DepartmentZoneRow, notes: unknown = nothing) {
+    const name = html`<span
+      part=${row.kind === "department" ? "item-name department-name" : "item-name"}
+      >${row.name}</span
     >`;
+    return html`<span part="row-name"
+      >${
+        row.kind === "zone"
+          ? html`<button
+              part="zone-grip"
+              data-own-click
+              data-test=${`zone-grip-${row.id}`}
+              aria-label=${format("venue.reorder_zone", { zone: row.name })}
+              ?disabled=${this.moving.has(row.id) && this.moveFocus !== row.id}
+              aria-disabled=${this.moving.has(row.id) ? "true" : nothing}
+              @pointerdown=${(event: PointerEvent) => {
+                if (!this.moving.has(row.id)) this.drag.start(event, row.id);
+              }}
+              @keydown=${(event: KeyboardEvent) => {
+                if (!this.moving.has(row.id)) this.drag.key(event, row.id);
+              }}
+            >
+              <wt-icon name="grip" size="lg"></wt-icon>
+            </button>`
+          : nothing
+      }<span part="name-notes">${name}${notes}</span></span
+    >`;
+  }
+  #notes(row: DepartmentZoneRow) {
+    return this.model!.readiness.map((issue) => this.#setup(row, issue)).filter(
+      (note) => note !== nothing,
+    );
+  }
+  #phoneRow(row: DepartmentZoneRow, rows: readonly DepartmentZoneRow[]): TablePhoneRow {
+    const notes = this.#notes(row);
+    const service = this.#policyText(row, "orderStart", rows);
+    const payment = this.#policyText(row, "paidWhen", rows);
+    const line =
+      service && payment
+        ? html`${service} ·
+          ${
+            this.#value(row, "orderStart") === "table"
+              ? phoneRowLabelled(t("venue.list_counter_payment"), payment)
+              : payment
+          }`
+        : service || payment;
+    return {
+      title: this.#nameLine(row),
+      detail:
+        notes.length || line
+          ? html`<span part=${row.kind === "zone" ? "row-detail zone-detail" : "row-detail"}
+              >${notes}${line ? html`<span part="policy-line">${line}</span>` : nothing}</span
+            >`
+          : nothing,
+    };
   }
   #actions(row: DepartmentZoneRow) {
     const department = row.kind === "department";
@@ -402,7 +495,8 @@ export class DepartmentsList extends LitElement {
         ];
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
-      part="row-menu"
+      part=${department ? "row-menu" : "row-menu zone-menu"}
+      exportparts="trigger: row-menu-trigger"
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
       align="end"
@@ -456,33 +550,7 @@ export class DepartmentsList extends LitElement {
         key: "name",
         label: t("venue.list_name"),
         sortValue: (row) => row.name,
-        cell: (row) =>
-          html`<span part="row-name"
-            >${
-              row.kind === "zone"
-                ? html`<button
-                    part="zone-grip"
-                    data-own-click
-                    data-test=${`zone-grip-${row.id}`}
-                    aria-label=${format("venue.reorder_zone", { zone: row.name })}
-                    ?disabled=${this.moving.has(row.id) && this.moveFocus !== row.id}
-                    aria-disabled=${this.moving.has(row.id) ? "true" : nothing}
-                    @pointerdown=${(event: PointerEvent) => {
-                      if (!this.moving.has(row.id)) this.drag.start(event, row.id);
-                    }}
-                    @keydown=${(event: KeyboardEvent) => {
-                      if (!this.moving.has(row.id)) this.drag.key(event, row.id);
-                    }}
-                  >
-                    <wt-icon name="grip" size="lg"></wt-icon>
-                  </button>`
-                : nothing
-            }<span part="name-notes"
-              ><span part=${row.kind === "department" ? "item-name department-name" : "item-name"}
-                >${row.name}</span
-              >${model.readiness.map((issue) => this.#setup(row, issue))}</span
-            ></span
-          >`,
+        cell: (row) => this.#nameLine(row, this.#notes(row)),
       },
       {
         key: "orderStart",
@@ -531,6 +599,7 @@ export class DepartmentsList extends LitElement {
         aria-label=${t("nav.departments_zones")}
         .rows=${rows}
         .columns=${columns}
+        .phoneRow=${(row: DepartmentZoneRow) => this.#phoneRow(row, rows)}
         .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
         .rowParent=${(row: DepartmentZoneRow) => (row.kind === "zone" ? `department:${row.departmentId}` : null)}
         hide-tree-spacer

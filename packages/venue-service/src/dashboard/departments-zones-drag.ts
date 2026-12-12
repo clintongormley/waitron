@@ -226,6 +226,8 @@ export class DepartmentsZonesDrag {
     drag.row.setAttribute("aria-disabled", "true");
     const zone = drag.model.zones.find((entry) => entry.id === drag.zoneId)!;
     drag.copy = createDragCopy(this.copyRoot(), zone.name);
+    const name = drag.row.querySelector('[part~="item-name"]')!;
+    drag.copy.style.fontWeight = getComputedStyle(name).fontWeight;
     this.scroll.start(drag.grip, drag.point, () => this.track());
   }
   private position() {
