@@ -258,6 +258,13 @@ export class ModifiersScreen extends LitElement {
       this.#itemNamesByList = new Map(
         this.extraLists.map((list) => [list.id, this.#joinItemNames(list)]),
       );
+    if (
+      changed.has("usageError") &&
+      this.usageError === null &&
+      this.viewing !== null &&
+      this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry")
+    )
+      this.renderRoot.querySelector<HTMLElement>('[data-test="close-detail"]')?.focus();
   }
   async #load(): Promise<void> {
     this.loadError = null;

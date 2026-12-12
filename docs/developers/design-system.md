@@ -496,7 +496,8 @@ Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unre
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. With retained content, give the notice a positioned parent so it floats over
 that content with a shadow. For a connection failure, `connectionDetail` appears below the bold
-title. On Schedule, use the in-page panel for a reload so the retained shift actions stay visible.
+title. On Schedule and Purchases, use the in-page panel for a reload so the retained content's
+actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
 the screen's own read. While the notice remains visible, a returned promise keeps the button busy
 and focused until it settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from

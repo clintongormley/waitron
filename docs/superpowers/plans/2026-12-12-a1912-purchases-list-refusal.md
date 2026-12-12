@@ -2,6 +2,8 @@
 
 When a live update closes a refused delete question, staff see the same sentence at the top of the purchase cards. They can close it or carry on with another purchase. The watcher assigned this split in Lane I `questions.md` at 02:35 on 12 December: “its failed read under A1915; separating its state and floating the delete refusal under A1912's list work.” The [editor plan](2026-12-12-a1912-editor-field-messages.md) that the watcher cleared in that note records the split. The A1879 prerequisite #5705 is on main. Saving, deleting and wording keep their existing rules. Other Dashboard forms, Setup and Till stay in their own cuts.
 
+2026-12-12, A1915: step 2 below no longer holds where it clears the read error on a new delete refusal, Add, Edit and a save. The failed-load panel now stays until the list loads. A delete refusal shown on the page hides it, and closing that refusal shows it again if the list still has not loaded.
+
 ## Current design
 
 - Purchases has no screen drawing in [Current drawings](../../../DESIGN.md#current-drawings). The cards and delete question on main govern under the [7 December fallback](../../../DESIGN.md#screens-with-no-approved-drawing). For the refusal, apply the existing owner-approved [floating-panel drawing and decisions](2026-12-08-a1912-floating-refusals.md#current-design), from 8 December and reaffirmed on 10 December, and [Refusal line](../../../DESIGN.md#refusal-line). The delete question keeps the existing 5 and 6 December form feedback.

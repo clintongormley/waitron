@@ -1291,6 +1291,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Clock in, Kitchen startup, device zones and the cash-float read use the same panel. So do the
   menu preview, the set menu editor and the list of menus to copy dishes from. Access roles, the
   Floor plan editor and Box status still need retry controls.
+  After a successful **Try again**, Products, the alerts bell, Purchases and the Modifiers **Used by**
+  window keep keyboard focus off the page body. Check the other Dashboard panels for the same loss.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill

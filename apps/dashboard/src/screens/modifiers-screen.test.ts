@@ -2092,6 +2092,31 @@ it("keeps the detail modal's failed-load panel until Try again loads the product
   expect(usageMessage(el)).toBeUndefined();
 });
 
+it.each([
+  ["moves focus from Try again to Close", null, "close-detail"],
+  ["leaves focus the person moved", "detail-edit", "detail-edit"],
+])("%s when the detail modal's retried read answers", async (_case, moveTo, expected) => {
+  let answer!: (value: ExtraListDependants) => void;
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(new Promise<ExtraListDependants>((resolve) => (answer = resolve)));
+  const el = await mount(api({ getExtraListDependants: read }));
+  const control = (name: string) =>
+    detailModal(el).querySelector<HTMLElement>(`[data-test="${name}"]`)!;
+  await clickInTable(el, "extra-lists", "used-by-extra-e1");
+  await vi.waitFor(() => expect(usageMessage(el)).toBe(t("modifiers.usage_error")));
+  usageRetry(el).focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  expect(el.shadowRoot!.activeElement).toBe(usageRetry(el));
+  if (moveTo !== null) control(moveTo).focus();
+  answer({ products: [] });
+  await vi.waitFor(() => expect(table(el, "list-usage")).not.toBeNull());
+  expect(detailModal(el).open).toBe(true);
+  expect(el.shadowRoot!.activeElement).toBe(control(expected));
+});
+
 it("says the box cannot be reached when the detail modal's read loses the connection", async () => {
   const el = await mount(
     api({ getExtraListDependants: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
