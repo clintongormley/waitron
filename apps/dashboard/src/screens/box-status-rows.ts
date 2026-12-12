@@ -349,12 +349,16 @@ function bucketLine(stream: BoxHealth["stream"]): string {
   }
 }
 
+function diskSize(bytes: number, locale: string): string {
+  return formatBytes(bytes, locale).replaceAll(" ", "\u00a0");
+}
+
 function diskLine(disk: BoxHealth["disk"]): string {
   if (disk.freeBytes === null || disk.totalBytes === null) return t("box_status.disk.unreadable");
   const locale = currentLocale();
   return fill("box_status.disk.free", {
-    free: formatBytes(disk.freeBytes, locale),
-    total: formatBytes(disk.totalBytes, locale),
+    free: diskSize(disk.freeBytes, locale),
+    total: diskSize(disk.totalBytes, locale),
   });
 }
 
@@ -440,7 +444,7 @@ function diskDetails(disk: BoxHealth["disk"]): string[] {
     ["box_status.disk.other", disk.otherBytes],
   ];
   const parts = sizes.flatMap(([key, bytes]) =>
-    bytes === null ? [] : [fill(key, { size: formatBytes(bytes, locale) })],
+    bytes === null ? [] : [fill(key, { size: diskSize(bytes, locale) })],
   );
   if (parts.length === 0) return [];
   const line = parts.join(" · ");
