@@ -5253,9 +5253,9 @@ describe("A803 portion grouping: the station queue", () => {
       groups: [
         order([
           portion("cooking", {
-            name: "Octopus",
+            name: "OCTOPUS",
             quantity: "0.375",
-            unitName: { "en-GB": "kg" },
+            unitName: { "en-GB": "kilograms" },
             soldInEach: false,
             state: "preparing",
           }),
@@ -5276,6 +5276,8 @@ describe("A803 portion grouping: the station queue", () => {
     expect(name.textContent).toBe("2 × HAKE");
     expect(dish!.top).toBe(count!.top);
     expect(dish!.left).toBeGreaterThan(count!.right);
+    const weighedName = el.shadowRoot!.querySelector('[data-item="cooking"] .dish-name')!;
+    expect(textRects(weighedName.lastChild!)).toHaveLength(1);
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {

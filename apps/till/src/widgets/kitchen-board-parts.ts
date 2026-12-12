@@ -184,7 +184,7 @@ export const kitchenBoardStyles = css`
       padding-inline-end: 0;
     }
 
-    .dish-gap {
+    .row-qty:not([data-unit]) + .dish-name > .dish-gap {
       white-space: pre;
     }
 
