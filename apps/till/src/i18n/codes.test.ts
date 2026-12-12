@@ -1295,12 +1295,18 @@ it("says the box's receipt and invoice records need checking, naming cancelled d
       receipt[locale],
     );
   expect(
-    giveBackReasonMessage("invoice_correction.chain_unsound", "en", { fullInvoice: true }),
+    giveBackReasonMessage("invoice_correction.chain_unsound", "en", {
+      fullInvoice: true,
+      extraOpen: true,
+    }),
   ).toBe(
     "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking, but the extra paid on top can be refunded.",
   );
   expect(
-    giveBackReasonMessage("invoice_correction.chain_unsound", "es", { fullInvoice: true }),
+    giveBackReasonMessage("invoice_correction.chain_unsound", "es", {
+      fullInvoice: true,
+      extraOpen: true,
+    }),
   ).toBe(
     "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor, pero lo pagado de más sí se puede devolver.",
   );
@@ -1316,7 +1322,7 @@ it("says in Catalan and Valencian that the box's receipt and invoice records nee
   for (const locale of ["ca-ES", "ca-ES-valencia"]) {
     expect(codeMessage(code, locale)).toBe(receipt);
     expect(giveBackReasonMessage(code, locale, {})).toBe(receipt);
-    expect(giveBackReasonMessage(code, locale, full)).toBe(fullInvoice);
+    expect(giveBackReasonMessage(code, locale, { ...full, extraOpen: true })).toBe(fullInvoice);
   }
   expect(giveBackFilingMessage(code, "ca-ES", {})).toBe(
     "Els diners retornats encara no es poden registrar en aquest tiquet perquè cal revisar els registres de tiquets i factures del servidor.",
@@ -1331,6 +1337,34 @@ it("says in Catalan and Valencian that the box's receipt and invoice records nee
     "No es pot retornar ni registrar res més en esta factura completa perquè cal revisar els registres de tiquets i factures del servidor.",
   );
 });
+
+it.each([
+  [
+    "en",
+    "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
+  ],
+  [
+    "es",
+    "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
+  ],
+  [
+    "ca-ES",
+    "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+  ],
+  [
+    "ca-ES-valencia",
+    "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+  ],
+] as const)(
+  "in %s, leaves the extra paid out of a full invoice's records-need-checking words unless it can be refunded",
+  (locale, words) => {
+    const code = "invoice_correction.chain_unsound";
+    expect(giveBackReasonMessage(code, locale, { fullInvoice: true, extraOpen: false })).toBe(
+      words,
+    );
+    expect(giveBackReasonMessage(code, locale, { fullInvoice: true })).toBe(words);
+  },
+);
 
 it("leaves Refund a payment out of the correction refusals other flows share", () => {
   const worded = [

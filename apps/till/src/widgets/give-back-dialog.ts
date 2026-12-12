@@ -425,7 +425,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #refusalText(refusal: Refusal, lost: StringKey): string {
     if (refusal.code === "network") return t(lost);
-    return refusalWords(refusal, this.fullInvoice);
+    return refusalWords(refusal, this.fullInvoice, this.view);
   }
   async #confirm(): Promise<void> {
     this.#feedback.press();
@@ -878,7 +878,7 @@ export class TillGiveBackDialog extends LitElement {
     if (step === null) return this.view?.underWay ?? null;
     return step.kind === "done" && !waitsForCard(step.outcome) ? step.outcome.underWay : null;
   }
-  readonly #waitText = (reason: GiveBackWaitReason) => waitReasonText(reason, this.fullInvoice);
+  readonly #waitText = (r: GiveBackWaitReason) => waitReasonText(r, this.fullInvoice, this.view);
   readonly #close = () => void this.refundDialog?.requestClose("cancel");
   readonly #coverRefund = (covered: boolean) =>
     this.refundDialog?.toggleAttribute("data-approval-covered", covered);

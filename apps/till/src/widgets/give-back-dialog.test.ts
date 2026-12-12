@@ -185,16 +185,39 @@ describe("the choice", () => {
     const unsound = { code: "invoice_correction.chain_unsound", params: { saleId: "sale-1" } };
     const fullInvoiceWords =
       "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking, but the extra paid on top can be refunded.";
+    const noExtraWords =
+      "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.";
     const receiptWords = codeMessage("invoice_correction.chain_unsound", "en");
+    const noExtra: Partial<GiveBackView> = {
+      ways: VIEW.ways.map((way) => ({ ...way, extraLeft: "0.00" })),
+      choices: { ...VIEW.choices, extra: { available: false, reason: null } },
+    };
+    const extraWaits: Partial<GiveBackView> = {
+      choices: {
+        ...VIEW.choices,
+        extra: {
+          available: false,
+          reason: { code: "invoice_correction.refund_pending", params: {} },
+        },
+      },
+    };
 
-    for (const [kind, fullInvoice, words] of [
-      ["a full invoice", true, fullInvoiceWords],
-      ["a receipt", false, receiptWords],
-    ] as const) {
+    const cases: [string, boolean, string, Partial<GiveBackView>][] = [
+      ["a full invoice", true, fullInvoiceWords, {}],
+      ["a full invoice with no extra paid", true, noExtraWords, noExtra],
+      ["a full invoice whose extra paid must wait", true, noExtraWords, extraWaits],
+      ["a receipt", false, receiptWords, {}],
+    ];
+    for (const [kind, fullInvoice, words, change] of cases) {
       it(`on ${kind}, words the read's wait for it`, async () => {
         const { el } = await mount(
           withView({
-            choices: { ...VIEW.choices, goodwill: { available: false, reason: unsound } },
+            ...change,
+            choices: {
+              ...VIEW.choices,
+              ...change.choices,
+              goodwill: { available: false, reason: unsound },
+            },
           }),
         );
         el.fullInvoice = fullInvoice;
@@ -203,7 +226,7 @@ describe("the choice", () => {
       });
 
       it(`on ${kind}, words a preview refused for it`, async () => {
-        const api = fakeGiveBackApi();
+        const api = withView(change);
         api.previewGiveBack.mockRejectedValue({ ...unsound, ...unsound.params, status: 409 });
         const { el } = await mount(api);
         el.fullInvoice = fullInvoice;

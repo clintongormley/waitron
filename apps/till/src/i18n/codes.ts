@@ -2164,18 +2164,25 @@ const GIVE_BACK_CHAIN_UNSOUND = {
     "ca-ES":
       "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor, però l’import pagat de més sí que es pot retornar.",
   },
+  fullInvoiceNoExtra: {
+    en: "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
+    es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
+    "ca-ES":
+      "Ara no es poden retornar ni registrar diners de plats, de plats cancel·lats o per cortesia perquè cal revisar els registres de tiquets i factures del servidor.",
+  },
 };
 
 /** {@link codeMessage} as Give money back words it, where other choices stay open; `fullInvoice`
- * in `params` names the invoice a full invoice. */
+ * in `params` names the invoice a full invoice, and `extraOpen` says its extra paid can be refunded. */
 export function giveBackReasonMessage(
   code: string,
   locale: string = currentLocale(),
   params?: Record<string, unknown>,
 ): string {
   if (code !== "invoice_correction.chain_unsound") return codeMessage(code, locale, params);
+  const fullInvoice = params?.extraOpen === true ? "fullInvoice" : "fullInvoiceNoExtra";
   return pickLocale(
-    GIVE_BACK_CHAIN_UNSOUND[params?.fullInvoice === true ? "fullInvoice" : "receipt"],
+    GIVE_BACK_CHAIN_UNSOUND[params?.fullInvoice === true ? fullInvoice : "receipt"],
     locale,
   );
 }
