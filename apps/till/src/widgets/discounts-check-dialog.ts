@@ -57,6 +57,7 @@ export function approverPinStep(
   approval: RemoveApprovalView | null,
   on: {
     sheet: "discount" | "changed";
+    inOrderColumn: boolean;
     confirm: (detail: OverrideConfirmDetail) => void;
     cancel: () => void;
   },
@@ -65,6 +66,7 @@ export function approverPinStep(
   return html`<till-supervisor-override-dialog
     ?data-discount-approval=${on.sheet === "discount"}
     ?data-changed-approval=${on.sheet === "changed"}
+    .inOrderColumn=${on.inOrderColumn}
     .authorizers=${approval.authorizers}
     .error=${approval.error}
     .reason=${approval.prompt}
@@ -81,10 +83,11 @@ export function approverPinStep(
 
 /** The PIN step a refused Remove waits on; nothing while none does. */
 export function discountApproval(
-  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval">,
+  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval" | "check">,
 ) {
   return approverPinStep(discounts.approval, {
     sheet: "discount",
+    inOrderColumn: discounts.check !== null,
     confirm: (detail) => void discounts.approve(detail),
     cancel: () => discounts.cancelApproval(),
   });

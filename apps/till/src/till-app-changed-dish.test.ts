@@ -4,7 +4,13 @@ import "./till-app.js";
 import { userEvent } from "vitest/browser";
 import { frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
-import { expectAcrossScreen, expectInOrderColumn } from "./till-app-discounts.test-helpers.js";
+import {
+  expectAcrossScreen,
+  expectInOrderColumn,
+  expectPinInMiddle,
+  expectPinInOrderColumn,
+} from "./till-app-discounts.test-helpers.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import { setLocale } from "./i18n/t.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -814,27 +820,48 @@ describe("where the sheet opens", () => {
     await expectAcrossScreen(sheet(el)!);
   });
 
-  it.each(surfaces)(
-    "with the approver's PIN in the middle of the screen over it, from a wide %s",
-    async (surface) => {
-      await pageAt(1024, 768);
-      const el = await raised[surface]();
-      await choose(el, "remove");
-      await slidIn(
-        sheet(el)!
-          .shadowRoot!.querySelector("wt-step-sheet")!
-          .shadowRoot!.querySelector("wt-dialog")!
-          .shadowRoot!.querySelector("dialog")!,
-      );
-      await userEvent.click(inSheet(el, "[data-changed-approve]")[0]!);
-      await flush(el, 6);
+  /** The approver's window, asked for over the question. */
+  async function askedForPin(el: TillApp) {
+    await choose(el, "remove");
+    await slidIn(
+      sheet(el)!
+        .shadowRoot!.querySelector("wt-step-sheet")!
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!,
+    );
+    await userEvent.click(inSheet(el, "[data-changed-approve]")[0]!);
+    await flush(el, 6);
+    return inSheet(el, "till-supervisor-override-dialog")[0] as TillSupervisorOverrideDialog;
+  }
 
-      const pin = inSheet(el, "till-supervisor-override-dialog")[0]!.shadowRoot!;
-      const panel = pin.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
-      const box = panel.getBoundingClientRect();
-      expect((box.left + box.right) / 2).toBeCloseTo(512, 0);
-      await userEvent.click(pin.querySelector<HTMLElement>(".supervisor-button")!);
-      await expect.poll(() => pin.querySelector("till-numeric-pad")).not.toBeNull();
+  it.each(surfaces)(
+    "with the approver's PIN inside a wide %s's order column too, and follows it",
+    async (surface) => {
+      await pageAt(1280, 800);
+      const el = await raised[surface]();
+      const pin = await askedForPin(el);
+      expectPinInOrderColumn(el, pin);
+
+      await pageAt(1024, 768);
+      await frames(3);
+      expectPinInOrderColumn(el, pin);
+      await userEvent.click(pin.shadowRoot!.querySelector<HTMLElement>(".supervisor-button")!);
+      await expect.poll(() => pin.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+      expectPinInOrderColumn(el, pin);
+    },
+  );
+
+  it.each(surfaces)(
+    "with the approver's PIN in the middle of a phone, upright and sideways, from the %s",
+    async (surface) => {
+      await pageAt(390, 844);
+      const el = await raised[surface]();
+      const pin = await askedForPin(el);
+      expectPinInMiddle(pin);
+
+      await pageAt(844, 390);
+      await frames(3);
+      expectPinInMiddle(pin);
     },
   );
 });

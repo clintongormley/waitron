@@ -4,6 +4,7 @@ import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { TillApp } from "./till-app.js";
 import type { DiscountSheet, TillDiscountsCheckDialog } from "./widgets/discounts-check-dialog.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
 /** The refusal dt-c 1 answers: the Set lunch's 50% no longer applies. */
 export const menuGone = {
@@ -93,4 +94,26 @@ export async function expectAcrossScreen(question: DiscountSheet): Promise<void>
   expect(place.middle).toBeCloseTo(innerWidth / 2, 0);
   expect(place.width).toBeCloseTo(Math.min(576, innerWidth), 0);
   expect([place.frostStart, place.frostEnd]).toEqual([0, innerWidth]);
+}
+
+const pinWindow = (pin: TillSupervisorOverrideDialog) =>
+  pin
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector("dialog")!
+    .getBoundingClientRect();
+
+/** The approver's window is centred in the order column and leaves the menu beside it uncovered. */
+export function expectPinInOrderColumn(el: TillApp, pin: TillSupervisorOverrideDialog): void {
+  const { left, right } = pinWindow(pin);
+  const column = orderColumn(el);
+  expect(column.left).toBeGreaterThan(0);
+  expect((left + right) / 2).toBeCloseTo((column.left + column.right) / 2, 0);
+  expect(left).toBeGreaterThan(column.left);
+  expect(right).toBeLessThan(column.right);
+}
+
+/** The approver's window is centred in the screen, as on a phone. */
+export function expectPinInMiddle(pin: TillSupervisorOverrideDialog): void {
+  const { left, right } = pinWindow(pin);
+  expect((left + right) / 2).toBeCloseTo(innerWidth / 2, 0);
 }

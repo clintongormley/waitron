@@ -214,6 +214,7 @@ export class TillChangedDishDialog extends DiscountSheet {
       }
       ${approverPinStep(this.view.approval, {
         sheet: "changed",
+        inOrderColumn: true,
         confirm: (detail) => this.emit("changed-dish-pin", detail),
         cancel: () => this.emit("changed-dish-pin-cancel"),
       })}`,

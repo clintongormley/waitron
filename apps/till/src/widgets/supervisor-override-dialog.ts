@@ -9,6 +9,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
@@ -273,6 +274,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
   @property({ attribute: false }) busy = false;
   /** Where the order's column starts, when the sheet opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
+  /** Centres the ordinary window in the order column, where the order has one. */
+  @property({ attribute: false }) inOrderColumn = false;
+  #column?: OrderColumnPlace;
   /** Why the approval is asked for, above the picker and the PIN pad. */
   @property({ attribute: false }) reason?: string;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
@@ -405,6 +409,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
    * attempt) must show, even after the operator dismissed the previous one by typing — so any
    * change to `error` re-arms it. */
   override willUpdate(changed: PropertyValues): void {
+    if (this.inOrderColumn) this.#column ??= new OrderColumnPlace(this);
     if (changed.has("error")) {
       // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
       if (this.step && this.selected === undefined && this.error !== null)
@@ -514,6 +519,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.sheet) return this.#renderSheet(this.sheet);
     return html`<wt-dialog
       ${trackDialog()}
+      .panelInset=${this.#column?.insets.start}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       .heading=${this.#text("title")}

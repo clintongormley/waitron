@@ -10,6 +10,7 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import { approvalIn } from "./widgets/approval-step.test-helpers.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import {
   balanceOf,
   bill120,
@@ -49,6 +50,8 @@ import {
   said,
   expectAcrossScreen,
   expectInOrderColumn,
+  expectPinInMiddle,
+  expectPinInOrderColumn,
 } from "./till-app-discounts.test-helpers.js";
 
 beforeEach(() => {
@@ -271,9 +274,18 @@ describe("the pay paths ask Check the discount when the box refuses because one 
   describe("where the sheet opens", () => {
     afterEach(resetPage);
 
+    const needsApprover = {
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "p-m", displayName: "Martha" }]),
+      removeDiscount: vi.fn().mockRejectedValue({
+        code: "adjustment.approval_required",
+        approval: "limit",
+        discounts: [{ discountId: "d-50", reasonId: "r-complaint", takes: "50.00", over: "20.00" }],
+      }),
+    };
     const raised = {
       table: async () => {
         const api = tableApi({
+          ...needsApprover,
           previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone, tooBig)),
         });
         const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -283,7 +295,7 @@ describe("the pay paths ask Check the discount when the box refuses because one 
       },
       counter: async () => {
         const previewBillPayment = vi.fn().mockRejectedValue(refused(menuGone));
-        return (await counterPay([], { previewBillPayment })).el;
+        return (await counterPay([heldMenu], { ...needsApprover, previewBillPayment })).el;
       },
     };
     const surfaces = ["table", "counter"] as const;
@@ -307,6 +319,39 @@ describe("the pay paths ask Check the discount when the box refuses because one 
       await frames(3);
       await expectAcrossScreen(sheet(el)!);
     });
+
+    const approver = (el: TillApp) =>
+      el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("[data-discount-approval]")!;
+
+    it.each(surfaces)(
+      "with the approver's PIN inside a wide %s's order column too, and follows it",
+      async (surface) => {
+        await pageAt(1280, 800);
+        const el = await raised[surface]();
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await flush(el, 6);
+        expectPinInOrderColumn(el, approver(el));
+
+        await pageAt(1024, 768);
+        await frames(3);
+        expectPinInOrderColumn(el, approver(el));
+      },
+    );
+
+    it.each(surfaces)(
+      "with the approver's PIN in the middle of a phone, upright and sideways, from the %s",
+      async (surface) => {
+        await pageAt(390, 844);
+        const el = await raised[surface]();
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await flush(el, 6);
+        expectPinInMiddle(approver(el));
+
+        await pageAt(844, 390);
+        await frames(3);
+        expectPinInMiddle(approver(el));
+      },
+    );
   });
 
   it("any other refusal keeps its own words in the pay window", async () => {

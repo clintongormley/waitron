@@ -128,7 +128,10 @@ export class OrderColumnPlace implements ReactiveController {
   }
 
   hostConnected(): void {
-    this.#page = this.#host.getRootNode() as ParentNode & Node;
+    const root = this.#host.getRootNode() as ParentNode & Node;
+    // The changed-dish question draws its PIN step inside itself.
+    const question = (root as Partial<ShadowRoot>).host?.closest("till-changed-dish-dialog");
+    this.#page = (question?.getRootNode() as ShadowRoot | undefined) ?? root;
     this.#page.addEventListener("order-pane-resized", this.#resized);
   }
 
@@ -136,12 +139,14 @@ export class OrderColumnPlace implements ReactiveController {
     this.#page?.removeEventListener("order-pane-resized", this.#resized);
   }
 
-  get style(): StyleInfo {
+  get insets(): OrderSheetInsets {
     const screen =
       this.#page?.querySelector("till-table-order-screen") ??
       this.#page?.querySelector("till-counter-screen");
-    return orderSheetPlacement(
-      this.#docked(() => screen?.orderSheetInsets ?? { start: 0, end: 0 }),
-    );
+    return this.#docked(() => screen?.orderSheetInsets ?? { start: 0, end: 0 });
+  }
+
+  get style(): StyleInfo {
+    return orderSheetPlacement(this.insets);
   }
 }
