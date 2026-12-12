@@ -148,11 +148,13 @@ see [Primitives](design-system.md#primitives).
 
 - `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it, or replace the refusal list with its own words and Try again. A failed preview uses the shared panel in the dialog body. Its Try again asks for the preview again while Cancel stays in the footer. Set `nameInHeading` to name the item in the question. It draws its `irreversible` sentence bold, and an optional `note` draws any other closing line plain, just before it. A close-only refusal can name a primary action with `blockedPrimary`, while the safe button gets focus. Use `confirmDescription` to give the native Delete button the same explanation that appears beside an unfinished choice. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
 - `till-supervisor-override-dialog` asks someone allowed to approve for their PIN. Drawn plain, it is
-  a window over the page, as a late send uses. With `inOrderColumn`, that window is centred in the
-  order column where the order has one, as over the discounts check and the changed-dish question.
-  With `sheet` (a heading and a prompt) it is a full-screen sheet of its own, as a Counter custom item and a give-back use. With
-  `step` it draws no window: it is one step of a sheet the host owns, with **Who approves**, the PIN
-  pad, and **Cancel** and **Authorise** at the bottom. Every form shows one dot for each digit typed
+  a window over the page headed **Approval needed**, as a late send uses. With `inOrderColumn`, that
+  window is centred in the order column where the order has one, as over the discounts check and the
+  changed-dish question. With `sheet` (a heading and a
+  prompt) it is a full-screen sheet of its own, as a Counter custom item and a give-back use. With
+  `step` it draws no window: it is one step of a sheet the host owns. Every form has **Who approves**,
+  the PIN pad, locked until somebody is chosen, and **Cancel** and **Authorise** side by side at the
+  bottom, or only a sentence and **Cancel** when nobody can approve. Every form shows one dot for each digit typed
   and none before the first. In every form a refused PIN says **Wrong PIN.** or **Too many wrong
   PINs.**, the latter followed by the seconds left while the box makes that approver wait. Use `step` when a sheet needs an approval to finish what it is doing;
   [`approvalStep`](../../apps/till/src/widgets/approval-step.ts) draws it inside the dish Cancel,

@@ -14,18 +14,12 @@ export function approvalIn(host: Element): TillSupervisorOverrideDialog | null {
   return null;
 }
 
-/** Chooses `personId`: its name button in the window, or its option in the step's Who approves. */
+/** Chooses `personId` in Who approves. */
 export async function chooseApprover(
   override: TillSupervisorOverrideDialog,
   personId: string,
 ): Promise<void> {
   await override.updateComplete;
-  const button = override.shadowRoot!.querySelector<HTMLElement>(`[data-person="${personId}"]`);
-  if (button !== null) {
-    button.click();
-    await override.updateComplete;
-    return;
-  }
   const field = override.shadowRoot!.querySelector("wt-combobox")!;
   await field.updateComplete;
   field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
@@ -35,6 +29,11 @@ export async function chooseApprover(
     .find((option) => option.textContent?.trim() === name)!
     .click();
   await override.updateComplete;
+}
+
+/** The refusal shown above the approver's Cancel and Authorise, "" when none is. */
+export function shownRefusal(override: TillSupervisorOverrideDialog): string {
+  return override.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
 }
 
 /** Presses each digit on the approver's pad. */

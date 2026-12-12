@@ -10,7 +10,6 @@ import {
   type InvoiceScreen,
 } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtShareList } from "@waitron/ui";
 import { TillApi as RealTillApi } from "./api/client.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
@@ -126,6 +125,7 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { ItemPaymentRequest } from "./api/item-payment-types.js";
 import type { PayRequest } from "./widgets/bill-pay-dialog.js";
 import { payUnsent } from "./widgets/refusal-box.test-helpers.js";
+import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
 // A table's bill paid in parts through the bill payment dialog (service, ordering and billing plan
 // Task 15; bill payments design §12): the dialog asks the server for each allocation, shows it,
@@ -8242,8 +8242,7 @@ describe("till-app: giving back a bill payment", () => {
 
   async function pinPad(el: TillApp, digits: string): Promise<void> {
     const override = approval(el)!;
-    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await override.updateComplete;
+    await chooseApprover(override, "m-1");
     for (const digit of digits) {
       override
         .shadowRoot!.querySelector("till-numeric-pad")!
@@ -9280,10 +9279,7 @@ describe("till-app: giving back a bill payment", () => {
     await pinPad(el, "0000");
 
     expect(approval(el)!.error?.code).toBe("pin.invalid");
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe(t("override.pin_invalid"));
+    expect(shownRefusal(approval(el)!)).toBe(t("override.pin_invalid"));
     expect(refundDialog(el)).not.toBeNull();
     expect(getBillBalance.mock.calls.length).toBeGreaterThan(readsBefore);
   });
@@ -9334,10 +9330,7 @@ describe("till-app: giving back a bill payment", () => {
     await pinPad(el, "7777");
 
     expect(approval(el)!.error?.code).toBe("pin.throttled");
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe(t("override.throttled").replace("{n}", "2"));
+    expect(shownRefusal(approval(el)!)).toBe(t("override.throttled").replace("{n}", "2"));
     expect(refundDialog(el)).not.toBeNull();
     expect(refundDialog(el)!.busy).toBe(false);
   });
@@ -9883,8 +9876,7 @@ describe("till-app: giving back a bill payment", () => {
   it("Back asks about a typed approval PIN and keeps the separate Refund draft", async () => {
     const el = await askRefund({ refundBillPayment: needsApproval(vi.fn()) }, cashPaid);
     const prompt = approval(el)!;
-    prompt.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await prompt.updateComplete;
+    await chooseApprover(prompt, "m-1");
     const pad = prompt.shadowRoot!.querySelector("till-numeric-pad")!;
     pad.shadowRoot!.querySelector<HTMLElement>('[data-key="1"]')!.click();
     await prompt.updateComplete;
