@@ -3,6 +3,7 @@
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -114,6 +115,7 @@ async function mount(props: Partial<TillDiscountSheet> = {}) {
   for (const name of ["adjust-back", "adjust-close"])
     el.addEventListener(name, () => events.push(name));
   await settle(el);
+  await slidIn(actionSheetPart(root(el)));
   return { el, previews, confirms, events };
 }
 const root = (el: TillDiscountSheet) => el.shadowRoot!;

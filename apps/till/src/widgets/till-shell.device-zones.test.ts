@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
@@ -972,6 +972,7 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     expect(actions()).toEqual(["break-end"]);
     const primary = getComputedStyle(el).getPropertyValue("--wt-color-primary").trim();
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(menu.shadowRoot!));
     const buttonColour = document.createElement("span");
     buttonColour.style.color = primary;
     el.append(buttonColour);

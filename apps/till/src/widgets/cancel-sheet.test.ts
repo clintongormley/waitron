@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { CancelItemChoice } from "../state/cancel-answers.js";
@@ -95,6 +96,7 @@ async function mount(props: Partial<TillCancelSheet> = {}) {
     "cancel-item-confirm",
   ])
     el.addEventListener(name, () => events.push(name));
+  await slidIn(actionSheetPart(root(el)));
   return { el, calls, events };
 }
 const root = (el: TillCancelSheet) => el.shadowRoot!;

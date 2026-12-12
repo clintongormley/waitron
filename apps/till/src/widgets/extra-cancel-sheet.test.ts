@@ -2,6 +2,7 @@
 // a PIN; these check only which step shows what and what each tap sends.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
@@ -80,6 +81,7 @@ async function mount(props: Partial<TillExtraCancelSheet> = {}) {
   for (const name of ["adjust-back", "adjust-close"])
     el.addEventListener(name, () => events.push(name));
   await settle(el);
+  await slidIn(actionSheetPart(root(el)));
   return { el, previews, confirms, events };
 }
 const root = (el: TillExtraCancelSheet) => el.shadowRoot!;
