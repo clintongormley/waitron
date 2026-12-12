@@ -148,6 +148,9 @@ Owner scope: **all UI**. Landed as #249. Plan: UI navigation and controls.
   2026-12-12 (A2014, part 2): windows over Pay too; windows inside the Counter's own payment, windows
   inside a destination such as Find a bill or Hours (Pay opened from Find a bill included), the
   Counter's phone menu and the floor basket still take none.
+  2026-12-12 (A2014, part 3): windows inside the Counter's own payment too, also while an order is
+  collected there; the Counter's paid pane, the delivery screen over a table's paid receipt and the
+  others named in part 2 still take none.
 - Remember vegan, vegetarian, no-meat and no-fish filters throughout the login, shared by counter and
   table ordering. New and parked orders retain the selection; a new login clears it. Filter changes
   leave the till on the history entry it was on and leave the basket intact.

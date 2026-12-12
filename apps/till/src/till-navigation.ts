@@ -356,6 +356,7 @@ export class TillNavigation {
   }
 
   openCounterCollect(billId: string): void {
+    this.#windowSteps.toPageEntry(() => this.#shown() > 0);
     this.#afterRemoval(() => {
       if (this.read("till-tab") !== "counter") return;
       const previous = this.read("till-collect");
@@ -585,18 +586,18 @@ export class TillNavigation {
     ticketBill: string | undefined,
   ): void {
     const pay = this.#currentPay();
+    const collect = this.#counterCollect();
+    const page = collect && this.#steps.get(collect.index);
     if (!pay) {
-      const collect = this.#counterCollect()?.billId;
       if (
-        collect !== undefined &&
-        collect === ticketBill &&
-        collect === this.read("till-collect") &&
+        page &&
+        page.epoch === this.#step()?.epoch &&
+        collect.billId === ticketBill &&
+        collect.billId === this.read("till-collect") &&
         receipt?.surface === "counter" &&
         !receipt.keepsBasket
-      ) {
-        const step = this.#step();
-        if (step) this.#writePay("receipt", step.parent, true, collect);
-      }
+      )
+        this.#writePay("receipt", page.parent, true, collect.billId);
       return;
     }
     if (pay.phase === "receipt") return;
@@ -606,15 +607,15 @@ export class TillNavigation {
       receiptFor !== undefined &&
       (pay.counterBill ?? this.tableAddress()?.billId) === receiptFor
     ) {
-      const collect = this.#counterCollect();
+      // Pay may have opened from a copy of collect's entry that a Forward left above it.
       const parent =
+        page &&
         receipt?.keepsBasket !== true &&
-        collect?.billId === pay.counterBill &&
-        collect?.index === pay.parent
-          ? this.#steps.get(collect.index)?.parent
-          : undefined;
-      const receiptParent = parent ?? pay.parent;
-      this.#payMove(() => this.#writePay("receipt", receiptParent, true, pay.counterBill));
+        collect.billId === pay.counterBill &&
+        page.route === this.#steps.get(pay.parent)?.route
+          ? page.parent
+          : pay.parent;
+      this.#payMove(() => this.#writePay("receipt", parent, true, pay.counterBill));
     } else if (!payOpen) this.#payMove(() => this.#retirePay(pay.parent));
   }
 

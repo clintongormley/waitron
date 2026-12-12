@@ -1308,7 +1308,7 @@ in. Double-tap empty space to see the whole room again.
 Tap **Key** at the top of the map, or above the room maps in **All zones**, to see what each table
 colour and border means.
 
-On a phone or a till, with a window open on **Tables**, or on **Counter** before you take payment,
+On a phone or a till, with a window open on **Tables**, or on **Counter** until the order is paid,
 Back closes the window and keeps you on the same screen.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.

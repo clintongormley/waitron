@@ -56,8 +56,8 @@ export function restoreTabPage(
   if (key !== undefined) screen.restoreTab(key, key === "counter");
 }
 
-/** Whether the floor or the Counter is the page shown, with no table, destination, document,
- * opening order, collection or paid pane over it. */
+/** Whether the floor or the Counter, an order being collected there included, is the page shown,
+ * with no table, destination, document, opening order or paid pane over it. */
 export function onTabPage(
   screen: TillNavigationScreen,
   address: { read(key: string): string | null },
@@ -68,7 +68,6 @@ export function onTabPage(
     (tab === "floor" || tab === "counter") &&
     screen.activeTab() === tab &&
     read("till-table") === null &&
-    read("till-collect") === null &&
     screen.drill() === undefined &&
     !screen.tableOpening() &&
     !screen.counterPaidOpen()
