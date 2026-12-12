@@ -552,7 +552,7 @@ describe("ending it", () => {
   });
 
   const RECORDS_NEED_CHECKING =
-    "No more can be refunded on this full invoice because the box's receipt and invoice records need checking.";
+    "No more can be refunded or recorded on this full invoice because the box's receipt and invoice records need checking.";
   const button = (el: TillGiveBackUnderWay, name: string) =>
     root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-choice=${name}]`)!;
 
@@ -630,7 +630,7 @@ describe("ending it", () => {
     press(el, "stop");
     await vi.waitFor(() =>
       expect(bottom(el)).toBe(
-        "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded.",
+        "The refund cannot be recorded on this receipt yet because the box's receipt and invoice records need checking.",
       ),
     );
     await vi.waitFor(() => expect(idle(el)).toBe(true));

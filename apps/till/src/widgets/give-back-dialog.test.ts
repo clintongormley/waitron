@@ -184,7 +184,7 @@ describe("the choice", () => {
   describe("while the box's records need checking", () => {
     const unsound = { code: "invoice_correction.chain_unsound", params: { saleId: "sale-1" } };
     const fullInvoiceWords =
-      "The box's receipt and invoice records need checking, so dishes, cancelled dishes or goodwill cannot be refunded or recorded now; the extra paid on top can be refunded. Money already refunded stays refunded.";
+      "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking, but the extra paid on top can be refunded.";
     const receiptWords = codeMessage("invoice_correction.chain_unsound", "en");
 
     for (const [kind, fullInvoice, words] of [
