@@ -111,7 +111,7 @@ export const catalanHoursAndDrawer = {
   "waiter_float.count_amount": "L’efectiu que tens",
   "waiter_float.taken": "Fons retirat",
   "waiter_float.guest_cash": "Efectiu dels clients",
-  "waiter_float.addition": "{amount} · {time}",
+  "waiter_float.addition": "{amount} ({time})",
   "waiter_float.payments": "{n} pagaments",
   "waiter_float.payment_one": "1 pagament",
   "waiter_float.return_note":
@@ -127,6 +127,7 @@ export const catalanHoursAndDrawer = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianHoursAndDrawer = {
+  "hours.back": "Arrere",
   "hours.shift_refused": "No s’han pogut guardar les hores amb estos torns o descansos.",
   "hours.shift_reopen": "El servidor ha rebutjat este canvi d’hores.",
   "hours.approvals_not_permitted": "No pots aprovar hores des d’este dispositiu.",

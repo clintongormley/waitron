@@ -336,6 +336,15 @@ it.each(["ca-ES", "ca-ES-valencia"])("keeps the existing invalid-field wording i
   expect(hoursText(locale, "form.fix_fields")).toBe(priorWording);
 });
 
+it.each([
+  ["ca-ES", "Vas confirmar la sortida a {hourArticle}"],
+  ["ca-ES-valencia", "Vas confirmar l’eixida a {hourArticle}"],
+])("names the confirmed clock-out and separates float additions in %s", (locale, confirmed) => {
+  expect(hoursText(locale, "attendance.you_answered")).toBe(confirmed);
+  expect(hoursText(locale, "attendance.author_manager")).toBe("ho ha indicat un responsable");
+  expect(tillText("waiter_float.addition", locale)).toBe("{amount} ({time})");
+});
+
 it("names the Valencian keep action in the sold-out dish explanation", () => {
   const catalogue = { ...tillCatalogues["ca-ES"], ...tillCatalogues["ca-ES-valencia"] };
   expect(catalogue["table.flag_choices"]).toContain(catalogue["table.flag_keep"]!);
