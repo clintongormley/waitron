@@ -224,19 +224,19 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   ];
   expect(rows.length).toBeGreaterThan(5);
   expect(rows[0]!.value).toBe("Not reviewed");
-  const rowIconWidths = () => [
-    ...new Set(
-      rows.map(
-        (row) => row.querySelector('wt-icon[slot="leading"]')!.getBoundingClientRect().width,
-      ),
-    ),
-  ];
-  expect(rowIconWidths()).toEqual([22]);
+  const rowIconSizes = () =>
+    rows.map((row) => {
+      const { width, height } = row
+        .querySelector('wt-icon[slot="leading"]')!
+        .getBoundingClientRect();
+      return `${width} x ${height}`;
+    });
+  expect(new Set(rowIconSizes())).toEqual(new Set(["22 x 22"]));
   const rootStyle = document.documentElement.style;
   const originalFontSize = rootStyle.fontSize;
   try {
     rootStyle.fontSize = "32px";
-    expect(rowIconWidths()).toEqual([44]);
+    expect(new Set(rowIconSizes())).toEqual(new Set(["44 x 44"]));
   } finally {
     rootStyle.fontSize = originalFontSize;
   }
