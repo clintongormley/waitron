@@ -826,7 +826,11 @@ describe("till-table-details-sheet", () => {
   it("keeps chips outside the list of jobs", async () => {
     const el = await mount({ table: table({ signals: [{ kind: "long_wait", band: "warm" }] }) });
     expect(lines(el)).toEqual([]);
-    expect(find(el, "[data-chip='long-wait']")).not.toBeNull();
+    const chip = find(el, "[data-chip='long-wait']")!;
+    expect(chip.textContent!.trim()).toBe("Food on its way");
+    expect(getComputedStyle(chip).borderTopColor).toBe(
+      tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+    );
   });
 
   it("says a table needs clearing, not that it is free", async () => {

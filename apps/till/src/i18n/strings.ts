@@ -1636,7 +1636,6 @@ export const en = {
   // What wants attention at a table or on a counter order, shown as chips side by side.
   "signal.ready_at": "{station}: {n} ready",
   "signal.ready_at_one": "{station}: 1 ready",
-  "signal.wait_warm": "Waiting",
   "signal.wait_overdue": "Late",
   "signal.unavailable": "Unavailable: {items}",
   "signal.bill_requested": "Bill requested",
@@ -4703,7 +4702,6 @@ export const es: Record<StringKey, string> = {
   "floor.rename_save": "Guardar",
   "signal.ready_at": "{station}: {n} listos",
   "signal.ready_at_one": "{station}: 1 listo",
-  "signal.wait_warm": "Esperando",
   "signal.wait_overdue": "Retraso",
   "signal.unavailable": "No disponible: {items}",
   "signal.bill_requested": "Cuenta pedida",

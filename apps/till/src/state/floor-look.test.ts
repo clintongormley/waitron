@@ -437,7 +437,7 @@ describe("mapLook", () => {
         fill: "calm",
         outline: "waiting",
         pulse: null,
-        cue: { icon: "floor-timer", text: en["signal.wait_warm"] },
+        cue: { icon: "floor-timer", text: "Food on its way" },
       },
     ],
     [
@@ -698,7 +698,7 @@ describe("mapLook", () => {
   it("says the table's state in words, Seated first", () => {
     const seated = en["floor.status_seated"];
     expect(mapLook([table({ signals: [bill, wait("warm")] })], now).description).toBe(
-      `${seated}, ${en["signal.bill_requested"]}, ${en["signal.wait_warm"]}`,
+      `${seated}, ${en["signal.bill_requested"]}, Food on its way`,
     );
     expect(mapLook([table(free)], now).description).toBe(en["floor.free"]);
     expect(mapLook([table({ ...free, nextReservation: { time: "21:00" } })], now).description).toBe(
@@ -719,7 +719,7 @@ describe("mapLook", () => {
     expect(words("table-warning", { signals: [takeOrder] })).toBe("Take the order · 0 min ago");
     expect(words("delivery", { pendingDeliveries: 2 })).toBe(`2 ${en["floor.pending_delivery"]}`);
     expect(words("not-sent")).toBe(en["floor.unsent_mark"]);
-    expect(words("waiting")).toBe(en["signal.wait_warm"]);
+    expect(words("waiting")).toBe("Food on its way");
     expect(words("clearing")).toBe(en["floor.needs_clearing"]);
     expect(words("moving")).toBe(en["floor.needs_moving"]);
     expect(words("held", { signals: [held(2)] })).toBe(en["floor.held"].replace("{n}", "2"));

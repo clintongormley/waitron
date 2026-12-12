@@ -217,10 +217,10 @@ describe("the floor's held chip, the Waiting chip's own word, and no retenido in
     expect(es["floor.held_fire_in_one"].split(" · ")[1]).toBe(tail);
   });
 
-  it("the Waiting chip does not use held's word", () => {
-    const waiting = es["signal.wait_warm"].toLowerCase();
+  it("the Food on its way chip does not use held's word", () => {
+    const waiting = es["floor.job_waiting"].toLowerCase();
     expect(waiting).not.toContain(es["table.group_held"].toLowerCase());
-    expect(es["signal.wait_warm"]).not.toBe(en["signal.wait_warm"]);
+    expect(es["floor.job_waiting"]).not.toBe(en["floor.job_waiting"]);
   });
 });
 
@@ -255,8 +255,8 @@ describe("the words for an order's item counts", () => {
     expect(es["order_counts.held_one"]).toBe(`1 ${held}`);
   });
 
-  it("says waiting with the Waiting chip's word, not held's", () => {
-    const waiting = es["signal.wait_warm"].toLowerCase();
+  it("says waiting with its own word, not held's", () => {
+    const waiting = "esperando";
     expect(es["order_counts.waiting"]).toContain(waiting);
     expect(es["order_counts.waiting_one"]).toContain(waiting);
     expect(es["order_counts.waiting"]).not.toContain(es["table.group_held"].toLowerCase());

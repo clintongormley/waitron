@@ -94,7 +94,7 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
   fire: { icon: "floor-fire", text: "floor.cue_fire" },
   bill: { icon: "floor-bill", text: "floor.cue_bill" },
   "not-sent": { icon: "floor-unsent", text: "floor.unsent_mark" },
-  waiting: { icon: "floor-timer", text: "signal.wait_warm" },
+  waiting: { icon: "floor-timer", text: "floor.job_waiting" },
   clearing: { icon: "floor-clear", text: "floor.cue_clear" },
   moving: { icon: "floor-move", text: "floor.cue_move" },
 };
@@ -104,7 +104,7 @@ const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   overdue: "signal.wait_overdue",
   bill: "signal.bill_requested",
   "not-sent": "floor.unsent_mark",
-  waiting: "signal.wait_warm",
+  waiting: "floor.job_waiting",
   clearing: "floor.needs_clearing",
   moving: "floor.needs_moving",
   "nothing-needed": "floor.nothing_needed",

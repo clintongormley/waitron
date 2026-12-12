@@ -293,7 +293,6 @@ export const catalanFloor = {
   "floor.rename_save": "Desa",
   "signal.ready_at": "{station}: {n} a punt",
   "signal.ready_at_one": "{station}: 1 a punt",
-  "signal.wait_warm": "En espera",
   "signal.wait_overdue": "Retard",
   "signal.unavailable": "No disponible: {items}",
   "signal.bill_requested": "Compte demanat",
