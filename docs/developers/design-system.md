@@ -1311,6 +1311,7 @@ the value’s first word. If the two together are wider than the line, the word 
 details, skips empty items and returns `nothing` when none are left. A line breaks after a separator,
 never before it, unless a button or one long word before it fills the line. Top-level rows without an expand control start at the usual
 text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
+Set `belowPhoneRow: true` on a pinned column to draw its cell in a wrapping line under the phone row’s details instead of beside them, for buttons with words; the wide table is unchanged. Return `nothing` from a cell with nothing to draw, since even an empty element leaves a gap. Flat tables only: a table with expandable rows does not draw the cell on a phone.
 Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional
 `disclosure.detail` stays beside the count. Use `disclosure.description` to name the row while leaving the count as the button’s label. The table keeps the row’s own
