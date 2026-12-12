@@ -1,11 +1,13 @@
-import { openModalsInside, type WtDialog } from "@waitron/ui";
+import { inInertTree, openModalsInside, type WtDialog } from "@waitron/ui";
 import type { LitElement, PropertyValues } from "lit";
 
 type Pane = "order" | "menu";
 
+/** A phone's closed menu is drawn, though inert, until it has slid away. */
 const unseen = (dialog: WtDialog) =>
   dialog.open &&
-  !dialog.shadowRoot?.querySelector("dialog")?.checkVisibility({ visibilityProperty: true });
+  (inInertTree(dialog) ||
+    !dialog.shadowRoot?.querySelector("dialog")?.checkVisibility({ visibilityProperty: true }));
 
 /**
  * Once a narrow screen has drawn a change of pane, asks the windows open inside it that are no
