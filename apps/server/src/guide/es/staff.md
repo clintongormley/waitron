@@ -101,6 +101,10 @@ entrar en el panel.
 
 ## Tu propia cuenta {#own-account}
 
+En el terminal, abre **Más** y elige tu nombre. En **Tú** puedes consultar tus horas o tu horario,
+cambiar el PIN, elegir tu idioma o actualizar tu teléfono. Cuando cambias el PIN, el terminal
+vuelve a la pantalla de inicio de sesión. Usa allí tu nuevo PIN.
+
 Abre **Configuración de la cuenta** desde el menú de cuenta para cambiar tu correo, contraseña,
 PIN, llaves de acceso o verificación en dos pasos.
 
@@ -322,12 +326,12 @@ Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece a
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
 **Corregir mis horas** para cambiar o añadir un fichaje. Si un responsable propone fichajes que
 faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**. Pulsa **Responder más tarde** para
-fichar ya; las preguntas vuelven en tu próxima entrada y, mientras tanto, **Mis horas** en
-**Más**, y **Tu jornada** si aparece, muestran cuántas quedan.
+fichar ya. Las preguntas vuelven en tu próxima entrada. Tu nombre en **Más** y **Mis horas**
+en **Tú** muestran cuántas quedan.
 
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 
-Abre **Más**. Si aparece **Tu jornada**, ábrela. Luego elige **Mis horas**.
+Abre **Más**, elige tu nombre y luego elige **Mis horas**.
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Usa las flechas
 junto al período para ver fechas anteriores o posteriores, y **Hoy** para volver a la semana o al
 mes actual. Abre un

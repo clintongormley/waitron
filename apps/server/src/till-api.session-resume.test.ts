@@ -74,13 +74,17 @@ async function till(): Promise<Till> {
   };
 }
 
-async function person(): Promise<{ personId: string; displayName: string }> {
+async function person(contact?: {
+  email: string;
+  telephone: string;
+}): Promise<{ personId: string; displayName: string }> {
   const displayName = `Staff ${randomUUID()}`;
   const [row] = await seedPersons(suite.db, {
     displayName,
     pinHash: hashPin("4321"),
     role: "manager",
     locale: "es",
+    ...contact,
   });
   return { personId: row!.id, displayName };
 }
@@ -95,8 +99,9 @@ async function signIn(
   on: Hono,
   headers: Record<string, string>,
   personId: string,
+  visit = false,
 ): Promise<SignedIn> {
-  const res = await on.request("/api/session", {
+  const res = await on.request(visit ? "/api/session/visit" : "/api/session", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ personId, pin: "4321" }),
@@ -120,10 +125,33 @@ async function expectRefused(res: Response, status: number, code: string): Promi
 }
 
 describe("GET /api/session", () => {
-  it("answers the open session's person, name, permissions and locale", async () => {
+  it("answers the signed-in person's own details along with their name, permissions and locale", async () => {
     const t = await till();
-    const p = await person();
+    const p = await person({ email: "worker@example.test", telephone: "+34600111222" });
     const signedIn = await signIn(app, { cookie: t.deviceCookie }, p.personId);
+
+    const res = await resume(app, {
+      cookie: `${t.deviceCookie}; ${signedIn.sessionCookie}`,
+      [PERSON_HEADER]: p.personId,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({
+      personId: p.personId,
+      displayName: p.displayName,
+      permissions: signedIn.answer.permissions,
+      locale: "es",
+      email: "worker@example.test",
+      telephone: "+34600111222",
+    });
+    expect(signedIn.answer.permissions.length).toBeGreaterThan(0);
+  });
+
+  it("keeps email out of a You-only visit", async () => {
+    const t = await till();
+    const p = await person({ email: "visitor@example.test", telephone: "+34600333444" });
+    const signedIn = await signIn(app, { cookie: t.deviceCookie }, p.personId, true);
 
     const res = await resume(app, {
       cookie: `${t.deviceCookie}; ${signedIn.sessionCookie}`,
@@ -134,10 +162,11 @@ describe("GET /api/session", () => {
     expect(await res.json()).toEqual({
       personId: p.personId,
       displayName: p.displayName,
-      permissions: signedIn.answer.permissions,
+      permissions: [],
       locale: "es",
+      visit: true,
+      telephone: "+34600333444",
     });
-    expect(signedIn.answer.permissions.length).toBeGreaterThan(0);
   });
 
   it("records no device sighting, even when one is due", async () => {

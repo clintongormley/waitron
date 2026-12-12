@@ -2191,8 +2191,8 @@ question. The bill picker shows the current bill’s position beside its amount 
 shared sheet on narrow screens. Tables has the zone chooser, Map/List and ☰ at the bottom at
 every width. Counter has the same zone chooser and ☰ there.
 The zone and More sheets dock against that bar on a phone. On a wider window they open as
-panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
-phone open a second layer when they hold several actions. The zone chooser opens today's layout
+panels by their buttons. Pending work appears in More. Your name opens You. This device opens its
+settings, and Bills and cash opens a second layer when it holds several actions. The zone chooser opens today's layout
 actions for the selected room.
 When the box stops answering, Tables shows the last map or list and its read time. Table actions
 and layout changes wait for a fresh answer.

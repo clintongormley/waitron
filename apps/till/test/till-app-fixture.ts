@@ -378,7 +378,7 @@ export function emit(source: Element, type: string, detail?: unknown): void {
   source.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
 
-export async function openMore(el: TillApp, layer?: "bills" | "phone" | "time") {
+export async function openMore(el: TillApp, layer?: "bills" | "phone" | "you") {
   return openTillMore(shell(el)!, layer);
 }
 

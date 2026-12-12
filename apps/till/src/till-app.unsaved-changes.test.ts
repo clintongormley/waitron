@@ -1,5 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { commands } from "vitest/browser";
+import { commands, page } from "vitest/browser";
+import { leaveCoordinatorFor } from "@waitron/ui";
+import { clockApp, clockState, signIn, working } from "../test/clock-app.js";
+import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
+import { t } from "./i18n/t.js";
+
+it("keeps the draft when the person cancels leaving to change their PIN", async ({
+  onTestFinished,
+}) => {
+  onTestFinished(cleanupWidgets);
+  const { el } = await clockApp({ state: clockState("working", "in") });
+  await signIn(el);
+  await working(el);
+  const shell = el.shadowRoot!.querySelector("till-shell")!;
+  await openTillMore(shell, "you");
+  let draft = "";
+  const scope = leaveCoordinatorFor(shell)!.register({
+    id: shell,
+    current: () => draft,
+    snapshot: (value) => value,
+    equal: (a, b) => a === b,
+    restore: (value) => (draft = value),
+  });
+  draft = "Family visit";
+  scope.changed();
+  const change = page.getByRole("button", { name: t("visit.change_pin"), exact: true });
+  await expect.element(change, { timeout: 1_000 }).toBeVisible();
+  await change.click();
+  await page.getByRole("button", { name: "Keep editing", exact: true }).click({ timeout: 1_000 });
+  await expect
+    .element(page.getByRole("heading", { name: t("visit.current_pin") }))
+    .not.toBeInTheDocument();
+  expect(draft).toBe("Family visit");
+  expect(el.shadowRoot!.querySelector("till-lock-screen")).toBeNull();
+});
 
 declare module "vitest/browser" {
   interface BrowserCommands {

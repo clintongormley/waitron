@@ -25,6 +25,9 @@ see [Primitives](design-system.md#primitives).
 - `choiceChip()` draws a rounded trigger for one selected choice. See **Any staff** and **Any kind** in Find a bill, and the guest's language on the guest's bill. [Source](../../packages/ui/src/components/choice-chip.ts)
 - `wt-menu-row` lays out a menu action with optional leading content, its value and its trailing indicator. Open **Table 4** and look for **Allergies**. For a person in Find yourself, give the row their name and put `wt-initials` in `slot="leading"`. Use its `label` part when the row label needs its own typography, as in the bill menu’s table link.
 - `kitchenNoteActionRow()` draws the Kitchen note action in the table menu on Floor and Order. Open either menu on a table with a saved note. [Source](../../apps/till/src/widgets/table-party-actions.ts)
+- `accountTimeRows` and `accountSettingsRows` draw the two groups in **You**. Use
+  `till-own-account-editor` for Change PIN, Language and Phone on the signed-in till and on
+  a You-only visit. [Source](../../apps/till/src/screens/till-own-account-editor.ts)
 - `wt-answer-row` offers an answer with optional detail and amount. Set `chevron` for an answer that opens a further step; every answer in the same list then keeps the chevron's room, so amounts line up. Set `opens` for the chevron on a bordered surface. While `busy` it shows a spinner and ignores taps and Enter or Space, including a press begun while busy and ended after. See **Started**, **Kitchen**, **Complaint**, **Full invoice F/3** and **Not made** below **2 Croquettes**.
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
 - `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.

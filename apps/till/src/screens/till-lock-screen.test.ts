@@ -265,7 +265,9 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByRole("button", { name: "Listo", exact: true }))
       .not.toBeInTheDocument();
-    const pad = query(el, "till-account-visit")!.shadowRoot!.querySelector("till-numeric-pad")!;
+    const pad = query(el, "till-account-visit")!
+      .shadowRoot!.querySelector("till-own-account-editor")!
+      .shadowRoot!.querySelector("till-numeric-pad")!;
     const keyTop = pad.getBoundingClientRect().top;
     await blurAll();
     const deadline = () => JSON.parse(sessionStorage.getItem("waitron.pageAccountVisit")!).idleBy;

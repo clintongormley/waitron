@@ -9,8 +9,9 @@ export interface FloorMenuLayer {
   key: string;
   label: string;
   description: string;
-  rows: TemplateResult;
+  rows: Row;
   count?: number;
+  face?: { name: string; content: TemplateResult };
 }
 
 /** For `floorHoursRows`: the count sits before the chevron. */
@@ -47,6 +48,10 @@ export const floorMenuLayerStyles = css`
   [data-floor-layer-copy] {
     flex: 1;
     overflow-wrap: anywhere;
+  }
+  [data-floor-layer-link="you"] > .floor-operator {
+    flex: 1;
+    padding-inline: 0;
   }
   [data-floor-layer-copy] small {
     display: block;
@@ -168,17 +173,17 @@ class TillFloorMenuLayers extends LitElement {
       });
   }
 
-  #link = ({ key, label, description, count = 0 }: FloorMenuLayer): TemplateResult => html`
+  #link = ({ key, label, description, count = 0, face }: FloorMenuLayer): TemplateResult => html`
     <button
       type="button"
       role=${this.menu ? "menuitem" : nothing}
       data-row-choice
       data-keep-open
       data-floor-layer-link=${key}
-      aria-label=${count > 0 ? `${label} ${count} ${description}` : nothing}
+      aria-label=${count > 0 ? `${face?.name ?? label} ${count} ${description}` : nothing}
       @click=${() => void this.#show(key, "[data-floor-layer-back]")}
     >
-      <span data-floor-layer-copy>${label}<small>${description}</small></span>
+      ${face?.content ?? html`<span data-floor-layer-copy>${label}<small>${description}</small></span>`}
       <span data-floor-layer-trailing>
         ${count > 0 ? html`<wt-count-badge tone="warning" .count=${count}></wt-count-badge>` : nothing}
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
@@ -223,11 +228,10 @@ export function floorMenuLayers(
 }
 
 export function floorMoreLayers(options: {
+  account: FloorMenuLayer | undefined;
   operator: TemplateResult;
   bills: readonly [findBill: Row, cash: Row, closeDrawer: Row];
   transfer: (hasOtherActions: boolean) => Row;
-  time: readonly [hours: Row, schedule: Row];
-  timeCount: number;
   settings: TemplateResult;
   information: TemplateResult;
   help: Row;
@@ -242,7 +246,6 @@ export function floorMoreLayers(options: {
     options.transfer(options.bills.some((row) => row !== nothing)),
   ];
   const bills = billRows.filter((row) => row !== nothing);
-  const time = options.time.filter((row) => row !== nothing);
   const layer = (
     key: string,
     label: string,
@@ -265,10 +268,6 @@ export function floorMoreLayers(options: {
     .filter((_, index) => billRows[index] !== nothing)
     .map((key) => t(key));
   const billsLayer = layer("bills", t("floor.menu_bills_cash"), bills, billCopy);
-  const timeLayer = {
-    ...layer("time", t("floor.menu_time"), time, [t("hours.mine"), t("floor.schedule_subtitle")]),
-    count: options.timeCount,
-  };
   const phone = {
     key: "phone",
     label: t("floor.menu_device"),
@@ -282,11 +281,15 @@ export function floorMoreLayers(options: {
       : waitingRow(t("floor.hours_to_approve"), approvals, () => options.open("hours-approval"));
   const pending = approvals > 0 || options.incoming > 0;
   return floorMenuLayers(
-    [billsLayer, timeLayer, phone].filter(
-      ({ key }) => key === "phone" || (key === "bills" ? bills : time).length > 1,
-    ),
+    [
+      ...(options.account ? [options.account] : []),
+      ...(bills.length > 1 ? [billsLayer] : []),
+      phone,
+    ],
     (link) => html`
-      <section aria-label=${t("floor.menu_you")}>${options.operator}</section>
+      <section aria-label=${t("floor.menu_you")}>
+        ${options.account ? link(options.account) : nothing}${options.operator}
+      </section>
       ${
         pending
           ? html`<span data-sheet-heading>${t("floor.waiting_for_you")}</span>
@@ -297,8 +300,7 @@ export function floorMoreLayers(options: {
           : nothing
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
-      ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
-      ${time.length > 1 ? link(timeLayer) : (time[0] ?? nothing)} ${link(phone)}
+      ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)} ${link(phone)}
       ${options.help === nothing ? nothing : html`<wt-menu-row .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
       ${options.logout} ${options.poweredBy}
     `,

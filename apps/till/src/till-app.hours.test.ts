@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, pageAt, resetPage } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { cleanupWidgets, openTillMore, pageAt, resetPage } from "./widgets/test-helpers.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import {
   clockApp,
@@ -19,6 +19,7 @@ import { asPage, expectAtEdges } from "../test/page-layout.js";
 import type { TillApp } from "./till-app.js";
 import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
 import type { AttendanceInbox, PersonHours } from "./api/client.js";
+import type { ResumedSession } from "./api/device-session-api.js";
 import type { TillHoursScreen } from "./screens/till-hours-screen.js";
 const locale = currentLocale();
 afterEach(() => {
@@ -27,8 +28,113 @@ afterEach(() => {
   setLocale(locale);
 });
 const screen = (el: TillApp) => el.shadowRoot!.querySelector<TillHoursScreen>("till-hours-screen");
+const openYou = (el: TillApp) => openTillMore(el.shadowRoot!.querySelector("till-shell")!, "you");
+const account = {
+  personId: "p1",
+  displayName: "Ana",
+  locale: null,
+  permissions: [],
+  email: "ana@example.test",
+  telephone: "+34600111222",
+};
+
+it("keeps details hidden on a refusal and loads them after Try again", async () => {
+  const resume = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(account);
+  const f = await clockApp({ state: clockState("working", "in"), api: { resume } });
+  await signIn(f.el);
+  await working(f.el);
+  await openYou(f.el);
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect.element(retry, { timeout: 1_000 }).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Phone" })).toBeDisabled();
+  await expect.element(page.getByText(account.email)).not.toBeInTheDocument();
+  await retry.click();
+  await expect.element(page.getByText(account.email)).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Phone.*600111222/ })).toBeEnabled();
+  expect(resume.mock.calls).toEqual([["p1"], ["p1"]]);
+});
+
+it("ignores a late account read after a different person signs in", async () => {
+  const old = deferred<ResumedSession>();
+  const resume = vi.fn((id: string) =>
+    id === "p1"
+      ? old.promise
+      : Promise.resolve({
+          ...account,
+          personId: id,
+          displayName: "Luis",
+          email: "luis@example.test",
+        }),
+  );
+  const f = await clockApp({ state: clockState("working", "in"), api: { resume } });
+  await signIn(f.el);
+  await working(f.el);
+  const menu = await openYou(f.el);
+  await vi.waitFor(() => expect(resume).toHaveBeenCalledWith("p1"));
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-floor-layer-back]")!);
+  await userEvent.click(menu.querySelector<HTMLElement>(".logout")!);
+  await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
+  f.setState(clockState("working", "in", "p2"));
+  await signIn(f.el, "p2");
+  await working(f.el);
+  await openYou(f.el);
+  await expect.element(page.getByText("luis@example.test")).toBeVisible();
+  old.resolve(account);
+  await old.promise;
+  await f.el.updateComplete;
+  await expect.element(page.getByText(account.email)).not.toBeInTheDocument();
+});
+
+it("saves the signed-in person's phone and shows the returned number in You", async () => {
+  const putTelephone = vi.fn().mockResolvedValue({ telephone: "612 345 678" });
+  const f = await clockApp({
+    state: clockState("working", "in"),
+    api: { resume: async () => ({ ...account, telephone: null }), putTelephone },
+  });
+  await signIn(f.el);
+  await working(f.el);
+  await openYou(f.el);
+  await expect.element(page.getByText(account.email), { timeout: 1_000 }).toBeVisible();
+  await page.getByRole("button", { name: t("visit.phone"), exact: true }).click();
+  await page.getByRole("textbox", { name: t("visit.phone") }).fill("612 345 678");
+  await page.getByRole("button", { name: t("visit.save"), exact: true }).click();
+  await expect.element(page.getByRole("button", { name: /Phone.*612 345 678/ })).toBeVisible();
+  expect(putTelephone).toHaveBeenCalledExactlyOnceWith("612 345 678");
+});
+
+it("returns to sign-in with PIN changed after changing a signed-in person's PIN", async () => {
+  const putPin = vi.fn().mockResolvedValue(undefined);
+  const f = await clockApp({ state: clockState("working", "in"), api: { putPin } });
+  await signIn(f.el);
+  await working(f.el);
+  await openYou(f.el);
+  const change = page.getByRole("button", { name: t("visit.change_pin"), exact: true });
+  await expect.element(change, { timeout: 1_000 }).toBeVisible();
+  await change.click();
+  const key = page.getByRole("button", { name: "1", exact: true });
+  await expect.element(key).toBeVisible();
+  expect(getComputedStyle(key.element()).borderTopWidth).toBe("1px");
+  expect(getComputedStyle(key.element()).justifyContent).toBe("center");
+  for (const [digits, key] of [
+    ["1234", "visit.next"],
+    ["5678", "visit.next"],
+    ["5678", "visit.save"],
+  ] as const) {
+    await userEvent.keyboard(digits);
+    await page.getByRole("button", { name: t(key), exact: true }).click();
+  }
+  await expect.element(page.getByText(t("visit.pin_changed"), { exact: true })).toBeVisible();
+  expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
+  expect(putPin).toHaveBeenCalledExactlyOnceWith("1234", "5678");
+  expect(f.api.logout).not.toHaveBeenCalled();
+});
+
 async function open(el: TillApp) {
-  await shellAction(el, "[data-my-hours]");
+  const menu = await openYou(el);
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-my-hours]")!);
   await vi.waitFor(() => expect(screen(el)).not.toBeNull());
   await screen(el)!.updateComplete;
 }
@@ -208,7 +314,8 @@ it.each(["device.forbidden_action", "attendance.not_permitted", "session.require
     await signIn(f.el);
     await working(f.el);
     f.api.getHours.mockRejectedValueOnce({ code });
-    await shellAction(f.el, "[data-my-hours]");
+    const menu = await openYou(f.el);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-my-hours]")!);
     await vi.waitFor(() => expect(f.api.getHours).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(screen(f.el)).toBeNull());
     if (code === "session.required")
@@ -353,7 +460,7 @@ it("a phone's floor More menu offers My hours and My schedule, with Fix my hours
     });
     await menu.updateComplete;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    await page.getByRole("button", { name: /^Your time/ }).click();
+    await page.getByRole("button", { name: /^Ana/ }).click();
     expect(menu.querySelector("[data-fix-hours]")).toBeNull();
     expect(menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(".schedule")?.label).toBe(
       "My schedule",

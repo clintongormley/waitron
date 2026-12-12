@@ -5,7 +5,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
-import { SESSION_PERSON_REFUSAL } from "../api/client.js";
+import { SESSION_PERSON_REFUSAL, TillApi } from "../api/client.js";
 import type { SessionPerson } from "../api/client.js";
 import type { PartyBill, TableState } from "../api/floor-api.js";
 import type {
@@ -33,8 +33,38 @@ import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
 import type { TillNoticeStrip } from "./notice-strip.js";
+import type { SignedInAccount } from "./till-signed-in-account.js";
 
-export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "time") {
+export function signedInAccount(): SignedInAccount {
+  const personId = "ana";
+  return {
+    api: new TillApi("", async (url) =>
+      url === "/api/session"
+        ? Response.json({
+            personId,
+            displayName: "Ana",
+            permissions: [],
+            locale: null,
+            email: null,
+            telephone: null,
+          })
+        : Response.json({
+            locales: [
+              { code: "es-ES", label: "Español" },
+              { code: "en-GB", label: "English" },
+            ],
+            loginDefault: "en-GB",
+            venueDefault: "en-GB",
+          }),
+    ),
+    personId,
+    session: 1,
+    confirmPinChange: (open) => open(),
+    pinChanged: () => {},
+  };
+}
+
+export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "you") {
   const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
   )!;

@@ -2042,6 +2042,7 @@ export class TillApp extends LitElement {
     onState: () => undefined,
   });
   @state() private pinClockNotice?: StaffNotice;
+  @state() private ownPinChanged = false;
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
@@ -3690,6 +3691,7 @@ export class TillApp extends LitElement {
   }
 
   async #onLoggedIn(event: Event): Promise<void> {
+    this.ownPinChanged = false;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
     this.#preLoginChoice = undefined;
@@ -11818,7 +11820,8 @@ export class TillApp extends LitElement {
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   /** Keeps the basket: it belongs to the till. */
-  async #onLogout(endServerSession = true): Promise<void> {
+  async #onLogout(endServerSession = true, pinChanged = false): Promise<void> {
+    this.ownPinChanged = pinChanged;
     const owedReceipt = this.#askForOwedReceipt();
     // Lock locally first: a rejecting or hanging `api.logout()` (offline, failover) must never leave
     // the till unlocked. The server logout is best-effort.
@@ -12799,6 +12802,7 @@ export class TillApp extends LitElement {
         @start-in-cloud=${() => void this.#onStartInCloud()}
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
+        .changedOwnPin=${this.ownPinChanged}
         .notices=${this.pinNotices}
         @check-again=${() => void this.router?.checkNow()}
         @box-answers-again=${this.#onSalesWait}
@@ -13378,6 +13382,7 @@ export class TillApp extends LitElement {
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
+                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout(false, true) }}
                           .legalName=${this.issuer?.venueName ?? ""}
                           .clockAvailable=${this.#ownTime.clockAvailable}
                           .clockState=${this.#ownTime.clockState}

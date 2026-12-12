@@ -130,6 +130,7 @@ export interface SessionResult {
 export interface ResumedSession extends SessionResult {
   displayName: string;
   visit?: true;
+  email?: string | null;
   telephone?: string | null;
 }
 /**

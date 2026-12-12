@@ -936,6 +936,12 @@ bottom of the viewport, and add `dock-to-bar` to keep the wide panel there too. 
 sheet goes inside an element marked `data-keep-open`, and so does a `wt-dialog` a pick opens; without
 the mark, a tap on the dropdown's trigger closes the sheet, as any action does.
 
+For **You**, give `accountTimeRows` the available hours and schedule actions and
+`accountSettingsRows` the callback that opens a setting. Pass `undefined` for Phone while
+details are unavailable, or `null` for a known empty number. In `till-own-account-editor`,
+`done` returns to the group, `phoneSaved` receives the saved value, and `pinChanged` ends
+the local sign-in. The `signedIn` editor passes a language pick to the till's leave check.
+
 When you supply a native button with its own role or checked state, include `actionChoiceStyles`
 and give the button `data-row-choice`, with a labelled `wt-menu-row` inside it. For a leading icon, put a decorative `wt-icon` in the row’s `leading` slot. The outer button
 keeps the action, its checked state and focus. A busy choice is `aria-disabled="true"` and

@@ -16,6 +16,7 @@ export const floorClockStyles = css`
   }
 
   .floor-operator-name {
+    display: block;
     font-size: var(--wt-floor-name-font-size);
     font-weight: var(--wt-font-weight-bold);
     overflow-wrap: anywhere;
@@ -113,20 +114,20 @@ export function floorOperatorLine(
   state: TillClockState | null | undefined,
   now: number,
 ) {
-  return html`<div class="floor-operator">
+  return html`<span class="floor-operator">
     <wt-initials .name=${name} .locale=${currentLocale()}></wt-initials>
-    <div>
-      <div class="floor-operator-name">${name}</div>
+    <span>
+      <span class="floor-operator-name">${name}</span>
       ${state === undefined ? nothing : floorOperatorStatus(state, now, Boolean(name))}
-    </div>
-  </div>`;
+    </span>
+  </span>`;
 }
 
 export function floorOperatorStatus(state: TillClockState | null, now: number, showTime = true) {
   const status = state?.state ?? "unknown";
   const working = state?.state === "working";
   const start = showTime ? (working ? state.shiftStart : state?.breakStart) : null;
-  return html`<div class="floor-operator-state" data-clock-state>
+  return html`<span class="floor-operator-state" data-clock-state>
     ${status === "out" ? nothing : html`<span class=${`clock-dot ${status}`} aria-hidden="true"></span>`}
     ${
       start
@@ -159,7 +160,7 @@ export function floorOperatorStatus(state: TillClockState | null, now: number, s
             )[status],
           )
     }
-  </div>`;
+  </span>`;
 }
 
 export function floorShiftActions(
