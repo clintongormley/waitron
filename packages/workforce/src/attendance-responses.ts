@@ -1,4 +1,8 @@
-import type { AttendanceResponseReceipt, CorrectionItem } from "./attendance-contract.js";
+import type {
+  AttendanceCommandPayload,
+  AttendanceResponseReceipt,
+  CorrectionItem,
+} from "./attendance-contract.js";
 import { groupByPerson, type TimeEntryRecord } from "./projection.js";
 import {
   compareEvents,
@@ -52,6 +56,10 @@ function responses(
     .sort(compareRecording);
 }
 
+export function commandDate(input: AttendanceCommandPayload): string | undefined {
+  return input.action === "propose" || input.action === "request" ? input.date : undefined;
+}
+
 function isWorkerTime(time: TimeEntryRecord): boolean {
   return (
     time.recordedByPersonId === time.personId || time.extension?.direction === "worker_request"
@@ -96,7 +104,7 @@ export function projectCorrectionItems(
   const assigned = new Set<string>();
   const groups: { id: string; requests: TimeEntryRecord[]; fullDay?: boolean }[] = [];
   for (const command of commands) {
-    const fullDay = command.input.action === "propose" && command.input.date !== undefined;
+    const fullDay = commandDate(command.input) !== undefined;
     if (
       (command.action !== "request" && command.action !== "propose") ||
       (!fullDay && command.entryIds.length !== 2) ||
@@ -154,11 +162,7 @@ export function projectCorrectionItems(
         workDate = workDates.get(recordRoot(previous, byId).entryId);
     }
     const date =
-      input?.action === "propose" && input.date
-        ? input.date
-        : workDate !== entryDate(first)
-          ? workDate
-          : undefined;
+      (input && commandDate(input)) || (workDate !== entryDate(first) ? workDate : undefined);
     return {
       id: group.id,
       requestEntryIds: group.requests.map((r) => r.entryId),
@@ -189,6 +193,7 @@ export function projectCorrectionItems(
     };
   });
   const byItemId = new Map(items.map((item) => [item.id, item]));
+  const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
   for (const item of items) {
     if (item.status !== "disputed") continue;
     let previous = receipts.get(item.id);
@@ -196,7 +201,7 @@ export function projectCorrectionItems(
       const request = byItemId.get(previous.replaces);
       if (request?.direction === "worker_request") {
         const requests = request.requestEntryIds.map((id) => requestById.get(id)!);
-        if (correctionGroupCanApply(entries, requests))
+        if (correctionGroupCanApply(entries, requests, wholeDayItems.has(request.id)))
           item.workerVersion = { itemId: request.id, changes: request.changes };
         break;
       }

@@ -6,7 +6,7 @@ import {
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
 /**

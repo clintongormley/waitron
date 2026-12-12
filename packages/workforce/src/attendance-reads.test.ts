@@ -763,6 +763,20 @@ it("supplies overnight break entries for Clock out on the open shift's start dat
   expect(await day("2026-01-04")).not.toHaveProperty("clockOutPreviewEntries");
 });
 
+it("names the clock-in of the next shift that starts after the day's own shifts", async () => {
+  const input = { nodeId, personId, offsetMinutes: 60, origin };
+  for (const [kind, at] of [
+    ["clockIn", "2026-01-05T19:00:00Z"],
+    ["clockOut", "2026-01-05T22:40:00Z"],
+    ["clockIn", "2026-01-06T03:30:00Z"],
+    ["clockOut", "2026-01-06T05:00:00Z"],
+  ] as const)
+    await run((tx) => backend[kind](tx, { ...input, at }));
+
+  expect((await day()).nextClockIn).toEqual({ at: "2026-01-06T03:30:00.000Z", offsetMinutes: 60 });
+  expect(await day("2026-01-06")).not.toHaveProperty("nextClockIn");
+});
+
 it("shows paid time and the actual pause in the attendance day", async () => {
   for (const [kind, at] of [
     ["clockIn", "09:00"],

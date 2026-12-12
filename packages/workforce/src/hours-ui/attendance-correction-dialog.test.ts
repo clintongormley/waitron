@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import {
-  chooseOption,
-  cleanup,
-  host,
-  mount as mountElement,
-} from "@waitron/ui/src/test-helpers.js";
+import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
+import {
+  field,
+  fill,
+  mountDialog,
+  save,
+  watch,
+} from "../../test/attendance-correction-dialog-helpers.js";
 import type { AttendanceChange } from "../attendance-contract.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
-import "./attendance-correction-dialog.js";
 import { hoursViewEnglish, hoursViewSpanish } from "./strings.js";
 
 afterEach(cleanup);
@@ -23,38 +24,7 @@ const missing: AttendanceChange[] = [
   { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
 ];
 async function mount(props: Partial<AttendanceCorrectionDialog> = {}) {
-  const el = (await mountElement(
-    "<workforce-attendance-correction-dialog></workforce-attendance-correction-dialog>",
-  )) as AttendanceCorrectionDialog;
-  Object.assign(el, {
-    open: true,
-    initialChanges: [original],
-    timeZone: "Europe/Madrid",
-    ...props,
-  });
-  await el.updateComplete;
-  await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
-  return { el, host };
-}
-function field(el: AttendanceCorrectionDialog, name: string) {
-  return el.shadowRoot!.querySelector<HTMLElement>(`[name="${name}"]`)!;
-}
-async function fill(el: AttendanceCorrectionDialog, name: string, value: string) {
-  const control = field(el, name);
-  await (control as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  const input = control.shadowRoot!.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-    "input, textarea",
-  )!;
-  await userEvent.fill(page.elementLocator(input), value);
-  await el.updateComplete;
-}
-function save(el: AttendanceCorrectionDialog) {
-  return el.shadowRoot!.querySelector<HTMLElement>("[data-save]")!;
-}
-function watch(el: AttendanceCorrectionDialog) {
-  const seen: CustomEvent[] = [];
-  el.addEventListener("correction-save", (e) => seen.push(e as CustomEvent));
-  return seen;
+  return { el: await mountDialog({ initialChanges: [original], ...props }), host };
 }
 
 function dayWithShifts() {
@@ -109,11 +79,11 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await edit("attendanceTime2", "10:30");
   await fill(el, "attendanceReason", "Add the missed break and closing shift");
   await userEvent.click(save(el));
-  expect(error("attendanceTime2").error).toBe("End the break after it starts.");
+  expect(error("attendanceTime2").error).toBe("The break must end after it starts.");
   expect(el.shadowRoot!.textContent).not.toContain("to see the new total");
   expect(el.shadowRoot!.querySelector(".spoken-total")!.textContent).toBe("");
   await edit("attendanceTime1", "08:30");
-  expect(error("attendanceTime1").error).toBe("Keep the break inside its shift.");
+  expect(error("attendanceTime1").error).toBe("The break must be inside its shift.");
   await edit("attendanceTime1", "10:15");
   await page.getByRole("button", { name: "Add a shift" }).click();
   await shift(3).getByRole("button", { name: "Remove added shift" }).click();
@@ -197,10 +167,16 @@ it.each([
   expect.soft(root.querySelector(".spoken-total")?.textContent).toBe(expected);
 });
 
-it("shows zero worked minutes when a worker edits an unpaired clock-out", async () => {
+it("leaves out a clock-out that ends the shift of the day before", async () => {
   const { el } = await mount({ workerDay: hoursDay(), initialChanges: [] });
-  await fill(el, "attendanceTime0", "18:00");
-  await expect.element(page.getByRole("status")).toHaveTextContent("Worked would be 0 minutes.");
+  expect(
+    [...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>("wt-input")].map(
+      ({ label, value }) => [label, value],
+    ),
+  ).toEqual([
+    ["Clocked in", ""],
+    ["Clocked out", ""],
+  ]);
 });
 
 describe("a dispute's note names both versions", () => {
@@ -299,7 +275,7 @@ it.each([
   }
 });
 
-it("shows separate break choices and sends only the selected correction from a full day", async () => {
+it("shows every time of a full day with its breaks and sends only the changed break end", async () => {
   const day = dayWithShifts();
   const row = day.record.entries[0]!;
   for (const [kind, time] of [
@@ -318,18 +294,21 @@ it("shows separate break choices and sends only the selected correction from a f
     });
   }
   const { el } = await mount({ workerDay: day, initialChanges: [] });
-  const chooser = el.shadowRoot!.querySelector("wt-combobox")!;
-  const labels = chooser.options.map(({ label }) => label);
-  expect(labels).toContain("Break started · 11:00");
-  expect(labels).toContain("Break ended · 11:15");
-  await chooseOption(
-    chooser,
-    chooser.options.find(({ label }) => label === "Break ended · 11:15")!.value,
-  );
+  const times = [
+    ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]'),
+  ];
+  expect(times.map(({ label, value }) => `${label} · ${value}`)).toEqual([
+    "Clocked in · 09:00",
+    "Break start · 11:00",
+    "Break end · 11:15",
+    "Clocked out · 12:00",
+    "Clocked in · 14:00",
+    "Clocked out · 18:00",
+  ]);
   const sent = watch(el);
   await fill(el, "attendanceReason", "Back ten minutes later");
   expect(save(el).hasAttribute("disabled")).toBe(true);
-  await fill(el, "attendanceTime0", "11:25");
+  await fill(el, "attendanceTime2", "11:25");
   await userEvent.click(save(el));
   expect(sent.map((event) => event.detail.changes)).toEqual([
     [{ target: { entryId: "break_end" }, at: "2026-01-05T10:25:00.000Z", offsetMinutes: 60 }],
@@ -356,9 +335,9 @@ it("keeps an unfinished clock-in alongside the worker's requested missing clock-
   expect(sent.map((event) => event.detail.changes)).toEqual([[change]]);
 });
 
-it("uses the trading-day date on the worker’s Back button", async () => {
+it("uses the trading-day date under the worker’s window title", async () => {
   const { el } = await mount({ workerDay: dayWithShifts(), initialChanges: [], locale: "en-GB" });
-  expect(el.shadowRoot!.querySelector("wt-top-bar")?.backLabel).toBe("Mon 5 Jan");
+  expect(el.shadowRoot!.querySelector("wt-dialog")?.description).toBe("Mon 5 Jan");
 });
 
 it("uses the trading-day date in the manager’s correction heading", async () => {
@@ -376,9 +355,10 @@ it("keeps an amended overnight clock-out on the day after the shift starts", asy
   day.record.sessions[1]!.endedAt = end;
   const { el } = await mount({ workerDay: day, initialChanges: [] });
   const sent = watch(el);
-  await fill(el, "attendanceTime0", "00:45");
-  const date = field(el, "attendanceDate0") as HTMLElementTagNameMap["wt-input"];
-  expect(date.value).toBe("2026-01-06");
+  await fill(el, "attendanceTime3", "00:45");
+  expect(el.shadowRoot!.querySelector('wt-input[type="date"]')).toBeNull();
+  const time = field(el, "attendanceTime3") as HTMLElementTagNameMap["wt-input"];
+  expect(time.helpText).toBe("Tue 6 Jan");
   expect(el.shadowRoot!.querySelector(".preview")!.textContent).toBe(
     "Worked would be 13 hours and 45 minutes.",
   );
@@ -407,6 +387,49 @@ it("lets a manager move the clock-out of a recorded overnight shift and sends on
   expect(sent.map((event) => event.detail.changes)).toEqual([
     [{ target: { entryId: "time-3" }, at: "2026-01-06T00:15:00.000Z", offsetMinutes: 60 }],
   ]);
+});
+
+it("shows a manager the worker's requested after-midnight break of a shift still open and counts it in the worked time", async () => {
+  const view = dayWithShifts();
+  view.record.sessions = [];
+  view.record.entries = view.record.entries.slice(0, 1);
+  const clockIn = view.record.entries[0]!.entry;
+  clockIn.eventAt = "2026-01-05T19:00:00.000Z";
+  view.clockOutPreviewEntries = (
+    [
+      ["break_start", "2026-01-05T23:30:00.000Z"],
+      ["break_end", "2026-01-06T00:00:00.000Z"],
+    ] as const
+  ).map(([entryKind, eventAt], index) => ({
+    ...clockIn,
+    entryId: entryKind,
+    entryKind,
+    eventAt,
+    recordedAt: eventAt,
+    sequenceNo: index + 2,
+  }));
+  const changes: AttendanceChange[] = [
+    { target: { entryId: clockIn.entryId }, at: "2026-01-05T18:50:00.000Z", offsetMinutes: 60 },
+    { target: { entryId: "break_start" }, at: "2026-01-05T23:40:00.000Z", offsetMinutes: 60 },
+    { target: { missingKind: "out" }, at: "2026-01-06T01:00:00.000Z", offsetMinutes: 60 },
+  ];
+  const item = dayRequest({ changes, date: "2026-01-05" });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  const times =
+    el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]');
+  expect([...times].map(({ label, value }) => `${label} · ${value}`)).toEqual([
+    "Clocked in · 19:50",
+    "Break started (+1) · 00:40",
+    "Break ended (+1) · 01:00",
+    "Clocked out (+1) · 02:00",
+  ]);
+  expect(el.shadowRoot!.querySelector("p span[aria-hidden=true]")!.textContent).toBe(
+    "Worked would be 5 hours and 50 minutes.",
+  );
+  const sent = watch(el);
+  await fill(el, "attendanceReason", "As the worker asked");
+  await userEvent.click(save(el));
+  expect(sent.map((event) => event.detail.changes)).toEqual([changes]);
 });
 
 describe("a manager's direct edit of an unfinished shift", () => {
@@ -491,12 +514,12 @@ describe("a manager's direct edit of an unfinished shift", () => {
     await edit(el, "attendanceTime4", "12:00");
     await fill(el, "attendanceReason", "Add the missed break");
     await userEvent.click(save(el));
-    expect(error(el, "attendanceTime4")).toBe("End the break after it starts.");
+    expect(error(el, "attendanceTime4")).toBe("The break must end after it starts.");
     expect(total(el)).not.toContain("Worked would be");
     await edit(el, "attendanceDate3", "2026-01-05");
     await edit(el, "attendanceTime4", "13:30");
     await edit(el, "attendanceDate4", "2026-01-05");
-    expect(error(el, "attendanceTime3")).toBe("Keep the break inside its shift.");
+    expect(error(el, "attendanceTime3")).toBe("The break must be inside its shift.");
     expect(total(el)).not.toContain("Worked would be");
     expect(sent).toEqual([]);
   });

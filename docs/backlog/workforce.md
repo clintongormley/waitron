@@ -140,14 +140,17 @@ exists unused. Shown in A585's picker and warnings. After A586.
 
 ## A1979. Check your times and Fix my hours
 
-The owner, 9 December 2026, on the screens approved on 27 November (`till/ca`–`ce`); these answers
-are the go-ahead to change them. Mock-ups go to the owner.
+The owner, 9 December 2026, on the screens approved on 27 November (`till/ca`–`ce`); the redrawn
+screens were approved on 11 December. Check your times now shows one plain line per question, Fix my
+hours is one window holding the whole day, and Answer later is counted on Your time and My hours.
+Still to build:
 
-- **"Some times are missing."** shows above a clock-in of 17:10 and a clock-out of 21:20. Say exactly
-  what is missing, or nothing.
-- **"Clocked out 21:20 · added automatically" and "You confirmed your clock-out at 21:20"** repeat
-  each other on a missing-times card. Show one clear line.
-- **"Fix my hours" opens with every field blank.** Fill in the times the screen already knows.
+- **Rota button** in Fix my hours, one per rota shift, filling the clock-in and clock-out.
+- **Till use outside the clocked times:** I wasn't working, the day's questions in the order they
+  happened, each question inside its row on My hours, and Fix my hours from a till use (change the
+  clock-in or clock-out, or add a separate shift). The rota-shift card opens the whole-day window then.
+- **I'm not working** at sign-in for a person who is clocked out, recording no till use.
+- **Adding a forgotten break** on a day that already has times: with the owner (12 December).
 
 ## Decisions and deliberate limits
 

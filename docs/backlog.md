@@ -869,8 +869,9 @@ _Formerly A5, and the logging part of A9._ Detail: [backlog/alerts.md](backlog/a
 
 _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md).
 
-- **A1979. Check your times and Fix my hours (owner, 2026-12-09).** Confusing lines on a
-  missing-times card, and a blank Fix my hours window. [Detail](backlog/workforce.md#a1979-check-your-times-and-fix-my-hours).
+- **A1979. Check your times and Fix my hours (owner, 2026-12-09).** Still to build: the
+  Rota button, till-use questions, I'm not working at sign-in, and adding a forgotten break (with the
+  owner). [Detail](backlog/workforce.md#a1979-check-your-times-and-fix-my-hours).
 
 
 - **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.

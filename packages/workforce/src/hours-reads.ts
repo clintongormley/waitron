@@ -15,7 +15,7 @@ import {
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
 import type { Period } from "./projection.js";
-import { isRecordDate } from "./record-dates.js";
+import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
 import { projectTimeRecord, recordRoot } from "./record-projection.js";
@@ -28,15 +28,12 @@ interface HoursInput {
   now: Date;
 }
 const invalid = () => new AppError("attendance.invalid", { reason: "record_scope_or_period" });
-function dateString(date: Date): string {
-  const value = date.toISOString().slice(0, 10);
+function recordDate(value: string): string {
   if (!isRecordDate(value)) throw invalid();
   return value;
 }
-function nextDate(date: string): string {
-  const value = new Date(`${date}T00:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + 1);
-  return dateString(value);
+function dateString(date: Date): string {
+  return recordDate(date.toISOString().slice(0, 10));
 }
 async function windowFor(
   tx: Transaction,
@@ -169,7 +166,7 @@ async function personInWindow(
     .filter(({ entry }) => entry.entryKind !== "day_approval")
     .sort((a, b) => compareRecording(a.entry, b.entry));
   const days: HoursDay[] = [];
-  for (let date = period.start; date < period.end; date = nextDate(date)) {
+  for (let date = period.start; date < period.end; date = recordDate(nextDate(date))) {
     const sessions = record.sessions.filter((s) => s.workDate === date);
     const approval = approvals.get(date);
     days.push({

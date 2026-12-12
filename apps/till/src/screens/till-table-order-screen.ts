@@ -45,7 +45,7 @@ import { optionAnswers } from "../widgets/option-snapshot.js";
 import { ContentLanguageController, formatDecimalInput } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { MediaQueryController } from "@waitron/ui";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   NO_SPLIT_PICKS,

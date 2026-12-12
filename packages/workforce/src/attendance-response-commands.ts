@@ -10,7 +10,7 @@ import type {
   CorrectionItem,
 } from "./attendance-contract.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
-import { attendanceQuestions } from "./schema/attendance.js";
+import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { confirmAutomaticEntry } from "./automatic-entries.js";
 import {
   decideCorrectionGroup,
@@ -18,11 +18,16 @@ import {
   recordInstant,
   requestCorrectionGroup,
 } from "./corrections.js";
-import { projectCorrectionItems, readAttendanceRevision } from "./attendance-responses.js";
+import {
+  projectCorrectionItems,
+  readAttendanceRevision,
+  commandDate,
+} from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
-import { isRecordDate } from "./record-dates.js";
-import { attendanceEditDateInRange } from "./attendance-day-edit.js";
+import { isRecordDate, nextDate } from "./record-dates.js";
+import { attendanceEditDateInRange, effectiveClockEntries } from "./attendance-day-edit.js";
+import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
 import {
@@ -57,10 +62,14 @@ async function canonicalQuestion(tx: Transaction, id: string) {
   for (;;) {
     if (visited.has(id)) invalid("question_cycle");
     visited.add(id);
-    const [row] = await tx.select().from(attendanceQuestions).where(eq(attendanceQuestions.id, id));
+    const [row] = await tx
+      .select({ question: attendanceQuestions, businessDay: attendanceDays.businessDay })
+      .from(attendanceQuestions)
+      .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId))
+      .where(eq(attendanceQuestions.id, id));
     if (!row) invalid("question_missing");
-    if (!row.canonicalQuestionId) return row;
-    id = row.canonicalQuestionId;
+    if (!row.question.canonicalQuestionId) return row;
+    id = row.question.canonicalQuestionId;
   }
 }
 async function normalize(
@@ -68,7 +77,10 @@ async function normalize(
   command: AttendanceCommand,
 ): Promise<AttendanceCommandPayload> {
   if (command.action === "confirm")
-    return { action: "confirm", questionId: (await canonicalQuestion(tx, command.questionId)).id };
+    return {
+      action: "confirm",
+      questionId: (await canonicalQuestion(tx, command.questionId)).question.id,
+    };
   if (command.action === "request" || command.action === "propose") {
     const reason = command.reason.trim();
     if (!reason || reason.length > 500) invalid("reason");
@@ -80,19 +92,23 @@ async function normalize(
       at: recordInstant(c.at, c.offsetMinutes, "correction"),
       offsetMinutes: c.offsetMinutes,
     }));
-    if (command.action === "propose") {
-      if (command.date !== undefined && !isRecordDate(command.date)) invalid("date");
-      if (command.replaces !== undefined && command.date === undefined) invalid("date");
-    }
+    if (command.date !== undefined && !isRecordDate(command.date)) invalid("date");
+    if (
+      command.action === "propose" &&
+      command.replaces !== undefined &&
+      command.date === undefined
+    )
+      invalid("date");
     return command.action === "request"
       ? {
           action: "request",
           questionId:
             command.questionId === null
               ? null
-              : (await canonicalQuestion(tx, command.questionId)).id,
+              : (await canonicalQuestion(tx, command.questionId)).question.id,
           changes,
           reason,
+          ...(command.date !== undefined && { date: command.date }),
         }
       : {
           action: "propose",
@@ -110,7 +126,11 @@ async function normalize(
   }
   return { action: command.action, itemId: command.itemId };
 }
-async function findItem(tx: Transaction, id: string, replay: boolean): Promise<CorrectionItem> {
+async function findItem(
+  tx: Transaction,
+  id: string,
+  replay: boolean,
+): Promise<{ item: CorrectionItem; command: typeof attendanceAnswers.$inferSelect | undefined }> {
   const [command] = await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, id));
   const [entry] = command ? [] : await readRecordedEntries(tx, { entryId: id });
   const personId = command?.personId ?? entry?.personId;
@@ -124,7 +144,7 @@ async function findItem(tx: Transaction, id: string, replay: boolean): Promise<C
     (i) => i.id === id || (replay && i.requestEntryIds.includes(id)),
   );
   if (!item) throw new AppError("correction.not_pending", { correctionId: id });
-  return item;
+  return { item, command: receipts.find((receipt) => receipt.id === item.id) };
 }
 async function authority(
   tx: Transaction,
@@ -199,9 +219,11 @@ export async function executeAttendanceCommand(
     invalid("command_reused");
   const questionId =
     payload.action === "confirm" || payload.action === "request" ? payload.questionId : null;
-  const question = questionId === null ? undefined : await canonicalQuestion(tx, questionId);
-  const item =
+  const asked = questionId === null ? undefined : await canonicalQuestion(tx, questionId);
+  const question = asked?.question;
+  const found =
     "itemId" in payload ? await findItem(tx, payload.itemId, saved !== undefined) : undefined;
+  const item = found?.item;
   const personId =
     question?.personId ??
     item?.personId ??
@@ -213,34 +235,26 @@ export async function executeAttendanceCommand(
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
     throw new AppError("attendance.not_pending", { entryId: question.id });
-  const [proposal] =
-    item?.direction === "manager_proposal"
-      ? await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, item.id))
-      : [];
-  const date =
-    payload.action === "propose"
-      ? payload.date
-      : proposal?.input.action === "propose"
-        ? proposal.input.date
-        : undefined;
+  const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
+  const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
+  if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
   let reviewedEntries: string[] | undefined;
-  let nextDate: string | undefined;
+  let dayAfter: string | undefined;
   if (date !== undefined) {
-    const next = new Date(`${date}T00:00:00Z`);
-    next.setUTCDate(next.getUTCDate() + 1);
-    const end = next.toISOString().slice(0, 10);
+    const end = nextDate(date);
     if (!isRecordDate(end)) invalid("date");
-    nextDate = end;
-    const rows = recordInPeriod(projectTimeRecord(await readRecordedEntries(tx, { personId })), {
-      start: date,
-      end,
-    }).entries;
-    reviewedEntries = rows
-      .filter((row) => row.effective)
-      .map((row) => row.entry.entryId)
-      .sort();
+    dayAfter = end;
+    const recorded = await readRecordedEntries(tx, { personId });
+    const rows = recordInPeriod(projectTimeRecord(recorded), { start: date, end }).entries;
+    const effective = new Set(effectiveClockEntries(recorded).map(({ entryId }) => entryId));
+    reviewedEntries = [
+      ...rows.filter((row) => row.effective).map((row) => row.entry.entryId),
+      ...openShiftEntriesAfterDay(recorded, date, new Set(rows.map((row) => row.entry.entryId)))
+        .map(({ entryId }) => entryId)
+        .filter((entryId) => effective.has(entryId)),
+    ].sort();
     if (payload.action === "propose" && payload.replaces !== undefined) {
-      const replaced = await findItem(tx, payload.replaces, false);
+      const { item: replaced } = await findItem(tx, payload.replaces, false);
       const first = replaced.changes[0]!;
       const replacedDate =
         replaced.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
@@ -292,22 +306,33 @@ export async function executeAttendanceCommand(
         if (reviewedEntries && !reviewedEntries.includes(target.entryId)) invalid("target_scope");
         if (
           editedDate &&
-          !attendanceEditDateInRange(editedDate, date, nextDate) &&
+          !attendanceEditDateInRange(editedDate, date, dayAfter) &&
           editedDate !== entryDate(target)
         )
           invalid("target_scope");
-        if (question && question.automaticEntryId !== target.entryId) invalid("question_target");
+        if (question && date === undefined && question.automaticEntryId !== target.entryId)
+          invalid("question_target");
       } else {
         const kind = change.target.missingKind;
-        if (editedDate && !attendanceEditDateInRange(editedDate, date, nextDate, kind === "in"))
+        if (editedDate && !attendanceEditDateInRange(editedDate, date, dayAfter, kind === "in"))
           invalid("target_scope");
         if (
           question &&
+          date === undefined &&
           (question.kind !== "missing-times" || !missingKinds!.includes(kind as "in" | "out"))
         )
           invalid("question_kind");
       }
     }
+    if (
+      question?.kind === "missing-times" &&
+      date !== undefined &&
+      missingKinds!.some(
+        (kind) =>
+          !payload.changes.some((c) => "missingKind" in c.target && c.target.missingKind === kind),
+      )
+    )
+      invalid("question_kind");
     entryIds = await requestCorrectionGroup(
       tx,
       payload.changes.map((change) => ({
@@ -329,9 +354,10 @@ export async function executeAttendanceCommand(
     const workerVersion = takingWorkerTime ? item!.workerVersion : undefined;
     if (takingWorkerTime && !workerVersion)
       throw new AppError("correction.not_pending", { correctionId: item!.id });
-    const previous = workerVersion?.itemId
+    const previousFound = workerVersion?.itemId
       ? await findItem(tx, workerVersion.itemId, false)
       : undefined;
+    const previous = previousFound?.item;
     const keepRecorded = workerVersion && !previous;
     const actor = { nodeId: input.nodeId, actorPersonId: authorizer, origin: input.origin };
     if (keepRecorded) entryIds = item!.responseEntryIds;
@@ -344,7 +370,10 @@ export async function executeAttendanceCommand(
           ...(payload.action === "disagree" ? { reason: payload.reason } : {}),
         },
         payload.action,
-        !previous && date !== undefined,
+        previousFound
+          ? previousFound.command !== undefined &&
+              commandDate(previousFound.command.input) !== undefined
+          : date !== undefined,
       );
     const reviewedProposal =
       payload.action === "accept" &&

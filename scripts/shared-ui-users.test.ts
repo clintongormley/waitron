@@ -13,6 +13,7 @@ const HELPERS = {
   HorizontalSwipe: "gestures",
   invoiceIdentifierFields: "invoice-identifier-fields",
   linkAddress: "passkey-sign-in",
+  MediaQueryController: "media-query-controller",
   periodStepper: "period-stepper",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",

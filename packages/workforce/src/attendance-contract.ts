@@ -16,6 +16,7 @@ export type AttendanceCommandPayload =
       questionId: string | null;
       changes: AttendanceChange[];
       reason: string;
+      date?: string;
     }
   | {
       action: "propose";
@@ -107,6 +108,8 @@ export interface AttendanceDayView {
   revision: string;
   record: TimeRecord;
   clockOutPreviewEntries?: TimeEntryRecord[];
+  /** The clock-in of the first shift after this day's own, which no time of this day may reach. */
+  nextClockIn?: { at: string; offsetMinutes: number };
   paidBreakPolicy?: PaidBreakPolicy;
   approval?: DayApproval;
   items: CorrectionItem[];

@@ -7,7 +7,7 @@ import { recordRoot } from "./record-projection.js";
 import { attendanceQuestions } from "./schema/attendance.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
-import { projectCorrectionItems } from "./attendance-responses.js";
+import { commandDate, projectCorrectionItems } from "./attendance-responses.js";
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
 
 export function answerForQuestion(
@@ -23,7 +23,15 @@ export function answerForQuestion(
   const itemFor = new Map(
     items.flatMap((item) => item.requestEntryIds.map((id) => [id, item] as const)),
   );
+  const standing = (item: CorrectionItem) =>
+    item.status === "waiting-manager" || item.status === "approved" || item.replaced;
   if (question.kind === "automatic-out") {
+    const wholeDayRequests = new Set(
+      related
+        .filter((c) => c.input.action === "request" && commandDate(c.input) !== undefined)
+        .map((c) => c.id),
+    );
+    const wholeDay = items.find((item) => wholeDayRequests.has(item.id) && standing(item));
     const confirmation = entries
       .filter(
         (e) =>
@@ -44,11 +52,12 @@ export function answerForQuestion(
       (item) =>
         item.personId === question.personId &&
         item.direction === "worker_request" &&
-        (item.status === "waiting-manager" || item.status === "approved" || item.replaced) &&
+        standing(item) &&
         item.history.some((e) => e.entryId === question.automaticEntryId),
     );
     return {
       resolvedByEntryId:
+        wholeDay?.requestEntryIds[0] ??
         confirmation?.entryId ??
         effective?.entryId ??
         request?.requestEntryIds[0] ??
@@ -65,12 +74,7 @@ export function answerForQuestion(
     for (const id of command.entryIds) {
       const entry = byId.get(id);
       const item = itemFor.get(id);
-      if (
-        !entry ||
-        !item ||
-        (item.status !== "waiting-manager" && item.status !== "approved" && !item.replaced)
-      )
-        continue;
+      if (!entry || !item || !standing(item)) continue;
       const kind = entry.extension?.missingEntryKind;
       if (kind) covered.set(kind, id);
     }

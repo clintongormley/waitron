@@ -14,6 +14,7 @@ export {
 } from "@waitron/workforce/hours-approval-queue";
 export {
   AttendanceCorrectionDialog,
+  fixMyHoursOpening,
   type ManagerDay,
 } from "@waitron/workforce/attendance-correction-dialog";
 export { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
