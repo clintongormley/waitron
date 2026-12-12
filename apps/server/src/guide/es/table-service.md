@@ -690,7 +690,8 @@ en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera
   rechazo. Elige **Comprobar de nuevo** para consultar el estado actual.
 - **Parar aquí**, que aparece en su lugar mientras queda dinero, se queda con lo ya devuelto y
   no devuelve más.
-- **Anular esta devolución** termina una que no ha devuelto nada.
+- **Anular esta devolución** termina una que no ha devuelto nada. Si otra parte de la misma
+  devolución ya se ha pagado, esa parte se queda como está.
 
 Una devolución a tarjeta que aún espera a la compañía de la tarjeta abre en su lugar la ventana
 **Devolución** del ticket: elige allí **Comprobar de nuevo**.
