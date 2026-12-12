@@ -54,11 +54,13 @@ sustituye, con fecha de hoy. Si es una factura completa, elige **Enviar la factu
 rectificativa**: Waitron emite una corrección de factura que la sustituye, a nombre del mismo
 cliente, con fecha de hoy. Solo un administrador puede hacer cualquiera de estos envíos;
 cualquier otra persona puede iniciar sesión como administrador desde el caso. La sustitución no se
-imprime sola: en una caja, ábrela en **Buscar cuenta** para imprimirla. La que sustituye a una
-factura completa se envía sola por correo cuando el servidor puede enviar correo y la factura
-rechazada se envió por correo o, si se emitió una corrección de factura sobre ella, la última se
-envió por correo: va a esa misma dirección. Si no, imprímela en la impresora de oficina o envíala
-por correo desde ahí. Cuando la factura simplificada
+imprime sola: en una caja, ábrela en **Buscar cuenta** para imprimirla. Cuando el servidor
+puede enviar correo, se envía sola por correo: la que sustituye a un ticket, a una dirección a la que
+se envió por correo el ticket o una copia, salvo que el servidor de correo la haya rechazado; la que
+sustituye a una factura completa, a la dirección a la que se envió por correo la factura rechazada o, si se emitió una corrección de factura sobre ella,
+a la que se envió por correo la última corrección. Si no, aparece en **Avisos** hasta que llegue al
+cliente. En **Buscar cuenta**, la que sustituye a una factura completa también puede ir a la impresora
+de oficina o por correo. Cuando la factura simplificada
 rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT solo
 ofrece su rectificativo cuando la AEAT ya tiene ese ticket y esa factura completa. Si la AEAT
 también rechazó la factura completa, el abono solo puede sustituirse cuando la factura completa

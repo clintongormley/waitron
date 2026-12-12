@@ -468,6 +468,29 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     });
   });
 
+  it("shows the invoice's office printer when a corrective of it was recorded as sent no way under a request other than its filing's own", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const first = await filedR1(answer);
+    expect(await failedOf(first)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ requestKey: randomUUID() })
+      .where(eq(invoiceDeliveries.saleId, first));
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "a4",
+      printerId: officeId,
+      printerName: "Office",
+    });
+  });
+
   it("shows the address a first corrective that stored no way was emailed to afterwards", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await fixture.markDelivered(venue, saleId, {

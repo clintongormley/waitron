@@ -1310,14 +1310,20 @@ describe("the host's replacement email", () => {
     expect(sentCalls).toEqual([first.saleId, first.saleId, first.saleId]);
   });
 
-  it("hands a receipt's replacement to nobody and answers that nothing was sent, first time and on a repeat", async () => {
+  it("hands a receipt's replacement to the host once too, and answers what it says was sent, first time and on a repeat", async () => {
+    const [receipt] = await suite.db
+      .select({ saleId: verifactuRecords.saleId })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.id, body.registroId as string));
     const first = await send();
     expect(first.status).toBe(200);
-    const result = (await first.json()) as { sent: unknown };
-    expect(result.sent).toBeNull();
+    const result = (await first.json()) as { saleId: string; sent: unknown };
+    expect(result.sent).toBe("email");
     expect(await (await send()).json()).toEqual(result);
-    expect(sendCalls).toEqual([]);
-    expect(sentCalls).toEqual([]);
+    expect(sendCalls).toEqual([
+      { saleId: result.saleId, replacedSaleId: receipt!.saleId, personId },
+    ]);
+    expect(sentCalls).toEqual([result.saleId, result.saleId]);
   });
 
   it("answers that nothing was sent when the host has no replacement email", async () => {

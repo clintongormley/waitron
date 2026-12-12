@@ -370,7 +370,9 @@ before sending it again.
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. An invoice
 correction's alert has no button: when it says the invoice has not reached its customer, open it in
-**Find a bill** on a till to print it or send it by email.
+**Find a bill** on a till to print it or send it by email. A receipt whose email failed
+has an alert too: **Go to Orders** opens its order. A receipt correction's alert has no button: open
+it in **Find a bill** on a till to print it. The alert goes once the receipt prints.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.

@@ -392,7 +392,10 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. El
 aviso de una corrección de factura no tiene botón: cuando dice que la factura no ha llegado a su
-cliente, ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo.
+cliente, ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo. Si falla el
+correo de un ticket, también aparece un aviso: **Ir a Pedidos** abre su pedido. El aviso de una
+corrección de ticket no tiene botón: ábrela en **Buscar cuenta** en una caja para imprimirla. El aviso
+desaparece cuando se imprime el ticket.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o

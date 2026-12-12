@@ -113,7 +113,10 @@ export async function deliverPartialCorrective(
     if (
       !request.personAsked &&
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
-        emailCorrectiveReceipt(tx, deps, saleId, request),
+        emailCorrectiveReceipt(tx, deps, saleId, {
+          requestKey: correctiveRequestKey(request.id),
+          personId: request.requestedBy,
+        }),
       )) === true
     )
       return;
@@ -130,18 +133,18 @@ export async function deliverPartialCorrective(
 }
 
 /**
- * Queues an email of the receipt corrective `saleId`, under `request`'s key, to an address the sale
+ * Queues an email of the receipt corrective `saleId`, under `request`, to an address the sale
  * it corrects was emailed to or, when that sale is a replacement, the receipt it replaced. A sent
  * attempt's address comes before one not sent, then the corrected sale's own before the replaced
  * receipt's, then the newest attempt's. Any email attempt counts, a copy's included, except to an
  * address the mailer refused for either sale. False, queuing nothing, when there is no such
  * address or this box cannot email `saleId` now.
  */
-async function emailCorrectiveReceipt(
+export async function emailCorrectiveReceipt(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   saleId: SaleId,
-  request: { id: string; requestedBy: string },
+  request: { requestKey: string; personId: string },
 ): Promise<boolean> {
   const corrected = alias(sales, "corrected");
   const attempts = await tx
@@ -178,8 +181,7 @@ async function emailCorrectiveReceipt(
   )?.recipient;
   if (recipient == null || !(await readEmailNow(tx, deps, saleId)).emailAvailable) return false;
   await reserveInvoiceDelivery(tx, saleId, {
-    requestKey: correctiveRequestKey(request.id),
-    personId: request.requestedBy,
+    ...request,
     medium: "email",
     recipient,
   });
