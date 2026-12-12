@@ -8,7 +8,7 @@ export const catalanPay = {
   "bill.print": "Imprimeix el compte",
   "bill.issued": "Compte emès",
   "bill.take_rest": "Cobra la resta",
-  "meal_end.sent_to_kitchen": "Enviats a la cuina",
+  "meal_end.sent_to_kitchen": "Enviat a la cuina",
   "meal_end.still_held": "Encara en espera",
   "meal_end.served_named": "Servit: {dish}",
   "meal_end.print_anyway": "Imprimeix igualment",
@@ -22,9 +22,9 @@ export const catalanPay = {
   "meal_end.ticket_found": "Aquest compte ja té un tiquet.",
   "meal_end.table_moved": "La taula ha canviat mentre s’obria el compte. No s’ha imprès res.",
   "meal_end.cannot_file":
-    "El tiquet d’aquest compte no es pot enviar a l’Agència Tributària. No s’ha emès cap tiquet ni s’ha imprès res.",
+    "El tiquet d’aquest compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emès cap tiquet ni s’ha imprès res. El servidor tornaria a refusar la mateixa sol·licitud.",
   "meal_end.unserved_full_invoice":
-    "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits. Si es reemborsa un plat d’una factura completa amb el nom del client, s’emet una factura pel reemborsament.",
+    "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
   "sale.over_simplified_limit":
     "La comanda superaria els {amount}, el límit d’una factura simplificada.",
   "sale.order_over_simplified_limit":
@@ -486,9 +486,9 @@ export const valencianPay = {
   "meal_end.ticket_found": "Este compte ja té un tiquet.",
   "meal_end.table_moved": "La taula ha canviat mentre s’obria el compte. No s’ha imprés res.",
   "meal_end.cannot_file":
-    "El tiquet d’este compte no es pot enviar a l’Agència Tributària. No s’ha emés cap tiquet ni s’ha imprés res.",
+    "El tiquet d’este compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emés cap tiquet ni s’ha imprés res. El servidor tornaria a refusar la mateixa sol·licitud.",
   "meal_end.unserved_full_invoice":
-    "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es reemborsa un plat d’una factura completa amb el nom del client, s’emet una factura pel reemborsament.",
+    "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
   "bill_pay.amount_add_tip": "Afig una propina",
   "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50",
   "bill_pay.amount_question": "Quant paga este comensal?",

@@ -30,14 +30,14 @@ export const catalanDiscounts = {
   "adjust.amount_too_large": "Introdueix un import de fins a {total}",
   "adjust.over_simplified_limit": "El compte superaria el límit d’una factura simplificada.",
   "adjust.takes_off": "Descompta {amount} del compte",
-  "adjust.bill_goes": "El compte tenia {before} i ara té {after}",
-  "adjust.bill_stays": "El compte queda en {total}",
+  "adjust.bill_goes": "El compte quedarà en {after} (ara suma {before})",
+  "adjust.bill_stays": "El compte es manté en {total}",
   "adjust.replaces_percent": "Substitueix el descompte del menú ({value}, {amount}).",
   "adjust.replaces_amount": "Substitueix el descompte del menú ({amount}).",
   "adjust.replaces_free": "Substitueix el descompte que deixava el menú de franc ({amount}).",
   "adjust.nearest":
     "Amb aquests preus, el descompte queda en {amount}. L’import demanat era {asked}.",
-  "adjust.approval_reason": "El motiu «{reason}» requereix el PIN d’algú que el pugui aprovar.",
+  "adjust.approval_reason": "El motiu «{reason}» requereix el PIN d’algú que el pugui autoritzar.",
   "adjust.approval_bill_limit": "Se supera el límit de descomptes del compte ({limit}).",
   "adjust.approval_served": "Cal el PIN d’algú que pugui autoritzar descomptes.",
   "adjust.approval_any": "Cal el PIN d’algú que ho pugui autoritzar.",
@@ -92,8 +92,8 @@ export const catalanDiscounts = {
   "discount_check.cut_dish": "{name} supera el preu del plat",
   "discount_check.cut_extra": "{name} supera el preu de l’extra",
   "discount_check.cut_set_menu": "{name} supera el preu del menú",
-  "discount_check.not_moved": "Un descompte ha impedit el trasllat",
-  "discount_check.not_moved_many": "{n} descomptes han impedit el trasllat",
+  "discount_check.not_moved": "Un descompte ha impedit moure-ho",
+  "discount_check.not_moved_many": "{n} descomptes han impedit moure-ho",
   "discount_check.not_cancelled": "Un descompte ha impedit la cancel·lació",
   "discount_check.not_cancelled_many": "{n} descomptes han impedit la cancel·lació",
   "discount_check.not_given": "Un descompte existent ha impedit aplicar el nou",
@@ -102,8 +102,8 @@ export const catalanDiscounts = {
   "discount_check.not_changed_many": "{n} descomptes han impedit el canvi",
   "discount_check.back_move": "Torna a «Mou plats»",
   "discount_check.back_split": "Torna a «Separa la taula»",
-  "discount_check.not_split": "Un descompte ha impedit la divisió",
-  "discount_check.not_split_many": "{n} descomptes han impedit la divisió",
+  "discount_check.not_split": "Un descompte ha impedit separar la taula",
+  "discount_check.not_split_many": "{n} descomptes han impedit separar la taula",
   "discount_check.tip_not_kept": "La propina no s’ha desat per un descompte",
   "discount_check.tip_not_kept_many": "La propina no s’ha desat per {n} descomptes",
   "discount_check.placed_remove_only":
@@ -136,7 +136,8 @@ export const catalanDiscounts = {
   "discount_check.past_bill_limit":
     "Si el treus o el canvies, els descomptes del compte superaran el límit ({limit}).",
   "discount_check.ask_approval": "Demana autorització",
-  "discount_check.approvers_failed": "No s’ha pogut saber qui ho pot autoritzar.",
+  "discount_check.approvers_failed":
+    "No s’ha pogut carregar la llista de persones que ho poden autoritzar.",
   "discount_check.approver_refused":
     "El PIN no s’ha acceptat o la persona no pot autoritzar descomptes.",
   "discount_check.new_amount_too_large": "El nou import supera el del descompte actual.",
@@ -158,12 +159,14 @@ export const valencianDiscounts = {
   "adjust.replaces_free": "Substituïx el descompte que deixava el menú de franc ({amount}).",
   "adjust.nearest":
     "Amb estos preus, el descompte queda en {amount}. L’import demanat era {asked}.",
-  "adjust.approval_reason": "El motiu «{reason}» requerix el PIN d’algú que el puga aprovar.",
+  "adjust.approval_reason": "El motiu «{reason}» requerix el PIN d’algú que el puga autoritzar.",
   "adjust.approval_served": "Cal el PIN d’algú que puga autoritzar descomptes.",
   "adjust.approval_any": "Cal el PIN d’algú que ho puga autoritzar.",
   "adjust.unconfirmed":
-    "El servidor no ha respost. Pot ser que el canvi s’haja desat. S’ha tornat a llegir el compte.",
-  "adjust.unconfirmed_unread": "El servidor no ha respost. Pot ser que el canvi s’haja desat.",
+    "El servidor no ha respost. Pot ser que el canvi s’haja guardat. S’ha tornat a llegir el compte.",
+  "adjust.unconfirmed_unread": "El servidor no ha respost. Pot ser que el canvi s’haja guardat.",
+  "adjust.basket_changed":
+    "La comanda ha canviat mentre la finestra estava oberta. No s’ha enviat res.",
   "adjust.changed_line_gone":
     "{line} ja no està en el compte després d’un canvi en un altre dispositiu. S’ha tornat a llegir el compte.",
   "bill_discount.remove_named": "Trau {name}",
@@ -178,6 +181,10 @@ export const valencianDiscounts = {
   "discount_check.remove_named": "Trau-lo: {name}",
   "discount_check.gone_set_menu": "este menú ja no està en el compte",
   "discount_check.gone_other": "el menú corresponent ja no està en el compte",
+  "discount_check.tip_not_kept": "La propina no s’ha guardat per un descompte",
+  "discount_check.tip_not_kept_many": "La propina no s’ha guardat per {n} descomptes",
+  "discount_check.not_saved": "Un descompte ha impedit guardar els canvis",
+  "discount_check.not_saved_many": "{n} descomptes han impedit guardar els canvis",
   "discount_check.placed_remove_only":
     "Una vegada enviada la comanda, no es pot aplicar un altre descompte.",
   "discount_check.dish_changed":

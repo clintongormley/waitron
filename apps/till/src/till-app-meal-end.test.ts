@@ -2257,7 +2257,9 @@ describe("till-app: Print the bill with dishes not served", () => {
     await printBill(el);
     const unserved = warning(el)!;
     expect(text(unserved)).toContain("El compte no s’ha");
-    expect(text(unserved)).toContain("Paella");
+    const sentDish = unserved.querySelector("[data-unserved-dish]")!;
+    expect(text(sentDish.querySelector("span"))).toBe("Paella");
+    expect(text(sentDish.querySelector("small"))).toBe("Enviat a la cuina");
     expect(text(unserved.querySelector("[data-print-anyway]"))).toBe(printAnyway);
   });
 

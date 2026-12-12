@@ -1292,8 +1292,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "adjustment.action_not_allowed": {
     en: "That reason cannot be used for this.",
     es: "Ese motivo no sirve para esto.",
-    "ca-ES": "No es pot aplicar aquest motiu a l’acció.",
-    "ca-ES-valencia": "No es pot aplicar este motiu a l’acció.",
+    "ca-ES": "Aquest motiu no serveix per a això.",
+    "ca-ES-valencia": "Este motiu no servix per a això.",
   },
   "adjustment.note_required": {
     en: "This reason needs a note.",
