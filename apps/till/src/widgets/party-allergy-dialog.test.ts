@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { WtButton, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { shownFootRefusal } from "./refusal-box.test-helpers.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
-import { closeRefusalBox } from "./refusal-box.test-helpers.js";
 
 const original = currentLocale();
 beforeEach(() => setLocale("en"));
@@ -262,10 +263,42 @@ describe("A669 refreshed editor recovery", () => {
     el.retryOnly = true;
     el.refusal = "The answer has not arrived";
     await el.updateComplete;
-    await closeRefusalBox();
     await click(el, "[data-none]");
     expect(result).toHaveLength(2);
     expect(result[1]).toEqual(result[0]);
+  });
+
+  it.each([
+    [390, 844],
+    [740, 360],
+  ] as const)("at %i×%i keeps both answers clear of the refusal's box", async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    el.refusal = "The answer has not arrived";
+    await el.updateComplete;
+    const box = await shownFootRefusal(el.shadowRoot!.querySelector("wt-dialog")!);
+    for (const answer of ["[data-none]", "[data-allergies]"])
+      expect(
+        box.getBoundingClientRect().top -
+          el.shadowRoot!.querySelector(answer)!.getBoundingClientRect().bottom,
+        answer,
+      ).toBeGreaterThanOrEqual(15.5);
+  });
+
+  it("keeps a long refusal under the heading on a small screen at the largest text", async () => {
+    await pageAt(320, 568, 130);
+    onTestFinished(resetPage);
+    setLocale("es-ES");
+    const el = await mount("allergies");
+    await click(el, "[data-primary]");
+    el.refusal = codeMessage("handover.stepping_down");
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    const box = await shownFootRefusal(dialog);
+    expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      dialog.shadowRoot!.querySelector(".heading-row")!.getBoundingClientRect().bottom,
+    );
   });
 
   it("ignores a refreshed view from another dialog opening", async () => {

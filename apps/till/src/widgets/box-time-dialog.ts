@@ -301,13 +301,16 @@ export class TillBoxTimeDialog extends LitElement {
             >${this.#button("close", "box_time.close", close, "cancel")}</wt-form-actions
           >`;
       case "refused":
-        return html`<wt-form-actions .error=${view.text}
-          >${this.#button("close", "box_time.close", close, "cancel")}${
-            view.checkAgain
-              ? this.#button("check-again", "box_time.check_again", () => void this.#check())
-              : nothing
-          }${view.admin ? this.#button("admin", "box_time.admin", () => void this.#askAdmin()) : nothing}</wt-form-actions
-        >`;
+        // The box floats, so it gives this view no size: the empty part makes it room in height, and
+        // `form-width` in width.
+        return html`<div data-refusal-steps></div>
+          <wt-form-actions .error=${view.text}
+            >${this.#button("close", "box_time.close", close, "cancel")}${
+              view.checkAgain
+                ? this.#button("check-again", "box_time.check_again", () => void this.#check())
+                : nothing
+            }${view.admin ? this.#button("admin", "box_time.admin", () => void this.#askAdmin()) : nothing}</wt-form-actions
+          >`;
       case "ask": {
         const differs = Math.abs(view.tillAt - view.boxAt) > AGREES_MS;
         const choice = (
@@ -389,6 +392,7 @@ export class TillBoxTimeDialog extends LitElement {
         ${trackDialog()}
         .open=${this.active}
         .heading=${t("box_time.title")}
+        ?form-width=${this.view.kind === "refused"}
         .dismissible=${!(this.view.kind === "ask" && this.view.sending !== null)}
         ?dismiss-on-backdrop=${this.view.kind === "ask" && !this.view.correcting}
         @wt-close=${(event: Event) => {
