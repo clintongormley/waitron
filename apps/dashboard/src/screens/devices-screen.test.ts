@@ -3543,6 +3543,14 @@ describe("the Edit dialog", () => {
       expect(groups[0]!.querySelectorAll("wt-combobox")).toHaveLength(5);
       expect(groups[0]!.querySelector("[data-test=edit-reader]")).not.toBeNull();
       expect(groups[1]!.querySelector("[data-test=edit-made-here]")).not.toBeNull();
+      const fieldBottom = (test: string) =>
+        field(el, test).shadowRoot!.querySelector("button.trigger")!.getBoundingClientRect().bottom;
+      const switchHeading = modal.querySelector("[data-test=edit-approved-profiles] legend")!;
+      const stationHeading = groups[1]!.querySelector("h3")!;
+      expect(switchHeading.getBoundingClientRect().top - fieldBottom("edit-profile")).toBeCloseTo(
+        stationHeading.getBoundingClientRect().top - fieldBottom("edit-reader"),
+        0,
+      );
       expect(modal.querySelector("wt-tabs, [role=tablist]")).toBeNull();
       expect(q(el, "[data-test=edit-save]")!.hasAttribute("disabled")).toBe(true);
     });

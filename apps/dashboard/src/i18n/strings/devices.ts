@@ -317,12 +317,14 @@ export const valencianDevices = {
   "search.clear": "Esborra la busca",
   "form.name_required": "Introduïx un nom",
   "devices.approved_profiles_hint":
-    "Qui haja iniciat la sessió en este dispositiu pot canviar a un perfil marcat que li permeta iniciar sessió. El perfil de dispositiu de dalt sempre està permés.",
+    "Qui haja iniciat la sessió ací pot canviar el dispositiu a un perfil marcat, si hi pot iniciar la sessió.",
   "devices.made_here": "És esta caixa en una estació de preparació?",
   "devices.made_here_hint":
     "Ací es preparen els plats d’esta estació. No se n’imprimix cap tiquet ni es mostren a les pantalles de cuina.",
   "devices.add": "Afig un dispositiu",
   "devices.add_title": "Afig un dispositiu",
+  "devices.add_help":
+    "El dispositiu apareix a les sol·licituds d’aparellament quan envies la sol·licitud des de la seua pantalla.",
   "devices.join_match_confirmed": "El número {number} coincidix.",
   "devices.join_profile_question": "Per a què s’usarà?",
   "devices.window_open":

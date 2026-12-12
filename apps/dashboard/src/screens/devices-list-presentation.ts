@@ -52,7 +52,7 @@ export const EQUIPMENT_CAPABILITIES = {
   cash_drawer: "open-cash-drawer",
   invoice: "print-receipt",
   card_terminal: "integrated-card-payment",
-} satisfies Record<EquipmentRole, string>;
+} as const satisfies Record<EquipmentRole, string>;
 
 export function noneFor(role: EquipmentRole): string {
   const printer = role === "receipt" || role === "payment_slip" || role === "invoice";

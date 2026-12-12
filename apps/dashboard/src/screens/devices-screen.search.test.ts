@@ -26,7 +26,11 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
     { factor: "kds", kind: "station", caps: [] },
     { factor: "kds", kind: "pass", caps: [] },
     { factor: "kds", kind: "pass_monitor", caps: [] },
-    { factor: "kds", kind: null, caps: [] },
+    {
+      factor: "kds",
+      kind: null,
+      caps: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
+    },
     { factor: "pos", kind: null, caps: [] },
     { factor: "pos", kind: null, caps: [], different: true },
     { factor: null, kind: null, caps: [] },
@@ -110,7 +114,7 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
       .map((f) => [f.name, t(f.labelKey)] as const);
     const visibleFields = [...actual.keys()];
     if (variant.factor === null) expect(visibleFields).toEqual(["name", "profileId"]);
-    if (variant.factor === "kds") expect(visibleFields).not.toContain("approvedProfileIds");
+    if (variant.factor === "kds") expect(visibleFields).toEqual(["name", "profileId"]);
     if (variant.factor === "pos" && variant.caps.length === 0)
       expect(visibleFields).toEqual([
         "name",

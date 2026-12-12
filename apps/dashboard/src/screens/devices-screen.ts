@@ -1,3 +1,4 @@
+import { profileAllows } from "@waitron/layouts/src/device-profile.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath, devicesAddress } from "../navigation.js";
@@ -90,6 +91,7 @@ import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 import type {
   DeviceProfile,
   DeviceRow,
+  EquipmentRole,
   FormFactor,
   JoinRequestRow,
   PairingModeState,
@@ -158,6 +160,10 @@ function switchableProfiles(
     : [];
 }
 
+function profileOffersEquipment(profile: DeviceProfile | undefined, role: EquipmentRole): boolean {
+  return profile !== undefined && profileAllows(profile, EQUIPMENT_CAPABILITIES[role]);
+}
+
 interface DeviceSettingData {
   deviceProfiles: DeviceProfile[];
 }
@@ -180,12 +186,12 @@ export function deviceSettingIsOffered(
   const profileId = device.deviceProfileId ?? "";
   const profile = data.deviceProfiles.find((p) => p.id === profileId);
   const printer = PRINTER_ROLES.find((role) => role.form === name);
-  if (printer) return profile?.capabilities.includes(EQUIPMENT_CAPABILITIES[printer.role]) ?? false;
+  if (printer) return profileOffersEquipment(profile, printer.role);
   switch (name) {
     case "approvedProfileIds":
       return switchableProfiles(profile, data.deviceProfiles).length > 0;
     case "defaultReaderId":
-      return profile?.capabilities.includes(EQUIPMENT_CAPABILITIES.card_terminal) ?? false;
+      return profileOffersEquipment(profile, "card_terminal");
     case "madeHereStationIds":
       return profile?.formFactor === "pos";
     default:
@@ -370,15 +376,19 @@ export class DevicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
+      .edit-section > .hint {
+        max-inline-size: var(--wt-form-max-width);
+      }
       .approved-profiles {
         min-inline-size: 0;
         margin: 0;
+        margin-block-start: var(--wt-space-3);
         padding: 0;
         border: 0;
       }
       .approved-profiles legend {
         padding: 0;
-        margin-block: var(--wt-space-3) var(--wt-space-2);
+        margin-block-end: var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);
@@ -1259,8 +1269,7 @@ export class DevicesScreen extends LitElement {
       this.readerState = "ready";
       this.#readerScope = draftScopeFor(this, {
         id: {},
-        current: () =>
-          this.#readerIsOffered() ? this.chosenReaderId : (this.#storedReader.id ?? ""),
+        current: () => this.#editReaderChoice(),
         snapshot: (value: string) => value,
         equal: (a, b) => a === b,
         restore: () => {},
@@ -1439,26 +1448,29 @@ export class DevicesScreen extends LitElement {
   }
 
   #editPrinterRoles(profile = this.#editProfile()): readonly PrinterRole[] {
-    return PRINTER_ROLES.filter(({ role }) =>
-      profile?.capabilities.includes(EQUIPMENT_CAPABILITIES[role]),
-    );
+    return PRINTER_ROLES.filter(({ role }) => profileOffersEquipment(profile, role));
   }
 
   #editPrinterChoice(role: PrinterRole): string | null {
     const device = this.editing!;
     if (
       this.editForm.profileId === device.deviceProfileId &&
-      !this.#editProfile()?.capabilities.includes(EQUIPMENT_CAPABILITIES[role.role])
+      !profileOffersEquipment(this.#editProfile(), role.role)
     )
       return this.#storedChoice(device, role);
     return this.editForm[role.form] || null;
   }
 
   #readerIsOffered(profile = this.#editProfile()): boolean {
-    return (
-      this.readerState !== "hidden" &&
-      (profile?.capabilities.includes(EQUIPMENT_CAPABILITIES.card_terminal) ?? false)
-    );
+    return this.readerState !== "hidden" && profileOffersEquipment(profile, "card_terminal");
+  }
+
+  #editReaderChoice(): string {
+    if (this.#readerIsOffered()) return this.chosenReaderId;
+    // The device save may finish while the separate reader reset still needs a retry.
+    return this.editForm.profileId === (this.#storedReader.profileId ?? "")
+      ? (this.#storedReader.id ?? "")
+      : "";
   }
 
   #printerChoice(printer: RolePrinter, drawer: boolean): ComboboxOption {
@@ -1567,7 +1579,7 @@ export class DevicesScreen extends LitElement {
     const submittedDevice = this.#editSnapshot();
     const editScope = this.#editScope;
     const readerScope = this.#readerScope;
-    const submittedReader = this.chosenReaderId;
+    const submittedReader = this.#editReaderChoice();
     try {
       await this.api.updateDevice(device.id, sent);
     } catch (error) {
@@ -1613,11 +1625,7 @@ export class DevicesScreen extends LitElement {
           : [deviceProfileId, ...approvedProfileIds],
     };
     const readerId = submittedReader === "" ? null : submittedReader;
-    if (
-      this.#readerIsOffered() &&
-      this.readerState === "ready" &&
-      readerId !== this.#storedReader.id
-    ) {
+    if (this.readerState === "ready" && readerId !== this.#storedReader.id) {
       // Saved separately: the reader belongs to the payments module.
       try {
         await this.api.setDeviceReader(device.id, readerId);
