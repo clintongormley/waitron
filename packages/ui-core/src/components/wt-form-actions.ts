@@ -79,11 +79,12 @@ export const footMessageStyles = css`
     --bleed-inline: var(--wt-space-5);
     --bleed-start: var(--wt-space-6);
     --bleed-end: var(--wt-space-6);
+    --wt-foot-message-room: 100dvh;
     position: absolute;
     inset-inline: calc(var(--wt-foot-message-inset, 0px) - var(--bleed-inline));
     bottom: calc(var(--wt-space-2) - var(--bleed-end));
     z-index: 2;
-    max-height: calc(var(--wt-foot-message-room, 100dvh) + var(--bleed-start) + var(--bleed-end));
+    max-height: calc(var(--wt-foot-message-room) + var(--bleed-start) + var(--bleed-end));
     padding: var(--bleed-start) var(--bleed-inline) var(--bleed-end);
     overflow-y: auto;
     overscroll-behavior: contain;
