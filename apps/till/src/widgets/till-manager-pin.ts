@@ -23,6 +23,7 @@ import {
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { pinDots, pinDotsStyles } from "./pin-dots.js";
 import "./numeric-pad.js";
+import { trackDialog } from "./track-dialog.js";
 
 export interface ManagerPinOptions {
   api: Pick<TillApi, "listManagerPinStaff" | "putManagerPin">;
@@ -250,6 +251,7 @@ export class TillManagerPin extends LitElement {
       ? t("visit.repeat_pin")
       : fill(t("manager_pin.choose"), { name: person.firstNames || person.displayName });
     return html`<wt-dialog
+      ${trackDialog()}
       full-screen
       .open=${true}
       .dismissible=${!this.busy}
