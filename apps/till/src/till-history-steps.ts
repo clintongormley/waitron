@@ -148,7 +148,8 @@ export function clearDocumentParentAfterBack(
 }
 
 /** `index`, or the index below the steps from there down that copy `step`: same history, route and
- * address. The address tells apart the floor and the Counter, whose routes are the same. */
+ * address. The address tells apart pages whose routes are the same: the floor, its rooms and the
+ * Counter's zones. */
 export function beforeDuplicateSteps(
   steps: ReadonlyMap<number, HistoryStep>,
   index: number,

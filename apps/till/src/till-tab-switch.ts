@@ -40,7 +40,8 @@ export function switchTab(
   return { tab, zone };
 }
 
-/** Shows the tab, and the Counter's zone, that a history entry's address names. */
+/** Shows the tab, and the Counter's zone, that a history entry's address names; on a phone, the
+ * floor when that zone cannot open. */
 export function restoreTabPage(
   screen: TillNavigationScreen,
   read: (key: string) => string | null,
@@ -73,8 +74,9 @@ export function onTabPage(
   );
 }
 
-/** Writes the room chosen in place of the window's step it is on. The room already shown writes
- * nothing, so closing that window removes its step as any other close does. */
+/** Writes the room chosen, in place of a window's step when the address is on one. A choice the
+ * address already holds writes nothing, so closing the window removes its step as any other close
+ * does. */
 export function writeRoom(
   address: { read(key: string): string | null },
   changes: Record<string, string | null>,

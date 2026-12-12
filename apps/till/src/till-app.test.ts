@@ -16821,7 +16821,7 @@ describe("till-app", () => {
           .shadowRoot!.querySelectorAll(DISH_NAMES),
       ].map((n) => n.textContent);
 
-    it("ignores the retired session menu key on login while menu changes stay out of history and leave the basket intact", async () => {
+    it("ignores the retired session menu key on login while a menu change leaves history on the entry it was on and the basket intact", async () => {
       sessionStorage.setItem("waitron.lastMenu", "cat-drinks");
       const { el } = await mountApp({ listDefaultZoneOffers: twoMenuProducts });
       const c = await toCounter(el);
@@ -17429,7 +17429,7 @@ describe("remembered dietary filters", () => {
     expect(names(live)).toEqual(["Ensalada"]);
   });
 
-  it("A738 shares filters across Counter and table Order without changing the basket or history", async () => {
+  it("A738 shares filters across Counter and table Order without changing the basket or the history entry it rests on", async () => {
     const almond: TillProduct = { ...salad, allergens: { nuts: { kinds: ["almonds"] } } };
     const walnut: TillProduct = {
       ...salad,

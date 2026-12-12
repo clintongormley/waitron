@@ -35,6 +35,7 @@ import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
 import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import { pushedPaths } from "../test/window-back.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -246,8 +247,6 @@ const zoneChooser = (el: TillApp) =>
   shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     "[data-floor-zone-chooser]",
   );
-const pushedPaths = (push: { mock: { calls: unknown[][] } }) =>
-  push.mock.calls.map((call) => new URL(String(call[2]), location.href).pathname);
 async function browserBack(el: TillApp) {
   const moved = new Promise((done) => addEventListener("popstate", done, { once: true }));
   history.back();

@@ -147,7 +147,7 @@ Owner scope: **all UI**. Landed as #249. Plan: UI navigation and controls.
   and the floor basket still take none.
 - Remember vegan, vegetarian, no-meat and no-fish filters throughout the login, shared by counter and
   table ordering. New and parked orders retain the selection; a new login clears it. Filter changes
-  add no browser history entries and leave the basket intact.
+  leave the till on the history entry it was on and leave the basket intact.
 - Enter submits an ordinary form through its existing action and validation. Multiline fields,
   selectors, file pickers and focused keypad buttons keep their normal keyboard behavior.
 - Show **English** or **Español** immediately, including before the language menu is opened.
