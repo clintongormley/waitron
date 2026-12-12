@@ -323,9 +323,24 @@ describe("till-station-queue", () => {
       ],
     };
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [counted],
+      groups: [
+        counted,
+        {
+          ...counted,
+          orderId: "other",
+          orderNumber: 8,
+          items: [{ ...counted.items[0]!, id: "ti-other", name: "Fish", quantity: "1.000" }],
+        },
+      ],
       stationId: "st-1",
     });
+    const row = (id: string) => el.shadowRoot!.querySelector(`[data-item="${id}"]`)!;
+    const nameOffset = (id: string) =>
+      row(id).querySelector(".dish-name")!.getBoundingClientRect().left -
+      row(id).getBoundingClientRect().left;
+    expect(nameOffset("ti-each")).toBe(nameOffset("ti-g"));
+    expect(nameOffset("ti-each")).toBeGreaterThan(nameOffset("ti-other"));
+
     const text = (id: string) =>
       el.shadowRoot!.querySelector(`[data-item="${id}"]`)!.textContent!.replace(/\s+/g, " ");
     expect(text("ti-each")).toContain("2 × Croqueta");
@@ -5178,7 +5193,14 @@ describe("A803 portion grouping: the station queue", () => {
     el.addEventListener("advance-dishes", (event) => events((event as CustomEvent).detail));
     await userEvent.click(row.querySelector(".line-name")!);
     expect(events).not.toHaveBeenCalled();
-    await undo.click();
+    const undoButton = row.querySelector<HTMLElement>("[data-undo-dish]")!;
+    undoButton.focus();
+    expect(el.shadowRoot!.activeElement).toBe(undoButton);
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement).toBe(undoButton);
+
+    await userEvent.keyboard("{Enter}");
     expect(events.mock.calls).toEqual([
       [{ itemIds: ["p1", "p2"], stationId: "st-1", to: "preparing" }],
     ]);

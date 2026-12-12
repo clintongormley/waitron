@@ -88,6 +88,8 @@ describe("A773 pass view", () => {
   it.each([
     { companions: [] },
     { companions: [requestedItem()] },
+    { companions: [passItem({ phase: "waiting", state: "queued" })] },
+    { companions: [passItem({ phase: "ready", state: "ready" })] },
     { companions: [passItem({ phase: "preparing", state: "preparing", informational: true })] },
     { companions: [passItem({ phase: "preparing", state: "preparing", visible: false })] },
   ])("leaves a held row uncaptioned with no visible cooking work (%#)", ({ companions }) => {

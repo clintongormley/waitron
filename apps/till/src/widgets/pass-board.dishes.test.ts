@@ -286,6 +286,9 @@ describe("A773 pass board widget: dishes", () => {
     expect(await namedIcons(withRef.querySelector(".extra-allergens")!)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
     ]);
+    expect(withRef.querySelector(".extra-allergens wt-icon")!.getBoundingClientRect().width).toBe(
+      26,
+    );
     expect(withRef.querySelector(".allergen-chip, [data-diet]")).toBeNull();
     expect(itemOf(el, "for").querySelector("[data-crossref]")!.textContent).toContain(
       "for BURG at Grill",

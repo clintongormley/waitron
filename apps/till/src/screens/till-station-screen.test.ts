@@ -5871,7 +5871,7 @@ describe("the device's kitchen columns", () => {
     expect(queueWidget(reopened.el)!.columns.hidden).not.toContain("overview");
   });
 
-  it("the device's kitchen columns: a layout saved before Overview shows Overview first, shown and open", async () => {
+  it("the device's kitchen columns: on a wide screen a layout saved before Overview opens with it first", async () => {
     localStorage.setItem(
       columnsKey("st-1"),
       JSON.stringify({
