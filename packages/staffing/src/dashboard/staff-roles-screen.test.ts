@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   LiveData,
   codeMessage,
@@ -113,7 +113,10 @@ let host: HTMLElement;
 let locale: string;
 let originalUrl: string;
 let originalState: unknown;
-beforeEach(() => {
+let viewport: { width: number; height: number };
+beforeEach(async () => {
+  viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1280, 844);
   originalUrl = location.href;
   originalState = history.state;
   locale = currentLocale();
@@ -121,8 +124,9 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
 });
-afterEach(() => {
+afterEach(async () => {
   host?.remove();
+  await page.viewport(viewport.width, viewport.height);
   history.replaceState(originalState, "", originalUrl);
   setLocale(locale);
   sessionStorage.clear();
@@ -164,6 +168,17 @@ const rowKeys = () => rows().map((row) => row.dataset.rowKey);
 const row = (id: string) => rows().find((found) => found.dataset.rowKey === id)!;
 const cells = (id: string) =>
   [...row(id).querySelectorAll("td")].map((cell) => cell.textContent!.trim());
+async function mountPhone(...args: Parameters<typeof mount>) {
+  await page.viewport(390, 844);
+  await mount(...args);
+  await expect.poll(() => table()!.hasAttribute("phone-rows")).toBe(true);
+}
+const phonePart = (id: string, part: string) =>
+  row(id).querySelector(`[part="phone-row-${part}"]`)!;
+const phoneText = (id: string, part: string) =>
+  phonePart(id, part)
+    .textContent!.replace(/[ \n]+/g, " ")
+    .trim();
 const menuItem = (test: string) =>
   table()!.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
 it("saves Works in and shows a painted-place refusal beside that choice", async () => {
@@ -636,21 +651,60 @@ describe("the staff roles page", () => {
   it("keeps the People names visible beside actions on a phone", async () => {
     const names = ["Diego Molina", "Sofia Navarro", "Javier Torres", "Lucia Fernandez"];
     const role = { ...waiter, holderIds: names };
-    await mount(
+    await mountPhone(
       fakeRequest(() => [role], {
         [`GET ${BASE}`]: () => ({ staffRoles: [listed(role, (name) => name)], areas: [] }),
       }),
     );
-    host.style.width = "390px";
-    const [, , peopleCell, actions] = [...row(role.id).querySelectorAll("td")];
+    const detail = phonePart(role.id, "detail");
+    const actions = row(role.id).querySelector("td[data-actions]")!;
     const text = document.createRange();
-    text.selectNodeContents(peopleCell!);
+    text.selectNodeContents(detail);
     const lines = [...text.getClientRects()];
-    expect(peopleCell!.textContent!.trim()).toBe(names.join(", "));
+    expect(phoneText(role.id, "detail")).toBe(
+      `Works\u00a0in:\u00a0Everywhere · People:\u00a0${names.join(", ")}`,
+    );
     expect(Math.max(...lines.map((line) => line.right))).toBeLessThan(
-      actions!.getBoundingClientRect().left,
+      actions.getBoundingClientRect().left,
     );
   });
+
+  it("shows a role's colour, name, places and people in its phone row", async () => {
+    const placed = {
+      ...listed(waiter),
+      worksIn: [
+        { kind: "department", id: "kitchen" },
+        { kind: "station", id: "bar" },
+      ],
+      places: [
+        { area: { kind: "department", id: "kitchen" }, name: "Kitchen" },
+        { area: { kind: "station", id: "bar" }, name: "Upstairs bar" },
+      ],
+    };
+    await mountPhone(
+      fakeRequest(() => [waiter], {
+        [`GET ${BASE}`]: () => ({ staffRoles: [placed, listed(runner)], areas: [] }),
+      }),
+    );
+    expect(phoneText("role-w", "title")).toBe("Waiter");
+    expect(phonePart("role-w", "title").querySelector('[part~="swatch-green"]')).not.toBeNull();
+    expect(phoneText("role-w", "detail")).toBe(
+      "Works\u00a0in:\u00a0Kitchen, Upstairs bar · People:\u00a0Ana, Marc",
+    );
+    expect(phoneText("role-r", "detail")).toBe("Works\u00a0in:\u00a0Everywhere · No people");
+  });
+
+  it.each([false, true])(
+    "links a phone row and gives it a menu unless read-only (%s)",
+    async (readOnly) => {
+      await mountPhone(
+        fakeRequest(() => [waiter]),
+        { readOnly },
+      );
+      expect(row("role-w").querySelector("a.row-activate") === null).toBe(readOnly);
+      expect(row("role-w").querySelector("wt-row-actions") === null).toBe(readOnly);
+    },
+  );
 
   it("centres the swatch on the name, and keeps the name on the row's text line", async () => {
     await mount(fakeRequest(() => [waiter]));

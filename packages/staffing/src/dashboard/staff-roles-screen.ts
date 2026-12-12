@@ -25,6 +25,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -57,6 +58,26 @@ function worksInCell(role: ListedStaffRole) {
   return role.places.length <= 3
     ? names
     : tf("staffing.role.holders_more", { names, count: String(role.places.length - 3) });
+}
+
+function nameCell(role: ListedStaffRole) {
+  return html`<span part="name"
+    ><span part=${`swatch swatch-${role.colour}`}></span><span>${role.name}</span></span
+  >`;
+}
+
+const peopleCell = (role: ListedStaffRole) => holderNames(role.holderNames, HOLDER_NAMES_SHOWN);
+
+function phoneRow(role: ListedStaffRole) {
+  return {
+    title: nameCell(role),
+    detail: html`${phoneRowLabelled(t("staffing.role.works_in"), worksInCell(role))} ·
+    ${
+      role.holderNames.length === 0
+        ? peopleCell(role)
+        : phoneRowLabelled(t("staffing.role.column.people"), peopleCell(role))
+    }`,
+  };
 }
 
 const swatchColours = unsafeCSS(
@@ -382,11 +403,7 @@ export class StaffRolesScreen extends LitElement {
       {
         key: "name",
         label: t("staffing.role.column.name"),
-        cell: (staffRole) =>
-          html`<span part="name"
-            ><span part=${`swatch swatch-${staffRole.colour}`}></span
-            ><span>${staffRole.name}</span></span
-          >`,
+        cell: nameCell,
       },
       {
         key: "works-in",
@@ -406,7 +423,7 @@ export class StaffRolesScreen extends LitElement {
         key: "people",
         choosable: "shown",
         label: t("staffing.role.column.people"),
-        cell: (staffRole) => holderNames(staffRole.holderNames, HOLDER_NAMES_SHOWN),
+        cell: peopleCell,
       },
     ];
     if (this.readOnly) return columns;
@@ -506,6 +523,7 @@ export class StaffRolesScreen extends LitElement {
         aria-label=${t("staffing.role.title")}
         .rows=${staffRoles ?? NO_STAFF_ROLES}
         .columns=${this.#columns()}
+        .phoneRow=${phoneRow}
         .rowKey=${(staffRole: ListedStaffRole) => staffRole.id}
         .rowClick=${this.readOnly ? undefined : (role: ListedStaffRole, opener: HTMLElement) => void this.#openEdit(role, opener)}
         .rowHref=${(role: ListedStaffRole) => staffRoleHref(role.id)}

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
@@ -11,8 +11,13 @@ import "./access-roles-screen.js";
 
 registerIcons(DASHBOARD_ICONS);
 const previous = currentLocale();
-afterEach(() => {
+let viewport: { width: number; height: number };
+beforeEach(() => {
+  viewport = { width: window.innerWidth, height: window.innerHeight };
+});
+afterEach(async () => {
   cleanupWidgets();
+  await page.viewport(viewport.width, viewport.height);
   setLocale(previous);
 });
 const permissions = Object.keys(PERMISSION_TEXT);
@@ -28,7 +33,25 @@ const roles = [
   },
 ] as const;
 describe.each(["light", "dark"] as const)("Access roles accessibility (%s)", (theme) => {
+  it("keeps the list's phone rows accessible", async () => {
+    await page.viewport(390, 844);
+    setLocale("en-GB");
+    const { el, host } = await mountWidget<AccessRolesScreen>(
+      "dashboard-access-roles-screen",
+      {
+        api: { listAccessRoles: async () => structuredClone(roles) } as unknown as DashboardApi,
+        viewerPermissions: permissions,
+      },
+      theme,
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect
+      .poll(() => table.shadowRoot!.querySelectorAll('[part="phone-row"]').length)
+      .toBe(3);
+    await expectNoA11yViolations(host);
+  });
   it("keeps the list, editor, locked Admin and both confirmations accessible", async () => {
+    await page.viewport(1280, 844);
     setLocale("en-GB");
     const { el, host } = await mountWidget<AccessRolesScreen>(
       "dashboard-access-roles-screen",

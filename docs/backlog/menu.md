@@ -301,7 +301,7 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
   `lower()` folds ASCII only (`packages/menu/src/product-names.ts`).
 
 
-- **Prep stations at phone width (watcher, 2026-11-13 23:51).** Use the existing whole-table wrapping; no per-column heading API. Remaining Spanish horizontal scrolling is accepted. The 390 px read-outs cases in `station-table.test.ts` check that headings wrap, names and read-outs stay within their cells, and Actions stays reachable; they do not pin a width or promise no scrolling for arbitrary names.
+- **Prep stations between phone and full width (watcher, 2026-11-13 23:51).** A phone shows one row per station (A1920, owner, 2026-12-07). Wider tables use the existing whole-table wrapping; no per-column heading API. The 800 px read-outs cases in `station-table.test.ts` check that headings wrap, names and read-outs stay within their cells, and Actions stays reachable; they do not pin a width or promise no scrolling for arbitrary names.
 
 - **Published declarations (owner, 2026-11-24,
   [section 8](../superpowers/specs/2026-11-24-customer-menu-design.md#8-allergens-and-diets-are-published)).**

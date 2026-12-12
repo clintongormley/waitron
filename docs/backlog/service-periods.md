@@ -217,8 +217,8 @@ the season painter continues saving through the season-week route._
   chosen on the screen, 2026-10-17, and sent to the owner as an FYI).** `HOLDER_NAMES_SHOWN`
   (`packages/staffing/src/dashboard/staff-roles-screen.ts`) stays 5, chosen on the demo venue: at
   1280 px wide, ten names (a role held by 12 people) overflowed the People cell and hid "plus 2
-  more", while five fit on one line; at 390 px the table scrolls sideways at either value. The
-  pictures are in #1828.
+  more", while five fit on one line. The pictures are in #1828. On a phone the same names wrap
+  under the role's name (A1920).
 
 - **The Calendar has no Year | Month switch; the title moves between views (A759, owner
   2026-10-16).** A month's name in the Year opens that month; in the Month's "‹ February 2026 ›" the

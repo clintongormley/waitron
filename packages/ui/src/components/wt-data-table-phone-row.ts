@@ -89,6 +89,10 @@ export function renderPhoneRow(
   </span>`;
 }
 
+/** Joins a label to its value with no-break spaces: the label and the value's first word split only when wider than the line. */
+export const phoneRowLabelled = (label: string, value: Content): TemplateResult =>
+  html`${label.replaceAll(" ", "\u00a0")}:&nbsp;${value}`;
+
 export const phoneJoinedRowInset = css`
   padding-inline-start: var(--wt-space-3);
 `;

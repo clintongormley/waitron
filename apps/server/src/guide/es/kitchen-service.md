@@ -477,8 +477,8 @@ aviso enseguida o **Dejar · sin aviso** para desactivarlo.
 ## Haz que una estación espere al pase {#station-waits}
 
 Para que el pase decida cuándo se preparan los platos de una estación, edítala en **Estaciones de
-preparación** y activa **En espera en el pase**. La tabla de estaciones muestra **Sí**
-o **No** en su columna **En espera en el pase**. Cuando el camarero pide después la preparación, los
+preparación** y activa **En espera en el pase**. La lista de estaciones muestra entonces
+**En espera en el pase** como **Sí** para ella. Cuando el camarero pide después la preparación, los
 platos de la estación van a la columna **Por marchar** del pase, y esperan en la pantalla de la
 estación hasta que el pase los marcha. Activarlo o desactivarlo solo decide adónde van los platos
 que se piden después; un plato ya pedido se queda donde está. Una exportación de la configuración
@@ -543,7 +543,7 @@ predeterminada, elige antes otra aquí.
 Los nombres en negrita muestran las estaciones elegidas en esa celda. Las celdas más claras siguen
 otra elección. Abre una celda para ver de dónde viene su elección o para elegir otra estación.
 
-En **Estaciones**, pulsa una fila para editar sus ajustes. Sigue un nombre de **Se muestra en**
+En **Estaciones**, pulsa una fila para editar sus ajustes. Sigue un nombre en **Se muestra en**
 para editar ese dispositivo. Si la estación no es la predeterminada, abre **Cuando está cerrada**.
 En **Al cerrar por hoy, enviar sus platos a**, elige la estación que se ofrece primero al cerrar
 esta por hoy, o deja **Preguntar cada vez**.

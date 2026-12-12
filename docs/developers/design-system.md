@@ -1176,7 +1176,9 @@ and tables with fewer than two movable columns. Browser tests check each added c
 For a dashboard list, give the table a `phoneRow(row, context)` callback that returns `title` and optional
 `end` and `detail` content. The second argument is the same context passed to a regular cell. Set `phoneRowLabel` if the summary needs a different heading from the
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
-pinned end columns and row controls. Top-level rows without an expand control start at the usual
+pinned end columns and row controls. For a detail that names its value, such as “Works in: Kitchen”,
+`phoneRowLabelled(label, value)` from `wt-data-table-phone-row.ts` keeps the label whole and beside
+the value’s first word. If the two together are wider than the line, the word splits. Top-level rows without an expand control start at the usual
 text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
 Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional

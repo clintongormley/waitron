@@ -798,7 +798,7 @@ export class PrepStationsScreen extends LitElement {
           station.id,
           {
             printedOn: printers.join(", ") || t("prep.no_printer"),
-            shownOn: html`${screenDevices(view.devices, station.id)}`,
+            shownOn: screenDevices(view.devices, station.id),
           },
         ];
       }),

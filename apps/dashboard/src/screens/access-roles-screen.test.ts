@@ -678,6 +678,23 @@ it.each([
     expect((q(el, submit) as HTMLElementTagNameMap["wt-button"]).disabled).toBe(false);
   },
 );
+it("shows each role's name and people count in its phone row", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mount();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+    const text = (part: string) =>
+      [...table.shadowRoot!.querySelectorAll(`[part="phone-row-${part}"]`)].map((node) =>
+        node.textContent!.trim(),
+      );
+    expect(text("title")).toEqual(["Staff", "Admin", "Accountant"]);
+    expect(text("detail")).toEqual(["People:\u00a03", "People:\u00a01", "People:\u00a02"]);
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
+});
 it("fits the role detail at phone width", async () => {
   await page.viewport(390, 844);
   try {

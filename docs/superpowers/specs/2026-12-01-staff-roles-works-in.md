@@ -60,6 +60,9 @@ decision 5 asks for.
    show-columns button. Name is always shown. On a phone the columns stay as on desktop and the
    table scrolls sideways (owner, choosing `list-390.png` as drawn over starting with People
    hidden on phones).
+   **2026-12-12, A1920:** the phone part is replaced by the owner's answer of 7 Dec 2026, "Yes,
+   every list (Recommended)": on a phone each role is one row, with Works in and People under its
+   name. See [the plan](../plans/2026-12-12-n-a1920-roles-and-stations-phone.md).
 5. **The dialog refuses a role with no places.** With "Only in these places" chosen and no place
    ticked, Places shows "Choose at least one place" under the field, the form's usual bottom
    message "Correct the highlighted fields to continue." appears, and Save stays disabled until a
