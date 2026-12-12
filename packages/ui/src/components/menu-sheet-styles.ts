@@ -16,7 +16,21 @@ export const sheetLayerStyles = css`
   overflow: hidden;
   border: 0;
   border-radius: 0;
-  background: var(--wt-color-scrim);
+  background: transparent;
+  &::before {
+    content: "";
+    position: absolute;
+    /* Under the sheet, which has no z-index of its own. */
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+    background: var(--wt-color-veil);
+    backdrop-filter: blur(var(--wt-blur-veil));
+    @media (prefers-reduced-transparency: reduce) {
+      background: var(--wt-color-veil-solid);
+      backdrop-filter: none;
+    }
+  }
 `;
 
 export const sheetLayerOpenStyles = css`
@@ -42,7 +56,8 @@ export const sheetSurfaceStyles = css`
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   overflow: hidden;
-  border: 0;
+  border: var(--wt-field-line-width) solid var(--wt-color-border);
+  border-block-end: 0;
   background: var(--wt-color-surface);
   --wt-form-actions-surface: var(--wt-color-surface);
   ${sheetTopStyles}

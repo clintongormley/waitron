@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, onTestFinished, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import {
   accessibleDialogs,
   actionSheetPart,
   cleanup,
+  elementPixels,
   expectShownOnlyAt,
   frames,
   host,
@@ -29,10 +30,19 @@ import "./wt-form-actions.js";
 import type { WtDialog } from "./wt-dialog.js";
 import { surfaceOutside } from "../modal-layer.js";
 
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    emulateReducedMotion: (reducedMotion: "reduce" | "no-preference" | null) => Promise<void>;
+    emulateReducedTransparency: (reduced: boolean) => Promise<void>;
+  }
+}
+
 afterEach(cleanup);
 
 const layer = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="layer"]')!;
 const sheet = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+const veil = (el: Element) => getComputedStyle(layer(el), "::before");
+const veiled = (of: CSSStyleDeclaration) => of.content !== "none" && of.display !== "none";
 const handle = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
 const back = (el: Element) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]');
 
@@ -338,12 +348,10 @@ it("gives a form actions row in a modal form the dialog's raised surface, not th
   );
 });
 
-it("marks the sheet over its own dimmed layer as a dialog but not a modal one, and wraps Tab inside it, in a bottom sheet and a wide panel", async () => {
+it("marks the sheet over its own veiled layer as a dialog but not a modal one, and wraps Tab inside it, in a bottom sheet and a wide panel", async () => {
   const el = await openSheet();
   expect(layer(el).matches(":popover-open")).toBe(true);
-  expect(getComputedStyle(layer(el)).backgroundColor, "the page behind is dimmed").not.toBe(
-    "rgba(0, 0, 0, 0)",
-  );
+  expect(veiled(veil(el)), "the page behind is veiled").toBe(true);
   const wraps = async (sheetEl: WtStepSheet) => {
     expect(sheet(sheetEl).getAttribute("role")).toBe("dialog");
     expect(sheet(sheetEl).hasAttribute("aria-modal")).toBe(false);
@@ -1546,13 +1554,13 @@ describe("continuing a menu sheet from its anchor", () => {
   });
 
   it.each([1280, 390])(
-    "opened while its anchor's menu is still open at %i wide, closes that menu once the step is seen, the page dimmed once on every frame",
+    "opened while its anchor's menu is still open at %i wide, closes that menu once the step is seen, the page veiled once on every frame",
     async (width) => {
       const { menu, panel, step } = await fromLowMenu();
       await page.viewport(width, 800);
       await frames(2);
       const menuLayer = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-      const seen: { shown: boolean; dims: number }[] = [];
+      const seen: { shown: boolean; veils: number }[] = [];
       let running = true;
       onTestFinished(() => {
         running = false;
@@ -1567,9 +1575,10 @@ describe("continuing a menu sheet from its anchor", () => {
           shown: open.some(([, surface]) =>
             surface!.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
           ),
-          dims: open.filter(
-            ([each]) => getComputedStyle(each!).backgroundColor !== "rgba(0, 0, 0, 0)",
-          ).length,
+          veils: open.filter(([each]) => {
+            const drawn = getComputedStyle(each!, "::before");
+            return veiled(drawn) && drawn.opacity === "1";
+          }).length,
         });
         requestAnimationFrame(tick);
       };
@@ -1582,7 +1591,7 @@ describe("continuing a menu sheet from its anchor", () => {
       running = false;
       expect(step.hasAttribute("data-placing")).toBe(false);
       expect(seen.filter((frame) => !frame.shown)).toEqual([]);
-      expect(seen.filter((frame) => frame.dims !== 1)).toEqual([]);
+      expect(seen.filter((frame) => frame.veils !== 1)).toEqual([]);
       expect(layer(step).matches(":popover-open")).toBe(true);
     },
   );
@@ -1715,7 +1724,7 @@ describe("continuing a menu sheet from its anchor", () => {
     { width: 390, seenFromFirstFrame: true },
     { width: 1280, seenFromFirstFrame: false },
   ])(
-    "opened with no menu open at $width wide, dims the page from its first frame",
+    "opened with no menu open at $width wide, veils the page from its first frame",
     async ({ width, seenFromFirstFrame }) => {
       await page.viewport(width, 900);
       const el = (await mount(
@@ -1725,7 +1734,7 @@ describe("continuing a menu sheet from its anchor", () => {
       opener.style.cssText = "position: fixed; width: 44px; height: 44px; left: 300px; top: 600px";
       host.append(opener);
       el.anchor = opener;
-      const seen: { shown: boolean; dimmed: boolean }[] = [];
+      const seen: { shown: boolean; veiled: boolean }[] = [];
       let running = true;
       onTestFinished(() => {
         running = false;
@@ -1734,7 +1743,7 @@ describe("continuing a menu sheet from its anchor", () => {
         if (!running) return;
         seen.push({
           shown: sheet(el).checkVisibility({ opacityProperty: true }),
-          dimmed: getComputedStyle(layer(el)).backgroundColor !== "rgba(0, 0, 0, 0)",
+          veiled: veiled(veil(el)),
         });
         requestAnimationFrame(tick);
       };
@@ -1744,7 +1753,7 @@ describe("continuing a menu sheet from its anchor", () => {
       await frames(3);
       running = false;
       expect(seen.length).toBeGreaterThan(2);
-      expect(seen.filter((frame) => !frame.dimmed)).toEqual([]);
+      expect(seen.filter((frame) => !frame.veiled)).toEqual([]);
       expect(seen[0]!.shown).toBe(seenFromFirstFrame);
       expect(seen.at(-1)!.shown).toBe(true);
     },
@@ -2327,7 +2336,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     );
   });
 
-  it("draws the dimmed page, the sheet surface, corners, handle, heading and Back from tokens", async () => {
+  it("draws the veiled page, the sheet surface, line, corners, handle, heading and Back from tokens", async () => {
     const el = (await mountThemed(
       '<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" message="Try again."><button>Entry error</button></wt-step-sheet>',
       theme,
@@ -2346,11 +2355,22 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     probe.style.fontWeight = "var(--wt-font-weight-bold)";
     const bold = getComputedStyle(probe).fontWeight;
 
-    host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-color-veil", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-blur-veil", "7px");
     host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-radius-lg", "19px");
-    expect(getComputedStyle(layer(el)).backgroundColor).toBe("rgb(1, 2, 3)");
+    expect(getComputedStyle(layer(el)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect([veil(el).backgroundColor, veil(el).backdropFilter]).toEqual([
+      "rgb(1, 2, 3)",
+      "blur(7px)",
+    ]);
     const drawn = getComputedStyle(sheet(el));
+    for (const side of ["Top", "Left", "Right"] as const)
+      expect([drawn[`border${side}Width`], drawn[`border${side}Color`]]).toEqual([
+        "1px",
+        "rgb(4, 5, 6)",
+      ]);
+    expect(drawn.borderBottomWidth).toBe("0px");
     expect(drawn.backgroundColor).toBe(read("--wt-color-surface"));
     expect([drawn.borderTopLeftRadius, drawn.borderTopRightRadius]).toEqual(["19px", "19px"]);
     expect(drawn.borderBottomLeftRadius).toBe("0px");
@@ -2378,7 +2398,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
   });
 
-  it("draws each answer and its separator across the full width of the sheet", async () => {
+  it("draws each answer and its separator across the full width inside the sheet's side lines", async () => {
     await page.viewport(390, 844);
     try {
       const el = (await mountThemed(
@@ -2394,8 +2414,8 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       const box = sheet(el).getBoundingClientRect();
       for (const answer of el.querySelectorAll("wt-answer-row")) {
         const row = answer.shadowRoot!.querySelector("button")!;
-        expect(row.getBoundingClientRect().left).toBe(box.left);
-        expect(row.getBoundingClientRect().right).toBe(box.right);
+        expect(row.getBoundingClientRect().left).toBe(box.left + 1);
+        expect(row.getBoundingClientRect().right).toBe(box.right - 1);
         const line = getComputedStyle(row);
         expect([line.borderBlockEndWidth, line.borderBlockEndColor]).toEqual(["1px", border]);
       }
@@ -2780,4 +2800,64 @@ test("a row menu's panel takes its row's top corners only while it is drawn leve
   } finally {
     await page.viewport(1280, 900);
   }
+});
+
+describe("the veil over the page", () => {
+  afterEach(async () => {
+    await commands.emulateReducedTransparency(false);
+    await page.viewport(1280, 900);
+  });
+
+  it("covers the window beside the sheet's inline inset and lets a tap on it close the sheet", async () => {
+    await page.viewport(390, 844);
+    const el = await openSheet('style="--wt-row-actions-sheet-inline-inset: 100px 50px"');
+    const { left, right, top, bottom } = veil(el);
+    expect([left, right, top, bottom]).toEqual(["100px", "50px", "0px", "0px"]);
+    const box = sheet(el).getBoundingClientRect();
+    expect([box.left, box.right]).toEqual([100, 340]);
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) =>
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason),
+    );
+    await userEvent.click(layer(el), { position: { x: 200, y: 20 } });
+    expect(reasons).toEqual(["backdrop"]);
+  });
+
+  it("lies under the sheet when nothing moves", async () => {
+    await commands.emulateReducedMotion("reduce");
+    onTestFinished(() => commands.emulateReducedMotion(null));
+    const el = await openSheet();
+    host.style.setProperty("--wt-color-veil", "rgb(255, 0, 0)");
+    host.style.setProperty("--wt-color-surface", "rgb(0, 0, 255)");
+    const at = await elementPixels(layer(el));
+    const box = sheet(el).getBoundingClientRect();
+    expect(at(box.left + 3, box.bottom - 6)).toEqual([0, 0, 255]);
+    expect(at(box.left + 3, box.top - 60)).toEqual([255, 0, 0]);
+  });
+
+  it("is denser and not blurred under reduced transparency", async () => {
+    await commands.emulateReducedTransparency(true);
+    const el = await openSheet();
+    host.style.setProperty("--wt-color-veil-solid", "rgb(1, 2, 3)");
+    expect([veil(el).backgroundColor, veil(el).backdropFilter]).toEqual(["rgb(1, 2, 3)", "none"]);
+  });
+
+  it("leaves a wide panel beside its anchor a line all round, and one joined to the bar none at its foot", async () => {
+    await page.viewport(1280, 900);
+    host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
+    for (const [attributes, foot] of [
+      ["", "1px"],
+      ["dock-to-bar", "0px"],
+    ] as const) {
+      const { el } = await anchoredSheet("left: 600px; top: 600px", attributes);
+      const line = getComputedStyle(sheet(el));
+      expect([
+        line.borderTopWidth,
+        line.borderLeftWidth,
+        line.borderRightWidth,
+        line.borderBottomWidth,
+      ]).toEqual(["1px", "1px", "1px", foot]);
+      cleanup();
+    }
+  });
 });

@@ -1,6 +1,6 @@
 import { registerIcons } from "./wt-icon.js";
 import { html, nothing, render } from "lit";
-import { afterEach, describe, expect, it, test, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
@@ -335,6 +335,12 @@ test.each([
   ).toEqual(scenario.order);
 });
 
+/** The box inside the 1 px line along a menu sheet's top and sides. */
+function insideLine(sheet: Element) {
+  const { top, left, right } = sheet.getBoundingClientRect();
+  return { top: top + 1, left: left + 1, right: right - 1 };
+}
+
 async function menuSheet(contents: string, attributes = "") {
   const el = await mount(
     `<wt-row-actions label="Table 4" bottom-sheet ${attributes}>${contents}</wt-row-actions>`,
@@ -401,7 +407,8 @@ test("the sheet ends above the bar and paints a border under every full-width ac
       "<div data-sheet-heading>Service</div><wt-menu-row action label='Edit'></wt-menu-row><button style='padding:0'><wt-menu-row label='Join'></wt-menu-row></button>",
       'sheet-heading="Table actions" style="--wt-menu-sheet-bottom-offset: 80px"',
     );
-    host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-color-veil", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-blur-veil", "7px");
     host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-radius-lg", "19px");
@@ -409,11 +416,20 @@ test("the sheet ends above the bar and paints a border under every full-width ac
     await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(764, 0);
     expect(sheet.getBoundingClientRect().width).toBe(390);
     expect(popup.getBoundingClientRect().bottom).toBe(764);
-    expect(getComputedStyle(popup).backgroundColor).toBe("rgb(1, 2, 3)");
+    expect(getComputedStyle(popup).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    const veil = getComputedStyle(popup, "::before");
+    expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(1, 2, 3)", "blur(7px)"]);
+    const edge = getComputedStyle(sheet);
+    for (const side of ["Top", "Left", "Right"] as const)
+      expect([edge[`border${side}Width`], edge[`border${side}Color`]]).toEqual([
+        "1px",
+        "rgb(4, 5, 6)",
+      ]);
+    expect(edge.borderBottomWidth).toBe("0px");
     for (const width of [390, 1280]) {
       await page.viewport(width, 844);
       await expect.poll(() => sheet.getBoundingClientRect().width).toBe(width === 390 ? 390 : 420);
-      const box = sheet.getBoundingClientRect();
+      const box = insideLine(sheet);
       expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(10, 11, 12)");
       expect(getComputedStyle(sheet).borderTopLeftRadius).toBe("19px");
       expect(getComputedStyle(el.querySelector("button")!).borderBlockEndWidth).toBe("0px");
@@ -436,8 +452,21 @@ test("the sheet ends above the bar and paints a border under every full-width ac
   }
 });
 
+test("the veil covers only the window inside the sheet's inline inset, and is denser and not blurred under reduced transparency", async () => {
+  await commands.emulateReducedTransparency(true);
+  onTestFinished(() => commands.emulateReducedTransparency(false));
+  const { popup } = await menuSheet(
+    "<button>Edit</button>",
+    'style="--wt-row-actions-sheet-inline-inset: 100px 50px"',
+  );
+  host.style.setProperty("--wt-color-veil-solid", "rgb(1, 2, 3)");
+  const veil = getComputedStyle(popup, "::before");
+  expect([veil.left, veil.right]).toEqual(["100px", "50px"]);
+  expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(1, 2, 3)", "none"]);
+});
+
 describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s theme)", (theme) => {
-  test("uses the theme border and sits 12 px below the top edge", async () => {
+  test("uses the theme border and sits 12 px below the line along the top edge", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mountThemed(
@@ -454,7 +483,7 @@ describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s them
       const drawn = getComputedStyle(handle);
       expect([drawn.width, drawn.height, drawn.backgroundColor]).toEqual(["40px", "5px", border]);
       expect(drawn.backgroundColor).not.toBe(getComputedStyle(sheet).backgroundColor);
-      expect(handle.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(12);
+      expect(handle.getBoundingClientRect().top - insideLine(sheet).top).toBe(12);
     } finally {
       await page.viewport(1280, 900);
     }
@@ -478,7 +507,7 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
     expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
     expect(sheet.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
     const first = el.querySelector("button")!;
-    expect(first.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(16);
+    expect(first.getBoundingClientRect().top - insideLine(sheet).top).toBe(16);
     expect(getComputedStyle(actionSheetPart(popup, "handle")).display).toBe("none");
     expect(popup.getBoundingClientRect()).toMatchObject({ left: 0, width: 481 });
 
@@ -496,7 +525,7 @@ test("a wide menu's heading starts at the top of its panel", async () => {
   const panel = actionSheetPart(popup);
   const heading = panel.querySelector("h2")!;
   await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
-  expect(heading.getBoundingClientRect().top).toBeCloseTo(panel.getBoundingClientRect().top, 1);
+  expect(heading.getBoundingClientRect().top).toBeCloseTo(insideLine(panel).top, 1);
 });
 
 test.each([
@@ -892,7 +921,7 @@ test("rows in a wide menu without a fixed heading scroll through its top gap", a
     const panel = actionSheetPart(popup, "sheet");
     const rows = actionSheetPart(popup, "rows");
     const first = el.querySelector("button")!;
-    const panelTop = panel.getBoundingClientRect().top;
+    const panelTop = insideLine(panel).top;
     const firstTop = () => first.getBoundingClientRect().top;
     expect(firstTop() - panelTop).toBe(16);
 
@@ -1788,7 +1817,8 @@ describe("opens-below", () => {
       el.opensBelow = true;
       el.style.setProperty("--wt-keyboard-inset", "36px");
       el.style.setProperty("--wt-keyboard-top", "24px");
-      el.style.setProperty("--wt-color-scrim", "rgb(9, 10, 11)");
+      el.style.setProperty("--wt-color-veil", "rgb(9, 10, 11)");
+      expect(getComputedStyle(popup, "::before").content).toBe("none");
       el.style.setProperty("--wt-color-surface", "rgb(12, 13, 14)");
       await el.updateComplete;
       await userEvent.click(trigger);
@@ -1804,7 +1834,7 @@ describe("opens-below", () => {
         expect(box.top).toBeGreaterThanOrEqual(24 + trigger.getBoundingClientRect().height);
       });
       expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(12, 13, 14)");
-      expect(getComputedStyle(popup).backgroundColor).toBe("rgb(9, 10, 11)");
+      expect(getComputedStyle(popup, "::before").backgroundColor).toBe("rgb(9, 10, 11)");
       const rows = actionSheetPart(popup, "rows");
       expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
       el.style.setProperty("--wt-menu-sheet-bottom-offset", "36px");

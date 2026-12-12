@@ -2,6 +2,7 @@ import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/con
 import { playwright } from "@vitest/browser-playwright";
 import type { BrowserCommand } from "vitest/node";
 import { parkPointerCommands } from "./src/vitest-park-pointer.js";
+import { emulateReducedTransparency } from "./test/reduced-transparency.js";
 
 type ColorScheme = "light" | "dark" | null;
 type ReducedMotion = "reduce" | "no-preference" | null;
@@ -197,6 +198,7 @@ export default defineConfig({
         refuseQrDecoderChunk,
         emulateColorScheme,
         emulateReducedMotion,
+        emulateReducedTransparency,
         emulateForcedColors,
         clickForNewPage,
         ...parkPointerCommands,

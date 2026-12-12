@@ -179,8 +179,8 @@
   --wt-shadow-2: 0 8px 24px rgb(0 0 0 / 0.16);
   --wt-color-menu-sheet-edge-shadow: color-mix(in srgb, var(--wt-color-scrim) 8%, transparent);
   --wt-menu-sheet-shadow: 0 -8px 24px rgb(0 0 0 / 0.2);
-  /* The light veil over what a dropdown left open in place covers (the till's menu box); dialogs,
-     sheets and drawers keep the dark scrim. Solid is for reduced transparency, with no blur. */
+  /* The light veil over the page behind a menu sheet, and over what the till's menu box covers;
+     dialogs and drawers keep the dark scrim. Solid is for reduced transparency, with no blur. */
   --wt-color-veil: color-mix(in srgb, var(--wt-color-bg) 70%, transparent);
   --wt-color-veil-solid: color-mix(in srgb, var(--wt-color-bg) 85%, transparent);
   --wt-blur-veil: 4px;

@@ -92,9 +92,9 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) [popover] {
         padding-block-start: max(var(--wt-keyboard-top), var(--wt-step-sheet-panel-top, 0px));
       }
-      /* The menu it continues still dims the page. */
-      :host([data-over-menu]) [popover] {
-        background: transparent;
+      /* The menu it continues still veils the page. */
+      :host([data-over-menu]) [popover]::before {
+        display: none;
       }
       .sheet {
         display: flex;
@@ -150,6 +150,9 @@ export class WtStepSheet extends LitElement {
       }
       wt-dialog .sheet {
         max-height: none;
+      }
+      :where(wt-dialog) .sheet {
+        border: 0;
       }
       wt-dialog .rows {
         padding-inline: var(--wt-space-4);
@@ -212,6 +215,9 @@ export class WtStepSheet extends LitElement {
         padding-block-start: var(--wt-space-4);
         border-radius: var(--wt-radius-lg);
         box-shadow: var(--wt-shadow-2);
+      }
+      :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       :host([dock-to-bar][data-sheet-panel]) .sheet {
         border-end-start-radius: 0;
