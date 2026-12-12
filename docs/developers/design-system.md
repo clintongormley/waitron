@@ -3021,8 +3021,14 @@ edge above the buttons cuts no key row. With no wait running (a wrong PIN, say) 
 first scrolls to the top of the rows, as far as they scroll. Then, where a key row is cut, they scroll back just far
 enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
 just far enough that it lies wholly above; while the approver waits out too many wrong PINs they
-always scroll on. While the refusal's line shows, that last check repeats whenever the rows
-change size, as when the device turns.
+always scroll on. While the refusal shows, until a digit is typed, that last check repeats
+whenever the rows change size, as when the device turns.
+In every form the refusal is a strip just above **Cancel** and **Authorise**, as wide as the two
+together: the floating refusal box's surface, edge, warning sign and 16 px words
+(`dangerPanelStyles` with `data-floating-refusal`), in the page rather than floating, with no shadow
+and no Close. A wrong PIN's strip stays while the next PIN is typed, so the keys do not move, and goes
+when **Authorise** is pressed or another approver is chosen. The strip counting down a wait goes when
+the wait ends or another approver is chosen. The strip is announced as an alert.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 

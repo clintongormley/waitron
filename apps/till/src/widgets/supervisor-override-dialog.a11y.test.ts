@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -81,6 +81,25 @@ describe.each(["light", "dark"] as const)(
       await chooseApprover(el, "sup-1");
       el.error = { code: "pin.throttled", retryAfterSeconds: 30, personId: "sup-1" };
       await el.updateComplete;
+      await expectNoA11yViolations(host);
+    });
+
+    it("has no violations in the sheet with a wrong PIN, or while the wait counts down", async () => {
+      setLocale("en-GB");
+      const { el, host } = await mountWidget<TillSupervisorOverrideDialog>(
+        "till-supervisor-override-dialog",
+        {
+          authorizers,
+          sheet: { heading: "Refund approval", prompt: "Hand them the phone." },
+        },
+        theme,
+      );
+      await chooseApprover(el, "sup-1");
+      el.error = { code: "pin.invalid", personId: "sup-1" };
+      await expect.element(page.getByRole("alert")).toHaveTextContent("Wrong PIN.");
+      await expectNoA11yViolations(host);
+      el.error = { code: "pin.throttled", retryAfterSeconds: 30, personId: "sup-1" };
+      await expect.element(page.getByRole("alert")).toHaveTextContent("Too many wrong PINs.");
       await expectNoA11yViolations(host);
     });
 

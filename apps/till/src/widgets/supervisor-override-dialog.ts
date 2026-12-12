@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { PropertyValues } from "lit";
-import { baseStyles, formMessage, formMessageStyles, leaveCoordinatorFor } from "@waitron/ui";
+import { baseStyles, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -11,6 +11,7 @@ import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import { CountdownController } from "../state/countdown-controller.js";
+import { dangerPanelIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -89,7 +90,7 @@ export function overrideErrorText(code: string): string {
 export class TillSupervisorOverrideDialog extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
+    dangerPanelStyles(".refusal-strip"),
     css`
       .prompt {
         margin: 0 0 var(--wt-space-3);
@@ -123,8 +124,21 @@ export class TillSupervisorOverrideDialog extends LitElement {
       }
 
       /* A long refusal wraps rather than widening the window. */
-      .window-actions .form-message {
+      .refusal {
         contain: inline-size;
+        --wt-floating-refusal-font-size: calc(
+          (var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2
+        );
+      }
+
+      .refusal-strip[data-floating-refusal] {
+        box-shadow: none;
+        /* Room for the Spanish countdown on two lines in a 390 px wide window. */
+        padding-inline: var(--wt-space-2) calc(var(--wt-space-1) / 2);
+      }
+
+      .refusal-strip[data-floating-refusal] > [data-danger-title] {
+        text-wrap: balance;
       }
 
       .approval-sheet {
@@ -408,8 +422,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   /** A freshly-delivered refusal for the chosen approver (the parent nulls then re-sets it per
-   * attempt) must show, even after the operator dismissed the previous one by typing — so any
-   * change to `error` re-arms it. */
+   * attempt) must show, even after the next Authorise dismissed the previous one — so any change
+   * to `error` re-arms it. */
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("error")) {
       // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
@@ -449,7 +463,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (!this.isConnected || !this.active || this.busy) return;
     this.pin = (event as CustomEvent<{ value: string }>).detail.value;
     this.#scope?.changed();
-    this.dismissed = true;
+    // Once typing, the rows stay where the person scrolls them.
+    this.#refit.disconnect();
   }
 
   #confirm(): void {
@@ -459,6 +474,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     const pin = this.pin;
     this.pin = "";
     this.#scope?.commit("");
+    this.dismissed = true;
     this.dispatchEvent(
       new CustomEvent<OverrideConfirmDetail>("override-confirm", {
         detail: { personId: person.personId, pin },
@@ -556,9 +572,22 @@ export class TillSupervisorOverrideDialog extends LitElement {
     </wt-button>`;
   }
 
+  /** Stays while the next PIN is typed: going mid-PIN, it would move the keys. */
+  #renderRefusal() {
+    const text = this.#errorText();
+    return text === ""
+      ? nothing
+      : html`<div slot="message" class="refusal" role="alert" data-error>
+          <div class="refusal-strip" data-floating-refusal="sentence">
+            ${dangerPanelIcon("warning")}
+            <p data-danger-title>${text}</p>
+          </div>
+        </div>`;
+  }
+
   #renderActions(cancel: () => void) {
     return html`<wt-foot-button-bar layout="row">
-      ${formMessage(this.#errorText(), "message")}
+      ${this.#renderRefusal()}
       <wt-button class="cancel" variant="secondary" @click=${cancel}
         >${t("action.cancel")}</wt-button
       >

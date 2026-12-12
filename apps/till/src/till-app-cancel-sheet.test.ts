@@ -1739,13 +1739,15 @@ describe("a table's dish cancel the box says would close the bill", () => {
     },
   );
 
-  it("leaves the rows where the person scrolled them when the till resizes after a typed digit cleared the wrong PIN", async () => {
+  it("leaves the rows where the person scrolled them when the till resizes after a digit typed under the wrong PIN", async () => {
     await page.viewport(844, 390);
     try {
       const { el, step } = await tappedRefusal({ code: "pin.invalid" });
       await frames();
       await typeApproverPin(step, "5");
-      expect(step.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
+        "Wrong PIN.",
+      );
       const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
       const before = stepBoxes(el);
       const key = before.keys.find(({ bottom }) => bottom > before.actions.top) ?? before.keys[0]!;
