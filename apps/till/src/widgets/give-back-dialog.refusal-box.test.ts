@@ -36,19 +36,27 @@ const frames = async (count = 6) => {
   for (let at = 0; at < count; at += 1) await new Promise(requestAnimationFrame);
 };
 
-async function mount(correction: InvoiceCorrectionView, api = fakeGiveBackApi()) {
+async function mount(
+  correction: InvoiceCorrectionView,
+  api = fakeGiveBackApi(),
+  theme: "light" | "dark" = "light",
+) {
   api.readGiveBack.mockResolvedValue({ ...VIEW, underWay: correction });
   api.getInvoiceCorrection.mockResolvedValue(correction);
-  const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
-    api,
-    session: new GiveBackSession(SCOPE, api),
-    corrections: new InvoiceCorrectionSession(SCOPE, api),
-    refunds: refundsOn(api),
-    capabilities: ["take-cash", "integrated-card-payment"],
-    saleId: "sale-1",
-    invoiceNumber: "A/1042",
-    namesLocale: "en",
-  });
+  const { el } = await mountWidget<TillGiveBackDialog>(
+    "till-give-back-dialog",
+    {
+      api,
+      session: new GiveBackSession(SCOPE, api),
+      corrections: new InvoiceCorrectionSession(SCOPE, api),
+      refunds: refundsOn(api),
+      capabilities: ["take-cash", "integrated-card-payment"],
+      saleId: "sale-1",
+      invoiceNumber: "A/1042",
+      namesLocale: "en",
+    },
+    theme,
+  );
   await expect.poll(() => view(el)?.querySelector("[data-choice=check]")).toBeTruthy();
   return { el, api };
 }
@@ -99,7 +107,7 @@ describe("the next step in an unfinished refund, drawn above the window's foot",
     expect(top(button(el, "[data-close]"))).toBeCloseTo(closeAt, 0);
   });
 
-  it("is scrolled clear of the box in a window too short for its steps, and ✕ moves nothing", async () => {
+  it("is scrolled clear of the box with its help line in a window too short for its steps, and ✕ moves nothing", async () => {
     await viewport(740, 360);
     const { el, api } = await mount(UNDER_WAY);
     api.fileInvoiceCorrection.mockRejectedValue(lost());
@@ -108,7 +116,9 @@ describe("the next step in an unfinished refund, drawn above the window's foot",
 
     await unanswered(el, "[data-choice=stop]");
     expect(panel(el).scrollTop).toBeGreaterThan(0);
-    expect(top(banner(el)) - bottom(stop)).toBeGreaterThanOrEqual(15.5);
+    const help = view(el)!.querySelector("[data-hint=stop]")!;
+    expect(bottom(help)).toBeGreaterThan(bottom(stop));
+    expect(top(banner(el)) - bottom(help)).toBeGreaterThanOrEqual(15.5);
 
     const stood = top(stop);
     await closeBox(el);
@@ -187,3 +197,16 @@ it.each([
   const box = await shownFootRefusal(root.querySelector("wt-dialog")!);
   expect(top(box) - bottom(choice()!)).toBeGreaterThanOrEqual(15.5);
 });
+
+it.each(["light", "dark"] as const)(
+  "paints the row holding Close as the page behind it in the %s theme",
+  async (theme) => {
+    const { el } = await mount(UNDER_WAY, fakeGiveBackApi(), theme);
+    const paint = (node: Element) => getComputedStyle(node).backgroundColor;
+    const row = view(el)!.querySelector("wt-form-actions")!;
+    const page = paint(el.shadowRoot!.querySelector("wt-full-screen-panel")!);
+    expect(page).not.toBe("rgba(0, 0, 0, 0)");
+    expect(paint(row)).toBe(page);
+    expect(paint(row.shadowRoot!.querySelector(".below")!)).toBe(page);
+  },
+);

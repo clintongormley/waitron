@@ -505,7 +505,7 @@ export class TillGiveBackUnderWay extends LitElement {
     variant = "secondary",
     barred = false,
   ) {
-    return html`<div class="choice">
+    return html`<div class="choice" data-refusal-step>
       <wt-button
         variant=${variant}
         data-choice=${name}
