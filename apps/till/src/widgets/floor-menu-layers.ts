@@ -136,8 +136,13 @@ class TillFloorMenuLayers extends LitElement {
     if (event.target !== this.#popup) return;
     if (!(event as CustomEvent<{ open: boolean }>).detail.open) {
       this.#stopScrollHints();
-      this.layer = "";
       return;
+    }
+    // Back to the first page as it opens, not as it closes: the sheet slides away as it was. Drawn
+    // now, since the menu focuses its first row straight after this event.
+    if (this.layer) {
+      this.layer = "";
+      this.performUpdate();
     }
     if (this.menu) return;
     const rows = this.assignedSlot?.assignedSlot?.parentElement;

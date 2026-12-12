@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, endSlide, frames } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, openTillMore, signedInAccount } from "./test-helpers.js";
 import { TillShell } from "./till-shell.js";
@@ -99,6 +100,38 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   expect(picked).toEqual([{ code: "es-ES" }]);
   await expect.element(language).not.toBeInTheDocument();
   await expect.poll(() => row.query()?.matches(":focus")).toBe(true);
+});
+
+/** What has focus inside `el`, across shadow roots. */
+function focusedIn(el: Element): Element | null {
+  let active = el.shadowRoot!.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+it("More keeps the page it shows while it slides away, and opens at its first page again", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    transferAvailable: true,
+    affordances: ["find-bill"],
+  });
+  const more = await openTillMore(el);
+  const first = focusedIn(el);
+  expect(first).not.toBeNull();
+  more.querySelector<HTMLElement>('[data-floor-layer-link="bills"]')!.click();
+  await vi.waitFor(() => expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull());
+  const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const sheet = actionSheetPart(popup);
+  const { height } = sheet.getBoundingClientRect();
+  more.style.setProperty("--wt-duration-move", "9s");
+  more.hide();
+  await frames(2);
+  expect(sheet.getBoundingClientRect().height).toBe(height);
+  await endSlide(popup, sheet);
+  expect(popup.matches(":popover-open")).toBe(false);
+  more.show();
+  expect(more.querySelector("[data-floor-layer-back]")).toBeNull();
+  expect(more.querySelector('[data-floor-layer-link="bills"]')).not.toBeNull();
+  expect(focusedIn(el)).toBe(first);
 });
 
 it("opens Transfers from More with the keyboard", async () => {

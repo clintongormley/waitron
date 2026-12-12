@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
-import { actionSheetPart, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlide, frames, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { WtRowActions } from "@waitron/ui";
@@ -2359,6 +2359,25 @@ describe.each(kinds)("the table order side by side with the keyboard up on %s", 
     expect(within(topBar(el), menu)).toBe(true);
     expect(root(el).querySelector(".bill-menu")).toBe(menu);
     expect(popup.matches(":popover-open")).toBe(true);
+  });
+
+  it("at 1280 × 640 leaves the bill's menu closed when the bill controls leave the order's rows while it slides away", async () => {
+    const { el, device } = await orderWithKeyboard(220);
+    await expectWholeAboveDock(el, "Dish 3", 220);
+    const menu = root(el).querySelector<WtRowActions>(".bill-menu")!;
+    menu.style.setProperty("--wt-duration-move", "9s");
+    const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    menu.show();
+    await frames(2);
+    await endSlide(popup, actionSheetPart(popup));
+    menu.hide();
+    await frames(2);
+    expect(popup.matches(":popover-open"), "still sliding away").toBe(true);
+    await device.shows(640);
+    await resized(el);
+    await el.updateComplete;
+    expect(within(pane(el), menu)).toBe(false);
+    expect(popup.matches(":popover-open")).toBe(false);
   });
 
   it("at 844 × 390 keeps the bill controls in the order's rows when the keyboard goes", async () => {
