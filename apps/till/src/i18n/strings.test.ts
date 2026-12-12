@@ -754,6 +754,14 @@ describe("Print the bill's refused wording", () => {
       "es-ES",
       "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Si devuelves el importe de un plato de una factura completa a nombre de un cliente, se emite una factura por la devolución.",
     ],
+    [
+      "ca-ES",
+      "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
+    ],
+    [
+      "ca-ES-valencia",
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
+    ],
   ])(
     "says in %s that the bill was not printed and that refunding a dish on a full invoice naming a customer issues a corrective invoice",
     (locale, message) => {
