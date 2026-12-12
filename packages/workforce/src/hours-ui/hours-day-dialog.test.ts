@@ -565,16 +565,18 @@ it("draws the till's day rows on a phone with 16 px times, grey labels, 14 × 20
   });
 });
 
-it("keeps the till's day rows unframed up to 799 px and groups them from 800 px", async () => {
+it("keeps the till's day rows unframed and full width up to 799 px and groups them in the column from 800 px", async () => {
   const look = (width: number) =>
     at(width, 768, async () => {
       const { el } = await mount({ view: twoRows() });
       const root = el.shadowRoot!;
-      const body = root.querySelector(".body")!.getBoundingClientRect();
       const panel = root.querySelector("wt-amount-block")!.getBoundingClientRect();
-      const group = getComputedStyle(root.querySelector("dl")!);
+      const rows = root.querySelector("dl")!;
+      const box = rows.getBoundingClientRect();
+      const group = getComputedStyle(rows);
       const seen = {
-        panelInset: panel.left - body.left,
+        panel: [panel.left, panel.right],
+        rows: [box.left, box.right],
         border: group.borderTopWidth,
         radius: group.borderTopLeftRadius,
         lastLine: rowLook(el).lastLine,
@@ -582,14 +584,23 @@ it("keeps the till's day rows unframed up to 799 px and groups them from 800 px"
       cleanup();
       return seen;
     });
+  expect(await look(768)).toEqual({
+    panel: [16, 752],
+    rows: [0, 768],
+    border: "0px",
+    radius: "0px",
+    lastLine: "1px",
+  });
   expect(await look(799)).toEqual({
-    panelInset: 16,
+    panel: [16, 783],
+    rows: [0, 799],
     border: "0px",
     radius: "0px",
     lastLine: "1px",
   });
   expect(await look(800)).toEqual({
-    panelInset: 0,
+    panel: [112, 688],
+    rows: [112, 688],
     border: "1px",
     radius: "12px",
     lastLine: "0px",
@@ -693,4 +704,14 @@ it("keeps the dashboard's Worked panel, waiting change and rows where they were,
       }).toEqual({ card: ["12px", "16px", "12px", "16px"], groupTop: "0px", lineHeight: "normal" });
       cleanup();
     });
+});
+
+it("lets the dashboard's day run wider than the till's column at 1024", async () => {
+  await at(1024, 768, async () => {
+    const view = twoRows();
+    view.items = [dayRequest({ status: "declined", reason: "Not on the rota ".repeat(40) })];
+    const { el } = await mount({ dashboard: true, view });
+    const body = el.shadowRoot!.querySelector(".body")!.getBoundingClientRect();
+    expect(body.width).toBeGreaterThan(576);
+  });
 });

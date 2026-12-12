@@ -33,16 +33,16 @@ export class HoursDayDialog extends LitElement {
     firstReadNoticeStyles,
     css`
       .body {
-        inline-size: min(100%, var(--wt-form-max-width));
+        inline-size: 100%;
         margin-inline: auto;
+      }
+      :host([dashboard]) .body {
+        inline-size: 100%;
       }
       wt-foot-button-bar > wt-button {
         inline-size: 100%;
         max-inline-size: var(--wt-form-max-width);
         justify-self: center;
-      }
-      :host([dashboard]) .body {
-        inline-size: 100%;
       }
       wt-amount-block,
       .waiting,
@@ -52,6 +52,9 @@ export class HoursDayDialog extends LitElement {
       :host([dashboard]) wt-amount-block {
         margin: var(--wt-space-3) 0;
       }
+      :host([dashboard]) .waiting {
+        margin: var(--wt-space-3) var(--wt-space-4);
+      }
       .times {
         margin: 0;
       }
@@ -60,9 +63,6 @@ export class HoursDayDialog extends LitElement {
         margin: 0;
         padding: 0;
         overflow: clip;
-      }
-      :host([dashboard]) .time-row:first-child {
-        border-block-start: 0;
       }
       .dashboard-actions {
         display: flex;
@@ -88,19 +88,42 @@ export class HoursDayDialog extends LitElement {
         border-block-start: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
       }
+      :host([dashboard]) .time-row {
+        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
+        padding: var(--wt-space-3) var(--wt-space-4);
+        line-height: inherit;
+      }
+      :host([dashboard]) .time-row:first-child {
+        border-block-start: 0;
+      }
       .time-row:last-child {
         border-block-end: 1px solid var(--wt-color-border);
+      }
+      :host([dashboard]) .time-row:last-child {
+        border-block-end: 0;
       }
       dt {
         color: var(--wt-color-text-muted);
       }
+      :host([dashboard]) dt {
+        color: inherit;
+      }
       .time-row time {
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+      :host([dashboard]) .time-row time {
+        font-size: inherit;
       }
       .time-row small {
         margin-block-start: calc(var(--wt-space-1) / 2);
       }
+      :host([dashboard]) .time-row small {
+        margin-block-start: 0;
+      }
       @media (min-width: 800px) {
+        .body {
+          inline-size: min(100%, var(--wt-form-max-width));
+        }
         wt-amount-block {
           margin: calc(2 * var(--wt-space-3)) 0 var(--wt-space-4);
         }
@@ -122,26 +145,6 @@ export class HoursDayDialog extends LitElement {
         .time-row:last-child {
           border-block-end: 0;
         }
-      }
-      :host([dashboard]) .time-row {
-        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
-        padding: var(--wt-space-3) var(--wt-space-4);
-        line-height: inherit;
-      }
-      :host([dashboard]) .time-row:last-child {
-        border-block-end: 0;
-      }
-      :host([dashboard]) dt {
-        color: inherit;
-      }
-      :host([dashboard]) .time-row time {
-        font-size: inherit;
-      }
-      :host([dashboard]) .time-row small {
-        margin-block-start: 0;
-      }
-      :host([dashboard]) .waiting {
-        margin: var(--wt-space-3) var(--wt-space-4);
       }
       dt,
       wt-amount-block time {
