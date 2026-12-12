@@ -7,34 +7,25 @@ Lane F · SPLIT-TILL-APP-REST · PR 47. On 24 November the owner said “after t
 **Pieces used.** The map and tray use `till-floor-map-panel.ts` and `wt-floor-map.ts`. Keep the overview and Counter cards in `floor-overview.ts` and `floor-counter-cards.ts`, the Key in `widgets/floor-key.ts`, the chooser and alert dot in `widgets/floor-bar.ts` and `widgets/floor-zone-dot.ts`, and paging, cards and jobs in `floor-zone-paging.ts`, `floor-list-cards.ts` and `floor-job-list.ts`.
 
 1. Move `#zoneOnScreen`, `ZoneOnScreen`, the cache and `placedAt` from `apps/till/src/screens/till-floor-screen.ts` to `apps/till/src/screens/till-floor-zones.ts`.
-   Use one `FloorZones` per screen with `read(options): ZoneOnScreen`. Pass live values, including the screen’s `#showAllZones`, at each call through the existing wrapper. The helper needs only `places` from each pending drop. Keep the set reference.
+   Use one `FloorZones` per screen with `read(options): ZoneOnScreen`. Pass live values, including the screen’s `#showAllZones`, at each call through the existing wrapper. Type the pending drops by the `places` field they supply. Keep the set reference.
    Keep the same `===` key in order: `tables`, `zones`, `activeZone`, `useFloorFooter`, `collectionStation`, `allZones`, `wideFloor`,
    `canChangeToday`, `refusedZoneId`, `viewOverride`, `viewMemory`, `layoutEdits.pendingDrops` by reference, `currentLocale()`, and
-   `reminderClock(tables, drawnAt)`. Keep `drawnAt` for calculations and use the reminder key for timed invalidation. One cache hit returns
-   the identical result and arrays. The screen publishes that result as `#zone` and compares its identity with `#footerZone` for `floor-footer-update`.
+   `reminderClock(tables, drawnAt)`. Keep `drawnAt` for calculations and use the reminder key for timed invalidation. On a cache hit, return the helper’s last result object.
+   The screen assigns it directly to `#zone` and compares its identity with `#footerZone` for `floor-footer-update`.
 2. Keep both reads in `willUpdate`. After setting `#drawnAt`, assign the first result before `retireStale()` so layout checks see the current resolved zone.
    Retirement can replace the pending-drop set when the context ends or an answered read started after the write answer. Read those inputs again
    immediately after retirement, before booking and dialog reconciliation and render. Retirement needs the active key and render needs the full result,
    so the reads overlap. Keep the existing shared cache and let its key decide whether the second read recomputes.
-3. Keep `visible` as the active zone’s raw server tables for layout edits and dialogs. Derive `planned` and job marks from server rows. With the footer,
-   keep `roomTables` to seating zones. Use those rows for collection and the All zones list, and `visible` for a single-zone list. Keep the wide All zones
-   overview on `floorOverviewRooms(tabs, roomKeys, tables, drawnAt)` with the raw server snapshot.
-   Apply pending `drop.places` in order, with the last placement per table winning, only for the active map.
-   `placedAt` keeps the original row if there is no placement override or no `today` row. Derive `unplaced` from the list minus the drawn map IDs.
-   Keep the view order: All zones list, wide single-zone map, session override, device memory, then Map if anything is drawn or List otherwise.
-   Reuse `buildZoneTabs`, `resolveActiveTabKey`, `seatsGuests`, `floorZoneMarks`, `listedTables`, `mapTables`, `floorOverviewRooms`, and
-   `floorCollectionJobs`. The scope is calculation and wiring. The screen owns rendering, navigation, dialogs and layout writes.
-4. Run existing browser suites before and after with `pnpm --filter @waitron/till exec vitest run --maxWorkers=2 --reporter=default`.
-   Under `src/screens/`, select `till-floor-screen.test.ts` and the `till-floor-screen.*.test.ts` files for `map`, `map-look`, `today`, `today-joins`,
-   `view-memory`, `device-zones`, `all-zones-cycle`, `zone-cues`, `job-list` and `key`. Include `src/till-app-floor-layout.test.ts` for page wiring.
-   Keep “a tap this session wins over the memory” and “puts busy and quiet counters after the room cards and opens the tapped counter” as checks
-   on view choice and wide All zones. Keep the cross-room collection and cue assertions.
-5. In a disposable checkout, bypass the cache hit. “a redraw that changes neither the tables nor the language hands the map what it had”
-   must lose array identity. Drop the reminder key and “redraws the map's look when time passes a reminder, without a new read” must keep the stale cue.
-   Skip the read after retirement and “a drop on empty space moves the table and draws it there until the next read” must draw 12 instead of 30.
-   Keep “keeps two drops drawn while their room saves them in order” as the control for a read started before the answer. In “switching the active zone
-   while the drop's reads are pending sends no join”, temporarily check the pending read’s abort signal before answering it. Skipping the first zone read
-   must leave that signal live. Restore each change and recheck the assertions, including the original test that sends no join.
+3. Move the body and `placedAt` as written. Replace screen property reads with options and move cache storage into the helper. Keep the raw `visible`
+   table rows for layout edits and dialogs, and the temporary placements on the map. The screen owns rendering, navigation, dialogs and layout writes.
+4. Run `pnpm --filter @waitron/till exec vitest run --maxWorkers=2 --reporter=default` before and after the move. Select `src/screens/till-floor-*.test.ts`,
+   `src/till-app-floor-layout.test.ts`, and `src/widgets/till-shell.device-zones.test.ts`. These cover the map and list, menus and dialogs, paging, drops,
+   reminders, the room overview and the footer. Preserve the existing assertions.
+5. In a disposable checkout, drop the reminder key and expect “redraws the map's look when time passes a reminder, without a new read” to draw the stale cue.
+   Skip the read after retirement and expect “a drop on empty space moves the table and draws it there until the next read” to draw 12 instead of 30.
+   In the map redraw case, temporarily count `floor-footer-update` while opening table details with the footer enabled. Returning a shallow copy on a cache hit
+   must dispatch an extra event even though the map array is unchanged. Restore each change and recheck. Keep the first read at its existing call site and
+   review the sequence directly. The existing join test asserts no late join and leaves the timing of the abort unmeasured.
 6. Expect about 910–925 lines in the screen and 120–145 in the new helper, with zero committed test or test-support lines. Remove the screen’s
    1,011-line entry from `scripts/product-file-size-limits.json` once it is below 1,000. Run `pnpm --filter @waitron/till typecheck` and
    `pnpm exec vitest run scripts/product-file-size.test.ts` with both product files tracked. Update `docs/backlog.md` and `docs/backlog/till.md`
