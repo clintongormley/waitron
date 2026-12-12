@@ -169,7 +169,6 @@ export class PurchasesScreen extends LitElement {
   async #afterWrite(completeWrite: () => boolean): Promise<void> {
     if (completeWrite()) this.formOpen = false;
     this.readErrorKey = null;
-    this.#listRefusal.clear();
     try {
       await this.#reload();
     } catch (error) {

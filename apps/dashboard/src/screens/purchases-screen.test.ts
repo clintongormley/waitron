@@ -397,10 +397,13 @@ describe("purchases-screen", () => {
     await vi.waitFor(() => expect(deleteDialog(el).open).toBe(false));
   });
 
+  const renumbered = [{ ...invoices[0]!, supplierInvoiceNumber: "CORRECTED-92" }];
   it.each([
-    ["renumbers the invoice", [{ ...invoices[0]!, supplierInvoiceNumber: "CORRECTED-92" }]],
-    ["removes the last invoice", []],
-  ])("floats the refused delete when a refresh %s", async (_change, refreshed) => {
+    ["renumbering", "Delete", renumbered],
+    ["renumbering", "Add", renumbered],
+    ["renumbering", "Edit", renumbered],
+    ["the last invoice disappears", "Close", []],
+  ])("floats the refusal after %s and clears on %s", async (_change, action, refreshed) => {
     let refuse!: () => void;
     const liveData = new LiveData();
     const api = Object.assign(
@@ -456,7 +459,7 @@ describe("purchases-screen", () => {
       firstCard.getBoundingClientRect().bottom,
     );
 
-    if (!empty) {
+    if (action === "Delete") {
       read.mockRejectedValue({ code: "server.internal" });
       liveData.refresh();
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
@@ -464,12 +467,14 @@ describe("purchases-screen", () => {
       expect(readAlert()).toBeNull();
       expect(banner()?.message).toBe(codeMessage("purchase.not_found"));
     }
-    read.mockResolvedValue(refreshed);
-    liveData.refresh();
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4));
-    await flush(el);
-    expect(readAlert()).toBeNull();
-    expect(banner()?.message).toBe(codeMessage("purchase.not_found"));
+    if (action === "Close" || action === "Delete") {
+      read.mockResolvedValue(refreshed);
+      liveData.refresh();
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4));
+      await flush(el);
+      expect(readAlert()).toBeNull();
+      expect(banner()?.message).toBe(codeMessage("purchase.not_found"));
+    }
 
     deleteDialog(el).dispatchEvent(
       new CustomEvent("wt-delete-confirm", {
@@ -485,8 +490,16 @@ describe("purchases-screen", () => {
       expect(button.label).toBe(t("action.close"));
       await userEvent.click(button);
       expect(root.querySelector("[data-test=no-invoices]")).toBe(firstCard);
-    } else {
+    } else if (action === "Delete") {
       await askToDelete(el);
+    } else {
+      const button =
+        action === "Add"
+          ? root.querySelector<HTMLElement>("[data-test=add-purchase]")!
+          : list(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
+      button.click();
+      await el.updateComplete;
+      expect(form(el).open).toBe(true);
     }
     expect(root.querySelector("[role=alert]")).toBeNull();
   });
