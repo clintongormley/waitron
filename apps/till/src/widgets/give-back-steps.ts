@@ -354,7 +354,7 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   outcome.rest === null &&
   outcome.underWay === null &&
   positive(partsBack(outcome)) &&
-  outcome.parts.every((part) => part.state === "completed");
+  outcome.parts.every((part) => part.state === "completed" && part.left === undefined);
 
 /** The window's title once a press is answered, or as the under-way view, when shown, says. */
 export function panelResult(

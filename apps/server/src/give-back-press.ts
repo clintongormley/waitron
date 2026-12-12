@@ -73,6 +73,9 @@ export interface GiveBackOutcome {
     /** What this press itself gave back of its correction in cash, when it did: `amount` is the
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;
+    /** What a correction filed for less than it was opened for did not give back; `amount` is then
+     * what it did. */
+    left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: object } | null;
@@ -303,14 +306,19 @@ export async function outcomeOf(
       const cash = legs
         .filter((leg) => leg.method === "cash" && leg.state === "completed")
         .reduce((total, leg) => total + leg.appliedAmount, 0);
+      const back =
+        row.state === "filed"
+          ? (await readCorrectionLegs(tx, row.id)).money.completed
+          : part.amount;
       answer.push({
         kind: "correction",
-        amount,
+        amount: centsToDecimal(back),
         state: row.state === "filed" ? "completed" : row.state === "open" ? "pending" : "failed",
         correctionId: row.id,
         ...(corrective == null ? {} : { corrective }),
         ...(cancellation ? { cancellation: true as const } : {}),
         ...(cash === 0 ? {} : { cashGiven: centsToDecimal(cash) }),
+        ...(back < part.amount && { left: centsToDecimal(part.amount - back) }),
       });
       continue;
     }

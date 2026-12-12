@@ -185,6 +185,9 @@ export interface GiveBackOutcome {
     /** What this press itself gave back of its correction in cash, when it did; `amount` is the
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;
+    /** What a correction filed for less than it was opened for did not give back; `amount` is then
+     * what it did. */
+    left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: Record<string, unknown> } | null;

@@ -299,7 +299,7 @@ describe("Give money back on a full invoice", () => {
   });
 
   it.each(["its card share", "Stop here", "Finish, unrecorded"])(
-    "says how much of its correction the press itself paid in cash after %s ends it",
+    "says what its correction gave back, and the press's own cash of it, after %s ends it",
     async (end) => {
       const { saleId } = await fullInvoice({ cash: "20.00" }, { card: "17.00" });
       const body = await giveBody(saleId, ask("goodwill", "25.00"));
@@ -341,9 +341,10 @@ describe("Give money back on a full invoice", () => {
         json: {
           parts: [
             {
-              amount: "25.00",
+              amount: end === "Stop here" ? "20.00" : "25.00",
               state: end === "Finish, unrecorded" ? "failed" : "completed",
               cashGiven: "20.00",
+              ...(end === "Stop here" && { left: "5.00" }),
             },
           ],
         },
@@ -362,6 +363,7 @@ describe("Give money back on a full invoice", () => {
       const [part] = (answer.json as { parts: object[] }).parts;
       expect(part).toMatchObject({ amount: "10.00", state: "completed" });
       expect(part).not.toHaveProperty("cashGiven");
+      expect(part).not.toHaveProperty("left");
     },
   );
 

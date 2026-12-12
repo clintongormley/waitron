@@ -985,6 +985,16 @@ describe("the cash to hand over", () => {
       });
     });
 
+    it("is part of a part refund when another till stopped it before its lost answer was sent again", async () => {
+      const parts = [{ ...correction("20.00", "completed", "20.00"), left: "5.00" }];
+      expect(await shown(await sentAgain(answer(parts)))).toMatchObject({
+        title: "Partly refunded",
+        mark: false,
+        heading: "€20.00 refunded in cash",
+        details: ["!Give the customer €20.00 in cash.", NO_PRINTER()],
+      });
+    });
+
     it("is still said when the refund was ended unrecorded before its lost answer was sent again", async () => {
       const parts = [correction("25.00", "failed", "20.00")];
       expect(await shown(await sentAgain(answer(parts)))).toMatchObject({
