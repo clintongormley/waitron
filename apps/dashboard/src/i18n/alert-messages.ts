@@ -411,7 +411,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box's clock was set from {person}'s device: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
     es: "El reloj del servidor se puso con la hora del dispositivo de {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
     "ca-ES":
-      "S’ha ajustat el rellotge del servidor amb l’hora del dispositiu de {person}: {direction:clock_step_direction} {stepMs:duration} (abans: {before:minute}, després: {after:minute}).",
+      "{person} ha ajustat el rellotge del servidor amb l’hora del seu dispositiu: {direction:clock_step_direction} {stepMs:duration} (abans: {before:minute}, després: {after:minute}).",
     variants: {
       unverified: {
         mode: "replace",
@@ -449,9 +449,9 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box's clock reads {clockAt:minute}, before 28 October 2024, so no sale can be recorded for the tax agency. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet. Until then, or if the service is not running, an administrator can usually set it on the Box status page.",
     es: "El servidor marca {clockAt:minute}, antes del 28 de octubre de 2024, así que no se puede registrar ninguna venta en Hacienda. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet. Mientras tanto, o si el servicio no funciona, un administrador normalmente puede ponerla en hora en Estado del servidor.",
     "ca-ES":
-      "El rellotge del servidor marca {clockAt:minute}, una data anterior al 28 d’octubre de 2024. Per això, no es pot registrar cap venda per a l’Agència Tributària. Si el servei d’hora funciona, el rellotge es posa en hora tot sol quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servei no funciona, normalment el pot posar en hora un administrador a Estat del servidor.",
+      "El rellotge del servidor marca {clockAt:minute}, una data anterior al 28 d’octubre de 2024. Per això, no es pot registrar cap venda per a l’Agència Tributària. Si el servei d’hora funciona, posa el rellotge en hora tot sol quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servei no funciona, normalment el pot posar en hora un administrador a Estat del servidor.",
     "ca-ES-valencia":
-      "El rellotge del servidor marca {clockAt:minute}, una data anterior al 28 d’octubre de 2024. Per això, no es pot registrar cap venda per a l’Agència Tributària. Si el servei d’hora funciona, el rellotge es posa en hora a soles quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servei no funciona, normalment el pot posar en hora un administrador en Estat del servidor.",
+      "El rellotge del servidor marca {clockAt:minute}, una data anterior al 28 d’octubre de 2024. Per això, no es pot registrar cap venda per a l’Agència Tributària. Si el servici d’hora funciona, posa el rellotge en hora tot sol quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servici no funciona, normalment el pot posar en hora un administrador a Estat del servidor.",
   },
   "clock.peer_disagrees": {
     en: "A connected device's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on this box and the connected devices.",
@@ -466,9 +466,9 @@ export const ALERT_MESSAGES: Readonly<
         en: "The spare box's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on both boxes.",
         es: "El reloj del servidor de reserva y el reloj de este servidor difieren en {differenceMs:duration}. Comprueba la fecha y la hora de ambos servidores.",
         "ca-ES":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor en espera i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
         "ca-ES-valencia":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor en espera i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
       },
     },
   },
@@ -478,7 +478,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "{count} dispositius coincideixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}. Comprova la data i l’hora a Estat del servidor.",
     "ca-ES-valencia":
-      "{count} dispositius coincidixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}. Comprova la data i l’hora en Estat del servidor.",
+      "{count} dispositius coincidixen que l’hora és {deviceAt:minute}, però el servidor marca {boxAt:minute}. Comprova la data i l’hora a Estat del servidor.",
   },
   "clock.unconfirmed": {
     en: "{cause:clock_unconfirmed}",
@@ -1249,18 +1249,24 @@ export const ALERT_WORDS: Readonly<
         en: "The box's time service is switched off, so nothing keeps its clock right.",
         es: "El servicio de hora del servidor está desactivado, así que nada mantiene su reloj en hora.",
         "ca-ES": "El servei d’hora del servidor està desactivat. Res no manté el rellotge en hora.",
+        "ca-ES-valencia":
+          "El servici d’hora del servidor està desactivat. Res no manté el rellotge en hora.",
       },
       stopped: {
         en: "The box's time service is on but not running, so nothing keeps its clock right.",
         es: "El servicio de hora del servidor está activado pero no funciona, así que nada mantiene su reloj en hora.",
         "ca-ES":
           "El servei d’hora del servidor està activat però no funciona. Res no manté el rellotge en hora.",
+        "ca-ES-valencia":
+          "El servici d’hora del servidor està activat però no funciona. Res no manté el rellotge en hora.",
       },
       unsynchronised: {
         en: "The box's time service has not reached a time server, so its clock may drift.",
         es: "El servicio de hora del servidor no ha contactado con ningún servidor de hora, así que su reloj puede desviarse.",
         "ca-ES":
-          "El servei d’hora no ha pogut contactar amb cap servidor d’hora. El rellotge es pot desajustar.",
+          "El servei d’hora no ha contactat amb cap servidor d’hora. El rellotge es pot desajustar.",
+        "ca-ES-valencia":
+          "El servici d’hora no ha contactat amb cap servidor d’hora. El rellotge es pot desajustar.",
       },
       unreachable: {
         en: "This box cannot see or control its time service: the part of the box that does that is not answering. If the box can reach the internet, its time service may still keep the clock right by itself.",
@@ -1268,7 +1274,7 @@ export const ALERT_WORDS: Readonly<
         "ca-ES":
           "Aquest servidor no pot consultar ni controlar el servei d’hora perquè el component que ho fa no respon. Si té connexió a internet, és possible que el servei encara mantingui el rellotge en hora tot sol.",
         "ca-ES-valencia":
-          "Este servidor no pot consultar ni controlar el servei d’hora perquè el component que ho fa no respon. Si té connexió a internet, és possible que el servei encara mantinga el rellotge en hora a soles.",
+          "Este servidor no pot consultar ni controlar el servici d’hora perquè el component que ho fa no respon. Si té connexió a internet, és possible que el servici encara mantinga el rellotge en hora tot sol.",
       },
     },
     otherwise: {
@@ -1283,9 +1289,9 @@ export const ALERT_WORDS: Readonly<
         en: "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
         es: "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
         "ca-ES":
-          "El rellotge del servidor ha canviat de cop i el servidor no pot comprovar l’hora per internet. Per això, no accepta cobraments. Espera que es connectin caixes o terminals i que l’hora hi coincideixi ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincideixin dos dispositius o quan el servei d’hora contacti amb un servidor d’hora per internet.",
+          "El rellotge del servidor ha canviat de cop i el servidor no pot comprovar l’hora per internet. Per això, no accepta cobraments. El servidor espera que es connectin caixes o dispositius de mà i que coincideixin amb la seva hora ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincideixin dos dispositius o quan el servei d’hora contacti amb un servidor d’hora per internet.",
         "ca-ES-valencia":
-          "El rellotge del servidor ha canviat de colp i el servidor no pot comprovar l’hora per internet. Per això, no accepta cobraments. Espera que es connecten caixes o terminals i que l’hora hi coincidisca ({agreed} de 2 fins ara). La confirmarà a soles quan hi coincidisquen dos dispositius o quan el servei d’hora contacte amb un servidor d’hora per internet.",
+          "El rellotge del servidor ha canviat de colp i el servidor no pot comprovar l’hora per internet. Per això, no accepta cobraments. El servidor espera que es connecten caixes o dispositius de mà i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincidisquen dos dispositius o quan el servici d’hora contacte amb un servidor d’hora per internet.",
       },
       future_date_refused: {
         en: "The tax agency refused a sale dated {refusedOn:date} because that date was in the future when it was sent, so the box has stopped taking payments until its time is checked.",
@@ -1299,18 +1305,18 @@ export const ALERT_WORDS: Readonly<
         en: "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this.",
         es: "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora.",
         "ca-ES":
-          "El productor del programari d’aquesta versió de Waitron ha canviat. Quan es confirmi l’hora, el servidor obrirà una instal·lació fiscal nova amb una numeració nova per a les factures. Fins llavors no accepta cobraments. Confirmarà l’hora tot sol quan el servei d’hora contacti amb un servidor d’hora per internet. Que l’hora coincideixi amb la de les caixes i terminals no és suficient.",
+          "El productor del programari d’aquesta versió de Waitron ha canviat. Quan es confirmi l’hora, el servidor obrirà una instal·lació fiscal nova amb una numeració nova per a les factures. Fins aleshores no accepta cobraments. Confirmarà l’hora tot sol quan el servei d’hora contacti amb un servidor d’hora per internet. Que l’hora coincideixi amb la de les caixes i els dispositius de mà no és suficient.",
         "ca-ES-valencia":
-          "El productor del programari d’esta versió de Waitron ha canviat. Quan es confirme l’hora, el servidor obrirà una instal·lació fiscal nova amb una numeració nova per a les factures. Fins aleshores no accepta cobraments. Confirmarà l’hora a soles quan el servei d’hora contacte amb un servidor d’hora per internet. Que l’hora coincidisca amb la de les caixes i terminals no és suficient.",
+          "El productor del programari d’esta versió de Waitron ha canviat. Quan es confirme l’hora, el servidor obrirà una instal·lació fiscal nova amb una numeració nova per a les factures. Fins aleshores no accepta cobraments. Confirmarà l’hora tot sol quan el servici d’hora contacte amb un servidor d’hora per internet. Que l’hora coincidisca amb la de les caixes i els dispositius de mà no és suficient.",
       },
     },
     otherwise: {
       en: "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
       es: "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
       "ca-ES":
-        "El servidor encara no ha confirmat l’hora des que s’ha engegat. Per això, no accepta cobraments. Espera que es connectin caixes o terminals i que l’hora hi coincideixi ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincideixin dos dispositius o quan el servei d’hora contacti amb un servidor d’hora per internet.",
+        "El servidor encara no ha confirmat l’hora des que s’ha engegat. Per això, no accepta cobraments. El servidor espera que es connectin caixes o dispositius de mà i que coincideixin amb la seva hora ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincideixin dos dispositius o quan el servei d’hora contacti amb un servidor d’hora per internet.",
       "ca-ES-valencia":
-        "El servidor encara no ha confirmat l’hora des que ha arrancat. Per això, no accepta cobraments. Espera que es connecten caixes o terminals i que l’hora hi coincidisca ({agreed} de 2 fins ara). La confirmarà a soles quan hi coincidisquen dos dispositius o quan el servei d’hora contacte amb un servidor d’hora per internet.",
+        "El servidor encara no ha confirmat l’hora des que ha arrancat. Per això, no accepta cobraments. El servidor espera que es connecten caixes o dispositius de mà i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincidisquen dos dispositius o quan el servici d’hora contacte amb un servidor d’hora per internet.",
     },
   },
   clock_unconfirmed_host_silent: {
@@ -1323,9 +1329,9 @@ export const ALERT_WORDS: Readonly<
       en: "It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start, and its clock cannot be corrected from Waitron until that part answers.",
       es: "No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
       "ca-ES":
-        "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Queda en espera cada cop que s’engega. Waitron no pot ajustar el rellotge fins que aquest component respongui.",
+        "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Per això, el servidor espera així cada cop que s’engega. Waitron no pot ajustar el rellotge fins que aquest component respongui.",
       "ca-ES-valencia":
-        "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Queda en espera cada vegada que arranca. Waitron no pot ajustar el rellotge fins que este component responga.",
+        "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Per això, el servidor espera així cada vegada que arranca. Waitron no pot ajustar el rellotge fins que este component responga.",
     },
   },
   // `clock.corrected`'s direction; the reloj (masculine) is what moved, in Spanish.

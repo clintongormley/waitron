@@ -1120,6 +1120,13 @@ describe("the box's clock was stepped", () => {
     },
   );
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names Ana directly as the person who set the clock from her device in %s",
+    (locale) => {
+      expect(alertMessage("clock.corrected", { ...base, person: "Ana" }, locale)).toMatch(/^Ana /);
+    },
+  );
+
   it("names the administrator whose device set it", () => {
     const { english, spanish } = both({ ...base, source: "admin", person: "Luis", byAdmin: true });
     expect(english).toBe(
