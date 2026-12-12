@@ -120,30 +120,6 @@ export const floorScreenLayoutStyles = css`
   }
 `;
 
-export const floorOtherZoneStyles = css`
-  [data-floor-other-zone] {
-    margin: var(--wt-space-1) max(var(--wt-space-3), env(safe-area-inset-right)) var(--wt-space-2)
-      max(var(--wt-space-3), env(safe-area-inset-left));
-  }
-  [data-floor-other-zone]::part(button) {
-    min-block-size: var(--wt-tap-min);
-    justify-content: start;
-    background: var(--wt-color-tab-warning-tint);
-    border-color: transparent;
-    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
-    font-weight: var(--wt-font-weight-normal);
-    text-align: start;
-  }
-  [data-floor-other-zone] [data-floor-alert-dot] {
-    margin-inline-end: var(--wt-space-2);
-  }
-  [data-floor-other-zone] wt-icon {
-    flex: none;
-    margin-inline-start: auto;
-    color: var(--wt-color-text-muted);
-  }
-`;
-
 export const floorBarStyles = css`
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
@@ -375,25 +351,5 @@ export const floorBarStyles = css`
     --wt-font-weight-normal: var(--wt-font-weight-bold);
     color: var(--wt-color-primary-text);
   }
-  @media ${unsafeCSS(PHONE_WIDTH)} {
-    [data-counter-controls] [data-floor-other-zone]::part(button) {
-      padding-inline: var(--wt-space-2);
-    }
-    [data-counter-controls] .floor-cue-label {
-      display: flex;
-      align-items: center;
-      min-inline-size: 0;
-      white-space: nowrap;
-    }
-    [data-counter-controls] .floor-cue-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    [data-counter-controls] .floor-cue-time {
-      flex: none;
-      margin-inline-start: var(--wt-space-1);
-    }
-  }
-  ${floorOtherZoneStyles}
   ${floorZoneMarkStyles}
 `;

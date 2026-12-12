@@ -40,7 +40,6 @@ export type ZoneJob = {
   words: string;
   pill?: string;
   warning?: boolean;
-  cue?: ReturnType<typeof floorJob>;
 };
 type Marks = ReadonlyMap<string, ZoneJob>;
 
@@ -264,7 +263,6 @@ export function floorControls(
   );
   const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
-  const counterList = shell.querySelector(":scope > till-counter-screen[data-counter-floor]");
   const onlyZone =
     floor === undefined &&
     shell.allowedZoneCount === 1 &&
@@ -278,22 +276,6 @@ export function floorControls(
     ?data-counter-controls=${floor === undefined}
     ?data-wide-floor-controls=${floor?.wideFloor === true}
   >
-    ${
-      floor === undefined
-        ? counterList !== null
-          ? nothing
-          : floorOtherZone(
-              tabs,
-              marks,
-              undefined,
-              select,
-              ready.filter(({ id }) => id !== shell.selectedCounterZoneId),
-              openCounter,
-            )
-        : floor.wideFloor
-          ? nothing
-          : floor.otherZoneLine(openCounter)
-    }
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
     ${floor?.pagingDots() ?? nothing}${shortcuts}
     <footer data-floor-bar class="floor-bar" role="presentation">
@@ -619,44 +601,6 @@ export function zoneMark({
   return html`<span class="floor-zone-mark" data-mark=${kind ?? nothing}>${pill ?? words}</span>`;
 }
 
-export function floorOtherZone(
-  tabs: readonly ZoneTab[],
-  marks: Marks,
-  active: string | undefined,
-  select: (key: string) => void,
-  counters: readonly CounterReadyZone[],
-  openCounter: (zoneId: string) => void,
-) {
-  const others = tabs.filter(({ key }) => key !== active && marks.has(key));
-  const top = topTabKind(new Set(others.map(({ key }) => marks.get(key)!.kind)));
-  const zone = others.find(({ key }) => marks.get(key)!.kind === top);
-  const counter = counters[0];
-  if (zone !== undefined && (top === "ready" || counter === undefined))
-    return otherZoneJob(zone.name, marks.get(zone.key)!, () => select(zone.key));
-  return counter === undefined
-    ? nothing
-    : otherZoneJob(counter.name, { kind: "ready", words: counter.words }, () =>
-        openCounter(counter.id),
-      );
-}
-
-function otherZoneJob(name: string, job: ZoneJob, open: () => void) {
-  return html`<wt-button
-    data-floor-other-zone
-    data-mark=${job.kind}
-    ?data-mark-warning=${job.warning}
-    variant="secondary"
-    @click=${open}
-  >
-    <span class="floor-cue-label">
-      ${floorZoneDot(job.kind, job.warning)}
-      <span class="floor-cue-text"><strong>${name}</strong> · ${job.cue?.text ?? job.words}</span
-      >${job.cue?.time ? html` <span class="floor-cue-time">${job.cue.time}</span>` : nothing}
-    </span>
-    <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
-  </wt-button>`;
-}
-
 export function floorZoneMarks(
   tables: readonly TableState[],
   tabs: readonly ZoneTab[],
@@ -685,7 +629,6 @@ export function floorZoneMarks(
         : undefined;
     marks.set(zoneId, {
       kind,
-      cue: job,
       words,
       pill,
       warning: pill !== undefined && readyJobWarns(members, now),
