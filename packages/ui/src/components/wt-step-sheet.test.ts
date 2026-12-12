@@ -2397,10 +2397,10 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       "5px",
       "rgb(4, 5, 6)",
     ]);
-    // 10 under the sheet's 1 px line, with what follows 4 under it.
+    // 10 under the sheet's 1 px line, with what follows 2 under it.
     const bar = handle(el).getBoundingClientRect();
     expect(bar.top - sheet(el).getBoundingClientRect().top).toBeCloseTo(11, 1);
-    expect(back(el)!.getBoundingClientRect().top - bar.bottom).toBeCloseTo(4, 1);
+    expect(back(el)!.getBoundingClientRect().top - bar.bottom).toBeCloseTo(2, 1);
     const heading = getComputedStyle(sheet(el).querySelector("h2")!);
     expect([heading.color, heading.textTransform]).toEqual([muted, "uppercase"]);
     const backStyle = getComputedStyle(back(el)!);

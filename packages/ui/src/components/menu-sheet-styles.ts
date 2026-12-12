@@ -136,7 +136,7 @@ export const menuSheetHandleStyles = css`
   align-self: center;
   width: var(--wt-menu-sheet-handle-width);
   height: var(--wt-menu-sheet-handle-height);
-  margin-block: var(--wt-menu-sheet-handle-gap) var(--wt-space-1);
+  margin-block: var(--wt-menu-sheet-handle-gap) calc(var(--wt-space-1) / 2);
   border-radius: var(--wt-radius-full);
   background: var(--wt-color-border);
 `;
