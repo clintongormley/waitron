@@ -1495,7 +1495,7 @@ describe("dashboard Orders", () => {
       onTestFinished(() => page.viewport(...viewport));
       const invoiced = { ...ROW, correctives: [] };
       const rows: OrderRowDto[] = [
-        { ...invoiced, id: "order-only", invoiceNumber: null, invoiceType: null },
+        { ...invoiced, id: "order-only", invoiceNumber: null, invoiceType: null, credited: null },
         invoiced,
         { ...invoiced, id: "invoice-only", kind: "sale" },
       ];
