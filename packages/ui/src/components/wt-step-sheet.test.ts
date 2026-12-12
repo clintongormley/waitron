@@ -780,7 +780,7 @@ describe("events", () => {
     expect(clicks).toEqual([heading]);
   });
 
-  it("closes only a list open inside it for a tap on the dimmed page, and the sheet at the next", async () => {
+  it("closes only a list open inside it for a tap on the veiled page, and the sheet at the next", async () => {
     const el = await openSheet(
       "",
       `<wt-combobox label="Who approves" search="never"></wt-combobox>`,

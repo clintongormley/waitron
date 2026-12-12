@@ -254,6 +254,8 @@ Then change `sheetLayerStyles` and `sheetSurfaceStyles`, the `data-over-menu` ru
 `structure.css:177` (it says sheets keep the dark layer). If #5794 has landed, its rules that hide the outer
 menu's background while the table's menu is open over it (`background-color: transparent`,
 `background-clip: content-box`) must act on the veil instead; its tests say whether they do.
+**As built, 12 December:** #5794's till rules are deleted; the shared sheet keeps the one veil itself
+(`openSheetAround` in `menu-sheet-veil.ts`).
 
 ### Task 3 · The slide in
 
