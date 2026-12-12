@@ -3340,7 +3340,7 @@ describe("the board's cards", () => {
     expect(flat(ready)).toBe("Ready");
     expect(getComputedStyle(ready).fontSize).toBe("16px");
     expect(getComputedStyle(ready).fontWeight).toBe("700");
-    const name = english.querySelector('[data-item="plated"] .line-name')!;
+    const name = english.querySelector('[data-item="plated"] .dish-name')!;
     expect(ready.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       name.getBoundingClientRect().bottom,
     );
@@ -5163,7 +5163,7 @@ describe("A803 portion grouping: the station queue", () => {
   });
 
   it.each(["preparing", "ready"] as const)(
-    "keeps the name column aligned for a %s HAMBURGUESAS row on a weighed tablet card",
+    "fits a %s dish name within the edge of a weighed tablet card",
     async (state) => {
       await pageAt(1024, 844);
       const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
@@ -5172,15 +5172,19 @@ describe("A803 portion grouping: the station queue", () => {
             portion("weighed", {
               name: "Fish",
               quantity: "0.375",
-              unitName: { "en-GB": "kilograms" },
+              unitName: { "en-GB": "kg" },
               unitPrecision: 3,
               soldInEach: false,
               state: "preparing",
             }),
             portion("long", { name: "HAMBURGUESAS", state }),
+            portion("prawns", { name: "LANGOSTINOS", state }),
+            portion("cockles", { name: "BERBERECHOS", state }),
+            portion("mushrooms", { name: "CHAMPIÑONES", state }),
           ]),
         ],
         stationId: "st-1",
+        now: Date.parse("2026-08-17T10:02:00.000Z"),
         columns: {
           order: [...STATION_COLUMNS.order],
           hidden: [...STATION_COLUMNS.hidden, "overview"],
@@ -5190,21 +5194,59 @@ describe("A803 portion grouping: the station queue", () => {
       host.style.paddingInline = "var(--wt-space-4)";
       el.requestUpdate();
       await el.updateComplete;
+      await document.fonts.ready;
       const row = el.shadowRoot!.querySelector('[data-item="long"]')!;
       const name = row.querySelector(".dish-name")!;
       const rects = textRects(name);
       expect(rects[0]!.left).toBe(
         textRects(el.shadowRoot!.querySelector('[data-item="weighed"] .dish-name')!)[0]!.left,
       );
+      const card = row.closest("[data-card]")!.getBoundingClientRect();
+      expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(card.right - 4);
+      for (const id of ["prawns", "cockles", "mushrooms"]) {
+        const whole = el.shadowRoot!.querySelector(`[data-item="${id}"] .dish-name`)!;
+        expect.soft(textRects(whole.lastChild!), id).toHaveLength(1);
+      }
       if (state === "ready") {
         const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
         expect(undo.top).toBeGreaterThanOrEqual(rects.at(-1)!.bottom);
-      } else {
-        const card = row.closest("[data-card]")!.getBoundingClientRect();
-        expect(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(card.right);
       }
     },
   );
+
+  it("keeps Undo beside a finished name that can wrap between words", async () => {
+    await pageAt(1024, 844);
+    const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        order([
+          portion("cooking", { state: "preparing" }),
+          portion("finished", { name: "FISH CAKE PAELLA", state: "ready" }),
+        ]),
+      ],
+      stationId: "st-1",
+      columns: {
+        order: [...STATION_COLUMNS.order],
+        hidden: [...STATION_COLUMNS.hidden, "overview"],
+        collapsed: [],
+      },
+    });
+    host.style.paddingInline = "var(--wt-space-4)";
+    el.requestUpdate();
+    await el.updateComplete;
+    const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
+    const text = row.querySelector(".dish-name")!.lastChild!;
+    const name = textRects(text);
+    const undo = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
+    expect(name.length).toBeGreaterThan(1);
+    const word = document.createRange();
+    for (const match of text.textContent!.matchAll(/\S+/gu)) {
+      word.setStart(text, match.index);
+      word.setEnd(text, match.index + match[0].length);
+      expect(word.getClientRects().length, match[0]).toBe(1);
+    }
+    expect(undo.left).toBeGreaterThan(Math.max(...name.map(({ right }) => right)));
+    expect(undo.top).toBeLessThan(name.at(-1)!.bottom);
+  });
 
   it.each([
     { name: "MERLUZA", weighed: true },
@@ -5284,10 +5326,12 @@ describe("A803 portion grouping: the station queue", () => {
     const hake = row("hake");
     const name = hake.querySelector(".line-name")!;
     const [count] = textRects(name.querySelector(".row-qty")!);
-    const dishText = name.querySelector(".dish-name")!.lastChild!;
-    const [dish] = textRects(dishText);
+    const dishName = name.querySelector(".dish-name")!;
+    const [dish] = textRects(dishName.lastChild!);
     expect(hake.closest("[data-card]")!.getBoundingClientRect().width).toBeLessThan(300);
-    expect(name.textContent).toBe("2 × HAKE");
+    expect(`${name.querySelector(".row-qty")!.textContent}${dishName.textContent}`).toBe(
+      "2 × HAKE",
+    );
     expect(dish!.top).toBe(count!.top);
     expect(dish!.left).toBeGreaterThan(count!.right);
     const undo = hake.querySelector("[data-undo-dish]")!.getBoundingClientRect();
@@ -5297,11 +5341,10 @@ describe("A803 portion grouping: the station queue", () => {
     }
     for (const id of ["cooking-burgers", "ready-burgers"]) {
       const line = row(id);
-      const edge =
-        line.getBoundingClientRect().right -
-        Number.parseFloat(getComputedStyle(line).paddingInlineEnd);
+      const edge = line.closest("[data-card]")!.getBoundingClientRect().right;
       const rects = textRects(line.querySelector(".dish-name")!.lastChild!);
-      expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(edge);
+      expect.soft(rects).toHaveLength(1);
+      expect.soft(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(edge - 4);
     }
   });
 

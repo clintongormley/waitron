@@ -93,17 +93,15 @@ export const kitchenBoardStyles = css`
   }
 
   .item,
-  .line,
-  .line-copy {
+  .line {
     display: grid;
-    grid-template-columns: max-content minmax(min-content, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     align-items: start;
     gap: var(--wt-space-1);
   }
 
   .item,
   .line {
-    grid-template-columns: max-content minmax(0, 1fr);
     padding: var(--wt-space-2) var(--card-inset);
     border: 0;
     background: transparent;
@@ -136,8 +134,13 @@ export const kitchenBoardStyles = css`
     overflow-wrap: break-word;
   }
 
+  :is(.item, .line:not(.undoable)) > :is(.item-name, .line-name) {
+    margin-inline-end: calc(-1 * var(--wt-space-3));
+  }
+
   .row-qty {
     ${quantityCell}
+    inline-size: max-content;
     max-inline-size: calc(0.4 * (100cqi - 2 * var(--card-inset)));
     padding-inline-end: var(--wt-space-3);
     font-variant-numeric: tabular-nums;
@@ -156,7 +159,7 @@ export const kitchenBoardStyles = css`
   @container kitchen-ticket (300px <= inline-size < 360px) {
     .row-qty {
       inline-size: min-content;
-      overflow-wrap: normal;
+      overflow-wrap: break-word;
     }
   }
 
@@ -164,10 +167,6 @@ export const kitchenBoardStyles = css`
     .item,
     .line {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .line-copy {
-      grid-template-columns: minmax(min-content, 1fr);
     }
 
     :is(.item, .line, .line-copy) > * {
@@ -182,12 +181,6 @@ export const kitchenBoardStyles = css`
     .row-qty {
       max-inline-size: none;
       padding-inline-end: 0;
-    }
-
-    .undoable .line-name:has(> .row-qty:not([data-unit])) {
-      /* Give the counted title room before placing Undo. */
-      inline-size: max-content;
-      max-inline-size: calc(100cqi - 2 * var(--card-inset));
     }
 
     .row-sizer {
@@ -511,9 +504,17 @@ export function heldPart(count: number): TemplateResult {
 export function kitchenDishName(
   dish: ReturnType<typeof dishLineParts>,
   prefix: string,
+  details?: TemplateResult,
 ): TemplateResult {
+  const name = html`<span class="dish-name"> ${dish.name}</span>`;
   return html`<span class="${prefix}-name"
-    >${rowQuantity(dish.quantity, dish.unit)}<span class="dish-name"> ${dish.name}</span></span
+    >${rowQuantity(dish.quantity, dish.unit)}${
+      details === undefined
+        ? name
+        : html`<span class="dish-name-copy"
+            >${name}<span class="dish-name-details">${details}</span></span
+          >`
+    }</span
   >`;
 }
 

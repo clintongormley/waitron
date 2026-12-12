@@ -99,9 +99,11 @@ describe("A773 pass board widget: dishes", () => {
     const rects = textRects(row.querySelector(".dish-name")!);
     const card = row.closest("[data-card]")!.getBoundingClientRect();
     expect(Math.max(...rects.map(({ right }) => right))).toBeLessThanOrEqual(card.right);
-    expect(rects[0]!.left).toBe(
-      textRects(itemOf(el, "weighed").querySelector(".dish-name")!)[0]!.left,
-    );
+    const weighed = itemOf(el, "weighed");
+    const nameStart = textRects(weighed.querySelector(".dish-name")!)[0]!.left;
+    expect(rects[0]!.left).toBe(nameStart);
+    const quantity = textRects(weighed.querySelector(".row-qty")!);
+    expect(Math.max(...quantity.map(({ right }) => right))).toBeLessThan(nameStart);
   });
 
   it("aligns option answers, the note and Contains with the dish name, and indents only extras", async () => {

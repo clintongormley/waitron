@@ -35,6 +35,8 @@ Use k1 Pass, k3 Station, k6 Pass display, k8 tablet, k9 phone and k16 row Undo, 
    assertions. After the failing runs, render the first word separately inside `kitchenDishName`.
    In the inline layout only, suppress the break at the space before it. Let text within the name
    reflow and a weighed quantity break before its unit. Keep ordinary inter-word breaks.
+   On 12 December at 07:30 the watcher replaced the separator rule with room for the counted
+   title on a narrow finished Station row, bounded by the card.
 3. In `state/pass-view.test.ts`, move the actionable Requested companion from the uncaptained table
    to a case that expects `{ kind: "held" }` on the held row and `waitingForPass` on the requested one.
    Keep the negative rows for no work, hidden and reference-only work, including Requested companions.
@@ -49,3 +51,7 @@ English and Spanish. Open the reviewed draft against #5834 and send pictures to 
 watcher. Retarget and rebase once #5821 and #5834 land, then verify the newly selected PR checks.
 
 Estimate 20–45 changed product lines and 50–90 changed test lines, plus the guide and backlog edits.
+
+On 12 December at 08:05 the watcher cleared a flexible text block for finished Station rows.
+The quantity still uses the shared sizing. Undo stays beside a finished name when each word can
+fit beside the button. A word that needs more room can use the card without crossing its edge.

@@ -1799,10 +1799,11 @@ speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Draw options
 before the note, other-station references, Contains and the warning. Align these with the name
 and indent the extras beneath them.
 
-Use `kitchenDishName` to align the quantities and names within each card. Ordinary rows let a
-word break if it cannot fit beside the quantity column. Below 300 px of card width, Station
-gives a finished counted title room for the count and name together and puts Undo below when
-needed. A name that is too long to fit beside its count can wrap onto the next line.
+Use `kitchenDishName` to align the quantities and names within each card. A name can use the side
+margin up to 4 px from the card's edge and breaks a word only when it cannot fit on its own line.
+Station passes the details with a finished name so Undo can move below the row when the available
+space beside the button cannot hold a whole word. Below 300 px inside the card, the count and
+name share the line if they fit and the details start at the card's left inset.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device

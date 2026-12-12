@@ -100,10 +100,58 @@ export const stationQueueStyles = css`
     display: flex;
     flex-flow: row wrap;
     align-items: center;
+    column-gap: var(--wt-space-4);
   }
 
   .line-copy {
     flex: 1 1 min-content;
+    margin-inline-end: calc(-1 * var(--wt-space-3));
+  }
+
+  .line-copy > .line-name {
+    display: flex;
+    align-items: start;
+    gap: var(--wt-space-1);
+  }
+
+  .line-copy .row-qty {
+    flex: none;
+  }
+
+  .dish-name-copy {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 min-content;
+    min-inline-size: 0;
+    gap: var(--wt-space-1);
+  }
+
+  .dish-name-details {
+    display: grid;
+    gap: var(--wt-space-1);
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-normal);
+    line-height: normal;
+  }
+
+  @container kitchen-ticket (inline-size < 300px) {
+    .line-copy > .line-name {
+      display: block;
+    }
+
+    .line-copy > .line-name:has(> .row-qty:not([data-unit])) {
+      /* Give the counted title room before placing Undo. */
+      inline-size: max-content;
+      max-inline-size: calc(100cqi - 2 * var(--card-inset) + var(--wt-space-3));
+    }
+
+    .dish-name-copy {
+      display: contents;
+    }
+
+    .dish-name-details {
+      margin-block-start: var(--wt-space-1);
+    }
   }
 
   .line-copy .kitchen-allergy {
