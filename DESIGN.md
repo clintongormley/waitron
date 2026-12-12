@@ -759,7 +759,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Printers, Devices and Periods use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Printers, Devices, Floor plans, Periods, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **A row that opens and has nothing else to do:** a dashboard row whose only action is opening
   its item has no ⋮ menu; it ends with a › chevron (the shared `chevron-right` icon, large)
@@ -813,6 +813,16 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Owner decision:** 11 Dec 2026 17:40, "Row's end, as built (Recommended)"
   (`~/waitron-campaign-shared/desk/done/20261211-1740-d-a1920-now-position.md`); Closed now and No
   periods, the Periods spec (`docs/superpowers/specs/2026-12-01-periods-headings-and-now.md` §1–§2).
+- **Staff roles, Access roles and Prep stations on a phone:** a staff role's or station's colour
+  square stays before its name. Each detail is named by its wide column heading and a colon, and
+  details are joined by " · "; a label stays beside the first word of its value, so a line may end
+  in " ·" (`phoneRowLabelled`). Staff roles shows Works in and People, or just "No people" when
+  nobody holds the role; Access roles shows People. Prep stations shows Tickets printed on and Shown
+  on, and Held at the pass only when it is Yes; each screen's name links to its device, at the
+  text's own height, separated by commas. Today's note, such as "Closed for today → Grill", is a
+  grey line of its own under the details, as a printer's note is.
+- **Owner decision:** 12 Dec 2026 12:20, "Approve, lane N lands it (Recommended)", on #5819's
+  pictures and four named choices (`~/waitron-campaign-shared/desk/done/20261212-0536-n-5819-phone-rows.md`).
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
 - **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
@@ -1255,8 +1265,10 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   Dec (List rows). Set aside: `p1` for the headings; `phone-390-2130` for where "Now" sits.
 - **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
   `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov.
-- **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`, `list-390`,
-  `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec.
+- **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
+  `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
+  `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
+  "Dashboard lists on a phone", as built in #5819, approved 12 Dec.
 - **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
   `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov.
 - **Reports, report tables and list filters:** `mockups/2026-12-02-report-tables/`
