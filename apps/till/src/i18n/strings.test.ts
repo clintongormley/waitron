@@ -58,11 +58,14 @@ describe("the permanent-refusal messages", () => {
   );
 
   it.each(["ca-ES", "ca-ES-valencia"])(
-    "sale.refused (%s) keeps the permanent refusal and terminal charge",
+    "keeps the permanent sale and Send refusals distinct in %s",
     (locale) => {
-      const message = t("sale.refused", locale);
-      expect(message).toContain("tornaria a refusar la mateixa sol·licitud");
-      expect(message).toContain("cobrament fet al datàfon continua vigent");
+      const sale = t("sale.refused", locale);
+      expect(sale).toContain("tornaria a refusar la mateixa sol·licitud");
+      expect(sale).toContain("cobrament fet al datàfon continua vigent");
+      const send = t("place.refused", locale);
+      expect(send).toContain("No s’ha registrat cap factura.");
+      expect(send).toContain("tornaria a refusar la mateixa sol·licitud");
     },
   );
 

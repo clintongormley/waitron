@@ -51,7 +51,7 @@ export const catalanKitchen = {
   "pass.waiting_for_pass": "Pendent del passe",
   "place.error": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "place.refused":
-    "El punt de venda no ha pogut completar la comanda perquè no ha pogut desar el registre de facturació per a Hisenda. No s’ha registrat cap factura.",
+    "La caixa no ha pogut completar la comanda perquè no ha pogut desar el registre de facturació per a Hisenda. No s’ha registrat cap factura. El servidor tornaria a refusar la mateixa sol·licitud.",
   "place.unconfirmed":
     "El servidor no ha respost. Pot ser que l’estació ja tingui la comanda. La mateixa sol·licitud només envia la comanda una vegada.",
   "refresh.both": "No s’han pogut actualitzar les llistes de comandes.",
@@ -66,7 +66,7 @@ export const catalanKitchen = {
   "refresh.both_after_place":
     "S’ha enviat la comanda, però no s’han pogut actualitzar les llistes de comandes.",
   "refresh.both_after_sale":
-    "S’ha registrat la venda, però no s’han pogut actualitzar les llistes de comandes.",
+    "La venda s’ha registrat, però no s’han pogut actualitzar les llistes de comandes.",
   "refresh.held_after_park":
     "S’ha aparcat la comanda, però no s’ha pogut actualitzar la llista de comandes aparcades.",
   "refresh.retry_in": "Es tornarà a provar d’aquí a {n} segons.",
@@ -80,7 +80,7 @@ export const catalanKitchen = {
   "refresh.waiting_after_place":
     "S’ha enviat la comanda, però no s’ha pogut actualitzar la llista de comandes pendents.",
   "refresh.waiting_after_sale":
-    "S’ha registrat la venda, però no s’ha pogut actualitzar la llista de comandes pendents.",
+    "La venda s’ha registrat, però no s’ha pogut actualitzar la llista de comandes pendents.",
   "station.acknowledge_error": "No s’ha pogut treure l’avís.",
   "station.advance": "Avança",
   "station.after_period": "Després de les últimes comandes — acordat",
@@ -187,7 +187,7 @@ export const valencianKitchen = {
   "pass.station_closed_extra":
     "{station} està tancada: «Envia ara» l’envia igualment a esta estació",
   "place.refused":
-    "El punt de venda no ha pogut completar la comanda perquè no ha pogut guardar el registre de facturació per a Hisenda. No s’ha registrat cap factura.",
+    "La caixa no ha pogut completar la comanda perquè no ha pogut guardar el registre de facturació per a Hisenda. No s’ha registrat cap factura. El servidor tornaria a refusar la mateixa sol·licitud.",
   "place.unconfirmed":
     "El servidor no ha respost. Pot ser que l’estació ja tinga la comanda. La mateixa sol·licitud només envia la comanda una vegada.",
   "refresh.retry_in": "Es tornarà a provar d’ací a {n} segons.",
