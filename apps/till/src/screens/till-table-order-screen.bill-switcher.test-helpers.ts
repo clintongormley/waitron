@@ -1,6 +1,8 @@
 import { expect, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import type { WtRowActions } from "@waitron/ui";
+import { menuOpen } from "../widgets/test-helpers.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
@@ -49,10 +51,10 @@ export function partyBill(
   };
 }
 
-const tableMenu = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-table-menu]")!;
+const tableMenu = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<WtRowActions>("[data-table-menu]")!;
 
-const tableMenuIsOpen = (el: TillTableOrderScreen) =>
-  tableMenu(el).shadowRoot!.querySelector("[popover]")?.matches(":popover-open") ?? false;
+const tableMenuIsOpen = (el: TillTableOrderScreen) => menuOpen(tableMenu(el));
 
 async function tapTableMenu(el: TillTableOrderScreen): Promise<void> {
   await leaveMenuSheet(el);
@@ -64,7 +66,7 @@ async function tapTableMenu(el: TillTableOrderScreen): Promise<void> {
 export async function openTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(false);
   await tapTableMenu(el);
-  expect(tableMenuIsOpen(el)).toBe(true);
+  await expect.poll(() => tableMenuIsOpen(el)).toBe(true);
   // Fake timers hold the frames the sheet waits for before it is placed.
   if (!vi.isFakeTimers()) await slidIn(actionSheetPart(tableMenu(el).shadowRoot!));
 }
@@ -80,11 +82,12 @@ export async function chooseInvoiceFromTableMenu(el: TillTableOrderScreen): Prom
 export async function closeTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(true);
   await userEvent.keyboard("{Escape}");
+  await tableMenu(el).updateComplete;
   expect(tableMenuIsOpen(el)).toBe(false);
 }
 
 const partyMenu = (el: TillTableOrderScreen) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]")!;
+  el.shadowRoot!.querySelector<WtRowActions>("[data-party-menu]")!;
 
 export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
   await leaveMenuSheet(el);
@@ -93,18 +96,17 @@ export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
   if (opener !== null && !tableMenuIsOpen(el)) await openTableMenu(el);
   await menu.updateComplete;
   await menu.shadowRoot!.querySelector("wt-step-sheet")?.updateComplete;
-  await userEvent.click(opener ?? menu.shadowRoot!.querySelector("button")!);
-  await expect
-    .poll(() => menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
-    .toBe(true);
+  await userEvent.click(opener ?? menu.shadowRoot!.querySelector('button[part="trigger"]')!);
+  await expect.poll(() => menuOpen(menu)).toBe(true);
   if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
 }
 
 export async function closePartyMenu(el: TillTableOrderScreen): Promise<void> {
-  const popup = partyMenu(el).shadowRoot!.querySelector("[popover]")!;
-  expect(popup.matches(":popover-open")).toBe(true);
+  const menu = partyMenu(el);
+  expect(menuOpen(menu)).toBe(true);
   await userEvent.keyboard("{Escape}");
-  expect(popup.matches(":popover-open")).toBe(false);
+  await menu.updateComplete;
+  expect(menuOpen(menu)).toBe(false);
   if (el.shadowRoot!.querySelector("[data-table-menu]") && tableMenuIsOpen(el))
     await closeTableMenu(el);
 }
@@ -117,16 +119,14 @@ export function billChoiceText(row: Element, part: "label" | "value"): string {
 const billSwitcher = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector("[data-bill-switcher]")!;
 
-const billSwitcherIsOpen = (el: TillTableOrderScreen) =>
-  billSwitcher(el).shadowRoot!.querySelector("[popover]")?.matches(":popover-open") ?? false;
+const billSwitcherIsOpen = (el: TillTableOrderScreen) => menuOpen(billSwitcher(el));
 
 /** Opens the bill switcher's list, and fails unless it is open afterwards. */
 export async function openBillSwitcher(el: TillTableOrderScreen): Promise<void> {
   expect(billSwitcherIsOpen(el)).toBe(false);
   await leaveMenuSheet(el);
   await userEvent.click(billSwitcher(el).shadowRoot!.querySelector<HTMLElement>("button")!);
-  await el.updateComplete;
-  expect(billSwitcherIsOpen(el)).toBe(true);
+  await expect.poll(() => billSwitcherIsOpen(el)).toBe(true);
 }
 
 /**

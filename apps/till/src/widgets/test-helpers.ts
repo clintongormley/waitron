@@ -75,11 +75,17 @@ export function signedInAccount(): SignedInAccount {
   };
 }
 
+/** Whether a `wt-row-actions` menu is open, as its button says. One sliding away is closed, though
+ * its layer still matches `:popover-open`. */
+export const menuOpen = (menu: Element): boolean =>
+  menu.shadowRoot!.querySelector('button[part="trigger"]')?.getAttribute("aria-expanded") ===
+  "true";
+
 export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "you") {
   const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
   )!;
-  if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open")) await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  if (!menuOpen(menu)) await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await menu.updateComplete;
   // Fake timers hold the frames the sheet waits for before it is placed.
   if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
@@ -110,7 +116,7 @@ export async function expectSlidesAway(host: HTMLElement): Promise<void> {
 export async function openUnsentMore(row: ParentNode) {
   const more = row.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-unsent-more]")!;
   await more.updateComplete;
-  if (!more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+  if (!menuOpen(more))
     more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
   await more.updateComplete;
   if (!vi.isFakeTimers()) await slidIn(actionSheetPart(more.shadowRoot!));
