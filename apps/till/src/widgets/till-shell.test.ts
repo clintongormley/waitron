@@ -529,6 +529,7 @@ it("keeps My hours focused while its count arrives and goes, and while it waits 
   await expect.poll(() => counted.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
   el.hoursBusy = true;
   await el.updateComplete;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   expect(counted.element().matches(":focus")).toBe(true);
   expect(counted.element().getAttribute("aria-disabled")).toBe("true");
   el.hoursBusy = false;
