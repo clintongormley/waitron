@@ -378,9 +378,10 @@ test("swiping down from a phone sheet heading closes it and returns focus to its
         }),
       );
     }
-    await frames(2);
-    expect(heading.checkVisibility()).toBe(false);
+    await el.updateComplete;
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(el.shadowRoot!.activeElement).toBe(trigger);
+    await expect.poll(() => heading.checkVisibility()).toBe(false);
   } finally {
     await page.viewport(1280, 900);
   }
@@ -3314,6 +3315,7 @@ describe("how a menu sheet comes in", () => {
       expect(popup.scrollTop, opened).toBe(0);
       expect(sheet.getBoundingClientRect().top, opened).toBeGreaterThan(700);
       (el as WtRowActions).hide();
+      await endSlide(popup, sheet);
       expect(popup.getAnimations({ subtree: true }), opened).toEqual([]);
       await userEvent.click(trigger);
     }
