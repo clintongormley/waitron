@@ -32,11 +32,14 @@ export class HoursDayDialog extends LitElement {
     hoursAmountStyles,
     firstReadNoticeStyles,
     css`
-      .body,
-      [slot="header"],
-      wt-foot-button-bar {
+      .body {
         inline-size: min(100%, var(--wt-form-max-width));
         margin-inline: auto;
+      }
+      wt-foot-button-bar > wt-button {
+        inline-size: 100%;
+        max-inline-size: var(--wt-form-max-width);
+        justify-self: center;
       }
       :host([dashboard]) .body {
         inline-size: 100%;
@@ -99,7 +102,8 @@ export class HoursDayDialog extends LitElement {
       small {
         display: block;
       }
-      .time-row small {
+      .time-row small,
+      .message > small {
         font-size: var(--wt-font-size-md);
       }
       time {

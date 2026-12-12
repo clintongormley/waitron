@@ -54,7 +54,7 @@ describe("attendance questions before work", () => {
     expect(getComputedStyle(card).padding).toBe("20px");
     const title = el.shadowRoot!.querySelector("h1")!;
     expect(getComputedStyle(title).fontSize).toBe("22px");
-    expect(getComputedStyle(title).fontWeight).toBe("700");
+    expect(getComputedStyle(title).fontWeight).toBe("600");
     expect(card.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBeCloseTo(
       20,
       0,
@@ -112,6 +112,21 @@ describe("attendance questions before work", () => {
     expect(words(button(el, "wt-foot-button-bar [data-cancel]"))).toBe("Answer later");
   });
 
+  it("runs the foot edge to edge with its buttons at the form's width and Answer later alone in it", async () => {
+    const { el } = await mount();
+    el.style.inlineSize = "1024px";
+    const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+    const footer = bar.shadowRoot!.querySelector("footer")!;
+    expect(bar.getBoundingClientRect().width).toBe(1024);
+    expect(getComputedStyle(footer).rowGap).toBe("0px");
+    el.canRetry = true;
+    el.canRetryRead = true;
+    await el.updateComplete;
+    for (const selector of ["[data-retry-command]", "[data-retry]"])
+      expect(button(el, selector).getBoundingClientRect().width).toBe(576);
+    expect(getComputedStyle(footer).rowGap).not.toBe("0px");
+  });
+
   it("sends the exact confirmation or edit intent once through real controls", async () => {
     const { el } = await mount();
     const confirms = watch(el, "attendance-confirm");
@@ -152,6 +167,11 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ inbox: attendanceInbox(attendanceMissingTimesPrompts()) });
     const [monday, tuesday] = el.shadowRoot!.querySelectorAll("article");
     const lines = (card: Element) => Array.from(card.querySelectorAll("li"), words);
+    expect(
+      tuesday!.getBoundingClientRect().top - monday!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(16, 0);
+    const line = getComputedStyle(monday!.querySelector("li")!);
+    expect(parseFloat(line.lineHeight)).toBeCloseTo(1.45 * parseFloat(line.fontSize), 0);
     expect(monday!.querySelector("h2")!.textContent).toBe("Mon 23 Nov");
     expect(monday!.querySelector("p")!.textContent).toBe("Some times are missing.");
     expect(lines(monday!)).toEqual([
@@ -467,14 +487,14 @@ describe("attendance questions before work", () => {
     expect(read()).toEqual([
       "Mon 23 Nov",
       "Clocked in at 09:00, no clock-out.",
-      "You changed it to 18:00: Forgot to clock in",
+      "You asked to change it to 18:00: Forgot to clock in",
     ]);
     el.locale = "es-ES";
     await el.updateComplete;
     expect(read()).toEqual([
       "lun 23 nov",
       "Entrada a las 09:00, sin salida.",
-      "Lo cambiaste a las 18:00: Forgot to clock in",
+      "Pediste cambiarlo a las 18:00: Forgot to clock in",
     ]);
   });
 

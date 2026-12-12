@@ -116,7 +116,7 @@ export function questionAttendanceHistory(
       entry.correctionStatus === "requested"
     ) {
       return html`<li>
-        ${withHourArticle("attendance.you_changed", entry.eventAt, entry.offsetMinutes)}
+        ${withHourArticle("attendance.asked_to_change", entry.eventAt, entry.offsetMinutes)}
         ${show(entry)}: ${entry.correctionReason}
       </li>`;
     }

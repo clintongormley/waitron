@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
 import { HoursDayDialog } from "./hours-day-dialog.js";
@@ -471,4 +471,30 @@ it("contains the dashboard's recorded times in a rounded card", async () => {
   Object.assign(el, { dashboard: true, view: empty });
   await el.updateComplete;
   expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
+});
+
+it("runs the till's top bar and foot edge to edge, its foot button at the form's width", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1024, 768);
+  try {
+    const { el } = await mount();
+    const root = el.shadowRoot!;
+    const header = root.querySelector('[slot="header"]')!.getBoundingClientRect();
+    const foot = root.querySelector("wt-foot-button-bar")!.getBoundingClientRect();
+    expect([header.left, header.width]).toEqual([0, 1024]);
+    expect([foot.left, foot.width]).toEqual([0, 1024]);
+    const fix = root.querySelector("[data-fix-entry]")!.getBoundingClientRect();
+    expect([fix.left, fix.width]).toEqual([224, 576]);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
+it("draws a request with no row of its own at the size of a row's note", async () => {
+  const view = hoursDay();
+  view.items = [dayRequest({ status: "declined", reason: "Not on the rota" })];
+  const { el } = await mount({ view });
+  const note = el.shadowRoot!.querySelector(".message > small[data-item]")!;
+  expect(note.textContent).toContain("Not on the rota");
+  expect(getComputedStyle(note).fontSize).toBe("14px");
 });

@@ -60,7 +60,6 @@ export class AttendanceQuestions extends LitElement {
       }
       h1 {
         font-size: var(--wt-font-size-xl);
-        font-weight: calc(var(--wt-font-weight-bold) + 100);
       }
       h2 {
         color: var(--wt-color-text-muted);
@@ -75,6 +74,9 @@ export class AttendanceQuestions extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
         background: var(--wt-color-surface);
+      }
+      article + article {
+        margin-block-start: var(--wt-space-1);
       }
       ul {
         display: grid;
@@ -95,6 +97,7 @@ export class AttendanceQuestions extends LitElement {
       }
       li {
         font-size: var(--wt-menu-row-label-size);
+        line-height: 1.45;
         overflow-wrap: anywhere;
       }
       time {
@@ -107,9 +110,13 @@ export class AttendanceQuestions extends LitElement {
         --wt-tap-min: calc(var(--wt-field-height) - var(--wt-space-1));
         --wt-action-font-size: var(--wt-menu-row-label-size);
       }
-      wt-foot-button-bar {
-        inline-size: min(100%, var(--wt-form-max-width));
-        margin-inline: auto;
+      wt-foot-button-bar > wt-button:not([slot]) {
+        inline-size: 100%;
+        max-inline-size: var(--wt-form-max-width);
+        justify-self: center;
+      }
+      wt-foot-button-bar[data-link-only]::part(footer) {
+        gap: 0;
       }
       [slot="link"] {
         --wt-action-font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
@@ -242,7 +249,7 @@ export class AttendanceQuestions extends LitElement {
       ${
         this.inDialog && !this.canRetry && !checkResponse
           ? nothing
-          : html`<wt-foot-button-bar>
+          : html`<wt-foot-button-bar ?data-link-only=${!this.canRetry && !checkResponse}>
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
               ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${
