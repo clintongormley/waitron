@@ -1,9 +1,9 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { formatBusinessDate } from "@waitron/shared";
 import type { FixRow } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
-import { offsetLabel, validTime } from "./time.js";
+import { offsetLabel, validTime, type TimeDraft } from "./time.js";
 
 type EditKey = "time" | "offset" | "reason";
 
@@ -31,11 +31,37 @@ const labels = {
 /** The till's layout from this width up; below it the window is drawn for a phone. */
 export const WIDE_SCREEN = "(min-width: 800px)";
 
+/** The UTC offset choice for a time the clock change makes ambiguous; nothing unless there is
+ * more than one choice. */
+export function offsetField(
+  row: Pick<TimeDraft, "time" | "offset">,
+  index: number,
+  choices: readonly { offset: number }[],
+  field: {
+    locale: string;
+    disabled: boolean;
+    error: string;
+    edit(event: CustomEvent<{ value: string }>): void;
+  },
+) {
+  if (choices.length < 2) return nothing;
+  return html`<wt-combobox
+    preserve-order
+    name=${`attendanceOffset${index}`}
+    required
+    .label=${hoursText(field.locale, "attendance.offset")}
+    .value=${row.offset}
+    .disabled=${field.disabled}
+    .options=${choices.map(({ offset }) => ({ value: String(offset), label: `${row.time} ${offsetLabel(offset)}` }))}
+    .error=${field.error}
+    @wt-change=${(event: CustomEvent<{ value: string }>) => field.edit(event)}
+  ></wt-combobox>`;
+}
+
 export function fixMyHoursFields(context: FixFieldsContext) {
   const { rows, locale, errors, attempted, disabled, edit } = context;
   const field = (index: number) => {
     const row = rows[index]!;
-    const choices = context.offsetChoices(row);
     const nextDay =
       row.date !== context.workDate && validTime(row.time)
         ? formatBusinessDate(row.date, locale)
@@ -52,21 +78,12 @@ export function fixMyHoursFields(context: FixFieldsContext) {
         .error=${attempted ? errors[index]!.time : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => edit(event, index, "time")}
       ></wt-input>
-      ${
-        choices.length > 1
-          ? html`<wt-combobox
-              preserve-order
-              name=${`attendanceOffset${index}`}
-              required
-              .label=${hoursText(locale, "attendance.offset")}
-              .value=${row.offset}
-              .disabled=${disabled}
-              .options=${choices.map(({ offset }) => ({ value: String(offset), label: `${row.time} ${offsetLabel(offset)}` }))}
-              .error=${attempted ? errors[index]!.offset : ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => edit(event, index, "offset")}
-            ></wt-combobox>`
-          : nothing
-      }
+      ${offsetField(row, index, context.offsetChoices(row), {
+        locale,
+        disabled,
+        error: attempted ? errors[index]!.offset : "",
+        edit: (event) => edit(event, index, "offset"),
+      })}
     </div>`;
   };
   const times = [];
@@ -104,7 +121,7 @@ export const fixMyHoursStyles = css`
     display: grid;
     gap: var(--wt-space-3);
   }
-  @media (min-width: 800px) {
+  @media ${unsafeCSS(WIDE_SCREEN)} {
     .fix-break-pair {
       grid-template-columns: 1fr 1fr;
     }

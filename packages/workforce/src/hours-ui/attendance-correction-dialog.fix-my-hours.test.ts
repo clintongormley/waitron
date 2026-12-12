@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
+import { cleanup } from "@waitron/ui/src/test-helpers.js";
 import { formatBusinessDate, formatDuration } from "@waitron/shared";
 import { fixDay } from "../../test/fix-my-hours-fixtures.js";
+import {
+  fill,
+  mountDialog,
+  save as send,
+  watch,
+} from "../../test/attendance-correction-dialog-helpers.js";
 import { hoursText } from "./strings.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
-import "./attendance-correction-dialog.js";
 
 afterEach(cleanup);
 
@@ -22,35 +27,12 @@ const withBreak = () =>
     ["out", "2026-11-26T21:20"],
   ]);
 
-async function mount(props: Partial<AttendanceCorrectionDialog>) {
-  const el = (await mountElement(
-    "<workforce-attendance-correction-dialog></workforce-attendance-correction-dialog>",
-  )) as AttendanceCorrectionDialog;
-  Object.assign(el, { open: true, timeZone: "Europe/Madrid", initialChanges: [], ...props });
-  await el.updateComplete;
-  await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
-  return el;
-}
+const mount = (props: Partial<AttendanceCorrectionDialog>) =>
+  mountDialog({ initialChanges: [], ...props });
 const root = (el: AttendanceCorrectionDialog) => el.shadowRoot!;
 const times = (el: AttendanceCorrectionDialog) => [
   ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]'),
 ];
-const send = (el: AttendanceCorrectionDialog) =>
-  root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
-async function fill(el: AttendanceCorrectionDialog, name: string, value: string) {
-  const control = root(el).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    `[name="${name}"]`,
-  )!;
-  await control.updateComplete;
-  const input = control.shadowRoot!.querySelector<HTMLElement>("input, textarea")!;
-  await userEvent.fill(page.elementLocator(input), value);
-  await el.updateComplete;
-}
-function watch(el: AttendanceCorrectionDialog) {
-  const seen: CustomEvent[] = [];
-  el.addEventListener("correction-save", (event) => seen.push(event as CustomEvent));
-  return seen;
-}
 async function atWidth<T>(width: number, run: () => Promise<T>): Promise<T> {
   const size = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(width, 844);

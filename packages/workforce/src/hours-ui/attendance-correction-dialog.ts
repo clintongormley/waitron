@@ -34,47 +34,37 @@ import {
   recordedDate,
   type ManagerDay,
 } from "./hours-day-editor.js";
-import { fixMyHoursFields, fixMyHoursStyles, WIDE_SCREEN } from "./fix-my-hours-fields.js";
+import {
+  fixMyHoursFields,
+  fixMyHoursStyles,
+  offsetField,
+  WIDE_SCREEN,
+} from "./fix-my-hours-fields.js";
 import {
   canSendFix,
   changedTimes,
   clockOutsPastNextShift,
   fixMyHoursDay,
   fixMyHoursRows,
+  isSkipped,
   withShiftDates,
+  type FixRow,
 } from "./fix-my-hours-rows.js";
+import { nextDate } from "../record-dates.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import {
-  offsetLabel,
-  wallTime,
-  validDate,
-  validTime,
-  timeDraft,
-  type TimeDraft as RecordedTimeDraft,
-} from "./time.js";
-import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import { wallTime, validDate, validTime, timeDraft } from "./time.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
 export { fixMyHoursDayToRead, fixMyHoursOpening } from "./fix-my-hours-rows.js";
 
-interface TimeDraft extends RecordedTimeDraft {
-  kind?: ClockKind;
-  shift?: number;
+interface TimeDraft extends FixRow {
   inferDate?: boolean;
-  optional?: boolean;
 }
 interface Draft {
   rows: TimeDraft[];
   reason: string;
-}
-
-const dayMilliseconds = 86_400_000;
-const midnight = (date: string) => Date.parse(`${date}T00:00:00Z`);
-
-function nextDate(date: string): string {
-  return new Date(midnight(date) + dayMilliseconds).toISOString().slice(0, 10);
 }
 
 @customElement("workforce-attendance-correction-dialog")
@@ -216,13 +206,10 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
     return choices;
   }
-  #skipped(row: TimeDraft): boolean {
-    return !!row.optional && row.time === "";
-  }
   #changes(): AttendanceChange[] | null {
     const result: AttendanceChange[] = [];
     for (const row of this.draft.rows) {
-      if (this.#skipped(row)) continue;
+      if (isSkipped(row)) continue;
       const choice = this.#choices(row).find((choice) => String(choice.offset) === row.offset);
       if (!choice) return null;
       result.push({
@@ -250,29 +237,28 @@ export class AttendanceCorrectionDialog extends LitElement {
     return shifts;
   }
   #managerErrors(
-    day: ManagerDay,
+    view: AttendanceDayView,
     changes: AttendanceChange[] | null,
     errors: { date: string; time: string }[],
+    shiftOrder: "attendance.time_order" | "hours.shift_time_order",
   ): void {
-    const { date } = day.view;
+    const { date } = view;
     const tomorrow = nextDate(date);
     const { rows } = this.draft;
     rows.forEach((row, index) => {
-      if (this.#skipped(row)) return;
+      if (isSkipped(row)) return;
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
       if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
         return;
       if (newClockIn) {
         errors[index]!.date = this.#t("hours.new_shift_date");
-      } else if (row.date !== recordedDate(day, row.target)) {
+      } else if (row.date !== recordedDate(view, row.target)) {
         errors[index]!.date = this.#t("hours.time_date_range");
       }
     });
     if (!changes) return;
     const remaining = [...changes];
-    const instants = rows.map((row) =>
-      this.#skipped(row) ? NaN : Date.parse(remaining.shift()!.at),
-    );
+    const instants = rows.map((row) => (isSkipped(row) ? NaN : Date.parse(remaining.shift()!.at)));
     const asRecorded = (row: TimeDraft) => {
       const wall = wallTime(row.original);
       return wall !== "" && wall.slice(0, 16) === `${row.date}T${row.time}`;
@@ -287,9 +273,9 @@ export class AttendanceCorrectionDialog extends LitElement {
       const outIndex = indices.find((index) => rows[index]!.kind === "out");
       if (inIndex === undefined || outIndex === undefined) continue;
       const start = instants[inIndex]!;
-      const end = this.#skipped(rows[outIndex]!) ? Infinity : instants[outIndex]!;
+      const end = isSkipped(rows[outIndex]!) ? Infinity : instants[outIndex]!;
       if (end <= start) {
-        errors[moved(outIndex, inIndex)]!.time = this.#t("attendance.time_order");
+        errors[moved(outIndex, inIndex)]!.time = this.#t(shiftOrder);
         continue;
       }
       spans.push({ start, end, index: inIndex });
@@ -318,8 +304,8 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
   #errors(): { rows: { date: string; time: string; offset: string }[]; reason: string } {
     const rows = this.draft.rows.map((row) => ({
-      date: this.#skipped(row) || validDate(row.date) ? "" : this.#t("attendance.date_required"),
-      time: this.#skipped(row)
+      date: isSkipped(row) || validDate(row.date) ? "" : this.#t("attendance.date_required"),
+      time: isSkipped(row)
         ? ""
         : !validTime(row.time)
           ? this.#t("attendance.time_required")
@@ -333,15 +319,12 @@ export class AttendanceCorrectionDialog extends LitElement {
     }));
     const changes = this.#changes();
     const fixDay = this.#fixDay();
-    if (this.managerDay) this.#managerErrors(this.managerDay, changes, rows);
+    if (this.managerDay)
+      this.#managerErrors(this.managerDay.view, changes, rows, "attendance.time_order");
     else if (fixDay) {
-      this.#managerErrors({ view: fixDay, name: "" }, changes, rows);
-      const order = this.#t("attendance.time_order");
-      for (const row of rows)
-        [row.time, row.date] = [
-          row.time === order ? this.#t("hours.shift_time_order") : row.time || row.date,
-          "",
-        ];
+      this.#managerErrors(fixDay, changes, rows, "hours.shift_time_order");
+      // The window has no date field, so a date's error shows on its time.
+      for (const row of rows) [row.time, row.date] = [row.time || row.date, ""];
       if (changes)
         for (const index of clockOutsPastNextShift(fixDay, this.draft.rows, changes))
           rows[index]!.time ||= this.#t("hours.before_next_shift");
@@ -359,8 +342,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             : "",
     };
   }
-  #invalid(): boolean {
-    const errors = this.#errors();
+  #invalid(errors = this.#errors()): boolean {
     return (
       errors.reason !== "" ||
       errors.rows.some((row) => row.date || row.time || row.offset) ||
@@ -546,7 +528,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   override render() {
     const errors = this.#errors();
     const action = saveActionState(this.#scope);
-    const invalid = this.#feedback.attempted && this.#invalid();
+    const invalid = this.#feedback.attempted && this.#invalid(errors);
     const reasonRefusal = this.#feedback.shows("reason") ? this.reasonRefusal : "";
     const error = this.reasonRefusal ? "" : this.error;
     const manager = this.managerDay;
@@ -586,7 +568,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       worker && all?.length && !timesInvalid
         ? previewDayMinutes(worker, dayEditorRows(worker, all))
         : undefined;
-    const shiftStillOpen = this.draft.rows.some((row) => this.#skipped(row));
+    const shiftStillOpen = this.draft.rows.some((row) => isSkipped(row));
     const minutes =
       manager && all && !timesInvalid && !shiftStillOpen
         ? previewDayMinutes(manager.view, all)
@@ -621,23 +603,12 @@ export class AttendanceCorrectionDialog extends LitElement {
           >${dateSuffix ? html`<span class="day-offset" aria-hidden="true">${dateSuffix.trim()}</span>` : nothing}
         </div>
       `;
-      const offset = html`
-        ${
-          this.#choices(row).length > 1
-            ? html`<wt-combobox
-                ?preserve-order=${true /* Preserve repeated-time offsets. */}
-                name=${`attendanceOffset${index}`}
-                required
-                .label=${this.#t("attendance.offset")}
-                .value=${row.offset}
-                .disabled=${this.busy || this.blocked}
-                .options=${this.#choices(row).map((choice) => ({ value: String(choice.offset), label: `${row.time} ${offsetLabel(choice.offset)}` }))}
-                .error=${this.#feedback.attempted ? errors.rows[index]!.offset : ""}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, index, "offset")}
-              ></wt-combobox>`
-            : nothing
-        }
-      `;
+      const offset = offsetField(row, index, this.#choices(row), {
+        locale: this.locale,
+        disabled: this.busy || this.blocked,
+        error: this.#feedback.attempted ? errors.rows[index]!.offset : "",
+        edit: (event) => this.#edit(event, index, "offset"),
+      });
       if (!manager)
         return html`<fieldset class="time-fields" ?disabled=${this.busy}>
           <legend>

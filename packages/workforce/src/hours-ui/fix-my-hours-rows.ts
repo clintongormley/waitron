@@ -4,6 +4,7 @@ import type {
   AttendancePrompt,
 } from "../attendance-contract.js";
 import { dayEditorRows, effectiveClockEntries } from "../attendance-day-edit.js";
+import { nextDate } from "../record-dates.js";
 import { clockKind, type ClockKind } from "./hours-day-editor.js";
 import { timeDraft, validTime, wallTime, type TimeDraft } from "./time.js";
 
@@ -52,10 +53,6 @@ export function fixMyHoursDay(day: AttendanceDayView): AttendanceDayView {
   return { ...day, record: { ...day.record, entries: [...day.record.entries, ...entries] } };
 }
 
-function nextDate(date: string): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-}
-
 /** Every time of the worker's day in time order, leaving out a shift clocked in on an earlier day;
  * a shift with no clock-out gets an empty one, which only the question's missing kinds make
  * required. A day with no times offers a shift. */
@@ -71,7 +68,7 @@ export function fixMyHoursRows(
     open = false;
   };
   for (const change of dayEditorRows(day, [])) {
-    const kind = clockKind({ view: day, name: "" }, change);
+    const kind = clockKind(day, change);
     if (kind !== "in" && !rows.length) continue;
     if (kind === "in") {
       close();

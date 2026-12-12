@@ -25,7 +25,7 @@ import {
 } from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
-import { isRecordDate } from "./record-dates.js";
+import { isRecordDate, nextDate } from "./record-dates.js";
 import { attendanceEditDateInRange, effectiveClockEntries } from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
@@ -239,13 +239,11 @@ export async function executeAttendanceCommand(
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
   if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
   let reviewedEntries: string[] | undefined;
-  let nextDate: string | undefined;
+  let dayAfter: string | undefined;
   if (date !== undefined) {
-    const next = new Date(`${date}T00:00:00Z`);
-    next.setUTCDate(next.getUTCDate() + 1);
-    const end = next.toISOString().slice(0, 10);
+    const end = nextDate(date);
     if (!isRecordDate(end)) invalid("date");
-    nextDate = end;
+    dayAfter = end;
     const recorded = await readRecordedEntries(tx, { personId });
     const rows = recordInPeriod(projectTimeRecord(recorded), { start: date, end }).entries;
     const effective = new Set(effectiveClockEntries(recorded).map(({ entryId }) => entryId));
@@ -308,7 +306,7 @@ export async function executeAttendanceCommand(
         if (reviewedEntries && !reviewedEntries.includes(target.entryId)) invalid("target_scope");
         if (
           editedDate &&
-          !attendanceEditDateInRange(editedDate, date, nextDate) &&
+          !attendanceEditDateInRange(editedDate, date, dayAfter) &&
           editedDate !== entryDate(target)
         )
           invalid("target_scope");
@@ -316,7 +314,7 @@ export async function executeAttendanceCommand(
           invalid("question_target");
       } else {
         const kind = change.target.missingKind;
-        if (editedDate && !attendanceEditDateInRange(editedDate, date, nextDate, kind === "in"))
+        if (editedDate && !attendanceEditDateInRange(editedDate, date, dayAfter, kind === "in"))
           invalid("target_scope");
         if (
           question &&

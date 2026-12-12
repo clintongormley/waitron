@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
+import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
+import {
+  field,
+  fill,
+  mountDialog,
+  save,
+  watch,
+} from "../../test/attendance-correction-dialog-helpers.js";
 import type { AttendanceChange } from "../attendance-contract.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
-import "./attendance-correction-dialog.js";
 import { hoursViewEnglish, hoursViewSpanish } from "./strings.js";
 
 afterEach(cleanup);
@@ -18,38 +24,7 @@ const missing: AttendanceChange[] = [
   { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
 ];
 async function mount(props: Partial<AttendanceCorrectionDialog> = {}) {
-  const el = (await mountElement(
-    "<workforce-attendance-correction-dialog></workforce-attendance-correction-dialog>",
-  )) as AttendanceCorrectionDialog;
-  Object.assign(el, {
-    open: true,
-    initialChanges: [original],
-    timeZone: "Europe/Madrid",
-    ...props,
-  });
-  await el.updateComplete;
-  await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
-  return { el, host };
-}
-function field(el: AttendanceCorrectionDialog, name: string) {
-  return el.shadowRoot!.querySelector<HTMLElement>(`[name="${name}"]`)!;
-}
-async function fill(el: AttendanceCorrectionDialog, name: string, value: string) {
-  const control = field(el, name);
-  await (control as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  const input = control.shadowRoot!.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-    "input, textarea",
-  )!;
-  await userEvent.fill(page.elementLocator(input), value);
-  await el.updateComplete;
-}
-function save(el: AttendanceCorrectionDialog) {
-  return el.shadowRoot!.querySelector<HTMLElement>("[data-save]")!;
-}
-function watch(el: AttendanceCorrectionDialog) {
-  const seen: CustomEvent[] = [];
-  el.addEventListener("correction-save", (e) => seen.push(e as CustomEvent));
-  return seen;
+  return { el: await mountDialog({ initialChanges: [original], ...props }), host };
 }
 
 function dayWithShifts() {
