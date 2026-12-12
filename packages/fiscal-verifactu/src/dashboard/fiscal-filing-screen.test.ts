@@ -671,7 +671,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(table.shadowRoot!.querySelector('th[part="column-held"][data-numeric]')).not.toBeNull();
     expect(cells.querySelector("td[data-numeric]")?.textContent?.trim()).toBe("3");
     const row = (cells.textContent ?? "").replace(/\s+/g, " ");
-    expect(row).toContain("T1/41");
+    expect(row).toContain("T1/41 · 3 Nov 2026");
     expect(row).toContain("AEAT holds a different record");
     expect(row).toContain("3000");
     expect(screen.shadowRoot!.querySelector("[data-test=bounded]")).toBeNull();
@@ -926,7 +926,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(fold.getAttribute("heading")).toBe("Technical details");
     expect(fold.open).toBe(false);
     const plain = (selector: string) => flat(details.querySelector(selector));
-    expect(plain("[data-test=invoice] dd")).toBe("T1/41 · 2026-11-03");
+    expect(plain("[data-test=invoice] dd")).toBe("T1/41 · 3 Nov 2026");
     expect(plain("[data-test=kind] dd")).toBe(
       "A simplified invoice: a till receipt that names no customer.",
     );

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatBytes } from "@waitron/dashboard-kit";
 import type { AlertView, BoxHealth } from "../api/servers-api.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { es } from "../i18n/strings.js";
@@ -171,24 +170,21 @@ describe("boxStatusRows", () => {
     expect(row(rows, "clock")).toMatchObject({
       line: t("box_status.clock.ok"),
       details: [
-        fill("box_status.clock.compared", {
-          time: "22\u00a0Oct\u00a02026\u00a012:03",
-          seconds: "2",
-        }),
+        "Compared with the tax agency at 22\u00a0Oct\u00a02026\u00a012:03 · 2\u00a0s apart",
       ],
       screen: null,
     });
     expect(row(rows, "disk")).toMatchObject({
       line: fill("box_status.disk.free", {
-        free: formatBytes(1_800_000_000, "en"),
-        total: formatBytes(32_000_000_000, "en"),
+        free: "1.8\u00a0GB",
+        total: "32\u00a0GB",
       }),
       details: [
         [
-          fill("box_status.disk.database", { size: formatBytes(120_000_000, "en") }),
-          fill("box_status.disk.backups", { size: formatBytes(300_000_000, "en") }),
-          fill("box_status.disk.logs", { size: formatBytes(40_000_000, "en") }),
-          fill("box_status.disk.other", { size: formatBytes(29_740_000_000, "en") }),
+          fill("box_status.disk.database", { size: "120\u00a0MB" }),
+          fill("box_status.disk.backups", { size: "300\u00a0MB" }),
+          fill("box_status.disk.logs", { size: "40\u00a0MB" }),
+          fill("box_status.disk.other", { size: "29.7\u00a0GB" }),
         ].join(" · "),
       ],
       screen: null,
@@ -238,8 +234,8 @@ describe("boxStatusRows", () => {
     expect(row(rows, "disk")).toMatchObject({
       state: "attention",
       line: fill("box_status.disk.free", {
-        free: formatBytes(1_800_000_000, "en"),
-        total: formatBytes(32_000_000_000, "en"),
+        free: "1.8\u00a0GB",
+        total: "32\u00a0GB",
       }),
     });
     expect(row(rows, "sales").state).toBe("ok");
@@ -262,7 +258,7 @@ describe("boxStatusRows", () => {
     expect(row(one, "tax").line).toBe(t("box_status.tax.unsent_one"));
   });
 
-  it("says a manager must act, not that the box retries, while any unsent record is held", () => {
+  it("says when unsent records are on hold", () => {
     const many = boxStatusRows(
       quietHealth({
         notices: [notice("fiscal.records_unsent", "warning", { count: 12, held: 2 })],
@@ -271,16 +267,15 @@ describe("boxStatusRows", () => {
     ).rows;
     expect(row(many, "tax")).toMatchObject({
       state: "attention",
-      line: fill("box_status.tax.unsent_held", { count: "12" }),
+      line: "12 records not yet sent · at least one is on hold",
     });
-    expect(row(many, "tax").line).toMatch(/^12 records not yet sent · a manager/);
     const one = boxStatusRows(
       quietHealth({
         notices: [notice("fiscal.records_unsent", "warning", { count: 1, held: 1 })],
       }),
       [],
     ).rows;
-    expect(row(one, "tax").line).toBe(t("box_status.tax.unsent_held_one"));
+    expect(row(one, "tax").line).toBe("1 record not yet sent · on hold");
     const none = boxStatusRows(
       quietHealth({
         notices: [notice("fiscal.records_unsent", "warning", { count: 3, held: 0 })],
@@ -438,9 +433,7 @@ describe("boxStatusRows", () => {
     expect(line({ ...base, state: "streaming", lagMs: 60_000 }).line).toBe(
       fill("box_status.bucket.behind", { minutes: "1" }),
     );
-    expect(line({ ...base, state: "streaming", lagMs: 179_999 }).line).toBe(
-      fill("box_status.bucket.behind", { minutes: "2" }),
-    );
+    expect(line({ ...base, state: "streaming", lagMs: 179_999 }).line).toBe("2\u00a0min behind");
     expect(line({ ...base, state: "paused", lagMs: 0 }).line).toBe(
       t("box_status.bucket.not_copying"),
     );
@@ -484,13 +477,7 @@ describe("boxStatusRows", () => {
     );
     expect(row(rows, "disk").details[0]).toMatch(/^Backups on this box /);
     expect(row(rows, "disk").details).toEqual([
-      [
-        fill("box_status.disk.backups", { size: formatBytes(300_000_000, "en") }).replace(
-          /^b/,
-          "B",
-        ),
-        fill("box_status.disk.logs", { size: formatBytes(40_000_000, "en") }),
-      ].join(" · "),
+      ["Backups on this box 300\u00a0MB", "logs 40\u00a0MB"].join(" · "),
     ]);
   });
 
@@ -524,8 +511,8 @@ describe("boxStatusRows", () => {
     expect(row(quiet, "clock").line).toBe(t("box_status.clock.ok"));
     expect(row(quiet, "disk").line).toBe(
       fill("box_status.disk.free", {
-        free: formatBytes(1_800_000_000, "es"),
-        total: formatBytes(32_000_000_000, "es"),
+        free: "1,8\u00a0GB",
+        total: "32\u00a0GB",
       }),
     );
     const unsent = boxStatusRows(
@@ -533,6 +520,10 @@ describe("boxStatusRows", () => {
       [],
     ).rows;
     expect(row(unsent, "tax").line).toBe(fill("box_status.tax.unsent", { count: "12" }));
+    const held = notice("fiscal.records_unsent", "warning", { count: 12, held: 1 });
+    expect(row(boxStatusRows(quietHealth({ notices: [held] }), []).rows, "tax").line).toBe(
+      es["box_status.tax.unsent_held"].replace("{count}", "12"),
+    );
     setLocale("en");
     expect(row(unsent, "tax").line).not.toBe(fill("box_status.tax.unsent", { count: "12" }));
   });
@@ -632,8 +623,12 @@ describe("the Clock row's comparison with the tax agency", () => {
         },
       }).details[0];
     const time = "22\u00a0Oct\u00a02026\u00a012:03";
-    expect(detail(90)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "90" }));
-    expect(detail(-90)).toBe(fill("box_status.clock.compared_behind", { time, seconds: "90" }));
+    expect(detail(90)).toBe(
+      `Compared with the tax agency at ${time} · the box was 90\u00a0s ahead`,
+    );
+    expect(detail(-90)).toBe(
+      `Compared with the tax agency at ${time} · the box was 90\u00a0s behind`,
+    );
     expect(detail(61)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "61" }));
     expect(detail(-60)).toBe(fill("box_status.clock.compared", { time, seconds: "60" }));
     expect(detail(60)).toBe(fill("box_status.clock.compared", { time, seconds: "60" }));
@@ -667,7 +662,7 @@ describe("spare copy row", () => {
     );
     const copy = row(result.rows, "spare");
     expect(result.rows.some((r) => r.id === "bucket")).toBe(false);
-    expect(copy.line).toBe("3 s behind");
+    expect(copy.line).toBe("3\u00a0s behind");
     expect(copy.details).toContain("Last copy received · Today\u00a019:44");
     expect(copy.details).toContain("A switch first brings this spare's copy up to date.");
     expect(copy.screen).toBe("servers");

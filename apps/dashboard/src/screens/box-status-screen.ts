@@ -18,7 +18,6 @@ import type {
   ShutdownDecision,
   ShutdownStaffMember,
 } from "../api/servers-api.js";
-import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -33,6 +32,7 @@ import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
+import { renderBoxStatusAlertWords } from "./box-status-alerts.js";
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
@@ -260,6 +260,7 @@ export class BoxStatusScreen extends LitElement {
       .box-network dt {
         font-weight: var(--wt-font-weight-bold);
       }
+      .words a,
       .box-network a,
       .box-restart a {
         color: var(--wt-color-primary-text);
@@ -826,11 +827,6 @@ export class BoxStatusScreen extends LitElement {
   }
 
   #renderRow(row: PartRow, health: BoxHealth): TemplateResult {
-    const sentences = [
-      ...new Set(
-        row.alerts.map((alert) => alertMessage(alert.code, alert.params, currentLocale())),
-      ),
-    ].filter((sentence) => sentence !== row.line);
     const disk = row.id === "disk";
     const outbox = row.id === "tax" ? health.outbox : null;
     const historical = row.id === "upgrade";
@@ -846,13 +842,7 @@ export class BoxStatusScreen extends LitElement {
       }
       <div class="name">${t(`box_status.part.${row.id}` as StringKey)}</div>
       <div class="words">
-        <p class="line">${wholeTimes(row.line)}</p>
-        ${
-          row.details.length === 0
-            ? nothing
-            : html`<p class="detail">${wholeTimes(row.details.join(" · "))}</p>`
-        }
-        ${sentences.map((sentence) => html`<p class="alert" data-test="row-alert">${wholeTimes(sentence)}</p>`)}
+        ${renderBoxStatusAlertWords(row, this.canOpen)}
         ${
           disk && health.disk.reclaimable.backupRunning
             ? html`<p class="aside" data-test="backup-running">

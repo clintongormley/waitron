@@ -58,11 +58,15 @@ Cada parte tiene una fila con un punto de color:
   servidor es tan incorrecta que no se puede registrar una venta, o los cobros esperan a que se
   confirme la hora del servidor. Cualquiera de ellos pone también en rojo **Ventas**.
 
-Cada fila muestra los mismos avisos que la campana para esa parte, con las mismas palabras. Las
-filas **Copia continua**, **Servidor de reserva**, **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**,
-como **Ir a Copias de seguridad**, que abre su propia página cuando puedes abrirla, y un aviso que
-tiene su propia página añade un botón para esa página. Los avisos que no corresponden a ninguna fila
-se cuentan bajo las filas, junto a **Ver todos los avisos**.
+Cada fila muestra los avisos de esa parte. Las filas **Copia continua**, **Servidor de reserva**,
+**Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
+que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia página añade un botón
+para esa página. Los avisos que no corresponden a ninguna fila se cuentan bajo las filas, junto a
+**Ver todos los avisos**.
+
+Cuando **Hacienda** muestre un resumen de un solo caso abierto, selecciona **caso** para abrirlo
+sobre [Remisión a la AEAT](fiscal-filing.md#cases). Puedes abrirlo en otra pestaña si haces clic
+mientras pulsas Ctrl o Cmd, o si usas el menú de enlaces del navegador.
 
 Cuando no pasa nada, cada fila dice:
 
@@ -101,7 +105,7 @@ instaló la versión ofrecida o volvió a la anterior. Si recibes un correo sobr
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si
-el servidor los reintenta solo o el encargado tiene que resolver alguno. También dice **Sin enviar desde**
+el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
 y cuándo se hizo el más antiguo.
 
 Si no se han podido leer los avisos, la página sigue mostrando todas las filas y avisa de que una

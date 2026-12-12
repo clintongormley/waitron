@@ -51,11 +51,14 @@ Each part has a row with a coloured dot:
   record a sale, or payments wait for the box's time to be confirmed. Each of these also turns
   **Sales** red.
 
-A row shows the alerts the bell shows for that part, in the bell's words. The **Continuous copy**,
-**Spare box**, **Printers** and **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that
-opens their own page when you can open it, and an alert that has a page of its own adds a button for
-that page too. Alerts that belong to none of the rows are counted below the rows, beside **See all
-alerts**.
+A row shows the alerts for that part. The **Continuous copy**, **Spare box**, **Printers** and
+**Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
+when you can open it, and an alert that has a page of its own adds a button for that page too.
+Alerts that belong to none of the rows are counted below the rows, beside **See all alerts**.
+
+When **Tax agency** shows a summary for one open case, select **filing case** to open that case over
+[Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or the browser’s link menu opens it
+in a new tab.
 
 When nothing is wrong, each row says:
 
@@ -90,8 +93,8 @@ the offered version or went back to the previous one. If you receive an email ab
 that rolled back, open **System → Box status** and check this row.
 
 After a send to the tax agency has failed, the **Tax agency** row says how many records are
-waiting, and whether the box is retrying them by itself or a manager needs to sort some of them
-out. It also says **Unsent since** and when the oldest of them was made.
+waiting, and whether the box is retrying them by itself or at least one is on hold. It also says
+**Unsent since** and when the oldest of them was made.
 
 If the alerts could not be read, the page still shows every row and says that a part may look
 fine when it is not. If some checks could not be made, the page says it may not show every

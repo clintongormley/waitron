@@ -1205,7 +1205,7 @@ it("shows cached spare delay, last copy and how a switch brings the copy up to d
   );
   const el = await mount(api);
   const copy = () => inTable(el, `follow-${STANDBY}`);
-  expect(copy()!.textContent).toContain("61 s behind");
+  expect(copy()!.textContent).toContain("61\u00a0s behind");
   expect(copy()!.textContent).toContain("Last copy received");
   expect(copy()!.textContent).toContain("A switch first brings this spare's copy up to date.");
   expect(copy()!.getAttribute("data-state")).toBe("attention");
@@ -1214,7 +1214,7 @@ it("shows cached spare delay, last copy and how a switch brings the copy up to d
   liveData.refresh();
   await vi.waitFor(async () => {
     await flush(el);
-    expect(copy()!.textContent).toContain("3 s behind");
+    expect(copy()!.textContent).toContain("3\u00a0s behind");
   });
   expect(copy()!.getAttribute("data-state")).toBe("ok");
   for (const state of ["rebuilding", "unknown"] as const) {

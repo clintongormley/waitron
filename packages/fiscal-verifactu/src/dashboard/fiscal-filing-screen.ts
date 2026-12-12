@@ -211,7 +211,7 @@ function caseDetails(found: FilingCaseView, active: readonly ActiveConflictView[
   return html`<dl>
       ${field(
         t("fiscal_filing.detail.invoice"),
-        `${record.numSerieFactura} · ${record.fechaExpedicionFactura}`,
+        `${record.numSerieFactura} · ${calendarDay(record.fechaExpedicionFactura)}`,
         "invoice",
       )}
       ${field(t("fiscal_filing.detail.kind"), recordKind(record), "kind")}
@@ -1196,7 +1196,8 @@ export class FiscalFilingScreen extends LitElement {
         key: "invoice",
         choosable: "shown",
         label: t("fiscal_filing.column.invoice"),
-        cell: (row) => `${row.record.numSerieFactura} · ${row.record.fechaExpedicionFactura}`,
+        cell: (row) =>
+          `${row.record.numSerieFactura} · ${calendarDay(row.record.fechaExpedicionFactura)}`,
       },
       {
         key: "reason",
