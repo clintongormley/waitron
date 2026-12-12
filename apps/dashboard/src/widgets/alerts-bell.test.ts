@@ -250,6 +250,39 @@ describe("dashboard-alerts-bell", () => {
     expect(q(el, "[data-test=alerts-see-all]")).not.toBeNull();
   });
 
+  it("links a filing incident using the summary below the five displayed alerts", async () => {
+    setLocale("en-GB");
+    const incident: AlertView = {
+      ...event("filing"),
+      code: "fiscal.registro_rechazado",
+      params: { registroId: "record/open", codigo: 1100, mensaje: "A required field is missing" },
+      area: "fiscal",
+      screen: "fiscal-filing",
+    };
+    const summary: AlertView = {
+      ...ongoing,
+      key: "fiscal.filing_cases_open",
+      code: "fiscal.filing_cases_open",
+      params: { count: 2, openCaseRecordIds: ["record/open", "record/other"] },
+      area: "fiscal",
+      screen: "fiscal-filing",
+    };
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [incident, ...["1", "2", "3", "4"].map((id) => event(id)), summary],
+      canOpen: (screen: string) => screen === "fiscal-filing",
+    });
+    el.open();
+    const item = qa(el, "li")[0]!;
+    const link = item.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/fiscal-filing/case/record%2Fopen");
+    expect(link?.textContent?.trim()).toBe("filing case");
+    expect(link?.querySelector("wt-icon")).toBeNull();
+    expect(item.querySelector("[data-test=alert-handle]")).not.toBeNull();
+    expect(item.querySelector("[data-test=alert-go-to]")).not.toBeNull();
+    await userEvent.click(link!);
+    expect(popup(el).matches(":popover-open")).toBe(false);
+  });
+
   it("never breaks a written time across two lines", async () => {
     setLocale("en-GB");
     const stepped = (n: number): AlertView => ({

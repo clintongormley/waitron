@@ -42,8 +42,8 @@ usar el menú de enlaces del navegador.
 Los códigos y las huellas que puede pedirte tu asesor fiscal están en
 **Detalles técnicos**.
 
-Cuando un mensaje de **Avisos**, en **Abiertos** o **Resueltos**, enlaza a un caso, selecciona
-**caso** para abrirlo aquí. El resumen de un solo caso abierto también enlaza a ese caso.
+Cuando un mensaje de la campana de avisos o de **Avisos**, en **Abiertos** o **Resueltos**,
+enlaza a un caso, selecciona **caso** para abrirlo aquí. El resumen de un solo caso abierto también enlaza a ese caso.
 Puedes abrir el mismo caso en otra pestaña con Ctrl o Cmd al hacer clic, o con el menú de
 enlaces del navegador. Si el mensaje agrupa varios casos, **Ir a Remisión a la AEAT** abre la lista.
 

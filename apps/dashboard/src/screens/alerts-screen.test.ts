@@ -189,123 +189,44 @@ describe("dashboard-alerts-screen", () => {
     expect(location.pathname).toBe("/alerts/view/open");
   });
 
-  it.each([
-    {
-      count: 1,
-      allowed: true,
-      href: "/fiscal-filing/case/3f2b1c9e-4e56-4ba7-8fd5-49f772ac6b23",
-      message: "This filing case needs a decision.",
-    },
-    { count: 1, allowed: false, href: null, message: "This filing case needs a decision." },
-    {
-      count: 2,
-      allowed: true,
-      href: null,
-      message: "2 fiscal records need someone to decide what to do.",
-    },
-  ])(
-    "renders the filing summary for $count case(s) with Fiscal filing access $allowed",
-    async ({ count, allowed, href, message }) => {
-      const alert: AlertView = {
-        ...filingCase,
-        params: count === 1 ? filingCase.params : { count },
-      };
-      const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
-      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
-        api: stubApi({ listAlerts }),
-        canOpen: (screen: string) => screen !== "fiscal-filing" || allowed,
-      });
-      await flush(el);
+  it("links and finds a Handled incident using the Open filing case list", async () => {
+    const drift: AlertView = {
+      ...handled,
+      key: "incident:drift",
+      code: "fiscal.reconcile_drift_errores",
+      params: { registroId: "record/handled", numSerieFactura: "T1/42" },
+      area: "fiscal",
+    };
+    const summary: AlertView = {
+      ...filingCase,
+      params: { count: 2, openCaseRecordIds: ["record/open", "record/handled"] },
+    };
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+      api: stubApi({
+        listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [summary] }),
+        listHandledAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [drift, handled] }),
+      }),
+      canOpen: (screen: string) => screen === "fiscal-filing",
+    });
 
-      const row = rows(el, "open-alerts-table")[0]!;
-      const cell = row.querySelector('[part="alert-message"]')!;
-      const links = [...cell.querySelectorAll("a")];
-      expect
-        .soft(links.map((link) => [link.textContent, link.getAttribute("href")]))
-        .toEqual(href === null ? [] : [["filing case", href]]);
-      expect.soft(cell.textContent).toContain(message);
-      const goTo = row.querySelector<HTMLElement>('[data-test="alert-go-to"]');
-      if (allowed) {
-        const navigate = vi.fn();
-        el.addEventListener("wt-alert-go-to", navigate);
-        goTo!.click();
-        expect(navigate).toHaveBeenCalledWith(
-          expect.objectContaining({ detail: { screen: "fiscal-filing" } }),
-        );
-      } else {
-        expect(goTo).toBeNull();
-      }
-    },
-  );
+    await page.getByRole("tab", { name: "Handled" }).click();
+    await flush(el);
+    const handledRows = rows(el, "handled-alerts-table");
+    expect(handledRows).toHaveLength(2);
+    const handledRow = handledRows[0]!;
+    expect(handledRow.querySelector('[part="alert-message"] a')?.getAttribute("href")).toBe(
+      "/fiscal-filing/case/record%2Fhandled",
+    );
+    expect(handledRow.textContent).toContain("Marta");
 
-  it.each([true, false])(
-    "matches filing incident links on both tabs with Fiscal filing access %s",
-    async (allowed) => {
-      const refused: AlertView = {
-        ...open,
-        code: "fiscal.registro_rechazado",
-        params: { registroId: "record/open", codigo: 1100, mensaje: "A required field is missing" },
-        area: "fiscal",
-        screen: "fiscal-filing",
-      };
-      const drift: AlertView = {
-        ...handled,
-        key: "incident:drift",
-        code: "fiscal.reconcile_drift_errores",
-        params: { registroId: "record/handled", numSerieFactura: "T1/42" },
-        area: "fiscal",
-      };
-      const unlisted: AlertView = {
-        ...refused,
-        key: "incident:unlisted",
-        params: { ...refused.params, registroId: "record/unlisted" },
-      };
-      const summary: AlertView = {
-        ...filingCase,
-        params: { count: 2, openCaseRecordIds: ["record/open", "record/handled"] },
-      };
-      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
-        api: stubApi({
-          listAlerts: vi
-            .fn()
-            .mockResolvedValue({ visible: true, alerts: [refused, unlisted, summary] }),
-          listHandledAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [drift, handled] }),
-        }),
-        canOpen: (screen: string) => allowed && screen === "fiscal-filing",
-      });
-      await flush(el);
-
-      const openRows = rows(el, "open-alerts-table");
-      const refusedMessage = openRows[0]!.querySelector('[part="alert-message"]')!;
-      const unlistedMessage = openRows[1]!.querySelector('[part="alert-message"]')!;
-      expect(refusedMessage.querySelector("a")?.getAttribute("href")).toBe(
-        allowed ? "/fiscal-filing/case/record%2Fopen" : undefined,
-      );
-      expect(unlistedMessage.querySelector("a")).toBeNull();
-      expect(unlistedMessage.textContent).not.toContain("This record has a filing case.");
-      expect(openRows[0]!.querySelector('[data-test="alert-handle"]')).not.toBeNull();
-
-      await page.getByRole("tab", { name: "Handled" }).click();
-      await flush(el);
-      const handledRows = rows(el, "handled-alerts-table");
-      expect(handledRows).toHaveLength(2);
-      const handledRow = handledRows[0]!;
-      const handledMessage = handledRow.querySelector('[part="alert-message"]')!;
-      expect(handledMessage.querySelector("a")?.getAttribute("href")).toBe(
-        allowed ? "/fiscal-filing/case/record%2Fhandled" : undefined,
-      );
-      expect(handledMessage.textContent?.includes("This record has a filing case.")).toBe(allowed);
-      expect(handledRow.textContent).toContain("Marta");
-
-      const handledTable = el.shadowRoot!.querySelector('[data-test="handled-alerts-table"]')!;
-      await userEvent.fill(
-        tableSearchInput(handledTable.shadowRoot!),
-        "this record has a filing case",
-      );
-      await expect.poll(() => rows(el, "handled-alerts-table").length).toBe(allowed ? 1 : 0);
-      if (allowed) expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("T1/42");
-    },
-  );
+    const handledTable = el.shadowRoot!.querySelector('[data-test="handled-alerts-table"]')!;
+    await userEvent.fill(
+      tableSearchInput(handledTable.shadowRoot!),
+      "this record has a filing case",
+    );
+    await expect.poll(() => rows(el, "handled-alerts-table").length).toBe(1);
+    expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("T1/42");
+  });
 
   it("never breaks a written time across two lines", async () => {
     const stepped = (n: number): AlertView => ({

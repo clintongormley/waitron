@@ -1,3 +1,4 @@
+import { html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData, t as tKit } from "@waitron/dashboard-kit";
 import "@waitron/venue-service/dashboard";
@@ -8,10 +9,13 @@ import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   areaLabel,
+  filingCaseLink,
   formatAlertTime,
   goToLabel,
   incidentIdOf,
   markAlertHandled,
+  openFilingCaseIds,
+  renderAlertMessage,
   screenTargetOf,
   severityLabel,
   sourceLabel,
@@ -19,6 +23,69 @@ import {
 } from "./alert-format.js";
 
 afterEach(() => setLocale("es-ES"));
+
+const filingSummary: AlertView = {
+  key: "fiscal.filing_cases_open",
+  kind: "ongoing",
+  code: "fiscal.filing_cases_open",
+  params: { count: 1, registroId: "record/open", openCaseRecordIds: ["record/open"] },
+  severity: "error",
+  since: null,
+  area: "fiscal",
+  screen: "fiscal-filing",
+};
+
+it.each([
+  [1, true, "/fiscal-filing/case/record%2Fopen", "This filing case needs a decision."],
+  [1, false, undefined, "This filing case needs a decision."],
+  [2, true, undefined, "2 fiscal records need someone to decide what to do."],
+])(
+  "formats a summary for %i case(s) with Fiscal filing access %s",
+  (count, allowed, href, text) => {
+    setLocale("en-GB");
+    const alert = { ...filingSummary, params: { ...filingSummary.params, count } };
+    const host = document.createElement("div");
+    const link = filingCaseLink(
+      alert,
+      openFilingCaseIds([alert]),
+      (screen) => allowed && screen === "fiscal-filing",
+    );
+    render(
+      renderAlertMessage(alert, link, (url, label) => html`<a href=${url}>${label}</a>`),
+      host,
+    );
+    expect(host.querySelector("a")?.getAttribute("href")).toBe(href);
+    expect(host.textContent).toContain(text);
+  },
+);
+
+it.each([
+  ["record/open", true, "/fiscal-filing/case/record%2Fopen"],
+  ["record/open", false, undefined],
+  ["record/unlisted", true, undefined],
+])("links incident record %s with Fiscal filing access %s", (record, allowed, href) => {
+  setLocale("en-GB");
+  const alert: AlertView = {
+    ...filingSummary,
+    key: "incident:filing",
+    kind: "event",
+    code: "fiscal.registro_rechazado",
+    params: { registroId: record, codigo: 1100, mensaje: "A required field is missing" },
+  };
+  const host = document.createElement("div");
+  const link = filingCaseLink(
+    alert,
+    openFilingCaseIds([filingSummary]),
+    (screen) => allowed && screen === "fiscal-filing",
+  );
+  render(
+    renderAlertMessage(alert, link, (url, label) => html`<a href=${url}>${label}</a>`),
+    host,
+  );
+  expect(host.querySelector("a")?.getAttribute("href")).toBe(href);
+  expect(host.textContent).toContain("A required field is missing");
+  expect(host.textContent?.includes("This record has a filing case.")).toBe(href !== undefined);
+});
 
 it("reads the incident id only from an event key", () => {
   expect(incidentIdOf({ key: "incident:abc", kind: "event" })).toBe("abc");
