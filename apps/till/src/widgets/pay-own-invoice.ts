@@ -63,6 +63,7 @@ export function renderOwnReceiptChoice(
       : nothing;
   if (asked.switched) return ownLine;
   const label = t("bill_pay.receipt_for_amount");
+  const separateInvoice = (ownInvoice === null ? view.savedInvoice : ownInvoice.line) !== null;
   const selected = asked.answer === null ? "" : asked.answer ? "separate" : "part";
   return html`<div class="choice" data-pay-own-receipt>
     <p>${label}<span class="required" aria-hidden="true">&#8288;*</span></p>
@@ -73,7 +74,14 @@ export function renderOwnReceiptChoice(
       .label=${label}
       .options=${[
         { value: "part", label: t("bill_pay.amount_part_payment") },
-        { value: "separate", label: t("bill_pay.amount_separate_receipt") },
+        {
+          value: "separate",
+          label: t(
+            separateInvoice
+              ? "bill_pay.amount_separate_invoice"
+              : "bill_pay.amount_separate_receipt",
+          ),
+        },
       ]}
       .value=${live(selected)}
       .disabled=${view.busy}
