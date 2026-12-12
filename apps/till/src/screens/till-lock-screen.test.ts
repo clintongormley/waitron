@@ -114,10 +114,11 @@ describe("till-lock-screen", () => {
     const locale = currentLocale();
     onTestFinished(() => setLocale(locale));
     setLocale("en-GB");
-    const roster = Promise.withResolvers<Response>();
+    let resolveRoster!: (response: Response) => void;
+    const roster = new Promise<Response>((resolve) => (resolveRoster = resolve));
     const api = new TillApi("", async (url) => {
       if (url === "/api/staff") return Response.json([ana]);
-      if (url === "/api/session/visit/staff") return roster.promise;
+      if (url === "/api/session/visit/staff") return roster;
       throw new Error(`Unexpected request: ${String(url)}`);
     });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
@@ -128,7 +129,9 @@ describe("till-lock-screen", () => {
       .not.toBeInTheDocument();
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     click(el, ".someone-else");
     await flushFake(el);
     expect(query(el, ".read-list-shapes")).toBeNull();
@@ -138,7 +141,7 @@ describe("till-lock-screen", () => {
     ).toBeGreaterThan(0);
     await vi.advanceTimersByTimeAsync(4700);
     expect(query(el, '[data-stage="waiting"]')).not.toBeNull();
-    roster.resolve(Response.json([ana, ben]));
+    resolveRoster(Response.json([ana, ben]));
     await flushFake(el);
     vi.useRealTimers();
     await expect.element(page.getByRole("heading", { name: "Find yourself" })).toBeVisible();
