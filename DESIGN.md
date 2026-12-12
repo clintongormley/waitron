@@ -999,6 +999,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words. A1974 (one alert per table) is to change the map's words for lateness, so it changes the Key too.
 - **Owner decision:** 1 Dec 2026, "looks good" and "should we call them borders instead of marks?" (`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026, "we're missing a key as to what the colours etc mean on each floor map screen". The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built in #5688, none recorded from the owner.
 
+### Answering "Check the table" (till)
+
+- **Use:** two secondary buttons, **Snooze 5 min** and then **Checked**, side by side on a line of their own under the warning's words, their left edge level with the words, 44 px tall. The same two, in the same order, wherever staff can answer: the table's row in the floor's jobs list (`apps/till/src/screens/floor-job-list.ts`), and the warning strip (`tableWarningBand`, `apps/till/src/widgets/table-status.ts`) in the menu that opens when a table is held on Tables and at the top of the order.
+- **What they do:** Snooze 5 min hides the warning for five minutes. Checked clears it and restarts the department's full quiet-table countdown. While either is being sent, both are greyed. "Take the order" has Snooze 5 min alone.
+- **Owner decision:** 12 Dec 2026 10:50, approved as shown, with "Don't stack on cards" (`~/waitron-campaign-shared/desk/done/20261211-2350-b-a1974-checked.md`, #5792).
+
 ### Top bar and title row
 
 - **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
@@ -1062,7 +1068,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   11 Dec 15:51, "Yes (Recommended)", #5682). Splitting a table (`split.html`) has no "T8 takes…",
   "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
   "+€x" for a paid addition (owner, 11 Dec 16:26 and 17:38, #5767).
-- **One alert per table, in its own zone (not built yet):** `mockups/2026-12-09-one-alert-per-table/`
+- **One alert per table, in its own zone (only Checked is built, #5792):**
+  `mockups/2026-12-09-one-alert-per-table/`
   `a1`–`a7` (the jobs list, the map and its Key, All zones, a late table, the Counter, the zone
   list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way (desk
   `done/20261209-2128-09-…` to `-12-…`), and the last drawings, 12 Dec 12:07, "Yes, the line goes
