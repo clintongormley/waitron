@@ -4,6 +4,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
 import type { WtCombobox, WtShareList, WtTopBar } from "@waitron/ui";
 import { navigationGuardFor } from "@waitron/ui";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { cleanupWidgets, drawnText, mountWidget } from "./widgets/test-helpers.js";
@@ -9998,6 +9999,7 @@ describe("till-app: Finish table refused from the ⋮ on a handheld opened from 
         .toBe(true);
       await openTableMenu(order);
       const record = inOrder(order, "[data-table-menu] [data-record-departure]")!;
+      await slidIn(actionSheetPart(inOrder(order, "[data-table-menu]")!.shadowRoot!));
       expect(record.checkVisibility()).toBe(true);
       const box = record.getBoundingClientRect();
       expect(box.top >= 0 && Math.round(box.bottom) <= innerHeight).toBe(true);

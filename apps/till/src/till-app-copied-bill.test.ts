@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -103,7 +104,10 @@ it.each(["table", "counter"] as const)(
       await expect.poll(() => sheet(el)).not.toBeNull();
       const shared = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!;
       await shared.updateComplete;
-      const panel = shared.shadowRoot!.querySelector('[part="sheet"]')!;
+      const panel = shared
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!;
+      await slidIn(panel);
       const box = panel.getBoundingClientRect();
       expect(box.width).toBeCloseTo(Math.min(576, area.width), 0);
       expect(box.left + box.right).toBeCloseTo(area.left + area.right, 0);

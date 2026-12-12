@@ -41,8 +41,9 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     expect(note.getBoundingClientRect().height).toBe(52);
     const label = row.shadowRoot!.querySelector(".label")!;
     const rowStart = note.getBoundingClientRect().left;
-    expect(rowStart).toBe(sheet.getBoundingClientRect().left);
-    expect(note.getBoundingClientRect().right).toBe(sheet.getBoundingClientRect().right);
+    // The sheet's own line runs down each side.
+    expect(rowStart).toBe(sheet.getBoundingClientRect().left + 1);
+    expect(note.getBoundingClientRect().right).toBe(sheet.getBoundingClientRect().right - 1);
     expect(label.getBoundingClientRect().left - rowStart).toBe(20);
     store.sending = true;
     await basket.updateComplete;

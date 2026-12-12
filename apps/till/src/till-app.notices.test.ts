@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
@@ -252,6 +252,7 @@ describe("a poll beside an open order", () => {
       const notice = strip(el).drawn!;
       expect(popup.matches(":popover-open")).toBe(true);
       const sheet = actionSheetPart(popup, "sheet");
+      await slidIn(sheet);
       const panel = sheet.getBoundingClientRect();
       if (placement === "order column") {
         const pane = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();

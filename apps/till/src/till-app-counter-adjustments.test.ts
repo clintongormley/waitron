@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { tabbables } from "@waitron/ui/src/tabbable.js";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { offer as menuOffer, unit } from "../test/allergy-app-fixture.js";
 import { productUnit } from "./widgets/product-name.js";
 import {
@@ -3058,7 +3059,7 @@ describe("till-app: comping a stored counter order", () => {
         const pay = counter(el).shadowRoot!.querySelector(".payment-cell")!;
         const panel = step.shadowRoot!.querySelector(".sheet")!;
         const placed = async (name: string) => {
-          await frames();
+          await slidIn(panel);
           expect(step.hasAttribute("data-sheet-panel"), name).toBe(true);
           const box = panel.getBoundingClientRect();
           const row = croquetasRow(el).getBoundingClientRect();
@@ -5455,7 +5456,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
       await expect
         .poll(() => sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
         .toBe(2);
-      await frames();
+      await slidIn(step.shadowRoot!.querySelector(".sheet")!);
       expect(step.hasAttribute("data-sheet-panel")).toBe(true);
       const box = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
       const row = opener.closest(".entry")!.getBoundingClientRect();

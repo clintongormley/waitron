@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import {
   actionSheetPart,
   expectShownOnlyAt,
@@ -932,6 +932,8 @@ it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is firs
     const shift = 420 - (initialTop + initialBottom) / 2;
     el.style.marginTop = `${parseFloat(el.style.marginTop) + shift}px`;
     await frames(2);
+    // With motion on it moves to that place as it opens, which packages/ui checks.
+    await commands.emulateReducedMotion(true);
     const opening = recordFrames(() => sheet);
     await userEvent.click(trigger);
     await expect.poll(() => more.querySelectorAll("[data-sent-action]").length).toBeGreaterThan(0);
@@ -959,6 +961,7 @@ it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is firs
       sheet.getBoundingClientRect().bottom,
     );
   } finally {
+    await commands.emulateReducedMotion(false);
     await page.viewport(1280, 900);
   }
 });

@@ -1738,7 +1738,7 @@ it.each(["en", "es"] as const)(
     await more.updateComplete;
     const sheet = actionSheetPart(more.shadowRoot!);
     const style = getComputedStyle(sheet);
-    const edge = sheet.getBoundingClientRect().left;
+    const edge = sheet.getBoundingClientRect().left + sheet.clientLeft;
     const start = Number.parseFloat(style.getPropertyValue("--wt-menu-row-padding-start"));
     const space3 = Number.parseFloat(style.getPropertyValue("--wt-space-3"));
     expect(start).toBeGreaterThan(0);

@@ -190,7 +190,9 @@ describe("a table's sent dish moves station in a step sheet", () => {
       expect(getComputedStyle(surface).backgroundColor).toBe(dishGround);
       const answers = sheet.querySelectorAll("wt-answer-row");
       expect(answers).toHaveLength(stations.length);
-      expect(answers[0]!.getBoundingClientRect().width).toBe(surface.getBoundingClientRect().width);
+      expect(answers[0]!.getBoundingClientRect().width).toBe(surface.clientWidth);
+      // The sheet's own line runs down each side.
+      expect(surface.getBoundingClientRect().width - surface.clientWidth).toBe(2);
     },
   );
 
@@ -236,9 +238,9 @@ describe("a table's sent dish moves station in a step sheet", () => {
   });
 
   /** Each frame from the tap: when, whether the ⋮ sheet or the step's sheet is seen, and how many
-   * layers dim the page. */
+   * layers veil the page at full strength. */
   function recordSheets(el: TillApp) {
-    const seen: { at: number; sheet: boolean; dims: number }[] = [];
+    const seen: { at: number; sheet: boolean; veils: number }[] = [];
     let running = true;
     const layers = () => {
       const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]");
@@ -263,9 +265,12 @@ describe("a table's sent dish moves station in a step sheet", () => {
             box.height > 0
           );
         }),
-        dims: open.filter(
-          ([layer]) => getComputedStyle(layer!).backgroundColor !== "rgba(0, 0, 0, 0)",
-        ).length,
+        veils: open.filter(([layer]) => {
+          const veil = getComputedStyle(layer!, "::before");
+          return (
+            veil.display !== "none" && veil.opacity === "1" && veil.backdropFilter === "blur(4px)"
+          );
+        }).length,
       });
       requestAnimationFrame(tick);
     };
@@ -300,7 +305,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
   }
 
   it.each([390, 1280])(
-    "shows a sheet, the page dimmed once, on every frame from the tap until the step at %i wide",
+    "shows a sheet, the page veiled once, on every frame from the tap until the step at %i wide",
     async (width) => {
       await page.viewport(width, 800);
       const { read, listStations } = slowStations(200);
@@ -315,8 +320,8 @@ describe("a table's sent dish moves station in a step sheet", () => {
       expect(seen.at(-1)!.at - seen[0]!.at, "ms recorded").toBeGreaterThanOrEqual(200);
       expect(seen.filter((frame) => !frame.sheet).length, "frames with no sheet seen").toBe(0);
       expect(
-        seen.filter((frame) => frame.dims !== 1).length,
-        "frames not dimmed exactly once",
+        seen.filter((frame) => frame.veils !== 1).length,
+        "frames not veiled exactly once",
       ).toBe(0);
     },
   );

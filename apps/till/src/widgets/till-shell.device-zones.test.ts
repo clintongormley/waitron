@@ -841,7 +841,8 @@ it.each([
         const lastRow = menu.querySelector<HTMLElement>(
           selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
         )!;
-        expect(lastRow.getBoundingClientRect().width).toBe(sheet.getBoundingClientRect().width);
+        expect(lastRow.getBoundingClientRect().width).toBe(sheet.clientWidth);
+        expect(sheet.clientWidth).toBe(width - 2);
         expect([
           selector,
           getComputedStyle(lastRow).borderBlockEndWidth,
@@ -855,7 +856,7 @@ it.each([
         const divider = getComputedStyle(footer, "::after");
         expect(divider.boxShadow).not.toBe("none");
         expect([divider.insetInlineStart, divider.insetInlineEnd]).toEqual(["-8px", "-8px"]);
-        expect(getComputedStyle(popup).overflow).toBe("hidden");
+        expect(getComputedStyle(popup).overflow).toBe("clip");
         expect(paint.boxShadow).not.toBe("none");
         expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
         if (selector === ".floor-menu") {

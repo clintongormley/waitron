@@ -832,7 +832,9 @@ it.each([
     const previous = [innerWidth, innerHeight] as const;
     try {
       const { panel } = await refusedOnTheQuestion(width, height, changedElsewhere);
-      const sheet = sheetOf(panel).getBoundingClientRect();
+      const box = sheetOf(panel).getBoundingClientRect();
+      const line = sheetOf(panel).clientLeft;
+      const sheet = { left: box.left + line, right: box.right - line };
       const edge = parseFloat(
         getComputedStyle(sheetOf(panel)).getPropertyValue("--wt-menu-row-padding-start"),
       );

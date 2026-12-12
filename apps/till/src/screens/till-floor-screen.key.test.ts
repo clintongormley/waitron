@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
@@ -506,6 +507,7 @@ describe("till-floor-screen: the map's Key", () => {
     const sheet = key.shadowRoot!.querySelector("wt-step-sheet")!;
     await expect.poll(() => sheet.hasAttribute("data-sheet-panel")).toBe(true);
     await expect.poll(() => sheet.hasAttribute("data-placing")).toBe(false);
+    await slidIn(sheet.shadowRoot!.querySelector(".sheet")!);
     const panel = sheet.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
     expect(panel.height).toBeGreaterThan(0);
     expect(panel.bottom).toBeLessThanOrEqual(height);

@@ -1,4 +1,4 @@
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterAll, afterEach, beforeAll, expect, it, describe, onTestFinished } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -674,6 +674,7 @@ it.each([
     await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
     const trigger = inShadow(menu, "button[part=trigger]");
     await userEvent.click(trigger);
+    await slidIn(actionSheetPart(menu.shadowRoot!));
     const sheet = actionSheetPart(menu.shadowRoot!).getBoundingClientRect();
     if (width === 390) {
       expect(sheet).toMatchObject({ left: 0, right: 390 });

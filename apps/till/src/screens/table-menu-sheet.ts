@@ -207,7 +207,7 @@ export function tableMenuSheet(parts: {
 }): TemplateResult {
   const { wide } = parts;
   const edge = parts.embedded ? " embedded" : "";
-  return html`${wide ? menuClearLayer : nothing}${menuCover}
+  return html`${wide ? menuClearLayer : nothing}
     <div class="menu-sheet-room${wide ? " wide" : edge}" ?hidden=${parts.hidden}>
       ${
         wide
@@ -218,7 +218,7 @@ export function tableMenuSheet(parts: {
               aria-hidden="true"
               ?hidden=${parts.hidden}
             ></div>`
-      }<wt-full-screen-panel
+      }${menuCover}<wt-full-screen-panel
         ?rising=${!wide}
         class=${wide ? "browsing" : "menu-sheet browsing"}
         ?data-menu-sheet=${!wide}
