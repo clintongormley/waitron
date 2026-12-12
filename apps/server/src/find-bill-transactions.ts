@@ -79,7 +79,7 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
 /** True when the corrective `s` takes the sale it corrects to zero, by the rule `takesToZero` uses
  * for the printed document: that sale's stored total plus each corrective of it written no later
  * than `s`. */
-const leavesNothingOwing = sql`(select t.total + (
+export const leavesNothingOwing = sql`(select t.total + (
     select coalesce(sum(k.total), 0) from sales k
     where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
       and k.rowid <= s.rowid)

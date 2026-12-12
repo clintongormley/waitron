@@ -46,7 +46,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { creditToZero } from "./cancel-credit.js";
-import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { cancellingIds, cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import {
   collect,
   credit,
@@ -1359,6 +1359,11 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     });
     expect(ids.map((_id, index) => [named[index]![0], read[index]])).toEqual(named);
     expect(named.filter(([, cancels]) => cancels)).toHaveLength(3);
+    const batch = await inTx(venue, (tx) =>
+      cancellingIds(tx, [...ids, "00000000-0000-4000-8000-000000000099"]),
+    );
+    expect(batch).toEqual(new Set(ids.filter((_id, index) => read[index])));
+    expect(await inTx(venue, (tx) => cancellingIds(tx, []))).toEqual(new Set());
   });
 
   it("asks for both cancellations with corrective, and each by its own type", async () => {

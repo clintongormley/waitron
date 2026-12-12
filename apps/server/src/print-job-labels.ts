@@ -10,7 +10,7 @@ import {
 } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { partyTablesName } from "@waitron/shared";
-import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { cancellingIds } from "./corrective-to-zero.js";
 import { invoiceTypeSql } from "./invoice-typing.js";
 
 type Job = Pick<
@@ -83,11 +83,10 @@ export async function readPrintJobLabels(tx: Transaction, jobs: readonly Job[]) 
             inArray(sales.id, sql`(select value from json_each(${JSON.stringify([...saleIds])}))`),
           );
   const bySale = new Map(documents.map((document) => [document.id, document]));
-  const cancellations = new Set<string>();
-  for (const document of documents) {
-    if (document.type.startsWith("R") && (await cancelsWhatItCorrects(tx, document.id)))
-      cancellations.add(document.id);
-  }
+  const cancellations = await cancellingIds(
+    tx,
+    documents.filter((document) => document.type.startsWith("R")).map((document) => document.id),
+  );
   const kitchen = await kitchenLabels(tx, [...kitchenIds]);
   return (job: Job) => {
     if (job.kind === "drawer") return { kind: "cash_drawer" };
