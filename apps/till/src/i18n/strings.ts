@@ -2955,8 +2955,6 @@ export const en = {
   "menu.not_found": "Not found",
   "menu.sold_out": "Sold out",
   "menu.filtered_out": "Nothing matches the filter",
-  "service_zone.label": "Zone",
-  "service_zone.refresh": "Refresh menus",
   "service_zone.load_error": "Could not load menus for this zone",
   "service_zone.basket_active": "Clear the basket before changing zones",
   // A basket refreshed against a newly published menu. `{name}` and `{price}` are substituted at
@@ -6050,8 +6048,6 @@ export const es: Record<StringKey, string> = {
   "menu.not_found": "No encontrado",
   "menu.sold_out": "Agotado",
   "menu.filtered_out": "Nada coincide con el filtro",
-  "service_zone.label": "Zona",
-  "service_zone.refresh": "Actualizar cartas",
   "service_zone.load_error": "No se pudieron cargar las cartas de esta zona",
   "service_zone.basket_active": "Vacía la cesta antes de cambiar de zona",
   "basket_refresh.title": "La carta ha cambiado",

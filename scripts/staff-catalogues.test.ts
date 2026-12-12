@@ -137,6 +137,9 @@ const tillSharedTableKeys = new Set([
   "action.back_to_floor",
   "action.pay",
   "counter.floor_ready",
+  "departure.left_unpaid",
+  "service_zone.basket_active",
+  "service_zone.load_error",
   "department_transfer.accept_from",
   "department_transfer.incoming",
   "department_transfer.incoming_notice",
@@ -180,14 +183,16 @@ function tillTables(strings: Partial<Record<string, string>> = {}): Strings {
     Object.entries(strings).filter(
       ([key]) =>
         tillSharedTableKeys.has(key) ||
-        /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones)\./.test(key),
+        /^(floor|seat|signal|allerg(?:y|ens)|diet|device_zones|copied_bill)\.|^party\.changed(?:_|$)/.test(
+          key,
+        ),
     ),
   );
 }
 
 const tillTableCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(allergy|booking|table|floor_today|merge|service_zone|device_zones)\.|^tab\.already_open$|^party\.|^draft\.(out_of_date|taken_over)$|^management\.request_invalid$|^device\.forbidden_action$|^device_profile\.no_service_zone$/.test(
+    /^(allergy|booking|table|floor_today|merge|service_zone|device_zones|copied_bill|group|line_recall)\.|^bill\.(payments_received|not_empty|last_bill|merge_invoice_choice_required|other_party|all_items_chosen|pay_or_remove_before_move)$|^tab\.already_open$|^party\.|^draft\.(out_of_date|taken_over)$|^management\.request_invalid$|^device\.forbidden_action$|^device_profile\.no_service_zone$/.test(
       code,
     ),
   ),

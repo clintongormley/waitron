@@ -109,6 +109,18 @@ describe("askIfPaid", () => {
     });
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "asks for the copied bill’s invoice number in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { one, press } = await ask();
+      expect(text(one("[data-copied-heading]"))).toBe("La taula ja ha pagat?");
+      expect(text(one("[data-copied-paid]"))).toBe("Pagat al servidor anterior");
+      await press("[data-copied-paid]");
+      expect(one<Input>("wt-input").label).toBe("Número de factura");
+    },
+  );
+
   it("names the sheet by its heading and the bill, on both steps", async () => {
     const { sheet, press } = await ask({ label: "Bill 1" });
     expect(accessibleName(sheet)).toBe("Has this table paid? — Bill 1");
