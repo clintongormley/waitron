@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { userEvent } from "vitest/browser";
+import { frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import { expectAcrossScreen, expectInOrderColumn } from "./till-app-discounts.test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -748,4 +751,90 @@ describe("a sent dish's change, refused because it changes the price of a dish h
       { personId: "p-m", pin: "7777" },
     ]);
   });
+});
+
+describe("where the sheet opens", () => {
+  afterEach(resetPage);
+
+  const notPermitted = {
+    code: "authorization.not_permitted",
+    permission: "adjustment.apply",
+    status: 403,
+  };
+  /** The sheet, up on the table's or the counter's order after its change was refused. */
+  const raised = {
+    table: async () => {
+      const updateOrderLine = vi
+        .fn()
+        .mockRejectedValueOnce(changed)
+        .mockRejectedValue(notPermitted);
+      const api = stubApi({ updateOrderLine, listApprovers: vi.fn().mockResolvedValue([martha]) });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      emit(tableOrder(el), "change-line", {
+        lineNo: 1,
+        lineName: "Paella",
+        patch: { variantId: "v-large" },
+        revision: 0,
+      });
+      await flush(el, 6);
+      return el;
+    },
+    counter: async () => {
+      const updateWorkingOrder = vi
+        .fn()
+        .mockRejectedValueOnce(changed)
+        .mockRejectedValue(notPermitted);
+      const listApprovers = vi.fn().mockResolvedValue([martha]);
+      const el = await editedCounter({ updateWorkingOrder, listApprovers });
+      emit(counter(el), "park-order", { label: undefined });
+      await flush(el, 6);
+      return el;
+    },
+  };
+  const surfaces = ["table", "counter"] as const;
+
+  it.each(surfaces)("inside a wide %s's order column, and follows it", async (surface) => {
+    await pageAt(1280, 800);
+    const el = await raised[surface]();
+    await expectInOrderColumn(el, sheet(el)!);
+
+    await pageAt(1024, 768);
+    await frames(3);
+    await expectInOrderColumn(el, sheet(el)!);
+  });
+
+  it.each(surfaces)("across a phone, upright and sideways, from the %s", async (surface) => {
+    await pageAt(390, 844);
+    const el = await raised[surface]();
+    await expectAcrossScreen(sheet(el)!);
+
+    await pageAt(844, 390);
+    await frames(3);
+    await expectAcrossScreen(sheet(el)!);
+  });
+
+  it.each(surfaces)(
+    "with the approver's PIN in the middle of the screen over it, from a wide %s",
+    async (surface) => {
+      await pageAt(1024, 768);
+      const el = await raised[surface]();
+      await choose(el, "remove");
+      await slidIn(
+        sheet(el)!
+          .shadowRoot!.querySelector("wt-step-sheet")!
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!,
+      );
+      await userEvent.click(inSheet(el, "[data-changed-approve]")[0]!);
+      await flush(el, 6);
+
+      const pin = inSheet(el, "till-supervisor-override-dialog")[0]!.shadowRoot!;
+      const panel = pin.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      const box = panel.getBoundingClientRect();
+      expect((box.left + box.right) / 2).toBeCloseTo(512, 0);
+      await userEvent.click(pin.querySelector<HTMLElement>(".supervisor-button")!);
+      await expect.poll(() => pin.querySelector("till-numeric-pad")).not.toBeNull();
+    },
+  );
 });

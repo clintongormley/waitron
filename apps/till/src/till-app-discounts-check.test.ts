@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { userEvent } from "vitest/browser";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { frames } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
@@ -46,6 +47,8 @@ import {
   sentences,
   bar,
   said,
+  expectAcrossScreen,
+  expectInOrderColumn,
 } from "./till-app-discounts.test-helpers.js";
 
 beforeEach(() => {
@@ -263,6 +266,47 @@ describe("the pay paths ask Check the discount when the box refuses because one 
       "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
     ]);
     expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  describe("where the sheet opens", () => {
+    afterEach(resetPage);
+
+    const raised = {
+      table: async () => {
+        const api = tableApi({
+          previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone, tooBig)),
+        });
+        const { el } = await mountWidget<TillApp>("till-app", { api });
+        await openTable(el);
+        await payCash(el);
+        return el;
+      },
+      counter: async () => {
+        const previewBillPayment = vi.fn().mockRejectedValue(refused(menuGone));
+        return (await counterPay([], { previewBillPayment })).el;
+      },
+    };
+    const surfaces = ["table", "counter"] as const;
+
+    it.each(surfaces)("inside a wide %s's order column, and follows it", async (surface) => {
+      await pageAt(1280, 800);
+      const el = await raised[surface]();
+      await expectInOrderColumn(el, sheet(el)!);
+
+      await pageAt(1024, 768);
+      await frames(3);
+      await expectInOrderColumn(el, sheet(el)!);
+    });
+
+    it.each(surfaces)("across a phone, upright and sideways, from the %s", async (surface) => {
+      await pageAt(390, 844);
+      const el = await raised[surface]();
+      await expectAcrossScreen(sheet(el)!);
+
+      await pageAt(844, 390);
+      await frames(3);
+      await expectAcrossScreen(sheet(el)!);
+    });
   });
 
   it("any other refusal keeps its own words in the pay window", async () => {

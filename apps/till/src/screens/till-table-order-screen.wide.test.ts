@@ -2533,6 +2533,8 @@ describe.each(kinds)("a dish's options rise over the order column on %s", (_, ha
     expect(transitionsOf(panel)).toMatchObject([
       { property: "translate", path: ["0px 100%", "none"] },
     ]);
+    // The see-through window round the sheet, as wide and tall as the column, casts no shadow.
+    expect(getComputedStyle(optionsBox(picker)).boxShadow).toBe("none");
     const frost = getComputedStyle(optionsBox(picker), "::backdrop");
     expect([frost.backdropFilter, frost.maskClip]).toEqual(["blur(4px)", "content-box"]);
     const column = pane(el).getBoundingClientRect();

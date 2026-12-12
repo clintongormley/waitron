@@ -29,7 +29,7 @@ export class WtFullScreenPanel extends LitElement {
       .handle {
         ${menuSheetHandleStyles}
         justify-self: center;
-        margin-block-start: var(--wt-space-2);
+        margin-block-end: calc(var(--wt-space-1) / 2);
       }
 
       @media (forced-colors: active) {

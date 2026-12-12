@@ -468,7 +468,7 @@ test("the veil covers only the window inside the sheet's inline inset, and is de
 });
 
 describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s theme)", (theme) => {
-  test("uses the theme border and sits 12 px below the line along the top edge", async () => {
+  test("uses the theme border and sits 10 px below the line along the top edge", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mountThemed(
@@ -485,7 +485,7 @@ describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s them
       const drawn = getComputedStyle(handle);
       expect([drawn.width, drawn.height, drawn.backgroundColor]).toEqual(["40px", "5px", border]);
       expect(drawn.backgroundColor).not.toBe(getComputedStyle(sheet).backgroundColor);
-      expect(handle.getBoundingClientRect().top - insideLine(sheet).top).toBe(12);
+      expect(handle.getBoundingClientRect().top - insideLine(sheet).top).toBe(10);
     } finally {
       await page.viewport(1280, 900);
     }

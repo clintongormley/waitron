@@ -213,7 +213,10 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const box = panel.getBoundingClientRect();
     expect(getComputedStyle(panel).backgroundColor).toBe("rgb(4, 5, 6)");
     const handle = panel.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
-    expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(token("--wt-space-3"), 0);
+    expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(
+      token("--wt-field-line-width") + token("--wt-menu-sheet-handle-gap"),
+      1,
+    );
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
     const edge = getComputedStyle(panel);
     expect([edge.borderTopWidth, edge.borderLeftWidth, edge.borderRightWidth]).toEqual([

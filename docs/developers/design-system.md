@@ -300,7 +300,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
 `--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it),
-`--wt-step-sheet-veil-line` and `--wt-step-sheet-veil-foot` (0px; the till sets them), `--wt-form-max-width`,
+`--wt-step-sheet-veil-line` and `--wt-step-sheet-veil-foot` (0px; the till sets them), `--wt-step-sheet-shadow-clip` (none; the till sets it), `--wt-form-max-width`,
 `--wt-field-max-width`, `--wt-cell-name-max-width`,
 `--wt-stepper-field-width`, `--wt-stepper-button-width`,
 `--wt-slider-thumb-size` (`wt-slider`'s thumb; its marks are inset by half of it),

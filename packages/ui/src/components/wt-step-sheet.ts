@@ -129,6 +129,7 @@ export class WtStepSheet extends LitElement {
         border-block-end: 0;
         border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
         box-shadow: var(--wt-menu-sheet-shadow);
+        clip-path: var(--wt-step-sheet-shadow-clip);
       }
       :host([data-centered]) wt-dialog::part(dialog) {
         inset-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
@@ -171,6 +172,7 @@ export class WtStepSheet extends LitElement {
         inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-2)));
         margin-block: auto;
         border-radius: var(--wt-radius-lg);
+        box-shadow: var(--wt-shadow-2);
       }
       wt-dialog.form .sheet {
         max-inline-size: none;

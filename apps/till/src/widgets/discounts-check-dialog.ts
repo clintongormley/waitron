@@ -1,9 +1,11 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
+import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import type {
   BillDiscountsController,
   RemoveApprovalView,
@@ -148,6 +150,7 @@ export abstract class DiscountSheet extends LitElement {
   ];
 
   protected abstract readonly closeEvent: string;
+  readonly #place = new OrderColumnPlace(this);
 
   protected emit(type: string, detail?: object): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -169,6 +172,7 @@ export abstract class DiscountSheet extends LitElement {
       open
       ?focus-sheet=${focusSheet}
       aria-label=${heading}
+      style=${styleMap(this.#place.style)}
       @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
         void this.closeSheet();

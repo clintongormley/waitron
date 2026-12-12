@@ -83,6 +83,7 @@ export const sheetLayerOpenStyles = css`
 export const sheetTopStyles = css`
   border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
   box-shadow: var(--wt-menu-sheet-shadow);
+  clip-path: var(--wt-step-sheet-shadow-clip);
 `;
 
 export const sheetSurfaceStyles = css`
@@ -135,7 +136,7 @@ export const menuSheetHandleStyles = css`
   align-self: center;
   width: var(--wt-menu-sheet-handle-width);
   height: var(--wt-menu-sheet-handle-height);
-  margin-block: var(--wt-space-3) calc(var(--wt-space-1) / 2);
+  margin-block: var(--wt-menu-sheet-handle-gap) var(--wt-space-1);
   border-radius: var(--wt-radius-full);
   background: var(--wt-color-border);
 `;

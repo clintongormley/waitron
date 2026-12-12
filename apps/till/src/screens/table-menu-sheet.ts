@@ -47,11 +47,6 @@ export const tableMenuSheetStyles = [
       --menu-grid-end-room: 0px;
     }
 
-    /* Where the sheet's own line runs, it takes its width from the space beside it. */
-    .menu-sheet::part(handle) {
-      margin-block-start: calc(var(--wt-space-3) - var(--wt-field-line-width));
-    }
-
     /* With the handle's own 2 below it, the first thing in the sheet sits 8 under the handle. */
     .menu-sheet-header {
       padding-block-start: calc(var(--wt-space-1) * 1.5);

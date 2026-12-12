@@ -118,7 +118,13 @@ export function placeMenuPanel(
   const width = panel.offsetWidth;
   const left = align === "end" ? box.right - frame.left - width : box.left - frame.left;
   style.position = "absolute";
-  style.left = `${Math.max(start, Math.min(left, end - width))}px`;
+  const placedLeft = Math.max(start, Math.min(left, end - width));
+  style.left = `${placedLeft}px`;
+  // A column that opens with a line stops the panel's shadow there.
+  style.clipPath =
+    parseFloat(padding.getPropertyValue("--wt-step-sheet-veil-line")) > 0
+      ? `inset(-100vh -100vw -100vh ${parseFloat(padding.paddingLeft) - placedLeft}px)`
+      : "";
 
   const first = parseFloat(padding.paddingTop) + gap;
   if (dockToBar) {
@@ -249,7 +255,10 @@ function placeClear(
             Math.min((from?.side === "beside" ? from.top : clear.top) - frame.top, last - height),
           );
   const { style } = panel;
-  if (side === "beside") style.left = `${besideEnd - width}px`;
+  if (side === "beside") {
+    style.left = `${besideEnd - width}px`;
+    style.clipPath = "none";
+  }
   const cap = side === "above" ? over - first : Math.max(0, last - top);
   const drawn = Math.min(height, cap);
   style.top = side === "above" ? "auto" : `${top}px`;

@@ -20,6 +20,7 @@ const SHEET_TOKENS = [
   "--wt-menu-sheet-shadow: 0px -3px 7px rgb(1, 2, 3)",
   "--wt-menu-sheet-handle-width: 37px",
   "--wt-menu-sheet-handle-height: 6px",
+  "--wt-menu-sheet-handle-gap: 9px",
   "--wt-color-border: rgb(4, 5, 6)",
   "--wt-field-line-width: 2px",
   "--wt-duration-move: 9s",
@@ -87,7 +88,8 @@ test("a rising panel draws a centred, unnamed handle above its header that takes
   expect(box.width).toBe(37);
   expect(box.height).toBe(6);
   expect(box.left + box.width / 2).toBe(panelBox.left + panelBox.width / 2);
-  expect(box.top).toBeGreaterThan(panelBox.top);
+  // The gap every sheet's handle has, under this panel's 2 px line.
+  expect(box.top - panelBox.top).toBe(11);
   expect(box.bottom).toBeLessThan(header.top);
   expect(handle!.getAttribute("aria-hidden")).toBe("true");
   expect(handle!.textContent).toBe("");

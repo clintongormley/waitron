@@ -65,6 +65,8 @@
   --wt-color-sheet-pill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
   --wt-menu-sheet-handle-width: 40px;
   --wt-menu-sheet-handle-height: 5px;
+  /* From the line over a till sheet's top to its handle. */
+  --wt-menu-sheet-handle-gap: 10px;
   --wt-menu-sheet-heading-padding-top: 10px;
   --wt-course-heading-padding-bottom: 6px;
   --wt-toast-bar-height: 52px;
@@ -104,6 +106,9 @@
      under the screen. The till sets them on the sheet. */
   --wt-step-sheet-veil-line: 0px;
   --wt-step-sheet-veil-foot: 0px;
+  /* The clip-path that stops a till sheet's shadow at the ends of its column. The till sets it on the
+     sheet. */
+  --wt-step-sheet-shadow-clip: none;
   /* How wide a field in a wt-modal may grow. Fields read --wt-field-max-width, which is none here and
      which wt-modal sets to --wt-form-max-width on its body. */
   --wt-form-max-width: 36rem;

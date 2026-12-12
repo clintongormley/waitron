@@ -58,6 +58,10 @@ export const dishOptionsPanelStyles = [
       --wt-dialog-surface: transparent;
     }
 
+    wt-dialog[data-order-sheet]::part(dialog) {
+      box-shadow: none;
+    }
+
     wt-dialog[data-order-sheet]::part(dialog)::backdrop {
       ${sheetBackdropStyles}
       padding-inline-end: var(--dish-options-end-inset);

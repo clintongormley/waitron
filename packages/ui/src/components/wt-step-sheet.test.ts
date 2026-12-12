@@ -2397,6 +2397,10 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       "5px",
       "rgb(4, 5, 6)",
     ]);
+    // 10 under the sheet's 1 px line, with what follows 4 under it.
+    const bar = handle(el).getBoundingClientRect();
+    expect(bar.top - sheet(el).getBoundingClientRect().top).toBeCloseTo(11, 1);
+    expect(back(el)!.getBoundingClientRect().top - bar.bottom).toBeCloseTo(4, 1);
     const heading = getComputedStyle(sheet(el).querySelector("h2")!);
     expect([heading.color, heading.textTransform]).toEqual([muted, "uppercase"]);
     const backStyle = getComputedStyle(back(el)!);
@@ -3262,6 +3266,20 @@ it("draws a docked wide panel's shadow above it, as every sheet from the bottom 
   expect(el.hasAttribute("data-sheet-panel")).toBe(true);
   expect(getComputedStyle(sheet(el)).boxShadow).toBe(getComputedStyle(probe).boxShadow);
 });
+
+it.each(["modal form-layout", "modal centered"])(
+  "draws the shadow of a window in the middle of the screen falling below it: %s",
+  async (attributes) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...original));
+    await page.viewport(1280, 800);
+    const el = await openSheet(attributes);
+    const probe = document.createElement("span");
+    probe.style.boxShadow = "var(--wt-shadow-2)";
+    host.append(probe);
+    expect(getComputedStyle(nativeDialog(el)).boxShadow).toBe(getComputedStyle(probe).boxShadow);
+  },
+);
 
 it("starts the frost past the line the sheet's column opens with", async () => {
   const el = await openSheet(

@@ -97,7 +97,10 @@ describe("till-supervisor-override-dialog", () => {
     expect(transitionsOf(panel)).toMatchObject([
       { property: "translate", path: ["0px 100%", "none"] },
     ]);
+    // The see-through window round the sheet, as wide and tall as the column, casts no shadow.
+    expect(getComputedStyle(await dialog(el)).boxShadow).toBe("none");
     const { el: plain } = await mount();
+    expect(getComputedStyle(await dialog(plain)).boxShadow).not.toBe("none");
     const dark = getComputedStyle(await dialog(plain), "::backdrop");
     expect([dark.backgroundColor, dark.backdropFilter]).toEqual(["rgba(0, 0, 0, 0.4)", "none"]);
   });

@@ -1,5 +1,6 @@
 import type { WtDialog } from "@waitron/ui";
-import { css, type LitElement, type ReactiveControllerHost } from "lit";
+import { css, type LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
+import type { StyleInfo } from "lit/directives/style-map.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { DeferredClosing } from "../state/deferred-close.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
@@ -37,11 +38,17 @@ export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
 }
 
 /** The inline style that puts a bottom sheet under the order column, keeps its frost inside
- * the column's own line and above what is under the screen, and keeps a step's wide panel below the column's top. */
+ * the column's own line and above what is under the screen and its shadow off what is beside the
+ * column, and keeps a step's wide panel below the column's top. */
 export const orderSheetPlacement = ({ start, end, top, bottom = 0 }: OrderSheetInsets) => ({
   "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
   "--wt-step-sheet-veil-line": start > 0 ? "var(--wt-field-line-width)" : "0px",
   "--wt-step-sheet-veil-foot": `${bottom}px`,
+  // A sheet narrower than the column is centred in it, with half the difference on each side.
+  "--wt-step-sheet-shadow-clip":
+    start > 0
+      ? `inset(-100vh calc((100% - ${document.documentElement.clientWidth - start - end}px) / 2))`
+      : "none",
   ...(top === undefined ? {} : { "--wt-step-sheet-panel-top": `${top}px` }),
 });
 
@@ -104,4 +111,37 @@ export function payOrderPanePlacement(host: LitElement) {
           const table = root.querySelector<TillTableOrderScreen>("till-table-order-screen");
           return table?.orderId === payment.billId ? table.orderSheetInsets : { start: 0, end: 0 };
         });
+}
+
+/** Keeps the sheet `host` draws to the order column of the order screen beside it, and follows that
+ * column; across the whole screen where the order has no column of its own, as on a phone. */
+export class OrderColumnPlace implements ReactiveController {
+  readonly #host: LitElement;
+  readonly #docked: ReturnType<typeof payPaneInsets>;
+  #page?: ParentNode & Node;
+  readonly #resized = () => this.#host.requestUpdate();
+
+  constructor(host: LitElement) {
+    this.#host = host;
+    this.#docked = payPaneInsets(host);
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.#page = this.#host.getRootNode() as ParentNode & Node;
+    this.#page.addEventListener("order-pane-resized", this.#resized);
+  }
+
+  hostDisconnected(): void {
+    this.#page?.removeEventListener("order-pane-resized", this.#resized);
+  }
+
+  get style(): StyleInfo {
+    const screen =
+      this.#page?.querySelector("till-table-order-screen") ??
+      this.#page?.querySelector("till-counter-screen");
+    return orderSheetPlacement(
+      this.#docked(() => screen?.orderSheetInsets ?? { start: 0, end: 0 }),
+    );
+  }
 }

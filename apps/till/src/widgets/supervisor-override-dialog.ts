@@ -133,6 +133,10 @@ export class TillSupervisorOverrideDialog extends LitElement {
         --wt-dialog-surface: transparent;
       }
 
+      .approval-sheet::part(dialog) {
+        box-shadow: none;
+      }
+
       .approval-sheet::part(dialog)::backdrop {
         ${sheetBackdropStyles}
       }
