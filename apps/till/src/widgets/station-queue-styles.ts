@@ -162,6 +162,10 @@ export const stationQueueStyles = css`
     overflow-wrap: break-word;
   }
 
+  .line.undoable:has(.kitchen-allergy) > .line-copy {
+    flex-basis: 100%;
+  }
+
   .undoable .line-name :is(.row-qty, .dish-name) {
     text-decoration: line-through;
     color: var(--wt-color-text-muted);
