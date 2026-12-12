@@ -2384,33 +2384,28 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     expect(guest(el)).toBeNull();
   });
 
-  it.each([["Next guest: choose dishes", (el: TillApp) => nextGuestPays(el, [2], "25.50")]])(
-    "opens %s's guest in the language the guest paying for dishes picked",
-    async (_, then) => {
-      const box = itemsBoxOf();
-      const el = await openPay(box, {
-        tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
-      });
-      await agreeTotal(el);
-      await payForDishes(el, [3, 4]);
-      await itemsAsked(el, "17.70");
-      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").shareHeading);
-      guest(el)!.dispatchEvent(
-        new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }),
-      );
-      await flush(el);
-      await tap(el, "[data-guest-tip-done]");
-      const first = dialog(el);
-      await charge(el);
+  it("opens Next guest: choose dishes's guest in the language the guest paying for dishes picked", async () => {
+    const box = itemsBoxOf();
+    const el = await openPay(box, {
+      tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
+    });
+    await agreeTotal(el);
+    await payForDishes(el, [3, 4]);
+    await itemsAsked(el, "17.70");
+    expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").shareHeading);
+    guest(el)!.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }));
+    await flush(el);
+    await tap(el, "[data-guest-tip-done]");
+    const first = dialog(el);
+    await charge(el);
 
-      await then(el);
-      expect(dialog(el)).not.toBe(first);
-      expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
-      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
-        guestBillLabelsFor("en-GB").shareHeading,
-      );
-    },
-  );
+    await nextGuestPays(el, [2], "25.50");
+    expect(dialog(el)).not.toBe(first);
+    expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
+      guestBillLabelsFor("en-GB").shareHeading,
+    );
+  });
 
   it.each(["an open", "a printed"])(
     "opens Next guest: choose dishes's guest on %s bill in the language picked on the dishes, no tip agreed",

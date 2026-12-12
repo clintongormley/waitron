@@ -283,7 +283,7 @@ describe("a share handed back with a tip", () => {
     }
   });
 
-  it("is held to the dishes or the rest of the bill it was chosen on", () => {
+  it("is held to the dishes it was chosen on", () => {
     const table = new TableTip();
     const guests = new ShareGuests(() => table);
     guests.ask("items");
