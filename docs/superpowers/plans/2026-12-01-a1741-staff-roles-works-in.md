@@ -2,6 +2,8 @@
 
 Managers and read-only viewers can see and filter where each role works. Managers can open Edit from a row and must choose a place or Everywhere when saving. Follow [the approved screens and decisions](../specs/2026-12-01-staff-roles-works-in.md).
 
+**2026-12-12, A1920:** the phone part below is replaced: on a phone each role is one row. See [the plan](2026-12-12-n-a1920-roles-and-stations-phone.md).
+
 ## Read and filter the list
 
 - In `packages/staffing/src/{staff-roles,staffing-types,routes}.ts`, return a `StaffRolesList` with `staffRoles: ListedStaffRole[]` and `areas: StaffingArea[]` from `listStaffRolesWithHolderNames`. Use `listStaffingAreas` once for both the named places on each row (`places: StaffingArea[]` in list order) and the filter options. Keep the existing `staffRoles`, `worksIn` and holder fields for Person edit, and the `?holderNames=false` reply shape for Calendar.

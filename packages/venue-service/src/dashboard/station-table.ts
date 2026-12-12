@@ -3,10 +3,16 @@ import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { PrepStation } from "./routing-client.js";
 import { activeStationsInOrder } from "./station-show.js";
 import { t } from "./strings.js";
 import { STATION_COLOUR_TOKENS } from "./station-colour-styles.js";
+
+type ShownOn = string | TemplateResult | readonly TemplateResult[];
+
+const joined = (items: readonly TemplateResult[], separator: string) =>
+  items.flatMap((item, index) => (index === 0 ? [item] : [separator, item]));
 
 @customElement("prep-station-table")
 export class StationTable extends LitElement {
@@ -25,10 +31,10 @@ export class StationTable extends LitElement {
         display: block;
         min-width: 0;
       }
-      wt-data-table::part(table-head) {
+      wt-data-table:not([phone-rows])::part(table-head) {
         --wt-space-3: var(--wt-space-1);
       }
-      wt-data-table::part(station-cell) {
+      wt-data-table:not([phone-rows])::part(station-cell) {
         padding-inline: var(--wt-space-1);
       }
       wt-data-table::part(screens) {
@@ -69,10 +75,14 @@ export class StationTable extends LitElement {
   @property({ type: Boolean }) disabled = false;
   @property({ attribute: false }) stationHref?: (id: string) => string;
   @property({ attribute: false }) outputs: Readonly<
-    Record<string, { printedOn: string | TemplateResult; shownOn: string | TemplateResult }>
+    Record<string, { printedOn: string | TemplateResult; shownOn: ShownOn }>
   > = {};
 
-  #name(station: PrepStation) {
+  #note(station: PrepStation) {
+    const note = this.statusNotes[station.id];
+    return note ? html`<span part="station-status">${note}</span>` : nothing;
+  }
+  #name(station: PrepStation, note: TemplateResult | typeof nothing) {
     return html`<span part="station-name-content"
       ><span
         part=${`station-colour station-colour-${station.colour}`}
@@ -81,22 +91,50 @@ export class StationTable extends LitElement {
       ></span
       ><span part="station-name-details"
         ><span part="name">${station.name}</span>
-        ${this.statusNotes[station.id] ? html`<span part="station-status">${this.statusNotes[station.id]}</span>` : nothing}
+        ${note}
       </span></span
     >`;
   }
+  #printedOn(station: PrepStation) {
+    return html`<span data-test=${`printed-on-${station.id}`}
+      >${this.outputs[station.id]?.printedOn}</span
+    >`;
+  }
+  #waitsForPass(station: PrepStation) {
+    return html`<span data-test=${`waits-for-pass-${station.id}`}
+      >${station.waitsForPass ? t("venue.yes") : t("venue.no")}</span
+    >`;
+  }
+  #phoneRow(station: PrepStation) {
+    const shownOn = this.outputs[station.id]?.shownOn;
+    const details = [
+      phoneRowLabelled(t("prep.printed_on"), this.#printedOn(station)),
+      phoneRowLabelled(
+        t("prep.shown_on"),
+        html`<span data-test=${`screens-${station.id}`}
+          >${Array.isArray(shownOn) ? joined(shownOn, ", ") : shownOn}</span
+        >`,
+      ),
+    ];
+    if (station.waitsForPass)
+      details.push(phoneRowLabelled(t("prep.waits_for_pass"), this.#waitsForPass(station)));
+    return {
+      title: this.#name(station, nothing),
+      detail: html`${this.#note(station)} ${joined(details, " · ")}`,
+    };
+  }
   #columns(): DataTableColumn<PrepStation>[] {
-    const outputs = this.outputs;
     return [
-      { key: "name", label: t("prep.name"), cell: (station) => this.#name(station) },
+      {
+        key: "name",
+        label: t("prep.name"),
+        cell: (station) => this.#name(station, this.#note(station)),
+      },
       {
         key: "printedOn",
         choosable: "shown",
         label: t("prep.printed_on"),
-        cell: (station) =>
-          html`<span data-test=${`printed-on-${station.id}`}
-            >${outputs[station.id]?.printedOn}</span
-          >`,
+        cell: (station) => this.#printedOn(station),
       },
       {
         key: "shownOn",
@@ -104,7 +142,7 @@ export class StationTable extends LitElement {
         label: t("prep.shown_on"),
         cell: (station) =>
           html`<span part="screens" data-test=${`screens-${station.id}`}
-            >${outputs[station.id]?.shownOn}</span
+            >${this.outputs[station.id]?.shownOn}</span
           >`,
       },
       {
@@ -112,10 +150,7 @@ export class StationTable extends LitElement {
         choosable: "shown",
         label: t("prep.waits_for_pass"),
         help: { text: t("prep.waits_for_pass_hint"), label: t("prep.waits_for_pass") },
-        cell: (station) =>
-          html`<span data-test=${`waits-for-pass-${station.id}`}
-            >${station.waitsForPass ? t("venue.yes") : t("venue.no")}</span
-          >`,
+        cell: (station) => this.#waitsForPass(station),
       },
       {
         key: "actions",
@@ -143,6 +178,7 @@ export class StationTable extends LitElement {
       columnPositionLabel=${tableText("table.column_position")}
       data-test="station-table"
       .columns=${this.#columns()}
+      .phoneRow=${(station: PrepStation) => this.#phoneRow(station)}
       .rows=${rows}
       .rowKey=${(station: PrepStation) => station.id}
       .rowCellParts=${() => "station-cell"}

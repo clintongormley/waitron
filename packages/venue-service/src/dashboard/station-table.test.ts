@@ -9,10 +9,16 @@ import type { PrepStation } from "./routing-client.js";
 import "./prep-stations-screen.js";
 
 const hosts: HTMLElement[] = [];
-beforeEach(() => setLocale("en"));
-afterEach(() => {
+let viewport: { width: number; height: number };
+beforeEach(async () => {
+  viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1280, 844);
+  setLocale("en");
+});
+afterEach(async () => {
   hosts.splice(0).forEach((host) => host.remove());
   setLocale("en");
+  await page.viewport(viewport.width, viewport.height);
 });
 function station(overrides: Partial<PrepStation> & Pick<PrepStation, "id" | "name">) {
   return {
@@ -210,9 +216,62 @@ it("names the read-out columns in Spanish", async () => {
     VENUE_SERVICE_STRINGS.es["prep.actions"],
   ]);
 });
+async function mountPhone(...args: Parameters<typeof mount>) {
+  await page.viewport(390, 844);
+  const el = await mount(...args);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-data-table")!.hasAttribute("phone-rows"))
+    .toBe(true);
+  return el;
+}
+const phonePart = (el: HTMLElement, id: string, part: string) =>
+  table(el)!.querySelector(`tr[data-row-key="${id}"] [part="phone-row-${part}"]`)!;
+const words = (node: Element) => node.textContent!.replace(/[ \n]+/g, " ").trim();
+it("shows the note, printers, screens and a held station inside the phone row", async () => {
+  const el = await mountPhone([
+    bar,
+    station({ id: "grill", name: "Upstairs bar", waitsForPass: true }),
+  ]);
+  el.outputs = { ...outputs, grill: outputs.bar };
+  await el.updateComplete;
+  await expect.poll(() => words(phonePart(el, "bar", "detail"))).toContain("Epson, Star");
+  const read = "Tickets\u00a0printed\u00a0on:\u00a0Epson, Star · Shown\u00a0on:\u00a0Bar display";
+  expect(words(phonePart(el, "bar", "title"))).toBe("Bar");
+  expect(phonePart(el, "bar", "title").querySelector("[data-station-colour=blue]")).not.toBeNull();
+  expect(words(phonePart(el, "grill", "detail"))).toBe(
+    `${read} · Held\u00a0at\u00a0the\u00a0pass:\u00a0Yes`,
+  );
+  const detail = phonePart(el, "bar", "detail");
+  expect(words(detail)).toBe(`Closed for today → Grill ${read}`);
+  const note = detail.querySelector('[part="station-status"]')!.getBoundingClientRect();
+  expect(note.top).toBeGreaterThanOrEqual(
+    phonePart(el, "bar", "title").getBoundingClientRect().bottom,
+  );
+  expect(
+    detail.querySelector('[data-test="printed-on-bar"]')!.getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(note.bottom);
+});
+
+it("keeps the shared phone row's spacing", async () => {
+  const el = await mountPhone();
+  const reference = document.createElement("wt-data-table");
+  reference.columns = [{ key: "name", label: "Name", cell: () => "Bar" }];
+  reference.phoneRow = () => ({ title: "Bar" });
+  reference.rows = [{}];
+  el.parentElement!.append(reference);
+  await expect.poll(() => reference.shadowRoot!.querySelector('[part="phone-row"]')).not.toBeNull();
+  const styles = (root: ParentNode) => {
+    const cell = getComputedStyle(root.querySelector("tbody td")!);
+    const top = getComputedStyle(root.querySelector('[part="phone-row-top"]')!);
+    const heading = getComputedStyle(root.querySelector("thead th")!);
+    return [cell.paddingInline, top.paddingInline, heading.paddingInline];
+  };
+  expect(styles(table(el)!)).toEqual(styles(reference.shadowRoot!));
+});
+
 it.each([
-  ["en", 390],
-  ["es", 390],
+  ["en", 800],
+  ["es", 800],
 ] as const)("keeps the table with its read-outs inside %s %ipx", async (locale, width) => {
   const frame = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(width, 844);
@@ -222,7 +281,11 @@ it.each([
       bar,
       station({ id: "grill", name: "Upstairs bar", waitsForPass: true }),
     ]);
-    el.outputs = { ...outputs, grill: outputs.bar };
+    const long = {
+      printedOn: "Epson upstairs kitchen, Star terrace counter",
+      shownOn: html`<span data-test="screen-device">Upstairs kitchen display</span>`,
+    };
+    el.outputs = { bar: long, grill: long };
     el.actions = {
       bar: html`<button type="button">Menu</button>`,
       grill: html`<button type="button">Menu</button>`,
@@ -258,8 +321,8 @@ it.each([
         }
       }
     }
-    expect(root.textContent).toContain("Epson, Star");
-    expect(root.textContent).toContain("Bar display");
+    expect(root.textContent).toContain("Epson upstairs kitchen, Star terrace counter");
+    expect(root.textContent).toContain("Upstairs kitchen display");
     const wrapped = scroll.scrollWidth;
     summary.wrapToFit = false;
     await summary.updateComplete;

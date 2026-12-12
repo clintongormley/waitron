@@ -23,6 +23,7 @@ declare module "vitest/browser" {
 }
 import "./wt-button.js";
 import "./wt-data-table.js";
+import { phoneRowLabelled } from "./wt-data-table-phone-row.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-row-actions.js";
 import "./wt-switch.js";
@@ -5683,6 +5684,33 @@ test("wraps unbroken summary text without covering the row menus", async () => {
     const scroll = el.shadowRoot!.querySelector(".scroll")!;
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
     expectRowMenusOnScreen(el, 1, "wt-row-actions", false);
+  });
+});
+
+test("keeps a detail's label whole and beside the first word of its value", async () => {
+  await inWindow(390, 844, async () => {
+    const lengths = Array.from({ length: 24 }, (_, index) => index + 1);
+    const el = await table({
+      ...phoneList,
+      rows: lengths.map((count) => ({ id: `r${count}`, name: "Ana", count })),
+      phoneRow: (row: Row) => ({
+        title: row.name,
+        detail: html`${"Bar ".repeat(row.count)}<b
+            >${phoneRowLabelled("Held at pass", html`<i>Yes</i> ${"Bar ".repeat(24)}`)}</b
+          >`,
+      }),
+    });
+    const tops = lengths.map((count) => {
+      const labelled = el.shadowRoot!.querySelector(`tr[data-row-key="r${count}"] b`)!;
+      const range = document.createRange();
+      range.setStart(labelled, 0);
+      range.setEndAfter(labelled.querySelector("i")!);
+      return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+    });
+    expect(tops).toEqual(lengths.map(() => 1));
+    expect(
+      el.shadowRoot!.querySelector('tr[data-row-key="r24"] b')!.getClientRects().length,
+    ).toBeGreaterThan(1);
   });
 });
 

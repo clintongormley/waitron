@@ -194,7 +194,7 @@ Al editar un rol de personal, abre **Color** para ver qué otros roles usan cada
 
 ## Elegir dónde trabaja un rol de personal {#staff-role-areas}
 
-En **Roles de personal**, la columna **Trabaja en** muestra dónde se usa cada rol. Abre
+En **Roles de personal**, **Trabaja en** muestra dónde se usa cada rol. Abre
 **Filtros** para buscar roles por sitio. Para cambiar dónde trabaja un rol, selecciona su fila y
 elige **En todas partes** o **Solo en estos sitios**. Si limitas el rol, selecciona al menos un
 departamento o puesto de preparación. En el Calendario podrás pintar personal para ese rol en esos sitios.

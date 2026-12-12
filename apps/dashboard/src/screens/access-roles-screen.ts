@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -795,6 +796,10 @@ export class AccessRolesScreen extends LitElement {
               aria-label=${t("access_roles.title")}
               .rows=${this.roles}
               .columns=${this.#columns()}
+              .phoneRow=${(role: AccessRole) => ({
+                title: accessRoleName(role),
+                detail: phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
+              })}
               .rowKey=${(role: AccessRole) => role.id}
               .rowHref=${(role: AccessRole) => accessRoleHref(role.id)}
               .rowClick=${(role: AccessRole) => void this.#openLinked(role)}

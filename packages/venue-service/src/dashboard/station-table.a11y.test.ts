@@ -1,12 +1,14 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { html } from "lit";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import type { PrepStation } from "./routing-client.js";
 import "./station-table.js";
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await page.viewport(viewport.width, viewport.height);
   setLocale("en");
 });
 
@@ -30,8 +32,18 @@ const stations = [
   },
 ] as PrepStation[];
 
+let viewport: { width: number; height: number };
+beforeEach(() => {
+  viewport = { width: window.innerWidth, height: window.innerHeight };
+});
+
 describe.each(["light", "dark"] as const)("station table (%s)", (theme) => {
-  it.each(["manager", "empty"] as const)("checks %s", async (state) => {
+  it.each([
+    ["manager", 1280],
+    ["manager", 390],
+    ["empty", 1280],
+  ] as const)("checks %s at %i px", async (state, width) => {
+    await page.viewport(width, 844);
     setLocale("en");
     await mountThemed("<div></div>", theme);
     const el = document.createElement("prep-station-table");
@@ -58,6 +70,8 @@ describe.each(["light", "dark"] as const)("station table (%s)", (theme) => {
     host.append(el);
     await el.updateComplete;
     await new Promise((resolve) => setTimeout(resolve, 0));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
     const rows = el
       .shadowRoot!.querySelector("wt-data-table")!
       .shadowRoot!.querySelectorAll("tbody tr");

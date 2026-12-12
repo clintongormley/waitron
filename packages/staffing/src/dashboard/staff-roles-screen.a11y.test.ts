@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
 import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
@@ -140,10 +141,22 @@ const states: Record<string, () => Promise<void>> = {
   },
 };
 
+const cases = Object.keys(states).flatMap((state) =>
+  [1280, 390].map((width) => ({ state, width })),
+);
+
 describe.each(["light", "dark"] as const)("Staff roles page accessibility (%s)", (theme) => {
-  test.each(Object.keys(states))("%s", async (state) => {
-    await mountThemed("<div></div>", theme);
-    await states[state]!();
-    await expectNoA11yViolations(host);
+  test.each(cases)("$state at $width px", async ({ state, width }) => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 844);
+    try {
+      await mountThemed("<div></div>", theme);
+      await states[state]!();
+      const el = host.querySelector("dashboard-staff-roles-screen")!;
+      await expect.poll(() => table(el).hasAttribute("phone-rows")).toBe(width === 390);
+      await expectNoA11yViolations(host);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
   });
 });

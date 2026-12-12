@@ -181,7 +181,7 @@ Open **Colour** when you edit a staff role to see which other roles already use 
 
 ## Choose where a staff role works {#staff-role-areas}
 
-In **Staff roles**, the **Works in** column shows where each role applies. Open **Filters** to
+In **Staff roles**, **Works in** shows where each role applies. Open **Filters** to
 find roles by place. To change where a role works, select its row and choose **Everywhere** or
 **Only in these places**. If you limit the role, select at least one department or prep station.
 In Calendar, those are the places where you can paint staffing for it.

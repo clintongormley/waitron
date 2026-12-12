@@ -1,7 +1,7 @@
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { RetiredFallbackPrepStationsView as PrepStationsView } from "../../test/retired-routing-fixture-types.js";
-import { page } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -19,8 +19,14 @@ registerIcons({
 const hosts: HTMLElement[] = [];
 // The screen opens on the tab its URL names, so each test starts from the page's own URL.
 const startUrl = location.href;
-afterEach(() => {
+let viewport: { width: number; height: number };
+beforeEach(async () => {
+  viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1280, 844);
+});
+afterEach(async () => {
   for (const host of hosts.splice(0)) host.remove();
+  await page.viewport(viewport.width, viewport.height);
   setLocale("en");
   vi.restoreAllMocks();
   history.replaceState(null, "", startUrl);
@@ -378,11 +384,20 @@ it.each(
     tabs.scrollIntoView();
     tabs.dispatchEvent(new CustomEvent("wt-tab-change", { detail: { value: "stations" } }));
     await settle(el);
+    await expect
+      .poll(() =>
+        el
+          .shadowRoot!.querySelector("prep-station-table")!
+          .shadowRoot!.querySelector("wt-data-table")!
+          .hasAttribute("phone-rows"),
+      )
+      .toBe(width === 390);
     const family = host.style.getPropertyValue("--wt-font-family");
     const small = host.style.getPropertyValue("--wt-font-size-sm");
     for (const font of [family, "Arial"]) {
       host.style.setProperty("--wt-font-family", font);
       if (font === "Arial") host.style.setProperty("--wt-font-size-sm", "16px");
+      if (width === 390) continue;
       const headings = stationTable(el)!.querySelectorAll("thead th");
       const range = document.createRange();
       range.selectNodeContents(
@@ -3033,6 +3048,31 @@ it.each(["en", "es"])(
     ).toEqual(["/devices/device/current", "/devices/device/pass", "/devices/device/till-grill"]);
   },
 );
+
+it("separates a station's device links with commas in its phone row, and a link opens its device", async () => {
+  await page.viewport(390, 844);
+  const server = structuredClone(ticketView);
+  server.devices.push({
+    id: "pass",
+    label: "Pass",
+    kind: "kds_station",
+    active: true,
+    kitchenScreens: [stationScreen([slot("bar", "Bar")])],
+  });
+  const { el } = await mountStations({ load: vi.fn().mockResolvedValue(server) });
+  const screens = () =>
+    stationTable(el)!.querySelector('[part="phone-row"] [data-test="screens-bar"]');
+  await expect.poll(() => screens()?.textContent).toBe("Bar screen, Pass");
+  const opened: (string | null)[] = [];
+  el.addEventListener("click", (event) => {
+    event.preventDefault();
+    opened.push((event.composedPath()[0] as Element).getAttribute("href"));
+  });
+  await userEvent.click(screens()!.querySelectorAll("a")[1]!);
+  await settle(el);
+  expect(opened).toEqual(["/devices/device/pass"]);
+  expect(el.shadowRoot!.querySelector("prep-station-editor")).toBeNull();
+});
 
 it("the station editor offers printers as a multi-select, explains unavailable choices and saves once", async () => {
   const { el, a } = await mountStations();
