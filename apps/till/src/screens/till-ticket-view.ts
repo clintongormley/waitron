@@ -717,6 +717,7 @@ export class TillTicketView extends LitElement {
   protected renderReceiptRetry(
     failedButSuperseded: boolean,
     variant: "secondary" | "primary" = "secondary",
+    size: "md" | "lg" = "lg",
   ) {
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const printerName = this.#retainedReceiptPrinterName();
@@ -728,7 +729,7 @@ export class TillTicketView extends LitElement {
       ? html`<wt-button
           variant=${variant}
           data-test="retry-receipt"
-          size="lg"
+          size=${size}
           ?disabled=${receiptBusy}
           @click=${() => this.dispatchEvent(new CustomEvent("retry-receipt", { bubbles: true, composed: true }))}
           >${

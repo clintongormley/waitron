@@ -194,6 +194,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return closingSaysWhy ? nothing : super.renderReceiptPrinterNote(designation);
   }
 
+  protected override renderReceiptRetry(
+    failedButSuperseded: boolean,
+    variant: "secondary" | "primary" = "secondary",
+  ) {
+    return super.renderReceiptRetry(failedButSuperseded, variant, this.paid === null ? "md" : "lg");
+  }
+
   protected override closingQueuesOriginal(): boolean {
     const state = this.#closingState();
     return state === "prints" || state === "switched-off";
