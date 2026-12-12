@@ -580,6 +580,39 @@ const refusal =
   () =>
     json({ error: { code, params } }, status);
 
+const stopped = { recoveryUrl: "/recovery/fiscal-conflict" };
+
+it.each([
+  [
+    "a reader card charged but not recorded",
+    { method: "card", readerId: "r-1" },
+    refusal("sale.charged_not_recorded", 507, { ...stopped, reason: "issuance_refused" }),
+    "Card charged. New invoices are stopped.",
+  ],
+  [
+    "Other card machine refused",
+    { method: "manual", externalRef: "op-7" },
+    refusal("sif.allocation_invalid", 409, {
+      ...stopped,
+      reason: "conflict_requires_administrator",
+    }),
+    "Any charge made on the card terminal still stands. New invoices are stopped.",
+  ],
+])(
+  "%s because invoices are stopped says so on Pay over the window and links to recovery",
+  async (_, detail, answer, said) => {
+    const { el } = await findBill([answer]);
+    const shown = await openPay(el);
+
+    emit(shown, "presented-pay", detail);
+
+    await vi.waitFor(() => expect(redLine(shown)).toBe(said));
+    const link = shown.shadowRoot!.querySelector("[data-recovery]");
+    expect(link?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(link?.textContent?.trim()).toBe("Open recovery");
+  },
+);
+
 it("a resend of a reader timeout that the box then leaves unanswered makes S/101 say the box did not answer", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
@@ -1567,13 +1600,8 @@ async function payTimedOut(
   return opened;
 }
 
-/** Opens table 4, holding S/101, from the floor and, from its Pay, the bill-payment window on
- * S/101, for `way`. */
-async function payAtTable(
-  el: TillApp,
-  api: TillApi,
-  way: "whole" | "items" = "whole",
-): Promise<void> {
+/** Opens table 4, holding S/101, from the floor. */
+async function openTableFour(el: TillApp, api: TillApi): Promise<void> {
   vi.mocked(api.getTablesState).mockResolvedValue([heldTable({ openingBillId: "wo-52" })]);
   vi.mocked(api.getPartyBills).mockResolvedValue([printedAtTable]);
   emit(shell(el), "screen-select", { screen: "floor" });
@@ -1581,11 +1609,45 @@ async function payAtTable(
   emit(floor(el), "open-table", { tableId: "t4", seated: true });
   await flush(el);
   await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-52"));
+}
+
+/** Opens table 4 and, from its Pay, the bill-payment window on S/101, for `way`. */
+async function payAtTable(
+  el: TillApp,
+  api: TillApi,
+  way: "whole" | "items" = "whole",
+): Promise<void> {
+  await openTableFour(el, api);
   tableOrder(el).openPay(way);
   await flush(el);
   await skipGuestBill(el);
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
 }
+
+it("a reader card for S/101 sent from Find a bill and left unanswered is resent unchanged by Check again on the table's Pay", async () => {
+  const { el, api, posts } = await findWaiting(
+    [() => Promise.reject(new TypeError("Failed to fetch")), () => receivedCard("reader")],
+    {},
+  );
+  const found = await openPay(el);
+  emit(found, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(found.refusal?.code).toBe("sale.unconfirmed"));
+  emit(found, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await closeWindow(el);
+
+  await openTableFour(el, api);
+  emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-52" });
+  await vi.waitFor(() => expect(pay(el)).not.toBeNull());
+  await flush(el);
+  const charge = pay(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!;
+  expect(charge.textContent?.trim()).toBe("Check again");
+  charge.click();
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.body).toEqual(posts[0]!.body);
+});
 
 /** Opens Find a bill's window on `row`, then Pay over it. */
 async function payFound(el: TillApp, row: typeof found) {

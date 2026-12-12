@@ -42,7 +42,13 @@ import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/prese
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import type { TillSplitEqually } from "./widgets/split-equally.js";
 import { FakeNdefReader, installNfc, PRINTER_ID, READER_ID } from "../test/equipment-nfc.js";
-import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  billRow,
+  json,
+  listPage,
+  transactionRow,
+} from "../test/find-bill-fixtures.js";
 import { cameraFilming, cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -2450,7 +2456,10 @@ describe("a presented bill on a handheld", () => {
     expect(pendingSimulationOutcome).toHaveBeenLastCalledWith("wo-4");
     await takeOnReader(el);
     expect(pay).toHaveBeenCalledTimes(2);
-    expect(pay.mock.calls[1]).toEqual(pay.mock.calls[0]);
+    expect(pay.mock.calls[1]![0]).toEqual(pay.mock.calls[0]![0]);
+    expect(pay.mock.calls.map(([, options]) => options)).toEqual(
+      Array(2).fill({ owed: "120.00", onSubmission: expect.any(Function) }),
+    );
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
   });
@@ -3055,6 +3064,37 @@ describe("a presented bill on a handheld", () => {
       );
     },
   );
+
+  it("a reader card charged but not recorded because invoices are stopped says both and links to recovery", async () => {
+    const answer = json(
+      {
+        error: {
+          code: "sale.charged_not_recorded",
+          params: { reason: "issuance_refused", recoveryUrl: "/recovery/fiscal-conflict" },
+        },
+      },
+      507,
+    );
+    const owed = {
+      workingOrderId: "wo-4",
+      status: "placed",
+      total: "120.00",
+      outstanding: "120.00",
+      payments: [],
+    };
+    const box = new RealTillApi("", async (_, init) =>
+      init?.method === "POST" ? answer : json(owed),
+    );
+    const { el } = await openPresented({ pay: box.pay.bind(box) });
+    await takeOnReader(el);
+
+    await vi.waitFor(async () =>
+      expect(await sheetMessage(el)).toBe("Card charged. New invoices are stopped."),
+    );
+    const link = inPresented(el, "[data-recovery]");
+    expect(link?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(text(link)).toBe("Open recovery");
+  });
 
   it("a card refused while a payment is in flight says so as the pay card does", async () => {
     const { el } = await openPresented({

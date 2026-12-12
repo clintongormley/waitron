@@ -184,6 +184,38 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(paid).toEqual([{ method: "card", simulationOutcome: "attempting" }]);
   });
 
+  it("Cancel on the demo reader keeps the refusal shown and its link, until an outcome is chosen", async () => {
+    const el = await mount({
+      fixedReader: { name: t("card.instant_simulator") },
+      refusal: { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" },
+    });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    const link = () => root(el).querySelector("[data-recovery]");
+    const demo = async (button: string) => {
+      const waiting = root(el).querySelector("till-card-waiting")!;
+      await waiting.updateComplete;
+      (root(el).querySelector<HTMLElement>(button) ??
+        waiting.shadowRoot!.querySelector<HTMLElement>(button))!.click();
+      await el.updateComplete;
+    };
+    expect(actions(el).error).toBe(t("recovery.issuance_stopped"));
+
+    await take(el);
+    await demo("[data-demo-reader-cancel]");
+
+    expect(root(el).querySelector("till-card-waiting")).toBeNull();
+    expect(actions(el).error).toBe(t("recovery.issuance_stopped"));
+    expect(link()?.getAttribute("href")).toBe("/recovery/fiscal-conflict");
+    expect(paid).toEqual([]);
+
+    await take(el);
+    await demo("[data-demo-reader-captured]");
+
+    expect(paid).toEqual([{ method: "card", simulationOutcome: "captured" }]);
+    expect(actions(el).error).toBe("");
+    expect(link()).toBeNull();
+  });
+
   it("retries an unanswered demo payment with its original choice", async () => {
     const el = await mount({ fixedReader: { name: t("card.instant_simulator") } });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
@@ -1110,7 +1142,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
   const recovery = (el: TillPresentedPayDialog) =>
     root(el).querySelector<HTMLAnchorElement>("[data-recovery]");
 
-  it("shows Cash and Other card machine greyed, saying why, and Charge as before", async () => {
+  it("shows Cash and Other card machine greyed, saying why, and Check again ready to press", async () => {
     const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
 
     expect(methods(el)).toEqual(["card", "cash", "manual"]);
@@ -1312,7 +1344,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(text(recovery(el))).toBe(t("recovery.open"));
   });
 
-  it("keeps Check card payments / sign in where the till has no reader to Check again on", async () => {
+  it("keeps Check card payments / sign in where the device takes no card on a reader, so Pay shows no Check again", async () => {
     const el = await mount({ readerOnly: true, capabilities: ["hand-keyed-card-payment"] });
 
     expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();

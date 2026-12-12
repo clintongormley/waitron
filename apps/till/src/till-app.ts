@@ -328,11 +328,11 @@ import type {
   BillPayConfirmDetail,
   TillBillPayDialog,
   PayLine,
-  PayRefusal,
   PayRequest,
   PayTaken,
   PayWay,
 } from "./widgets/bill-pay-dialog.js";
+import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
 import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
 import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
@@ -9838,11 +9838,10 @@ export class TillApp extends LitElement {
       ? this.#paymentBillLabel(error.unsentBill.billId)
       : undefined,
   ): PayRefusal {
-    const text = errorText(error, this.tableMenus, this.tables, billLabel, this.checkTimeOffered);
-    return {
-      code: typeof error === "string" ? error : "code" in error ? error.code : "sale.error",
-      text: typeof text === "string" ? text : t("sale.error"),
-    };
+    return payRefusalOf(
+      error,
+      errorText(error, this.tableMenus, this.tables, billLabel, this.checkTimeOffered),
+    );
   }
 
   readonly #presentedTender = new PresentedTender({

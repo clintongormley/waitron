@@ -3,6 +3,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { fakeGiveBackApi, SCOPE } from "./give-back-dialog.test-helpers.js";
 import { recoveryRefusalOf } from "./recovery-refusal.js";
+import { payRefusalOf, refusalText } from "./pay-refusal.js";
 import { GiveBackSession } from "../state/give-back.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { TillPresentedPayDialog } from "./presented-pay-dialog.js";
@@ -206,4 +207,32 @@ it.each([
   { code: "refused", recoveryUrl: "/api/secret" },
 ])("ignores a malformed recovery refusal: %j", (value) => {
   expect(recoveryRefusalOf(value)).toBeUndefined();
+});
+
+it("a till refusal shown on Pay keeps its recovery page, the other machine's card and its cause", () => {
+  setLocale("en");
+  const refusal = payRefusalOf(
+    {
+      code: "sale.charged_not_recorded",
+      recoveryUrl: "/check-card-payments",
+      reason: "clock_unusable",
+      manualCard: true,
+    },
+    "The banner's words",
+  );
+  expect(refusal).toEqual({
+    code: "sale.charged_not_recorded",
+    text: "The banner's words",
+    recoveryUrl: "/check-card-payments",
+    reason: "clock_unusable",
+    manualCard: true,
+  });
+  expect(refusalText(refusal)).toBe(t("bill_pay.charged_clock_unusable"));
+});
+
+it("a till refusal shown on Pay drops a recovery page outside the dashboard and keeps its words", () => {
+  expect(payRefusalOf({ code: "refused", recoveryUrl: "/api/secret" }, "Its words")).toEqual({
+    code: "refused",
+    text: "Its words",
+  });
 });
