@@ -228,6 +228,9 @@ export class HoursView extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-4);
       }
       @media (min-width: 800px) {
+        :host(:not([dashboard])) .content {
+          padding-block-end: calc(2 * var(--wt-space-3));
+        }
         :host(:not([dashboard])) .controls {
           padding: calc(2 * var(--wt-space-3)) 0 var(--wt-space-4);
         }

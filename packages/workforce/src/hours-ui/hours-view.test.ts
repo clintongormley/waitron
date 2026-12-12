@@ -707,3 +707,26 @@ it("keeps the dashboard's day rows in their own full-width box at 1024", async (
   expect(look.rowLines).toEqual(["0px", "1px"]);
   expect(look.rowCorners).toEqual(["16px", "16px"]);
 });
+
+it.each([
+  ["till", 1024, 24],
+  ["till", 800, 24],
+  ["till", 799, 0],
+  ["till", 390, 0],
+  ["dashboard", 1024, 0],
+])("ends the %s's view at %i px with %i px under its last line", async (app, width, gap) => {
+  const size = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(width, 768);
+  try {
+    const { el } = await mount({ view: twoDays(), dashboard: app === "dashboard" });
+    const under = (selector: string) =>
+      el.getBoundingClientRect().bottom -
+      el.shadowRoot!.querySelector(selector)!.getBoundingClientRect().bottom;
+    expect(under(".days")).toBeCloseTo(gap, 1);
+    el.view = { ...twoDays(), payrollClosedBefore: "2026-02-01" };
+    await el.updateComplete;
+    expect(under(".payroll")).toBeCloseTo(gap, 1);
+  } finally {
+    await page.viewport(...size);
+  }
+});
