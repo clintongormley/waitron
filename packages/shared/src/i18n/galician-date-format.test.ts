@@ -1,0 +1,50 @@
+import { afterEach, expect, it, vi } from "vitest";
+import * as dates from "../date-time.js";
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("matches native Galician date layouts when the runtime lacks Galician date data", () => {
+  const day = "2026-03-19";
+  const instant = new Date("2026-03-18T23:15:00Z");
+  const readings = (locale: string) => ({
+    absolute: dates.formatAbsoluteDate(instant, locale, "Europe/Madrid"),
+    business: dates.formatBusinessDate(day, locale),
+    spoken: dates.formatSpokenDate(day, locale),
+    cell: [
+      dates.formatCalendarCellParts(day, locale),
+      dates.formatCalendarCellParts(day, locale, false),
+    ],
+    clock: [
+      dates.formatClockTime(instant, undefined, locale),
+      dates.formatClockTime(instant, "Europe/Madrid", locale),
+    ],
+    numeric: dates.formatNumericMinute(instant, locale),
+    day: dates.formatDayNumber(day, locale),
+    short: dates.formatDayAndMonth(day, locale),
+    weekdays: (["narrow", "short", "long"] as const).map((style) =>
+      dates.formatWeekday(instant, locale, style),
+    ),
+    months: Array.from({ length: 12 }, (_, i) => [
+      dates.formatMonthName(i + 1, locale),
+      dates.formatMonthName(i + 1, locale, "short"),
+    ]),
+    monthSentence: dates.formatMonthInSentence("2026-03", locale),
+    sameMonth: dates.formatDateRange(day, "2026-03-22", locale),
+    nextMonth: dates.formatDateRange(day, "2026-04-04", locale),
+    nextYear: dates.formatDateRange(day, "2027-01-02", locale),
+  });
+  const expected = readings("gl");
+  const NativeDateTimeFormat = Intl.DateTimeFormat;
+  const DateTimeFormat = class extends NativeDateTimeFormat {
+    constructor(locale?: string, options?: Intl.DateTimeFormatOptions) {
+      super(locale === "gl-ES" ? "en-GB" : locale, options);
+    }
+
+    static override supportedLocalesOf(locales: Intl.LocalesArgument): string[] {
+      return locales === "gl-ES" ? [] : NativeDateTimeFormat.supportedLocalesOf(locales);
+    }
+  };
+  vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: DateTimeFormat } }));
+
+  expect(readings("gl-ES")).toEqual(expected);
+});
