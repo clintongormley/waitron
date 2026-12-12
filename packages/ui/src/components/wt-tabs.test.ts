@@ -809,39 +809,41 @@ test("brings the selected tab back into view when the tabs alone are reordered",
   expectSelectedInView(el);
 });
 
-test("a marked tab shows a star after its label and is named with what the star means", async () => {
+test("a marked tab shows a warning triangle after its label and announces the reason", async () => {
   const el = await setup();
-  el.items = [items[0]!, { ...items[1]!, marked: "unpublished changes" }, items[2]!];
+  el.items = [items[0]!, { ...items[1]!, marked: "invalid setting" }, items[2]!];
   await el.updateComplete;
   const marked = buttons(el)[1]!;
-  const star = marked.querySelector<HTMLElement>(".mark")!;
-  expect(star.textContent).toBe("*");
-  expect(star.getAttribute("aria-hidden")).toBe("true");
-  const shown = marked.cloneNode(true) as HTMLElement;
-  shown.querySelector(".bold-copy")!.remove();
-  expect(shown.textContent!.replace(/\s+/g, " ").trim().startsWith("Menus*")).toBe(true);
+  const warning = marked.querySelector<SVGElement>(".label + .mark svg");
+  expect(warning).not.toBeNull();
+  expect(warning!.getAttribute("aria-hidden")).toBe("true");
+  expect(warning!.querySelector("path")?.getAttribute("d")).toBe(
+    "M12 3 2 21h20L12 3ZM12 9v5m0 3h.01",
+  );
   await expect
-    .element(page.getByRole("tab", { name: "Menus, unpublished changes", exact: true }))
+    .element(page.getByRole("tab", { name: "Menus, invalid setting", exact: true }))
     .toBeInTheDocument();
   await expect.element(page.getByRole("tab", { name: "Status", exact: true })).toBeInTheDocument();
   expect(buttons(el)[0]!.querySelector(".mark")).toBeNull();
 });
 
-test("a marked tab is drawn in the primary text colour, selected or not", async () => {
+test("a marked tab uses the danger colour for its label and warning, selected or not", async () => {
   const el = await setup();
-  host.style.setProperty("--wt-color-primary-text", "rgb(10, 20, 30)");
+  host.style.setProperty("--wt-color-danger", "rgb(130, 20, 30)");
   host.style.setProperty("--wt-color-text-muted", "rgb(90, 90, 90)");
   host.style.setProperty("--wt-color-text", "rgb(0, 0, 0)");
   el.items = [
-    { ...items[0]!, marked: "unpublished changes" },
-    { ...items[1]!, marked: "unpublished changes" },
+    { ...items[0]!, marked: "invalid setting" },
+    { ...items[1]!, marked: "invalid setting" },
     items[2]!,
   ];
   await el.updateComplete;
   const [selected, unselected, plain] = buttons(el);
   expect(selected!.getAttribute("aria-selected")).toBe("true");
-  expect(getComputedStyle(selected!).color).toBe("rgb(10, 20, 30)");
-  expect(getComputedStyle(unselected!).color).toBe("rgb(10, 20, 30)");
+  for (const tab of [selected!, unselected!]) {
+    expect(getComputedStyle(tab.querySelector(".label")!).color).toBe("rgb(130, 20, 30)");
+    expect(getComputedStyle(tab.querySelector(".mark path")!).stroke).toBe("rgb(130, 20, 30)");
+  }
   expect(getComputedStyle(plain!).color).toBe("rgb(90, 90, 90)");
 });
 
@@ -989,14 +991,14 @@ test("right to left, the fade runs from the right, where the strip starts", asyn
 
 test("a marked tab keeps its colour under the fade, which masks the strip and not the tab", async () => {
   const el = await setup();
-  host.style.setProperty("--wt-color-primary-text", "rgb(10, 20, 30)");
+  host.style.setProperty("--wt-color-danger", "rgb(130, 20, 30)");
   host.style.width = "220px";
-  el.items = [items[0]!, items[1]!, { ...items[2]!, marked: "unpublished changes" }];
+  el.items = [items[0]!, items[1]!, { ...items[2]!, marked: "invalid setting" }];
   await el.updateComplete;
   await frames();
   expect(el.dataset.overflow).toBe("end");
   const marked = buttons(el)[2]!;
-  expect(getComputedStyle(marked).color).toBe("rgb(10, 20, 30)");
+  expect(getComputedStyle(marked).color).toBe("rgb(130, 20, 30)");
   expect(getComputedStyle(marked).maskImage).toBe("none");
   expect(getComputedStyle(marked).opacity).toBe("1");
   expect(fade(el)).not.toBe("none");

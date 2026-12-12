@@ -78,6 +78,7 @@ test.each([
   ["ltr", false],
   ["ltr", true],
   ["rtl", false],
+  ["rtl", true],
 ] as const)("the help badge fits after its label and error mark (%s, %s)", async (dir, marked) => {
   const el = await setup(
     items().map((item) => (item.help && marked ? { ...item, marked: "Invalid field" } : item)),
