@@ -408,7 +408,8 @@ A508. Show the owner, on the running till:
     unplaced token, the details sheet, held orders and the order screen — not only on the floor.
     Default: everywhere.
   - **The till bar's Waiting tab keeps «En espera»**: the owner's answer on #1920 named the floor's
-    Waiting chip, and the tab counts counter orders, not dishes. Default: «En espera».
+    Waiting chip (now «Platos en camino», A1974), and the tab counts counter orders, not dishes.
+    Default: «En espera».
   - **Needs clearing's dashes, and its zone tab's bar, are the darker warning amber**, not the
     clearing amber the pictures draw, which in light reads 2.03:1 on the map and 1.55:1 on the tab,
     under the 3:1 a mark needs. Default: the warning amber.

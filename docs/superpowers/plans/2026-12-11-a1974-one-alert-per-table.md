@@ -292,7 +292,8 @@ table's time), and `packages/ui/src/components/wt-floor-map.test.ts` (a late tab
   ago"). A small map table says "Late 12′", "Forgotten 23′"; a forgotten table shows its words. The signal
   chips (table details sheet) use the same words.
 - **Colours.** A late table's ring turns amber; food on its way's thin ring and its row's edge and time turn
-  grey; forgotten stays red. The chips' Late tone turns amber.
+  grey; forgotten stays red. The chips' Late tone turns amber. (12 Dec: the
+  chip for food on its way says the list's words in grey, not "Waiting" in amber.)
 - **The Key** (same PR, watcher 9 Dec 22:21): its Late, Forgotten and Food on its way rows take the map's
   words, rings and colours; only Free keeps the 1 px grey edge; "Ocupada, sin tareas"; 44 px rows with 14 px
   words; lines between rows full width (NOTES, lane P read 5). The Key's grouping is not changed (owner, 10
