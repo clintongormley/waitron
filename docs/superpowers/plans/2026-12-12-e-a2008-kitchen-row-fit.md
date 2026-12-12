@@ -14,7 +14,7 @@ Use k1 Pass, k3 Station, k6 Pass display, k8 tablet, k9 phone and k16 row Undo, 
 
 - **Card, dish name and count.** Keep `kitchenCard` in `apps/till/src/widgets/kitchen-card.ts` and
   `kitchenDishName` and `kitchenBoardStyles` in `widgets/kitchen-board-parts.ts`. Reuse the per-card
-  quantity sizing and the existing narrow-card layout when the longest word needs its room.
+  quantity sizing and the existing narrow-card layout.
   Keep `rowQuantity` (`widgets/row-text.ts`) and `dishLineParts` (`widgets/dish-format.ts`), including
   localized decimal marks, measured units and the spoken order of quantity and name.
 - **Undo and dish status.** Keep Station’s `wt-button` and row wrapping in `widgets/station-queue{,-styles}.ts`.
@@ -23,21 +23,23 @@ Use k1 Pass, k3 Station, k6 Pass display, k8 tablet, k9 phone and k16 row Undo, 
 
 ## Build and verify in the watcher’s order
 
-1. In `widgets/station-queue.test.ts`, fit a fresh 1024 px Station layout with `HAMBURGUESAS`
-   beside a weighed dish. Assert that the word occupies one line inside the card and the rows use
-   inline quantities on that card. A neighboring card with short names keeps aligned columns.
-   After the failing run, extend the shared narrow layout by comparing the longest dish word at
-   the board’s current type size with the card’s available name width after the quantity column.
-   Use the whole row’s budget before Undo takes space. When even the full card is too small, allow
-   the word to wrap at the edge instead of clipping it. Check the choice updates on resize.
-2. In the same browser suite, give a saved 1024 px layout a narrow card with a finished `2 × HAKE`
-   row. Assert that the count and first word share a line and that Undo can wrap below. After the
-   failing run, keep the count and first word together in the shared inline layout. Leave breaks
-   between the name’s other words and allow a weighed quantity to break before its unit.
-3. In `state/pass-view.test.ts`, assert `{ kind: "held" }` for a held row beside a visible, actionable
-   Requested dish with no fire time. After the failing run, include that phase alongside sent work
-   in the existing caption check. Keep its own Waiting for the pass caption and the uncaptained
-   all-held, hidden-companion and reference-only cases. Run `widgets/pass-board.dishes.test.ts` too.
+1. Extend the existing 944 px board fixture in `widgets/station-queue.test.ts` at a 1024 px viewport
+   with `HAMBURGUESAS` beside a weighed dish. Add the same combination to `widgets/pass-board.dishes.test.ts`.
+   Assert the actual glyph rectangles stay inside the card and the next short row still lines up.
+   After the failing runs, let the name track shrink with `minmax(0, 1fr)` in both shared layouts.
+   Keep emergency wrapping on the name and check that Undo still drops below an ordinary long name.
+   Avoid measurement code. Ask the watcher to clear a long word breaking where the column leaves
+   too little room, since Lane P proposed changing the whole card to inline quantities instead.
+2. In the same browser suites, check a narrow row with `2 × HAKE`, including a finished Station row
+   with Undo. Assert that the count and first word share a line and keep the existing plain-text
+   assertions. After the failing runs, render the first word separately inside `kitchenDishName`.
+   In the inline layout only, suppress the break at the space before it. Let text within the name
+   reflow and a weighed quantity break before its unit. Keep ordinary inter-word breaks.
+3. In `state/pass-view.test.ts`, move the actionable Requested companion from the uncaptained table
+   to a case that expects `{ kind: "held" }` on the held row and `waitingForPass` on the requested one.
+   Keep the negative rows for no work, hidden and reference-only work, including Requested companions.
+   After the failing run, expand the existing visible, actionable check in `state/pass-view.ts` to
+   accept `phase === "requested"` alongside sent work. Keep the dashed divider and Pass display reuse.
 
 Run the three focused till files with `pnpm --dir apps/till exec vitest run <paths>` and run Till
 `typecheck`. Update the A2008 backlog and shared piece guides, plus the English and Spanish
@@ -46,4 +48,4 @@ Compare the affected Station and Pass cards with the frames at 1512, 1024 and 39
 English and Spanish. Open the reviewed draft against #5834 and send pictures to Lane P through the
 watcher. Retarget and rebase once #5821 and #5834 land, then verify the newly selected PR checks.
 
-Estimate 55–100 changed product lines and 50–95 changed test lines, plus the guide and backlog edits.
+Estimate 20–45 changed product lines and 50–90 changed test lines, plus the guide and backlog edits.
