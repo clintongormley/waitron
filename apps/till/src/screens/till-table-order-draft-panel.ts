@@ -9,9 +9,35 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { draftSplitArrow } from "../widgets/draft-portions.js";
 import { draftGrip } from "../widgets/draft-row.js";
+import "../widgets/order-kitchen-note.js";
+import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import { draftNewCourse } from "./draft-lift.js";
 import { draftTitle } from "./draft-title.js";
 import type { tableDraftPortionRows } from "./table-draft-portions.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+
+export function kitchenNoteEditor(
+  screen: TillTableOrderScreen,
+  draft: WorkingOrderStore | null,
+  visit: number,
+): TemplateResult {
+  const party = screen.party;
+  return html`<till-order-kitchen-note
+    .readPanelInset=${() => screen.orderPaneInset}
+    .tableLabel=${screen.tableHeading}
+    .scopeKey=${party === null ? `order:${screen.orderId ?? draft?.id ?? ""}` : `party:${party.id}`}
+    .note=${party === null ? (draft?.kitchenNote ?? null) : screen.kitchenNote}
+    .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : screen.kitchenNoteRevision}
+    .visit=${visit}
+    .busy=${screen.busy}
+    .focusMenu=${() => screen.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
+    @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
+      if (screen.party !== null || draft === null) return;
+      event.stopPropagation();
+      draft.kitchenNote = event.detail.note;
+    }}
+  ></till-order-kitchen-note>`;
+}
 
 interface DraftSections {
   layout: readonly LayoutGroup[];

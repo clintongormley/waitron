@@ -4,6 +4,7 @@ import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
 import { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
+import { kitchenNoteEditor } from "./till-table-order-draft-panel.js";
 import { TableOrderTakeOver } from "./till-table-order-take-over.js";
 import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-service-dialogs.js";
 import {
@@ -33,8 +34,6 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import "../widgets/order-kitchen-note.js";
-import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
@@ -1719,8 +1718,8 @@ export class TillTableOrderScreen extends LitElement {
           ${
             draft === null
               ? html`<section class="draft-pane" data-draft-pane>
-                  ${this.#kitchenNoteEditor(null)} ${this.#setMenu.viewSwitch()}
-                  ${this.#setMenu.rows(null)}
+                  ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit)}
+                  ${this.#setMenu.viewSwitch()} ${this.#setMenu.rows(null)}
                   ${this.#setMenu.showingBill ? nothing : this.#sentView.render()}
                   ${this.#pay.orderSummary(null)}
                 </section>`
@@ -1811,8 +1810,9 @@ export class TillTableOrderScreen extends LitElement {
         ?hidden=${separate && !onOrder}
       >
         ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
-        ${separate ? nothing : this.#scrollingHead()} ${this.#kitchenNoteEditor(draft)}
-        ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
+        ${separate ? nothing : this.#scrollingHead()}
+        ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit)} ${this.#setMenu.viewSwitch()}
+        ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
           ${this.#sentView.render()}
           ${
@@ -2149,25 +2149,6 @@ export class TillTableOrderScreen extends LitElement {
 
   get tableHeading(): string {
     return orderTableHeading(this.tables, this.activeTableId, this.party);
-  }
-
-  #kitchenNoteEditor(draft: WorkingOrderStore | null): TemplateResult {
-    const party = this.party;
-    return html`<till-order-kitchen-note
-      .readPanelInset=${() => this.orderPaneInset}
-      .tableLabel=${this.tableHeading}
-      .scopeKey=${party === null ? `order:${this.orderId ?? draft?.id ?? ""}` : `party:${party.id}`}
-      .note=${party === null ? (draft?.kitchenNote ?? null) : this.kitchenNote}
-      .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : this.kitchenNoteRevision}
-      .visit=${this.#kitchenNoteVisit}
-      .busy=${this.busy}
-      .focusMenu=${() => this.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
-      @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
-        if (this.party !== null || draft === null) return;
-        event.stopPropagation();
-        draft.kitchenNote = event.detail.note;
-      }}
-    ></till-order-kitchen-note>`;
   }
 
   /** Mounted while the order shows, so its status region exists before the first count. */
