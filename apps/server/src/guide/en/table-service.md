@@ -1116,7 +1116,7 @@ If the guests leave before anything is served, open **⋮** and choose **Nothing
 offered on a printed bill that has taken no payment. Get the paper receipt
 back from the guests, give a reason and confirm. Waitron cancels the receipt, and the kitchen is told
 to stop the bill's dishes. You need **Void sales** for this; if you do not have it, choose someone
-who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: an
+who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: a
 cancellation invoice to them cancels it, and you need **Issue corrective receipts and invoices**
 instead. If anything on the bill was served, the till lists those
 dishes instead: take payment, or use **Reopen bill** where it is offered.
