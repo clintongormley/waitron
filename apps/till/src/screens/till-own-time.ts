@@ -807,6 +807,7 @@ export class TillOwnTime {
   async #resumeAfterClockPrompt(): Promise<void> {
     this.#clockNeedsInitialRead = false;
     this.clockPage = false;
+    this.attendancePage = false;
     const loading = this.callbacks.loadFloorAfterClockPrompt();
     if (loading) await loading;
   }

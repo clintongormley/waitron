@@ -668,6 +668,25 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
+  it("Answer later at Clock in on the floor clocks in once and reads the floor's tables", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor");
+    const f = await clockApp();
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    expect(f.api.getTablesState).not.toHaveBeenCalled();
+    await questionButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(
+      (f.el.shadowRoot!.querySelector("till-shell") as unknown as { activeScreen: string })
+        .activeScreen,
+    ).toBe("floor");
+    await vi.waitFor(() => expect(f.api.getTablesState).toHaveBeenCalled());
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+    expect(questions(f.el)).toBeNull();
+    expect(clockPage(f.el)).toBeNull();
+  });
+
   it.each(["page", "menu"] as const)(
     "a refused clock-in after Answer later is made by the next Clock in and Answer later (%s)",
     async (from) => {
