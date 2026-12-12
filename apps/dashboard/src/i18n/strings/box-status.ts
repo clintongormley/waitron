@@ -76,11 +76,11 @@ export const catalanBoxStatus = {
   "box_status.clock.ok": "Correcte",
   "box_status.clock.unknown": "Encara no s’ha comparat amb l’hora d’Hisenda",
   "box_status.clock.compared":
-    "Comparat amb l’hora d’Hisenda el {time} · {seconds}\u00a0s de diferència",
+    "Comparat amb l’hora d’Hisenda el dia {time} · {seconds}\u00a0s de diferència",
   "box_status.clock.compared_ahead":
-    "Comparat amb l’hora d’Hisenda el {time} · el servidor anava {seconds}\u00a0s avançat",
+    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s avançat",
   "box_status.clock.compared_behind":
-    "Comparat amb l’hora d’Hisenda el {time} · el servidor anava {seconds}\u00a0s endarrerit",
+    "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s endarrerit",
   "box_status.clock.synced": "Sincronitzat per internet",
   "box_status.clock.not_synced": "Sense sincronització per internet",
   "box_status.clock.waiting":
@@ -97,7 +97,7 @@ export const catalanBoxStatus = {
     "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Waitron no pot ajustar el rellotge fins que aquest component respongui.",
   "box_status.clock.confirm": "La data i l’hora són correctes",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable. Si no coincideixen, tria «${checkThisDevice}».`,
-  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable, o tria «${checkThisDevice}» per comparar-les. Si no coincideixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon i els cobraments continuen en espera.`,
+  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable, o tria «${checkThisDevice}» per comparar-les. Si no coincideixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon, de manera que els cobraments continuen en espera.`,
   "box_status.clock.confirm_refused_stale":
     "El rellotge del servidor ha canviat durant l’enviament.",
   "box_status.clock.confirm_refused_moved":
@@ -217,7 +217,7 @@ export const valencianBoxStatus = {
   "box_status.clock.waiting_host_silent_jumped":
     "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Waitron no pot ajustar el rellotge fins que este component responga.",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable. Si no coincidixen, tria «${checkThisDeviceValencian}».`,
-  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable, o tria «${checkThisDeviceValencian}» per a comparar-les. Si no coincidixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon i els cobraments continuen en espera.`,
+  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable, o tria «${checkThisDeviceValencian}» per a comparar-les. Si no coincidixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon, de manera que els cobraments continuen en espera.`,
   "box_status.clock.confirm_refused_moved":
     "L’hora del servidor ha canviat des que s’ha mostrat ací.",
   "box_status.clock.admin.confirmed":

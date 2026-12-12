@@ -694,7 +694,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   "ties the continued payments pause to the clocks disagreeing in %s",
   (locale) => {
     expect(t("box_status.clock.confirm_help_host_silent", locale)).toMatch(
-      /Si no coincid(?:eix|ix)en, [^.]+ i els cobraments continuen en espera\.$/,
+      /Si no coincid(?:eix|ix)en, [^.]+, de manera que els cobraments continuen en espera\.$/,
     );
   },
 );
@@ -703,6 +703,7 @@ it.each([
   ["box_status.clock.admin.sign_in_hint", "Per a confirmar o corregir"],
   ["box_status.clock.admin.set.sign_in_again", "per a continuar"],
   ["box_status.free_nothing", "per a alliberar"],
+  ["box_status.clock.confirm_help_host_silent", "per a comparar-les"],
 ] as const)("uses Valencian purpose wording for %s", (key, words) => {
   expect(t(key, "ca-ES-valencia")).toContain(words);
 });
@@ -711,7 +712,9 @@ it.each([
   ["ca-ES", "ha fet un salt"],
   ["ca-ES-valencia", "ha fet un bot"],
 ])("gives each waiting reason its own explanation in %s", (locale, jump) => {
-  expect(t("box_status.clock.waiting", locale)).toContain("({agreed} de 2 fins ara)");
+  const start = t("box_status.clock.waiting", locale);
+  expect(start).toContain("({agreed} de 2 fins ara)");
+  expect(start).not.toContain(jump);
   expect(t("box_status.clock.waiting_jumped", locale)).toContain(jump);
   expect(t("box_status.clock.waiting_future_date", locale)).toContain("venda amb data futura");
   expect(t("box_status.clock.waiting_identity_change", locale)).toContain(

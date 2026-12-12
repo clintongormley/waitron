@@ -195,11 +195,16 @@ describe("boxStatusRows", () => {
     "introduces the full tax-agency comparison date in %s",
     (locale) => {
       setLocale(locale);
-      for (const driftSeconds of [-90, -2, 90]) {
-        const health = quietHealth();
-        health.clock.authority = { state: "ok", driftSeconds, measuredAt: MEASURED };
+      const health = quietHealth();
+      for (const [driftSeconds, day] of [
+        [-90, 1],
+        [-2, 11],
+        [90, 22],
+      ] as const) {
+        const measuredAt = `2026-10-${String(day).padStart(2, "0")}T12:03:00.000Z`;
+        health.clock.authority = { state: "ok", driftSeconds, measuredAt };
         const clock = row(boxStatusRows(health, []).rows, "clock");
-        expect(clock.details[0]).toMatch(/^Comparat amb l’hora d’Hisenda el 22\s/);
+        expect(clock.details[0]).toContain(` el dia ${day}\u00a0`);
       }
     },
   );
