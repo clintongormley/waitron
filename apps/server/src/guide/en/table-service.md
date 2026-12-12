@@ -1590,8 +1590,8 @@ before they take you to the payment. When you select only some dishes in **Items
 warns that the payment cancels the printed receipt or full invoice.
 
 On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
-after this**. If the guest wants a separate document, choose **Separate receipt** in place of
-**Part payment**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
+after this**. If the guest wants a separate document, choose **Separate receipt** or
+**Separate invoice** in place of **Part payment**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
 payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
@@ -1659,10 +1659,10 @@ When you see the refund confirmation on a bill that comes to €0.00, choose **C
 and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
-ask whether they want their own receipt or invoice for that amount. In **An amount**, choose **Separate
-receipt** before choosing **Pay**. When Pay asks for the payer’s choice, select **Part payment**
-or the option for a separate document. Pay shows **Separate invoice** when it has full invoice
-details for the payment and **Separate receipt** when it has none.
+ask whether they want their own receipt or invoice for that amount. In **An amount**, choose the
+separate document before pressing **Pay**. When Pay asks for the payer’s choice, select
+**Part payment** or the separate document. In both places, the option reads **Separate invoice**
+when the payment has full invoice details and **Separate receipt** otherwise.
 
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
 and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,

@@ -1686,8 +1686,8 @@ confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas sol
 en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
 En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
-**Quedará por pagar**. Si el comensal quiere un documento por separado, elige **Ticket propio** en
-lugar de **Pago parcial**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
+**Quedará por pagar**. Si el comensal quiere un documento por separado, elige **Ticket propio**
+o **Factura propia** en lugar de **Pago parcial**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
 Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
@@ -1759,8 +1759,8 @@ Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige 
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, pregúntale si quiere su propio ticket o factura por ese importe. En **Una cantidad**, elige
-**Ticket propio** antes de elegir **Cobrar**. Si aparece la pregunta, elige **Pago parcial** o
-la opción para un documento por separado. Se muestra **Factura propia** si el cobro tiene
+el documento por separado antes de pulsar **Cobrar**. Si aparece la pregunta, elige **Pago parcial**
+o el documento por separado. En ambos casos, la opción dice **Factura propia** si el cobro tiene
 datos de factura completa y **Ticket propio** si no los tiene.
 
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**

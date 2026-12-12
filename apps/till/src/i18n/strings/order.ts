@@ -51,10 +51,6 @@ export const catalanOrderEntry = {
   "bill.refund_excess": "Retorna {amount}",
   "bill.refund_excess_bill_gone":
     "{bill} ja no és en aquesta taula o ja s’ha pagat. Aquí no hi ha cap import per retornar.",
-  "bill_pay.amount_part_payment": "Pagament parcial",
-  "bill_pay.amount_separate_invoice": "Factura pròpia",
-  "bill_pay.amount_separate_receipt": "Tiquet propi",
-  "bill_pay.receipt_for_amount": "Tiquet d’aquest import",
   "counter.floor_back": "Torna al taulell",
   "counter.floor_new": "Comanda nova",
   "counter.floor_not_paid": "sense pagar",
@@ -626,7 +622,6 @@ export const valencianOrderEntry = {
     "Enviar estos plats deixaria el total del compte {amount} per davall de l’import que ja s’ha pagat.",
   "bill.refund_excess_bill_gone":
     "{bill} ja no està en esta taula o ja s’ha pagat. Ací no hi ha cap import per a retornar.",
-  "bill_pay.receipt_for_amount": "Tiquet d’este import",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
   "custom_item.approval_prompt":

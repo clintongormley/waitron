@@ -4392,8 +4392,8 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   it.each([
     ["en", "Receipt for this amount", ["Part payment", "Separate receipt"]],
     ["es", "Ticket de este importe", ["Pago parcial", "Ticket propio"]],
-    ["ca-ES", "Tiquet d’aquest import", ["Pagament parcial", "Tiquet propi"]],
-    ["ca-ES-valencia", "Tiquet d’este import", ["Pagament parcial", "Tiquet propi"]],
+    ["ca-ES", "Tiquet d’aquest import", ["Pagament parcial", "Tiquet separat"]],
+    ["ca-ES-valencia", "Tiquet d’este import", ["Pagament parcial", "Tiquet separat"]],
   ] as const)("labels the receipt choices in %s", async (locale, words, labels) => {
     setLocale(locale);
     const el = await confirming({ kind: "contribution", amount: "30.00" });
@@ -4404,8 +4404,8 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   it.each([
     ["en", "Receipt for this amount", ["Part payment", "Separate invoice"]],
     ["es", "Ticket de este importe", ["Pago parcial", "Factura propia"]],
-    ["ca-ES", "Tiquet d’aquest import", ["Pagament parcial", "Factura pròpia"]],
-    ["ca-ES-valencia", "Tiquet d’este import", ["Pagament parcial", "Factura pròpia"]],
+    ["ca-ES", "Tiquet d’aquest import", ["Pagament parcial", "Factura separada"]],
+    ["ca-ES-valencia", "Tiquet d’este import", ["Pagament parcial", "Factura separada"]],
   ] as const)(
     "labels the choice in %s and records the separate document on a bill set for a full invoice",
     async (locale, words, labels) => {

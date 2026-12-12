@@ -429,9 +429,7 @@ describe("A part payer's own receipt", () => {
     expect(ownLine(el)).toBeNull();
   });
 
-  /** A table's Pay after An amount's keypad: 30.00 typed, Separate receipt chosen, then
-   * Continue, its quote answered. */
-  async function separateChosen(over: Partial<TillBillPayDialog> = {}) {
+  it("names the payer's separate document on An amount before and after Receipt instead", async () => {
     const el = await mount({
       tableName: "Table 4",
       ownReceiptOffered: true,
@@ -439,8 +437,9 @@ describe("A part payer's own receipt", () => {
       invoice: office,
       savedInvoice: office,
       ownInvoice: { line: acme, invoice: acmeInvoice },
-      ...over,
     });
+    const separateButton = () =>
+      segmentedButton(el.shadowRoot!, "[data-amount-receipt] wt-segmented-control", "separate")!;
     const quoted = { kind: "allocated" as const, applied: "30.00", tip: "0.00", change: null };
     el.addEventListener("bill-pay-quote", (event) => {
       el.checkedQuote = {
@@ -464,19 +463,30 @@ describe("A part payer's own receipt", () => {
       "[data-amount-receipt] wt-segmented-control",
     )!;
     await receipt.updateComplete;
-    receipt.shadowRoot!.querySelector<HTMLElement>('button[value="separate"]')!.click();
+    expect(separateButton().textContent?.trim()).toBe("Separate invoice");
+    expect(receipt.value).toBe("part");
+    await userEvent.click(separateButton());
     await el.updateComplete;
     expect(receipt.value).toBe("separate");
     el.shadowRoot!.querySelector<HTMLElement>("[data-amount-continue]")!.click();
     await expect.poll(() => ownLine(el)).not.toBeNull();
-    return el;
-  }
-
-  it("after An amount's Separate receipt, Pay draws the payer's line in place of the bill's, with no question", async () => {
-    const el = await separateChosen();
-    expect(onlyLine(el)).toBe(ownLine(el));
-    expect(ownLine(el)!.invoice).toEqual(acme);
+    const line = ownLine(el)!;
+    expect(onlyLine(el)).toBe(line);
+    expect(line.invoice).toEqual(acme);
     expect(el.shadowRoot!.querySelector("[data-pay-own-receipt]")).toBeNull();
+
+    el.addEventListener("pay-own-receipt-instead", () => {
+      el.ownInvoice = { line: null, invoice: { invoiceType: "F2" } };
+    });
+    await line.updateComplete;
+    await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!);
+    await expect.poll(() => ownLine(el)?.invoice).toBeNull();
+    el.shadowRoot!.querySelector("[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await expect.poll(() => separateButton()?.textContent?.trim()).toBe("Separate receipt");
+    expect(separateButton().getAttribute("aria-checked")).toBe("true");
+    expect(el.savedInvoice).toEqual(office);
   });
 
   it("with no payer's line, as on a device that takes no orders, Yes keeps the bill's line and sends no invoice", async () => {

@@ -328,12 +328,12 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
       equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
     });
     await takeAmount(el, quotes, "p1", { hasTicket: true });
-    expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
+    expect(paid(el)?.receiptLine).toBe("Separate receipt sent to Bar");
 
     el.equipment = { roles: [roleOf("receipt", equipmentItem("printer-2", "Kitchen"), [])] };
     await settle(el);
 
-    expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
+    expect(paid(el)?.receiptLine).toBe("Separate receipt sent to Bar");
   });
 
   it.each([
@@ -372,7 +372,7 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
   });
 
   it.each([
-    [{ line: null, invoice: { invoiceType: "F2" } }, "Own receipt sent to Bar"],
+    [{ line: null, invoice: { invoiceType: "F2" } }, "Separate receipt sent to Bar"],
     [
       {
         line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true },
@@ -578,7 +578,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       { change: null, paymentId: "p1" },
       separateReceipt,
     );
-    expect(paid(asked.el)!.receiptLine).toBe("Own receipt sent to Bar");
+    expect(paid(asked.el)!.receiptLine).toBe("Separate receipt sent to Bar");
     cleanupWidgets();
 
     const acme = { name: "Acme SL", delivery: null, receiptAllowed: false };
@@ -617,7 +617,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
   });
 
   it.each([
-    [{ line: null, invoice: { invoiceType: "F2" } }, "Own receipt sent to Bar"],
+    [{ line: null, invoice: { invoiceType: "F2" } }, "Separate receipt sent to Bar"],
     [
       {
         line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true },
@@ -736,7 +736,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     el.equipment = { roles: [roleOf("receipt", equipmentItem("p2", "Kitchen"), [])] };
     await settle(el);
 
-    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
+    expect(paid(el)!.receiptLine).toBe("Separate receipt sent to Bar");
   });
 
   /** A phone's between-guests screen for Guest 1, titled Split equally: with its own receipt and the card still at the reader. */
@@ -793,7 +793,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     const el = await cardAtReader();
     const announcer = inPaid(el, '[role="status"]');
     await cardThrough(el, equipmentItem("p2", "Kitchen"));
-    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Kitchen");
+    expect(paid(el)!.receiptLine).toBe("Separate receipt sent to Kitchen");
     expect(inPaid(el, '[role="status"]')).toBe(announcer);
   });
 
@@ -804,7 +804,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
   });
 
   it.each([
-    [null, "Own receipt sent to Bar"],
+    [null, "Separate receipt sent to Bar"],
     [
       { line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true } },
       "Own invoice is being emailed to acme@example.com",

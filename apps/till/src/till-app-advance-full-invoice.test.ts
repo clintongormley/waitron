@@ -512,7 +512,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await chooseGuest(el, "[data-full-invoice-instead]");
     await chargeUnansweredThenAgain(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
-    expect(paidScreen(el)!.receiptLine).toBe("Own invoice sent to Barra");
+    expect(paidScreen(el)!.receiptLine).toBe("Separate invoice sent to Barra");
   });
 
   it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Own receipt on Paid once pressed again", async () => {
@@ -521,7 +521,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
     await chargeUnansweredThenAgain(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
-    expect(paidScreen(el)!.receiptLine).toBe("Own receipt sent to Barra");
+    expect(paidScreen(el)!.receiptLine).toBe("Separate receipt sent to Barra");
   });
 
   it("offers Receipt instead, on the payer's line and on its screen, only while the payment is within the simplified-invoice limit", async () => {

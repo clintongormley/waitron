@@ -69,10 +69,10 @@ the adviser is still to confirm the details:
 
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
 an own receipt or invoice. In **An amount** on a table bill, a two-option choice starts on **Part payment**,
-with **Separate receipt** beside it (`apps/till/src/widgets/amount-pay.ts`). On the other eligible
-payment paths the choice starts unanswered, and the separate option reads **Separate invoice**
-while full invoice details apply to the payment (`renderOwnReceiptChoice` in
-`apps/till/src/widgets/pay-own-invoice.ts`).
+while the other eligible payment paths start unanswered. On both paths, the separate option reads
+**Separate invoice** while full invoice details apply to the payment and **Separate receipt** otherwise.
+**Receipt instead** clears the payment's invoice details and returns the option to **Separate receipt**
+(`separateDocumentLabel` in `apps/till/src/widgets/pay-own-invoice.ts`).
 Choosing the separate option issues the payer a ticket of one line, or a full invoice as they choose in Pay
 (below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
