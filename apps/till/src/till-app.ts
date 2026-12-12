@@ -11788,7 +11788,11 @@ export class TillApp extends LitElement {
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   /** Keeps the basket: it belongs to the till. */
-  async #onLogout(endServerSession = true, pinChanged = false, pinHandover?: "manager_pin.saved" | ""): Promise<void> {
+  async #onLogout(
+    endServerSession = true,
+    pinChanged = false,
+    pinHandover?: "manager_pin.saved" | "",
+  ): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const owedReceipt = this.#documentDelivery.askForOwedReceipt();
     // Lock locally before the server request, which can fail or hang.
@@ -13366,7 +13370,11 @@ export class TillApp extends LitElement {
                                   prepare: (open: () => void) =>
                                     this.#requestLeave(open, "signout"),
                                   finish: (saved: boolean) =>
-                                    void this.#onLogout(true, false, saved ? "manager_pin.saved" : ""),
+                                    void this.#onLogout(
+                                      true,
+                                      false,
+                                      saved ? "manager_pin.saved" : "",
+                                    ),
                                 }
                               : undefined
                           }
