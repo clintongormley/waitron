@@ -389,6 +389,49 @@ it("lets a manager move the clock-out of a recorded overnight shift and sends on
   ]);
 });
 
+it("shows a manager the worker's requested after-midnight break of a shift still open and counts it in the worked time", async () => {
+  const view = dayWithShifts();
+  view.record.sessions = [];
+  view.record.entries = view.record.entries.slice(0, 1);
+  const clockIn = view.record.entries[0]!.entry;
+  clockIn.eventAt = "2026-01-05T19:00:00.000Z";
+  view.clockOutPreviewEntries = (
+    [
+      ["break_start", "2026-01-05T23:30:00.000Z"],
+      ["break_end", "2026-01-06T00:00:00.000Z"],
+    ] as const
+  ).map(([entryKind, eventAt], index) => ({
+    ...clockIn,
+    entryId: entryKind,
+    entryKind,
+    eventAt,
+    recordedAt: eventAt,
+    sequenceNo: index + 2,
+  }));
+  const changes: AttendanceChange[] = [
+    { target: { entryId: clockIn.entryId }, at: "2026-01-05T18:50:00.000Z", offsetMinutes: 60 },
+    { target: { entryId: "break_start" }, at: "2026-01-05T23:40:00.000Z", offsetMinutes: 60 },
+    { target: { missingKind: "out" }, at: "2026-01-06T01:00:00.000Z", offsetMinutes: 60 },
+  ];
+  const item = dayRequest({ changes, date: "2026-01-05" });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  const times =
+    el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]');
+  expect([...times].map(({ label, value }) => `${label} · ${value}`)).toEqual([
+    "Clocked in · 19:50",
+    "Break started (+1) · 00:40",
+    "Break ended (+1) · 01:00",
+    "Clocked out (+1) · 02:00",
+  ]);
+  expect(el.shadowRoot!.querySelector("p span[aria-hidden=true]")!.textContent).toBe(
+    "Worked would be 5 hours and 50 minutes.",
+  );
+  const sent = watch(el);
+  await fill(el, "attendanceReason", "As the worker asked");
+  await userEvent.click(save(el));
+  expect(sent.map((event) => event.detail.changes)).toEqual([changes]);
+});
+
 describe("a manager's direct edit of an unfinished shift", () => {
   function openShift(finished: boolean) {
     const view = dayWithShifts();

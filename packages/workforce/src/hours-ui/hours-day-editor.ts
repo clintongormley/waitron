@@ -3,7 +3,7 @@ import type {
   AttendanceDayView,
   CorrectionItem,
 } from "../attendance-contract.js";
-import { dayEditorRows, originalEntry } from "../attendance-day-edit.js";
+import { dayEditorRows, effectiveClockEntries, originalEntry } from "../attendance-day-edit.js";
 import { hoursText as t } from "./strings.js";
 import { storedAttendanceTime } from "./time.js";
 
@@ -19,6 +19,47 @@ const key = (target: AttendanceChange["target"]) =>
   "entryId" in target ? target.entryId : target.missingKind;
 const requested = ({ item }: ManagerDay) =>
   item?.direction === "worker_request" ? item.changes : (item?.workerVersion?.changes ?? []);
+
+/** The day with the later times of its still-open shift, which its read supplies separately. */
+export function dayWithOpenShiftTimes(day: AttendanceDayView): AttendanceDayView {
+  const later = day.clockOutPreviewEntries ?? [];
+  if (!later.length) return day;
+  const effective = new Set(
+    effectiveClockEntries([...day.record.entries.map(({ entry }) => entry), ...later]).map(
+      ({ entryId }) => entryId,
+    ),
+  );
+  const entries = later.map((entry) => ({
+    entry,
+    author:
+      entry.extension?.authorKind === "automatic"
+        ? { kind: "automatic" as const, personId: null }
+        : {
+            kind:
+              entry.extension?.authorKind === "manager"
+                ? ("manager" as const)
+                : ("worker" as const),
+            personId: entry.recordedByPersonId ?? day.personId,
+          },
+    effective: effective.has(entry.entryId),
+    confirmed: true,
+    confirmedByWorker: false,
+    selfApproved: entry.extension?.selfApproved ?? false,
+    corrected: false,
+    disputed: entry.correctionStatus === "disputed",
+    closedPeriodIds: [],
+  }));
+  return { ...day, record: { ...day.record, entries: [...day.record.entries, ...entries] } };
+}
+
+const managerViews = new WeakMap<AttendanceDayView, AttendanceDayView>();
+/** The day the manager edits holds the open shift's later times, as the worker's window and the
+ * whole-day request check do, so a request moving one keeps it. */
+export function managerDayView({ view }: ManagerDay): AttendanceDayView {
+  let merged = managerViews.get(view);
+  if (!merged) managerViews.set(view, (merged = dayWithOpenShiftTimes(view)));
+  return merged;
+}
 
 function recorded(view: AttendanceDayView, target: AttendanceChange["target"]) {
   return view.record.entries.find(({ entry }) => entry.entryId === key(target))?.entry;
@@ -45,17 +86,18 @@ export function clockKind(
 }
 
 export function managerDayRows(day: ManagerDay) {
+  const view = managerDayView(day);
   const asked = requested(day);
   const requestedTargets = new Set(asked.map(({ target }) => key(target)));
   const recordedAt = (change: AttendanceChange) =>
-    recorded(day.view, change.target)?.eventAt ?? change.at;
-  const ordered = dayEditorRows(day.view, asked).sort(
+    recorded(view, change.target)?.eventAt ?? change.at;
+  const ordered = dayEditorRows(view, asked).sort(
     (a, b) => Date.parse(recordedAt(a)) - Date.parse(recordedAt(b)),
   );
   const boundary = (from: number) =>
     ordered
       .slice(from + 1)
-      .map((change) => clockKind(day.view, change))
+      .map((change) => clockKind(view, change))
       .find((kind) => kind === "in" || kind === "out");
   const rows: { change: AttendanceChange; kind?: ClockKind; shift: number; optional?: true }[] = [];
   let shift = -1;
@@ -72,21 +114,21 @@ export function managerDayRows(day: ManagerDay) {
     unfinished = false;
   };
   ordered.forEach((change, index) => {
-    const kind = clockKind(day.view, change);
+    const kind = clockKind(view, change);
     if (kind === "in") {
       closeUnfinished();
       shift++;
       const startDate =
-        recordedDate(day.view, change.target) ??
+        recordedDate(view, change.target) ??
         storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10);
-      unfinished = !day.item && startDate === day.view.date && boundary(index) !== "out";
-      openOnWorkDate = (!!day.item && startDate === day.view.date) || unfinished;
+      unfinished = !day.item && startDate === view.date && boundary(index) !== "out";
+      openOnWorkDate = (!!day.item && startDate === view.date) || unfinished;
     }
     const at = recordedAt(change);
     const shown =
       openOnWorkDate ||
       requestedTargets.has(key(change.target)) ||
-      day.view.record.sessions.some(({ startedAt, endedAt }) => at >= startedAt && at <= endedAt);
+      view.record.sessions.some(({ startedAt, endedAt }) => at >= startedAt && at <= endedAt);
     if (kind === "out") openOnWorkDate = false;
     if (shown) rows.push({ change, kind, shift });
   });
@@ -95,8 +137,9 @@ export function managerDayRows(day: ManagerDay) {
 }
 
 export function managerDayEdits(day: ManagerDay, changes: AttendanceChange[]) {
+  const view = managerDayView(day);
   return changes.filter((change) => {
-    const previous = recorded(day.view, change.target);
+    const previous = recorded(view, change.target);
     return (
       change.at !== previous?.eventAt ||
       change.offsetMinutes !== previous.offsetMinutes ||
@@ -122,7 +165,7 @@ export function managerDayField(
   locale: string,
 ) {
   const { target } = original;
-  const previous = recorded(day.view, target);
+  const previous = recorded(managerDayView(day), target);
   const request = requested(day).find(
     (entry) =>
       key(entry.target) === key(target) && ("entryId" in target || entry.at === original.at),

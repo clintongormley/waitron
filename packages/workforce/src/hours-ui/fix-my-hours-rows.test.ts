@@ -5,13 +5,13 @@ import {
   changedTimes,
   clockOutsPastNextShift,
   dayHoldsQuestion,
-  fixMyHoursDay,
   fixMyHoursDayToRead,
   fixMyHoursOpening,
   fixMyHoursRows,
   isSkipped,
   withShiftDates,
 } from "./fix-my-hours-rows.js";
+import { dayWithOpenShiftTimes } from "./hours-day-editor.js";
 
 const shown = (rows: ReturnType<typeof fixMyHoursRows>) =>
   rows.map(({ kind, date, time, optional }) => [kind, date, time, !!optional]);
@@ -187,7 +187,7 @@ describe("Fix my hours rows", () => {
 
   it("adds an open shift's later times, which its read supplies apart, to the day, each at its latest version", () => {
     const day = fixDay([["in", "2026-11-26T20:00"]]);
-    expect(fixMyHoursDay(day)).toBe(day);
+    expect(dayWithOpenShiftTimes(day)).toBe(day);
     const later = fixDay([
       ["break_start", "2026-11-27T00:30"],
       ["break_end", "2026-11-27T01:00", true],
@@ -203,7 +203,7 @@ describe("Fix my hours rows", () => {
       extension: { ...later[0]!.extension!, authorKind: "manager" as const },
     };
     day.clockOutPreviewEntries = [...later, moved];
-    const merged = fixMyHoursDay(day);
+    const merged = dayWithOpenShiftTimes(day);
     expect(
       merged.record.entries.map(({ entry, author, effective }) => [
         entry.entryId,

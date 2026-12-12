@@ -12,6 +12,8 @@ import { projectCorrectionItems, readAttendanceRevision } from "./attendance-res
 import { readRecordedEntries } from "./record-reads.js";
 import type { ClockEntryKind } from "./record-types.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
+import { currentItem, proposalCommand, workerDate } from "./hours-ui/hours-approval-queue.js";
+import { managerDayEdits, managerDayRows } from "./hours-ui/hours-day-editor.js";
 
 const f = attendanceFixture();
 const now = new Date("2026-01-07T08:00:00.000Z");
@@ -378,4 +380,72 @@ it("a whole-day request moves an open overnight shift's after-midnight break, wh
   expect(await sessions()).toEqual([
     { startedAt: at("20:00"), endedAt: at("02:00", "2026-01-06"), breakMinutes: 20 },
   ]);
+});
+
+async function openOvernightShiftWithBreak() {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T20:00:00Z")));
+  await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-06T00:30:00Z")));
+  await f.run((tx) => f.backend.breakEnd(tx, f.event("2026-01-06T01:00:00Z")));
+  const [clockIn, breakStart] = (await f.entries()).map((e) => e.id);
+  return { clockIn: clockIn!, breakStart: breakStart! };
+}
+const managerDay = async (date = "2026-01-05") => {
+  const [item] = (await f.run((tx) => api.readAttendanceManagerQueue(tx))).items;
+  const view = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date: workerDate(item!) }),
+  );
+  expect(view.date).toBe(date);
+  return { view, item: currentItem(view, item!), name: "Worker" };
+};
+
+it("a manager edits a worker's whole-day request that moves an open overnight shift's after-midnight break, keeping the worker's break time", async () => {
+  const { clockIn, breakStart } = await openOvernightShiftWithBreak();
+  const breakChange = {
+    target: { entryId: breakStart },
+    at: at("00:40", "2026-01-06"),
+    offsetMinutes: 0,
+  };
+  await send(
+    wholeDay([retime(clockIn, "19:50"), breakChange, missing("out", "02:00", "2026-01-06")]),
+  );
+  const day = await managerDay();
+  const rows = managerDayRows(day).map(({ change }) => change);
+  expect(rows).toContainEqual(breakChange);
+  const changes = rows.map((change) =>
+    "missingKind" in change.target ? { ...change, at: at("02:10", "2026-01-06") } : change,
+  );
+  const proposal = proposalCommand(day.view, day.item, {
+    changes: managerDayEdits(day, changes),
+    reason: "Left at ten past two",
+  });
+  await f.run((tx) =>
+    api.executeAttendanceCommand(tx, {
+      nodeId: f.nodeId,
+      requestedByPersonId: f.manager,
+      authorizedByPersonId: f.manager,
+      origin: f.event("").origin,
+      command: proposal,
+      now,
+    }),
+  );
+  await send({ action: "accept", itemId: proposal.commandId });
+  expect(await sessions()).toEqual([
+    { startedAt: at("19:50"), endedAt: at("02:10", "2026-01-06"), breakMinutes: 20 },
+  ]);
+});
+
+it("a whole-day request moving only an open overnight shift's after-midnight break is listed on the manager's day", async () => {
+  const { breakStart } = await openOvernightShiftWithBreak();
+  const { commandId } = await send(
+    wholeDay([
+      { target: { entryId: breakStart }, at: at("00:40", "2026-01-06"), offsetMinutes: 0 },
+    ]),
+  );
+  expect((await managerDay()).item?.id).toBe(commandId);
+});
+
+it("a whole-day request filling only an open overnight shift's after-midnight clock-out is listed on the manager's day", async () => {
+  await openOvernightShiftWithBreak();
+  const { commandId } = await send(wholeDay([missing("out", "02:00", "2026-01-06")]));
+  expect((await managerDay()).item?.id).toBe(commandId);
 });

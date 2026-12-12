@@ -195,7 +195,11 @@ export async function readAttendanceDay(
   const items = projectCorrectionItems(
     entries.filter((entry) => entry.entryKind !== "day_approval"),
     commands,
-  ).filter((item) => item.history.some((e) => shown.has(e.entryId)));
+  ).filter(
+    // An item's date is the day the manager's queue opens it on; a request touching only an open
+    // shift's after-midnight times touches nothing shown here.
+    (item) => item.date === scope.date || item.history.some((e) => shown.has(e.entryId)),
+  );
   return {
     personId: scope.personId,
     date: scope.date,

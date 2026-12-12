@@ -31,6 +31,8 @@ import {
   managerDayEdits,
   managerDayField,
   managerDayRows,
+  managerDayView,
+  dayWithOpenShiftTimes,
   recordedDate,
   type ManagerDay,
 } from "./hours-day-editor.js";
@@ -44,7 +46,6 @@ import {
   canSendFix,
   changedTimes,
   clockOutsPastNextShift,
-  fixMyHoursDay,
   fixMyHoursRows,
   isSkipped,
   withShiftDates,
@@ -223,7 +224,8 @@ export class AttendanceCorrectionDialog extends LitElement {
   #fixDay(): AttendanceDayView | undefined {
     const source = this.reasonOnly ? undefined : this.workerDay;
     if (!source) return undefined;
-    if (this.#fixView?.source !== source) this.#fixView = { source, view: fixMyHoursDay(source) };
+    if (this.#fixView?.source !== source)
+      this.#fixView = { source, view: dayWithOpenShiftTimes(source) };
     return this.#fixView.view;
   }
   #shifts(): Map<number, number[]> {
@@ -320,7 +322,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const changes = this.#changes();
     const fixDay = this.#fixDay();
     if (this.managerDay)
-      this.#managerErrors(this.managerDay.view, changes, rows, "attendance.time_order");
+      this.#managerErrors(managerDayView(this.managerDay), changes, rows, "attendance.time_order");
     else if (fixDay) {
       this.#managerErrors(fixDay, changes, rows, "hours.shift_time_order");
       // The window has no date field, so a date's error shows on its time.
@@ -571,7 +573,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const shiftStillOpen = this.draft.rows.some((row) => isSkipped(row));
     const minutes =
       manager && all && !timesInvalid && !shiftStillOpen
-        ? previewDayMinutes(manager.view, all)
+        ? previewDayMinutes(managerDayView(manager), all)
         : undefined;
     const workedSentence = (total: number) =>
       this.#t("hours.worked_would_be", {

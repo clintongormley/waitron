@@ -21,38 +21,6 @@ const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
   ...(optional && { optional }),
 });
 
-/** The day with the later times of its still-open shift, which its read supplies separately. */
-export function fixMyHoursDay(day: AttendanceDayView): AttendanceDayView {
-  const later = day.clockOutPreviewEntries ?? [];
-  if (!later.length) return day;
-  const effective = new Set(
-    effectiveClockEntries([...day.record.entries.map(({ entry }) => entry), ...later]).map(
-      ({ entryId }) => entryId,
-    ),
-  );
-  const entries = later.map((entry) => ({
-    entry,
-    author:
-      entry.extension?.authorKind === "automatic"
-        ? { kind: "automatic" as const, personId: null }
-        : {
-            kind:
-              entry.extension?.authorKind === "manager"
-                ? ("manager" as const)
-                : ("worker" as const),
-            personId: entry.recordedByPersonId ?? day.personId,
-          },
-    effective: effective.has(entry.entryId),
-    confirmed: true,
-    confirmedByWorker: false,
-    selfApproved: entry.extension?.selfApproved ?? false,
-    corrected: false,
-    disputed: entry.correctionStatus === "disputed",
-    closedPeriodIds: [],
-  }));
-  return { ...day, record: { ...day.record, entries: [...day.record.entries, ...entries] } };
-}
-
 /** Every time of the worker's day in time order, leaving out a shift clocked in on an earlier day;
  * a shift with no clock-out gets an empty one, which only the question's missing kinds make
  * required. A day with no times offers a shift. */
