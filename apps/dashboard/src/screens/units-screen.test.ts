@@ -2045,7 +2045,7 @@ describe("at phone width", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "keeps every in-use product row's Edit link target on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+    "keeps every in-use product row's chevron link target on screen and uncovered while the other columns scroll sideways (390 px, %s)",
     async (locale) => {
       await atPhoneWidth(locale, async () => {
         const el = await mount(
@@ -2060,7 +2060,7 @@ describe("at phone width", () => {
         await table.updateComplete;
         const heading = table.shadowRoot!.querySelector('thead th[data-pinned="end"]')!;
         expect(heading.querySelector("wt-icon")).toBeNull();
-        expect(heading.textContent?.trim()).toBe(t("units.actions"));
+        expect(heading.querySelector(".heading-label")).toBeNull();
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect(scroll.scrollWidth, "the table overflows its box").toBeGreaterThan(
           scroll.clientWidth,
@@ -2072,10 +2072,9 @@ describe("at phone width", () => {
             `tr[data-row-key="${product.id}"] td[data-pinned="end"]`,
           )!;
           const link = cell.querySelector(".pinned-row-link");
-          const text = [...cell.childNodes].find((node) => node.textContent === t("action.edit"))!;
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          const at = range.getBoundingClientRect();
+          const marker = cell.querySelector('wt-icon[name="chevron-right"]');
+          expect(marker).not.toBeNull();
+          const at = marker!.getBoundingClientRect();
           expect(at.width).toBeGreaterThan(0);
           expect(at.right, product.id).toBeLessThanOrEqual(box.right);
           expect(at.left, product.id).toBeGreaterThanOrEqual(box.left);

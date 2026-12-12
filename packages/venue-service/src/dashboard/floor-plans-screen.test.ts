@@ -897,6 +897,14 @@ it.each(["en", "es"] as const)(
       "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
       "/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans",
     ]);
+    expect(
+      [...phone.querySelectorAll('tbody [part="row-link-chevron"]')].map((marker) =>
+        marker.closest("td")?.querySelector("a")?.getAttribute("href"),
+      ),
+    ).toEqual([
+      "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
+      "/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans",
+    ]);
     expect(text(phone.querySelector('tr[aria-level="2"] + tr')!)).toContain("Terrace");
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => phone.querySelector("tbody a[href]")).toBeNull();

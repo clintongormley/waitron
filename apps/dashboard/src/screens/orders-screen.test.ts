@@ -10,7 +10,7 @@ import {
   openCustomDates,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   OrderDeliveryAttempt,
@@ -1182,14 +1182,34 @@ describe("dashboard Orders", () => {
     ["a full invoice", "F1", ["View details", "Print…"]],
   ] as const)("offers the row menu's own print action for %s", async (_name, type, labels) => {
     const row = { ...ROW, invoiceType: type };
-    const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) });
-    const { el } = await loaded(api);
+    const viewOnly = {
+      ...row,
+      id: "11111111-1111-4111-8111-111111111111",
+      invoiceNumber: null,
+      invoiceType: null,
+    };
+    const api = stubApi({
+      listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row, viewOnly] }),
+    });
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(table.rows).toHaveLength(2));
     await table.updateComplete;
     const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
     expect(
       [...actions.querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
     ).toEqual(labels);
+    expect(
+      table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+    ).not.toBeNull();
+    await actions.updateComplete;
+    const trigger = actions
+      .shadowRoot!.querySelector('button[part="trigger"]')!
+      .getBoundingClientRect();
+    const marker = table
+      .shadowRoot!.querySelector('[part="row-link-chevron"]')!
+      .getBoundingClientRect();
+    expect(marker.x + marker.width / 2).toBeCloseTo(trigger.x + trigger.width / 2, 0);
   });
 
   it("opens a full invoice's printer list from its detail, in invoice mode, with no Reprint receipt", async () => {
@@ -1461,11 +1481,57 @@ describe("dashboard Orders", () => {
     const { el } = await loaded(api);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
+    expect(table.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
     expect(
-      [...actions.querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
-    ).toEqual(["View details"]);
+      table.shadowRoot!.querySelector('td:last-child wt-icon[name="chevron-right"]'),
+    ).not.toBeNull();
   });
+
+  it.each([390, 1440])(
+    "keeps Orders rows equally compact with and without Print at %i px",
+    async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      await page.viewport(width, 800);
+      onTestFinished(() => page.viewport(...viewport));
+      const invoiced = { ...ROW, correctives: [] };
+      const rows: OrderRowDto[] = [
+        { ...invoiced, id: "order-only", invoiceNumber: null, invoiceType: null, credited: null },
+        invoiced,
+        { ...invoiced, id: "invoice-only", kind: "sale" },
+      ];
+      const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
+        api: stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows }) }),
+      });
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await expect.poll(() => table.shadowRoot!.querySelectorAll("tbody tr").length).toBe(3);
+      const root = table.shadowRoot!;
+      expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(2);
+      const menu = root.querySelector("tbody wt-row-actions")!;
+      const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]')!;
+      const renderedRows = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+      const heights = renderedRows.map((row) => row.getBoundingClientRect().height);
+      expect(
+        Math.max(...heights) - Math.min(...heights),
+        JSON.stringify(heights),
+      ).toBeLessThanOrEqual(1);
+      expect(Math.max(...heights)).toBeLessThan(55);
+      expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      for (const row of renderedRows) {
+        const opened = [...row.cells[0]!.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        const openedText = document.createRange();
+        openedText.selectNodeContents(opened!);
+        const text = openedText.getBoundingClientRect();
+        const bounds = row.getBoundingClientRect();
+        const offset = text.top + text.height / 2 - (bounds.top + bounds.height / 2);
+        expect(
+          Math.abs(offset),
+          `Opened text offset for ${row.dataset.rowKey}`,
+        ).toBeLessThanOrEqual(2);
+      }
+    },
+  );
 
   it("shows statuses and table headings in Spanish", async () => {
     setLocale("es-ES");
@@ -1648,7 +1714,7 @@ describe("dashboard Orders", () => {
     });
   });
 
-  it("names an uninvoiced row's actions and open link by its label, or without one its actions by id and its link by time", async () => {
+  it("opens an uninvoiced order from its chevron and names the link by its label or time", async () => {
     vi.setSystemTime(new Date("2026-09-30T20:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
@@ -1676,13 +1742,28 @@ describe("dashboard Orders", () => {
     );
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const actions = [...table.shadowRoot!.querySelectorAll("wt-row-actions")].map((menu) =>
-      menu.getAttribute("label"),
-    );
-    expect(actions).toEqual([
-      `${t("orders.col.actions")}: Lunch takeaway`,
-      `${t("orders.col.actions")}: ${bare.id}`,
+    expect(table.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
+    expect(
+      table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+    ).toBeNull();
+    const markers = [
+      ...table.shadowRoot!.querySelectorAll('tbody td:last-child wt-icon[name="chevron-right"]'),
+    ];
+    expect(markers.map((marker) => marker.closest("td")?.querySelector("a")?.pathname)).toEqual([
+      `/orders/order/${labelled.id}`,
+      `/orders/order/${bare.id}`,
     ]);
+    const marker = markers[0]!;
+    marker.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const box = marker.getBoundingClientRect();
+    const hit = table.shadowRoot!.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    expect(hit).toBe(marker.closest("td")?.querySelector("a"));
+    await userEvent.click(hit!);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBe(
+        labelled.id,
+      ),
+    );
     const links = [
       ...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>(
         'tbody a[href]:not([aria-hidden="true"])',

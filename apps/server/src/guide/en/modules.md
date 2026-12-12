@@ -4,7 +4,7 @@
 
 Open **Modules** in System to configure a card provider.
 
-Select the provider's row, or choose **Configure** in its menu. Enter its credentials and choose **Save**.
+Select the provider's row or its › chevron. If the row has a menu, you can also choose **Configure**. Enter its credentials and choose **Save**.
 Use **Cancel** to discard your changes. To keep your place in the list, open the provider’s link in
 a new tab. You can also copy the link from the row or its **Configure** action.
 Each reader's status is on [Card readers](card-readers.md#offline-unknown). For unfinished payments, open **Check card payments**

@@ -3,7 +3,13 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
+import {
+  CALENDAR_COLOUR_TOKENS,
+  rowActionTail,
+  rowLinkChevron,
+  baseStyles,
+  pageTitleStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -499,7 +505,7 @@ export class FloorPlansScreen extends LitElement {
         key: "actions",
         label: t("venue.actions"),
         pinned: "end",
-        cell: ({ set, zone }) => (zone ? nothing : this.actions(department, set)),
+        cell: ({ set, zone }) => (zone ? rowLinkChevron() : this.actions(department, set)),
       });
     const phoneRow: PhoneRowSummary<SetRow> = ({ set, zone }) => {
       if (zone) {

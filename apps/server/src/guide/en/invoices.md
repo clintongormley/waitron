@@ -21,7 +21,7 @@ In **Issued**, you see when the venue issued the invoice in its own time zone, f
 **Today 21:30**. A cancelled invoice stays in the list, marked with its cancellation date,
 such as **Yesterday**.
 
-Choose an invoice's row to preview its pages. Ctrl-click (Cmd-click on a Mac) to open the preview
+Choose an invoice's row or its › chevron to preview its pages. Ctrl-click (Cmd-click on a Mac) to open the preview
 in a new tab. You can copy that address to open the same invoice later. Choose **Download PDF**
 for a copy or **Print…** when the window offers it. An invoice made from a receipt shows that
 receipt's number. If the list ends with **Show more invoices**, choose it to see the rest.

@@ -20,6 +20,7 @@ import {
   encodePathSegment,
   navigationGuardFor,
   pageTitleStyles,
+  rowLinkChevron,
   setContentLanguages,
   UrlStateController,
   type DataTableColumn,
@@ -493,12 +494,6 @@ export class ContentLanguagesScreen extends LitElement {
     </wt-button>`;
   }
 
-  #editAll(code: string) {
-    return html`<wt-button variant="link" inert data-test=${`edit-translations-${code}`}
-      >${t("content_languages.edit_all")}</wt-button
-    >`;
-  }
-
   #languageColumns(
     config: ContentLanguages,
     rules: TranslationLanguageRules,
@@ -545,6 +540,7 @@ export class ContentLanguagesScreen extends LitElement {
                 : nothing
             }
             ${this.narrow && !main && !needsChip && !this.#count(code) ? html`<span part="language-meta">${status}</span>` : nothing}
+            ${this.narrow && this.#count(code) ? this.#missing(code, rules) : nothing}
           `;
         },
       },
@@ -564,9 +560,9 @@ export class ContentLanguagesScreen extends LitElement {
         key: "edit",
         label: t("content_languages.edit_all"),
         hideHeadingLabel: true,
+        pinned: "end",
         align: "end",
-        cell: (code) =>
-          this.narrow && this.#count(code) ? this.#missing(code, rules) : this.#editAll(code),
+        cell: rowLinkChevron,
       },
     ];
   }

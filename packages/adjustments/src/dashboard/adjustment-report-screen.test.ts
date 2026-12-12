@@ -262,7 +262,7 @@ describe("the adjustment report", () => {
     expect(row(part(el, "people")!, ALEX).Name).toBe("Unknown person");
   });
 
-  it("offers the per-person columns in a chooser, and never the name", async () => {
+  it("keeps the name fixed and leaves the row link out of the per-person column chooser", async () => {
     const el = await mount(fakeApi());
     const table = part(el, "people") as HTMLElement & {
       viewKey: string;
@@ -271,10 +271,19 @@ describe("the adjustment report", () => {
     expect(table.viewKey).toBe("waitron.adjustments.report.people");
     const choosable = Object.fromEntries(table.columns.map((c) => [c.key, c.choosable]));
     expect(choosable.name).toBeUndefined();
+    expect(table.shadowRoot!.querySelector('[part="column-heading-view"]')?.textContent).toBe(
+      "View",
+    );
     expect(Object.entries(choosable).filter(([, value]) => value === undefined)).toEqual([
       ["name", undefined],
+      ["view", undefined],
     ]);
     expect(choosable.approvalsGiven).toBe("hidden");
+    const trigger = table.shadowRoot!.querySelector<HTMLElement>(".columns-trigger")!;
+    await userEvent.click(trigger);
+    const chooser = table.shadowRoot!.querySelector(".columns-panel")!;
+    expect(chooser.querySelector('[data-column-row="name"][data-fixed]')).not.toBeNull();
+    expect(chooser.querySelector('[data-column-row="view"]')).toBeNull();
   });
 
   it("breaks the totals down by action, by stage and by reason, reasons as they were recorded", async () => {
@@ -1031,6 +1040,11 @@ describe("entry addresses", () => {
       const link = reportRow.querySelector("a.row-activate");
       expect(link?.getAttribute("href")).toBe(`/adjustment-report/entries/${key}`);
       expect(link?.getAttribute("aria-label")).toBe(name);
+      const marker = reportRow.querySelector('td:last-child wt-icon[name="chevron-right"]');
+      expect(marker).not.toBeNull();
+      expect(marker?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
+        `/adjustment-report/entries/${key}`,
+      );
     }
   });
 
