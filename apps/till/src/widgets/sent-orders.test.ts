@@ -87,7 +87,7 @@ async function openDetails(el: Panel, li: string) {
   const popup = find(el, `${li} [data-sent-more]`).shadowRoot!.querySelector("[popover]")!;
   expect(popup.matches(":popover-open")).toBe(true);
 }
-/** Closes the row's More sheet, as a tap on the dimmed page does. */
+/** Closes the row's More sheet, as a tap on the veiled page does. */
 async function closeDetails(el: Panel, li: string) {
   (find(el, `${li} [data-sent-more]`) as HTMLElement & { hide(): void }).hide();
   await new Promise((resolve) => setTimeout(resolve));

@@ -579,7 +579,7 @@ describe("modal sheets", () => {
     },
   );
 
-  it("asks to dismiss for a tap on the dimmed page, and tells the page nothing when it closes", async () => {
+  it("asks to dismiss for a tap on the veiled page, and tells the page nothing when it closes", async () => {
     const el = await openSheet("modal");
     const seen: string[] = [];
     el.addEventListener("wt-step-sheet-dismiss", (event) => {
@@ -767,7 +767,7 @@ describe("events", () => {
     expect(layer(el).matches(":popover-open")).toBe(true);
   });
 
-  it("sends wt-step-sheet-dismiss for a tap on the dimmed page, and nothing for a tap on the sheet", async () => {
+  it("sends wt-step-sheet-dismiss for a tap on the veiled page, and nothing for a tap on the sheet", async () => {
     const { el, events, clicks } = await openInShadow();
     const heading = sheet(el).querySelector("h2")!;
     await userEvent.click(heading);

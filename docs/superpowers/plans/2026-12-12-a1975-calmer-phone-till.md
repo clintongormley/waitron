@@ -141,7 +141,7 @@ translation files are not counted. `wc -l` at 90b5ca46d6.
    - **PR 1a:** the white sheet, the frost and the slide in, with their docs and pictures: Tasks 2, 3, 5 (the frost
      and the slide in), 10 and 11.
    - **PR 1b:** the slide out: Tasks 1, 4, 6 to 9 and the phone's Menu sliding away (Task 5), with its own
-     pictures and the two notes for the owner (open questions 1 and 2).
+     pictures and the note for the owner on open question 1.
 2. **PR 2 · ☰ says what it holds, and no mode strip** (~170).
 3. **PR 3 · No shortcut band; a pencil on the table** (~95 added, ~200 removed).
 4. **PR 4 · An order somebody is taking is not "not sent"** (~40). Light path.
@@ -659,7 +659,8 @@ themes. **Design rule change:** the type scale (NOTES-start, replacing Typograph
 
 **Answered by the watcher, 12 Dec 00:58** (`~/waitron-campaign-b/questions.md`): PR 1a starts now; 3 yes, with the
 rising windows; 4, 5, 6 and 7 as recommended (lane K is told); 8 the minute, with an order left alone for over a minute
-shown in PR 4's pictures. 1 and 2 go to the owner with PR 1b's pictures.
+shown in PR 4's pictures. 1 goes to the owner with PR 1b's pictures, and 2 with
+PR 1a's, which ships that movement (watcher, 12 Dec 05:51).
 
 1. **For the owner, with PR 1's pictures: some sheets slide in but go at once when closed.** Those that stop the page
    until you answer (Seated today, Split joined tables, "Has this table paid?", the two discount questions, moving a

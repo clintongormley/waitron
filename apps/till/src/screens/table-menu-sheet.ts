@@ -34,7 +34,7 @@ export const tableMenuSheetStyles = [
     }
 
     .menu-sheet,
-    .menu-sheet-scrim {
+    .menu-sheet-veil {
       position: absolute;
       inset: var(--wt-space-3) 0 0;
     }
@@ -61,7 +61,7 @@ export const tableMenuSheetStyles = [
       margin-block-end: var(--wt-space-3);
     }
 
-    .menu-sheet-scrim {
+    .menu-sheet-veil {
       inset-block-start: 0;
       ${sheetVeilStyles}
     }
@@ -71,7 +71,7 @@ export const tableMenuSheetStyles = [
       inset-block-end: calc(var(--wt-keyboard-inset) - var(--wt-page-padding, 0px));
     }
 
-    :is(.menu-sheet-room, .menu-sheet, .menu-sheet-scrim)[hidden] {
+    :is(.menu-sheet-room, .menu-sheet, .menu-sheet-veil)[hidden] {
       display: none;
     }
 
@@ -213,8 +213,8 @@ export function tableMenuSheet(parts: {
         wide
           ? nothing
           : html`<div
-              class="menu-sheet-scrim"
-              data-menu-sheet-scrim
+              class="menu-sheet-veil"
+              data-menu-sheet-veil
               aria-hidden="true"
               ?hidden=${parts.hidden}
             ></div>`

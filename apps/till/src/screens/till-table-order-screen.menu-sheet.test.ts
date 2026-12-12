@@ -160,10 +160,10 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
   it("slides up its full height over a veil that fades in, each time it opens, without growing or scrolling the page, and closes at once", async () => {
     const { el } = await inShell();
     el.style.setProperty("--wt-duration-move", "9s");
-    const scrim = () => el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
+    const veil = () => el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-veil]")!;
     for (let time = 0; time < 2; time++) {
       await showView(el, "order");
-      expect([sheet(el)!, scrim()].map((each) => getComputedStyle(each).display)).toEqual([
+      expect([sheet(el)!, veil()].map((each) => getComputedStyle(each).display)).toEqual([
         "none",
         "none",
       ]);
@@ -171,7 +171,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       expect(transitionsOf(sheet(el)!)).toMatchObject([
         { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
       ]);
-      expect(transitionsOf(scrim())).toMatchObject([{ property: "opacity", path: ["0", "1"] }]);
+      expect(transitionsOf(veil())).toMatchObject([{ property: "opacity", path: ["0", "1"] }]);
       for (let at: Element | null = sheet(el); at; at = boxAround(at)) {
         if (getComputedStyle(at).overflowY === "clip") continue;
         expect([at.scrollTop, at.scrollHeight - at.clientHeight], at.tagName).toEqual([0, 0]);
@@ -222,9 +222,9 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       "1px",
     ]);
     const insideLine = [page.left + 1, page.right - 1];
-    const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
-    expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
-    const veil = getComputedStyle(scrim);
+    const frost = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-veil]")!;
+    expect(frost.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
+    const veil = getComputedStyle(frost);
     expect([veil.backgroundColor, veil.backdropFilter]).toEqual(["rgb(7, 8, 9)", "blur(7px)"]);
 
     const switcher = browser(el).querySelector("till-menu-switcher")!;

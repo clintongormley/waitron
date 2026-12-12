@@ -2714,9 +2714,9 @@ The heading uses the same band at every width (`table-order-screen-styles.ts`).
 `unsentRowMore` (`apps/till/src/widgets/unsent-row-more.ts`) is app-owned, not a `wt-*` primitive.
 It takes the dish (`row`: name, note, nutrition, unit and extras), its bill line (`line`), each
 extra's bill line (`extraLine`), `quantity`, the formatted `price`, `choices`, and the `floor` its
-sheet stays above on a wide till (the Counter's Pay). It draws nothing
-when `choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is
-titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
+sheet stays above on a wide till (the Counter's Pay), and `place`, called as the sheet opens or
+closes, which keeps the sheet and the frost behind it to the order column. It draws nothing when
+`choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
 The sheet's top is `dishFacts` from `sent-dish-sheet.ts`, the sent dish sheet's own, given no group
 or station, so it has no caption. A choice is Discount… on the dish
 only; its `act` runs when tapped and the sheet closes. `lineIds`, the dish's lines, go on the ⋮ as

@@ -26,7 +26,7 @@ export interface UnsentRowMoreView<E extends SheetExtra> extends Pick<
   lineIds: readonly string[];
   /** What the sheet stays above on a wide till. */
   floor?: Element | null;
-  /** Keeps the sheet, and the frost behind it, to the order column, as it opens. */
+  /** Keeps the sheet, and the frost behind it, to the order column, as it opens or closes. */
   place?: () => void;
 }
 

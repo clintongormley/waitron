@@ -228,8 +228,8 @@ describe("till-discounts-check-dialog", () => {
   });
 
   describe("closing like Back, by real pointer input", () => {
-    // Tall enough that the middle of the dimmed bill is well above the sheet.
-    const DIMMED = "[data-test-dimmed-bill]";
+    // Tall enough that the middle of the veiled bill is well above the sheet.
+    const VEILED = "[data-test-veiled-bill]";
     async function opened() {
       await page.viewport(414, 1400);
       const { el, host } = await mountWidget<TillDiscountsCheckDialog>(
@@ -238,7 +238,7 @@ describe("till-discounts-check-dialog", () => {
           view: viewOf(),
         },
       );
-      host.setAttribute("data-test-dimmed-bill", "");
+      host.setAttribute("data-test-veiled-bill", "");
       host.style.cssText += "; position: fixed; inset: 0";
       const closed = vi.fn();
       el.addEventListener("discount-check-close", closed);
@@ -249,27 +249,27 @@ describe("till-discounts-check-dialog", () => {
       );
       expect(
         sheetPart(el, "sheet").getBoundingClientRect().top,
-        "the dimmed bill's middle is above the sheet",
+        "the veiled bill's middle is above the sheet",
       ).toBeGreaterThan(innerHeight / 2);
       return { el, closed };
     }
     /** Lets a close the dialog was asked for arrive, or show that none was. */
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
-    it("a tap on the dimmed bill above the sheet is Back", async () => {
+    it("a tap on the veiled bill above the sheet is Back", async () => {
       const { closed } = await opened();
 
       await commands.mouseDrag(["till-discounts-check-dialog [data-check-sentence]"]);
       await settle();
       expect(closed, "a tap on the sheet").not.toHaveBeenCalled();
-      await commands.mouseDrag([DIMMED]);
+      await commands.mouseDrag([VEILED]);
       await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
     });
 
-    it("a press that starts on the sheet and lets go over the dimmed bill does not close it", async () => {
+    it("a press that starts on the sheet and lets go over the veiled bill does not close it", async () => {
       const { closed } = await opened();
 
-      await commands.mouseDrag(["till-discounts-check-dialog [data-check-sentence]", DIMMED]);
+      await commands.mouseDrag(["till-discounts-check-dialog [data-check-sentence]", VEILED]);
       await settle();
       expect(closed).not.toHaveBeenCalled();
     });

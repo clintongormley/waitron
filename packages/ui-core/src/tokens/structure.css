@@ -78,7 +78,7 @@
   --wt-duration-fade: 400ms;
   /* How long a floor map takes to slide one whole width between rooms (wt-floor-map); a shorter slide takes its share. */
   --wt-duration-page: 400ms;
-  /* How long a row takes to slide into its new place while a list is reordered by dragging (ReorderController). */
+  /* How long a row takes to slide into its new place while a list is reordered by dragging (ReorderController), and a till sheet to come in (menu-sheet-styles.ts). */
   --wt-duration-move: 150ms;
   --wt-duration-disclosure: 900ms;
   /* One cycle of a pulse: slow for Overdue, Time to fire, the till bar's Waiting tab and the Ready bar's warning; fast for Forgotten, on the floor, the pass and a kitchen card. */
@@ -179,8 +179,9 @@
   --wt-shadow-2: 0 8px 24px rgb(0 0 0 / 0.16);
   --wt-color-menu-sheet-edge-shadow: color-mix(in srgb, var(--wt-color-scrim) 8%, transparent);
   --wt-menu-sheet-shadow: 0 -8px 24px rgb(0 0 0 / 0.2);
-  /* The light veil over the page behind a menu sheet, and over what the till's menu box covers;
-     dialogs and drawers keep the dark scrim. Solid is for reduced transparency, with no blur. */
+  /* The light veil over the page behind a till sheet, and over what the till's menu box covers;
+     ordinary dialogs and the dashboard's drawer keep the dark scrim. Solid is for reduced
+     transparency, with no blur. */
   --wt-color-veil: color-mix(in srgb, var(--wt-color-bg) 70%, transparent);
   --wt-color-veil-solid: color-mix(in srgb, var(--wt-color-bg) 85%, transparent);
   --wt-blur-veil: 4px;

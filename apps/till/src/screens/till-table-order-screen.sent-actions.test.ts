@@ -53,7 +53,7 @@ const sheetIsOpen = (el: TillTableOrderScreen) =>
   sheetOf(el)?.shadowRoot!.querySelector("[popover]")!.matches(":popover-open") === true;
 const sheetActions = (el: TillTableOrderScreen) =>
   panelOf(el).shadowRoot!.querySelectorAll("li[data-open] [data-sent-more] [data-sent-action]");
-/** Closes the open row's More sheet, as a tap on the dimmed page does, and waits for its toggle. */
+/** Closes the open row's More sheet, as a tap on the veiled page does, and waits for its toggle. */
 async function closeSheet(el: TillTableOrderScreen) {
   sheetOf(el).hide();
   await new Promise((resolve) => setTimeout(resolve));

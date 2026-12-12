@@ -494,8 +494,8 @@ describe("a table's sent dish moves station in a step sheet", () => {
   it.each([
     ["Escape", 390],
     ["Escape", 1280],
-    ["a tap on the dimmed page", 390],
-    ["a tap on the dimmed page", 1280],
+    ["a tap on the veiled page", 390],
+    ["a tap on the veiled page", 1280],
     ["a swipe from the heading", 390],
   ] as const)("gives focus back to the dish's ⋮ after %s at %i wide", async (how, width) => {
     await page.viewport(width, 800);

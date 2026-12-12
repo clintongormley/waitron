@@ -91,7 +91,7 @@ function shownFoot(element: Element): number {
 
 /** Places `layer` from `from`, a viewport top, to `to`, a viewport bottom, across `area`'s width.
  * Its containing block is found by placing it at 0, 0, because `offsetParent` is retargeted out of
- * the shell's shadow root and so does not name the drill box the layer is placed against. */
+ * the shell's shadow root and so does not name the box the layer is placed against. */
 function placeLayer(
   layer: HTMLElement,
   from: number,

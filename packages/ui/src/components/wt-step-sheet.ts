@@ -815,7 +815,7 @@ export class WtStepSheet extends LitElement {
     this.#dismiss("escape");
   }
 
-  /** The dimmed page stays focusable behind a manual popover, so Tab with no Tab stop after the
+  /** The veiled page stays focusable behind a manual popover, so Tab with no Tab stop after the
    * focused element comes back to the first, and Shift+Tab with none before it goes to the last.
    * The focused element need not be a Tab stop itself: a stepper focuses its group box. */
   #wrapTab(event: KeyboardEvent): void {
