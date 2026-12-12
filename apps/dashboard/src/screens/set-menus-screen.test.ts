@@ -7,7 +7,7 @@ import { fill, setLocale, t } from "../i18n/t.js";
 import { details, hake } from "../widgets/set-menu-dishes.test-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
 useLocale("en-GB");
@@ -335,6 +335,7 @@ it.each(["en-GB", "es-ES"])(
     expect(piece("weekend", "detail")).toBe(t("set_menus.no_holder"));
     const scroll = table().shadowRoot!.querySelector(".scroll")!;
     expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+    expectRowMenusOnScreen(table(), 2, "wt-row-actions", false);
   },
 );
 

@@ -36,8 +36,7 @@ export const menuListStyles = css`
   .list {
     container-type: inline-size;
   }
-  /* The table never narrows a column below its content, so a long name wraps only within a width
-     set here: the list's, less room for the row menu and for Status. */
+  /* Caps a long name at the list's width, less room for the row menu and for Status. */
   wt-data-table::part(name) {
     max-width: calc(100cqi - 3 * var(--wt-tap-min) - var(--wt-menu-list-status-room));
   }
