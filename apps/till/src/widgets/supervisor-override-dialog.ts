@@ -352,7 +352,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   /** Where the buttons' top edge cuts a key row, scrolls the rows just far enough that the row is
    * whole: back with no wait running, where the rows are scrolled that far, so it lies below the
-   * edge and the dots above it move down rather than up out of view; otherwise on, so it lies
+   * edge and the dots row above it moves down rather than up out of view; otherwise on, so it lies
    * above. */
   #uncutKeys(): void {
     const pad = this.renderRoot.querySelector("till-numeric-pad");

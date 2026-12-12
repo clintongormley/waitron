@@ -319,7 +319,8 @@ do it alone (today's approval flow, `till-app.ts` `cancellingItem.approval` and 
 dialog's `#approvalText`). Never "hand the device to someone" (spec §7.14's rule).
 
 **2026-12-11 (A1762 PR 7):** the approval step in the Cancel, Discount and extra's Cancel sheets is
-drawing c5's. Its leave button is **Cancel**, at the bottom beside **Authorise** (owner, 11 Dec
+drawing c5's, except that it draws one dot for each digit typed and none before the first, not c5's
+empty rings (owner, 11 Dec, A2010 answer 11). Its leave button is **Cancel**, at the bottom beside **Authorise** (owner, 11 Dec
 14:08); it returns to the step before, and the sheet's top Back is not drawn on this step. Escape,
 a tap outside and a swipe down close the whole sheet, asking first when digits are typed, and so does the
 browser's Back over a table's order (the watcher, 11 Dec 12:49), where since #5707 it asks the latest

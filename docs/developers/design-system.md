@@ -2733,7 +2733,8 @@ a strip in the waiting line's place.
 
 `till-supervisor-override-dialog` (`apps/till/src/widgets/supervisor-override-dialog.ts`) is
 app-owned, not a `wt-*` primitive. With `step` it draws no window of its own, only **Who
-approves**, the PIN pad, and **Cancel** and **Authorise** stuck to the foot of the rows of the
+approves**, a row with one dot for each digit typed (empty before the first), the PIN pad, and
+**Cancel** and **Authorise** stuck to the foot of the rows of the
 `wt-step-sheet` that holds it. It takes `authorizers` (the people listed in **Who approves**),
 `error` (the box's refusal of the last PIN sent, for the approver it names), `reason` (a line above
 **Who approves**) and `busy` (while the host checks a PIN: **Authorise** shows it and nothing more is

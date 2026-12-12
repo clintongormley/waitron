@@ -524,7 +524,7 @@ describe("till messages name the problem or the available control", () => {
         const text = t(key, locale);
         expect(text, locale).toMatch(/\.$/);
         expect(text, locale).not.toMatch(
-          /try again|wait a moment|inténtalo|vuelve a intentarlo|espera un moment|torna-ho a provar/i,
+          /try again|wait a moment|inténtalo|vuelve a intentarlo|espera un moment|torna-ho a provar|téntao/i,
         );
       }
     },

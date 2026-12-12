@@ -141,7 +141,6 @@ export const valencianSignInAndShell = {
 export const galicianSignInAndShell = {
   "about.title": "Sobre Waitron",
   "about.title_version": "Sobre Waitron · {version}",
-  "action.authorize": "Autoriza",
   "action.back": "Atrás",
   "action.cancel": "Cancela",
   "action.login": "Inicia sesión",
@@ -220,8 +219,10 @@ export const galicianSignInAndShell = {
   "mode.prepare": "Preparación",
   "override.enter_pin": "Introduce o seu PIN",
   "override.error": "Non se puido autorizar.",
-  "override.no_supervisors": "Aquí ninguén pode aprobalo",
+  "override.no_supervisors": "Aquí ninguén pode aprobalo.",
   "override.pick_supervisor": "Escolle quen o aproba",
+  "override.pin_invalid": "PIN incorrecto.",
+  "override.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
   "override.sheet_authorise": "Autoriza",
   "override.throttled":
     "Demasiados intentos cun PIN incorrecto. O teclado está bloqueado durante {n} s.",
