@@ -188,13 +188,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "apps/server/src/find-bill-transactions.ts",
-    fragment: "select 1 from sales credit where credit.id = s.corrects_sale_id",
-    lines: 1,
-    reason:
-      "tests whether the sale a replacement replaces is a credit, to type the row; it sums nothing",
-  },
-  {
-    file: "apps/server/src/find-bill-transactions.ts",
     fragment: "from sales t where t.id = s.corrects_sale_id",
     lines: 1,
     reason:
