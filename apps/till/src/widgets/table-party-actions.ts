@@ -138,6 +138,11 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
+  wt-menu-row > wt-icon[slot="leading"] {
+    inline-size: 22px;
+    block-size: 22px;
+  }
+
   [data-row-choice][data-has-value] wt-menu-row::part(trailing) {
     flex: 0 1 auto;
     justify-content: end;

@@ -613,8 +613,9 @@ place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the
 
 `wt-top-bar`: set `back-label` to the previous screen's name and handle `wt-back` to navigate. Set
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
-`wt-back`. Set `back-icon="home"` for the order’s Tables action and use `back-label` to name it. Set `back-disabled` while the editor is saving. The `action` slot holds a named icon
-button. `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
+`wt-back`. Set `back-icon="home"` for the order’s 24 px Home icon and use `back-label` to name it.
+Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button.
+`wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
@@ -1465,6 +1466,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 `:host([variant="..."])`-style styling possible — see "Adding a primitive" below.
 
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
+Use `menu-guests` for the two-person icon on the bill menu’s table link.
 Register other icons in the consuming app using `registerIcons`; a name an app registers again
 replaces the shared drawing there.
 

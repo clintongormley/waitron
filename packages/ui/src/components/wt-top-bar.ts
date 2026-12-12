@@ -94,6 +94,11 @@ export class WtTopBar extends LitElement {
         flex: none;
       }
 
+      .back wt-icon[name="home"] {
+        inline-size: var(--wt-space-5);
+        block-size: var(--wt-space-5);
+      }
+
       .close wt-icon {
         color: var(--wt-color-text);
         inline-size: var(--wt-font-size-xl);
