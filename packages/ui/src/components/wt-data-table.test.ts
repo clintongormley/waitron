@@ -572,6 +572,27 @@ test("a visually hidden heading label still names the column and its sort button
   expect(heading.element().getAttribute("aria-sort")).toBe("ascending");
 });
 
+test.each([true, false])(
+  "an end-pinned actions heading hides its label and only shows the menu icon when requested (%s)",
+  async (hideHeadingLabel) => {
+    await table({
+      columns: [
+        columns[0],
+        {
+          key: "actions",
+          label: "Actions",
+          pinned: "end",
+          hideHeadingLabel,
+          cell: () => "",
+        },
+      ],
+    });
+    const heading = page.getByRole("columnheader", { name: "Actions" }).element();
+    expect(heading.querySelector(".visually-hidden")?.textContent).toBe("Actions");
+    expect(Boolean(heading.querySelector('wt-icon[name="kebab"]'))).toBe(!hideHeadingLabel);
+  },
+);
+
 test("only a sortable column offers a sort button, and one not sorted by carries no aria-sort", async () => {
   const el = await table({ sortKey: "name" });
   const [name, count, actions] = [...el.shadowRoot!.querySelectorAll("th")];

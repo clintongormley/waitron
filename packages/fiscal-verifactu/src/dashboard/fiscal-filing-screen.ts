@@ -16,6 +16,7 @@ import {
   ListRefusalActions,
   UrlStateController,
   pageTitleStyles,
+  rowLinkColumn,
   draftScopeFor,
   focusFirstInvalid,
   itemEditLink,
@@ -64,7 +65,7 @@ import {
   type PutRight,
 } from "../put-right.js";
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
-import { caseView, filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
+import { filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
 import { calendarDay, minute, storedDate } from "./dates.js";
 import { aeatWords, conflictLine, field } from "./filing-evidence-view.js";
 import { filingProgress, recordState } from "./filing-progress.js";
@@ -469,11 +470,6 @@ export class FiscalFilingScreen extends LitElement {
       :host {
         display: block;
         min-width: 0;
-      }
-      wt-data-table::part(case-view-icon) {
-        margin: var(--wt-space-1);
-        pointer-events: none;
-        vertical-align: middle;
       }
       h1 {
         margin-top: 0;
@@ -1218,7 +1214,7 @@ export class FiscalFilingScreen extends LitElement {
         numeric: true,
         cell: (row) => count(row.heldBehind),
       },
-      caseView(),
+      rowLinkColumn(t("fiscal_filing.view")),
     ];
   }
 

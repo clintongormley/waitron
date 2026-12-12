@@ -49,7 +49,7 @@ abre el signo ? junto a la etiqueta para saber por qué. Si tu zona pide más id
 la tarjeta muestra un aviso.
 
 Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta de idiomas.
-Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir nombres
+Pulsa el número de nombres pendientes para traducirlos. Abre la fila del idioma para incluir nombres
 que ya tienen texto o para editar una variante regional. Abre la fila del idioma o su número de
 nombres pendientes en una pestaña nueva para conservar la lista en la primera pestaña. Puedes editar los nombres regionales de
 productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, unidades,
@@ -199,7 +199,7 @@ pide que edites esa entrada o que elijas otro archivo.
 
 Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombre, incluida una
 variante regional, encuadrar la imagen o reemplazarla. También puedes cambiar nombres regionales
-con **Editar todo** para esa variante en **Traducciones**. Puedes abrir **Editar** desde la foto
+abriendo la fila de esa variante en **Traducciones**. Puedes abrir **Editar** desde la foto
 a tamaño completo.
 El editor muestra sus dimensiones originales, el nombre de archivo si está registrado y enlaces
 a cada sitio donde se usa. Fíjate en **Subida** para ver cuándo se añadió la foto.

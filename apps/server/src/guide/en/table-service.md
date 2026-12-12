@@ -383,6 +383,7 @@ sort. Click the same heading again to reverse the order.
 A word search puts the closest matches first. Clear **Search** to put the column order first.
 
 Click a row to view the order and use your browser's **Back** button to return to the list.
+A row with no print action ends in a › chevron you can click to open the order.
 To open the order in a new tab and keep this list, Ctrl-click the row (Cmd-click on a Mac),
 middle-click it, or right-click and choose **Open link in new tab**.
 

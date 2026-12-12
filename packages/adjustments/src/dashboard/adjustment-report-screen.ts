@@ -29,6 +29,7 @@ import {
   pageTitleStyles,
   UrlStateController,
   type ComboboxOption,
+  rowLinkColumn,
   type DataTableColumn,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
@@ -748,6 +749,7 @@ export class AdjustmentReportScreen extends LitElement {
         sortValue: (row) => row.approvalsGiven,
         cell: (row) => (row.approvalsGiven === null ? NONE : count(row.approvalsGiven)),
       },
+      rowLinkColumn(t("adjustment_report.view_entries")),
     ];
   }
 

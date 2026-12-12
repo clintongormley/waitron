@@ -276,14 +276,20 @@ describe("rowActivate", () => {
   });
 });
 
-it("leaves browser gestures on a row link alone", async () => {
+it.each([false, true])("leaves browser gestures alone (pinned: %s)", async (pinned) => {
   const onClick = vi.fn();
   const el = await mount("<div></div>");
   render(
     html`<table>
       <tbody>
         <tr>
-          <td>${rowActivate({ label: "Edit: Starters", href: "/items/starters", onClick })}</td>
+          <td>
+            ${
+              pinned
+                ? pinnedRowLink("/items/starters", onClick)
+                : rowActivate({ label: "Edit: Starters", href: "/items/starters", onClick })
+            }
+          </td>
         </tr>
       </tbody>
     </table>`,

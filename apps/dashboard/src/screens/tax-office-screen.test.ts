@@ -252,6 +252,12 @@ it("lists the route's rows, one line per VAT rate, with the kind, customer and t
 
   expect(table(el).rows).toHaveLength(2);
   const text = await tableText(el);
+  const singleLine = table(el).shadowRoot!.querySelector(
+    'tbody tr[data-row-key="00000000-0000-4000-8000-000000000001"]',
+  )!;
+  expect(singleLine.getBoundingClientRect().height).toBeLessThanOrEqual(52);
+  const arrowLink = singleLine.querySelector("a.pinned-row-link")!;
+  expect(arrowLink.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(text).toContain("A/12");
   expect(text).toContain("Comidas Ruiz SL");
   expect(text).toContain("B12345678");
@@ -299,8 +305,8 @@ it("writes each rate as Spanish writes a percentage, under the Spanish headings"
     new Intl.NumberFormat("es-ES", { style: "percent" }).format(0.21),
   ]);
   expect(rates[1]).toMatch(/^21\s%$/);
-  const headings = [...table(el).shadowRoot!.querySelectorAll("th")].map((th) =>
-    th.textContent!.trim(),
+  const headings = [...table(el).shadowRoot!.querySelectorAll("th:not([data-pinned=end])")].map(
+    (th) => th.textContent!.trim(),
   );
   expect(headings).toEqual(
     (["number", "kind", "issued", "customer", "total", "base", "rate", "tax"] as const).map(
@@ -691,7 +697,11 @@ it("gives an invoice row one link, opens its preview with Enter and returns focu
   const link = await previewOpener(el);
   expect(link?.getAttribute("href")).toBe(invoiceAddress);
   const row = link.closest("tr")!;
-  expect(row.querySelectorAll("a, button")).toHaveLength(1);
+  expect(row.querySelectorAll('a:not([tabindex="-1"]), button')).toHaveLength(1);
+  const marker = row.querySelector("td:last-child wt-icon[name=chevron-right]");
+  expect(marker).not.toBeNull();
+  const markerLink = marker?.closest("td")?.querySelector("a[href]");
+  expect(markerLink?.getAttribute("href")).toBe(invoiceAddress);
   expect(row.querySelector('[part="open"]')?.textContent?.trim()).toBe("B/7");
   expect(link.getAttribute("aria-label")).toBe(
     en["tax_office.open_label"].replace("{number}", "B/7"),

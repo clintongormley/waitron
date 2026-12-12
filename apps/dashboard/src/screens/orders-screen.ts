@@ -12,6 +12,7 @@ import {
   encodePathSegment,
   navigationGuardFor,
   pageTitleStyles,
+  rowLinkChevron,
   type DataTableColumn,
 } from "@waitron/ui";
 import {
@@ -58,6 +59,7 @@ import "../widgets/order-reprint-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
+const canPrintFromRow = (row: OrderRowDto) => mayReprint(row) || mayPrintInvoice(row);
 const PANEL_FIELDS = ["status", "credited", "staff", "table"] as const;
 const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   status: { control: "status", message: "orders.refused.status" },
@@ -99,6 +101,9 @@ export class OrdersScreen extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
+      wt-data-table::part(order-cell) {
+        vertical-align: middle;
+      }
       wt-data-table::part(owed) {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -109,6 +114,14 @@ export class OrdersScreen extends LitElement {
       wt-data-table::part(invoice-type) {
         display: block;
         color: var(--wt-color-text-muted);
+      }
+      wt-data-table::part(order-row-action) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-block-size: var(--wt-tap-min);
+        min-inline-size: var(--wt-tap-min);
+        vertical-align: text-top;
       }
       wt-toast {
         position: fixed;
@@ -406,7 +419,7 @@ export class OrdersScreen extends LitElement {
     ></wt-toast>`;
   }
 
-  #columns(): DataTableColumn<OrderRowDto>[] {
+  #columns(rows: readonly OrderRowDto[]): DataTableColumn<OrderRowDto>[] {
     return [
       {
         key: "opened",
@@ -468,31 +481,34 @@ export class OrdersScreen extends LitElement {
       {
         key: "actions",
         label: t("orders.col.actions"),
+        hideHeadingLabel: !rows.some(canPrintFromRow),
         pinned: "end",
         align: "end",
         cell: (row) =>
-          html`<wt-row-actions
-            align="end"
-            label=${`${t("orders.col.actions")}: ${row.invoiceNumber ?? row.label ?? row.id}`}
-            ><wt-button
-              icon="menu-open"
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                void this.#openDetails(row.id, event.currentTarget as HTMLElement);
-              }}
-              >${t("orders.view")}</wt-button
+          html`<span part="order-row-action"
             >${
-              mayReprint(row) || mayPrintInvoice(row)
-                ? html`<wt-button
-                    icon="menu-print"
-                    @click=${(event: Event) => {
-                      event.stopPropagation();
-                      this.#openPrint(row);
-                    }}
-                    >${t("orders.print_document.title_dialog")}</wt-button
+              canPrintFromRow(row)
+                ? html`<wt-row-actions
+                    align="end"
+                    label=${`${t("orders.col.actions")}: ${row.invoiceNumber ?? row.label ?? row.id}`}
+                    ><wt-button
+                      icon="menu-open"
+                      @click=${(event: Event) => {
+                        event.stopPropagation();
+                        void this.#openDetails(row.id, event.currentTarget as HTMLElement);
+                      }}
+                      >${t("orders.view")}</wt-button
+                    ><wt-button
+                      icon="menu-print"
+                      @click=${(event: Event) => {
+                        event.stopPropagation();
+                        this.#openPrint(row);
+                      }}
+                      >${t("orders.print_document.title_dialog")}</wt-button
+                    ></wt-row-actions
                   >`
-                : nothing
-            }</wt-row-actions
+                : rowLinkChevron()
+            }</span
           >`,
       },
     ];
@@ -679,6 +695,7 @@ export class OrdersScreen extends LitElement {
         }
       </div>
       <wt-data-table
+        dense-rows
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("orders.title")}
         viewKey="waitron.orders.table"
@@ -709,7 +726,8 @@ export class OrdersScreen extends LitElement {
           this.#pages.move(event.detail.page);
         }}
         .rows=${rows}
-        .columns=${this.#columns()}
+        .columns=${this.#columns(rows)}
+        .rowCellParts=${() => "order-cell"}
         .rowKey=${(row: OrderRowDto) => row.id}
         .rowHref=${(row: OrderRowDto) => this.#orderPath(row.id)}
         .rowClick=${(row: OrderRowDto, opener: HTMLElement) => void this.#openDetails(row.id, opener)}

@@ -21,6 +21,7 @@ export const catalanPrinters = {
   "printers.link_unavailable": "Aquesta impressora ja no està disponible.",
   "printers.edit_printer": "Edita la impressora",
   "printers.open": "Obre",
+  "printers.view": "Mostra",
   "printers.agent_host": "Ordinador",
   "printers.status": "Estat",
   "printers.last_seen": "Última connexió",
@@ -578,6 +579,7 @@ export const valencianPrinters = {
   "printers.bluetooth_unavailable.dbus_unreachable":
     "L’agent no ha pogut accedir al servici del sistema que usa el Bluetooth.",
   "printers.open": "Obri",
+  "printers.view": "Mostra",
   "printers.add_again_hint": "Esta impressora està desactivada a Waitron.",
   "printers.used_by_nothing":
     "Encara no hi ha cap perfil de dispositiu ni cap estació de preparació que use esta impressora.",

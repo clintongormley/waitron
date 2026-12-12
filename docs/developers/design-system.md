@@ -1045,6 +1045,13 @@ table with an Edit item opens on a row click. The controls listed by `rowActivat
 makes the activator one named link; Enter and a plain click call `rowClick` with that link as the
 opener. Set `rowLinkDraggable` to `false` only when the row has its own drag or hold action.
 
+For a list where links open the records, put `rowLinkColumn(label)` last in the column list.
+The label names the column for assistive technology. The column stays out of the column chooser. The pinned cell
+uses the row’s address, and keyboard focus stays with the named row link.
+In a list that also has row menus, use `rowLinkChevron()` in the pinned menu column when that row
+only opens its record. Give the marker only to rows with a `rowHref`. Use `hideHeadingLabel` when
+the column contains only chevrons, so the heading is visually blank.
+
 In a plain table, put `rowActivate({ label, onClick })` from `packages/ui/src/row-activate.ts` (with
 `rowActivateStyles`) in any cell: `onClick` receives the opener to give focus back to; pass `href`
 for a named link. Use `pinnedRowLink` to keep the address available in a sticky actions cell.
