@@ -991,7 +991,7 @@ declare module "@waitron/shared" {
     "bill.not_closed": { workingOrderId: string };
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };
-    /** Corrections took the bill's receipt to zero, after which none can restate it. */
+    /** Corrections took the bill's receipt or full invoice to zero. */
     "bill.closed_at_zero": { workingOrderId: string };
     /** Reopen bill or Close without paying found no ticket on the bill. */
     "bill.not_issued": { workingOrderId: string };

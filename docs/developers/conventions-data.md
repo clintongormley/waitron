@@ -1124,7 +1124,7 @@ calendar.
 
 ## A write of a table `scripts/write-path-tables.json` lists lives only in the files it names
 
-`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `booking_advances`, `sale_reissues`, `copied_bill_answers` and `returned_sale_bills`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
+`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `booking_advances`, `sale_reissues`, `copied_bill_answers`, `bill_reopenings` and `returned_sale_bills`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
 `node_handover_events` and `node_handover_restriction`. NOTHING BUT
 `scripts/write-path-tables.test.ts` REFUSES THEM.
 SQLite has no roles and no grants, and every path, request and provisioning alike, shares the one
@@ -1152,6 +1152,7 @@ deletes an abandoned bill's rows, and its foreign keys delete a deleted line's r
 `packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, Change customer's reissue of a full invoice)
 and `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
 returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
+`bill_reopenings` is written only in `apps/server/src/bill-reopen.ts`.
 `returned_sale_bills` is written only in `packages/fiscal-verifactu/src/handover-return.ts`
 (`receiveReturnedOriginals`).
 
@@ -7584,10 +7585,10 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 
 2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
 receipt goes back to `open` through `reopenBill` (`apps/server/src/bill-reopen.ts`), which first
-writes a `bill_reopenings` row. The transition trigger's third to-open branch allows the status-only
-update while that row is open. `bill_reopenings_check_insert` refuses a row whose status or settled
-time is not the bill's, or whose sale is not the document that stands for the bill: the newest
-version of its receipt, or of the full invoice that receipt was made or moved into.
+writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
+open. `bill_reopenings_check_insert` refuses a row whose status or settled time is not the bill's, or
+whose sale is not the document that stands for the bill: `latestVersionOf` of `correctionTargetFor`
+of its own sale.
 `working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it
 is closed lets the bill go only to the status and settled time the latest row recorded; until the
 bill is back, its invoice type, customer, party and bill number cannot change.

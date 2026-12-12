@@ -31,8 +31,7 @@ export const billReopenings = table(
     authorizedBy: id("authorized_by"),
     statusBefore: reopeningStatusBefore("status_before").notNull(),
     settledAtBefore: tsString("settled_at_before"),
-    /** The sale the reopening started from: the document that stood for the bill at reopen, the
-     * newest version of the bill's sale or of the full invoice it was made or moved into. */
+    /** The document that stood for the bill at reopen. */
     reopenedVersionId: id("reopened_version_id").notNull(),
     closedAt: tsString("closed_at"),
     /** Null for a close nobody made: the day close. */

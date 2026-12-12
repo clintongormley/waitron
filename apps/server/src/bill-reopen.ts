@@ -128,8 +128,6 @@ async function refuseLeftUnpaid(tx: Transaction, billId: string): Promise<void> 
   if (departure !== undefined) throw new AppError("bill.left_unpaid", { workingOrderId: billId });
 }
 
-/** A receipt corrected to zero was corrected by differences, after which
- * `sales_restatement_names_latest` refuses the substitution a later close would file. */
 async function refuseClosedAtZero(
   tx: Transaction,
   billId: string,

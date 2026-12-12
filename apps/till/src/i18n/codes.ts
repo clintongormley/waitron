@@ -954,8 +954,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta se ha reabierto",
   },
   "bill.closed_at_zero": {
-    en: "This bill's receipt was corrected to zero",
-    es: "El ticket de esta cuenta se corrigió a cero",
+    en: "This bill was corrected to zero",
+    es: "Esta cuenta se corrigió a cero",
   },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",
