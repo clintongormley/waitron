@@ -40,7 +40,7 @@ export function counterPreparationAlert(
 }
 
 export function counterPreparationAlertText(alert: CounterPreparationAlert) {
-  return t(alert === "forgotten" ? "counter.preparation_forgotten" : "signal.wait_overdue");
+  return t(alert === "forgotten" ? "floor.forgotten" : "signal.wait_overdue");
 }
 
 export function counterZoneAlert(orders: CounterZoneSummary["timedPreparing"], now: number) {

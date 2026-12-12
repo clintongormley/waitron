@@ -297,18 +297,17 @@ describe("till-floor-screen: the map's Key", () => {
     const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["overdue"]);
     await expect
-      .element(
-        page.getByRole("button", { name: /Running late.*8 min.*No\. 43 · Anna · Downstairs bar/ }),
-        { timeout: 2_000 },
-      )
+      .element(page.getByRole("button", { name: /Late 8 min.*No\. 43 · Anna · Downstairs bar/ }), {
+        timeout: 2_000,
+      })
       .toBeVisible();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(jobs()[0]?.querySelector(".floor-job-time")?.textContent).toBe("9 min ago");
+    expect(jobs()[0]?.querySelector(".floor-job-time")?.textContent).toBe("9 min");
     await vi.advanceTimersByTimeAsync(forgottenAt - overdueAt - 60_000);
     expect(mark()).toBe("forgotten");
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
     const button = page.getByRole("button", {
-      name: /Chase the Cold bar.*12 min.*No\. 43 · Anna · Downstairs bar/,
+      name: /Forgotten 12 min.*No\. 43 · Anna · Downstairs bar/,
     });
     await expect.element(button, { timeout: 2_000 }).toBeVisible();
     const selected: unknown[] = [];

@@ -1,6 +1,5 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanupWidgets, floorRoomControls, mountWidget } from "../widgets/test-helpers.js";
-import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { seated, table } from "../../test/party-app-fixture.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -34,11 +33,11 @@ async function terraceMark(tables: TableState[]): Promise<HTMLElement | null> {
 }
 
 it.each([
-  ["en", en["floor.job_chase"]],
-  ["es", es["floor.job_chase"]],
+  ["en", "Forgotten 4 min"],
+  ["es", "Olvidado 4 min"],
 ])(
   "marks the most urgent table in another room, including tables off its plan, in %s",
-  async (language, chase) => {
+  async (language, forgotten) => {
     setLocale(language);
     const mark = await terraceMark([
       seated({
@@ -46,10 +45,16 @@ it.each([
         zoneId: "terrace",
         signals: [{ kind: "bill_requested", requestedAt: since }],
       }),
-      seated({ id: "late-dish", zoneId: "terrace", timingBand: "forgotten", today: null }),
+      seated({
+        id: "late-dish",
+        zoneId: "terrace",
+        timingBand: "forgotten",
+        waitingSince: since,
+        today: null,
+      }),
     ]);
     expect(mark?.dataset.mark).toBe("forgotten");
-    expect(mark?.textContent?.trim()).toBe(chase);
+    expect(mark?.textContent?.trim()).toBe(forgotten);
   },
 );
 

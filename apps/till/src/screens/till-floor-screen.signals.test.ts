@@ -166,7 +166,7 @@ describe("till-floor-screen: the signals at a table", () => {
 
   it.each([
     ["warm", "Waiting"],
-    ["overdue", "Overdue"],
+    ["overdue", "Late"],
   ] as const)("says a %s wait in words", async (band, text) => {
     const el = await mountFloor([table({ signals: [{ kind: "long_wait", band }] })]);
     expect(chips(card(el, "t2"))).toEqual([text]);

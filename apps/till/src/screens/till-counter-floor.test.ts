@@ -140,12 +140,14 @@ it("marks only this Counter's Preparing orders as they cross their kitchen deadl
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await elapsed(open.id))?.getAttribute("data-preparation-alert")).toBe("overdue");
     expect((await elapsed(open.id))?.textContent).toContain("15 min");
+    expect((await elapsed(open.id))?.textContent).toContain("· Late");
     expect((await elapsed(movedReady.id))?.getAttribute("data-preparation-alert")).toBe("overdue");
     expect((await elapsed(ready.id))?.hasAttribute("data-preparation-alert")).toBe(false);
     expect(await elapsed("parked")).toBeNull();
     expect([...lists].map(({ slot }) => slot)).not.toContain("elsewhere");
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await elapsed(open.id))?.getAttribute("data-preparation-alert")).toBe("forgotten");
+    expect((await elapsed(open.id))?.textContent).toContain("· Forgotten");
   } finally {
     vi.useRealTimers();
   }
