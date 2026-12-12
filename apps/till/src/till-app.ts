@@ -228,6 +228,7 @@ import {
   heldOrderLoadRefusal,
   READER_REFUSED_BEFORE_LOOKUP,
   NOT_CHARGED_OUTCOMES,
+  stoppedOnReader,
   TYPED_FIELDS,
   type ReadBills,
   basketPayload,
@@ -11071,21 +11072,9 @@ export class TillApp extends LitElement {
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
             : undefined;
-        const cancelled =
-          stopOutcome === "requested" ||
-          (stripeReader &&
-            stopOutcome === "unknown" &&
-            result.outcome === "declined" &&
-            result.failureReason === undefined);
+        const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
-        if (asked.choice.kind === "items")
-          this.#tableTip.itemsPaid(
-            open.billId,
-            result.payment,
-            result.sourceBalance?.workingOrderId ?? open.billId,
-            result.paidOn,
-          );
-        else this.#tableTip.paid(open.billId, result.payment);
+        this.#tableTip.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDecimal, decimal, sumDecimals } from "@waitron/shared";
 import type { BillPaymentView } from "../api/payments-api.js";
-import { agreedItemsTip, agreedShareTip, type AgreedTip } from "./agreed-tip.js";
+import { TableTip, agreedItemsTip, agreedShareTip, type AgreedTip } from "./agreed-tip.js";
 
 type Paid = Pick<BillPaymentView, "state" | "tip"> & Partial<BillPaymentView>;
 
@@ -217,5 +217,40 @@ describe("the agreed tip on the dishes one guest pays for", () => {
 
   it("gives no part when nothing was agreed", () => {
     expect(items(null)).toBeNull();
+  });
+});
+
+describe("a payment the box took on the bill the table agreed a tip on", () => {
+  const agreedOn = (billId: string) => {
+    const table = new TableTip();
+    table.showing(billId);
+    table.agree(typed);
+    return table;
+  };
+
+  it("counts a payment for dishes towards the agreed tip and moves the agreement to the rest", () => {
+    const table = agreedOn("wo-4");
+    const sourceBalance = { workingOrderId: "wo-5" };
+    table.taken("wo-4", true, { payment: received("1.00"), paidOn: "wo-11", sourceBalance });
+    expect(table.itemsTips).toBe("1.00");
+    expect(table.on("wo-5")).toBe(typed);
+    expect(table.on("wo-4")).toBeNull();
+
+    table.taken("wo-11", false, { payment: received("0.50") });
+    expect(table.itemsTips).toBe("1.50");
+  });
+
+  it("keeps the agreement on the same bill when the box names no other for the rest", () => {
+    const table = agreedOn("wo-4");
+    table.taken("wo-4", true, { payment: received("1.00") });
+    expect(table.itemsTips).toBe("1.00");
+    expect(table.on("wo-4")).toBe(typed);
+  });
+
+  it("leaves a payment for anything but dishes on the agreed bill out of the dishes' tips", () => {
+    const table = agreedOn("wo-4");
+    table.taken("wo-4", false, { payment: received("2.00") });
+    expect(table.itemsTips).toBe("0");
+    expect(table.on("wo-4")).toBe(typed);
   });
 });

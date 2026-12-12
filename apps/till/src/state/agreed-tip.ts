@@ -90,6 +90,13 @@ export function agreedItemsTip(
   return compareDecimal(tip!, ZERO) === 0 ? null : { tip: tip! };
 }
 
+/** A payment the box took; for dishes, the bill they were paid on and the bill they came from. */
+export interface TakenPayment {
+  payment: BillPaymentView;
+  paidOn?: string;
+  sourceBalance?: { workingOrderId: string };
+}
+
 /** The tip the table agreed on the bill Pay last showed and the language its guests last picked on
  * it, which outlast Pay closing, and the payments for dishes taken from that bill since: they leave
  * on bills of their own, so their tips never show on its payments. Pay may show one of those
@@ -156,6 +163,14 @@ export class TableTip {
   paid(billId: string, payment: BillPaymentView): void {
     if (this.#agreed !== null && this.#dishesBills.has(billId))
       this.#items.set(payment.id, payment);
+  }
+
+  /** `taken.payment` was taken on bill `billId`: for dishes, where `items`, as `itemsPaid` says,
+   * with the rest left on `billId` unless `taken` names another; otherwise as `paid` says. */
+  taken(billId: string, items: boolean, taken: TakenPayment): void {
+    if (!items) return this.paid(billId, taken.payment);
+    const rest = taken.sourceBalance?.workingOrderId ?? billId;
+    this.itemsPaid(billId, taken.payment, rest, taken.paidOn);
   }
 
   /** The box shows `payments` so, on whichever bill it read them. */
