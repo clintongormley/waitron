@@ -3,21 +3,14 @@ import { keyed } from "lit/directives/keyed.js";
 import { compareDecimal, decimal, type BillSetMenuState } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import {
-  EMPTY_MENU_FILTERS,
-  memoVisibleProducts,
-  shownMenu,
-  type MenuFilters,
-} from "../menu-filter.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
-import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
+import { newOrderItems } from "../state/new-order-count.js";
 import { newOrderRise } from "../state/table-set-menu-bill.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-import "../widgets/diet-filter.js";
-import "../widgets/menu-browser.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
+import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { servicePeriod, zoneClosed } from "../widgets/service-period.js";
 import { menuSheetFoot, menuSheetNotices, tableMenuSheet } from "./table-menu-sheet.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
@@ -55,11 +48,7 @@ export class TableOrderMenuPane {
     }));
   }
 
-  readonly #browserProducts = memoVisibleProducts();
-  readonly #searchProducts = memoVisibleProducts();
-  readonly #unfilteredProducts = memoVisibleProducts();
-  readonly #unfilteredSearchProducts = memoVisibleProducts();
-  readonly #inOrder = memoNewOrderByProduct();
+  readonly #browser = new OrderMenuBrowser();
 
   render(draft: WorkingOrderStore, onOrder: boolean): TemplateResult {
     const { screen, options } = this;
@@ -83,9 +72,6 @@ export class TableOrderMenuPane {
 
   #menuBrowser(store: WorkingOrderStore): TemplateResult {
     const { screen, options } = this;
-    const menu = screen.menuSelectionRequired
-      ? screen.menus.find((menu) => menu.id === screen.selectedMenuId && menu.orderable)
-      : shownMenu(screen.menus, screen.selectedMenuId);
     const hasMenuBox = screen.menus.some((each) => each.orderable);
     const paid =
       screen.wide && screen.orderingAllowed && options.shownBill()?.status === "settled"
@@ -93,53 +79,37 @@ export class TableOrderMenuPane {
         : undefined;
     const next = paid && screen.nextRoundMenu?.(paid.emptyBillId);
     const copies = next?.copies ?? screen.setMenuCopies;
-    if (menu === undefined && copies.length === 0 && !hasMenuBox) return html``;
-    return html`<till-menu-browser
-      .hasMenuBox=${hasMenuBox}
-      .locked=${store.sending || !screen.orderingAllowed || (paid === undefined ? store.editsLocked : screen.newBillBusy)}
-      .openRoundFor=${paid === undefined ? undefined : (pick: MenuPick) => options.openNextRound(paid.emptyBillId, pick)}
-      .menu=${menu}
-      .setMenuBill=${next === undefined ? options.setMenus() : next.state}
-      .setMenuCopies=${copies}
-      .ownSetMenuOffer=${next?.ownOffer ?? screen.ownSetMenuOffer}
-      .setMenuCourses=${options.setMenu().courseNames}
-      .filters=${screen.selectedFilters}
-      .products=${this.#browserProducts(screen.products, menu?.id ?? "", screen.selectedFilters)}
-      .unfilteredProducts=${this.#unfilteredProducts(screen.products, menu?.id ?? "", EMPTY_MENU_FILTERS)}
-      .menus=${screen.menus}
-      .servedProducts=${this.#searchProducts(
-        screen.products.filter((product) =>
-          screen.menus.some((menu) => menu.id === product.menuId && menu.orderable),
-        ),
-        "",
-        screen.selectedFilters,
-      )}
-      .unfilteredServedProducts=${this.#unfilteredSearchProducts(
-        screen.products.filter((product) =>
-          screen.menus.some((menu) => menu.id === product.menuId && menu.orderable),
-        ),
-        "",
-        EMPTY_MENU_FILTERS,
-      )}
-      .store=${store}
-      .inOrder=${this.#inOrder(store.lines)}
-      .lastOrders=${this.#lastOrders.state}
-      .readOrderSheetInsets=${options.readOrderSheetInsets}
-      weighs
-    >
-      ${hasMenuBox ? menuSwitcher(screen.menus, menu?.id ?? "", screen.service, true) : nothing}
-      ${
-        menu === undefined
-          ? nothing
-          : html`<till-diet-filter
-              slot="filters"
-              .selected=${screen.selectedFilters}
-              @menu-filters-selected=${(event: CustomEvent<{ filters: MenuFilters }>) => {
-                screen.selectedFilters = event.detail.filters;
-              }}
-            ></till-diet-filter>`
-      }
-    </till-menu-browser>`;
+    if (!hasMenuBox && copies.length === 0) return html``;
+    return this.#browser.render({
+      hasMenuBox,
+      menus: screen.menus,
+      service: screen.service,
+      selectedMenuId: screen.selectedMenuId,
+      menuSelectionRequired: screen.menuSelectionRequired,
+      products: screen.products,
+      filters: screen.selectedFilters,
+      selectFilters: (filters) => {
+        screen.selectedFilters = filters;
+      },
+      setMenuBill: next === undefined ? options.setMenus() : next.state,
+      setMenuCopies: copies,
+      ownSetMenuOffer: next?.ownOffer ?? screen.ownSetMenuOffer,
+      setMenuCourses: options.setMenu().courseNames,
+      store,
+      locked:
+        store.sending ||
+        !screen.orderingAllowed ||
+        (paid === undefined ? store.editsLocked : screen.newBillBusy),
+      openRoundFor:
+        paid === undefined ? undefined : (pick) => options.openNextRound(paid.emptyBillId, pick),
+      weighs: true,
+      lastOrders: this.#lastOrders.state,
+      readOrderSheetInsets: options.readOrderSheetInsets,
+      countWords: "unsent",
+      mergeUnitDishes: false,
+      wrapDishNames: false,
+      besideOrder: false,
+    });
   }
 
   #menuFoot(store: WorkingOrderStore): TemplateResult {

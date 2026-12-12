@@ -29,6 +29,22 @@ import {
 
 afterEach(cleanupWidgets);
 
+it("keeps the held set-menu tile available after the regular menu ends", async () => {
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+    menus: [],
+    setMenuCopies: [{ copy: daily, versionId: "lunch" }],
+  });
+  await showView(el, "menu", { ifShown: true });
+  const order = page.elementLocator(el);
+  const folders = order.getByRole("button", { name: "Set menus", exact: true });
+  await expect.element(folders, { timeout: 3000 }).toBeVisible();
+  expect(el.shadowRoot!.querySelector('till-menu-switcher[slot="menu-picker"]')).toBeNull();
+  await userEvent.click(folders);
+  await expect.element(order.getByRole("button", { name: /Daily menu/ })).toBeVisible();
+});
+
 it("shows an unsent dish in Bill and the same included price in Courses while a quote is unavailable", async () => {
   const draft = new WorkingOrderStore();
   draft.appendLines([seaBass]);

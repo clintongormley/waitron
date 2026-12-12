@@ -270,7 +270,11 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       const tile = [...inner.querySelectorAll<HTMLElement>("wt-button.tile")].find(
         (each) => each.querySelector(".name")!.textContent === croquettes.name,
       )!;
-      const lines = shownLines(tile.querySelector<HTMLElement>(".name")!);
+      expect(browser(el).mergeUnitDishes).toBe(false);
+      expect(tile.querySelector(".in-order-words")!.textContent!.trim()).toBe(", 2 unsent");
+      const name = tile.querySelector<HTMLElement>(".name")!;
+      expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+      const lines = shownLines(name);
       expect(lines.map((line) => line.cut)).toEqual([false]);
 
       const page = host.getBoundingClientRect();
