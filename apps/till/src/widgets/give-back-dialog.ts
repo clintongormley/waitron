@@ -76,7 +76,7 @@ import {
   withCorrective,
 } from "./corrective-choice.js";
 import "./give-back-under-way.js";
-import type { GiveBackUnderWayApi, TillGiveBackUnderWay } from "./give-back-under-way.js";
+import type { GiveBackUnderWayApi, UnderWayNow } from "./give-back-under-way.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -155,7 +155,7 @@ export class TillGiveBackDialog extends LitElement {
   @state() private changedWhileChecking = false;
   @state() private step: Step | null = null;
   @state() private sending = false;
-  @state() private underWayNow = { busy: false, held: false, filed: false };
+  @state() private underWayNow: UnderWayNow = { busy: false, held: false };
   @state() private sendRefusal: Refusal | null = null;
   @state() private pendingStatus = "";
   @state() private approvers: StaffMember[] | null = null;
@@ -868,7 +868,8 @@ export class TillGiveBackDialog extends LitElement {
         },
         checkAgain: () => void this.#checkAgain(step),
       },
-      underWay === null ? undefined : this.#underWay(underWay),
+      underWay === null ? undefined : (earlier) => this.#underWay(underWay, earlier),
+      this.underWayNow.correction,
       this.fullInvoice,
       this.receiptPrinter,
     );
@@ -881,23 +882,23 @@ export class TillGiveBackDialog extends LitElement {
   readonly #close = () => void this.refundDialog?.requestClose("cancel");
   readonly #coverRefund = (covered: boolean) =>
     this.refundDialog?.toggleAttribute("data-approval-covered", covered);
-  #underWay(correction: InvoiceCorrectionView) {
+  #underWay(correction: InvoiceCorrectionView, earlier: string | null = null) {
     return html`<till-give-back-under-way
       .api=${this.api}
       .saleId=${this.saleId}
       .fullInvoice=${this.fullInvoice}
       .receiptPrinter=${this.receiptPrinter}
       .correction=${correction}
+      .earlier=${earlier}
       .corrections=${this.corrections}
       .refunds=${this.refunds}
       .coverUnderlay=${this.#coverRefund}
       .capabilities=${this.capabilities}
       .permissions=${this.permissions}
       .close=${this.#close}
-      @give-back-busy=${(event: CustomEvent<{ busy: boolean; held: boolean }>) => {
+      @give-back-busy=${(event: CustomEvent<UnderWayNow>) => {
         event.stopPropagation();
-        const { filed } = event.currentTarget as TillGiveBackUnderWay;
-        this.underWayNow = { ...event.detail, filed };
+        this.underWayNow = event.detail;
       }}
     ></till-give-back-under-way>`;
   }
@@ -930,7 +931,7 @@ export class TillGiveBackDialog extends LitElement {
         amount: this.draft.amount,
         extra: purpose !== null && this.choosingWay ? this.#extra() : "0.00",
       },
-      panelResult(this.step, underWay, this.underWayNow.filed),
+      panelResult(this.step, underWay, this.underWayNow.correction),
     );
     return html`<wt-dialog
         ${trackDialog()}

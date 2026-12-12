@@ -22,7 +22,7 @@ import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 import "./give-back-under-way.js";
-import type { TillGiveBackUnderWay } from "./give-back-under-way.js";
+import type { TillGiveBackUnderWay, UnderWayNow } from "./give-back-under-way.js";
 
 const OPEN: InvoiceCorrectionView = {
   id: "correction-1",
@@ -153,6 +153,11 @@ async function mount(
   await el.updateComplete;
   return { el, api, close };
 }
+/** What a `give-back-busy` says of the step, without the correction it names. */
+const busyAndHeld = (event: Event) => {
+  const { busy, held } = (event as CustomEvent<{ busy: boolean; held: boolean }>).detail;
+  return { busy, held };
+};
 const root = (el: TillGiveBackUnderWay) => el.shadowRoot!;
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const press = (el: TillGiveBackUnderWay, name: string) =>
@@ -235,6 +240,22 @@ describe("what is back and what is left", () => {
     expect(text(root(el).querySelector("[data-left]"))).toBe(
       t("give_back.uw_left").replace("{amount}", "€1.00"),
     );
+  });
+
+  it("names each correction it shows to the window, once, though the window sets it again", async () => {
+    const { el } = await mount(FILING);
+    const named = vi.fn();
+    el.addEventListener("give-back-busy", (event) =>
+      named((event as CustomEvent<UnderWayNow>).detail.correction),
+    );
+    const filed: InvoiceCorrectionView = { ...FILING, state: "filed" };
+    const closed: InvoiceCorrectionView = { ...FILING, state: "closed" };
+    for (const shown of [filed, closed, closed]) {
+      el.correction = shown;
+      el.requestUpdate();
+      await el.updateComplete;
+    }
+    expect(named.mock.calls).toEqual([[filed], [closed]]);
   });
 
   it("reads the correction and payments again on Check again, showing what is back now", async () => {
@@ -2052,7 +2073,7 @@ describe("Check again while a card refund waits for the card company", () => {
     const api = waitingApi();
     const { el } = await mount(WAITING, api);
     const busy = vi.fn();
-    el.addEventListener("give-back-busy", (event) => busy((event as CustomEvent).detail));
+    el.addEventListener("give-back-busy", (event) => busy(busyAndHeld(event)));
     const answer = deferred<TenderRefundView>();
     api.retryTenderRefund.mockImplementationOnce(() => answer.promise);
     press(el, "check");
@@ -2117,7 +2138,7 @@ describe("Check again while a card refund waits for the card company", () => {
     const api = waitingApi();
     const { el } = await mount(WAITING, api, ["take-cash"]);
     const busy = vi.fn();
-    el.addEventListener("give-back-busy", (event) => busy((event as CustomEvent).detail));
+    el.addEventListener("give-back-busy", (event) => busy(busyAndHeld(event)));
     press(el, "check");
     await vi.waitFor(() => expect(status(el)).toBe(t("give_back.pending_unanswered")));
     expect(busy).toHaveBeenLastCalledWith({ busy: false, held: true });
@@ -2243,7 +2264,7 @@ describe("what holds back the full-disk screen", () => {
   /** The latest `give-back-busy`, the first of which comes before `mount` returns. */
   function listening() {
     const seen = vi.fn<(detail: { busy: boolean; held: boolean }) => void>();
-    const listen = (event: Event) => seen((event as CustomEvent).detail);
+    const listen = (event: Event) => seen(busyAndHeld(event));
     document.addEventListener("give-back-busy", listen);
     onTestFinished(() => document.removeEventListener("give-back-busy", listen));
     return () => seen.mock.lastCall?.[0];

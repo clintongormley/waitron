@@ -90,6 +90,11 @@ const withView = (over: Partial<GiveBackView>) => fakeGiveBackApi({ ...VIEW, ...
 const root = (el: TillGiveBackDialog) => el.shadowRoot!;
 const underWay = (el: TillGiveBackDialog) => root(el).querySelector("till-give-back-under-way");
 const heading = (el: TillGiveBackDialog) => root(el).querySelector("wt-top-bar")!.heading;
+const inUnderWay = (el: TillGiveBackDialog, selector: string) =>
+  underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+const underWayMark = (el: TillGiveBackDialog) =>
+  inUnderWay(el, "[data-outcome] .large-success-mark");
+const ALL_BACK = { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" };
 const text = (node: Node | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const choice = (el: TillGiveBackDialog, purpose: string) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(`[data-choice=${purpose}]`);
@@ -3310,6 +3315,86 @@ describe("sending", () => {
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
   });
 
+  describe("finishing, in cash, the correction a press left under way", () => {
+    /** Answers a press with `answer` and its correction of `gross` still open, then takes the cash
+     * that finishes it; `open` looks at the window in between. */
+    async function finished(
+      gross: string,
+      answer: Pick<GiveBackOutcome, "parts" | "refusal">,
+      open: (el: TillGiveBackDialog) => void,
+    ) {
+      const correction = { ...UNDER_WAY, gross, moneyBack: "0.00", left: gross, fileNow: null };
+      const api = fakeGiveBackApi();
+      api.giveBack.mockResolvedValueOnce({ ...answer, underWay: correction, rest: null });
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
+        correction: { ...correction, state: "filed", moneyBack: gross, left: "0.00" },
+        refunds: [],
+        replayed: false,
+      });
+      const el = await ready(api);
+      el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+      submit(el).click();
+      await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
+      const view = underWay(el)!;
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
+      expect(heading(el)).toBe("Refund under way");
+      expect(inUnderWay(el, "[data-left]")).not.toBeNull();
+      open(el);
+      inUnderWay(el, "[data-choice=cash]")!.click();
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-done]")).not.toBeNull());
+      await el.updateComplete;
+      expect(underWay(el)).toBe(view);
+      expect(heading(el)).toBe("Refunded");
+      return el;
+    }
+    /** What the finished view says, top to bottom, its mark as "mark". */
+    const said = (el: TillGiveBackDialog) =>
+      [...inUnderWay(el, "[data-outcome]")!.children].map((node) =>
+        node.matches(".large-success-mark") ? "mark" : text(node),
+      );
+
+    it("drops the refusal the press was answered with", async () => {
+      const refusal = codeMessage("give_back.refund_failed", "en");
+      const el = await finished(
+        "5.00",
+        {
+          parts: [{ kind: "correction", amount: "5.00", state: "pending", correctionId: "c-1" }],
+          refusal: { code: "give_back.refund_failed", params: {} },
+        },
+        (el) => expect(outcomeText(el)).toBe(refusal),
+      );
+      expect(root(el).querySelector("[data-outcome]")).toBeNull();
+      expect(said(el)).toEqual([
+        "mark",
+        "The €5.00 refunded is recorded. Give the customer €5.00 in cash.",
+      ]);
+    });
+
+    it("keeps what another part gave back, once, under the mark", async () => {
+      const other = "€18.50 refunded in cash. Give it to the customer.";
+      const el = await finished(
+        "6.50",
+        {
+          parts: [
+            { kind: "refund", amount: "18.50", state: "completed", refundId: "refund-1" },
+            { kind: "correction", amount: "6.50", state: "pending", correctionId: "c-1" },
+          ],
+          refusal: null,
+        },
+        (el) => {
+          expect(outcomeText(el)).toBe(other);
+          expect(text(underWay(el)!.shadowRoot)).not.toContain("18.50");
+        },
+      );
+      expect(root(el).querySelector("[data-outcome]")).toBeNull();
+      expect(said(el)).toEqual([
+        "mark",
+        other,
+        "The €6.50 refunded is recorded. Give the customer €6.50 in cash.",
+      ]);
+    });
+  });
+
   it("keeps Check again, not the under-way view, while the rest waits for the card company", async () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
@@ -4154,34 +4239,80 @@ describe("a give-back still under way", () => {
   });
 
   describe("the title once the under-way view has ended", () => {
-    const mark = (el: TillGiveBackDialog) =>
-      underWay(el)!.shadowRoot!.querySelector("[data-outcome] .large-success-mark");
     /** Opens on `correction`, presses `choice`, which the box answers by ending it as `state`. */
     async function ended(
       state: InvoiceCorrectionView["state"],
       choice: string,
-      correction: InvoiceCorrectionView = UNDER_WAY,
+      correction: InvoiceCorrectionView = ALL_BACK,
     ) {
       const api = withView({ underWay: correction });
       const answer = { ...correction, state };
       api.fileInvoiceCorrection.mockResolvedValue(answer);
       api.closeInvoiceCorrection.mockResolvedValue(answer);
       const { el } = await mount(api);
-      const within = (selector: string) =>
-        underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
-      await vi.waitFor(() => expect(within(`[data-choice=${choice}]`)).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, `[data-choice=${choice}]`)).not.toBeNull());
       expect(heading(el)).toBe("Refund under way");
-      expect(mark(el)).toBeNull();
-      within(`[data-choice=${choice}]`)!.click();
-      await vi.waitFor(() => expect(within("[data-done]")).not.toBeNull());
+      expect(underWayMark(el)).toBeNull();
+      inUnderWay(el, `[data-choice=${choice}]`)!.click();
+      await vi.waitFor(() =>
+        expect(inUnderWay(el, "[data-done]")).toMatchObject({ disabled: false }),
+      );
       await el.updateComplete;
       return el;
     }
 
-    it("says Refunded, under the done screen's mark, once the refund is filed", async () => {
-      const el = await ended("filed", "stop");
+    it("says Refunded, under the done screen's mark, once all the money is back and filed", async () => {
+      const el = await ended("filed", "finish");
       expect(heading(el)).toBe("Refunded");
-      expect(mark(el)).not.toBeNull();
+      expect(underWayMark(el)).not.toBeNull();
+    });
+
+    it("says Partly refunded, with no mark, when Stop here files part of the money", async () => {
+      const el = await ended("filed", "stop", UNDER_WAY);
+      expect(heading(el)).toBe("Partly refunded");
+      expect(underWayMark(el)).toBeNull();
+      expect(text(inUnderWay(el, "[data-outcome]"))).toBe("The €2.00 refunded is recorded.");
+    });
+
+    it("draws the filed result like the done screen: its mark's size, spaced lines, and Done on the page's colour", async () => {
+      const el = await ended("filed", "finish");
+      expect(underWayMark(el)!.getBoundingClientRect()).toMatchObject({ width: 68, height: 68 });
+      const gap = getComputedStyle(inUnderWay(el, "[data-outcome]")!).rowGap;
+      expect(parseFloat(gap)).toBeGreaterThan(0);
+      const row = getComputedStyle(inUnderWay(el, "wt-form-actions")!);
+      const page = row.getPropertyValue("--wt-color-bg");
+      expect(page).not.toBe("");
+      expect(row.getPropertyValue("--wt-form-actions-surface")).toBe(page);
+    });
+
+    it("titles a refund Check again reads filed at once, its Done waiting for the card's answer", async () => {
+      const api = withView({ underWay: { ...UNDER_WAY, pending: "4.00", left: "0.00" } });
+      api.getRefundableTenders.mockResolvedValue([WAITING_TENDER]);
+      api.getInvoiceCorrection.mockResolvedValue({ ...ALL_BACK, state: "filed" });
+      const card = deferred<ReturnType<typeof refundAnswer>>();
+      api.retryTenderRefund.mockImplementationOnce(() => card.promise);
+      const { el } = await mount(api);
+      const dialog = root(el).querySelector("wt-dialog")!;
+      const close = vi.spyOn(dialog, "requestClose").mockResolvedValue(true);
+      const done = () => inUnderWay(el, "[data-done]") as HTMLElementTagNameMap["wt-button"] | null;
+
+      inUnderWay(el, "[data-choice=check]")!.click();
+      await vi.waitFor(() => expect(api.retryTenderRefund).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(done()).not.toBeNull());
+      await el.updateComplete;
+      expect(dialog.dismissible).toBe(false);
+      expect(heading(el)).toBe("Refunded");
+      expect(underWayMark(el)).not.toBeNull();
+      expect(done()).toMatchObject({ loading: true, disabled: true });
+
+      card.resolve(refundAnswer({ state: "completed", appliedAmount: "4.00" }));
+      await vi.waitFor(() => expect(done()).toMatchObject({ loading: false, disabled: false }));
+      await el.updateComplete;
+      expect(heading(el)).toBe("Refunded");
+      expect(underWayMark(el)).not.toBeNull();
+      expect(dialog.dismissible).toBe(true);
+      await userEvent.click(page.elementLocator(done()!));
+      expect(close).toHaveBeenCalledExactlyOnceWith("cancel");
     });
 
     it("stays Refund under way, with no mark, when it closes without recording", async () => {
@@ -4190,7 +4321,7 @@ describe("a give-back still under way", () => {
         fileNow: { refusal: "sale.correction_not_admitted", reason: "voided", closable: true },
       });
       expect(heading(el)).toBe("Refund under way");
-      expect(mark(el)).toBeNull();
+      expect(underWayMark(el)).toBeNull();
     });
 
     it("stays Refund under way, with no mark, when it is cancelled", async () => {
@@ -4201,12 +4332,11 @@ describe("a give-back still under way", () => {
         fileNow: null,
       });
       expect(heading(el)).toBe("Refund under way");
-      expect(mark(el)).toBeNull();
+      expect(underWayMark(el)).toBeNull();
     });
   });
 
   describe("keeps what a step answered once the window draws again", () => {
-    const ALL_BACK = { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" };
     /** Waits for `call`, then for the window to have drawn the step's end. */
     async function settled(el: TillGiveBackDialog, call: ReturnType<typeof vi.fn>) {
       await vi.waitFor(() => expect(call).toHaveBeenCalledOnce());
@@ -4214,8 +4344,6 @@ describe("a give-back still under way", () => {
       await el.updateComplete;
       await underWay(el)!.updateComplete;
     }
-    const inView = (el: TillGiveBackDialog, selector: string) =>
-      underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
 
     it("the last cash given back", async () => {
       const api = withView({ underWay: UNDER_WAY });
@@ -4226,12 +4354,12 @@ describe("a give-back still under way", () => {
       });
       const { el } = await mount(api);
       el.corrections = new InvoiceCorrectionSession(SCOPE, api);
-      await vi.waitFor(() => expect(inView(el, "[data-choice=cash]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
 
-      await userEvent.click(page.elementLocator(inView(el, "[data-choice=cash]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=cash]")!));
       await settled(el, api.giveInvoiceCorrectionCash);
 
-      expect(text(inView(el, "[data-outcome]"))).toBe(
+      expect(text(inUnderWay(el, "[data-outcome]"))).toBe(
         `${t("give_back.uw_finished").replace("{amount}", "€6.00")} ${t("give_back.uw_cash_given").replace("{amount}", "€4.00")}`,
       );
     });
@@ -4245,15 +4373,15 @@ describe("a give-back still under way", () => {
         corrective: sentCorrective({ medium: "a4" }),
       });
       const { el } = await mount(api);
-      await vi.waitFor(() => expect(inView(el, "[data-choice=finish]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=finish]")).not.toBeNull());
 
-      await userEvent.click(page.elementLocator(inView(el, "[data-choice=finish]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=finish]")!));
       await settled(el, api.fileInvoiceCorrection);
 
-      expect(text(inView(el, "[data-outcome]"))).toBe(
+      expect(text(inUnderWay(el, "[data-outcome]"))).toBe(
         `${t("give_back.uw_finished").replace("{amount}", "€6.00")} The refund invoice for Acme SL (−\u2060€4.50) is printing.`,
       );
-      expect(inView(el, "[data-choice=finish]")).toBeNull();
+      expect(inUnderWay(el, "[data-choice=finish]")).toBeNull();
     });
 
     it("what is back, read again after a card refund", async () => {
@@ -4266,12 +4394,12 @@ describe("a give-back still under way", () => {
       );
       api.getInvoiceCorrection.mockResolvedValue(ALL_BACK);
       const { el } = await mount(api);
-      await vi.waitFor(() => expect(inView(el, "[data-choice=card]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=card]")).not.toBeNull());
 
-      await userEvent.click(page.elementLocator(inView(el, "[data-choice=card]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=card]")!));
       await settled(el, api.getInvoiceCorrection);
 
-      expect(text(inView(el, "[data-left]"))).toBe(
+      expect(text(inUnderWay(el, "[data-left]"))).toBe(
         t("give_back.uw_left").replace("{amount}", "€0.00"),
       );
     });
