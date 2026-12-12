@@ -223,6 +223,7 @@ import {
   answerReader,
   type CardOutcomeMark,
   noteCardOutcome,
+  refusedCause,
   type PresentedReaderHost,
   type ReaderAnswer,
   type ReaderEnd,
@@ -355,6 +356,7 @@ import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
   afterCheckAgain,
+  chargedRefusal,
   confirmationOf,
   isLatestSend,
   isPaymentsReceived,
@@ -5713,6 +5715,7 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const id = ++this.#presentedPays;
     this.presentedPaying = { id, billId, visit: 0, session, refusal: null, found: true };
+    this.#foundBillPay.opened(id, this.#unknownCardOutcome);
     if (this.handheldMode)
       void this.#equipmentFlow.readForSheet(() => {
         const now = this.#presentedNow(id);
@@ -6882,7 +6885,6 @@ export class TillApp extends LitElement {
     if (view === undefined) return nothing;
     const reason = this.#equipmentFlow.payReaderReason();
     const canPayInParts = view.canPayInParts;
-    const readerOnly = this.#readerOnly(open.billId);
     return html`<till-presented-pay-dialog
       .panelInset=${this.#payOrderPanePlacement(open.found ? "find-bill" : open).start}
       .sumUpConnected=${this.sumUpConnected}
@@ -6894,7 +6896,7 @@ export class TillApp extends LitElement {
       .tableName=${view.tableName}
       .billName=${view.billName}
       .takesCash=${this.#takesCash()}
-      .readerOnly=${readerOnly}
+      .readerOnly=${this.#readerOnly(open.billId)}
       .checkedAgain=${this.#unknownCardOutcome.get(open.billId)?.checkedAgain === true}
       .recordedLater=${this.#unknownCardOutcome.get(open.billId)?.recordedLater === true}
       .capabilities=${this.capabilities}
@@ -9816,6 +9818,7 @@ export class TillApp extends LitElement {
     };
     this.#navigation.openPay(workingOrderId, "table");
     const id = this.presentedPaying.id;
+    this.#presentedTender.opened(this.#unknownCardOutcome, this.api);
     if (this.handheldMode)
       void this.#equipmentFlow.readForSheet(() => {
         const now = this.#presentedNow(id);
@@ -9864,6 +9867,10 @@ export class TillApp extends LitElement {
     close: (id) => this.#closePresented(id),
     showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
     rereadSetup: () => this.#noteSetupRevision(undefined, true),
+    rereadBills: async () => {
+      const { bills, read } = await this.#loadPartyBills();
+      return bills !== null && read === this.#partyBillsRead;
+    },
   });
 
   /** Pay's reader card answered on the presented sheet `id`, while `here` holds. */
@@ -11006,10 +11013,7 @@ export class TillApp extends LitElement {
         unanswered !== null &&
         (code === "storage.disk_full" || code === "sale.charged_not_recorded")
       ) {
-        const refusal =
-          submission.pendingRefusal?.code === "sale.charged_not_recorded"
-            ? submission.pendingRefusal
-            : refusalOf(error, true);
+        const refusal = chargedRefusal(submission.pendingRefusal, error);
         const manual = asked.pay.method === "card" && asked.card?.entry === "manual";
         if (manual) refusal.manualCard = true;
         unanswered = {
@@ -11069,7 +11073,7 @@ export class TillApp extends LitElement {
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has((error as { code?: unknown } | null)?.code);
-        if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown();
+        if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown(refusedCause(error));
         settle(error);
         await this.#onBillPayRefused(
           open.id,

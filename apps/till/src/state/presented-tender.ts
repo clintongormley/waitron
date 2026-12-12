@@ -1,4 +1,4 @@
-import { isNetworkFailure } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { outsideCardValues } from "../widgets/outside-card.js";
@@ -7,6 +7,7 @@ import type { PayRefusal } from "../widgets/pay-refusal.js";
 import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
 import { cardMachineRefused } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
+import { settleCardMark, type CardOutcomeMark } from "./presented-reader.js";
 import { unknownAfterRefusalBeforeRoute, wholeTabErrorOf } from "./sale-refusals.js";
 import type { PresentedPaying } from "./till-app-types.js";
 
@@ -30,8 +31,10 @@ interface PresentedTenderHost {
   refuse(id: number, error: CounterError): void;
   unanswered(billId: string): ConfirmPaymentDetail | undefined;
   close(id: number): void;
-  showRefusal(id: number, refusal: PayRefusal): void;
+  showRefusal(id: number, refusal: PayRefusal | null): void;
   rereadSetup(): void;
+  /** Reads the table's bills again, answering whether they were read. */
+  rereadBills(): Promise<boolean>;
 }
 
 /** Nothing is recorded under a card machine refusal, so Pay's machine picker shows it and setup is
@@ -65,6 +68,20 @@ export function wholeTender(
 
 export class PresentedTender {
   constructor(private readonly host: PresentedTenderHost) {}
+
+  /** Pay just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. */
+  opened(marks: Map<string, CardOutcomeMark>, api: TillApi): void {
+    const open = this.host.current();
+    if (open === null) return;
+    void settleCardMark(marks, api, open.billId, {
+      idle: () => !this.host.submitting() && this.host.current(open.id) !== null,
+      reread: async (settled) => {
+        if (settled) this.host.close(open.id);
+        return await this.host.rereadBills();
+      },
+      redraw: () => this.host.showRefusal(open.id, null),
+    });
+  }
 
   /** The presented bill's whole-payment sheet reopens locked on a tender that got no answer. */
   async pay(detail: PresentedPayDetail): Promise<void> {

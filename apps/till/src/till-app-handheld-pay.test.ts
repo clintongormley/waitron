@@ -2984,6 +2984,45 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
+  /** The table's Pay closed on a reader timeout and opened again, the box then holding that card as
+   * `state` and the table's bills as `bills`. */
+  async function reopenedOnceEnded(state: "received" | "failed", bills: PartyBill[]) {
+    const dropWholeBill = vi.fn();
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({
+      pay: readerSend("timeout"),
+      dropWholeBill,
+      getPartyBills,
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          payments: [paymentOf({ method: "card", entry: "reader", submissionId: "sub-1", state })],
+        }),
+      ),
+    });
+    await takeOnReader(el);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    emit(presented(el)!, "presented-pay-close");
+    await vi.waitFor(() => expect(presented(el)).toBeNull());
+    getPartyBills.mockResolvedValue(bills);
+    emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+    return { el, dropWholeBill };
+  }
+
+  it("the presented Pay opened again once the box has ended the card as not taken offers every way", async () => {
+    const { el, dropWholeBill } = await reopenedOnceEnded("failed", [placedBill]);
+
+    await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
+    expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-4", "sub-1");
+  });
+
+  it("the presented Pay opened again once the box has taken part of the bill on the card offers every way for what is still owed", async () => {
+    const { el } = await reopenedOnceEnded("received", [{ ...placedBill, outstanding: "32.00" }]);
+
+    await vi.waitFor(() => expect(tenders(el)).toEqual(["on", "on", "on"]));
+    expect(presented(el)!.amount).toBe("32.00");
+  });
+
   it("the presented Pay closed after a reader timeout and opened again says a payment could not be confirmed, until the reader answers", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });

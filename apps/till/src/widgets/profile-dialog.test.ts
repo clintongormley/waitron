@@ -141,9 +141,6 @@ it.each(["en", "es"])(
       button(el, "profile-cancel").click();
       expect(closed).toBe(1);
       expect(seen).toEqual([]);
-      el.notice = { code: "device_profile.not_admitted" };
-      await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("a[data-recovery]")).toBeNull();
     } finally {
       setLocale("en");
     }

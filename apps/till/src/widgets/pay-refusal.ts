@@ -43,7 +43,7 @@ export interface PayRefusal {
   dishName?: string;
   /** The payment refused was a card already charged on a terminal the box does not talk to. */
   manualCard?: true;
-  /** The box answered Check again with this payment still pending. */
+  /** The box answered Check again without settling this payment. */
   checkedAgain?: true;
   /** Only the card reader's payment was refused: Cash takes the same payment. */
   cashTakes?: true;
@@ -121,6 +121,8 @@ export function refusalText(
     return t("sale.charged_disk_full");
   if (refusal.code === "sale.charged_not_recorded" && refusal.reason === "clock_unusable")
     return t(billPayment ? "bill_pay.charged_clock_unusable" : "sale.charged_clock_unusable");
+  if (refusal.code === "sale.charged_not_recorded" && billPayment)
+    return t("bill_pay.charged_not_recorded");
   if (refusal.code === "device.forbidden_action" && refusal.action === "pay")
     return t("card_reader.not_set_up");
   if (refusal.code === "bill.tip_not_allowed" && refusal.chargeable !== undefined)

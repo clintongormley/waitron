@@ -1363,6 +1363,13 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       role.role === "card_terminal" ? { ...role, choices: [] } : role,
     ),
   };
+  const busyReaders = {
+    roles: equipmentWith(null).roles.map((role) =>
+      role.role === "card_terminal"
+        ? { ...role, choices: role.choices.map((choice) => ({ ...choice, busy: true })) }
+        : role,
+    ),
+  };
   it("leaves the manager out where a reader can still be picked for Check again", async () => {
     const el = await mount({ readerOnly: true, equipment: equipmentWith(null) });
 
@@ -1376,6 +1383,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       over: { capabilities: ["hand-keyed-card-payment"] },
     },
     { device: "has no reader it can pick", over: { equipment: noReader } },
+    { device: "has only readers in use elsewhere", over: { equipment: busyReaders } },
   ] as { device: string; over: Partial<TillPresentedPayDialog> }[])(
     "asks for a manager alone, with no link, where the device $device, so Check again cannot be pressed",
     async ({ over }) => {

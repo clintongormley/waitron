@@ -388,6 +388,13 @@ export class TillApi extends FindBillApi {
       : undefined;
   }
 
+  /** Drops the unanswered request sent as `submissionId`, which the box has ended, so the next payment
+   * on the bill is a new one. */
+  dropWholeBill(id: string, submissionId: string): void {
+    if (this.#unansweredWholeBills.get(id)?.request.submissionId === submissionId)
+      this.#unansweredWholeBills.delete(id);
+  }
+
   /** Pay by reader. A placed order pays for the stored bill. A decline is an outcome. */
   pay(
     req: {

@@ -208,6 +208,8 @@ export const galicianRecovery = {
     "Comproba de novo ou pídelle a unha persoa responsable que finalice o pagamento no panel.",
   "bill_pay.manager_finalises":
     "Pídelle a unha persoa responsable que finalice o pagamento no panel.",
+  "bill_pay.charged_not_recorded":
+    "Fíxose o cobramento con tarxeta, pero non se rexistrou o pagamento.",
   "sale.unconfirmed": "O servidor non respondeu. Pode que a venda se completase.",
   "server.waiting_sales": "Agora mesmo ningún servidor acepta vendas.",
   "server.checking_backup":

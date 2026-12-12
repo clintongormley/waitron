@@ -6944,7 +6944,7 @@ describe("till-app: a bill payment on the card reader", () => {
         onReader("pending", "pending", { reserved: "40.00", outstanding: "80.00" }),
       );
     const el = await takeOnReader(takeBillPayment);
-    const charged = codeMessage("sale.charged_not_recorded");
+    const charged = t("bill_pay.charged_not_recorded");
     expect(confirmationLine(el)).toBe(charged);
     await press(el, "[data-pay-confirm]");
     expect(confirmationLine(el)).toBe(`${charged} ${t("bill_pay.recheck_or_manager")}`);
@@ -6954,6 +6954,21 @@ describe("till-app: a bill payment on the card reader", () => {
 
     expect(confirmationLine(el)).toBe(`${charged} ${t("bill_pay.recheck_or_manager")}`);
     expectCheckAgainWithoutLink(el);
+  });
+
+  it("a later answer that the charged card cannot be recorded for another cause replaces the full disk, and offers a manager", async () => {
+    const takeBillPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "sale.charged_not_recorded", reason: "disk_full" })
+      .mockRejectedValue({ code: "sale.charged_not_recorded", reason: "issuance_refused" });
+    const el = await takeOnReader(takeBillPayment);
+    expect(confirmationLine(el)).toBe(t("sale.charged_disk_full"));
+
+    await press(el, "[data-pay-confirm]");
+
+    expect(confirmationLine(el)).toBe(
+      `${t("bill_pay.charged_not_recorded")} ${t("bill_pay.recheck_or_manager")}`,
+    );
   });
 
   it("A1399: a cash full-disk refusal without a row keeps the form unlocked", async () => {

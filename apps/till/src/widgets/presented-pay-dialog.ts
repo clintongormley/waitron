@@ -163,7 +163,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** Pay's own card on this bill has an unknown outcome: only the reader takes a payment, and Cash
    * and Other card machine are greyed out. */
   @property({ type: Boolean }) readerOnly = false;
-  /** The box answered that card's Check again with no outcome. */
+  /** The box answered that card's Check again without settling it. */
   @property({ type: Boolean }) checkedAgain = false;
   /** The box records that card by itself once its disk or clock is right. */
   @property({ type: Boolean }) recordedLater = false;
@@ -604,7 +604,7 @@ export class TillPresentedPayDialog extends LitElement {
     const checkAgain = !unsettled
       ? null
       : !this.takesReaderCard ||
-          (payNeedsReader(this) && readerChoices(this.equipment).length === 0)
+          (payNeedsReader(this) && readerChoices(this.equipment).every((reader) => reader.busy))
         ? "unavailable"
         : this.checkedAgain
           ? "pressed"

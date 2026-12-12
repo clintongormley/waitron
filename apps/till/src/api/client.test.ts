@@ -1807,6 +1807,33 @@ describe("TillApi", () => {
     expect(postedBodies(fetchStub)).toHaveLength(1);
   });
 
+  it("sends a new payment once the unanswered one is dropped, and not when another is named", async () => {
+    const fetchStub = wholeBillReplies("placed", "1.50", undefined, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    fetchStub.mockImplementation(async (_: string, init: RequestInit) =>
+      jsonResponse(
+        init.method === "GET"
+          ? { status: "placed", total: "1.50", outstanding: "1.50", payments: [] }
+          : { outcome: "pending", payment: { state: "pending" } },
+      ),
+    );
+    const api = new TillApi("", fetchStub);
+    const card = { method: "card", amount: "1.50" } as const;
+    const send = () => api.collectOrder("wo1", card, undefined, null, null).catch(() => undefined);
+    const ids = () => postedBodies(fetchStub).map(({ submissionId }) => submissionId as string);
+    await send();
+
+    api.dropWholeBill("wo1", "another");
+    await send();
+    expect(ids()[1]).toBe(ids()[0]);
+
+    api.dropWholeBill("wo1", ids()[0]!);
+    await send();
+    expect(ids()).toHaveLength(3);
+    expect(ids()[2]).not.toBe(ids()[0]);
+  });
+
   it.each(["tender", "sign-in"])(
     "reads again before paying after the %s changes",
     async (change) => {
