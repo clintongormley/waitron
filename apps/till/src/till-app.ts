@@ -6896,6 +6896,7 @@ export class TillApp extends LitElement {
       .takesCash=${this.#takesCash()}
       .readerOnly=${readerOnly}
       .checkedAgain=${this.#unknownCardOutcome.get(open.billId)?.checkedAgain === true}
+      .recordedLater=${this.#unknownCardOutcome.get(open.billId)?.recordedLater === true}
       .capabilities=${this.capabilities}
       .equipment=${this.deviceEquipment}
       .notice=${this.nfcNotice}

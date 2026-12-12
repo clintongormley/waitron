@@ -1388,6 +1388,23 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     },
   );
 
+  it.each([
+    { device: "a reader", over: {} },
+    { device: "no reader it can pick", over: { equipment: noReader } },
+  ] as { device: string; over: Partial<TillPresentedPayDialog> }[])(
+    "leaves the manager out, on a device with $device, for a card the box has yet to record",
+    async ({ over }) => {
+      const el = await mount({
+        readerOnly: true,
+        checkedAgain: true,
+        recordedLater: true,
+        ...over,
+      });
+
+      expect(line(el)).toBe(said());
+    },
+  );
+
   it("leaves the manager out over a refusal that names a recovery page", async () => {
     const refusal = { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" };
     const el = await mount({ readerOnly: true, checkedAgain: true, refusal });

@@ -2959,6 +2959,31 @@ describe("a presented bill on a handheld", () => {
     expect(line()).toBe(t("bill_pay.card_declined"));
   });
 
+  it.each(["disk_full", "clock_unusable", "clock_unconfirmed"])(
+    "Check again answered as still pending offers no manager for a card the box has yet to record for %s",
+    async (reason) => {
+      const answer = (outcome: () => unknown) =>
+        vi.fn(async (_req: unknown, options?: { onSubmission?: (id: string) => void }) => {
+          options?.onSubmission?.("sub-1");
+          return (await outcome()) as never;
+        });
+      const pay = answer(() =>
+        Promise.reject({ code: "sale.charged_not_recorded", reason, status: 507 }),
+      );
+      const { el } = await openPresented({ pay });
+      await takeOnReader(el);
+
+      pay.mockImplementation(answer(() => ({ outcome: "timeout", pending: true })));
+      await takeOnReader(el);
+
+      expect(pay).toHaveBeenCalledTimes(2);
+      const line = inPresented(el, "wt-form-actions")!.shadowRoot!.querySelector<HTMLElement>(
+        '[role="alert"]',
+      )!;
+      expect(text(line)).toBe(t("deferred_close.payment_unconfirmed"));
+    },
+  );
+
   it("the presented Pay closed after a reader timeout and opened again says a payment could not be confirmed, until the reader answers", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });

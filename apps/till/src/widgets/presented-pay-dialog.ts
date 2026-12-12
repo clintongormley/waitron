@@ -165,6 +165,8 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) readerOnly = false;
   /** The box answered that card's Check again with no outcome. */
   @property({ type: Boolean }) checkedAgain = false;
+  /** The box records that card by itself once its disk or clock is right. */
+  @property({ type: Boolean }) recordedLater = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
     return this.capabilities.includes("hand-keyed-card-payment");
@@ -597,7 +599,8 @@ export class TillPresentedPayDialog extends LitElement {
     const retry =
       this.shownRefusal?.code === "declined" ||
       (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
-    const unsettled = this.readerOnly && this.shownRefusal?.recoveryUrl === undefined;
+    const unsettled =
+      this.readerOnly && !this.recordedLater && this.shownRefusal?.recoveryUrl === undefined;
     const checkAgain = !unsettled
       ? null
       : !this.takesReaderCard ||
