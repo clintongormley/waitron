@@ -1,5 +1,5 @@
 import { useLocale } from "../testing/locale-setup.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { chooseOption, formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
@@ -286,7 +286,10 @@ describe("purchase-form", () => {
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
 
-  it("blocks confirm with lines_required under the VAT breakdown when every line is removed", async () => {
+  it("blocks confirm with shared field feedback under the VAT breakdown when every line is removed", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
     const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
     await setInput(el, "supplier-tax-id", "B1");
     await setInput(el, "supplier-name", "X");
@@ -299,9 +302,14 @@ describe("purchase-form", () => {
     el.addEventListener("create-purchase", () => (fired = true));
     await click(el, "confirm");
     expect(fired).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-test=lines-error]")!.textContent).toContain(
-      codeMessage("purchase.lines_required", "es-ES"),
-    );
+    const heading = el.shadowRoot!.querySelector("h3.lines-title")!;
+    const message = el.shadowRoot!.querySelector("[data-test=lines-error]")!;
+    const addLine = el.shadowRoot!.querySelector("[data-test=add-line]")!;
+    expect(message.textContent).toContain(codeMessage("purchase.lines_required", "es-ES"));
+    const messageBox = message.getBoundingClientRect();
+    expect(messageBox.top - heading.getBoundingClientRect().bottom).toBe(8);
+    expect(addLine.getBoundingClientRect().top - messageBox.bottom).toBe(12);
+    expect(getComputedStyle(message).contain).toBe("inline-size");
     expect(await bottomOf(el)).toBeNull();
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
 

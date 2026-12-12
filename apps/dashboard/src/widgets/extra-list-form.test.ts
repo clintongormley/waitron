@@ -821,7 +821,7 @@ it("sends one wt-cancel when its dialog is dismissed with Escape while the form 
   expect(cancels).toBe(1);
 });
 
-it("paints its own error text with the danger token and keeps the row controls tappable", async () => {
+it("paints field errors with shared feedback and keeps the row controls tappable", async () => {
   const { el, host } = await mount();
   host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
   host.style.setProperty("--wt-tap-min", "44px");
@@ -831,6 +831,7 @@ it("paints its own error text with the danger token and keeps the row controls t
 
   const error = el.shadowRoot!.querySelector<HTMLElement>('[data-test="items-error"]')!;
   expect(getComputedStyle(error).color).toBe("rgb(13, 14, 15)");
+  expect(getComputedStyle(error).contain).toBe("inline-size");
 
   el.value = baconTwice;
   await el.updateComplete;
@@ -840,6 +841,7 @@ it("paints its own error text with the danger token and keeps the row controls t
     '[data-test="item-1-product-error"]',
   )!;
   expect(getComputedStyle(duplicate).color).toBe("rgb(13, 14, 15)");
+  expect(getComputedStyle(duplicate).contain).toBe("inline-size");
 
   const handle = el.shadowRoot!.querySelector<HTMLElement>(
     `[data-test="drag-${

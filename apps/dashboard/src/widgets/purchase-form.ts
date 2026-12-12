@@ -1,3 +1,4 @@
+import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -156,11 +157,12 @@ function inRange(value: string, min: number, max: number): boolean {
 export class PurchaseForm extends LitElement {
   static override styles = [
     baseStyles,
+    fieldStyles,
     css`
       :host {
         display: block;
       }
-      .field {
+      .purchase-field {
         display: block;
         margin-bottom: var(--wt-space-4);
       }
@@ -194,10 +196,8 @@ export class PurchaseForm extends LitElement {
       wt-combobox.line-field {
         min-width: max-content;
       }
-      .error {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
-        margin: 0 0 var(--wt-space-3);
+      .lines-feedback {
+        margin-block: 0 var(--wt-space-3);
       }
       .number-warning {
         color: var(--wt-color-text);
@@ -607,7 +607,7 @@ export class PurchaseForm extends LitElement {
         @wt-close=${() => this.#onClose()}
       >
         <wt-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           name="supplier-tax-id"
           autocapitalize="none"
@@ -622,7 +622,7 @@ export class PurchaseForm extends LitElement {
             this.#onFieldChange(e, "supplierTaxId")}
         ></wt-input>
         <wt-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           name="supplier-name"
           data-test="supplier-name"
@@ -633,7 +633,7 @@ export class PurchaseForm extends LitElement {
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "supplierName")}
         ></wt-input>
         <wt-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           name="supplier-invoice-number"
           autocapitalize="none"
@@ -649,7 +649,7 @@ export class PurchaseForm extends LitElement {
         ></wt-input>
         ${this.#reusedYears().map((year) => html`<p class="number-warning" role="status" data-test="number-year-warning">${t("purchase.number_used_in_year").replace("{year}", year)}</p>`)}
         <wt-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           type="date"
           name="issued-on"
@@ -661,7 +661,7 @@ export class PurchaseForm extends LitElement {
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "issuedOn")}
         ></wt-input>
         <wt-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           type="date"
           name="received-on"
@@ -673,7 +673,7 @@ export class PurchaseForm extends LitElement {
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "receivedOn")}
         ></wt-input>
         <wt-price-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           fixed-unit
           locale=${currentLocale()}
@@ -687,7 +687,7 @@ export class PurchaseForm extends LitElement {
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "total")}
         ></wt-price-input>
         <wt-combobox
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           name="regime"
           data-test="regime"
@@ -700,7 +700,7 @@ export class PurchaseForm extends LitElement {
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onRegimeChange(e)}
         ></wt-combobox>
         <wt-price-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           name="deductible-proportion"
           fixed-unit
@@ -716,7 +716,7 @@ export class PurchaseForm extends LitElement {
             this.#onFieldChange(e, "deductibleProportion")}
         ></wt-price-input>
         <wt-input
-          class="field"
+          class="purchase-field"
           ?disabled=${this.busy}
           name="note"
           data-test="note"
@@ -729,7 +729,7 @@ export class PurchaseForm extends LitElement {
         <h3 class="lines-title">${t("purchase.lines")}</h3>
         ${
           errors.lines
-            ? html`<p class="error" data-test="lines-error">${errors.lines}</p>`
+            ? html`<p class="error lines-feedback" data-test="lines-error">${errors.lines}</p>`
             : nothing
         }
         ${this.lines.map((line, i) => this.#renderLine(line, i, errors))}
