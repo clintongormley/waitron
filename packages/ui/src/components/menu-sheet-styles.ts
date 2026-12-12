@@ -200,9 +200,10 @@ export const sheetSlideStyles = css`
  * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
  * takes an open one's place (`data-in-place`) does not move. */
 export const stepSheetRules = css`
-  /* The menu it continues still veils the page. */
+  /* The menu it continues still veils the page. Not display: none, under which the fade this one
+     goes on with (carryVeilOn) would not run. */
   :host([data-over-menu]) [popover]::before {
-    display: none;
+    visibility: hidden;
   }
   :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);

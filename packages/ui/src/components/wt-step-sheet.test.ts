@@ -46,7 +46,8 @@ const sheet = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part=
 const veil = (el: Element) => getComputedStyle(layer(el), "::before");
 const nativeDialog = (el: Element) =>
   el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
-const veiled = (of: CSSStyleDeclaration) => of.content !== "none" && of.display !== "none";
+const veiled = (of: CSSStyleDeclaration) =>
+  of.content !== "none" && of.display !== "none" && of.visibility === "visible";
 const handle = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
 const back = (el: Element) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]');
 
@@ -2931,6 +2932,8 @@ describe("how a sheet comes in", () => {
   const SLOW = 'style="--wt-duration-move: 9s; --wt-space-4: 23px"';
   const FADE = { property: "opacity", path: ["0", "1"], easing: "ease-out", duration: 9000 };
   const move = (from: string) => ({ ...SLIDE, path: [from, "none"] });
+  const MENU =
+    '<wt-row-actions label="Dish" bottom-sheet style="position: fixed; top: 600px; left: 20px; --wt-duration-move: 9s"><button>Cancel</button></wt-row-actions>';
   const veilMoves = (el: Element) => transitionsOf(layer(el), "::before");
 
   beforeEach(async () => {
@@ -3048,13 +3051,14 @@ describe("how a sheet comes in", () => {
   });
 
   it.each([390, 1280])(
-    "taking over from its anchor's open menu at %i wide, appears in place under a full veil",
+    "taking over from its anchor's menu, settled open, at %i wide, appears in place under a full veil",
     async (width) => {
       await page.viewport(width, 900);
-      const menu = (await mount(
-        '<wt-row-actions label="Dish" bottom-sheet style="position: fixed; top: 600px; left: 20px; --wt-duration-move: 9s"><button>Cancel</button></wt-row-actions>',
-      )) as WtRowActions;
+      const menu = (await mount(MENU)) as WtRowActions;
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await frames(2);
+      const menuLayer = menu.shadowRoot!.querySelector("[popover]")!;
+      for (const run of menuLayer.getAnimations({ subtree: true })) run.finish();
       const step = document.createElement("wt-step-sheet") as WtStepSheet;
       step.setAttribute("style", "--wt-duration-move: 9s");
       step.anchor = menu;
@@ -3064,7 +3068,6 @@ describe("how a sheet comes in", () => {
       step.open = true;
       await step.updateComplete;
       await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
-      const menuLayer = menu.shadowRoot!.querySelector("[popover]")!;
       expect(menuLayer.matches(":popover-open")).toBe(false);
       expect(menuLayer.getAnimations({ subtree: true })).toEqual([]);
       expect(layer(step).getAnimations({ subtree: true })).toEqual([]);
@@ -3089,9 +3092,7 @@ describe("how a sheet comes in", () => {
     "Back at %i wide, the step %s as its menu shows again: the menu appears in place under a full veil",
     async (width, leaves) => {
       await page.viewport(width, 900);
-      const menu = (await mount(
-        '<wt-row-actions label="Dish" bottom-sheet style="position: fixed; top: 600px; left: 20px; --wt-duration-move: 9s"><button>Cancel</button></wt-row-actions>',
-      )) as WtRowActions;
+      const menu = (await mount(MENU)) as WtRowActions;
       const step = document.createElement("wt-step-sheet") as WtStepSheet;
       step.anchor = menu;
       step.innerHTML = ROWS;
@@ -3117,6 +3118,79 @@ describe("how a sheet comes in", () => {
       menu.show();
       await expect.poll(() => transitionsOf(surface)).not.toEqual([]);
       expect(transitionsOf(menuLayer, "::before")).toEqual([FADE]);
+    },
+  );
+
+  /** The one fade running on `layer`'s veil. */
+  function veilFade(layer: Element): Animation {
+    const runs = layer
+      .getAnimations({ subtree: true })
+      .filter(({ effect }) => (effect as KeyframeEffect).pseudoElement === "::before");
+    expect(runs).toHaveLength(1);
+    return runs[0]!;
+  }
+  const strength = (layer: Element) => Number(getComputedStyle(layer, "::before").opacity);
+
+  /** Puts `layer`'s veil a third of the way through its fade, and answers how strong it is. */
+  function partWay(layer: Element): number {
+    veilFade(layer).currentTime = 3000;
+    const held = strength(layer);
+    expect(held).toBeGreaterThan(0.3);
+    expect(held).toBeLessThan(0.7);
+    return held;
+  }
+  function carriesOn(layer: Element, held: number): void {
+    expect(strength(layer)).toBeCloseTo(held, 1);
+    expect(strength(layer)).toBeGreaterThanOrEqual(held);
+    veilFade(layer).finish();
+    expect(strength(layer)).toBe(1);
+  }
+
+  it.each([390, 1280])(
+    "taken from a menu still fading in at %i wide, the veil carries on from the strength the menu's had",
+    async (width) => {
+      await page.viewport(width, 900);
+      const menu = (await mount(MENU)) as WtRowActions;
+      const step = document.createElement("wt-step-sheet") as WtStepSheet;
+      step.setAttribute("style", "--wt-duration-move: 9s");
+      step.anchor = menu;
+      step.innerHTML = ROWS;
+      host.append(step);
+      await step.updateComplete;
+      menu.show();
+      await frames(2);
+      const held = partWay(menu.shadowRoot!.querySelector("[popover]")!);
+
+      step.open = true;
+      await step.updateComplete;
+      await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
+      expect(veiled(veil(step))).toBe(true);
+      carriesOn(layer(step), held);
+      expect(transitionsOf(sheet(step)), "the sheet itself stays put").toEqual([]);
+    },
+  );
+
+  it.each([390, 1280])(
+    "Back at %i wide from a step still fading in, the menu's veil carries on from the strength the step's had",
+    async (width) => {
+      await page.viewport(width, 900);
+      const menu = (await mount(MENU)) as WtRowActions;
+      const step = document.createElement("wt-step-sheet") as WtStepSheet;
+      step.setAttribute("style", "--wt-duration-move: 9s");
+      step.anchor = menu;
+      step.innerHTML = ROWS;
+      step.open = true;
+      host.append(step);
+      await step.updateComplete;
+      await frames(2);
+      const held = partWay(layer(step));
+
+      menu.show();
+      step.open = false;
+      await step.updateComplete;
+      await frames(2);
+      carriesOn(menu.shadowRoot!.querySelector("[popover]")!, held);
+      expect(transitionsOf(actionSheetPart(menu.shadowRoot!, "sheet"))).toEqual([]);
     },
   );
 });

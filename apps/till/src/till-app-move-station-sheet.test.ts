@@ -268,7 +268,10 @@ describe("a table's sent dish moves station in a step sheet", () => {
         veils: open.filter(([layer]) => {
           const veil = getComputedStyle(layer!, "::before");
           return (
-            veil.display !== "none" && veil.opacity === "1" && veil.backdropFilter === "blur(4px)"
+            veil.display !== "none" &&
+            veil.visibility === "visible" &&
+            veil.opacity === "1" &&
+            veil.backdropFilter === "blur(4px)"
           );
         }).length,
       });

@@ -33,6 +33,7 @@ import {
   stepSheetRules,
 } from "./menu-sheet-styles.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
+import { carryVeilOn } from "./menu-sheet-veil.js";
 
 const SWIPE_CLOSE_PX = 60;
 
@@ -484,9 +485,9 @@ export class WtStepSheet extends LitElement {
       this.#menu =
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
       this.toggleAttribute("data-over-menu", this.#menu !== null);
-      this.#setInPlace(this.#menu !== null);
       if (this.anchor) stepsFrom.set(this.anchor, this);
       this.layer.showPopover();
+      this.#setInPlace(this.#menu);
       surfaceShown(this.layer);
       windowToggled(this, true);
     }
@@ -496,7 +497,7 @@ export class WtStepSheet extends LitElement {
       anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
     // Back to a menu whose step is still open.
     const step = actions && stepsFrom.get(actions.host);
-    if (actions) this.#setInPlace(step !== undefined && step.#isShown());
+    if (actions) this.#setInPlace(step !== undefined && step.#isShown() ? step.layer : null);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {
@@ -540,8 +541,10 @@ export class WtStepSheet extends LitElement {
     this.#takeOver();
   }
 
-  #setInPlace(inPlace: boolean): void {
-    for (const each of [this, this.#openLayer]) each?.toggleAttribute("data-in-place", inPlace);
+  #setInPlace(replaced: HTMLElement | null): void {
+    for (const each of [this, this.#openLayer])
+      each?.toggleAttribute("data-in-place", replaced !== null);
+    if (replaced) carryVeilOn(replaced, this.#openLayer);
   }
 
   /** Closes the anchor's menu in the frame this step is first seen, so no frame shows neither. */
@@ -585,7 +588,7 @@ export class WtStepSheet extends LitElement {
       from && { place: from, same: from === this.#panelPlace },
       actions?.preferBelow ? "below" : "above",
       this.dockToBar,
-      this.#floorTop(),
+      this.floor ? drawnBox(this.floor)?.top : undefined,
       this.clear ? drawnBox(this.clear) : undefined,
       actions?.opensOver,
     );
@@ -694,10 +697,6 @@ export class WtStepSheet extends LitElement {
     this.#roomIn = null;
   }
 
-  #floorTop(): number | undefined {
-    return this.floor ? drawnBox(this.floor)?.top : undefined;
-  }
-
   /** Focuses the first enabled row marked `data-sheet-start`, or the first Tab stop inside it, when
    * it can take one, else the first enabled row control, else Back, else the sheet, once the slotted elements have drawn: a row not yet drawn holds no
    * control to find. With `unlessInside`, focus that has come back inside the sheet meanwhile stays
@@ -742,7 +741,7 @@ export class WtStepSheet extends LitElement {
     this.removeAttribute("data-placing");
     this.removeAttribute("data-over-menu");
     this.removeAttribute("data-centered");
-    this.#setInPlace(false);
+    this.#setInPlace(null);
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
