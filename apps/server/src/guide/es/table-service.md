@@ -1389,8 +1389,8 @@ zona vacía para volver a ver toda la sala.
 Toca **Leyenda** en la parte superior del mapa, o encima de los mapas en **Todas las zonas**, para ver
 qué significa cada color y borde de las mesas.
 
-En el móvil o en la caja, con una ventana abierta en **Mesas**, o en el **Mostrador** hasta que el
-pedido esté pagado, Atrás la cierra y te deja en la misma pantalla.
+En el móvil o en la caja, con una ventana abierta en **Mesas**, o en el **Mostrador** cuando no se
+muestra **Pagado**, Atrás la cierra y te deja en la misma pantalla.
 
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
 selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
@@ -1781,8 +1781,8 @@ para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás** vuelve all�
 anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
 con importe pendiente abre la misma pantalla con lo que queda por pagar. **Atrás** o Esc vuelve al
 momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
-**Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás** o Esc vuelve al
-pedido al momento y no cobra nada.
+**Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás**, el botón Atrás
+del navegador o Esc vuelve al pedido al momento y no cobra nada.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre la cámara y las listas
 de hardware. Escanea las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
