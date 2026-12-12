@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead } from "@waitron/module";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
@@ -31,6 +32,14 @@ import type { CapabilityFlag } from "./layout.js";
 import { pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+
+/** Opens the zone picker, whose button names the zone shown, and waits for it to stop: a tap aimed
+ * at a row still below the bar misses it. */
+async function openZones(shown: string) {
+  const button = page.getByRole("button", { name: shown, exact: true });
+  await button.click();
+  await slidIn(actionSheetPart(button.element().getRootNode() as ShadowRoot));
+}
 
 const items = [{ lineId: "lager", quantity: "1.500" }];
 const ready: TableSignal = {
@@ -301,7 +310,7 @@ it.each([true, false])(
     });
     const el = await phone({ getTablesState, listGroups, fireGroup });
     const fire = page.getByRole("button", { name: "Fire · 4", exact: true });
-    await page.getByRole("button", { name: "Comedor", exact: true }).click();
+    await openZones("Comedor");
     await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
     await expect.element(fire).toBeVisible();
     (fire.element() as HTMLElement).focus();
@@ -444,7 +453,7 @@ it("shows the chosen collection station across the device’s zones until staff 
     markServed,
   });
 
-  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await openZones("Comedor");
   await page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ }).click();
   const heading = page.getByRole("heading", { name: "Bar", exact: true });
   const table4 = page.getByRole("button", { name: "Collected · 4", exact: true });
@@ -472,7 +481,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
   await expect.element(page.getByText("To collect", { exact: true })).toBeVisible();
   await expect.element(heading).toBeVisible();
-  await page.getByRole("button", { name: "Bar", exact: true }).click();
+  await openZones("Bar");
   await page.getByRole("menuitemradio", { name: "Comedor", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Comedor", exact: true })).toBeVisible();
   await expect.element(heading).not.toBeInTheDocument();
@@ -485,7 +494,7 @@ it("keeps the station collection Undo bar one row gap above the remaining dishes
       { ...table7, signals: [ready] },
     ]),
   });
-  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await openZones("Comedor");
   await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
   await collect().click();
   await expect.element(undo()).toBeVisible();
@@ -526,7 +535,7 @@ it("fits three station rows above the footer on a sideways 844 × 390 demo till"
   });
   asPage(host, el);
   await toFloor(el);
-  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await openZones("Comedor");
   await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
   await expect.element(page.getByText("To collect · 3 tables", { exact: true })).toBeVisible();
   const rows = floor(el)!.shadowRoot!.querySelectorAll(".station-collection [data-job=ready]");
@@ -649,7 +658,7 @@ it.each(["Floor", "station"])(
     const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
     await phone({ markServed, getTablesState });
     if (view === "station") {
-      await page.getByRole("button", { name: "Comedor", exact: true }).click();
+      await openZones("Comedor");
       await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
     }
     const before = getTablesState.mock.calls.length;
