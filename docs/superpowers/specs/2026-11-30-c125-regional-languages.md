@@ -335,6 +335,14 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | Diòxid de sofre i sulfits | «Diòxid de sofre i sulfits en quantitats superiors a 10 mg/kg» ([Generalitat de Catalunya, food information guide, §3](https://agricultura.gencat.cat/web/.content/04-alimentacio/etiquetatge-obligatori-aliments/enllacos-documents/fitxers-binaris/guia-breu-informacio-alimentaria-establiments-restauracio-aliments-no-envasats-envasats-llocs-venda-13-05-2015.pdf#page=5)) | The shared staff group name omits the guide’s concentration threshold. |
 | Nous de macadàmia o d’Austràlia | Editorial wording carried from the kitchen ticket. | Valencian retains «Anous». |
 
+### Galician staff allergen wording checked on 12 December 2026
+
+| Staff label | Source wording | Use in Waitron |
+| --- | --- | --- |
+| Cereais con glute; Orxo; Avea | «Cereais con glute» and «centeo, orxo, avea» ([A Coruña municipal markets’ food information guide, pp. 13–14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The shared staff lookup uses the existing kitchen ticket’s group and cereal names. |
+| Dióxido de xofre e sulfitos; Chícharos de raposo | «Dióxido de xofre e sulfitos» and «Chícharos de raposo» ([A Coruña guide, p. 13](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | Both match the kitchen ticket. |
+| Anacardos; Noces do Brasil; Noces de macadamia ou de Australia | «anacardos», «noces do Brasil» and «noces macadamia ou noces de Australia» ([A Coruña guide, p. 13](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)); «macadámias» ([Servizo Galego de Saúde, food labelling guide, p. 16](https://www.sergas.gal/gal/documentacionTecnica/docs/SaudePublica/Alimentos/Guia%20de%20indicacions%20obrigatorias%20no%20etiquetado%20dos%20produtos%20alimenticios.pdf#page=16)) | The macadamia phrase retains both names from the kitchen ticket. The guest catalogue keeps its own wording. |
+
 ### Producing and checking words
 
 Use agents to draft translations against the current English keys in the owning app or module.

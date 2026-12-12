@@ -592,6 +592,7 @@ describe("till-floor-screen", () => {
   it.each([
     ["ca-ES", "Aquesta zona no té taules"],
     ["ca-ES-valencia", "Esta zona no té taules"],
+    ["gl-ES", "Esta zona non ten mesas"],
   ])("names an empty zone in %s", async (locale, emptyMessage) => {
     const previous = currentLocale();
     setLocale(locale);

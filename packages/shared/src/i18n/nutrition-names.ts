@@ -96,6 +96,37 @@ const VALENCIAN_ALLERGENS = {
   macadamia: "Anous de macadàmia o d’Austràlia",
 } satisfies Record<AllergenCode | Kind, string>;
 
+const GALICIAN_ALLERGENS = {
+  gluten: "Cereais con glute",
+  crustaceans: "Crustáceos",
+  eggs: "Ovos",
+  fish: "Peixe",
+  peanuts: "Cacahuetes",
+  soybeans: "Soia",
+  milk: "Leite",
+  nuts: "Froitos de casca",
+  celery: "Apio",
+  mustard: "Mostaza",
+  sesame: "Grans de sésamo",
+  sulphites: "Dióxido de xofre e sulfitos",
+  lupin: "Chícharos de raposo",
+  molluscs: "Moluscos",
+  wheat: "Trigo",
+  rye: "Centeo",
+  barley: "Orxo",
+  oats: "Avea",
+  spelt: "Espelta",
+  kamut: "Trigo khorasan",
+  almonds: "Améndoas",
+  hazelnuts: "Abelás",
+  walnuts: "Noces",
+  cashews: "Anacardos",
+  pecans: "Pacanas",
+  brazil_nuts: "Noces do Brasil",
+  pistachios: "Pistachos",
+  macadamia: "Noces de macadamia ou de Australia",
+} satisfies Record<AllergenCode | Kind, string>;
+
 const allergenCodes = new Set<string>(ALLERGEN_CODES);
 const allergenKinds = new Set<string>([...CEREAL_KINDS, ...NUT_KINDS]);
 
@@ -106,6 +137,7 @@ export function nutritionWords(language: string): Readonly<Record<string, string
 function staffAllergenWords(locale: string): Readonly<Record<string, string>> {
   if (locale === "ca-ES-valencia") return VALENCIAN_ALLERGENS;
   if (locale === "ca" || locale === "ca-ES") return CATALAN_ALLERGENS;
+  if (locale === "gl" || locale === "gl-ES") return GALICIAN_ALLERGENS;
   const dash = locale.indexOf("-");
   const language =
     dash === -1 || /[\r\n\u2028\u2029]/.test(locale) ? locale : locale.slice(0, dash);
@@ -136,5 +168,6 @@ export function dietName(label: DietaryLabel, locale: string): string {
   if (locale === "ca" || locale === "ca-ES" || locale === "ca-ES-valencia") {
     return nutritionWords("ca")[label]!;
   }
+  if (locale === "gl" || locale === "gl-ES") return nutritionWords("gl")[label]!;
   return nutritionWords(locale === "es" || locale === "es-ES" ? "es" : "en")[label]!;
 }

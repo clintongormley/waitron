@@ -22,6 +22,15 @@ describe("staff nutrition names", () => {
     expect(dietName("vegetarian", "ca-ES-valencia")).toBe("Vegetarià");
   });
 
+  it.each(["gl", "gl-ES"])("uses the Galician staff allergen names in %s", (locale) => {
+    expect(allergenLabel("gluten", { kinds: ["barley"] }, locale)).toBe("Cereais con glute (Orxo)");
+    expect(nutritionWords("gl").barley).toBe("Cebada");
+  });
+
+  it.each(["gl", "gl-ES"])("uses the Galician diet wording in %s", (locale) => {
+    expect(dietName("no_fish", locale)).toBe("Sen peixe");
+  });
+
   it.each(["ca", "ca-ES-valencia"])("names every allergen and kind in %s", (locale) => {
     for (const code of ALLERGEN_CODES) {
       expect(allergenName(code, locale), code).toMatch(/\S/);

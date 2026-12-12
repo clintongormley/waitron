@@ -523,11 +523,18 @@ it.each([
   });
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("translates each Tables help topic in %s", (locale) => {
-  for (const key of floorHelpKeys) {
-    expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
-  }
-});
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "translates each Tables help topic in %s",
+  (locale) => {
+    const localized = Object.fromEntries(
+      floorHelpKeys.map((key) => [key, tillHelpText(key, locale)]),
+    );
+    for (const key of floorHelpKeys) {
+      expect(localized[key], key).not.toBe(tillHelpEnglish[key]);
+    }
+    checkWords(tillHelpEnglish, localized);
+  },
+);
 
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
@@ -813,6 +820,16 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Galician till Tables",
+    english: tillTables(tillEnglish),
+    base: tillTables(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till Tables refusals",
+    english: localizedCodeText(tillTableCodes, "en"),
+    base: localizedCodeText(tillTableCodes, "gl-ES"),
   },
   {
     name: "Galician till recovery and staff notices",
