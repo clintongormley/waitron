@@ -2323,6 +2323,7 @@ export class TillBillPayDialog extends LitElement {
         ? ""
         : this.#messages.bottom(new Map()) ||
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      recovery: recoveryLink(this.#shownRefusal),
       notice: this.notice,
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,

@@ -2783,7 +2783,8 @@ no word in front; a table held by another party with no name of its own reads "S
 
 `otherCardPay(view)` (`apps/till/src/widgets/other-card-pay.ts`) returns the whole screen, drawn
 through `quietPay`; the caller adds `otherCardPayStyles` to its styles. The caller holds the state
-and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `notice` (what a
+and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `recovery` (the
+refusal's recovery link, or `nothing`), `notice` (what a
 sticker's tap or scan did while the screen is open, drawn under the fields), `busy` and `ready`. The screen sends no events; it calls
 `choose(id)`, `type(reference)`, `record()` (It went through, and Enter in the operation number
 while It went through is enabled), `decline()` (It was declined) and `back()`. The same file's

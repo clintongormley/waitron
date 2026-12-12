@@ -209,13 +209,12 @@ it.each([
   expect(recoveryRefusalOf(value)).toBeUndefined();
 });
 
-it("a till refusal shown on Pay keeps its recovery page, the other machine's card and its cause", () => {
+it("a till refusal shown on Pay keeps its recovery page and the other machine's card", () => {
   setLocale("en");
   const refusal = payRefusalOf(
     {
       code: "sale.charged_not_recorded",
       recoveryUrl: "/check-card-payments",
-      reason: "clock_unusable",
       manualCard: true,
     },
     "The banner's words",
@@ -224,10 +223,9 @@ it("a till refusal shown on Pay keeps its recovery page, the other machine's car
     code: "sale.charged_not_recorded",
     text: "The banner's words",
     recoveryUrl: "/check-card-payments",
-    reason: "clock_unusable",
     manualCard: true,
   });
-  expect(refusalText(refusal)).toBe(t("bill_pay.charged_clock_unusable"));
+  expect(refusalText(refusal)).toBe(t("recovery.charged"));
 });
 
 it("a till refusal shown on Pay drops a recovery page outside the dashboard and keeps its words", () => {

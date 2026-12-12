@@ -52,14 +52,13 @@ export interface PayRefusal {
 /** A till refusal as Pay shows it: `text` is its banner's words, and a recovery page it names is
  * kept for Pay's own words and link. */
 export function payRefusalOf(error: CounterError, text: string | TemplateResult): PayRefusal {
-  const { code, manualCard, reason } =
+  const { code, manualCard } =
     typeof error === "string" ? { code: error } : "code" in error ? error : { code: "sale.error" };
   return {
     code,
     text: typeof text === "string" ? text : t("sale.error"),
     ...recoveryRefusalOf(error),
     ...(manualCard === undefined ? {} : { manualCard }),
-    ...(reason === undefined ? {} : { reason }),
   };
 }
 
