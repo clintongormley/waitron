@@ -1385,6 +1385,24 @@ describe("service periods gate only added dishes and added stored quantities", (
     expect(after).toHaveLength(2);
   });
 
+  it("checks a saved lunch dish alongside a fresh breakfast dish the next day", async () => {
+    at(mondayAt("13:00"));
+    const v = await setupVenue({ timetable: true });
+    const held = await park(v, v.diningZone, v.toast.midday);
+    const [line] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
+    at(new Date("2026-10-06T10:00:00+02:00"));
+    expect(
+      await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+        workingOrderId: held.id,
+        step: "place",
+        lines: [
+          { workingOrderLineId: line!.id, menuItemId: v.toast.midday, quantity: "1" },
+          { menuItemId: v.toast.breakfast, quantity: "1" },
+        ],
+      }),
+    ).toMatchObject({ status: 200, body: { sends: true, deadEnds: [] } });
+  });
+
   it("previews routing of an unchanged stored line when its periods have been cleared", async () => {
     at(mondayAt("13:50"));
     const v = await mealVenue();
@@ -2226,6 +2244,31 @@ describe("a dish whose period ended earlier today", () => {
         ]),
       );
     });
+
+    it.each([false, true])(
+      "checks a parked lunch at Pay with prior agreement: %s",
+      async (agreed) => {
+        const { v, stationId, id, lineId } = agreed
+          ? await parkedAtLunch("14:05", (venue) => ({
+              lateSend: { menuIds: [venue.menus["Midday menu"]] },
+            }))
+          : await parkedAtLunch();
+        await splitToastRoutes(v, stationId, "lunch");
+        const deviceId = v.cookie.split("; ")[1]!.split("=")[1]!.split(".")[0]!;
+        await suite.db
+          .update(devices)
+          .set({ madeHereStationIds: [stationId] })
+          .where(eq(devices.id, deviceId));
+        at(mondayAt("14:05"));
+        expect(
+          await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+            step: "pay",
+            workingOrderId: id,
+            lines: [{ workingOrderLineId: lineId, menuItemId: v.toast.midday, quantity: "1" }],
+          }),
+        ).toMatchObject({ status: 200, body: { sends: true, needsPreparation: !agreed } });
+      },
+    );
 
     it("is sent when paid at 14:05 without asking, marked with no confirmer on the line, its ticket and its station's queue, never as agreed", async () => {
       const { v, printerId, stationId, id } = await parkedAtLunch();

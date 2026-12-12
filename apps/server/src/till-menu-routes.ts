@@ -43,7 +43,7 @@ import {
   unsentDishLines,
 } from "./working-order-kitchen-fire.js";
 import { judgeLateUnsent } from "./working-order-late-send.js";
-import { priceOrderLines } from "./working-order-pricing.js";
+import { priceOrderLines, STORED_ROUTE } from "./working-order-pricing.js";
 import { checkZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -222,11 +222,10 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           order === undefined
             ? await newOrderZoneIn(tx, session, lines.length, body.zoneId)
             : context?.zoneId;
-        const mode =
-          context?.serviceMode ??
-          (zoneId === undefined
-            ? "prepay"
-            : (await VENUE_SERVICE.resolveZoneContext(tx, zoneId)).serviceMode);
+        const zone =
+          context ??
+          (zoneId === undefined ? undefined : await VENUE_SERVICE.resolveZoneContext(tx, zoneId));
+        const mode = zone?.serviceMode ?? "prepay";
         const unsent = order === undefined ? undefined : await unsentDishLines(tx, order.id);
         const unsentCount = unsent?.length ?? lines.length;
         const sends =
@@ -304,6 +303,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const routing = routingOnce(tx, at);
         if (
           sends &&
+          body.step !== "pay" &&
           order &&
           unsent &&
           menuActive.some(({ line }) => line.workingOrderLineId !== undefined)
@@ -321,7 +321,11 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                 tx,
                 cfg,
                 body.workingOrderId ?? newId(),
-                menuActive.map(({ line }) => line),
+                menuActive.map(({ line }) =>
+                  line.workingOrderLineId === undefined
+                    ? line
+                    : { ...line, [STORED_ROUTE]: true as const },
+                ),
                 zoneId ?? undefined,
                 undefined,
                 "ignore",
@@ -390,6 +394,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             (await needsPreparation(
               await routing(),
               zoneId ?? null,
+              zone?.departmentId ?? null,
               await readMadeHereStations(tx, session.deviceId),
               priced,
               asked,
@@ -412,6 +417,7 @@ type LateRoute = { lateStationId: string | null; latePeriodId: string | null };
 async function needsPreparation(
   resolver: MakerResolver,
   zoneId: string | null,
+  departmentId: string | null,
   here: ReadonlySet<string>,
   priced: Awaited<ReturnType<typeof priceOrderLines>> | null,
   asked: readonly DeadEndLine[],
@@ -431,8 +437,9 @@ async function needsPreparation(
     }
   }
   if (!priced) return false;
+  const offers = new Map(priced.offers.offers.map((offer) => [offer.id, offer]));
   const rows = priced.lineRows.map((row, i) => {
-    const late = priced.lineContexts[i]!.late;
+    const { late, setMenuOffer, menuItemId } = priced.lineContexts[i]!;
     const saved = byParent.get(row.parentLineId ?? row.id!);
     return {
       id: row.id!,
@@ -440,8 +447,8 @@ async function needsPreparation(
       parentLineId: row.parentLineId ?? null,
       latePeriodId: saved?.latePeriodId ?? late?.periodId ?? null,
       lateStationId: saved?.lateStationId ?? late?.stationId ?? null,
-      menuId: null,
-      offerDepartmentId: null,
+      menuId: (setMenuOffer?.offer ?? offers.get(menuItemId))?.menuId ?? null,
+      offerDepartmentId: departmentId,
       makeAtStationId: row.makeAtStationId ?? null,
     };
   });

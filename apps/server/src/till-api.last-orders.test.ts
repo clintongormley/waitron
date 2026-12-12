@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { sql } from "drizzle-orm";
-import { withTransaction, type Transaction } from "@waitron/db";
+import { eq, sql } from "drizzle-orm";
+import { devices, withTransaction, type Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -327,6 +327,25 @@ it("does not count an unsent dish added on an earlier day", async () => {
   );
   atInstant("2026-10-06T15:30:00+02:00");
   expect((await read(v, party.tabId)).menus).toEqual([]);
+});
+
+it("checks where Flan is made on both sides of Kitchen last orders", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const deviceId = v.cookie.split("; ")[1]!.split("=")[1]!.split(".")[0]!;
+  await suite.db
+    .update(devices)
+    .set({ madeHereStationIds: [v.kitchen] })
+    .where(eq(devices.id, deviceId));
+  const ask = () =>
+    sendAsTill(v, "POST", "/api/dead-ends/sale", {
+      zoneId: v.zoneId,
+      step: "place",
+      lines: [{ menuItemId: v.flan, quantity: "1" }],
+    });
+  expect(await ask()).toMatchObject({ status: 200, body: { needsPreparation: false } });
+  at("14:50");
+  expect(await ask()).toMatchObject({ status: 200, body: { needsPreparation: true } });
 });
 
 it("stops every dish at Lunch's end when no station has last orders", async () => {
