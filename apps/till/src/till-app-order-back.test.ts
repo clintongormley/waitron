@@ -34,6 +34,13 @@ import {
   till,
 } from "../test/allergy-app-fixture.js";
 import { doneness } from "../test/dish-options.js";
+import {
+  drawn,
+  openDialogs,
+  openPopovers,
+  pressBack,
+  whileStepRemoval,
+} from "../test/window-back.js";
 import { openSentDetails } from "../test/open-sent-row.js";
 import { saleResult, tabBill, tabLine } from "../test/party-app-fixture.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
@@ -58,16 +65,6 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
 });
-
-/** Every element matching `selector` in `root` and in every shadow root inside it. */
-function drawn(root: Document | ShadowRoot, selector: string): HTMLElement[] {
-  const found = [...root.querySelectorAll<HTMLElement>(selector)];
-  for (const each of root.querySelectorAll("*"))
-    if (each.shadowRoot) found.push(...drawn(each.shadowRoot, selector));
-  return found;
-}
-const openDialogs = (root: Document | ShadowRoot) => drawn(root, "dialog[open]");
-const openPopovers = () => drawn(document, ":popover-open");
 
 async function tapDish(el: TillApp, name: string): Promise<void> {
   const tile = [...browser(el)!.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
@@ -107,13 +104,6 @@ async function optionsOnPhone(): Promise<{
   await flush(shown.el);
   expect(openDialogs(document)).toHaveLength(1);
   return { ...shown, base };
-}
-
-async function pressBack(el: TillApp): Promise<void> {
-  const popped = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
-  history.back();
-  await popped;
-  await flush(el, 6);
 }
 
 const picker = (order: TillTableOrderScreen) =>
@@ -161,33 +151,6 @@ async function expectWindowSteps(count: number, base: number): Promise<void> {
   await expect
     .poll(() => [guard().hasPendingNavigation, guard().position.index, windowSteps()])
     .toEqual([false, base + count, count]);
-}
-
-/** Holds the history move that `close` starts while `act` runs, then lets it go: `act` happens
- * while a closed window's step is still being removed, and checks the till calls no `history.go`,
- * `pushState` or `replaceState` meanwhile. */
-async function whileStepRemoval(
-  close: () => Promise<void>,
-  act: () => Promise<void>,
-): Promise<void> {
-  const go = history.go.bind(history);
-  const held = vi.spyOn(history, "go").mockImplementation(() => {});
-  const pushed = vi.spyOn(history, "pushState");
-  const replaced = vi.spyOn(history, "replaceState");
-  try {
-    await close();
-    await expect.poll(() => held.mock.calls).toEqual([[-1]]);
-    pushed.mockClear();
-    replaced.mockClear();
-    await act();
-    expect(held.mock.calls).toEqual([[-1]]);
-    expect([pushed.mock.calls, replaced.mock.calls]).toEqual([[], []]);
-  } finally {
-    held.mockRestore();
-    pushed.mockRestore();
-    replaced.mockRestore();
-  }
-  go(-1);
 }
 
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");

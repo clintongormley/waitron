@@ -12,6 +12,13 @@ import * as payApp from "../test/bill-pay-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import {
+  drawn,
+  openDialogs,
+  openPopovers,
+  pressBack,
+  whileStepRemoval,
+} from "../test/window-back.js";
+import {
   emit,
   floor,
   flush,
@@ -38,23 +45,8 @@ afterEach(() => {
   setLocale(locale);
 });
 
-function drawn(root: Document | ShadowRoot, selector: string): HTMLElement[] {
-  const found = [...root.querySelectorAll<HTMLElement>(selector)];
-  for (const each of root.querySelectorAll("*"))
-    if (each.shadowRoot) found.push(...drawn(each.shadowRoot, selector));
-  return found;
-}
-const openDialogs = () => drawn(document, "dialog[open]");
-const openPopovers = () => drawn(document, ":popover-open");
 const guard = () => navigationGuardFor(window)!;
 const counter = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen");
-
-async function pressBack(el: TillApp): Promise<void> {
-  const popped = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
-  history.back();
-  await popped;
-  await flush(el, 6);
-}
 
 async function settled(): Promise<{ index: number; pathname: string }> {
   await expect.poll(() => guard().hasPendingNavigation).toBe(false);
@@ -293,32 +285,6 @@ async function openBarMenu(el: TillApp, selector: string): Promise<HTMLElement> 
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await flush(el, 6);
   return menu;
-}
-
-/** Holds the history move that `close` starts while `act` runs, then lets it go, checking the till
- * adds or rewrites no entry meanwhile. */
-async function whileStepRemoval(
-  close: () => Promise<void>,
-  act: () => Promise<void>,
-): Promise<void> {
-  const go = history.go.bind(history);
-  const held = vi.spyOn(history, "go").mockImplementation(() => {});
-  const pushed = vi.spyOn(history, "pushState");
-  const replaced = vi.spyOn(history, "replaceState");
-  try {
-    await close();
-    await expect.poll(() => held.mock.calls).toEqual([[-1]]);
-    pushed.mockClear();
-    replaced.mockClear();
-    await act();
-    expect(held.mock.calls).toEqual([[-1]]);
-    expect([pushed.mock.calls, replaced.mock.calls]).toEqual([[], []]);
-  } finally {
-    held.mockRestore();
-    pushed.mockRestore();
-    replaced.mockRestore();
-  }
-  go(-1);
 }
 
 describe("till-app: the till's own moves from a phone's floor with a window", () => {
