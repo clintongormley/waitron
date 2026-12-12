@@ -1,52 +1,77 @@
-import type { SupportedLocale } from "@waitron/shared";
+import type { WaitingUiLocale } from "./waiting-page.js";
 
-/** The words of the page a restore's start shows while it waits to confirm its time. The key
- * field's label and wrong-key line are every master-key field's (`@waitron/recovery-pack`'s
- * `MASTER_KEY_FIELD_WORDS`), copied so this module imports only types; its unnamed wrong-key line
- * repeats setup's `restore.allocation_key_missing`. */
-export const START_CLOCK_WAITING_WORDS: Readonly<
-  Record<
-    SupportedLocale,
-    {
-      title: string;
-      why: string;
-      keyLabel: string;
-      /** A wrong key with no name staged for the backup. */
-      keyRefused: string;
-      /** `{keyName}` stands for the backup's master key's name. */
-      wrongKey: string;
-      keyContinue: string;
-      waitingForClock: string;
-      deviceTime: string;
-      serverTime: string;
-      confirm: string;
-      thisDevice: string;
-      confirmed: string;
-      onBox: string;
-      setRefused: string;
-      setReasons: Readonly<
-        Record<
-          | "later"
-          | "refused"
-          | "challenge"
-          | "stale"
-          | "target_invalid"
-          | "host_unavailable"
-          | "synchronised"
-          | "agrees"
-          | "pending_step"
-          | "unverified",
-          string
-        >
-      >;
-    }
-  >
-> = {
+interface RestoreClockWords {
+  title: string;
+  why: string;
+  keyLabel: string;
+  /** A wrong key with no name staged for the backup. */
+  keyRefused: string;
+  /** `{keyName}` stands for the backup's master key's name. */
+  wrongKey: string;
+  keyContinue: string;
+  waitingForClock: string;
+  deviceTime: string;
+  serverTime: string;
+  confirm: string;
+  thisDevice: string;
+  confirmed: string;
+  onBox: string;
+  setRefused: string;
+  setReasons: Readonly<
+    Record<
+      | "later"
+      | "refused"
+      | "challenge"
+      | "stale"
+      | "target_invalid"
+      | "host_unavailable"
+      | "synchronised"
+      | "agrees"
+      | "pending_step"
+      | "unverified",
+      string
+    >
+  >;
+}
+
+const catalan: RestoreClockWords = {
+  title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirmi l’hora.",
+  why: "Per evitar que es repeteixi cap sèrie de facturació, el servidor només en crea una de nova quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra a sota per confirmar l’hora des d’aquest dispositiu.",
+  keyLabel: "Clau mestra",
+  keyRefused: "La clau mestra és incorrecta.",
+  wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
+  keyContinue: "Continua",
+  waitingForClock:
+    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
+  deviceTime: "Hora d’aquest dispositiu:",
+  serverTime: "Hora del servidor:",
+  confirm: "Confirma l’hora",
+  thisDevice: "Aquest dispositiu",
+  confirmed: "Hora confirmada. El servidor continua la restauració automàticament.",
+  onBox: "Aquesta pantalla és al mateix servidor i la seva hora no compta.",
+  setRefused: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  setReasons: {
+    later:
+      "L’hora d’aquest dispositiu és anterior a l’hora que la restauració ha triat per a la nova sèrie de facturació.",
+    refused: "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu.",
+    challenge: "El servidor no ha pogut comparar la seva hora amb la d’aquest dispositiu.",
+    stale: "La lectura del rellotge del servidor ja no és actual.",
+    target_invalid: "La data d’aquest dispositiu és fora de l’interval que admet el servidor.",
+    host_unavailable: "El servei de rellotge del servidor no està disponible.",
+    synchronised: "El servidor ja manté l’hora per internet.",
+    agrees: "L’hora del servidor ja coincideix amb la d’aquest dispositiu.",
+    pending_step: "El servidor encara no ha acabat de desar el canvi d’hora anterior.",
+    unverified: "El servidor ha ajustat el rellotge, però no ha pogut verificar la nova hora.",
+  },
+};
+
+/** The key field's words match the recovery pack without loading it on the waiting page. */
+export const START_CLOCK_WAITING_WORDS: Readonly<Record<WaitingUiLocale, RestoreClockWords>> = {
   "en-GB": {
     title: "The box is restoring your backup and is waiting to confirm its time.",
     why: "So that no invoice series is ever repeated, it creates its new series only once its time is confirmed. It carries on by itself once it can check its time over the internet, or once its time is confirmed on the page where the restore was started. If that page is closed, type the master key below to confirm the time from this device.",
     keyLabel: "Master key",
-    keyRefused: "Enter the selected backup’s master key.",
+    keyRefused: "Wrong master key.",
     wrongKey: "Wrong master key. The expected key is dated {keyName}.",
     keyContinue: "Continue",
     waitingForClock:
@@ -76,7 +101,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
     why: "Para que ninguna serie de facturas se repita, solo crea sus series nuevas cuando su hora está confirmada. Sigue sola en cuanto pueda comprobar su hora por internet, o cuando se confirme su hora en la página donde se empezó la restauración. Si esa página está cerrada, escribe abajo la clave maestra para confirmar la hora desde este dispositivo.",
     keyLabel: "Clave maestra",
-    keyRefused: "Introduce la clave maestra de la copia elegida.",
+    keyRefused: "Clave maestra incorrecta.",
     wrongKey: "Clave maestra incorrecta. La clave esperada es la del {keyName}.",
     keyContinue: "Continuar",
     waitingForClock:
@@ -101,6 +126,27 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
       agrees: "La hora del servidor ya coincide con la de este dispositivo.",
       pending_step: "El servidor aún no ha terminado de guardar el cambio de hora anterior.",
       unverified: "El servidor cambió la hora de su reloj, pero no pudo verificar la nueva hora.",
+    },
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirme l’hora.",
+    why: "Per a evitar que es repetisca cap sèrie de facturació, el servidor només en crea una de nova quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra davall per a confirmar l’hora des d’este dispositiu.",
+    waitingForClock:
+      "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
+    deviceTime: "Hora d’este dispositiu:",
+    thisDevice: "Este dispositiu",
+    onBox: "Esta pantalla està en el mateix servidor i la seua hora no compta.",
+    setReasons: {
+      ...catalan.setReasons,
+      later:
+        "L’hora d’este dispositiu és anterior a l’hora que la restauració ha triat per a la nova sèrie de facturació.",
+      refused: "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
+      challenge: "El servidor no ha pogut comparar la seua hora amb la d’este dispositiu.",
+      target_invalid: "La data d’este dispositiu està fora de l’interval que admet el servidor.",
+      agrees: "L’hora del servidor ja coincidix amb la d’este dispositiu.",
+      pending_step: "El servidor encara no ha acabat de guardar el canvi d’hora anterior.",
     },
   },
 };

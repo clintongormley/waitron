@@ -18,6 +18,7 @@ import {
   RESTRICTED_MAIN_BOX_WORDS,
   STANDING_DOWN_PAGE_WORDS,
 } from "../apps/server/src/i18n/restricted-page.js";
+import { START_CLOCK_WAITING_WORDS } from "../apps/server/src/i18n/start-clock-waiting.js";
 import { REMOVED_SPARE_WORDS } from "../apps/server/src/i18n/removed-spare.js";
 import { SPARE_WORDS } from "../apps/server/src/i18n/spare.js";
 import {
@@ -1896,6 +1897,7 @@ function startupText(locale: string): Strings {
     ...textLeaves("standingDown", wording(STANDING_DOWN_PAGE_WORDS)),
     ...textLeaves("spare", wording(SPARE_WORDS)),
     ...textLeaves("removedSpare", wording(REMOVED_SPARE_WORDS)),
+    ...textLeaves("restoreClock", wording(START_CLOCK_WAITING_WORDS)),
   ]);
 }
 
@@ -1947,6 +1949,21 @@ it.each([
     expect(text["removedSpare.confirmHeading"]).toBe("Vols tornar a començar?");
     expect(text["removedSpare.stop"]).toBe(dashboard["servers.handover_stop"]);
     expect(text["removedSpare.stopHelp"]).toMatch(new RegExp(`^«${text["removedSpare.stop"]}» `));
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "uses Setup's %s labels and instructions for the restore clock",
+  (locale) => {
+    const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
+    const text = startupText(locale);
+    expect(text["restoreClock.waitingForClock"]).toBe(setup["done.waiting_for_clock"]);
+    expect(text["restoreClock.deviceTime"]).toBe(setup["done.clock.device_time"]);
+    expect(text["restoreClock.serverTime"]).toBe(setup["done.clock.server_time"]);
+    expect(text["restoreClock.confirm"]).toBe(setup["done.clock.confirm"]);
+    expect(text["restoreClock.thisDevice"]).toBe(setup["done.clock.this_device"]);
+    expect(text["restoreClock.onBox"]).toBe(setup["done.clock.on_box"]);
+    expect(text["restoreClock.setRefused"]).toBe(setup["connect.refusal.generic"]);
   },
 );
 

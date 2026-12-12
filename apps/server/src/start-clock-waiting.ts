@@ -8,12 +8,13 @@ import {
   type KeptClockConfirmation,
 } from "@waitron/module";
 import { bootReader, type BootReading } from "./boot-reader.js";
-import { AppError, type SupportedLocale } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { pageReturnPath, WAITING_HEADER } from "./waiting-page.js";
 import { escapeHtml } from "./html-page.js";
 import { BOX_FORM_STYLE, BOX_LANGUAGE, boxMessageLocale, renderBoxMessage } from "./guide-pages.js";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
+import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { requestFromBox } from "./request-from-box.js";
 import { wrongMasterKey } from "./operation-authentication.js";
@@ -193,7 +194,7 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
 }
 
 function renderWaitingPage(
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   destination: string,
   query: URLSearchParams,
 ): string {
@@ -213,6 +214,7 @@ function renderWaitingPage(
 <p><label for="clock-key-field">${escapeHtml(words.keyLabel)} *</label></p>
 <p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" aria-invalid="false" required></p>
 <p id="clock-key-error" hidden>${escapeHtml(words.keyRefused)}</p>
+<p id="clock-request-error" role="alert" hidden>${escapeHtml(words.setRefused)}</p>
 <p><button type="submit">${escapeHtml(words.keyContinue)}</button></p>
 </form>
 <div id="clock-step" class="box-form" hidden>
@@ -248,30 +250,34 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ key: field.value, ...body }),
       })
-    ).json();
-  // A refusal names the backup's master key when the box staged its name.
-  const keyLine = (refusal) => {
-    const keyName = refusal?.error?.params?.keyName;
-    $("clock-key-error").textContent =
-      typeof keyName === "string"
-        ? keyLines.wrongKey.replace("{keyName}", keyName)
-        : keyLines.keyRefused;
-    const invalid = refusal !== null;
-    $("clock-key-error").hidden = !invalid;
-    field.setAttribute("aria-invalid", invalid ? "true" : "false");
+    ).json().catch(() => null);
+  const requestError = (refused, error) => {
+    const invalid = error?.code === "promotion.break_glass_invalid";
+    const line = $("clock-key-error");
     if (invalid) {
-      field.setAttribute("aria-describedby", "clock-key-error");
+      const keyName = error.params?.keyName;
+      line.textContent =
+        typeof keyName === "string"
+          ? keyLines.wrongKey.replace("{keyName}", keyName)
+          : keyLines.keyRefused;
+      field.setAttribute("aria-describedby", line.id);
     } else {
       field.removeAttribute("aria-describedby");
     }
+    field.setAttribute("aria-invalid", invalid ? "true" : "false");
+    line.hidden = !invalid;
+    $("clock-request-error").hidden = !refused || invalid;
   };
-  // This device's time against a fresh challenge; a refused key shows the key's refusal.
   const timed = async (path) => {
     const challenge = await post("challenge", {});
-    const refused = typeof challenge.id !== "string";
-    keyLine(refused ? challenge : null);
-    if (refused) return null;
-    return post(path, { challengeId: challenge.id, instantMs: Date.now() });
+    if (typeof challenge?.id !== "string") {
+      requestError(true, challenge?.error);
+      return null;
+    }
+    const answer = await post(path, { challengeId: challenge.id, instantMs: Date.now() });
+    const refused = answer === null || answer.error !== undefined;
+    requestError(refused, answer?.error);
+    return refused ? null : answer;
   };
   const compare = async () => {
     const answer = await timed("compare");
@@ -291,6 +297,7 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
     const answer = await timed("confirm");
     if (answer?.result === "confirmed") return show("clock-confirmed");
     show(null);
+    if (answer === null) return;
     await compare();
   };
   $("clock-confirm").addEventListener("click", quietly(confirm));
@@ -298,11 +305,9 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
   $("clock-this-device").addEventListener("click", quietly(async () => {
     const answer = await timed("set");
     if (answer?.status === "set") return confirm();
-    if (answer === null) show(null);
-    else {
-      const refusal = $("clock-set-" + answer.reason);
-      show(refusal?.id ?? "clock-set-unknown");
-    }
+    if (answer === null) return show(null);
+    const refusal = $("clock-set-" + answer.reason);
+    show(refusal?.id ?? "clock-set-unknown");
     await compare();
   }));
   // Any answer but the waiting one means the wait is over. A look that fails, or stalls past its

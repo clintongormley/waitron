@@ -5,20 +5,15 @@ import { START_CLOCK_WAITING_WORDS } from "./start-clock-waiting.js";
 
 describe("restore's clock-waiting page wording", () => {
   it.each([
-    ["en-GB", "Master key", "Enter the selected backup’s master key."],
-    ["es-ES", "Clave maestra", "Introduce la clave maestra de la copia elegida."],
-  ] as const)("names the key in %s as every master-key field does", (locale, label, refused) => {
-    expect(START_CLOCK_WAITING_WORDS[locale].keyLabel).toBe(label);
-    expect(START_CLOCK_WAITING_WORDS[locale].keyRefused).toBe(refused);
-  });
-
-  it.each([
     ["en-GB", "en"],
     ["es-ES", "es"],
+    ["ca-ES", "ca-ES"],
+    ["ca-ES-valencia", "ca-ES-valencia"],
   ] as const)("its field's words in %s are every master-key field's", (locale, pack) => {
     const words = START_CLOCK_WAITING_WORDS[locale];
     const field = MASTER_KEY_FIELD_WORDS[pack];
     expect(words.keyLabel).toBe(field.label);
+    expect(words.keyRefused).toBe(field.wrongKey("2026-11-23 · QZJV").split(". ")[0] + ".");
     expect(words.wrongKey.replace("{keyName}", "2026-11-23 · QZJV")).toBe(
       field.wrongKey("2026-11-23 · QZJV"),
     );
