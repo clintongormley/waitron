@@ -803,8 +803,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **A1912. Shared refusal lines.** Move the remaining local error lines in Dashboard forms, Till,
-  Setup and other staff surfaces onto shared feedback. In Purchases, separate the list's read and
-  action messages, and float the delete refusal when the dialog closes. Till waits for #5709.
+  Setup and other staff surfaces onto shared feedback. Till waits for #5709.
 - **A1915. Shared failed-load panel.** Use the shared panel for the Modifiers usage read and the
   Purchases list read.
 

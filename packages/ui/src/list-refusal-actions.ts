@@ -60,6 +60,14 @@ export class ListRefusalActions implements ReactiveController {
             @wt-close=${(event: Event) => {
               event.stopPropagation();
               this.clear();
+              const root = this.host.shadowRoot ?? this.host;
+              const list = root.querySelector<HTMLElement>(this.list);
+              const target =
+                list?.querySelector<HTMLElement>(":scope > :is(h1, h2, h3)") ??
+                root.querySelector<HTMLElement>("h1") ??
+                list;
+              if (target && !target.hasAttribute("tabindex")) target.tabIndex = -1;
+              target?.focus({ preventScroll: true });
             }}
           ></wt-banner>
         </div>`

@@ -1,0 +1,24 @@
+# A1912 shared refusal on the Purchases list
+
+When a live update closes a refused delete question, staff see the same sentence at the top of the purchase cards. They can close it or carry on with another purchase. The watcher assigned this split in Lane I `questions.md` at 02:35 on 12 December: “its failed read under A1915; separating its state and floating the delete refusal under A1912's list work.” The [editor plan](2026-12-12-a1912-editor-field-messages.md) that the watcher cleared in that note records the split. The A1879 prerequisite #5705 is on main. Saving, deleting and wording keep their existing rules. Other Dashboard forms, Setup and Till stay in their own cuts.
+
+## Current design
+
+- Purchases has no screen drawing in [Current drawings](../../../DESIGN.md#current-drawings). The cards and delete question on main govern under the [7 December fallback](../../../DESIGN.md#screens-with-no-approved-drawing). For the refusal, apply the existing owner-approved [floating-panel drawing and decisions](2026-12-08-a1912-floating-refusals.md#current-design), from 8 December and reaffirmed on 10 December, and [Refusal line](../../../DESIGN.md#refusal-line). The delete question keeps the existing 5 and 6 December form feedback.
+
+## Pieces used
+
+- Keep `widgets/title-row.ts`, `widgets/purchase-list.ts` and `widgets/purchase-form.ts`, with their current date and money output, `wt-card`, `wt-button` and empty state. Keep `widgets/first-list-read.ts` for loading and the existing read message until A1915.
+- Keep `wt-delete-dialog` and its `wt-form-actions` refusal while the question is open. Reuse `packages/ui/src/list-refusal-actions.ts` and its floating `wt-banner` at the cards' boundary just after the heading, including when the last card vanished. The shared sticky wrapper positions the panel over the cards. Add, Edit, Delete and Close clear the list refusal through the controller. No new shared piece or format.
+
+## Build and verification
+
+Claude reviewed the plan and the watcher cleared it on 12 December at 04:54, with the reverse read-error case and the panel placement below. The watcher set a one-hour budget to open the PR.
+
+1. In `apps/dashboard/src/screens/purchases-screen.test.ts`, extend the refused-delete-after-renumbering case first. Wait for the inner modal's close, then check `wt-banner.message` and the panel over the list without moving the first card. Drive a failed re-read and its recovery through `LiveData`; the banner stays and the read alert stays hidden. Use the real banner Close button. When the last invoice disappears, show a failed-read line first, then refuse the delete. The panel replaces that line and stays through a successful read. Retain the existing check that the next Delete clears the refusal. Run the new assertions on the current renderer and record the expected failure. Keep the open-dialog, focus and read-recovery assertions. Use a separate selector for the read alert where a test distinguishes it from the banner.
+2. In `apps/dashboard/src/screens/purchases-screen.ts`, give read errors and the list refusal separate state. Keep current priority: a newly floated delete refusal discards the prior list read error, and read failures arriving while it shows leave it as the sole list alert. A read recovery clears only the read error. Keep the existing read clearing on Add, Edit and after a successful save. Call the list controller's `clear()` explicitly on Add, valid Edit and valid Delete, since these controls send their own events. The existing live-update check closes the question and supplies the banner message. Put its wrapper straight after `.heading`, outside the card branches. Use the shared placement styles without an extra grid. Preserve the dialog's focus behaviour.
+3. Run `pnpm --filter @waitron/dashboard exec vitest run src/screens/purchases-screen.test.ts src/screens/purchases-screen.a11y.test.ts src/screens/purchases-screen.unsaved.test.ts` and `pnpm exec vitest run scripts/shared-refusal-lines.test.ts`. The read still uses the counted rule. Inspect before and after pictures of the open delete question and the list at 390 and 1440 px, English and Spanish, light and dark. Ask Lane P to assess the empty-card overlap specifically and follow the watcher's landing clearance. Record `Design rule change: none`. Update `docs/backlog.md` to leave the read panel under A1915 and remove the finished Purchases action from A1912.
+
+At 06:16 on 12 December the watcher cleared the shared Close focus fix. `ListRefusalActions` gives the heading focus without scrolling. Check keyboard dismissal and the next Tab in the shared controller’s browser fixture and check the same focus target in Purchases. The watcher asked to drop the two added guide sentences.
+
+Estimate 30–55 changed product lines and 35–65 test lines for the Purchases cut, with up to 40 lines for the focus fix. Use the existing browser fixtures and the normal finish-branch checks.

@@ -397,7 +397,13 @@ describe("purchases-screen", () => {
     await vi.waitFor(() => expect(deleteDialog(el).open).toBe(false));
   });
 
-  it("closes the delete question and says the refusal on the page when its delete is refused after a refresh renumbered it", async () => {
+  const renumbered = [{ ...invoices[0]!, supplierInvoiceNumber: "CORRECTED-92" }];
+  it.each([
+    ["renumbering", "Delete", renumbered],
+    ["renumbering", "Add", renumbered],
+    ["renumbering", "Edit", renumbered],
+    ["the last invoice disappears", "Close", []],
+  ])("floats the refusal after %s and clears on %s", async (_change, action, refreshed) => {
     let refuse!: () => void;
     const liveData = new LiveData();
     const api = Object.assign(
@@ -412,26 +418,63 @@ describe("purchases-screen", () => {
       { liveData },
     );
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
+    const root = el.shadowRoot!;
+    const banner = () => root.querySelector("wt-banner");
+    const readAlert = () => root.querySelector(".error[role=alert]");
+    const read = vi.mocked(api.listPurchaseInvoices);
     await vi.waitFor(() => expect(list(el)?.invoices).toEqual(invoices));
     await askToDelete(el);
     inDelete(el, "[data-test=delete-confirm]").click();
     await vi.waitFor(() => expect(api.deletePurchaseInvoice).toHaveBeenCalledOnce());
-    vi.mocked(api.listPurchaseInvoices).mockResolvedValue([
-      { ...invoices[0]!, supplierInvoiceNumber: "CORRECTED-92" },
-    ]);
+    read.mockResolvedValue(refreshed);
     liveData.invalidate([{ type: "purchase_invoices", id: "pi-1" }]);
-    await vi.waitFor(() =>
-      expect(list(el)?.invoices[0]?.supplierInvoiceNumber).toBe("CORRECTED-92"),
-    );
-    await flush(el);
+    await vi.waitFor(() => expect(list(el)?.invoices ?? []).toEqual(refreshed));
+    const firstCard =
+      list(el)?.shadowRoot!.querySelector("wt-card") ??
+      root.querySelector("[data-test=no-invoices]")!;
+    const cardTop = firstCard.getBoundingClientRect().top;
+    if (action === "Close") {
+      read.mockRejectedValue({ code: "server.internal" });
+      liveData.refresh();
+      await vi.waitFor(() => expect(readAlert()?.textContent).toBe(codeMessage("server.internal")));
+    }
     expect(deleteDialog(el).open).toBe(true);
-    refuse();
-    await vi.waitFor(() => expect(deleteDialog(el).submitting).toBe(false));
-    await flush(el);
-    expect(deleteDialog(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("purchase.not_found", "es-ES"),
+    const closed = new Promise((resolve) =>
+      deleteDialog(el)
+        .shadowRoot!.querySelector("wt-modal")!
+        .addEventListener("wt-close", resolve, {
+          once: true,
+        }),
     );
+    refuse();
+    await closed;
+    await vi.waitFor(() => expect(deleteDialog(el).submitting).toBe(false));
+    expect(deleteDialog(el).open).toBe(false);
+    expect(banner()?.message).toBe(codeMessage("purchase.not_found"));
+    expect(readAlert()).toBeNull();
+    expect(firstCard.getBoundingClientRect().top).toBeCloseTo(cardTop, 0);
+    expect(banner()!.getBoundingClientRect().bottom).toBeGreaterThan(cardTop);
+    expect(banner()!.getBoundingClientRect().top).toBeLessThan(
+      firstCard.getBoundingClientRect().bottom,
+    );
+
+    if (action === "Delete") {
+      read.mockRejectedValue({ code: "server.internal" });
+      liveData.refresh();
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+      await flush(el);
+      expect(readAlert()).toBeNull();
+      expect(banner()?.message).toBe(codeMessage("purchase.not_found"));
+    }
+    if (action === "Close" || action === "Delete") {
+      read.mockResolvedValue(refreshed);
+      liveData.refresh();
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4));
+      await flush(el);
+      expect(readAlert()).toBeNull();
+      expect(banner()?.message).toBe(codeMessage("purchase.not_found"));
+    }
+
     deleteDialog(el).dispatchEvent(
       new CustomEvent("wt-delete-confirm", {
         detail: { id: "pi-1" },
@@ -441,8 +484,26 @@ describe("purchases-screen", () => {
     );
     await flush(el);
     expect(api.deletePurchaseInvoice).toHaveBeenCalledOnce();
-    await askToDelete(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+    if (action === "Close") {
+      const button = banner()!.shadowRoot!.querySelector("wt-icon-button")!;
+      expect(button.label).toBe(t("action.close"));
+      await userEvent.click(button);
+      expect(root.querySelector("[data-test=no-invoices]")).toBe(firstCard);
+      expect(root.activeElement).toBe(root.querySelector("h1"));
+      await userEvent.keyboard("{Tab}");
+      expect(root.activeElement).toBe(root.querySelector("[data-test=add-purchase]"));
+    } else if (action === "Delete") {
+      await askToDelete(el);
+    } else {
+      const button =
+        action === "Add"
+          ? root.querySelector<HTMLElement>("[data-test=add-purchase]")!
+          : list(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
+      button.click();
+      await el.updateComplete;
+      expect(form(el).open).toBe(true);
+    }
+    expect(root.querySelector("[role=alert]")).toBeNull();
   });
 
   it("keeps a failed refresh's message on the page while a delete question opens", async () => {

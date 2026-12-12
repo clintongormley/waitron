@@ -716,7 +716,8 @@ What each element sends, and what its code does not show at a glance:
   Pass a predicate as the optional fourth constructor argument to keep the message through events
   such as the table’s initial query.
   The controller handles Close and list menu, search, filter, sort and selection changes. Close
-  keeps the parent editor open. Call `clear()` from separate toolbar controls. Pass
+  keeps the parent editor open and focuses the list’s direct heading, the page heading, or the
+  list itself without scrolling. Call `clear()` from separate toolbar controls. Pass
   `false` as the fourth argument to `render` when the message already appeared in an alert.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
