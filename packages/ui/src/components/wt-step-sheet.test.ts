@@ -3115,7 +3115,7 @@ describe("how a sheet comes in", () => {
       menu.hide();
       await frames(2);
       menu.show();
-      await expect.poll(() => transitionsOf(surface), "opened later on its own").not.toEqual([]);
+      await expect.poll(() => transitionsOf(surface)).not.toEqual([]);
       expect(transitionsOf(menuLayer, "::before")).toEqual([FADE]);
     },
   );

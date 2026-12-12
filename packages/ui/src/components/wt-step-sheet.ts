@@ -283,9 +283,6 @@ export class WtStepSheet extends LitElement {
         .sheet {
           ${menuSheetForcedEdgeStyles}
         }
-        :host([data-sheet-panel]) .sheet {
-          border: var(--wt-field-line-width) solid CanvasText;
-        }
       }
     `,
     stepSheetRules,
