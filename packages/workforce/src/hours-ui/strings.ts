@@ -337,7 +337,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.break_time_order": "El descans ha d’acabar després d’haver començat.",
   "hours.break_outside_shift": "El descans ha de quedar dins del torn.",
   "hours.break_overlap": "Aquest descans se solapa amb un altre.",
-  "hours.send_for_approval": "Envia per a aprovació",
+  "hours.send_for_approval": "Envia per aprovar",
   "hours.shift_time_order": "La sortida ha de ser posterior a l’entrada.",
   "hours.approval": "Per aprovar",
   "hours.add_shift": "Afegeix un torn",

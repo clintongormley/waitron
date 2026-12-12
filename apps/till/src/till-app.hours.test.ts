@@ -610,7 +610,7 @@ it("a phone's floor More menu offers My hours and My schedule, with Fix my hours
   }
 });
 
-it("previews a split day and sends only the chosen change before showing it waiting", async () => {
+it("previews a split day and sends only the changed time, with its day, before showing it waiting", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   const record = hoursView().record;
   const day = "2026-01-05";
@@ -671,7 +671,7 @@ it("previews a split day and sends only the chosen change before showing it wait
   const editor = f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")!;
   await editor.updateComplete;
   const root = editor.shadowRoot!;
-  expect(root.querySelector("[data-choose-time]")).toBeNull();
+  expect(root.querySelector("wt-combobox")).toBeNull();
   expect(root.querySelector('wt-input[type="date"]')).toBeNull();
   expect(
     [...root.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]')].map(

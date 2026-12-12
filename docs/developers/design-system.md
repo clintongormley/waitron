@@ -1657,8 +1657,9 @@ it today.
 
 `MediaQueryController` (`packages/ui/src/media-query-controller.ts`) takes its host and a media query,
 such as `"(min-width: 800px)"`. Its `matches` holds the answer: read when the host is put in the page,
-followed while it stays there, and read again when it comes back. By default it redraws the host
-when the answer changes; pass a third argument to run something else instead. CSS still lays out
+followed while it stays there, and read again when it comes back. While the host is in the page, a
+change redraws it, or runs the third argument instead when one is passed; a change found when the
+host comes back always redraws it. CSS still lays out
 what it can; use the controller when the markup or a property changes with the width, as in
 `wt-form-actions`'s `stacked`.
 
@@ -1887,8 +1888,8 @@ A form that saves opens with its primary action (Save, Add…) disabled and draw
 `secondary`. As soon as its draft differs from what was opened, the action is enabled and drawn
 `primary`; undoing the change back to the opened values makes it quiet and disabled again (owner
 decision, 2026-10-07, A331). "Changed" is the draft scope's `isDirty()`, never a second comparison
-written per screen (two stated exceptions: the till's profile dialog and the staffing grid's block
-editor, below):
+written per screen (three stated exceptions: the till's profile dialog, the staffing grid's block
+editor and Fix my hours, below):
 
 - take the scope with `draftScopeFor(this, owner)` from `@waitron/ui`. It hands back the
   application's `coordinator` (`undefined` where no `LeaveController` is above the form, as in a
@@ -1947,6 +1948,10 @@ across screens. Its stated exceptions:
 - the till's profile dialog writes its own comparison (`chosen !== activeProfileId`,
   `apps/till/src/widgets/profile-dialog.ts`): a scope
   registered with the till's coordinator would make the switch itself ask every time;
+- Fix my hours' **Send for approval** (`packages/workforce/src/hours-ui/attendance-correction-dialog.ts`,
+  A1979) stays `primary`, pale while disabled, and is enabled only once a time differs from what the
+  window opened with and Why is filled (`canSendFix`, beside the draft scope): owner, 11 Dec 2026,
+  frame h2a of `2026-12-09-check-your-times`;
 - a confirmation with no staged input (Servers' Remove, a Disable or Remove confirmation) takes no
   draft scope;
 - provider operations, the setup wizard's step and recovery controls keep their own rules. If you add a setup editor that saves already stored settings, use
