@@ -622,3 +622,88 @@ it.each([
     }
   },
 );
+
+const twoDays = () => {
+  const view = hoursView();
+  return { ...view, days: [view.days[0]!, { date: "2026-01-06", sessions: [], workedMinutes: 0 }] };
+};
+async function lookAt(width: number, props: Partial<HoursView> = {}) {
+  const size = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(width, 768);
+  try {
+    const { el } = await mount({ view: twoDays(), ...props });
+    const edges = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return [box.left, box.right];
+    };
+    const part = (selector: string) => el.shadowRoot!.querySelector(selector)!;
+    const box = part(".days").getBoundingClientRect();
+    const panel = part("wt-amount-block").getBoundingClientRect();
+    const group = getComputedStyle(part(".days"));
+    const rows = [...el.shadowRoot!.querySelectorAll(".row")].map((row) => getComputedStyle(row));
+    const look = {
+      page: edges(el),
+      controls: ["wt-segmented-control", ".period", "wt-amount-block"].map((s) => edges(part(s))),
+      days: edges(part(".days")),
+      gaps: [
+        part("wt-segmented-control").getBoundingClientRect().top - el.getBoundingClientRect().top,
+        box.top - panel.bottom,
+      ],
+      borders: [
+        group.borderTopWidth,
+        group.borderRightWidth,
+        group.borderBottomWidth,
+        group.borderLeftWidth,
+      ],
+      radius: group.borderTopLeftRadius,
+      rowLines: rows.map((row) => row.borderTopWidth),
+      rowCorners: [rows[0]!.borderTopLeftRadius, rows.at(-1)!.borderBottomRightRadius],
+    };
+    cleanup();
+    return look;
+  } finally {
+    await page.viewport(...size);
+  }
+}
+
+it.each(["week", "month"] as const)(
+  "groups the till's %s in one rounded box in line with the controls from 800 px",
+  async (kind) => {
+    const view = { ...twoDays(), selection: { kind } };
+    for (const width of [800, 1024]) {
+      const look = await lookAt(width, { view });
+      expect(look.days[1]! - look.days[0]!).toBe(576);
+      expect(look.controls).toEqual([look.days, look.days, look.days]);
+      expect(look.gaps).toEqual([24, 16]);
+      expect(look.borders).toEqual(["1px", "1px", "1px", "1px"]);
+      expect(look.radius).toBe("12px");
+      expect(look.rowLines).toEqual(["0px", "1px"]);
+      // The focus ring follows the row's own corners, so a square row would draw past the box's.
+      expect(look.rowCorners).toEqual(["12px", "12px"]);
+    }
+  },
+);
+
+it("runs the till's day rows edge to edge without a box on a phone and just under 800 px", async () => {
+  const phone = await lookAt(390);
+  expect(phone.days).toEqual(phone.page);
+  const [left, right] = phone.page as [number, number];
+  expect(phone.controls[2]).toEqual([left + 16, right - 16]);
+  for (const look of [phone, await lookAt(799)]) {
+    expect(look.gaps).toEqual([12, 12]);
+    expect(look.borders).toEqual(["0px", "0px", "0px", "0px"]);
+    expect(look.radius).toBe("0px");
+    expect(look.rowLines).toEqual(["1px", "1px"]);
+    expect(look.rowCorners).toEqual(["0px", "0px"]);
+  }
+});
+
+it("keeps the dashboard's day rows in their own full-width box at 1024", async () => {
+  const look = await lookAt(1024, { dashboard: true });
+  expect(look.days).toEqual(look.page);
+  expect(look.gaps).toEqual([16, 16]);
+  expect(look.borders).toEqual(["1px", "1px", "1px", "1px"]);
+  expect(look.radius).toBe("16px");
+  expect(look.rowLines).toEqual(["0px", "1px"]);
+  expect(look.rowCorners).toEqual(["16px", "16px"]);
+});
