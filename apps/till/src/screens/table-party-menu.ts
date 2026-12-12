@@ -208,7 +208,7 @@ const partyMenuStyles = css`
     border-block-end-width: 0;
   }
   [data-table-menu-table] > [data-row-choice]:last-child {
-    border-block-end-color: transparent;
+    --wt-sheet-row-divider-width: 0px;
   }
   ${tablePartyActionStyles}
 `;

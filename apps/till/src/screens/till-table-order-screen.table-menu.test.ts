@@ -430,6 +430,7 @@ describe("Table and bill actions", () => {
       expect(finish.previousElementSibling?.tagName).not.toBe("HR");
       const lastRow = finish.previousElementSibling!.lastElementChild!;
       expect(getComputedStyle(lastRow).borderBlockEndWidth).toBe("0px");
+      expect(getComputedStyle(lastRow.previousElementSibling!).borderBlockEndWidth).toBe("1px");
       const finished = capture(el, "finish-table");
       await userEvent.click(finish);
       expect(finished).toEqual([{}]);

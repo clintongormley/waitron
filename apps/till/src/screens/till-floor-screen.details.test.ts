@@ -421,9 +421,7 @@ describe("till-floor-screen's details sheet", () => {
       .shadowRoot!.querySelector('[part="chevron"]')!;
     expect(join.getBoundingClientRect().width).toBe(first.width);
     expect(join.getBoundingClientRect().right - chevron.getBoundingClientRect().right).toBe(16);
-    expect
-      .soft(getComputedStyle(join.querySelector("wt-menu-row")!).borderBlockEndWidth)
-      .toBe("0px");
+    expect(getComputedStyle(join.querySelector("wt-menu-row")!).borderBlockEndWidth).toBe("0px");
     el.canChangeToday = false;
     await el.updateComplete;
     await sheet.updateComplete;
