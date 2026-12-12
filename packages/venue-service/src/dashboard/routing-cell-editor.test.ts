@@ -149,7 +149,9 @@ it.each([390, 1280])(
 );
 
 it.each(
-  ["en", "es"].flatMap((locale) => ["", 'Verdana, "DejaVu Sans"'].map((font) => [locale, font])),
+  ["en", "es", "ca-ES", "ca-ES-valencia"].flatMap((locale) =>
+    ["", 'Verdana, "DejaVu Sans"'].map((font) => [locale, font]),
+  ),
 )("shows the full fallback label in %s at phone width (font %j)", async (locale, font) => {
   await page.viewport(390, 800);
   try {
@@ -893,6 +895,27 @@ it.each(
       await page.screenshot({
         path: `__screenshots__/look/a457-route-editor-${locale}-${theme}-${width}.png`,
       });
+    } finally {
+      await page.viewport(previous.width, previous.height);
+    }
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "keeps the fallback route label readable on a phone in %s",
+  async (locale) => {
+    const previous = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await page.viewport(390, 844);
+      setLocale(locale);
+      const el = await mount({ periods: [{ periodId: "lunch", target: down }] });
+      const field = one<Combobox>(el, "[name=target]")!;
+      await field.updateComplete;
+      await document.fonts.ready;
+      const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.textContent).toBe(VENUE_SERVICE_STRINGS["ca-ES"]["routing.any_other_time"]);
+      expect(label.clientWidth).toBeGreaterThan(0);
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
     } finally {
       await page.viewport(previous.width, previous.height);
     }

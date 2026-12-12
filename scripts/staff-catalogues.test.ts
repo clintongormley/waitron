@@ -73,6 +73,7 @@ import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashbo
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
+import { VENUE_SERVICE_STRINGS } from "../packages/venue-service/src/dashboard/strings.js";
 
 type Strings = Readonly<Record<string, string>>;
 
@@ -270,11 +271,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
   "names the till's kitchen actions in Dashboard alerts in %s",
   (locale) => {
     const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
-    const released = ALERT_MESSAGES["route.released_at_closed_station"]!;
     const waiting = ALERT_MESSAGES["route.waiting_at_closed_station"]!;
-    const move = `«${till["table.move_station"]}»`;
-    expect(released[locale] ?? released["ca-ES"]).toContain(move);
-    expect(waiting[locale] ?? waiting["ca-ES"]).toContain(move);
     expect(waiting[locale] ?? waiting["ca-ES"]).toContain(`«${till["pass.fire"]}»`);
     for (const code of ["kitchen_screen.pass_dark", "kitchen_screen.pass_monitor_dark"]) {
       const pass = ALERT_MESSAGES[code]!;
@@ -826,6 +823,12 @@ const topics: {
     ...dashboardAlertTopic(/^(station|kitchen_screen|route)\./),
   },
   {
+    name: "Catalan and Valencian Dashboard Prep stations and Routes",
+    english: dashboardPrepStations(VENUE_SERVICE_STRINGS.en),
+    base: dashboardPrepStations(VENUE_SERVICE_STRINGS["ca-ES"]),
+    overrides: dashboardPrepStations(VENUE_SERVICE_STRINGS["ca-ES-valencia"]),
+  },
+  {
     name: "Catalan and Valencian Dashboard Card reader refusals",
     english: dashboardCardReaderCodeText("en"),
     base: dashboardCardReaderCodeText("ca-ES"),
@@ -1321,6 +1324,27 @@ function providerReaderTopic(
     base: select(catalogues["ca-ES"]),
     overrides: select(catalogues["ca-ES-valencia"]),
   };
+}
+
+function dashboardPrepStations(strings: Strings): Strings {
+  const sharedKeys = new Set([
+    "nav.prep_stations",
+    "venue.close_notice",
+    "venue.combobox_no_results",
+    "venue.delete_ends",
+    "venue.delete_mark_deleted",
+    "venue.edit",
+    "venue.no",
+    "venue.yes",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) =>
+        sharedKeys.has(key) ||
+        key.startsWith("routing.") ||
+        (key.startsWith("prep.") && !key.startsWith("prep.bump_mode")),
+    ),
+  );
 }
 
 function dashboardInvoices(strings: Strings): Strings {

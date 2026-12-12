@@ -204,8 +204,11 @@ it("offers every active printer, and keeps a chosen disabled one", async () => {
   );
 });
 
-it("words the station editor in Catalan", async () => {
-  const el = await mount(GRILL, { locale: "ca-ES" });
+it.each([
+  ["ca-ES", "Desa", VENUE_SERVICE_STRINGS["ca-ES"]["prep.new_station"]],
+  ["ca-ES-valencia", "Guarda", VENUE_SERVICE_STRINGS["ca-ES-valencia"]["prep.new_station"]],
+] as const)("words the station editor in %s", async (locale, save, addHeading) => {
+  const el = await mount(GRILL, { locale });
   const words = () => ({
     heading: $<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.heading,
     name: nameField(el).label,
@@ -223,12 +226,11 @@ it("words the station editor in Catalan", async () => {
     printers: ca["prep.printers"],
     search: ca["prep.printers"],
     cancel: ca["prep.cancel"],
-    save: ca["prep.save"],
+    save,
   });
   el.adding = true;
   await el.updateComplete;
-  expect(words().heading).toBe(ca["prep.new_station"]);
-  expect(ca["prep.new_station"]).toBeTypeOf("string");
+  expect(words().heading).toBe(addHeading);
 });
 
 it("leaves out a switched-off printer the station does not print on", async () => {
@@ -677,9 +679,7 @@ it("puts a connection failure at the bottom only, marking no timing", async () =
 it("reads the timings in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
   const labels = VENUE_SERVICE_STRINGS.es;
-  expect([labels["prep.health.waiting"], labels["prep.health.overdue"]]).not.toContain(
-    labels["prep.health.warm"],
-  );
+  expect(["En espera", labels["prep.health.overdue"]]).not.toContain(labels["prep.health.warm"]);
   expect(LATE_FLAGS.map((name) => timingField(el, name).label)).toEqual([
     VENUE_SERVICE_STRINGS.es["prep.warm"],
     VENUE_SERVICE_STRINGS.es["prep.overdue"],

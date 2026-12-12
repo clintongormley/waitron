@@ -2677,11 +2677,11 @@ it("row notes refresh a closure and reopening without a database event", async (
 });
 
 it.each([
-  ["en", "Edit", "Delete"],
-  ["es", VENUE_SERVICE_STRINGS.es["venue.edit"], VENUE_SERVICE_STRINGS.es["prep.delete"]],
+  ["en", "Edit", "Delete…"],
+  ["es", VENUE_SERVICE_STRINGS.es["venue.edit"], VENUE_SERVICE_STRINGS.es["prep.delete_dialog"]],
 ])(
   "Stations row menus identify their row and use permanent Delete wording in %s",
-  async (locale, edit, disable) => {
+  async (locale, edit, deleteLabel) => {
     setLocale(locale as "en" | "es");
     const next = withUpstairs({ open: true, why: "open" });
     next.stations.push({ ...upstairs, id: "retired", name: "Retired", active: false });
@@ -2691,7 +2691,9 @@ it.each([
     expect(menu).not.toBeNull();
     expect(menu!.getAttribute("label")).toContain("Upstairs bar");
     expect(menu!.querySelector('[data-test="edit-upstairs"]')!.textContent).toContain(edit);
-    expect(menu!.querySelector('[data-test="delete-upstairs"]')!.textContent).toContain(disable);
+    expect(menu!.querySelector('[data-test="delete-upstairs"]')!.textContent?.trim()).toBe(
+      deleteLabel,
+    );
     expect(menu!.querySelector('[data-test="make-default-upstairs"]')).toBeNull();
     expect(summary.querySelector('[data-test="make-default-bar"]')).toBeNull();
     expect(summary.querySelector('[data-test="enable-retired"]')).toBeNull();
@@ -5437,11 +5439,13 @@ it("shows an open station without a scheduled closing time", async () => {
 });
 
 it.each([
-  ["en", "Closed for today → Bar", "Switched off", "Today"],
-  ["es", "Cerrada por hoy → Bar", "Desactivada", "Hoy"],
+  ["en", "Closed for today → Bar", "Switched off", "Today", "Routes"],
+  ["es", "Cerrada por hoy → Bar", "Desactivada", "Hoy", "Rutas"],
+  ["ca-ES", "Tancada per avui → Bar", "Desactivada", "Avui", "Rutes"],
+  ["ca-ES-valencia", "Tancada per hui → Bar", "Desactivada", "Hui", "Rutes"],
 ] as const)(
   "keeps station closure notes beside their names without a Today column in %s",
-  async (locale, closedNote, offNote, todayHeading) => {
+  async (locale, closedNote, offNote, todayHeading, routesTab) => {
     setLocale(locale);
     const next = withUpstairs(
       { open: false, why: "closed_by_hand" },
@@ -5497,6 +5501,7 @@ it.each([
     const noteBounds = closedCell.querySelector('[part="station-status"]')!.getBoundingClientRect();
     expect(noteBounds.left).toBeGreaterThanOrEqual(nameLeft);
     expect(noteBounds.right).toBeLessThanOrEqual(closedCell.getBoundingClientRect().right);
+    await expect.element(page.getByRole("tab", { name: routesTab, exact: true })).toBeVisible();
   },
 );
 
@@ -6154,6 +6159,17 @@ describe("A773 station policy: the pass coverage warning", () => {
     await settle(el);
     expect(a.readPassCoverage).toHaveBeenCalled();
     expect(warning(el)).toBeNull();
+  });
+
+  it.each([
+    ["ca-ES", "Grill i Cold"],
+    ["ca-ES-valencia", "Grill i Cold"],
+    ["gl-ES", "Grill e Cold"],
+  ])("joins station names in the coverage warning in %s", async (locale, names) => {
+    setLocale(locale);
+    const el = await mount(api({ readPassCoverage: vi.fn().mockResolvedValue(gaps) }));
+    await settle(el);
+    expect(lines(el)[0]).toContain(names);
   });
 
   it("A773 station policy: draws the warning in Spanish", async () => {
