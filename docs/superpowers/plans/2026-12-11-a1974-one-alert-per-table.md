@@ -274,6 +274,15 @@ countdown." (NOTES rule line.)
 
 ## PR 2 · One word and one colour per lateness state; only this zone's jobs (~130 added, ~70 removed)
 
+_2026-12-12, as built, where this section is out of date. The owner answered open question 7 ("Yes, the
+line goes"): `floorOtherZone` goes whole, the Counter's ready notice with it; the zone list, All zones and the
+Counter's own screen still show ready orders. The diamond D5 does not spill at 390 or 360, so no caption
+changes. The floor and the All zones list also show late Counter orders now, and they take the same words.
+`till-app-table-service.test.ts`, `till-app-floor-job-list.test.ts`, `found-bill-reopen.test.ts` and
+`wt-floor-map.compact.test.ts` needed no change. Three files missing from the list below do:
+`apps/till/src/widgets/table-status.test.ts` and `till-floor-screen.steps.test.ts` ("ago" goes from Check the
+table's time), and `packages/ui/src/components/wt-floor-map.test.ts` (a late table's pulse is amber)._
+
 **Scope.**
 
 - **Words.** Late reads "Late" / "Retraso" and Forgotten "Forgotten" / "Olvidado" on the map, the list, the

@@ -351,7 +351,7 @@ A508. Show the owner, on the running till:
 - every row of [A757 §4](../superpowers/specs/2026-10-17-a757-table-states-design.md#4-one-order-of-precedence),
   Forgotten through Free, on the floor map and on the list card, in light and dark, at 390 and
   1280 px;
-- the two pulse speeds (fast for Forgotten, slow for Overdue and Time to fire) and what each looks
+- the two pulse speeds (fast for Forgotten, slow for Late and Time to fire) and what each looks
   like with reduced motion;
 - the zone tabs carrying a hidden zone's most urgent state, and the toolbar edge's "›" for a tab
   scrolled out of sight (A757 §7);
@@ -598,24 +598,16 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 ## A1974. One alert per table, in its own zone, naming its bill
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". The map, Key and All zones pictures for PR 2 go to the owner before
-PR 2 is built. Check the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
-6 December: with one zone chosen, the floor lists that zone's jobs only).
+same table" and "less is more". What is left is PR 3 of the
+[plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md) and the grid below. Check the floor
+jobs-list rule in `DESIGN.md` first (the owner's rule of 6 December: with one zone chosen, the floor
+lists that zone's jobs only).
 
-- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Chase,
+- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Forgotten,
   Check the table, Not sent, Held). Show each table once with its most urgent job, and the rest as
-  small marks on that row. The same goes for the map view's notices.
+  small marks on that row. The Key gains a line naming those marks.
 - **A list row says only the table and its job**, with no guests, total, bill number or person's
   name.
-- **One word and one colour for each lateness state** on the map, the list, the Key and the All zones headers.
-  Today the map says "Late 10′", the list "Running late", the table screen "Forgotten", and a
-  forgotten table on the map is solid red with its time gone.
-- **The map view's notice shows another zone's job.** On the phone the notice under the Terrace plan
-  read "Dining room · Chase the Downstairs bar prep 21 h 2 min ago", and the Dining room's map did not
-  show it. Its list showed it correctly.
-- **On the map, a diamond table's text spills outside its shape** at 390 and 360 px ("Dining 5 /
-  Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
-  ("Bar 9′").
 - **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
   cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
   that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the

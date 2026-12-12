@@ -1344,9 +1344,9 @@ nombre no se imprime en las comandas de estación ni en los tickets.
 
 ## Ver qué mesas tienen comida lista {#ready-bar}
 
-En **Mesas**, consulta qué mesas tienen platos listos. Toca el aviso de otra zona para ir allí.
-Busca el aviso al principio de la columna de tareas, o encima de la barra en una pantalla
-estrecha. También puedes ver el aviso de cada zona en el menú de zonas.
+En **Mesas**, consulta qué mesas tienen platos listos. Cada sala muestra solo sus propias
+tareas, así que abre el menú de zonas para ver las demás: un punto verde junto al nombre de una sala
+indica que allí hay platos listos. Toca la sala para abrirla.
 
 Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
 Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. El tiempo aparece en ámbar al
@@ -1394,8 +1394,8 @@ Atrás la cierra y te deja en la misma pantalla.
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
 selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
 preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En
-**Otras tareas** verás el número del pedido y cuánto tiempo lleva en preparación. Una tarea roja
-indica en qué estación preguntar. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
+**Otras tareas** verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
+u **Olvidado** en rojo. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
 En **En preparación**, los minutos en ámbar o rojo marcan los pedidos retrasados.
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y

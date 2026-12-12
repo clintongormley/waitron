@@ -2684,17 +2684,15 @@ device's allowed counters with their Ready orders and Preparing and Parked count
 that counter's list. Use `counterZoneSummaries` so the counts and the list use the same order rows.
 Pass the same summaries to `floorJobs` in **All zones** to include late Preparing orders in
 `floorJobList`. It uses the table jobs' alert title and elapsed time, with the order number and
-counter name below. A Counter's Chase title names the station that reached its forgotten threshold
-first. Chase jobs come before Running late jobs, oldest first within each.
+counter name below. Forgotten orders come before Late ones, oldest first within each.
 The cards keep each ready order number together and share row heights with neighbouring counter
 cards. A card's name and count labels start at the same inset. On a phone the cards use the floor's
 side inset. Pass the most urgent preparation alert to
 `counterZoneAlertDot` for the same dot as the zone chooser.
 
 Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room- or counter-card
-alerts. The chooser sizes the dot to 12 px in `floorBarStyles` and places it after the Ready count
-on a Counter row. Pass `words` when the dot conveys the
-alert on its own. Omit them when nearby text already names the alert, as in the other-zone strip.
+alerts. The dot is 12 px in both places; the chooser puts it after the Ready count on a Counter row.
+`words` is required: it is the alert a screen reader speaks for the dot.
 
 ### The order's sent rows (till)
 
