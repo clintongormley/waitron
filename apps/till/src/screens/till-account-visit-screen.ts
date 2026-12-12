@@ -195,7 +195,7 @@ export class TillAccountVisit extends LitElement {
     this.telephone = this.person.telephone ?? null;
     if (this.person.telephone === undefined) void this.#loadPhone();
     if (this.clockingAvailable) {
-      this.#time.startAttendance(this.person.personId, 0, 0, false);
+      this.#time.startAttendance(this.person.personId, 0, 0);
       this.#time.startClocking(this.person.personId, 0, 0, false);
     }
     void readTodayShifts(this.api)
