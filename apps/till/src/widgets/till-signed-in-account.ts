@@ -10,6 +10,7 @@ import {
 } from "../state/first-read.js";
 import {
   accountGroupStyles,
+  accountPanelButtonStyles,
   accountSettingsRows,
   type OwnAccountSetting,
 } from "../screens/till-own-account-editor.js";
@@ -48,17 +49,24 @@ export const signedInAccountStyles = [
       overflow-wrap: anywhere;
     }
     till-signed-in-account wt-placeholder {
-      inline-size: 7em;
-      block-size: 0.75em;
+      inline-size: calc(7 * var(--wt-space-4));
+      block-size: var(--wt-space-3);
     }
     .account-email wt-placeholder {
-      margin-block-start: 0.25em;
-      inline-size: min(10em, 100%);
+      margin-block-start: var(--wt-space-1);
+      inline-size: min(calc(10 * var(--wt-space-4)), 100%);
     }
     .account-phone-placeholder {
       position: absolute;
       inset-inline-end: var(--wt-menu-row-padding-end, var(--wt-space-4));
-      inset-block-end: calc((var(--wt-menu-row-height) - 0.75em) / 2);
+      inset-block-end: calc((var(--wt-menu-row-height) - var(--wt-space-3)) / 2);
+    }
+    .account-read-notice {
+      ${accountPanelButtonStyles}
+      margin-inline: var(--wt-space-5);
+    }
+    .account-read-notice wt-button::part(button) {
+      justify-content: center;
     }
   `,
 ];
@@ -132,7 +140,7 @@ class TillSignedInAccount extends LitElement {
           </div>
         </div>
       </div>
-      ${notice ? html`<div data-keep-open>${firstReadNotice(notice, this.failure ? () => void this.#load() : undefined, true)}</div>` : nothing}
+      ${notice ? html`<div class="account-read-notice" data-keep-open>${firstReadNotice(notice, this.failure ? () => void this.#load() : undefined, true)}</div>` : nothing}
       ${this.rows}
       ${accountSettingsRows(
         (setting) => {

@@ -177,7 +177,9 @@ class TillFloorMenuLayers extends LitElement {
         if (approval.isConnected) return;
         const next =
           this.querySelector<HTMLElement>("[data-floor-approval]") ??
-          this.querySelector<HTMLElement>("[data-floor-layer-link]");
+          this.querySelector<HTMLElement>(
+            '[data-floor-layer-link]:not([data-floor-layer-link="you"])',
+          );
         next?.focus();
       });
   }

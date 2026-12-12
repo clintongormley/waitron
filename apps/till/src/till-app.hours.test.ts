@@ -56,6 +56,7 @@ it("shows the timed contact placeholders and slow-read message in You", async ()
     expect(waiting.query()).toBeNull();
     await vi.advanceTimersByTimeAsync(4_700);
     await expect.element(waiting, { timeout: 1_000 }).toBeVisible();
+    expectNoticeInset(waiting.element());
     pending.resolve(account);
     await expect.element(page.getByText(account.email), { timeout: 1_000 }).toBeVisible();
     expect(waiting.query()).toBeNull();
@@ -76,6 +77,8 @@ it("keeps details hidden on a refusal and loads them after Try again", async () 
   await openYou(f.el);
   const retry = page.getByRole("button", { name: "Try again", exact: true });
   await expect.element(retry, { timeout: 1_000 }).toBeVisible();
+  expectNoticeInset(retry.element());
+  expect.soft(getComputedStyle(retry.element()).borderTopWidth).toBe("1px");
   await expect.element(page.getByRole("button", { name: "Phone" })).toBeDisabled();
   await expect.element(page.getByText(account.email)).not.toBeInTheDocument();
   await retry.click();
@@ -83,6 +86,17 @@ it("keeps details hidden on a refusal and loads them after Try again", async () 
   await expect.element(page.getByRole("button", { name: /Phone.*600111222/ })).toBeEnabled();
   expect(resume.mock.calls).toEqual([["p1"], ["p1"]]);
 });
+
+function expectNoticeInset(child: Element) {
+  const notice =
+    child.closest(".first-read-notice") ??
+    (child.getRootNode() as ShadowRoot).host.closest(".first-read-notice")!;
+  const bounds = notice.getBoundingClientRect();
+  const accountBounds = notice.closest("till-signed-in-account")!.getBoundingClientRect();
+  const inset = parseFloat(getComputedStyle(notice).getPropertyValue("--wt-space-5"));
+  expect.soft(bounds.left - accountBounds.left).toBeCloseTo(inset);
+  expect.soft(accountBounds.right - bounds.right).toBeCloseTo(inset);
+}
 
 it("ignores a late account read after a different person signs in", async () => {
   const old = deferred<ResumedSession>();
@@ -131,6 +145,42 @@ it("saves the signed-in person's phone and shows the returned number in You", as
   const updated = page.getByRole("button", { name: /Phone.*612 345 678/ });
   await vi.waitFor(() => expect(updated.query()?.matches(":focus")).toBe(true), { timeout: 1_000 });
   expect(putTelephone).toHaveBeenCalledExactlyOnceWith("612 345 678");
+});
+
+it("keeps Phone Save legible while it is pressed", async () => {
+  const f = await clockApp({
+    state: clockState("working", "in"),
+    api: {
+      resume: async () => ({ ...account, telephone: null }),
+      putTelephone: async () => ({ telephone: null }),
+    },
+  });
+  await signIn(f.el);
+  await working(f.el);
+  await openYou(f.el);
+  await page.getByRole("button", { name: t("visit.phone"), exact: true }).click();
+  const save = page.getByRole("button", { name: t("visit.save"), exact: true });
+  await expect.element(save).toBeDisabled();
+  const button = save.element();
+  const disabledOpacity = getComputedStyle(button).opacity;
+  await page.getByRole("textbox", { name: t("visit.phone") }).fill("612 345 678");
+  await expect.element(save).toBeEnabled();
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-primary-hover)";
+  button.append(probe);
+  const expectedFill = getComputedStyle(probe).color;
+  probe.remove();
+  let pressedFill: string | undefined;
+  button.addEventListener(
+    "mousedown",
+    () => {
+      if (button.matches(":active")) pressedFill = getComputedStyle(button).backgroundColor;
+    },
+    { once: true },
+  );
+  await save.click();
+  expect.soft(pressedFill).toBe(expectedFill);
+  expect.soft(disabledOpacity).toBe("1");
 });
 
 it.each([
