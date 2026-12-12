@@ -36,8 +36,6 @@ useVenueDb({
   setup: async (db) => {
     advanceVenue = await provisionAdvanceVenue(db);
     counter = await inTx(advanceVenue.venue, (tx) => offerProducts(tx, { zone: "counter" }));
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
     await inTx(advanceVenue.venue, async (tx) => {
       adminCookie = await adminTillCookie(tx, advanceVenue.venue);
       await setReceiptContact(tx, "dining@example.test");

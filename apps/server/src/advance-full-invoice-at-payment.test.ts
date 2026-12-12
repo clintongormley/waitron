@@ -4,7 +4,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
   billAdvances,
-  deviceProfiles,
   devices,
   invoiceDeliveries,
   invoiceSeries,
@@ -136,17 +135,6 @@ function chosenReceiptPrinter(name = "Bar"): Promise<string> {
       pollId: `poll-${randomUUID()}`,
     });
     const profileId = (await readDeviceProfileId(tx, venue().deviceId))!;
-    const [profile] = await tx
-      .select({ capabilities: deviceProfiles.capabilities })
-      .from(deviceProfiles)
-      .where(eq(deviceProfiles.id, profileId));
-    // A receipt printer is offered as an invoice printer only to a device that may print receipts.
-    await tx
-      .update(deviceProfiles)
-      .set({
-        capabilities: [...new Set([...(profile!.capabilities as string[]), "print-receipt"])],
-      })
-      .where(eq(deviceProfiles.id, profileId));
     await listInvoicePrinter(tx, {
       profileId,
       printerId: chosen.id,

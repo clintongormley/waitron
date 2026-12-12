@@ -96,8 +96,6 @@ useVenueDb({
       await writeProductModifiers(tx, ids.get("Steak")!, [{ kind: "extras", id: extras.id }]);
       await offerProducts(tx, { zone: "tables" });
     });
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
     voider = await personHolding("sale.void");
     rectifier = await personHolding("sale.rectify");
   },

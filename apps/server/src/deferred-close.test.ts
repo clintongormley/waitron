@@ -6,7 +6,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   deferredClosures,
-  deviceProfiles,
   invoiceDeliveries,
   invoiceSeries,
   printJobs,
@@ -14,7 +13,6 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { validateCapabilities } from "@waitron/layouts";
 import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
 import { ibanGroups } from "@waitron/shared";
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -62,19 +60,6 @@ const IBAN = "ES9121000418450200051332";
 const grouped = ibanGroups(IBAN).join(" ");
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 const transfer = labels.transferInstruction.split("{number}")[0]!.trim();
-
-async function allowReceiptPrints(): Promise<void> {
-  await inTx(t.venue, async (tx) => {
-    for (const profile of await tx.select().from(deviceProfiles)) {
-      const capabilities = validateCapabilities(profile.capabilities);
-      if (!capabilities.includes("print-receipt"))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...capabilities, "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
-    }
-  });
-}
 
 /** Sets the venue's bank account to `iban`, with no bank name; `""` clears it. */
 async function saveAccount(iban: string): Promise<void> {
@@ -337,7 +322,6 @@ describe("closeBillDeferredTx, new work", () => {
   });
 
   it("lays out again an original receipt still waiting to print, as a deferred payment", async () => {
-    await allowReceiptPrints();
     const billId = await t.counterOrder("placed", true);
     const queued = await send(
       t.venue.app,
@@ -367,7 +351,6 @@ describe("closeBillDeferredTx, new work", () => {
   });
 
   it("lays out again a waiting original full invoice whose customer's details were corrected without asking for the transfer, which the correction asks for under its own number", async () => {
-    await allowReceiptPrints();
     await saveAccount(IBAN);
     onTestFinished(() => saveAccount(""));
     const { party, saleId } = await t.issuedFullInvoice();

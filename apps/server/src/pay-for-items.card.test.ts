@@ -5,8 +5,6 @@ import { Hono } from "hono";
 import {
   billAdvances,
   billPayments,
-  deviceProfiles,
-  devices,
   invoiceCorrections,
   sales,
   workingOrderLines,
@@ -66,21 +64,6 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionBillVenue(db);
-    // The end-meal route prints the bill only on a till allowed to print receipts.
-    await inTx(venue, async (tx) => {
-      const [device] = await tx
-        .select({ profileId: devices.deviceProfileId })
-        .from(devices)
-        .where(eq(devices.id, venue.deviceId));
-      const [profile] = await tx
-        .select({ capabilities: deviceProfiles.capabilities })
-        .from(deviceProfiles)
-        .where(eq(deviceProfiles.id, device!.profileId!));
-      await tx
-        .update(deviceProfiles)
-        .set({ capabilities: [...(profile!.capabilities as string[]), "print-receipt"] })
-        .where(eq(deviceProfiles.id, device!.profileId!));
-    });
     [coffee, ham] = await inTx(venue, async (tx) => {
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
         sql`select category_id as categoryId from products where name = 'Tarta'`,

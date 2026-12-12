@@ -72,12 +72,6 @@ useVenueDb({
       adminCookie = await fixture.adminTillCookie(tx, venue);
       officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
       await fixture.setReceiptContact(tx, "dining@example.test");
-      // The bill venue's tills cannot print receipts; these paths print on the receipt printer.
-      for (const profile of await tx.select().from(deviceProfiles))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...(profile.capabilities as string[]), "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
     });
     mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
   },

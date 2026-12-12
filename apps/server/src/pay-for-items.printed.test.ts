@@ -39,9 +39,6 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
-    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
     await inTx(venue, async (tx) => {
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
         sql`select category_id as categoryId from products where name = 'Tarta'`,

@@ -36,9 +36,6 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
     await inTx(venue, (tx) => offerProducts(tx, { zone: "tables" }));
-    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
   },
 });
 

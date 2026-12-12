@@ -3,13 +3,11 @@
 // case is reported SKIPPED; with CI=true or WAITRON_REQUIRE_TEST_TOOLS=1 it FAILS instead
 // (testing-guide.md, "The full-disk start tests run on a small filesystem").
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, expect, it, onTestFinished } from "vitest";
-import { deviceProfiles, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { validateCapabilities } from "@waitron/layouts";
 import { readBillEditState } from "./bill-editing.js";
 import { venueDiskFullMiddleware } from "./boot-failure.js";
 import { createDiskFullState, watchForDiskFull } from "./disk-full-state.js";
@@ -46,13 +44,6 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionBillVenue(db);
-    await withTransaction(db, async (tx) => {
-      for (const profile of await tx.select().from(deviceProfiles))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
-    });
   },
 });
 

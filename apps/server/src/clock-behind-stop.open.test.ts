@@ -35,7 +35,7 @@ async function openVenue(db: Database): Promise<OpenVenue> {
   const [dish] = db.all<{ id: string }>(sql`select id from products where name = 'Seafood rice'`);
   db.run(sql`
     update device_profiles
-    set capabilities = json_insert(json_insert(capabilities, '$[#]', 'print-receipt'), '$[#]', 'clock-in')
+    set capabilities = json_insert(capabilities, '$[#]', 'clock-in')
     where name = 'Counter till'
   `);
   return { venue, counter, productId: dish!.id };

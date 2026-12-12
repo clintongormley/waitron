@@ -80,8 +80,6 @@ useVenueDb({
       await tx.insert(personRoles).values({ personId: person!.id, roleId: role!.id });
       rectifier = person!.id;
     });
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
   },
 });
 

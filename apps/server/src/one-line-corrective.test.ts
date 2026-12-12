@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { taxpayer } from "@waitron/db";
@@ -30,8 +29,6 @@ useVenueDb({
       await offerProducts(tx, { zone: "tables" });
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
     });
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
   },
 });
 

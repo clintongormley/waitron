@@ -85,10 +85,6 @@ beforeEach(async () => {
     return c.body(null, 200);
   });
   expect((await app.request("/session", { headers: { cookie: venue.cookie } })).status).toBe(200);
-  await suite.db
-    .update(deviceProfiles)
-    .set({ capabilities: [...till.deviceProof.device.capabilities, "print-receipt"] })
-    .where(eq(deviceProfiles.id, till.deviceProof.device.deviceProfileId));
   const pageId = await insertA4Printer(suite.db, {
     name: "Office",
     host: "10.0.0.9",

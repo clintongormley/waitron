@@ -1267,9 +1267,6 @@ describe("Find a bill counts an advance given back as the Pay window does", () =
   it("a reopened bill whose advance was then given back in full counts nothing paid", async () => {
     const party = await seatedWith(venue, ...wine());
     const advanceId = await advanceOn(party.tabId, "30.00");
-    await store.db
-      .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
     await splitFixture.printed(venue, party);
     const reopened = await splitFixture.split(venue, party.tabId, venue.cookie);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);

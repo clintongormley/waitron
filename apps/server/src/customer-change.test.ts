@@ -84,11 +84,6 @@ useVenueDb({
       adminCookie = await fixture.adminTillCookie(tx, venue);
       officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
       await fixture.setReceiptContact(tx, "dining@example.test");
-      for (const profile of await tx.select().from(deviceProfiles))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...(profile.capabilities as string[]), "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
       const [device] = await tx
         .select({ profileId: devices.deviceProfileId, receipt: devices.receiptPrinterId })
         .from(devices)

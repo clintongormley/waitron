@@ -58,8 +58,6 @@ useVenueDb({
       await offerProducts(tx, { zone: "tables" });
       house = await reasonIdOf(tx, REASONS.house);
     });
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
   },
 });
 

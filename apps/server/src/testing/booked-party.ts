@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { bookingAdvances, bookings } from "@waitron/bookings";
-import { deviceProfiles, taxpayer, type Database } from "@waitron/db";
-import { validateCapabilities } from "@waitron/layouts";
+import { taxpayer, type Database } from "@waitron/db";
 import { createCategory, createProduct } from "@waitron/menu";
 import { addDay, decimal, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
 import { bookingAdvanceServices } from "../booking-advance.js";
@@ -30,11 +28,6 @@ export async function provisionBookingVenue(db: Database): Promise<AdvanceVenue>
   const ids = new Map<string, string>();
   const offers = await inTx(venue, async (tx) => {
     await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
-    for (const profile of await tx.select().from(deviceProfiles))
-      await tx
-        .update(deviceProfiles)
-        .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
-        .where(eq(deviceProfiles.id, profile.id));
     const category = await createCategory(tx, { name: "Group menus" });
     for (const [name, price] of [
       ["Set dinner", "35.00"],

@@ -72,9 +72,6 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     advanceVenue = await provisionAdvanceVenue(db);
-    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
     const profileId = await withTransaction(db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Zoned till",

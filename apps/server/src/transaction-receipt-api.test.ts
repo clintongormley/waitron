@@ -71,14 +71,6 @@ const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null)
 let venue: OrderVenue;
 beforeEach(async () => {
   venue = await provisionOrderVenue(store.db);
-  const profileId = await profile();
-  await inTx(venue, async (tx) => {
-    const [row] = await tx.select().from(deviceProfiles).where(eq(deviceProfiles.id, profileId));
-    await tx
-      .update(deviceProfiles)
-      .set({ capabilities: [...(row!.capabilities as string[]), "print-receipt"] })
-      .where(eq(deviceProfiles.id, profileId));
-  });
 });
 const get = (id: string, cookie = venue.cookie) =>
   send(venue.app, cookie, "GET", `/api/transactions/${id}/receipt`);

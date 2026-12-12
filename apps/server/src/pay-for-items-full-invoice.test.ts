@@ -49,8 +49,6 @@ useVenueDb({
           email: "dining@example.test",
         });
     });
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
   },
 });
 

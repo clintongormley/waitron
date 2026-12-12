@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { incidents, invoiceCorrections, refunds, saleLines, sales } from "@waitron/db";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -41,9 +41,6 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     advanceVenue = await provisionAdvanceVenue(db);
-    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
   },
 });
 

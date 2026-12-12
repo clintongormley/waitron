@@ -58,13 +58,7 @@ useVenueDb({
       for (const profile of await tx.select().from(deviceProfiles))
         await tx
           .update(deviceProfiles)
-          .set({
-            capabilities: [
-              ...(profile.capabilities as string[]),
-              "print-receipt",
-              "close-deferred",
-            ],
-          })
+          .set({ capabilities: [...(profile.capabilities as string[]), "close-deferred"] })
           .where(eq(deviceProfiles.id, profile.id));
       const [device] = await tx
         .select({ profileId: devices.deviceProfileId, receipt: devices.receiptPrinterId })

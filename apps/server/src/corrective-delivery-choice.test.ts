@@ -146,11 +146,6 @@ useVenueDb({
       // Active, but not on this till's invoice list, so never offered to it.
       backOfficeId = await insertA4Printer(tx, { name: "Back office", host: "10.0.0.10" });
       await fixture.setReceiptContact(tx, "dining@example.test");
-      for (const profile of await tx.select().from(deviceProfiles))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...(profile.capabilities as string[]), "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
       const [device] = await tx
         .select({ profileId: devices.deviceProfileId, receipt: devices.receiptPrinterId })
         .from(devices)

@@ -18,7 +18,7 @@ import {
   saleId as brandSaleId,
   seriesId as brandSeriesId,
 } from "@waitron/shared";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackView } from "./give-back-read.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -51,8 +51,6 @@ useVenueDb({
       reasonId = (await listAdjustmentReasons(tx))[0]!.id;
       adminCookie = await fixture.adminTillCookie(tx, venue);
       secondTill = await fixture.adminTillCookie(tx, venue, true);
-      await tx.run(sql`update device_profiles set capabilities =
-        json_insert(capabilities, '$[#]', 'print-receipt') where name = 'Counter till'`);
     });
   },
 });

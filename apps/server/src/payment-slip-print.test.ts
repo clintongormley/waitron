@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billPayments,
   devices,
-  deviceProfiles,
   invoiceDeliveries,
   workingOrderLines,
   workingOrders,
@@ -27,7 +26,6 @@ import { decimal } from "@waitron/shared";
 import type { DiskFullState } from "./disk-full-state.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { cardReaders } from "@waitron/payments";
-import { validateCapabilities } from "@waitron/layouts";
 import {
   claimPrintJobs,
   MAX_DELIVERY_ATTEMPTS,
@@ -65,13 +63,6 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   setup: async (db) => {
     venue = await provisionBillVenue(db);
-    await withTransaction(db, async (tx) => {
-      for (const profile of await tx.select().from(deviceProfiles))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
-    });
   },
 });
 

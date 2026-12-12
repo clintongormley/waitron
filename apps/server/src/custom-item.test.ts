@@ -257,10 +257,6 @@ describe("a custom item parked on the Counter", () => {
     const before = new Set((await v.venue.db.select().from(printJobs)).map((job) => job.id));
     const paid = await cashPayment(v.venue, v.venue.cookie, id, "49.00");
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    v.venue.db.run(
-      sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-          where name = 'Counter till'`,
-    );
     const printed = await send(v.venue.app, v.venue.cookie, "POST", `/api/sales/${id}/receipt`, {});
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     const jobs = (await v.venue.db.select().from(printJobs)).filter((job) => !before.has(job.id));

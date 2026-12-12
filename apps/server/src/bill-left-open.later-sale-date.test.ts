@@ -171,11 +171,6 @@ describe("a bill left open past its business day is dated by its close, never by
     const party = await seatedWith(venue, "Croquettes");
     openedAt(venue, party.tabId, MON_2200);
     await serveAt(venue, party.tabId, MON_2230);
-    venue.db.run(sql`
-      update device_profiles
-      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'
-    `);
 
     const printed = await send(
       venue.appAt(clockAt(THU_1200)),

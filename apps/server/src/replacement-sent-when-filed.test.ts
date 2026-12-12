@@ -2,14 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import {
-  deviceProfiles,
-  devices,
-  invoiceDeliveries,
-  printJobs,
-  taxpayer,
-  withTransaction,
-} from "@waitron/db";
+import { devices, invoiceDeliveries, printJobs, taxpayer, withTransaction } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
@@ -63,11 +56,6 @@ useVenueDb({
       adminTill = await fixture.adminTillCookie(tx, venue);
       officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
       await fixture.setReceiptContact(tx, "dining@example.test");
-      for (const profile of await tx.select().from(deviceProfiles))
-        await tx
-          .update(deviceProfiles)
-          .set({ capabilities: [...(profile.capabilities as string[]), "print-receipt"] })
-          .where(eq(deviceProfiles.id, profile.id));
       const { token } = await startManagementSession(tx, {
         method: "password",
         personId: venue.adminId,

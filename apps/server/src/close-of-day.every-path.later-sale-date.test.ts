@@ -216,11 +216,6 @@ describe("a table bill issued after the business day it was opened in ended", ()
   it("files the end of that day when the bill is printed (Print the bill) on Thursday", async () => {
     const venue = await provisionBillVenue(suite.db);
     const party = await mondayBill(venue);
-    venue.db.run(sql`
-      update device_profiles
-      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'
-    `);
 
     const printed = await send(
       venue.appAt(clockAt(THU_1200)),

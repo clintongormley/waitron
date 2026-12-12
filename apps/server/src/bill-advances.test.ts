@@ -8,9 +8,7 @@ import { listAdjustmentReasons } from "@waitron/adjustments";
 import { loginWithPin } from "@waitron/identity";
 import {
   billAdvances,
-  deviceProfiles,
   diningTables,
-  devices,
   floorZones,
   printJobs,
   saleLines,
@@ -216,26 +214,6 @@ function jobsSince(before: number) {
 
 async function jobCount(): Promise<number> {
   return (await inTx(venue, (tx) => tx.select({ id: printJobs.id }).from(printJobs))).length;
-}
-
-/** Lets the first till print receipts again and slips on request, as Find a bill's copy needs. */
-async function allowPrintReceipt(): Promise<void> {
-  await inTx(venue, async (tx) => {
-    const [device] = await tx
-      .select({ profileId: devices.deviceProfileId })
-      .from(devices)
-      .where(eq(devices.id, venue.deviceId));
-    const [profile] = await tx
-      .select()
-      .from(deviceProfiles)
-      .where(eq(deviceProfiles.id, device!.profileId!));
-    const capabilities = profile!.capabilities as string[];
-    if (!capabilities.includes("print-receipt"))
-      await tx
-        .update(deviceProfiles)
-        .set({ capabilities: [...capabilities, "print-receipt"] })
-        .where(eq(deviceProfiles.id, profile!.id));
-  });
 }
 
 const query = (values: Record<string, string> = {}) =>
@@ -495,7 +473,6 @@ describe("a part payment whose payer wants their own receipt", () => {
       expect.objectContaining({ saleId: quietAdvance!.advanceSaleId }),
     ]);
 
-    await allowPrintReceipt();
     const third = await bill120();
     const asked = await jobCount();
     const slipped = await readerCard(third.billId, "30.00", { ownReceipt: true });
@@ -608,7 +585,6 @@ describe("an advance in Find a bill (ruling L2)", () => {
   it("a duplicate of the advance ticket prints as the original, with table 7", async () => {
     const before = await jobCount();
     const { tableLabel, saleId } = await advanceAt();
-    await allowPrintReceipt();
 
     const reprinted = await send(
       venue.app,
@@ -633,7 +609,6 @@ describe("an advance in Find a bill (ruling L2)", () => {
   it("a duplicate printed after table 7 is renamed still heads the ticket with table 7, as its line does", async () => {
     const before = await jobCount();
     const { tableLabel, saleId } = await advanceAt();
-    await allowPrintReceipt();
     const renamed = `Renamed ${randomUUID().slice(0, 8)}`;
     await inTx(venue, (tx) =>
       tx.update(diningTables).set({ label: renamed }).where(eq(diningTables.label, tableLabel)),
@@ -750,7 +725,6 @@ describe("an advance in Find a bill (ruling L2)", () => {
     const { tableLabel, saleId } = await advanceAt();
     const correction = await fileCorrection(saleId);
     const renamed = await renameTable(tableLabel);
-    await allowPrintReceipt();
     const before = await jobCount();
 
     const printed = await send(
@@ -785,7 +759,6 @@ describe("an advance in Find a bill (ruling L2)", () => {
 
   it("a copy of the advance's correction printed after table 7 is renamed is the original plus the copy mark", async () => {
     const { tableLabel, saleId } = await advanceAt();
-    await allowPrintReceipt();
     const before = await jobCount();
     const correction = await fileCorrection(saleId);
     await renameTable(tableLabel);

@@ -18,9 +18,7 @@ import {
   orderGroups,
   sales,
   invoiceSeries,
-  deviceProfiles,
 } from "@waitron/db";
-import { validateCapabilities } from "@waitron/layouts";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter, resendPrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
@@ -303,14 +301,6 @@ it("A964 language boundaries preserve saved receipt-language card bytes and fisc
     await assignMenuToVenue(tx, cat.id);
     const offered = await offerProducts(tx);
     return { zoneId: offered.zoneId, menuItemId: offered.offerFor(product.id) };
-  });
-  // A slip prints only on a device whose profile may print receipts.
-  await inTx(v, async (tx) => {
-    for (const profile of await tx.select().from(deviceProfiles))
-      await tx
-        .update(deviceProfiles)
-        .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
-        .where(eq(deviceProfiles.id, profile.id));
   });
   // Not the venue's default receipt language, so a dropped choice prints in another.
   const slipHeading = receiptLabelsFor("ca-ES").paymentHeading;

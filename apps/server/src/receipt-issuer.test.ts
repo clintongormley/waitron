@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm";
-import { validateCapabilities } from "@waitron/layouts";
 import jsQR from "jsqr";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -8,7 +7,6 @@ import * as database from "@waitron/db";
 import {
   receiptRollColumns,
   isReceiptPrinter,
-  deviceProfiles,
   invoiceDeliveries,
   invoiceSeries,
   printers,
@@ -168,12 +166,6 @@ describe("receipt issue facts independent of recipient and current venue zone", 
       ...v.clock,
       now: () => ({ ...v.clock.now(), instant: new Date(AT), offsetMinutes: 0 }),
     };
-    for (const profile of await v.db.select().from(deviceProfiles)) {
-      await v.db
-        .update(deviceProfiles)
-        .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
-        .where(eq(deviceProfiles.id, profile.id));
-    }
     const app = v.appAt(clock);
     const id = randomUUID();
     const body = {
