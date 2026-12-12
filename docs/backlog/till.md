@@ -316,7 +316,7 @@ options panel (`apps/till/src/widgets/dish-options-panel.ts`), and a sent dish's
 same groups: none draws a line under an unmet group, Add or Change dish stays greyed until every group's
 rule is met, Save stays disabled until then but is drawn `primary` once something has changed, and each group's rule (“Choose one”, “Choose at least 2”) is in its heading and in its
 accessible name. The supervisor override dialog
-(`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorize disabled while the PIN is
+(`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
 empty, before any press. In the Refund sheet, the approver picker is marked as required.
 
 ## The profile editor reads people and the venue's departments and zones
@@ -749,8 +749,8 @@ and windows inside a destination such as Find a bill or Hours.
 
 ## Decisions and deliberate limits
 
-- **Only PIN keys, Log in, Authorize and dishes buzz on the click (watcher, 2026-12-09; Log in and
-  Authorize added by A1983, #5777).** They carry `data-buzz-on-click`; every other button, the amount
+- **Only PIN keys, Log in, Authorise and dishes buzz on the click (watcher, 2026-12-09; Log in and
+  Authorise added by A1983, #5777).** They carry `data-buzz-on-click`; every other button, the amount
   and guest-count keypads included, buzzes as the finger lands. On those marked buttons a short press
   Chrome cancels as the start of a scroll still counts (`apps/till/src/cancelled-tap.ts`).
 - **Pay under the Undo bar (watcher, 2026-12-01 10:21, inside the owner's 09:36 choice).** On a venue
@@ -1089,6 +1089,7 @@ Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-O
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
 redesign. Sent-dish removal uses the Cancel sheet (2026-12-06, A1762 PRs 5b-1 at a table and 5b-2 at the Counter).
 Every way to give a discount, on a table or the Counter (a dish's or set menu's Discount…, whose sheet also offers a dish's extras, Discount the bill, Give a different discount), uses the Discount sheet (2026-12-07, A1762 PR 6a-1; 2026-12-08, PRs 6a-2 and 6b-1). An extra's Cancel on the Counter opens a small Cancel sheet that asks why, and the adjustment window is gone (2026-12-09, A1762 PR 6b-2).
+A manager's PIN for a cancel or a discount is asked inside the sheet (2026-12-11, A1762 PR 7).
 
 
 ### Installed modules release removed tables (A894, owner decision 2026-10-19)

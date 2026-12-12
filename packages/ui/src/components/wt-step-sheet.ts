@@ -8,6 +8,7 @@ import "./wt-icon-button.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
 import { surfaceShown, windowToggled } from "../modal-layer.js";
+import { contentEnd, measuredWith, scrollersOf } from "./step-sheet-measure.js";
 import {
   drawnBox,
   forgetMenuPanel,
@@ -777,10 +778,24 @@ export class WtStepSheet extends LitElement {
     return false;
   };
 
+  #listOpenAtPress = false;
+
+  /** The browser closes an open list on the press itself, so the click that follows can no longer
+   * see that it was open. */
+  private onLayerPointerdown(event: PointerEvent): void {
+    this.#listOpenAtPress =
+      event.target === this.layer &&
+      [...drawnElements(this.sheet, undefined, true)].some((element) =>
+        element.matches("[popover]:popover-open"),
+      );
+  }
+
   private onLayerClick(event: MouseEvent): void {
+    const listOpen = this.#listOpenAtPress;
+    this.#listOpenAtPress = false;
     if (event.target !== this.layer) return;
     event.stopPropagation();
-    this.#dismiss("backdrop");
+    if (!listOpen) this.#dismiss("backdrop");
   }
 
   // Keep the first touch in the grip when Chromium searches for a tappable target.
@@ -914,54 +929,13 @@ export class WtStepSheet extends LitElement {
       : html`<div
           part="layer"
           popover="manual"
+          @pointerdown=${this.onLayerPointerdown}
           @click=${this.onLayerClick}
           @keydown=${this.onKeydown}
         >
           ${contents}
         </div>`;
   }
-}
-
-/** The elements set to scroll that `element` is inside, across shadow roots, nearest first, up to
- * the first it scrolls inside; where it scrolls inside none, they end with null for the page. */
-function scrollersOf(element: Element): (HTMLElement | null)[] {
-  const up = (at: Element): Element | null =>
-    at.assignedSlot ?? at.parentElement ?? (at.parentNode as ShadowRoot | null)?.host ?? null;
-  const found: (HTMLElement | null)[] = [];
-  for (let at = up(element); at !== null; at = up(at)) {
-    if (at === document.documentElement || at === document.body) break;
-    if (!/(auto|scroll)/.test(getComputedStyle(at).overflowY)) continue;
-    found.push(at as HTMLElement);
-    if (at.scrollHeight > at.clientHeight) return found;
-  }
-  return [...found, null];
-}
-
-/** How far `scroller`'s content and end padding reach, read while its own height is held at none,
- * so space below content that fits it does not count. */
-function contentEnd(scroller: HTMLElement): number {
-  return measuredWith(
-    scroller,
-    { "min-height": "0px", "max-height": "0px" },
-    () => scroller.scrollHeight,
-  );
-}
-
-/** What `read` returns while `element` has `declarations`, its own inline ones put back after. */
-function measuredWith<T>(
-  element: HTMLElement,
-  declarations: Record<string, string>,
-  read: () => T,
-): T {
-  const { style } = element;
-  const own = Object.keys(declarations).map(
-    (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const,
-  );
-  for (const [name, value] of Object.entries(declarations))
-    style.setProperty(name, value, "important");
-  const result = read();
-  for (const [name, value, priority] of own) style.setProperty(name, value, priority);
-  return result;
 }
 
 function slottedElements(rows: HTMLElement): Element[] {

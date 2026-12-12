@@ -1148,7 +1148,7 @@ describe("a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
@@ -1269,7 +1269,7 @@ describe("a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe(t("pin.throttled"));
+    ).toBe(t("override.pin_throttled"));
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     expect(submissions()).toHaveLength(2);
   });
@@ -1288,29 +1288,37 @@ describe("a manager's PIN", () => {
     expect(submissions()).toHaveLength(2);
   });
 
-  it("shows a refused approver on the app's line when the dialog was closed while it was sent", async () => {
-    let answer!: (refused: unknown) => void;
-    const held = new Promise<never>((_, reject) => (answer = reject));
-    const el = await managerAsked();
-    api.submitDraft!.mockImplementationOnce(() => held);
-    await authorize(el, "0123");
+  it.each([
+    ["a refused approver", MANAGER_NEEDED, () => codeMessage("authorization.not_permitted")],
+    [
+      "too many wrong PINs",
+      { code: "pin.throttled", status: 429 },
+      () => t("override.pin_throttled"),
+    ],
+  ])(
+    "shows %s on the app's line when the dialog was closed while it was sent",
+    async (_what, refusal, said) => {
+      let answer!: (refused: unknown) => void;
+      const held = new Promise<never>((_, reject) => (answer = reject));
+      const el = await managerAsked();
+      api.submitDraft!.mockImplementationOnce(() => held);
+      await authorize(el, "0123");
 
-    const closed = new Promise<void>((resolve) =>
-      approval(el)!
-        .shadowRoot!.querySelector("wt-dialog")!
-        .addEventListener("wt-close", () => resolve(), { once: true }),
-    );
-    await userEvent.keyboard("{Escape}");
-    await closed;
-    await flush(el);
-    answer(MANAGER_NEEDED);
-    await flush(el, 6);
+      const closed = new Promise<void>((resolve) =>
+        approval(el)!
+          .shadowRoot!.querySelector("wt-dialog")!
+          .addEventListener("wt-close", () => resolve(), { once: true }),
+      );
+      await userEvent.keyboard("{Escape}");
+      await closed;
+      await flush(el);
+      answer(refusal);
+      await flush(el, 6);
 
-    expect(approval(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-      codeMessage("authorization.not_permitted"),
-    );
-  });
+      expect(approval(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(said());
+    },
+  );
 
   it("shows a wrong PIN on the app's line when the dialog was closed while it was sent, and asks afresh next time", async () => {
     let answer!: (refused: unknown) => void;
@@ -1331,7 +1339,9 @@ describe("a manager's PIN", () => {
     await flush(el, 6);
 
     expect(approval(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(t("pin.invalid"));
+    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
+      t("override.pin_invalid"),
+    );
     await act(el, "send-all");
     await choose(el, "data-late-agreed");
     expect(approval(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
@@ -1373,7 +1383,7 @@ describe("an allergy party's send that needs a manager's PIN", () => {
         (
           await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
         )?.textContent?.trim(),
-      ).toBe("Wrong PIN, try again"),
+      ).toBe("Wrong PIN."),
     );
     expect(allergyDialog(el)).toBeNull();
     expect(submitDraft.mock.calls[2]![2].lateSend).toEqual({
@@ -1441,7 +1451,7 @@ describe("an allergy party's PIN rerun", () => {
         (
           await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
         )?.textContent?.trim(),
-      ).toBe("Wrong PIN, try again"),
+      ).toBe("Wrong PIN."),
     );
     expect(allergyDialog(el)).toBeNull();
     expect(submitDraft).toHaveBeenCalledTimes(4);
@@ -1483,7 +1493,9 @@ describe("an allergy party's PIN rerun", () => {
     await flush(el, 6);
     expect(allergyDialog(el)).toBeNull();
     expect(approval(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(t("pin.invalid"));
+    expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
+      t("override.pin_invalid"),
+    );
     expect(submitDraft.mock.calls[2]![2].lateSend).toEqual({
       menuIds: ["lunch"],
       override: { personId: MARTA.personId, pin: "0123" },
@@ -2371,7 +2383,7 @@ describe("counter pay of a partly paid order", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(billPayDialog(el)).toBeNull();
     await authorize(el, "4567");
 
@@ -2433,7 +2445,7 @@ describe("counter pay with a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
@@ -2546,7 +2558,7 @@ describe("counter pay with a manager's PIN", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     await authorize(el, "4567");
 
     expect(pay.mock.calls.map(([request]) => request.lateSend)).toEqual([
@@ -2934,7 +2946,7 @@ describe("counter place and park", () => {
       (
         await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!)
       )?.textContent?.trim(),
-    ).toBe("Wrong PIN, try again");
+    ).toBe("Wrong PIN.");
     expect(parkOrder).toHaveBeenCalledTimes(2);
   });
 });

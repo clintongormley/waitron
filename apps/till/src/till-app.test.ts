@@ -6633,7 +6633,7 @@ describe("till-app", () => {
     expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
   });
 
-  it("too many wrong override PINs keep the dialog open, telling the operator to wait when the refusal carries no seconds", async () => {
+  it("too many wrong override PINs keep the dialog open, saying so when the refusal carries no seconds", async () => {
     const openDrawer = vi
       .fn()
       .mockRejectedValueOnce({ code: "authorization.not_permitted" })
@@ -6839,6 +6839,15 @@ describe("till-app", () => {
     expect(openDrawer).toHaveBeenNthCalledWith(2, { personId: "sup-1", pin: "4321" });
     expect(overrideDialog(el)).toBeNull();
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("an approval PIN meant for something else never opens the drawer, which asked for none", async () => {
+    const openDrawer = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountApp({ openDrawer });
+    await toTicket(el);
+    emit(ticket(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
+    await flush(el);
+    expect(openDrawer).not.toHaveBeenCalled();
   });
 
   describe("manual drawer across idle sign-outs", () => {

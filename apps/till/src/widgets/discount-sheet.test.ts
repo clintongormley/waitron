@@ -17,7 +17,16 @@ import {
 } from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
+import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+import {
+  expectApprovalStepFits,
+  expectApprovalStepFollowsTheScreen,
+  expectApprovalStepLinesUp,
+  standInForFootBar,
+} from "./approval-step.test-helpers.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -125,6 +134,7 @@ async function settle(el: TillDiscountSheet) {
 }
 async function tap(el: TillDiscountSheet, choice: string | HTMLElement) {
   await settle(el);
+  pastEarlyPress();
   const control = typeof choice === "string" ? find(el, choice) : choice;
   expect(control).not.toBeNull();
   await userEvent.click(page.elementLocator(control!));
@@ -1146,4 +1156,171 @@ it("on a sent dish, Back and Escape do nothing while a one-tap preview is out, a
   await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
   await userEvent.keyboard("{Escape}");
   expect(events).toEqual(["adjust-back", "adjust-close"]);
+});
+
+describe("the approval step", () => {
+  const marta = { personId: "m-1", displayName: "Marta" };
+  const step = (el: TillDiscountSheet) =>
+    root(el).querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+  const what = (el: TillDiscountSheet) => find(el, "[data-approval-what]")?.textContent?.trim();
+  async function askApproval(el: TillDiscountSheet) {
+    el.approval = { authorizers: [marta], error: null, reason: "Over the bill's limit" };
+    await settle(el);
+  }
+  async function dropApproval(el: TillDiscountSheet) {
+    el.approval = null;
+    await settle(el);
+  }
+
+  it("moves the step between the side panel and the bottom as the screen turns, keeping what was typed", async () => {
+    await page.viewport(1280, 800);
+    const dish = document.createElement("button");
+    document.body.append(dish);
+    try {
+      const { el } = await mount({ anchor: dish });
+      standInForFootBar(el);
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      await askApproval(el);
+      await expectApprovalStepFollowsTheScreen(el);
+    } finally {
+      dish.remove();
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("on a sideways phone keeps the buttons at the sheet's foot with every key above them, what is approved muted", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      await askApproval(el);
+      await expectApprovalStepFits(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("starts every line of the step at the heading's left edge on a 390 px phone", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      await askApproval(el);
+      await expectApprovalStepLinesUp(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("starts the sentence saying nobody can approve at the heading's left edge", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      el.approval = { authorizers: [], error: null, reason: "Over the bill's limit" };
+      await settle(el);
+      await expectApprovalStepLinesUp(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it.each(["en", "es"] as const)(
+    "draws Approval needed, the button's words and amount and why in place of How much (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await mount();
+      await tap(el, '[data-reason="Complaint"]');
+      await answer(el, preview());
+      const words = buttonText(el).replace("·\u00a0", "· ");
+      await askApproval(el);
+      expect(sheet(el).heading).toBe(t("override.title"));
+      expect(what(el)).toBe(words);
+      if (locale === "en") expect(words).toBe("Make 1 Croquettes free · −\u2060€7.80");
+      expect(sheet(el).nameDetail).toBe(words);
+      expect(step(el)!.hasAttribute("step")).toBe(true);
+      expect(step(el)!.hasAttribute("data-sheet-keep")).toBe(true);
+      expect(step(el)!.authorizers).toEqual([marta]);
+      expect(
+        step(el)!.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim(),
+      ).toBe("Over the bill's limit");
+      expect(find(el, "[data-discount-confirm], [data-how-much], [data-reason]")).toBeNull();
+      expect(sheet(el).message).toBe("");
+      expect(sheet(el).backLabel).toBe("");
+    },
+  );
+
+  it("goes back to How much with the choice, typed value and preview kept, whose button sends the same discount", async () => {
+    const { el, previews, confirms } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, discountKindRadio(el, "amount"));
+    const field = find(el, 'wt-price-input[name="amount"]')!;
+    field.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "3" }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await answer(el, preview({ reduction: "3.00", nominalValue: "3.00" }));
+    const before = buttonText(el);
+    await tap(el, "[data-discount-confirm]");
+    await askApproval(el);
+    await dropApproval(el);
+    expect(step(el)).toBeNull();
+    expect(discountKindRadio(el, "amount").getAttribute("aria-checked")).toBe("true");
+    expect(find<HTMLElement & { value: string }>(el, 'wt-price-input[name="amount"]')!.value).toBe(
+      "3",
+    );
+    expect(buttonText(el)).toBe(before);
+    expect(sheet(el).backLabel).toBe("Regular · 1 Burger");
+    await tap(el, "[data-discount-confirm]");
+    expect(previews).toHaveLength(1);
+    expect(confirms).toEqual([
+      { action: "discount_amount", reasonId: "Regular", note: null, amount: "3" },
+      { action: "discount_amount", reasonId: "Regular", note: null, amount: "3" },
+    ]);
+  });
+
+  it("goes back to How much with its button after one tap on a Free reason", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Staff meal"]');
+    el.busy = true;
+    await settle(el);
+    // The host applies a one-tap Free at once, so the preview arrives as it asks who approves.
+    el.preview = preview({ billTotal: { before: "7.80", after: "0.00" } });
+    await settle(el);
+    el.busy = false;
+    await askApproval(el);
+    expect(find(el, "[data-discount-confirm]")).toBeNull();
+    await dropApproval(el);
+    expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
+  });
+
+  it("passes the host's busy to the step, and a dismiss while busy closes nothing", async () => {
+    const { el, events } = await mount();
+    await tap(el, '[data-reason="Complaint"]');
+    await answer(el, preview());
+    await askApproval(el);
+    el.busy = true;
+    await settle(el);
+    expect(step(el)!.busy).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await settle(el);
+    expect(events).toEqual([]);
+    el.busy = false;
+    await settle(el);
+    expect(step(el)!.busy).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    expect(events).toEqual(["adjust-close"]);
+  });
 });

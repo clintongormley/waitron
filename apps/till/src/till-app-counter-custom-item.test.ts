@@ -1067,7 +1067,9 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     await enterPin(el, dialog);
     await dialog.updateComplete;
     expect(approval(counter())).toBe(dialog);
-    expect(text(dialog.shadowRoot!.querySelector(".sheet-actions"))).toContain(t("pin.invalid"));
+    expect(text(dialog.shadowRoot!.querySelector(".sheet-actions"))).toContain(
+      t("override.pin_invalid"),
+    );
     expect(windowOf(counter())).toBeNull();
     expect(counter().store.customItemApproval).toBeUndefined();
   });

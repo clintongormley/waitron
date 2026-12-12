@@ -284,6 +284,7 @@ import {
   approverRefusal,
   type ApproverRefusal,
   type OverrideConfirmDetail,
+  pinRefusalKey,
 } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import { FinishTable, type FinishTableHost } from "./screens/finish-table.js";
@@ -7953,8 +7954,7 @@ export class TillApp extends LitElement {
         this.lateSendApproval = { ...open, busy: false, error: pinError };
       else {
         this.lateSendApproval = null;
-        const { code } = pinError;
-        this.errorKey = code === "pin.invalid" || code === "pin.throttled" ? code : { code };
+        this.errorKey = pinRefusalKey(pinError.code) ?? { code: pinError.code };
       }
       return;
     }

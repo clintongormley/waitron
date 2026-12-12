@@ -89,6 +89,8 @@ export class ManualDrawer {
   /** A wrong or throttled PIN keeps the dialog open for a retry. The PIN is never stored on the app
    * or logged. */
   async confirmOverride(event: Event): Promise<void> {
+    // The shell hears every approval that bubbles up to it, not only the drawer's own.
+    if (this.#overrideAuthorizers === undefined) return;
     const { personId, pin } = (event as CustomEvent<{ personId: string; pin: string }>).detail;
     const session = this.callbacks.operatorSession();
     if (this.#overrideError !== null) {

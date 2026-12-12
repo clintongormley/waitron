@@ -86,5 +86,27 @@ describe.each(["light", "dark"] as const)(
       await el.updateComplete;
       await expectNoA11yViolations(host);
     });
+
+    it("has no violations as a step: choosing, wrong PIN, waiting, and nobody to approve", async () => {
+      setLocale("en-GB");
+      const { el, host } = await mountWidget<TillSupervisorOverrideDialog>(
+        "till-supervisor-override-dialog",
+        { authorizers, step: true },
+        theme,
+      );
+      await expectNoA11yViolations(host);
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Responsable" }));
+      await expectNoA11yViolations(host);
+      el.error = { code: "pin.invalid", personId: "sup-1" };
+      await el.updateComplete;
+      await expectNoA11yViolations(host);
+      el.error = { code: "pin.throttled", retryAfterSeconds: 30, personId: "sup-1" };
+      await el.updateComplete;
+      await expectNoA11yViolations(host);
+      el.authorizers = [];
+      await el.updateComplete;
+      await expectNoA11yViolations(host);
+    });
   },
 );

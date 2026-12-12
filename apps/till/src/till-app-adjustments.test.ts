@@ -1,5 +1,5 @@
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
-import { accessibleDialogs, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -66,6 +66,12 @@ import type { TabLine } from "./api/kitchen-api.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { openSentDetails } from "../test/open-sent-row.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  approvalIn,
+  chooseApprover,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 
 const zone: FloorZone = {
   id: "z1",
@@ -344,12 +350,12 @@ const tableOrder = (el: TillApp) =>
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 const adjustmentSheet = (el: TillApp) =>
   el.shadowRoot!.querySelector("till-discount-sheet, till-extra-cancel-sheet");
-const approval = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+const approval = (el: TillApp) => approvalIn(el);
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
 async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(inSheet(el, selector)!);
   await flush(el);
   await sheet(el)?.updateComplete;
@@ -459,20 +465,18 @@ const ask = {
 const applied = () =>
   vi.mocked(api.applyAdjustment).mock.calls.map(([orderId, command]) => ({ orderId, command }));
 
+/** The step's refusal line, as it says it. */
+const refusalIn = (step: TillSupervisorOverrideDialog) =>
+  step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim();
+
 async function pinPad(el: TillApp, digits: string): Promise<void> {
   const override = approval(el)!;
-  override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-  await override.updateComplete;
-  for (const digit of digits) {
-    override
-      .shadowRoot!.querySelector("till-numeric-pad")!
-      .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!
-      .click();
-    await override.updateComplete;
-  }
+  await chooseApprover(override, "m-1");
+  await typeApproverPin(override, digits);
   await press(el, override.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
 }
 
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   drafts = draftServer();
@@ -744,7 +748,71 @@ describe("till-app: an adjustment someone must approve", () => {
     expect(api.openDrawer).not.toHaveBeenCalled();
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, over the Discount sheet", async () => {
+  it("asks the approver's PIN inside the Discount sheet, with no window under the app", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    await press(el, confirmSheet(el));
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+    expect(sheet(el)!.shadowRoot!.querySelectorAll("till-supervisor-override-dialog")).toHaveLength(
+      1,
+    );
+    await pinPad(el, "7777");
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-4",
+        command: {
+          ...ask,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
+    ]);
+  });
+
+  it("takes no other preview or confirm from the Discount sheet while it asks for the PIN", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    await press(el, confirmSheet(el));
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
+    emit(sheet(el)!, "adjust-confirm", {});
+    emit(sheet(el)!, "adjust-preview", { action: "comp", reasonId: "r-complaint", note: null });
+    await flush(el);
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
+    expect(approval(el)).not.toBeNull();
+  });
+
+  it("closes the whole-bill Discount sheet on Escape from the PIN step, applying nothing, and gives focus back to the bill ⋮", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
+    });
+    const order = await openTable4(el);
+    await openTableMenu(order);
+    const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-discount-bill]")!);
+    await flush(el);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await chooseReason(el, "Complaint");
+    await press(el, confirmSheet(el));
+    await expect.poll(() => approval(el)).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => sheet(el)).toBeNull();
+    await el.updateComplete;
+    await expect
+      .poll(() => menu.shadowRoot!.activeElement)
+      .toBe(menu.shadowRoot!.querySelector("button"));
+    expect(approval(el)).toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+  });
+
+  it("takes the approver's PIN and Enter from a keyboard, in the Discount sheet", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
     });
@@ -752,8 +820,7 @@ describe("till-app: an adjustment someone must approve", () => {
     await previewComp(el, order);
     await press(el, confirmSheet(el));
     const override = approval(el)!;
-    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await override.updateComplete;
+    await chooseApprover(override, "m-1");
 
     await userEvent.keyboard("7777{Enter}");
     await flush(el);
@@ -783,14 +850,11 @@ describe("till-app: an adjustment someone must approve", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(approval(el)!.error?.code).toBe("pin.invalid");
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe(t("pin.invalid"));
+    expect(refusalIn(approval(el)!)).toBe("Wrong PIN.");
     expect(sheet(el)).not.toBeNull();
   });
 
-  it("keeps the PIN prompt open after too many wrong PINs, saying to wait when the refusal carries no seconds", async () => {
+  it("keeps the PIN prompt open after too many wrong PINs, saying so when the refusal carries no seconds", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
       applyAdjustment: vi.fn().mockRejectedValue({ code: "pin.throttled", status: 429 }),
@@ -803,10 +867,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     expect(approval(el)).not.toBeNull();
     expect(approval(el)!.error?.code).toBe("pin.throttled");
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe(t("pin.throttled"));
+    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -823,10 +884,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     await pinPad(el, "7777");
 
-    expect(
-      (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
-        .textContent,
-    ).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
+    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
     expect(sheet(el)).not.toBeNull();
   });
 
@@ -1460,11 +1518,10 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     const order = await openTable4(el);
     await previewComp(el, order);
     await press(el, confirmSheet(el));
+    expect(sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.heading).toBe("Approval needed");
     expect(
-      approval(el)!.shadowRoot!.querySelector<HTMLElement & { heading: string }>("wt-dialog")!
-        .heading,
-    ).toBe("Approval needed");
-    expect(approval(el)!.shadowRoot!.textContent).toContain("Choose who approves");
+      approval(el)!.shadowRoot!.querySelector("wt-combobox")!.getAttribute("placeholder"),
+    ).toBe("Choose who approves");
   });
 });
 
@@ -1665,6 +1722,62 @@ describe("till-app: service cancellation consent", () => {
     emit(cancelDialog(el)!, "cancel-item-choice", offBillChoice());
     await flush(el);
   }
+  it("asks the approver's PIN inside the Cancel sheet, sends the same cancel, and opens no drawer", async () => {
+    const methods = apiFor(consent(), {
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+    });
+    const { el } = await mountApp(methods);
+    // The shell's own approval listener opens the drawer.
+    const reachedShell = vi.fn();
+    el.addEventListener("override-confirm", reachedShell);
+    await openTable4(el);
+    await openCancel(el);
+    await submitOffBill(el);
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+    expect(
+      cancelDialog(el)!.shadowRoot!.querySelectorAll("till-supervisor-override-dialog"),
+    ).toHaveLength(1);
+    await pinPad(el, "5678");
+    expect(methods.cancelItem).toHaveBeenCalledOnce();
+    expect(methods.cancelItem.mock.calls[0]![2]).toEqual({
+      quantity: "1",
+      outcome: "remove_charge",
+      expectedPartyRevision: 3,
+      expectedBillRevision: 6,
+      expectedEdit: billEdit,
+      expectedContext: consent().context,
+      submissionId: expect.any(String),
+      reasonId: "r-mistake",
+      note: "Wrong dish",
+      approver: { personId: "m-1", pin: "5678" },
+    });
+    expect(api.openDrawer).not.toHaveBeenCalled();
+    expect(reachedShell).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing and leaves no question open when the till locks with a PIN half typed", async () => {
+    const activity = sessionActivityStub();
+    const methods = apiFor(consent(), {
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+    });
+    const { el } = await mountApp(methods, activity);
+    await openTable4(el);
+    await openCancel(el);
+    await submitOffBill(el);
+    const step = approval(el)!;
+    await chooseApprover(step, "m-1");
+    await typeApproverPin(step, "12");
+    (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    expect(cancelDialog(el)).toBeNull();
+    expect(approval(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(methods.cancelItem).not.toHaveBeenCalled();
+  });
+
   it.each(["en-GB", "es-ES"])(
     "keeps a fingerprint refusal and its cancellation choice retryable in %s",
     async (locale) => {
@@ -1980,7 +2093,7 @@ describe("till-app: service cancellation consent", () => {
     expect(methods.cancelItem).not.toHaveBeenCalled();
   });
 
-  it("rejects a detached cancellation PIN prompt after a new approval opens for the same dish", async () => {
+  it("after the PIN step is cancelled, a new choice asks again and sends its own note", async () => {
     const methods = apiFor(consent(), {
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
       listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
@@ -1995,12 +2108,6 @@ describe("till-app: service cancellation consent", () => {
     emit(cancelDialog(el)!, "cancel-item-choice", { ...offBillChoice(), note: "New confirmation" });
     await flush(el);
     expect(approval(el)).not.toBe(old);
-    expect(old.isConnected).toBe(false);
-    emit(old, "override-confirm", { personId: "m-1", pin: "1234" });
-    await flush(el);
-    expect(methods.cancelItem).not.toHaveBeenCalled();
-    emit(old, "override-cancel");
-    await flush(el);
     expect(approval(el)).not.toBeNull();
     await pinPad(el, "5678");
     expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -3603,16 +3710,13 @@ describe("till-app: service cancellation consent", () => {
         await openTable4(el, locale === "es" ? "es-ES" : "en-GB");
         await chooseRefund(el);
         const prompt = approval(el)!;
-        await prompt.updateComplete;
-        await userEvent.click(
-          prompt.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!,
-        );
-        await prompt.updateComplete;
-        const shell = prompt.shadowRoot!.querySelector("wt-dialog")!;
-        await shell.updateComplete;
-        const native = shell.shadowRoot!.querySelector("dialog")!;
-        expect(native.open).toBe(true);
-        const rect = native.getBoundingClientRect();
+        await chooseApprover(prompt, "m-1");
+        const stepSheet = el
+          .shadowRoot!.querySelector("till-cancel-sheet")!
+          .shadowRoot!.querySelector("wt-step-sheet")!;
+        const panel = stepSheet.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        await expect.poll(() => panel.getBoundingClientRect().height).toBeGreaterThan(0);
+        const rect = panel.getBoundingClientRect();
         expect(rect.left).toBeGreaterThanOrEqual(0);
         expect(rect.right).toBeLessThanOrEqual(width);
         expect(rect.top).toBeGreaterThanOrEqual(0);
@@ -5377,6 +5481,7 @@ it.each([
     );
     expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)![1]).not.toHaveProperty("quantity");
     await expect.poll(() => sheet(el)!.busy).toBe(false);
+    pastEarlyPress();
     await userEvent.click(inSheet(el, "[data-discount-confirm]")!);
     await flush(el);
     expect(api.applyAdjustment).toHaveBeenCalledWith(
@@ -5557,6 +5662,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await sheet(el)!.updateComplete;
     const control = inSheet(el, selector);
     expect(control, selector).not.toBeNull();
+    pastEarlyPress();
     await userEvent.click(control!);
     await flush(el);
   }
@@ -5909,7 +6015,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await expect.poll(() => vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(reads);
   });
 
-  it("opens the PIN window on the tap when the preview needs approval and adds no fact", async () => {
+  it("opens the approval step on the tap when the preview needs approval and adds no fact", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -5928,7 +6034,41 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     expect(t("adjust.approval_reason")).toBe("{reason} needs an approver's PIN.");
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, over the dish's Discount sheet", async () => {
+  it("lets an approver be chosen and a PIN typed and sent in the dish's Discount sheet on a sideways phone", async () => {
+    const oldWidth = innerWidth;
+    const oldHeight = innerHeight;
+    await page.viewport(844, 390);
+    try {
+      const el = await openSentDiscount({
+        previewAdjustment: vi.fn().mockResolvedValue(
+          preview({
+            billTotal: { before: "40.00", after: "10.00" },
+            needsApproval: byReason,
+          }),
+        ),
+      });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => approval(el)).not.toBeNull();
+      const step = approval(el)!;
+      const stepSheet = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!;
+      await expect.poll(() => stepSheet.hasAttribute("data-sheet-panel")).toBe(false);
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+      for (const digit of "7777")
+        await userEvent.click(
+          step
+            .shadowRoot!.querySelector("till-numeric-pad")!
+            .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
+        );
+      await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+      await expect.poll(() => applied().length).toBe(1);
+      expect(applied()[0]!.command).toMatchObject({ approver: { personId: "m-1", pin: "7777" } });
+    } finally {
+      await page.viewport(oldWidth, oldHeight);
+    }
+  });
+
+  it("takes the approver's PIN and Enter from a keyboard, in the dish's Discount sheet, never reaching the shell's drawer approval", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -5937,11 +6077,13 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         }),
       ),
     });
+    // The shell's own approval listener opens the drawer.
+    const reachedShell = vi.fn();
+    el.addEventListener("override-confirm", reachedShell);
     await tap(el, '[data-reason="r-house"]');
     await expect.poll(() => approval(el)).not.toBeNull();
     const override = approval(el)!;
-    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
-    await override.updateComplete;
+    await chooseApprover(override, "m-1");
 
     await userEvent.keyboard("7777{Enter}");
     await flush(el);
@@ -5956,9 +6098,10 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         },
       },
     ]);
+    expect(reachedShell).not.toHaveBeenCalled();
   });
 
-  it("closes the PIN window on Cancel and leaves the dish's Discount sheet open, applying nothing", async () => {
+  it("drops the approval step on Cancel and leaves the dish's Discount sheet open, applying nothing", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({

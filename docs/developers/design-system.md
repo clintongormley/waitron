@@ -889,8 +889,9 @@ What each element sends, and what its code does not show at a glance:
   row, the sheet moves focus to the next step without a ring. `wt-step-sheet-dismiss` —
   `{ reason: "escape" | "backdrop" | "swipe" | "close" | "navigation" }`, `"navigation"` only from
   `requestClose`; `wt-step-sheet-back` — `{}`; both bubble and
-  compose. `name-detail` is read after `heading` in the dialog's name, for a title the page draws in
-  the rows.
+  compose. Without `modal`, a tap outside while a list inside the sheet is open, such as a
+  `wt-combobox`'s, closes only the list and sends no `wt-step-sheet-dismiss`. `name-detail` is read
+  after `heading` in the dialog's name, for a title the page draws in the rows.
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
   scroll. Name the sheet with `aria-label` then.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
@@ -1857,6 +1858,12 @@ editor, below):
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
   Not covered: a button disabled only while a request is being sent, an action blocked by its own
   field checks on other screens, and the sign-in screens. Nothing guards it across screens.
+  **Exception: the manager's PIN's Authorise** (`till-supervisor-override-dialog`) stays `primary`
+  in its window, sheet and step forms, disabled while no PIN is typed or a wait after wrong PINs
+  runs; while the PIN is checked it shows a spinner instead (watcher, 2026-12-11 21:02, A1762 PR 7).
+  Guard: "draws an unavailable Authorise in the main colour in the %s" in
+  `apps/till/src/widgets/supervisor-override-dialog.test.ts`, the sheet and step forms as they open
+  only.
 
 The forms that follow the rule are listed in the A331
 [backlog](../backlog/dashboard.md#a-forms-save-stays-quiet-and-disabled-until-something-changes-a331-owner-2026-10-07)
@@ -2726,6 +2733,52 @@ the same `noticeLine` and `noticeLineStyles`.
 `till-main-server-strip` (`apps/till/src/widgets/main-server-strip.ts`) is app-owned, not a `wt-*`
 primitive. On the lock screen it is drawn with `panel` and replaces the sign-in; on the shell it is
 a strip in the waiting line's place.
+
+### The approval step (till)
+
+`till-supervisor-override-dialog` (`apps/till/src/widgets/supervisor-override-dialog.ts`) is
+app-owned, not a `wt-*` primitive. With `step` it draws no window of its own, only **Who
+approves**, a row with one dot for each digit typed (empty before the first), the PIN pad, and
+**Cancel** and **Authorise** stuck to the foot of the rows of the
+`wt-step-sheet` that holds it. It takes `authorizers` (the people listed in **Who approves**),
+`error` (the box's refusal of the last PIN sent, for the approver it names), `reason` (a line above
+**Who approves**) and `busy` (while the host checks a PIN: **Authorise** shows it and nothing more is
+sent). It sends `override-confirm` with `{ personId, pin }`, and `override-cancel` from **Cancel**;
+both bubble and compose, so the host stops `override-confirm` where it handles it, or the till
+app's own `override-confirm` listener, the cash drawer's approval, hears it too.
+`requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
+digits before calling `proceed`; with none typed it does not ask.
+After a refusal, where the rows around the step scroll, it scrolls them so the buttons' top edge
+cuts no key row. With no wait running (a wrong PIN, say) it first scrolls the empty dots row to
+the top of the rows, as far as they scroll. Then, where a key row is cut, it scrolls back just far
+enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
+just far enough that it lies wholly above; while the approver waits out too many wrong PINs it
+always scrolls on. While the refusal's line shows, it repeats that last check whenever the rows
+change size, as when the device turns.
+
+A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
+
+- `approvalStep({ approval, what, busy })` draws `what` as a muted line (none when it is empty),
+  then the step, from the `ApprovalAsked` the host passes in.
+- `approvalStepStyles` goes in the sheet's styles. Without it the rows keep their end padding, so
+  the pad's keys show below the stuck buttons, and what is approved sits against **Who approves**.
+- `leaveApproval(root, reason, proceed)` takes the sheet's `wt-step-sheet-dismiss` reason and calls
+  the step's `requestLeave` with it: a swipe down as a tap outside; an Escape, a tap outside or the
+  browser's Back (`"navigation"`) as itself, each asking first when digits are typed; and `"close"`
+  (the close button of a modal form-layout sheet, which these sheets do not draw) as `"cancel"`,
+  which drops them without asking.
+  Route the sheet's dismiss through it while the step shows, or a dismiss drops typed digits
+  without the question.
+- `new ApprovalPlacement(host, () => this.approval !== null)` decides where the step is drawn:
+  hand `wt-step-sheet` `.anchor=${placement.anchor(this.anchor)}`. Where the sheet draws a side
+  panel beside the anchor and that panel's height limit leaves its rows less than 240 px, it gives
+  no anchor, so the step rises from the bottom. It decides again when the window resizes; the step
+  keeps its approver, digits and focus.
+
+The dish Cancel, Discount and extra's Cancel sheets use all four. Tests:
+`approval-step.unsaved.test.ts`, the "approval step" cases of `cancel-sheet.test.ts`,
+`discount-sheet.test.ts` and `extra-cancel-sheet.test.ts`, `supervisor-override-dialog.test.ts`,
+and the `reachedShell` cases in `till-app-adjustments.test.ts`.
 
 ### Periods page
 

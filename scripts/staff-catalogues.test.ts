@@ -98,7 +98,7 @@ type Strings = Readonly<Record<string, string>>;
 const tillSignInAndShellKeys = [
   /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,
   /^device\.(join_|chooser\.|type\.|switch$)/,
-  /^action\.(login|logout|back|cancel|authorize)$/,
+  /^action\.(login|logout|back|cancel)$/,
   /^form\.(name_required|fix_fields)$/,
   /^(equipment|profile|schedule|find_bill|department_transfer)\.open$/,
   /^(problem_report\.title|tab\.(floor|counter))$/,

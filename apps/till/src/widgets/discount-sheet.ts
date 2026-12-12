@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import type { WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -32,6 +33,13 @@ import {
   type DiscountState,
 } from "../state/discount-answers.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
+import {
+  approvalStep,
+  approvalStepStyles,
+  ApprovalPlacement,
+  leaveApproval,
+  type ApprovalAsked,
+} from "./approval-step.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";
@@ -62,6 +70,7 @@ export class TillDiscountSheet extends LitElement {
     baseStyles,
     fewWordsStyles,
     goStyles,
+    approvalStepStyles,
     css`
       p {
         margin: 0;
@@ -128,6 +137,8 @@ export class TillDiscountSheet extends LitElement {
   @property({ type: Boolean }) busy = false;
   /** What Back on the reasons is named for, on a sent dish; no Back there without it. */
   @property({ attribute: "back-label" }) backLabel = "";
+  /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
+  @property({ attribute: false }) approval: ApprovalAsked | null = null;
   /** As `wt-step-sheet`'s. */
   @property({ attribute: false }) anchor: Element | null = null;
   /** As `wt-step-sheet`'s. */
@@ -147,6 +158,7 @@ export class TillDiscountSheet extends LitElement {
   @state() private shownRefusal = "";
   /** The step `shownRefusal` belongs to; on few words it shows beside the note. */
   @state() private shownRefusalStep: RefusalStep = null;
+  readonly #placement = new ApprovalPlacement(this, () => this.approval !== null);
   /** The last `adjust-preview` sent: what the preview answers. */
   #asked: DiscountPreviewDetail | null = null;
   /** The preview on hand when `#asked` was sent, which answers an earlier choice. */
@@ -380,15 +392,24 @@ export class TillDiscountSheet extends LitElement {
     this.#emit("adjust-confirm", discountChoice(state));
   }
   #back(): void {
-    if (this.busy) return;
+    if (this.busy || this.approval !== null) return;
     this.shownRefusal = "";
     if (this.step === "reasons") {
       if (this.backLabel !== "") this.#emit("adjust-back");
     } else
       this.step = this.step === "how-much" && this.reason!.noteRequired ? "few-words" : "reasons";
   }
-  #dismiss(): void {
-    if (!this.busy) this.#emit("adjust-close");
+  #dismiss(reason: WtStepSheetDismissReason): void {
+    if (this.busy) return;
+    if (this.approval === null) this.#emit("adjust-close");
+    else leaveApproval(this.renderRoot, reason, () => this.#emit("adjust-close"));
+  }
+  /** The button's words and amount, as one line. */
+  #approvalWhat(): string {
+    const state = this.#state();
+    if (state === null) return "";
+    const { words, off } = buttonParts(state, this.#current());
+    return off === null ? words : `${words} · ${off}`;
   }
 
   #noteRefused(): boolean {
@@ -396,11 +417,13 @@ export class TillDiscountSheet extends LitElement {
   }
 
   #heading(): string {
+    if (this.approval !== null) return t("override.title");
     if (this.step === "few-words") return t("cancel.few_words");
     if (this.step === "how-much") return "";
     return t("table.discount_line");
   }
   #backLabel(): string {
+    if (this.approval !== null) return "";
     if (this.step === "reasons") return this.backLabel;
     const reason = this.reason!.name;
     const dish = this.target!.name;
@@ -606,32 +629,42 @@ export class TillDiscountSheet extends LitElement {
   override render() {
     if (this.target === null) return nothing;
     const step = this.step;
+    const approval = this.approval;
+    const what = approval === null ? "" : this.#approvalWhat();
     return html`<wt-step-sheet
       open
-      .anchor=${this.anchor}
+      .anchor=${this.#placement.anchor(this.anchor)}
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${this.#heading()}
-      .nameDetail=${step === "reasons" && this.backLabel === "" ? this.target.name : ""}
-      aria-label=${step === "how-much" ? t("comp.how_much") : nothing}
+      .nameDetail=${
+        approval !== null
+          ? what
+          : step === "reasons" && this.backLabel === ""
+            ? this.target.name
+            : ""
+      }
+      aria-label=${approval === null && step === "how-much" ? t("comp.how_much") : nothing}
       back-label=${this.#backLabel()}
       ?busy=${this.busy}
-      message=${this.#noteRefused() ? "" : this.shownRefusal}
+      message=${approval !== null || this.#noteRefused() ? "" : this.shownRefusal}
       message-tone="danger"
       @wt-step-sheet-back=${(event: Event) => {
         event.stopPropagation();
         this.#back();
       }}
-      @wt-step-sheet-dismiss=${(event: Event) => {
+      @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
         event.stopPropagation();
-        this.#dismiss();
+        this.#dismiss(event.detail.reason);
       }}
       >${
-        step === "reasons"
-          ? this.#reasonsStep()
-          : step === "few-words"
-            ? this.#fewWordsStep()
-            : this.#howMuchStep()
+        approval !== null
+          ? approvalStep({ approval, what, busy: this.busy })
+          : step === "reasons"
+            ? this.#reasonsStep()
+            : step === "few-words"
+              ? this.#fewWordsStep()
+              : this.#howMuchStep()
       }</wt-step-sheet
     >`;
   }

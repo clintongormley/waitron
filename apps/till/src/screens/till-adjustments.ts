@@ -436,7 +436,13 @@ export class TillAdjustments {
   async #onAdjustPreview(event: Event): Promise<void> {
     const { oneTap, ...choice } = (event as CustomEvent<DiscountPreviewDetail>).detail;
     const open = this.host.adjusting;
-    if (open === null || open.busy || !this.#adjustmentReady(open)) return;
+    if (
+      open === null ||
+      open.busy ||
+      this.host.adjustApprovers !== undefined ||
+      !this.#adjustmentReady(open)
+    )
+      return;
     this.host.adjusting = { ...open, choice, refusal: null, busy: true, stop: false };
     const cancel = open.kind === "cancel" && oneTap === true;
     try {
@@ -496,7 +502,13 @@ export class TillAdjustments {
 
   async #onAdjustConfirm(): Promise<void> {
     const open = this.host.adjusting;
-    if (open === null || open.busy || !this.#adjustmentReady(open)) return;
+    if (
+      open === null ||
+      open.busy ||
+      this.host.adjustApprovers !== undefined ||
+      !this.#adjustmentReady(open)
+    )
+      return;
     const approval = open.preview!.needsApproval;
     if (approval === null) {
       await this.#applyAdjustment(open);

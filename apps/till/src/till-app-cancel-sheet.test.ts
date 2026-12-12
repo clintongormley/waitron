@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { WtRowActions, WtStepSheet } from "@waitron/ui";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import {
   api,
   banner,
@@ -26,6 +27,13 @@ import { row } from "./screens/till-table-order-screen.current-orders.test-helpe
 import type { TillApp } from "./till-app.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  approvalIn,
+  chooseApprover,
+  expectApprovalStepFollowsTheScreen,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 
 const fired = "2026-09-28T19:50:00.000Z";
 const sentWine = {
@@ -127,10 +135,12 @@ async function tapInSheet(el: TillApp, selector: string) {
   await cancelSheet(el)!.updateComplete;
   const control = cancelSheet(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
   expect(control, selector).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(control!);
   await flush(el);
 }
 
+usePressClock();
 afterEach(async () => {
   await page.viewport(1280, 900);
 });
@@ -1381,8 +1391,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     cancelSheet(el)?.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
       "[data-cancel-confirm]",
     ) ?? null;
-  const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector<HTMLElement>("till-supervisor-override-dialog");
+  const approval = (el: TillApp) => approvalIn(el);
   const sentBody = (cancelItem: { mock: { calls: unknown[][] } }, call: number) =>
     cancelItem.mock.calls[call]![2] as Record<string, unknown>;
 
@@ -1468,6 +1477,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
     expect(stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
 
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
     expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
@@ -1528,6 +1538,443 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(previewAdjustment).toHaveBeenCalledOnce();
     expect(listApprovers).toHaveBeenCalledOnce();
     expect(approval(el)).toBeNull();
+  });
+
+  const needsPin = () =>
+    vi.fn().mockResolvedValue({
+      reduction: "1.00",
+      nominalValue: "1.00",
+      needsApproval: { by: "served", permission: "adjustment.approve" },
+      billTotal: { before: "8.50", after: "7.50" },
+      lines: [],
+    });
+  const martaOnly = () => vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]);
+  /** Chooses Marta, types `pin` and presses Authorise on the step, as a person does. */
+  async function authorise(el: TillApp, pin: string) {
+    const step = approval(el)!;
+    await chooseApprover(step, "m-1");
+    await typeApproverPin(step, pin);
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+    await flush(el);
+  }
+  async function askedForPin(el: TillApp) {
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    await expect.poll(() => approval(el)).not.toBeNull();
+  }
+
+  it("ignores a second tap on the stop's button that follows Authorise at once, and sends a later one", async () => {
+    const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem,
+    });
+    await askedForPin(el);
+    await authorise(el, "5678");
+    await expect.poll(() => confirmButton(el)).not.toBeNull();
+    await userEvent.click(confirmButton(el)!);
+    await flush(el);
+    expect(cancelItem).toHaveBeenCalledTimes(1);
+    await tapInSheet(el, "[data-cancel-confirm]");
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
+    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
+  });
+
+  it("goes back to the PIN step saying Wrong PIN. when the stop's button is refused for the PIN", async () => {
+    const listApprovers = martaOnly();
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce(wouldClose)
+      .mockRejectedValueOnce({ code: "pin.invalid" })
+      .mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers,
+      cancelItem,
+    });
+    await askedForPin(el);
+    await authorise(el, "5678");
+    await tapInSheet(el, "[data-cancel-confirm]");
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
+    await expect.poll(() => approval(el)).not.toBeNull();
+    const step = approval(el)!;
+    await expect
+      .poll(() => step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe("Wrong PIN.");
+    expect(confirmButton(el)).toBeNull();
+    expect(stepSheet(el).heading).toBe(t("override.title"));
+    await typeApproverPin(step, "1234");
+    pastEarlyPress();
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(3);
+    expect(sentBody(cancelItem, 2)).toEqual({
+      ...sentBody(cancelItem, 0),
+      approver: { personId: "m-1", pin: "1234" },
+      submissionId: expect.any(String),
+    });
+    expect(listApprovers).toHaveBeenCalledOnce();
+  });
+
+  /** Chooses Marta and types `pin` with taps, then taps Authorise; the box refuses `refusal` a
+   * moment later, as over a network. */
+  async function tappedRefusal(refusal: Record<string, unknown>) {
+    const cancelItem = vi.fn(
+      () => new Promise((_, reject) => setTimeout(() => reject(refusal), 30)),
+    );
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem,
+    });
+    await askedForPin(el);
+    const step = approval(el)!;
+    await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+    await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+    for (const digit of "19")
+      await userEvent.click(
+        step
+          .shadowRoot!.querySelector("till-numeric-pad")!
+          .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
+      );
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+    await expect.poll(() => step.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull();
+    // The browser drops focus from a control disabled under it only when it next draws.
+    for (let frame = 0; frame < 3; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    return { el, step };
+  }
+
+  it("keeps focus on the pad after a wrong PIN sent by tapping Authorise, so Escape still closes the sheet", async () => {
+    const { el, step } = await tappedRefusal({ code: "pin.invalid" });
+    expect(
+      composedContains(step.shadowRoot!.querySelector("till-numeric-pad")!, deepActiveElement()),
+    ).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+  });
+
+  it("puts focus on Who approves after a tapped Authorise makes the approver wait, so Escape still closes the sheet", async () => {
+    const { el, step } = await tappedRefusal({ code: "pin.throttled", retryAfterSeconds: 30 });
+    expect(
+      composedContains(step.shadowRoot!.querySelector("wt-combobox")!, deepActiveElement()),
+    ).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+  });
+
+  it("on a sideways phone scrolls the empty dots row into view after a wrong PIN, cutting no key row with the buttons", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el, step } = await tappedRefusal({ code: "pin.invalid" });
+      await frames();
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      const view = rows.getBoundingClientRect();
+      const dots = step.shadowRoot!.querySelector(".pin-dots")!.getBoundingClientRect();
+      const { actions, keys } = stepBoxes(el);
+      const at = JSON.stringify({ view, dots, actions, keys, scrollTop: rows.scrollTop });
+      expect(step.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
+      expect(rows.scrollTop, at).toBeGreaterThan(0);
+      expect(dots.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
+      expect(dots.bottom, at).toBeLessThanOrEqual(actions.top + 0.5);
+      for (const key of keys)
+        expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it.each([
+    [1280, 800],
+    [1280, 720],
+    [390, 844],
+    [844, 390],
+  ])(
+    "at %i × %i cuts no key row with the buttons while the approver waits out too many wrong PINs",
+    async (width, height) => {
+      await page.viewport(width, height);
+      try {
+        const { el, step } = await tappedRefusal({ code: "pin.throttled", retryAfterSeconds: 30 });
+        await frames();
+        const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+        const { actions, keys } = stepBoxes(el);
+        const at = JSON.stringify({ actions, keys, scrollTop: rows.scrollTop });
+        if (width === 1280) expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+        expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent, at).toMatch(/30/);
+        for (const key of keys)
+          expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it.each([
+    ["while the approver waits", { code: "pin.throttled", retryAfterSeconds: 30 }],
+    ["after a wrong PIN", { code: "pin.invalid" }],
+  ])(
+    "cuts no key row with the buttons when the till turns to a sideways phone %s",
+    async (_, refusal) => {
+      await page.viewport(1280, 800);
+      try {
+        const { el, step } = await tappedRefusal(refusal);
+        await frames();
+        expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+        await page.viewport(844, 390);
+        await expect.poll(() => stepSheet(el).hasAttribute("data-sheet-panel")).toBe(false);
+        const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+        await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+        await frames(4);
+        const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+        const { actions, keys } = stepBoxes(el);
+        const at = JSON.stringify({ actions, keys, scrollTop: rows.scrollTop });
+        expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent, at).not.toBe("");
+        for (const key of keys)
+          expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it("leaves the rows where the person scrolled them when the till resizes after a typed digit cleared the wrong PIN", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el, step } = await tappedRefusal({ code: "pin.invalid" });
+      await frames();
+      await typeApproverPin(step, "5");
+      expect(step.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      const before = stepBoxes(el);
+      const key = before.keys.find(({ bottom }) => bottom > before.actions.top) ?? before.keys[0]!;
+      rows.scrollTop += key.top + key.height / 2 - before.actions.top;
+      await frames();
+      const scrolled = rows.scrollTop;
+      const height = rows.clientHeight;
+      await page.viewport(844, 396);
+      await frames(4);
+      expect(rows.clientHeight).not.toBe(height);
+      const { actions, keys } = stepBoxes(el);
+      const at = JSON.stringify({ actions, keys, scrolled, scrollTop: rows.scrollTop });
+      expect(
+        keys.some(({ top, bottom }) => top < actions.top && bottom > actions.top),
+        at,
+      ).toBe(true);
+      expect(rows.scrollTop, at).toBe(scrolled);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("on a 390 × 844 phone leaves room under what is approved, the dish row whole above the step", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+      });
+      await askedForPin(el);
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+      await frames(4);
+      const dish = panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect();
+      const sheet = panel.getBoundingClientRect();
+      const what = cancelSheet(el)!
+        .shadowRoot!.querySelector("[data-approval-what]")!
+        .getBoundingClientRect();
+      const who = approval(el)!.shadowRoot!.querySelector("wt-combobox")!.getBoundingClientRect();
+      const at = JSON.stringify({ dish, sheet, what, who });
+      expect(dish.top, at).toBeGreaterThanOrEqual(0);
+      expect(dish.bottom, at).toBeLessThanOrEqual(sheet.top);
+      expect(who.top - what.bottom, at).toBeGreaterThanOrEqual(8);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  /** The step's parts, where they are drawn now. */
+  function stepBoxes(el: TillApp) {
+    const sheetRoot = stepSheet(el).shadowRoot!;
+    const root = approval(el)!.shadowRoot!;
+    const pad = root.querySelector("till-numeric-pad")!.shadowRoot!;
+    return {
+      sheet: sheetRoot.querySelector(".sheet")!.getBoundingClientRect(),
+      heading: sheetRoot.querySelector("h2")!.getBoundingClientRect(),
+      actions: root.querySelector(".step-actions")!.getBoundingClientRect(),
+      bar: root.querySelector("wt-foot-button-bar")!.getBoundingClientRect(),
+      who: root.querySelector("wt-combobox")!.getBoundingClientRect(),
+      pad: pad.querySelector<HTMLElement>(".pad")!,
+      keys: [...pad.querySelectorAll("[data-key]")].map((key) => key.getBoundingClientRect()),
+    };
+  }
+  const frames = async (count = 2) => {
+    for (let frame = 0; frame < count; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+
+  it("at 1280 × 800 keeps the step nobody can approve in the side panel, at the Why? step's left edge", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: vi.fn().mockResolvedValue([]),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await frames();
+    expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+    const sheetBox = () =>
+      stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+    const whyLeft = sheetBox().left;
+    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    await expect.poll(() => approval(el)).not.toBeNull();
+    await expect
+      .poll(() => approval(el)!.shadowRoot!.querySelector(".prompt")?.textContent?.trim())
+      .toBe(t("override.no_supervisors"));
+    await frames(4);
+    expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
+    expect(sheetBox().left).toBe(whyLeft);
+  });
+
+  it("moves the step to the bottom when the till turns to a sideways phone and back beside the dish when it turns back", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+      });
+      await askedForPin(el);
+      await expectApprovalStepFollowsTheScreen(cancelSheet(el)!);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("draws what is being approved in the muted colour of the sheets' other muted lines", async () => {
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+    });
+    await askedForPin(el);
+    const what = cancelSheet(el)!.shadowRoot!.querySelector("[data-approval-what]")!;
+    const muted = document.createElement("span");
+    muted.style.color = "var(--wt-color-text-muted)";
+    cancelSheet(el)!.shadowRoot!.append(muted);
+    try {
+      expect(getComputedStyle(what).color).toBe(getComputedStyle(muted).color);
+      expect(getComputedStyle(what).color).not.toBe(getComputedStyle(stepSheet(el)).color);
+    } finally {
+      muted.remove();
+    }
+  });
+
+  it("on a sideways phone keeps the buttons at the sheet's foot with nothing below them, Who approves clear of the heading", async () => {
+    await page.viewport(844, 390);
+    try {
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+      });
+      await askedForPin(el);
+      const step = approval(el)!;
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+      await typeApproverPin(step, "19");
+      await frames();
+      const shown = stepBoxes(el);
+      const at = JSON.stringify(shown);
+      expect(Math.abs(shown.actions.bottom - shown.sheet.bottom), at).toBeLessThanOrEqual(1);
+      expect(shown.who.top, at).toBeGreaterThanOrEqual(shown.heading.bottom);
+
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      expect(rows.scrollHeight, "the step scrolls").toBeGreaterThan(rows.clientHeight);
+      rows.scrollTop = rows.scrollHeight;
+      await frames();
+      const end = stepBoxes(el);
+      const atEnd = JSON.stringify(end);
+      expect(Math.abs(end.actions.bottom - end.sheet.bottom), atEnd).toBeLessThanOrEqual(1);
+      for (const key of end.keys) expect(key.bottom, atEnd).toBeLessThanOrEqual(end.actions.top);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 800],
+  ] as const)
+    it(`draws the whole of the pad's focus ring above the button row at ${width} × ${height}`, async () => {
+      await page.viewport(width, height);
+      try {
+        const el = await tableWithSentWine({
+          previewAdjustment: needsPin(),
+          listApprovers: martaOnly(),
+        });
+        await askedForPin(el);
+        await expect.poll(() => approval(el)!.matches(":focus-within")).toBe(true);
+        await userEvent.keyboard("{ArrowDown}");
+        await expect.element(page.getByRole("option", { name: "Marta" })).toBeVisible();
+        await userEvent.keyboard("{Enter}");
+        await frames();
+        const { pad, bar, keys } = stepBoxes(el);
+        expect(pad.matches(":focus-visible")).toBe(true);
+        const ring = getComputedStyle(pad);
+        expect(parseFloat(ring.outlineWidth)).toBeGreaterThan(0);
+        const ringBottom =
+          pad.getBoundingClientRect().bottom +
+          parseFloat(ring.outlineOffset) +
+          parseFloat(ring.outlineWidth);
+        expect(ringBottom).toBeLessThanOrEqual(bar.top);
+        for (const key of keys) expect(key.height).toBeCloseTo(52, 0);
+        expect(keys[3]!.top - keys[0]!.bottom).toBeCloseTo(8, 0);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
+
+  it("closes the sheet on Escape at the PIN step with nothing typed, sending nothing, focus back on the order", async () => {
+    const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem,
+    });
+    await askedForPin(el);
+    await expect.poll(() => approval(el)!.matches(":focus-within")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(cancelItem).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
+    await expect.poll(() => panelOf(el).matches(":focus-within")).toBe(true);
+  });
+
+  it("lets an approver be chosen and a PIN typed and sent on a sideways phone", async () => {
+    await page.viewport(844, 390);
+    try {
+      const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
+      const el = await tableWithSentWine({
+        previewAdjustment: needsPin(),
+        listApprovers: martaOnly(),
+        cancelItem,
+      });
+      await askedForPin(el);
+      const step = approval(el)!;
+      await expect.poll(() => stepSheet(el).hasAttribute("data-sheet-panel")).toBe(false);
+      await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+      await userEvent.click(page.getByRole("option", { name: "Marta", exact: true }));
+      for (const digit of "5678")
+        await userEvent.click(
+          step
+            .shadowRoot!.querySelector("till-numeric-pad")!
+            .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
+        );
+      await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+      await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+      expect(sentBody(cancelItem, 0)).toMatchObject({ approver: { personId: "m-1", pin: "5678" } });
+    } finally {
+      await page.viewport(1280, 900);
+    }
   });
 
   it("sends another answer chosen after Back from the stop at once, with no stop and nothing confirmed", async () => {

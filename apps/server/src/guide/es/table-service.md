@@ -31,9 +31,10 @@ quitar un descuento, o al dar otro en su lugar, otro descuento superara el lími
 de la cuenta, pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
 Elige un motivo en **Descuento…** al dejar un artículo gratis o reducir su precio. Con **Aplicar descuentos**,
-puedes aplicarlo dentro de los límites del motivo y de la cuenta. Si necesitas aprobación, elige a
-alguien con **Aprobar descuentos** y pídele que introduzca su PIN. También puede aplicar sus propios
-descuentos por encima de esos límites. Por defecto, el personal puede aplicar descuentos dentro de
+puedes aplicarlo dentro de los límites del motivo y de la cuenta. Si necesitas aprobación, la hoja pide
+entonces **Quién aprueba** y su PIN: elige a alguien con **Aprobar descuentos** y pídele que lo
+introduzca. También puede aplicar sus propios descuentos por encima de esos límites. **Cancelar**
+vuelve al paso anterior y no se aplica ningún descuento. Por defecto, el personal puede aplicar descuentos dentro de
 los límites, y supervisores, encargados y administradores pueden aprobarlos.
 
 En **Cancelaciones y descuentos**, abre un motivo guardado en otra pestaña para conservar tu
@@ -546,7 +547,8 @@ qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un mo
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
 cancelación con un toque. Si la hoja se detiene y muestra el total de la cuenta antes y después,
 pulsa el botón para enviar la cancelación. Quitar el cobro de un plato empezado puede requerir el
-PIN de alguien con **Aprobar descuentos**.
+PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.
+**Cancelar** vuelve al paso anterior y no se cancela nada.
 
 **Atrás**, con el nombre del plato, vuelve a la hoja **Más** (⋮) del plato; desde **¿Por qué?**
 vuelve a las respuestas. Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.

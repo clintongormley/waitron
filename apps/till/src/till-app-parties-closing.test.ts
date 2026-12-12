@@ -2603,7 +2603,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishDialog(el)).toMatchObject({
       busy: false,
       confirmationLocked: true,
-      refusal: t("pin.invalid"),
+      refusal: t("override.pin_invalid"),
     });
 
     await confirm();

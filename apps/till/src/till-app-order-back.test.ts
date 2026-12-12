@@ -11,7 +11,12 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
+import {
+  approvalIn,
+  chooseApprover,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 import {
   allergyView,
   api,
@@ -690,10 +695,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     expect(sheet()).not.toBeNull();
   });
 
-  describe.each([
-    ["cancelling a sent dish", cancelASentDish],
-    ["Finish table", finishTheTable],
-  ] as const)("%s", (_name, ask) => {
+  describe.each([["Finish table", finishTheTable]] as const)("%s", (_name, ask) => {
     it("says on the sheet that the PIN was refused, and a second PIN completes it", async () => {
       const asked = await ask();
       const { el, pins, answers, askAgain, completed } = asked;
@@ -701,7 +703,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await backClosesPinWindow(asked);
 
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expect.element(page.getByText("Wrong PIN, try again")).toBeVisible();
+      await expect.element(page.getByText("Wrong PIN.", { exact: true })).toBeVisible();
       expect(pinWindow(el)).toBeNull();
 
       await askAgain();
@@ -717,7 +719,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await typePin(asked, "11");
       await backClosesPinWindow(asked);
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expect.element(page.getByText("Wrong PIN, try again")).toBeVisible();
+      await expect.element(page.getByText("Wrong PIN.", { exact: true })).toBeVisible();
 
       await askAgain();
       await expect.poll(() => pinWindow(el)).not.toBeNull();
@@ -745,6 +747,116 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       answers[0]!.accept();
       await completed();
       expect(pins).toEqual(["77"]);
+    });
+  });
+
+  describe("cancelling a sent dish", () => {
+    /** Chooses Marta, types `pin` and presses Authorise on the Cancel sheet's PIN step. */
+    async function typeStepPin({ el, pins }: Asked, pin: string): Promise<void> {
+      const sent = pins.length;
+      await expect.poll(() => approvalIn(el)).not.toBeNull();
+      await flush(el);
+      const step = approvalIn(el)!;
+      await chooseApprover(step, "m-1");
+      await typeApproverPin(step, pin);
+      await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
+      await expect.poll(() => pins.length).toBe(sent + 1);
+      await flush(el);
+    }
+
+    /** The sheet is open on its PIN step, nothing asked, and the till on the sheet's own step. */
+    async function expectStillAsked({ el, order, sheet }: Asked): Promise<void> {
+      expect(sheet()).not.toBeNull();
+      expect(approvalIn(el)).not.toBeNull();
+      expect(unsavedQuestion(el).open).toBe(false);
+      await expectOnWindowStep(order, 1);
+    }
+
+    const tapOutside = () =>
+      userEvent.click(page.elementLocator(document.body), { position: { x: 5, y: 5 } });
+
+    it("Back, Escape and a tap outside change nothing while the PIN is checked; the step then says it was refused, and a second PIN completes it", async () => {
+      const asked = await cancelASentDish();
+      const { el, pins, answers, completed } = asked;
+      await typeStepPin(asked, "11");
+
+      await pressBack(el);
+      await expectStillAsked(asked);
+      await pressEscape(el);
+      await expectStillAsked(asked);
+      await tapOutside();
+      await flush(el, 6);
+      await expectStillAsked(asked);
+
+      answers[0]!.refuse({ code: "pin.invalid" });
+      await expect
+        .element(page.getByText(t("override.pin_invalid"), { exact: true }))
+        .toBeVisible();
+      await expectStillAsked(asked);
+
+      await typeStepPin(asked, "77");
+      answers[1]!.accept();
+      await completed();
+      expect(pins).toEqual(["11", "77"]);
+    });
+
+    it("after a refusal, Back with digits typed asks first: Keep leaves the step and its digits, Discard closes the sheet", async () => {
+      const asked = await cancelASentDish();
+      const { el, order, pins, answers, sheet } = asked;
+      await typeStepPin(asked, "11");
+      answers[0]!.refuse({ code: "pin.invalid" });
+      await expect
+        .element(page.getByText(t("override.pin_invalid"), { exact: true }))
+        .toBeVisible();
+      await typeApproverPin(approvalIn(el)!, "4");
+      const dots = () => approvalIn(el)!.shadowRoot!.querySelectorAll("[data-pin-dot]").length;
+
+      await pressBack(el);
+      await expect.poll(() => unsavedQuestion(el).open).toBe(true);
+      emit(unsavedQuestion(el), "wt-unsaved-choice", { decision: "keep" });
+      await flush(el, 6);
+      await expectStillAsked(asked);
+      expect(dots()).toBe(1);
+
+      await pressBack(el);
+      await expect.poll(() => unsavedQuestion(el).open).toBe(true);
+      emit(unsavedQuestion(el), "wt-unsaved-choice", { decision: "discard" });
+      await expect.poll(sheet).toBeNull();
+      expect(approvalIn(el)).toBeNull();
+      expect(pins).toEqual(["11"]);
+      await expectOnOrder(order);
+      await backReachesTheMenu(el, order);
+    });
+
+    it("completes it with one request when that PIN is accepted, two Backs while it is checked changing nothing", async () => {
+      const asked = await cancelASentDish();
+      const { el, order, pins, answers, completed } = asked;
+      await typeStepPin(asked, "77");
+
+      await pressBack(el);
+      await expectStillAsked(asked);
+      await pressBack(el);
+      await expectStillAsked(asked);
+
+      answers[0]!.accept();
+      await completed();
+      expect(pins).toEqual(["77"]);
+      await backReachesTheMenu(el, order);
+    });
+
+    it("with nothing typed, Back closes the sheet without asking, and the next Back shows the menu", async () => {
+      const asked = await cancelASentDish();
+      const { el, order, pins, sheet } = asked;
+      await expect.poll(() => approvalIn(el)).not.toBeNull();
+      await chooseApprover(approvalIn(el)!, "m-1");
+
+      await pressBack(el);
+
+      await expect.poll(sheet).toBeNull();
+      expect(unsavedQuestion(el).open).toBe(false);
+      expect(pins).toEqual([]);
+      await expectOnOrder(order);
+      await backReachesTheMenu(el, order);
     });
   });
 });

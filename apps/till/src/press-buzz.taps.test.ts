@@ -91,6 +91,23 @@ test.each([
   expect(vibrate.mock.calls).toEqual([[15]]);
 });
 
+test("the approval step's PIN pad buzzes once for the key it took", async () => {
+  const { el } = await mountWidget<TillSupervisorOverrideDialog>(
+    "till-supervisor-override-dialog",
+    { authorizers: [ana], step: true },
+  );
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-combobox")).not.toBeNull();
+  el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "ana" } }),
+  );
+  await el.updateComplete;
+  clicks = 0;
+  vibrate.mockClear();
+  await slideThenTap('till-numeric-pad [data-key="5"]');
+  expect(el.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("5");
+  expect(vibrate.mock.calls).toEqual([[15]]);
+});
+
 test("a number pad that takes no PIN still buzzes as the finger lands, once a press", async () => {
   await mountWidget<TillNumericPad>("till-numeric-pad", {});
   await slideThenTap('till-numeric-pad [data-key="5"]');

@@ -229,7 +229,7 @@ describe("the lock screen", () => {
 });
 
 describe("the approval window", () => {
-  test("the captured cancelled press on Authorize approves once, buzzing on the counted click", async () => {
+  test("the captured cancelled press on Authorise approves once, buzzing on the counted click", async () => {
     const { el } = await mountWidget<TillSupervisorOverrideDialog>(
       "till-supervisor-override-dialog",
       { authorizers: [ana] },

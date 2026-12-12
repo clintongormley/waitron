@@ -114,7 +114,7 @@ it("selecting an authorizer without typing is exempt, and deleting all digits re
   await expect.poll(() => app.cancelled).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
-it("Authorize sends exact leading-zero proof once and clears the warning without asking", async () => {
+it("Authorise sends exact leading-zero proof once and clears the warning without asking", async () => {
   const { app, form } = await mount();
   await pick(form);
   await key(form, "0");
@@ -150,7 +150,7 @@ it("a refusal or roster refresh cannot clear unsubmitted digits or a pending que
   expect(unload()).toBe(true);
   expect(app.submitted).toEqual([]);
 });
-it("Authorize invalidates an outstanding Back answer before clearing the proof", async () => {
+it("Authorise invalidates an outstanding Back answer before clearing the proof", async () => {
   const { app, form } = await mount();
   await pick(form);
   await key(form, "4");
@@ -295,4 +295,69 @@ it("discarding proof leaves its independent action draft dirty", async () => {
   expect(app.submitted).toEqual([]);
   scope.dispose();
   expect(unload()).toBe(false);
+});
+
+class ProofLeaveStepApp extends LitElement {
+  readonly leave = new LeaveController(this);
+  cancelled = 0;
+  submitted: OverrideConfirmDetail[] = [];
+  override render() {
+    return html`<till-supervisor-override-dialog
+        step
+        .authorizers=${[{ personId: "manager-1", displayName: "Ana" }]}
+        @override-cancel=${() => this.cancelled++}
+      ></till-supervisor-override-dialog
+      >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
+  }
+}
+customElements.define("proof-leave-step-test-app", ProofLeaveStepApp);
+
+async function mountStep() {
+  const { el: app } = await mountWidget<ProofLeaveStepApp>("proof-leave-step-test-app", {});
+  const form = app.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
+  await form.updateComplete;
+  await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));
+  await userEvent.click(page.getByRole("option", { name: "Ana" }));
+  await pad(form).updateComplete;
+  return { app, form };
+}
+
+it("the step's Cancel asks about typed digits, and sends one override-cancel only on Discard", async () => {
+  const { app, form } = await mountStep();
+  await key(form, "0");
+  await key(form, "1");
+  button(form, ".cancel").click();
+  expect((await question(app)).open).toBe(true);
+  expect(app.cancelled).toBe(0);
+  await answer(app, "keep");
+  expect(pad(form).value).toBe("01");
+  expect(app.cancelled).toBe(0);
+
+  button(form, ".cancel").click();
+  await answer(app, "discard");
+  await expect.poll(() => app.cancelled).toBe(1);
+  expect(form.isConnected).toBe(true);
+});
+
+it("the step's Cancel with nothing typed asks nothing", async () => {
+  const { app, form } = await mountStep();
+  button(form, ".cancel").click();
+  expect(app.cancelled).toBe(1);
+  expect((await question(app)).open).toBe(false);
+});
+
+it("requestLeave runs the host's leaving only after Discard when digits are typed", async () => {
+  const { app, form } = await mountStep();
+  let left = 0;
+  form.requestLeave("escape", () => left++);
+  expect(left).toBe(1);
+  await key(form, "7");
+  form.requestLeave("escape", () => left++);
+  expect((await question(app)).open).toBe(true);
+  await answer(app, "keep");
+  expect(left).toBe(1);
+  form.requestLeave("escape", () => left++);
+  await answer(app, "discard");
+  await expect.poll(() => left).toBe(2);
+  expect(app.cancelled).toBe(0);
 });

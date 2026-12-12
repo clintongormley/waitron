@@ -3,7 +3,6 @@ import type { StringKey } from "../strings.js";
 export const catalanSignInAndShell = {
   "about.title": "Quant a Waitron",
   "about.title_version": "Quant a Waitron · {version}",
-  "action.authorize": "Autoritza",
   "action.back": "Enrere",
   "action.cancel": "Cancel·la",
   "action.login": "Inicia la sessió",
@@ -76,8 +75,10 @@ export const catalanSignInAndShell = {
   "mode.prepare": "Preparació",
   "override.enter_pin": "Introdueix el seu PIN",
   "override.error": "No s’ha pogut autoritzar.",
-  "override.no_supervisors": "Aquí ningú no ho pot aprovar",
+  "override.no_supervisors": "Aquí ningú no ho pot aprovar.",
   "override.pick_supervisor": "Tria qui ho aprova",
+  "override.pin_invalid": "El PIN és incorrecte.",
+  "override.pin_throttled": "Hi ha hagut massa intents amb un PIN incorrecte.",
   "override.sheet_authorise": "Autoritza",
   "override.throttled":
     "Massa intents amb un PIN incorrecte. El teclat està bloquejat durant {n} s.",
@@ -132,7 +133,7 @@ export const valencianSignInAndShell = {
     "S’ha tancat la teua sessió perquè algú altre ha iniciat sessió en este dispositiu.",
   "login.not_person": "No eres {name}?",
   "override.enter_pin": "Introduïx el seu PIN",
-  "override.no_supervisors": "Ací ningú no ho pot aprovar",
+  "override.no_supervisors": "Ací ningú no ho pot aprovar.",
   "unsaved.heading": "Vols descartar els canvis sense guardar?",
   "unsaved.message": "Els canvis encara no s’han guardat.",
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
@@ -140,7 +141,6 @@ export const valencianSignInAndShell = {
 export const galicianSignInAndShell = {
   "about.title": "Sobre Waitron",
   "about.title_version": "Sobre Waitron · {version}",
-  "action.authorize": "Autoriza",
   "action.back": "Atrás",
   "action.cancel": "Cancela",
   "action.login": "Inicia sesión",
@@ -219,8 +219,10 @@ export const galicianSignInAndShell = {
   "mode.prepare": "Preparación",
   "override.enter_pin": "Introduce o seu PIN",
   "override.error": "Non se puido autorizar.",
-  "override.no_supervisors": "Aquí ninguén pode aprobalo",
+  "override.no_supervisors": "Aquí ninguén pode aprobalo.",
   "override.pick_supervisor": "Escolle quen o aproba",
+  "override.pin_invalid": "PIN incorrecto.",
+  "override.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
   "override.sheet_authorise": "Autoriza",
   "override.throttled":
     "Demasiados intentos cun PIN incorrecto. O teclado está bloqueado durante {n} s.",

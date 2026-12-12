@@ -1,16 +1,24 @@
 // Layer: the extra's Cancel sheet's steps, taps and events. The host previews, applies and asks for
 // a PIN; these check only which step shows what and what each tap sends.
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillExtraCancelSheet } from "./extra-cancel-sheet.js";
 import "./extra-cancel-sheet.js";
+import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+import {
+  expectApprovalStepFits,
+  expectApprovalStepFollowsTheScreen,
+  standInForFootBar,
+} from "./approval-step.test-helpers.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -92,6 +100,7 @@ async function settle(el: TillExtraCancelSheet) {
 }
 async function tap(el: TillExtraCancelSheet, selector: string) {
   await settle(el);
+  pastEarlyPress();
   const control = find(el, selector);
   expect(control, selector).not.toBeNull();
   await userEvent.click(page.elementLocator(control!));
@@ -349,4 +358,130 @@ it("in Spanish, heads the reasons with the extra's name", async () => {
   setLocale("es-ES");
   const { el } = await mount();
   expect(sheet(el).heading).toBe("Cancelar Cheese (with Croquetas)");
+});
+
+describe("the approval step", () => {
+  const marta = { personId: "m-1", displayName: "Marta" };
+  const step = (el: TillExtraCancelSheet) =>
+    root(el).querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+  const what = (el: TillExtraCancelSheet) => find(el, "[data-approval-what]")?.textContent?.trim();
+  async function askApproval(el: TillExtraCancelSheet) {
+    el.approval = { authorizers: [marta], error: null, reason: "Over the bill's limit" };
+    await settle(el);
+  }
+  async function dropApproval(el: TillExtraCancelSheet) {
+    el.approval = null;
+    await settle(el);
+  }
+
+  it("moves the step between the side panel and the bottom as the screen turns, keeping what was typed", async () => {
+    await page.viewport(1280, 800);
+    const dish = document.createElement("button");
+    document.body.append(dish);
+    try {
+      const { el } = await mount({ anchor: dish });
+      standInForFootBar(el);
+      await tap(el, '[data-reason="Mistake"]');
+      await answer(el, { refusal: "management.request_invalid" });
+      await askApproval(el);
+      await expectApprovalStepFollowsTheScreen(el);
+    } finally {
+      dish.remove();
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("on a sideways phone keeps the buttons at the sheet's foot with every key above them, what is approved muted", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el } = await mount();
+      await tap(el, '[data-reason="Mistake"]');
+      await answer(el, { refusal: "management.request_invalid" });
+      await askApproval(el);
+      await expectApprovalStepFits(el);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it.each(["en", "es"] as const)(
+    "draws Approval needed, what is approved and why in place of the reasons, with nothing else (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await mount();
+      await tap(el, '[data-reason="Mistake"]');
+      await answer(el, { refusal: "management.request_invalid" });
+      await askApproval(el);
+      const words = `${fill(t("cancel.heading"), { dish: cheese.name })} · Mistake`;
+      expect(sheet(el).heading).toBe(t("override.title"));
+      expect(what(el)).toBe(words);
+      expect(sheet(el).nameDetail).toBe(words);
+      expect(step(el)!.hasAttribute("step")).toBe(true);
+      expect(step(el)!.hasAttribute("data-sheet-keep")).toBe(true);
+      expect(step(el)!.authorizers).toEqual([marta]);
+      expect(
+        step(el)!.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim(),
+      ).toBe("Over the bill's limit");
+      expect(find(el, "[data-reason], [data-cancel-lead]")).toBeNull();
+      expect(sheet(el).message).toBe("");
+      expect(sheet(el).backLabel).toBe("");
+    },
+  );
+
+  it("goes back to the reasons after one tap when the approval goes", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Mistake"]');
+    await answer(el, { preview: preview() });
+    await askApproval(el);
+    expect(find(el, "[data-reason]")).toBeNull();
+    await dropApproval(el);
+    expect(step(el)).toBeNull();
+    expect(onReasons(el)).toBe(true);
+    expect(sheet(el).heading).toBe("Cancel Cheese (with Croquetas)");
+  });
+
+  it("goes back to a few words with the note still there", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Other"]');
+    await type(el, "cold");
+    await tap(el, "[data-few-words-confirm]");
+    await answer(el, { preview: preview() });
+    await askApproval(el);
+    expect(what(el)).toBe("Cancel Cheese (with Croquetas) · Other");
+    await dropApproval(el);
+    expect(find<HTMLElement & { value: string }>(el, "wt-input")!.value).toBe("cold");
+  });
+
+  it("goes back to the stop it came from, whose button sends the same cancel again", async () => {
+    const { el, confirms } = await mount({ received: "8.00" });
+    await tap(el, '[data-reason="Mistake"]');
+    await answer(el, { preview: preview(), stop: true });
+    await tap(el, "[data-cancel-confirm]");
+    await askApproval(el);
+    expect(find(el, "[data-cancel-confirm]")).toBeNull();
+    await dropApproval(el);
+    await tap(el, "[data-cancel-confirm]");
+    expect(confirms).toEqual([
+      { action: "cancel", reasonId: "Mistake", note: null },
+      { action: "cancel", reasonId: "Mistake", note: null },
+    ]);
+  });
+
+  it("passes the host's busy to the step, and a dismiss while busy closes nothing", async () => {
+    const { el, events } = await mount();
+    await tap(el, '[data-reason="Mistake"]');
+    await answer(el, { preview: preview() });
+    await askApproval(el);
+    el.busy = true;
+    await settle(el);
+    expect(step(el)!.busy).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await settle(el);
+    expect(events).toEqual([]);
+    el.busy = false;
+    await settle(el);
+    expect(step(el)!.busy).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    expect(events).toEqual(["adjust-close"]);
+  });
 });
