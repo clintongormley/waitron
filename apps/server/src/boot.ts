@@ -997,6 +997,7 @@ async function bootServer(
   const cloudAccountSignIn: CloudConnectionOptions["signIn"] = cloudSignInCallback
     ? {
         callback: cloudSignInCallback,
+        publicDemo: publicDemoSignIn,
         demo: config.onboardingIntent === "demo",
         readProfile: () =>
           withTransaction(db, async (tx) => {
@@ -1323,9 +1324,6 @@ async function bootServer(
     // trading start merges it: an environment key wins, or what setup seals would not open there.
     const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
     setupKeyRing = ring;
-    const persistTrading = async (cfg: TradingConfig): Promise<void> => {
-      await writeTradingEnv(config.stateDir, cfg);
-    };
     // What `provisioning.foreign_taxpayer` names: operator-typed configuration rather than a secret,
     // which is why it may be echoed.
     const ownerDatabaseName = config.venueDir;
@@ -1343,7 +1341,9 @@ async function bootServer(
           })
         : undefined;
     const cloudSignIn =
-      cloudOrigin && cloudAccountSignIn
+      cloudOrigin &&
+      cloudAccountSignIn &&
+      (!publicDemoSignIn || config.installationOrigin !== "usb")
         ? {
             origin: config.managementOrigin,
             demoOnly: publicDemoSignIn,
@@ -1351,12 +1351,19 @@ async function bootServer(
               stateDir: config.stateDir,
               origin: cloudOrigin,
               onEmergencyChart: undefined,
-              signIn: { ...cloudAccountSignIn, setup: true, publicDemo: publicDemoSignIn },
+              signIn: { ...cloudAccountSignIn, setup: true },
               ...cloudVenue,
               environment: "test",
             }),
           }
         : undefined;
+    const persistTrading = async (cfg: TradingConfig): Promise<void> => {
+      if (cfg.onboardingIntent !== "demo" && cloudSignIn?.demoOnly)
+        await cloudSignIn.connection.clearSetupAdmin(true).catch((error: unknown) => {
+          log("warn", "setup.cloud_admin_clear_failed", { errorCode: codeOf(error) });
+        });
+      await writeTradingEnv(config.stateDir, cfg);
+    };
     const firstSetupCoordinator = firstSetupHost.coordinator;
     const firstSetupStore = firstSetupHost.store;
     const firstSetup = {

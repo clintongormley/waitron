@@ -50,6 +50,21 @@ export interface CloudSignInState {
   setupAdmin?: HeldSetupAdmin;
 }
 
+export function readPublicDemoMarker(
+  value: unknown,
+  attempt: Attempt | undefined,
+  setupAdmin: HeldSetupAdmin | undefined,
+): true | undefined {
+  if (value === undefined) return;
+  if (
+    value !== true ||
+    (attempt && attempt.setupIntent !== "demo") ||
+    (setupAdmin && setupAdmin.setupIntent !== "demo")
+  )
+    throw new AppError("cloud.state_invalid", {});
+  return true;
+}
+
 export function newPublicDemoSignInState(origin: string): CloudSignInState {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   return {

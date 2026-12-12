@@ -32,11 +32,12 @@ async function installedSignInFixture(setup = false, provisional = false, public
   const publicKey = key.publicKey.export({ format: "der", type: "spki" }).toString("base64url");
   const nodeId = randomUUID();
   let published = false;
-  const f = await fixture(undefined, "test", async (values, _saved, _req, res) => {
+  const f = await fixture(undefined, "test", async (values, saved, _req, res) => {
     const [, origin, action, requestId, presentedKey, , , args] = values;
     if (
       action === "status" &&
-      ((requestId === expiredRequest && !registered) || presentedKey !== publicKey)
+      ((requestId === expiredRequest && !registered) ||
+        presentedKey !== (publicDemo ? saved.publicKey : publicKey))
     ) {
       res.writeHead(400);
       res.end('{"error":"pairing_unavailable"}');
@@ -198,6 +199,33 @@ it("persists the fresh Demo signing key before Start and reuses it after cancell
   }
 });
 
+it("keeps ordinary Cloud pairing available if another setup mode follows Demo", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+    await setup.startSignIn(binding, f.authorize, () => publicDemoAdmin);
+    await setup.clearSetupAdmin(true);
+    const ordinary = f.client(false);
+    expect(await ordinary.status()).toHaveProperty("signupUrl", f.options.origin + "/signup");
+    await expect(ordinary.start()).resolves.toMatchObject({ state: "awaiting_cloud" });
+  } finally {
+    await f.close();
+  }
+});
+
+it("keeps Cloud disconnected after Skip on a fresh public Demo with no saved attempt", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    const demo = f.restartAsPublished(true);
+    expect(await demo.status()).toEqual({ state: "not_connected", code: "", configured: false });
+    await expect(demo.start()).rejects.toMatchObject({ code: "cloud.not_configured" });
+    expect(f.requests).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
 it("leaves a fresh Demo key absent until setup admission and administrator validation succeed", async () => {
   const f = await installedSignInFixture(true, false, true);
   try {
@@ -256,16 +284,21 @@ it.each([
   { provisional: false, setupIntent: undefined },
   { provisional: true, setupIntent: undefined },
   { provisional: false, setupIntent: "demo" as const },
+  { provisional: false, setupIntent: "demo" as const, publicDemo: true },
 ])(
-  "files early setup only after local publication ($setupIntent, provisional IDs: $provisional)",
-  async ({ provisional, setupIntent }) => {
-    const f = await installedSignInFixture(true, provisional);
+  "files early setup only after local publication ($setupIntent, provisional IDs: $provisional, public Demo: $publicDemo)",
+  async ({ provisional, setupIntent, publicDemo }) => {
+    const f = await installedSignInFixture(true, provisional, publicDemo);
     try {
       const client = f.client();
       const binding = { ...f.binding, kind: "setup" as const, setupIntent };
       const format =
         setupIntent === "demo" ? "waitron-cloud-pair-demo-v1" : "waitron-cloud-pair-v5";
-      const { authorizationUrl } = await client.startSignIn(binding, f.authorize);
+      const { authorizationUrl } = await client.startSignIn(
+        binding,
+        f.authorize,
+        publicDemo ? () => publicDemoAdmin : undefined,
+      );
       expect(f.requests[0]?.[0]).toBe(format);
       const query = new URL(authorizationUrl!).searchParams;
       const reply = {
@@ -280,7 +313,7 @@ it.each([
       expect(f.requests.map((request) => request[2])).toEqual(["start", "redeem"]);
       expect(await f.options.readVenueId()).toBeNull();
 
-      const restarted = f.restartAsPublished();
+      const restarted = f.restartAsPublished(setupIntent === "demo");
       await client.publishSetupSignIn({ ...binding, tab: randomUUID() }, f.nodeId);
       if (setupIntent === "demo")
         await client.publishSetupSignIn({ ...binding, setupIntent: undefined }, f.nodeId);

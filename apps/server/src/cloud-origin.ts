@@ -34,8 +34,14 @@ export function loadCloudSignInCallback(
   const variable = "WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK";
   const value = readVariable(env, variable);
   if (readVariable(env, "WAITRON_ENV") === "production") return undefined;
-  if (readVariable(env, "WAITRON_DEMO_CLOUD_SIGN_IN") === "enabled") {
-    const demoVariable = "WAITRON_DEMO_CLOUD_SIGN_IN";
+  const demoVariable = "WAITRON_DEMO_CLOUD_SIGN_IN";
+  const demo = readVariable(env, demoVariable);
+  if (demo) {
+    if (demo !== "enabled")
+      throw new AppError("server.config_invalid", {
+        variable: demoVariable,
+        reason: "not_enabled",
+      });
     const origin = URL.parse(managementOrigin);
     if (!origin || origin.protocol !== "https:" || origin.origin !== managementOrigin)
       throw new AppError("server.config_invalid", {

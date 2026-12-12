@@ -216,6 +216,12 @@ it("derives the opted-in Demo callback from the ordinary on-prem HTTPS origin", 
   ).toThrow("server.config_invalid");
 });
 
+it("refuses an unrecognised value for the public Demo switch", () => {
+  expect(() =>
+    loadCloudSignInCallback({ WAITRON_DEMO_CLOUD_SIGN_IN: "true" }, "https://waitron.local"),
+  ).toThrow("server.config_invalid");
+});
+
 it("persists before sending, resumes a failed start after restart and never exposes the private key", async () => {
   const f = await fixture();
   try {

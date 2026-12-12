@@ -44,7 +44,7 @@ export function createCloudClientSignIn({
     key?: string | symbol,
   ) => Promise<T>;
   readState: () => Promise<SavedCloudState | CloudSignInState | undefined>;
-  writeState: (state: SavedCloudState | CloudSignInState) => Promise<void>;
+  writeState: (state: SavedCloudState | CloudSignInState | undefined) => Promise<void>;
   save: (state: SavedCloudState, optionalHints?: boolean) => Promise<void>;
   requestPairing: <T>(
     action: string,
@@ -347,10 +347,15 @@ export function createCloudClientSignIn({
         return held.admin;
       });
     },
-    async clearSetupAdmin() {
+    async clearSetupAdmin(discardPublicDemo = false) {
       return run(async () => {
         const state = await readState();
-        if (state?.version !== 4 || !state.setupAdmin) return;
+        if (state?.version !== 4) return;
+        if (discardPublicDemo) {
+          if (state.publicDemo && !state.attempt?.publishedNodeId) await writeState(undefined);
+          return;
+        }
+        if (!state.setupAdmin) return;
         delete state.setupAdmin;
         await writeState(state);
       });
