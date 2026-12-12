@@ -46,7 +46,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { creditToZero } from "./cancel-credit.js";
-import { cancellingIds, cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { cancellingIds, cancelsWhatItCorrects, correctiveNames } from "./corrective-to-zero.js";
 import {
   collect,
   credit,
@@ -1310,7 +1310,7 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     expect(await typeOf(partial)).toBe("full-correction");
   });
 
-  it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, on every kind of sale", async () => {
+  it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, and with `correctiveNames`, which the returned invoices report reads, on every kind of sale", async () => {
     const receipt = await invoice();
     const cancel = await invoice({ correctsSaleId: receipt, total: -1210 });
     const partial = await invoice({ correctsSaleId: await invoice(), total: -1209 });
@@ -1364,6 +1364,25 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     );
     expect(batch).toEqual(new Set(ids.filter((_id, index) => read[index])));
     expect(await inTx(venue, (tx) => cancellingIds(tx, []))).toEqual(new Set());
+    const mark: Record<string, string> = {
+      "receipt-credit": "receiptCredit",
+      replacement: "replacesOriginal",
+      "full-replacement": "replacesOriginal",
+      cancellation: "cancellation",
+      "full-cancellation": "cancellation",
+    };
+    const names = await inTx(venue, (tx) =>
+      correctiveNames(tx, [...ids, "00000000-0000-4000-8000-000000000099"]),
+    );
+    const expected = ids.flatMap((id, index) => {
+      const name = mark[named[index]![0] as string];
+      return name === undefined ? [] : [[id, name] as const];
+    });
+    expect(new Set(expected.map(([, name]) => name))).toEqual(
+      new Set(["receiptCredit", "replacesOriginal", "cancellation"]),
+    );
+    expect(Object.fromEntries(names)).toEqual(Object.fromEntries(expected));
+    expect(await inTx(venue, (tx) => correctiveNames(tx, []))).toEqual(new Map());
   });
 
   it("asks for both cancellations with corrective, and each by its own type", async () => {
