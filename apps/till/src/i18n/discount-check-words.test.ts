@@ -166,9 +166,9 @@ it.each([
   ["ca-ES-valencia", "este menú ja no està en el compte"],
 ])("describes a percentage for a named menu in %s", (locale, reason) => {
   setLocale(locale);
-  const words = checkWords(half, null, null);
+  const words = checkWords({ ...half, percentBp: 1100 }, null, null);
   expect(plain(words.sentence)).toBe(
-    `El descompte del 50 % en Menú del día ja no s’aplica: ${reason}.`,
+    `El descompte en Menú del día (11 %) ja no s’aplica: ${reason}.`,
   );
 });
 

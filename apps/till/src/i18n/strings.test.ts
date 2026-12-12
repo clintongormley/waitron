@@ -660,12 +660,22 @@ describe("Print the bill's own sentences", () => {
       "es-ES",
       "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Este dispositivo no puede marcar platos como servidos.",
     ],
+    [
+      "ca-ES-valencia",
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Este dispositiu no pot marcar plats com a servits.",
+    ],
   ])(
     "says the bill was not printed and this device cannot mark dishes served, in %s",
     (locale, message) => {
       expect(catalogues[locale]?.["meal_end.unserved_no_mark"]).toBe(message);
     },
   );
+
+  it("says the till held the Valencian print because there are unserved dishes", () => {
+    expect(codeMessage("meal_end.unserved_dishes", "ca-ES-valencia")).toBe(
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits.",
+    );
+  });
 
   it.each([
     [

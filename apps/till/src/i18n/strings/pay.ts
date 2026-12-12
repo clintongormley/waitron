@@ -477,9 +477,9 @@ export const valencianPay = {
   "bill.issued": "Compte emés",
   "meal_end.print_anyway": "Imprimix igualment",
   "meal_end.not_admitted":
-    "El perfil d’este dispositiu ja no et permet treballar-hi. El compte no s’ha pogut imprimir.",
+    "El perfil d’este dispositiu ja no et permet treballar-hi. No s’ha imprés el compte.",
   "meal_end.unserved_no_mark":
-    "El compte no s’ha pogut imprimir perquè hi ha plats que no s’han marcat com a servits. Este dispositiu no pot marcar plats com a servits.",
+    "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Este dispositiu no pot marcar plats com a servits.",
   "meal_end.unconfirmed":
     "El servidor no ha respost a la sol·licitud. Pot ser que el compte s’haja imprés.",
   "meal_end.refused": "No s’ha imprés el compte ni s’ha emés cap tiquet. El compte no ha canviat.",
@@ -488,7 +488,7 @@ export const valencianPay = {
   "meal_end.cannot_file":
     "El tiquet d’este compte no es pot enviar a l’Agència Tributària. No s’ha emés cap tiquet ni s’ha imprés res.",
   "meal_end.unserved_full_invoice":
-    "El compte no s’ha pogut imprimir perquè hi ha plats que no s’han marcat com a servits. Si es reemborsa un plat d’una factura completa amb el nom del client, s’emet una factura pel reemborsament.",
+    "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es reemborsa un plat d’una factura completa amb el nom del client, s’emet una factura pel reemborsament.",
   "bill_pay.amount_add_tip": "Afig una propina",
   "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50",
   "bill_pay.amount_question": "Quant paga este comensal?",

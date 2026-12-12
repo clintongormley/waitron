@@ -994,7 +994,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta.",
     "ca-ES": "El compte no s’ha imprès perquè hi ha plats que no s’han marcat com a servits.",
     "ca-ES-valencia":
-      "El compte no s’ha pogut imprimir perquè hi ha plats que no s’han marcat com a servits.",
+      "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits.",
   },
   "meal_end.already_issued": {
     en: "This bill already has its receipt.",

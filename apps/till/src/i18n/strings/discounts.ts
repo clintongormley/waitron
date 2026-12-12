@@ -8,7 +8,7 @@ export const catalanDiscounts = {
   "discount.kind_free": "De franc",
   "discount.kind_percent": "Un percentatge",
   "discount.kind_amount": "Un import",
-  "discount.percent_up_to": "fins al {percent}",
+  "discount.percent_up_to": "màxim {percent}",
   "discount.bill_limit": "fins a {amount} per compte",
   "discount.make_free": "Deixa {n} {dish} de franc",
   "discount.make_one_free": "Deixa {dish} de franc",
@@ -32,7 +32,7 @@ export const catalanDiscounts = {
   "adjust.takes_off": "Descompta {amount} del compte",
   "adjust.bill_goes": "El compte passa de {before} a {after}",
   "adjust.bill_stays": "El compte queda en {total}",
-  "adjust.replaces_percent": "Substitueix el descompte del {value} del menú ({amount}).",
+  "adjust.replaces_percent": "Substitueix el descompte del menú ({value}, {amount}).",
   "adjust.replaces_amount": "Substitueix el descompte de {amount} del menú.",
   "adjust.replaces_free": "Substitueix el descompte que deixava el menú de franc ({amount}).",
   "adjust.nearest": "Amb aquests preus, el descompte queda en {amount} en lloc de {asked}.",
@@ -80,7 +80,7 @@ export const catalanDiscounts = {
   "discount_check.target_extra": "l’extra",
   "discount_check.target_set_menu": "el menú",
   "discount_check.target_named": "{name}",
-  "discount_check.what_percent": "descompte del {value} en {target}",
+  "discount_check.what_percent": "descompte en {target} ({value})",
   "discount_check.what_amount": "descompte de {value} en {target}",
   "discount_check.what_comp": "{target} de franc",
   "discount_check.the_discount": "el {what}",
@@ -143,7 +143,7 @@ export const catalanDiscounts = {
   "cancel_below_paid.paid":
     "Si ho cancel·les, el compte queda per sota dels {amount} que ja s’han pagat.",
   "cancel_below_paid.unknown": "Si ho cancel·les, el compte queda per sota del que ja s’ha pagat.",
-  "cancel_below_paid.remove_percent": "Treu el descompte del {value}",
+  "cancel_below_paid.remove_percent": "Treu el descompte ({value})",
   "cancel_below_paid.remove_amount": "Treu el descompte de {value}",
 } satisfies Partial<Record<StringKey, string>>;
 
@@ -152,7 +152,7 @@ export const valencianDiscounts = {
   "adjust.percent_invalid": "Introduïx un percentatge entre 0,01 i 100",
   "adjust.amount_invalid": "Introduïx un import, com ara 2,50",
   "adjust.amount_too_large": "Introduïx un import de fins a {total}",
-  "adjust.replaces_percent": "Substituïx el descompte del {value} del menú ({amount}).",
+  "adjust.replaces_percent": "Substituïx el descompte del menú ({value}, {amount}).",
   "adjust.replaces_amount": "Substituïx el descompte de {amount} del menú.",
   "adjust.replaces_free": "Substituïx el descompte que deixava el menú de franc ({amount}).",
   "adjust.nearest": "Amb estos preus, el descompte queda en {amount} en lloc de {asked}.",
@@ -198,6 +198,6 @@ export const valencianDiscounts = {
     "Si ho cancel·les, el compte queda per davall dels {amount} que ja s’han pagat.",
   "cancel_below_paid.unknown":
     "Si ho cancel·les, el compte queda per davall del que ja s’ha pagat.",
-  "cancel_below_paid.remove_percent": "Trau el descompte del {value}",
+  "cancel_below_paid.remove_percent": "Trau el descompte ({value})",
   "cancel_below_paid.remove_amount": "Trau el descompte de {value}",
 } satisfies Partial<Record<StringKey, string>>;
