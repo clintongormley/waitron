@@ -97,8 +97,8 @@ export function parseAttendanceCommand(
     return { ...base, action, questionId: uuid(body.questionId, "questionId") };
   }
   if (action === "request" || action === "propose") {
-    const fullDay = action === "propose";
-    const replaces = fullDay && Object.hasOwn(body, "replaces");
+    const fullDay = action === "propose" || Object.hasOwn(body, "date");
+    const replaces = action === "propose" && Object.hasOwn(body, "replaces");
     keys(
       body,
       [
@@ -117,6 +117,7 @@ export function parseAttendanceCommand(
       ...base,
       changes: changes(body.changes, fullDay),
       reason: reason(body.reason),
+      ...(fullDay && { date: requirePeriod(body.date, "date") }),
     };
     return action === "request"
       ? {
@@ -128,7 +129,6 @@ export function parseAttendanceCommand(
           ...common,
           action,
           personId: uuid(body.personId, "personId"),
-          ...(fullDay && { date: requirePeriod(body.date, "date") }),
           ...(replaces && { replaces: uuid(body.replaces, "replaces") }),
         };
   }

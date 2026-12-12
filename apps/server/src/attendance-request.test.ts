@@ -75,6 +75,38 @@ it("accepts a day edit with two retimes and a replaced item only on the manager 
   invalid(proposal);
   invalid({ ...proposal, date: null }, "manager");
 });
+it("accepts a worker's whole-day request with a date and several changes", () => {
+  const wholeDay = {
+    ...workerRequest,
+    questionId,
+    date: "2026-01-05",
+    changes: [
+      { ...change, target: { entryId: extraId }, at: "2026-01-05T08:30:00Z" },
+      { ...change, target: { missingKind: "break_start" }, at: "2026-01-05T12:00:00Z" },
+      { ...change, target: { entryId: itemId }, at: "2026-01-05T17:30:00Z" },
+    ],
+  };
+  expect(parse(wholeDay)).toEqual(wholeDay);
+  expect(parse({ ...workerRequest, date: "2026-01-05" })).toEqual({
+    ...workerRequest,
+    date: "2026-01-05",
+  });
+});
+it("keeps a request without a date to one change or a missing pair", () => {
+  invalid({
+    ...workerRequest,
+    changes: [
+      { ...change, target: { entryId: extraId } },
+      { ...change, target: { entryId: itemId }, at: "2026-01-05T17:00:00Z" },
+    ],
+  });
+});
+it.each(single(["2026-02-30", "2026-1-5", "", null, 20260105]))(
+  "refuses a whole-day request dated %s",
+  (date) => {
+    invalid({ ...workerRequest, date });
+  },
+);
 it("requires a day for every manager proposal", () => {
   const proposal = {
     ...base,

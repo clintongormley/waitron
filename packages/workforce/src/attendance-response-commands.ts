@@ -10,7 +10,7 @@ import type {
   CorrectionItem,
 } from "./attendance-contract.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
-import { attendanceQuestions } from "./schema/attendance.js";
+import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { confirmAutomaticEntry } from "./automatic-entries.js";
 import {
   decideCorrectionGroup,
@@ -63,6 +63,16 @@ async function canonicalQuestion(tx: Transaction, id: string) {
     id = row.canonicalQuestionId;
   }
 }
+async function questionDay(
+  tx: Transaction,
+  question: typeof attendanceQuestions.$inferSelect,
+): Promise<string | undefined> {
+  const [day] = await tx
+    .select({ businessDay: attendanceDays.businessDay })
+    .from(attendanceDays)
+    .where(eq(attendanceDays.id, question.attendanceDayId));
+  return day?.businessDay;
+}
 async function normalize(
   tx: Transaction,
   command: AttendanceCommand,
@@ -80,10 +90,13 @@ async function normalize(
       at: recordInstant(c.at, c.offsetMinutes, "correction"),
       offsetMinutes: c.offsetMinutes,
     }));
-    if (command.action === "propose") {
-      if (command.date !== undefined && !isRecordDate(command.date)) invalid("date");
-      if (command.replaces !== undefined && command.date === undefined) invalid("date");
-    }
+    if (command.date !== undefined && !isRecordDate(command.date)) invalid("date");
+    if (
+      command.action === "propose" &&
+      command.replaces !== undefined &&
+      command.date === undefined
+    )
+      invalid("date");
     return command.action === "request"
       ? {
           action: "request",
@@ -93,6 +106,7 @@ async function normalize(
               : (await canonicalQuestion(tx, command.questionId)).id,
           changes,
           reason,
+          ...(command.date !== undefined && { date: command.date }),
         }
       : {
           action: "propose",
@@ -213,16 +227,18 @@ export async function executeAttendanceCommand(
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
     throw new AppError("attendance.not_pending", { entryId: question.id });
-  const [proposal] =
-    item?.direction === "manager_proposal"
-      ? await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, item.id))
-      : [];
+  const [itemCommand] = item
+    ? await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, item.id))
+    : [];
+  const proposal = item?.direction === "manager_proposal" ? itemCommand : undefined;
   const date =
-    payload.action === "propose"
+    payload.action === "propose" || payload.action === "request"
       ? payload.date
-      : proposal?.input.action === "propose"
-        ? proposal.input.date
+      : itemCommand?.input.action === "propose" || itemCommand?.input.action === "request"
+        ? itemCommand.input.date
         : undefined;
+  if (question && date !== undefined && date !== (await questionDay(tx, question)))
+    invalid("target_scope");
   let reviewedEntries: string[] | undefined;
   let nextDate: string | undefined;
   if (date !== undefined) {
@@ -296,13 +312,15 @@ export async function executeAttendanceCommand(
           editedDate !== entryDate(target)
         )
           invalid("target_scope");
-        if (question && question.automaticEntryId !== target.entryId) invalid("question_target");
+        if (question && date === undefined && question.automaticEntryId !== target.entryId)
+          invalid("question_target");
       } else {
         const kind = change.target.missingKind;
         if (editedDate && !attendanceEditDateInRange(editedDate, date, nextDate, kind === "in"))
           invalid("target_scope");
         if (
           question &&
+          date === undefined &&
           (question.kind !== "missing-times" || !missingKinds!.includes(kind as "in" | "out"))
         )
           invalid("question_kind");

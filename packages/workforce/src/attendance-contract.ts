@@ -16,6 +16,7 @@ export type AttendanceCommandPayload =
       questionId: string | null;
       changes: AttendanceChange[];
       reason: string;
+      date?: string;
     }
   | {
       action: "propose";

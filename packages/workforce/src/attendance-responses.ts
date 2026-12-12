@@ -96,7 +96,9 @@ export function projectCorrectionItems(
   const assigned = new Set<string>();
   const groups: { id: string; requests: TimeEntryRecord[]; fullDay?: boolean }[] = [];
   for (const command of commands) {
-    const fullDay = command.input.action === "propose" && command.input.date !== undefined;
+    const fullDay =
+      (command.input.action === "propose" || command.input.action === "request") &&
+      command.input.date !== undefined;
     if (
       (command.action !== "request" && command.action !== "propose") ||
       (!fullDay && command.entryIds.length !== 2) ||
@@ -154,7 +156,7 @@ export function projectCorrectionItems(
         workDate = workDates.get(recordRoot(previous, byId).entryId);
     }
     const date =
-      input?.action === "propose" && input.date
+      (input?.action === "propose" || input?.action === "request") && input.date
         ? input.date
         : workDate !== entryDate(first)
           ? workDate
