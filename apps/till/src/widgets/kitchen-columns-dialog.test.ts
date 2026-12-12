@@ -63,6 +63,7 @@ describe("the Columns window", () => {
     const dialog = page.getByRole("dialog", { name: "Columns", exact: true });
     await expect.element(dialog).toBeInTheDocument();
     await expect.element(dialog).toHaveAccessibleDescription("Grill");
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.descriptionSubtitle).toBe(true);
     expect(part(el, "[data-columns-kept]").textContent!.trim()).toBe("Chosen on this device");
   });
 

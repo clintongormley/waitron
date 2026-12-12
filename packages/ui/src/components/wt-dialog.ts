@@ -209,6 +209,14 @@ export class WtDialog extends LitElement {
         margin: 0 0 var(--wt-space-3);
       }
 
+      /* The negative margin takes back what the heading row leaves below itself. */
+      :host([description-subtitle]) .description {
+        margin: calc(var(--wt-space-1) / 2 - var(--wt-space-3)) 0
+          calc(var(--wt-space-4) + var(--wt-space-1));
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-md);
+      }
+
       .footer {
         position: relative;
         min-height: 0;
@@ -331,6 +339,10 @@ export class WtDialog extends LitElement {
   @property() heading = "";
   @property({ type: Boolean, attribute: "fixed-heading", reflect: true }) fixedHeading = false;
   @property() description = "";
+  /** The description names what the window is about, such as a day or a board, rather than saying
+   * something about it. */
+  @property({ type: Boolean, attribute: "description-subtitle", reflect: true })
+  descriptionSubtitle = false;
 
   /** Whether Escape may close this dialog. Off for a surface with nothing behind it — the setup
    * wizard is the whole page, so a dismissed dialog would strand the operator on an empty document.

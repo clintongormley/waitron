@@ -149,10 +149,6 @@ export function fixMyHoursFields(context: FixFieldsContext) {
 }
 
 export const fixMyHoursStyles = css`
-  wt-dialog::part(description) {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
-  }
   .fix-time wt-input::part(help-text) {
     padding-inline-start: var(--wt-space-3);
     font-size: var(--wt-font-size-md);
