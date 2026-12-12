@@ -2316,19 +2316,9 @@ describe("sending", () => {
     return el;
   }
 
-  it("names a card correction that cancels the whole receipt a cancellation receipt in Find a bill", async () => {
+  it("does not send a card correction that cancels the whole receipt to Find a bill", async () => {
     const el = await cancelled();
-    expect(outcomeText(el)).toContain(
-      "Cancellation receipt: available in Find a bill. It was not printed.",
-    );
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
-  });
-
-  it("in Spanish, names a correction that cancels the whole receipt as a cancellation receipt", async () => {
-    setLocale("es-ES");
-    const el = await cancelled();
-    expect(outcomeText(el)).toContain(es["give_back.print_later_cancellation"]);
-    expect(outcomeText(el)).not.toContain(es["give_back.print_later"]);
+    expect(outcomeText(el)).not.toContain("Find a bill");
   });
 
   it("names a full invoice's correction that cancels it a cancellation invoice, with its number", async () => {
@@ -3314,7 +3304,7 @@ describe("sending", () => {
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
   });
 
-  describe("finishing, in cash, the correction a press left under way", () => {
+  describe("ending the correction a press left under way", () => {
     /** Answers a press with `answer` and its correction of `gross` still open, then takes the cash
      * that finishes it; `open` looks at the window in between. */
     async function finished(
@@ -3390,6 +3380,38 @@ describe("sending", () => {
         "mark",
         other,
         "The €6.50 refunded is recorded. Give the customer €6.50 in cash.",
+      ]);
+    });
+
+    it("says the rest is cancelled, beside what another part gave back", async () => {
+      const correction = {
+        ...UNDER_WAY,
+        gross: "6.50",
+        moneyBack: "0.00",
+        left: "6.50",
+        fileNow: null,
+      };
+      const api = fakeGiveBackApi();
+      api.giveBack.mockResolvedValueOnce({
+        parts: [
+          { kind: "refund", amount: "18.50", state: "completed", refundId: "refund-1" },
+          { kind: "correction", amount: "6.50", state: "pending", correctionId: "c-1" },
+        ],
+        refusal: null,
+        underWay: correction,
+        rest: null,
+      });
+      api.closeInvoiceCorrection.mockResolvedValueOnce({ ...correction, state: "discarded" });
+      const el = await ready(api);
+      el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+      submit(el).click();
+      await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cancel]")).not.toBeNull());
+      inUnderWay(el, "[data-choice=cancel]")!.click();
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-done]")).not.toBeNull());
+      expect(said(el)).toEqual([
+        "€18.50 refunded in cash. Give it to the customer.",
+        "The rest of this refund is cancelled.",
       ]);
     });
   });

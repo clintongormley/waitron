@@ -677,7 +677,7 @@ que el servidor no respondió, elige **Enviar de nuevo**. **Comprobar de nuevo**
 nunca devuelven el mismo dinero dos veces. Una corrección de factura o factura de anulación sale sola cuando se emite. La
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
-elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Cuando la compañía de la tarjeta responde por sí sola, una corrección de ticket se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo, en lugar de imprimirse. Entrega al cliente lo que se
+elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Cuando la compañía de la tarjeta responde por sí sola, una corrección de ticket o un ticket de anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo, en lugar de imprimirse. Entrega al cliente lo que se
 imprima. Una corrección de ticket, corrección de factura, ticket de anulación o factura de
 anulación que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 

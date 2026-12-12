@@ -678,7 +678,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #ended(correction: InvoiceCorrectionView) {
     const said =
       correction.state === "discarded"
-        ? t("give_back.uw_cancelled")
+        ? t(this.earlier === null ? "give_back.uw_cancelled" : "give_back.uw_rest_cancelled")
         : t(
             correction.state === "closed" ? "give_back.uw_closed" : "give_back.uw_finished",
           ).replace("{amount}", () => this.#money(correction.moneyBack));
