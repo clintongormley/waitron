@@ -148,10 +148,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
   (`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
   receipts"). The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-  device that cannot print, list their bill as not delivered instead of printing it on the zone's receipt printer, a setting
-  that does not exist yet (`apps/server/src/receipt-undelivered.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
+  device that cannot print, list their bill as not delivered instead of printing it on the zone's
+  receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`).
+  Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
+  (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
+  (`apps/server/src/bill-advances.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
-  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2 and 3a.
+  Trace every issuing path and close each gap. Left open by A2011 parts 1 to 3.
 - **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;
   the owner lands it). The guest gets the money back, but no corrected receipt is filed and the
   closed bill then shows that amount as still to pay. Core's reading of earlier corrections
