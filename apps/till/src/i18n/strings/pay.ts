@@ -552,8 +552,7 @@ export const valencianPay = {
   "card.collecting": "Acosta o inserix la targeta…",
   "card.invalid_amount": "Targeta rebutjada: import no admés",
   "card.not_permitted": "Targeta rebutjada: pagament no permés",
-  "card.payment_unconfirmed":
-    "Aquest pagament no s’ha pogut confirmar i és possible que s’haja fet.",
+  "card.payment_unconfirmed": "Este pagament no s’ha pogut confirmar i és possible que s’haja fet.",
   "invoice.pay_printed_a4": "S’imprimix en A4",
   "invoice.pay_printed_on": "S’imprimix en {printer}",
   "other_card.amount": "Cobra en l’altre datàfon",
