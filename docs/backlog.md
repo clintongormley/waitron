@@ -151,6 +151,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   does not print (`issueBillAtClose`, `apps/server/src/close-of-day.ts`). Trace every issuing path
   and close each gap. Left open by A2011 part 1, branch `fix/a2011-card-refund-prints`.
 
+- **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
+  box pays out the cash, the till never hears, and staff close the window before Check again. If the
+  refund has ended by then, reopening it shows the ordinary choices, with less left to refund and no
+  "Give the customer" line, so the customer may not get the cash. The till still holds the saved press
+  (`apps/till/src/state/invoice-correction.ts`); Check again in the same window already says it
+  (`give-back-under-way.ts`, `#refresh`). Left open by A2011 part 1.
+
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the
   ones that do not test a fiscal regime at `fiscal-none` rather than `fiscal-verifactu`. Left open
   by #3461, which removed the Verifactu backend's unused `resolveClient` and `skipRetryMs`.
