@@ -139,46 +139,66 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "attendance.read_failed": {
     en: "Your hours could not be read.",
     es: "No se pudieron cargar tus horas.",
+    "ca-ES": "No s’han pogut carregar les teves hores.",
+    "ca-ES-valencia": "No s’han pogut carregar les teues hores.",
   },
   "attendance.write_failed": {
     en: "Your response could not be recorded.",
     es: "No se ha podido registrar tu respuesta.",
+    "ca-ES": "No s’ha pogut registrar la teva resposta.",
+    "ca-ES-valencia": "No s’ha pogut registrar la teua resposta.",
   },
   "attendance.not_pending": {
     en: "This question no longer needs an answer.",
     es: "Esta pregunta ya no necesita respuesta.",
+    "ca-ES": "Aquesta pregunta ja no necessita resposta.",
+    "ca-ES-valencia": "Esta pregunta ja no necessita resposta.",
   },
   "correction.not_pending": {
     en: "This request has changed.",
     es: "Esta solicitud ha cambiado.",
+    "ca-ES": "Aquesta sol·licitud ha canviat.",
+    "ca-ES-valencia": "Esta sol·licitud ha canviat.",
   },
   "correction.not_permitted": {
     en: "You cannot authorise this change.",
     es: "No puedes autorizar este cambio.",
+    "ca-ES": "No pots autoritzar aquest canvi.",
+    "ca-ES-valencia": "No pots autoritzar este canvi.",
   },
   "correction.target_not_found": {
     en: "This time entry could not be found.",
     es: "No se ha encontrado este fichaje.",
+    "ca-ES": "No s’ha trobat aquest fitxatge.",
+    "ca-ES-valencia": "No s’ha trobat este fitxatge.",
   },
   "attendance.state_changed": {
     en: "Your clock changed.",
     es: "Tu fichaje ha cambiado.",
+    "ca-ES": "El teu fitxatge ha canviat.",
   },
   "attendance.not_permitted": {
     en: "You cannot change your clock from this device.",
     es: "No puedes cambiar tu fichaje desde este dispositivo.",
+    "ca-ES": "No pots canviar el teu fitxatge des d’aquest dispositiu.",
+    "ca-ES-valencia": "No pots canviar el teu fitxatge des d’este dispositiu.",
   },
   "attendance.already_open": {
     en: "Your shift or break is already open.",
     es: "Tu turno o descanso ya está abierto.",
+    "ca-ES": "El teu torn o descans ja està obert.",
   },
   "attendance.no_open_entry": {
     en: "There is no matching open shift or break.",
     es: "No hay un turno o descanso abierto que corresponda.",
+    "ca-ES": "No hi ha cap torn o descans obert que hi correspongui.",
+    "ca-ES-valencia": "No hi ha cap torn o descans obert que hi corresponga.",
   },
   "attendance.invalid": {
     en: "This clock request could not be accepted.",
     es: "No se ha podido aceptar este fichaje.",
+    "ca-ES": "No s’ha pogut acceptar aquest fitxatge.",
+    "ca-ES-valencia": "No s’ha pogut acceptar este fitxatge.",
   },
 
   "extras.unsupported_product": {
@@ -1010,14 +1030,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "waiter_float.changed": {
     en: "Your float changed.",
     es: "Tu fondo de cambio ha cambiado.",
+    "ca-ES": "El teu fons de canvi ha canviat.",
   },
   "waiter_float.count_started": {
     en: "You already saved a count for this float.",
     es: "Ya guardaste el recuento de este fondo.",
+    "ca-ES": "Ja has desat el recompte d’aquest fons de canvi.",
+    "ca-ES-valencia": "Ja has guardat el recompte d’este fons de canvi.",
   },
   "waiter_float.settle_at_original_drawer": {
     en: "This float can only be settled at the drawer where you saved the count{printer}.",
     es: "Este fondo solo se puede liquidar en el cajón donde guardaste el recuento{printer}.",
+    "ca-ES":
+      "Aquest fons de canvi només es pot liquidar al calaix on vas desar el recompte{printer}.",
+    "ca-ES-valencia":
+      "Este fons de canvi només es pot liquidar en el calaix on vas guardar el recompte{printer}.",
   },
   "waiter_float.refund_at_till": {
     en: "This device cannot give this cash refund because it has no cash drawer.",

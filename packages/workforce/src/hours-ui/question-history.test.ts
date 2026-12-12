@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
 import { render } from "lit";
-import { attendanceEntry, attendancePrompt } from "../../test/attendance-questions.js";
-import { questionAttendanceHistory } from "./question-history.js";
+import {
+  attendanceEntry,
+  attendanceItem,
+  attendancePrompt,
+} from "../../test/attendance-questions.js";
+import {
+  questionAttendanceHistory,
+  questionAttendanceProposal,
+  questionSentence,
+} from "./question-history.js";
+import { hoursViewCatalan, hoursViewValencian } from "./strings.js";
 
 const extension = {
   authorKind: "worker" as const,
@@ -11,15 +20,16 @@ const extension = {
   payPeriodClosureId: null,
 };
 
-function lines(...history: ReturnType<typeof attendanceEntry>[]) {
+function lines(locale: string, ...history: ReturnType<typeof attendanceEntry>[]) {
   const host = document.createElement("ul");
-  render(questionAttendanceHistory("en-GB", attendancePrompt({ history }), []), host);
+  render(questionAttendanceHistory(locale, attendancePrompt({ history }), []), host);
   return [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim());
 }
 
 it("shows the worker's own pending change with its reason", () => {
   expect(
     lines(
+      "en-GB",
       attendanceEntry({
         entryId: "asked",
         entryKind: "correction",
@@ -36,6 +46,7 @@ it("shows the worker's own pending change with its reason", () => {
 it("shows a settled correction by its status", () => {
   expect(
     lines(
+      "en-GB",
       attendanceEntry({
         entryId: "approved",
         entryKind: "correction",
@@ -47,23 +58,57 @@ it("shows a settled correction by its status", () => {
   ).toEqual(["Approved 12:00"]);
 });
 
-it("shows a lone break start with its author and reason", () => {
-  expect(
-    lines(
-      attendanceEntry({
-        entryId: "break",
-        entryKind: "break_start",
-        eventAt: "2026-10-13T10:00:00.000Z",
-        correctionReason: "Lunch",
-        extension: { ...extension, authorKind: "manager" },
-      }),
-    ),
-  ).toEqual(["Original time: 12:00 · Manager: Lunch"]);
+const regionalBreakLine = `${hoursViewCatalan["attendance.original"]}: 12:00 · ${hoursViewCatalan["attendance.author_manager"]}: Lunch`;
+
+it.each([
+  ["en-GB", "Original time: 12:00 · Manager: Lunch"],
+  ["ca-ES", regionalBreakLine],
+  ["ca-ES-valencia", regionalBreakLine],
+])("identifies the person who recorded a break in %s", (locale, expected) => {
+  const recorded = attendanceEntry({
+    entryId: "break",
+    entryKind: "break_start",
+    eventAt: "2026-10-13T10:00:00.000Z",
+    correctionReason: "Lunch",
+    extension: { ...extension, authorKind: "manager" },
+  });
+  expect(lines(locale, recorded)).toEqual([expected]);
+});
+
+it.each([
+  ["ca-ES", "2026-10-12T23:00:00.000Z", hoursViewCatalan, "la", "01:00"],
+  ["ca-ES-valencia", "2026-10-13T10:00:00.000Z", hoursViewValencian, "les", "12:00"],
+])(
+  "uses the hour's article and the local clock-out wording in %s",
+  (locale, eventAt, copy, article, time) => {
+    const entry = attendanceEntry({ eventAt, extension });
+    const host = document.createElement("div");
+    const prompt = attendancePrompt({ history: [entry] });
+    render(questionSentence(locale, "attendance.missing_out_question", entry, prompt), host);
+    const template = copy["attendance.missing_out_question"]!;
+    expect(host.textContent).toBe(
+      template.replace("{hourArticle}", article).replace("{time}", time),
+    );
+  },
+);
+
+it.each([
+  ["2026-10-13", /d’oct[.] Un responsable/],
+  ["2026-03-03", /de \p{L}+[.] Un responsable/u],
+])("ends the proposal date with one period for %s", (day, expected) => {
+  const at = `${day}T16:00:00.000Z`;
+  const host = document.createElement("ul");
+  for (const target of [{ entryId: "original-out" }, { missingKind: "in" }] as const) {
+    const item = attendanceItem({ changes: [{ target, at, offsetMinutes: 60 }] });
+    render(questionAttendanceProposal("ca-ES", item, "Europe/Madrid"), host);
+    expect(host.textContent!.replace(/\s+/g, " ")).toMatch(expected);
+  }
 });
 
 it("keeps a declined request to add a break as a declined correction, not an ask to add", () => {
   expect(
     lines(
+      "en-GB",
       attendanceEntry({
         entryId: "declined",
         entryKind: "correction",

@@ -170,6 +170,10 @@ export function questionSentence(
 
 export function questionAttendanceProposal(locale: string, item: CorrectionItem, timeZone: string) {
   const t = (key: QuestionKey) => hoursText(locale, key);
+  const dateSentence = (day: string) => {
+    const date = attendanceDateInWords(locale, day);
+    return date.endsWith(".") ? date : `${date}.`;
+  };
   const withHourArticle = (key: QuestionKey, at: string, offset: number) =>
     attendanceHourArticle(t(key), at, offset);
   const mixed = new Set(item.history.map((entry) => entry.offsetMinutes)).size > 1;
@@ -184,8 +188,7 @@ export function questionAttendanceProposal(locale: string, item: CorrectionItem,
     const reason = item.reason ? `: ${item.reason}` : "";
     return [
       html`<li>
-        ${attendanceDateInWords(locale, day)}.
-        ${withHourArticle(label, first.at, first.offsetMinutes)}
+        ${dateSentence(day)} ${withHourArticle(label, first.at, first.offsetMinutes)}
         ${questionTime(locale, first.at, first.offsetMinutes, day, timeZone, mixed)}${
           second
             ? html` ${withHourArticle("attendance.proposed_and_out", second.at, second.offsetMinutes)}
@@ -202,7 +205,7 @@ export function questionAttendanceProposal(locale: string, item: CorrectionItem,
     const proposed = questionTime(locale, at, offsetMinutes, day, timeZone, mixed);
     const reason = index === item.changes.length - 1 && item.reason ? `: ${item.reason}` : "";
     return html`<li>
-      ${attendanceDateInWords(locale, day)}.
+      ${dateSentence(day)}
       ${
         original
           ? html`${withHourArticle("attendance.manager_proposed", at, offsetMinutes)} ${proposed}

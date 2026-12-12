@@ -48,6 +48,22 @@ it.each(["ca-ES", "ca-ES-valencia"])("localises the first-read Retry in %s", asy
     "Torna-ho a provar",
   );
 });
+it.each([
+  ["ca-ES", "Les meves hores", "Enrere"],
+  ["ca-ES-valencia", "Les meues hores", "Arrere"],
+])("shows the hours heading, Back and period choices in %s", async (locale, heading, back) => {
+  const { el } = await mount();
+  setLocale(locale);
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector("wt-top-bar")?.heading).toBe(heading);
+  expect(root.querySelector("wt-top-bar")?.backLabel).toBe(back);
+  expect(root.querySelector("wt-segmented-control")?.options.map(({ label }) => label)).toEqual([
+    "Setmana",
+    "Mes",
+  ]);
+});
+
 it("disables a day while attendance is blocked and keeps Back available", async () => {
   const { el, host } = await mount({ blocked: true });
   const root = el.shadowRoot!;
