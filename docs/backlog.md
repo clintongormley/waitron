@@ -539,6 +539,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   have their own file. The Sent list has its own file. The bill menu, switcher and Finish refusal
   sit with bill documents. The Reprint action sits with the kitchen notice. The set-menu display
   and first-read timer have moved out of the screen.
+  The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.
   The Floor now fits within 1,000 lines. Its table dialogs, refusal sentences and zone calculation
   each have their own file.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)

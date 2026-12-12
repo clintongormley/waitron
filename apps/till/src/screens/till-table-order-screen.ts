@@ -4,7 +4,11 @@ import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
 import { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
-import { kitchenNoteEditor } from "./till-table-order-draft-panel.js";
+import {
+  draftRoundControl,
+  kitchenNoteEditor,
+  retainedDraftPanel,
+} from "./till-table-order-draft-panel.js";
 import { TableOrderTakeOver } from "./till-table-order-take-over.js";
 import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-service-dialogs.js";
 import {
@@ -1822,7 +1826,22 @@ export class TillTableOrderScreen extends LitElement {
                 ? draftTitle("pay-first")
                 : nothing
           }
-          ${this.#roundControl(draft)} ${this.#takeOver.panels(draft)} ${this.#retainedDraftPanel()}
+          ${draftRoundControl(draft, {
+            orderId: this.orderId,
+            sendPending: this.sendPending,
+            takingOver: this.takeOverSent !== null,
+            revealAdded: this.wide || this.view === "order",
+            sendingWords: () => this.#sent.sendingWords(),
+            onRevealAdded: this.#sizeDockBeforeReveal,
+            draftSections: () => this.#draftDishes.draftSections(draft),
+            moveDialog: () => this.#move.dialog(draft),
+          })}
+          ${this.#takeOver.panels(draft)}
+          ${retainedDraftPanel(
+            this,
+            (line) => this.#lineSummary(line, "other-draft-name"),
+            (candidate, apply) => this.#dispatch("resolve-draft-candidate", { candidate, apply }),
+          )}
         </div>
         ${this.#pay.orderSummary(draft)}
       </section>
@@ -1898,35 +1917,6 @@ export class TillTableOrderScreen extends LitElement {
     const detail = { menu: pick === undefined, pick };
     if (billId === undefined) this.#dispatch("new-bill", detail);
     else this.#dispatch("switch-bill", { workingOrderId: billId, ...detail });
-  }
-
-  #retainedDraftPanel(): TemplateResult | typeof nothing {
-    const candidate = this.retainedDraft;
-    if (candidate === null) return nothing;
-    return html`<section
-      class="other-draft"
-      data-draft-candidate
-      aria-labelledby="draft-candidate-title"
-    >
-      <h3 class="other-draft-title" id="draft-candidate-title">${t("unsaved.message")}</h3>
-      <ul class="other-draft-lines">
-        ${candidate.lines.map((line) => html`<li class="other-draft-line" data-candidate-line>${this.#lineSummary(line, "other-draft-name")}</li>`)}
-      </ul>
-      <wt-button
-        variant="secondary"
-        data-candidate-discard
-        ?disabled=${this.candidateReviewBusy}
-        @click=${() => this.#dispatch("resolve-draft-candidate", { candidate, apply: false })}
-        >${t("unsaved.discard")}</wt-button
-      >
-      <wt-button
-        variant=${this.candidateReviewAllowed ? "primary" : "secondary"}
-        data-candidate-apply
-        ?disabled=${!this.candidateReviewAllowed || this.candidateReviewBusy}
-        @click=${() => this.#dispatch("resolve-draft-candidate", { candidate, apply: true })}
-        >${t("basket_refresh.confirm")}</wt-button
-      >
-    </section>`;
   }
 
   /** A line's name and quantity, its staff answers, its extras and its note. A dish or pick the
@@ -2010,32 +2000,6 @@ export class TillTableOrderScreen extends LitElement {
       this.view = "menu";
       if (report) this.#dispatch("table-pane", { pane: this.historyPane, push: false });
     });
-  }
-
-  #roundControl(draft: WorkingOrderStore): TemplateResult {
-    return html`${
-        draft.sending && !this.sendPending
-          ? html`<p class="round-sending" role="status" data-round-sending>
-              ${this.takeOverSent !== null ? t("table.taking_over") : this.#sent.sendingWords()}
-            </p>`
-          : nothing
-      }
-      <div data-round-controls ?inert=${draft.sending}>
-        <div class="round-bar">
-          ${keyed(
-            this.orderId,
-            draft.lineCount === 0
-              ? html`<till-basket
-                  .hideKitchenNote=${true}
-                  .store=${draft}
-                  .revealAdded=${this.wide || this.view === "order"}
-                  @reveal-added=${this.#sizeDockBeforeReveal}
-                ></till-basket>`
-              : this.#draftDishes.draftSections(draft),
-          )}
-          ${this.#move.dialog(draft)}
-        </div>
-      </div>`;
   }
 
   /** Notices that can arrive while Menu is up: drawn in the menu sheet's header then, since the
