@@ -76,11 +76,11 @@ export const catalanBoxStatus = {
   "box_status.clock.ok": "Correcte",
   "box_status.clock.unknown": "Encara no s’ha comparat amb l’hora d’Hisenda",
   "box_status.clock.compared":
-    "Comparat amb l’hora d’Hisenda a les {time} · {seconds}\u00a0s de diferència",
+    "Comparat amb l’hora d’Hisenda el {time} · {seconds}\u00a0s de diferència",
   "box_status.clock.compared_ahead":
-    "Comparat amb l’hora d’Hisenda a les {time} · el servidor anava {seconds}\u00a0s avançat",
+    "Comparat amb l’hora d’Hisenda el {time} · el servidor anava {seconds}\u00a0s avançat",
   "box_status.clock.compared_behind":
-    "Comparat amb l’hora d’Hisenda a les {time} · el servidor anava {seconds}\u00a0s endarrerit",
+    "Comparat amb l’hora d’Hisenda el {time} · el servidor anava {seconds}\u00a0s endarrerit",
   "box_status.clock.synced": "Sincronitzat per internet",
   "box_status.clock.not_synced": "Sense sincronització per internet",
   "box_status.clock.waiting":
@@ -97,7 +97,7 @@ export const catalanBoxStatus = {
     "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Waitron no pot ajustar el rellotge fins que aquest component respongui.",
   "box_status.clock.confirm": "La data i l’hora són correctes",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable. Si no coincideixen, tria «${checkThisDevice}».`,
-  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable, o tria «${checkThisDevice}» per comparar-les. Si no coincideixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon. Els cobraments continuen en espera.`,
+  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable, o tria «${checkThisDevice}» per comparar-les. Si no coincideixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon i els cobraments continuen en espera.`,
   "box_status.clock.confirm_refused_stale":
     "El rellotge del servidor ha canviat durant l’enviament.",
   "box_status.clock.confirm_refused_moved":
@@ -123,7 +123,7 @@ export const catalanBoxStatus = {
   "box_status.clock.admin.set.refused.stale":
     "El rellotge del servidor ha canviat durant la comprovació.",
   "box_status.clock.admin.set.refused.host_unavailable":
-    "Aquest servidor no pot ajustar el seu rellotge perquè el servei que ho fa no respon.",
+    "Aquest servidor no pot ajustar el seu rellotge perquè el servei que ho fa no respon. Si té connexió a internet, pot ser que el servei d’hora encara corregeixi el rellotge tot sol.",
   "box_status.clock.admin.set.refused.target_invalid":
     "La data d’aquest dispositiu no és vàlida per al servidor.",
   "box_status.clock.admin.set.refused.pending_step":
@@ -217,12 +217,14 @@ export const valencianBoxStatus = {
   "box_status.clock.waiting_host_silent_jumped":
     "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Waitron no pot ajustar el rellotge fins que este component responga.",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable. Si no coincidixen, tria «${checkThisDeviceValencian}».`,
-  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable, o tria «${checkThisDeviceValencian}» per comparar-les. Si no coincidixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon. Els cobraments continuen en espera.`,
+  "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable, o tria «${checkThisDeviceValencian}» per a comparar-les. Si no coincidixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon i els cobraments continuen en espera.`,
   "box_status.clock.confirm_refused_moved":
     "L’hora del servidor ha canviat des que s’ha mostrat ací.",
   "box_status.clock.admin.confirmed":
     "L’hora d’este dispositiu coincidix. S’ha confirmat l’hora del servidor.",
   "box_status.clock.admin.open": checkThisDeviceValencian,
+  "box_status.clock.admin.sign_in_hint":
+    "Per a confirmar o corregir la data i l’hora del servidor cal el permís «Gestiona els servidors». Si tornes a iniciar sessió, abans es tancarà la sessió actual.",
   "box_status.clock.admin.times":
     "El rellotge del servidor marca {box}. Este dispositiu marca {device}.",
   "box_status.clock.admin.differ":
@@ -230,8 +232,9 @@ export const valencianBoxStatus = {
   "box_status.clock.admin.differ_host_silent":
     "El servidor no ha pogut comprovar que la diferència amb el rellotge d’este dispositiu siga d’un minut com a màxim. No es pot corregir l’hora fins que responga el component que consulta l’hora d’internet. Els cobraments continuen en espera.",
   "box_status.clock.admin.set.confirm": "Usa esta hora",
+  "box_status.clock.admin.set.sign_in_again": "Torna a iniciar sessió per a continuar.",
   "box_status.clock.admin.set.refused.host_unavailable":
-    "Este servidor no pot ajustar el seu rellotge perquè el servici que ho fa no respon.",
+    "Este servidor no pot ajustar el seu rellotge perquè el servici que ho fa no respon. Si té connexió a internet, pot ser que el servici d’hora encara corregisca el rellotge tot sol.",
   "box_status.clock.admin.set.refused.target_invalid":
     "La data d’este dispositiu no és vàlida per al servidor.",
   "box_status.clock.admin.set.refused.pending_step":
@@ -244,6 +247,7 @@ export const valencianBoxStatus = {
   "box_status.clock_check_help":
     "Compara el rellotge del servidor amb el d’este dispositiu. Si els cobraments estan en espera i la diferència no supera un minut, es confirma l’hora i es reprenen els cobraments. Si el servidor pot ajustar el seu rellotge, també pots usar l’hora d’este dispositiu. Comprova abans que siga correcta. Esta comprovació no funciona a la pantalla del servidor.",
   "box_status.disk.backups": "còpies d’este servidor {size}",
+  "box_status.free_nothing": "No hi ha res per a alliberar",
   "box_status.free_read_only":
     "Este servidor només conserva una còpia de lectura i no pot alliberar espai des d’ací.",
   "box_status.restart.stop": valencianServers["servers.handover_stop"],
