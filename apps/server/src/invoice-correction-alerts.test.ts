@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import {
   incidents,
   invoiceCorrections,
-  readLiveSeriesIdTx,
   sales,
   refunds,
   tenders,
@@ -14,17 +13,11 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import { markIncidentHandled, previewCorrectionAmounts, recordReplacement } from "@waitron/core";
+import { markIncidentHandled, previewCorrectionAmounts } from "@waitron/core";
 import { persons } from "@waitron/identity";
 import type { Logger } from "@waitron/server-kit";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  decimal,
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-  type SaleId,
-} from "@waitron/shared";
+import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
@@ -32,6 +25,7 @@ import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import { fileInvoiceCorrectionNow, openInvoiceCorrection } from "./invoice-corrections.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
+import { replaceRefused } from "./testing/customer-fix.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -445,23 +439,9 @@ async function letTheBoxEmail(): Promise<TenderRefundDeps> {
   onTestFinished(() => inTx(v, (tx) => setReceiptContact(tx)));
   return { ...v.deps, invoiceEmailAvailable: () => Promise.resolve(true) };
 }
-/** Records the replacement of the receipt `saleId` once AEAT has refused it, delivered to nobody;
- * the replacement's id. */
-function replace(saleId: SaleId): Promise<SaleId> {
-  return inTx(v, async (tx) => {
-    await refusedByAeat(tx, saleId);
-    const replaced = await recordReplacement(tx, v.backend, {
-      operationDescription: "Restaurante",
-      origin: v.cfg.origin,
-      nodeId: v.cfg.nodeId,
-      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, v.cfg.nodeId, "corrective")),
-      correctsSaleId: saleId,
-      authz: { sessionId: v.operator.sessionId },
-      clock: v.deps.clock,
-    });
-    return replaced.saleId;
-  });
-}
+/** The replacement of the receipt `saleId` once AEAT has refused it, delivered to nobody. */
+const replace = async (saleId: SaleId) =>
+  brandSaleId(await replaceRefused({ ...v, clock: v.deps.clock }, saleId, "corrective"));
 /** Marks the sale's email attempts as refused by the mailer for their address. */
 const refuseAddress = (saleId: SaleId) =>
   v.db.run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'

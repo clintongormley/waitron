@@ -1,21 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { recordReplacement } from "@waitron/core";
 import { invoiceDeliveries, readLiveSeriesIdTx } from "@waitron/db";
 import {
   filedInvoiceOf,
   filedRecipientsOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Hono } from "hono";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { replaceRefused } from "./testing/customer-fix.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import {
   adminTillCookie,
@@ -306,29 +303,6 @@ describe("the deposit's card refund failing, then File now", () => {
         answer: { kind: "uncertain", reason: "timeout" },
       });
 
-    /** Records the replacement of the receipt `saleId` once AEAT has refused it, delivered to
-     * nobody; the replacement's id. */
-    function replace(saleId: string): Promise<string> {
-      return inTx(venue(), async (tx) => {
-        await refusedByAeat(tx, saleId);
-        const session = await loginWithPin(tx, {
-          deviceId: venue().deviceId,
-          personId: venue().adminId,
-          pin: "1234",
-        });
-        const replaced = await recordReplacement(tx, venue().backend, {
-          operationDescription: "Restaurante",
-          origin: venue().cfg.origin,
-          nodeId: venue().cfg.nodeId,
-          seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue().cfg.nodeId, "corrective")),
-          correctsSaleId: brandSaleId(saleId),
-          authz: { sessionId: session.id },
-          clock: venue().clock,
-        });
-        return replaced.saleId;
-      });
-    }
-
     it("prints the deposit's credit once, emailing nothing, when a person's press files it", async () => {
       const { saleId, advanceId, printer, printedBefore } = await emailedThenPressed();
       expect((await correctionsOf(saleId)).map(({ state }) => state)).toEqual(["filed", "filed"]);
@@ -370,7 +344,7 @@ describe("the deposit's card refund failing, then File now", () => {
       const { saleId, printedBefore } = await emailedThenPressed(
         leaveRefundUncertain,
         async (advanceId) => {
-          replacementId = await replace(advanceId);
+          replacementId = await replaceRefused(venue(), advanceId, "corrective");
         },
       );
       expect(deliveriesOf(replacementId)).toEqual([]);
