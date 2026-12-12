@@ -796,7 +796,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Printers, Devices, Floor plans, Periods, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Printers, Devices, Floor plans, Periods, Departments and zones, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **A row that opens and has nothing else to do:** a dashboard row whose only action is opening
   its item has no ⋮ menu; it ends with a › chevron (the shared `chevron-right` icon, large)
@@ -863,6 +863,18 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   grey line of its own under the details, as a printer's note is.
 - **Owner decision:** 12 Dec 2026 12:20, "Approve, lane N lands it (Recommended)", on #5819's
   pictures and four named choices (`~/waitron-campaign-shared/desk/done/20261212-0536-n-5819-phone-rows.md`).
+- **Departments and zones on a phone:** a department is a grey band, as on Periods, with its ⋮ menu. A
+  zone's drag handle comes before its name, and its notes and details start under the name: setup
+  notes first, then one grey line of settings joined by " · ". A department names its service and,
+  where a counter takes payment, when it is paid; a zone names only what it sets for itself, so one
+  that follows its department in everything has no settings line, where the wide table has a dash.
+  "Counter payment:" is written only where a table-service department has a counter zone. A dragged
+  zone's copy keeps its bold name.
+- **Setup notes in Departments and zones, at every width:** an amber dot, then a sentence with a teal
+  link to the fix. "Set up the tax-agency description" is the one note that is a link-style button as a
+  whole, level with its dot and about 25 px tall.
+- **Owner decision:** 12 Dec 2026 12:32, "These are fine (Recommended)", on #5837's pictures and five
+  named choices (`~/waitron-campaign-shared/desk/done/20261212-0743-n-5837-departments-phone.md`).
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
 - **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (`~/waitron-campaign-shared/desk/done/20261208-0059-d-a1920-5528-phone-rows.md`), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
@@ -1105,7 +1117,11 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
   keypad became full size, compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`). Later
   words win: Pay's first view is the guest's bill whether or not tips are on, and tips start on
-  for a new venue (owner, 9 Dec, A1984 spec §6).
+  for a new venue (owner, 9 Dec, A1984 spec §6). A guest paying for their dishes on Items sees the
+  share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table and the
+  bill's total with no guest's place: "Table 4 · bill €73.20". Pay the rest after that always shows the
+  whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec
+  10:47, "Rest: whole-bill screen", desk `done/20261211-2322-o-5788-items-tip.md`, #5788).
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
   where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec 14:18,
   "Approve, use Cancel payment" (desk `done/20261211-1414-i-a2002-demo-reader-drawing.md`): the real
@@ -1339,8 +1355,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `units-del-refused`, `units-del-ready`, `units-products`. Spec: `2026-11-28-units-screen-design.md`.
   Approved 28 Nov.
 - **Departments and zones:** `mockups/2026-11-29-departments-and-zones/`. Spec:
-  `2026-11-29-departments-and-zones-design.md` §3 (its decision 6 overrules the phone picture's
-  hidden payment column). Approved 29 Nov.
+  `2026-11-29-departments-and-zones-design.md` §3. Approved 29 Nov. Set aside:
+  `390-light.png` and decision 6; on a phone, "Dashboard lists on a phone" and #5837's pictures apply.
 - **A department's Service tab and a zone's service fields:**
   `mockups/2026-11-30-service-tab-joined-buttons/` option B. Spec:
   `2026-11-30-service-tab-joined-buttons.md`. Approved 30 Nov.
