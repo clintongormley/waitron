@@ -258,7 +258,9 @@ it("puts approval on the row's break line and leaves the payroll note last", asy
     node.textContent?.trim(),
   );
   expect(details).toContain("Break 30 min · approved");
-  expect(root.querySelector(".content")!.lastElementChild).toHaveClass("payroll");
+  const payroll = root.querySelector(".content")!.lastElementChild!;
+  expect(payroll).toHaveClass("payroll");
+  expect(getComputedStyle(payroll.firstElementChild!).color).toBe(getComputedStyle(payroll).color);
 });
 
 it("shows recorded and rota totals while keeping split and overnight time ranges on their work day", async () => {

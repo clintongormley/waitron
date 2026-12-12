@@ -184,6 +184,7 @@ export class HoursView extends LitElement {
       small,
       .payroll,
       .adjustment,
+      .payroll wt-icon,
       .row wt-icon {
         color: var(--wt-color-text-muted);
       }

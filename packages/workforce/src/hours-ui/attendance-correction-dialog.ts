@@ -614,12 +614,12 @@ export class AttendanceCorrectionDialog extends LitElement {
     const fullScreen = !!manager;
     const all = manager || worker ? this.#changes() : null;
     const blocked =
-      this.busy ||
-      this.blocked ||
-      action.unchanged ||
-      invalid ||
-      (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
-      (!!manager && all !== null && !managerDayEdits(manager, all).length);
+      !this.busy &&
+      (this.blocked ||
+        action.unchanged ||
+        invalid ||
+        (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
+        (!!manager && all !== null && !managerDayEdits(manager, all).length));
     const shiftDate = (row: TimeDraft) =>
       this.draft.rows.find(({ shift, kind }) => shift === row.shift && kind === "in")?.date ||
       manager?.view.date ||
@@ -803,7 +803,8 @@ export class AttendanceCorrectionDialog extends LitElement {
         : nothing;
     const save = html`<wt-button
       data-save
-      variant=${worker ? "primary" : blocked && !this.busy ? "secondary" : action.variant}
+      variant=${worker ? "primary" : blocked ? "secondary" : action.variant}
+      .loading=${this.busy}
       .disabled=${blocked}
       @click=${(event: Event) => void this.#save(event)}
       >${manager ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.send_for_approval" : "attendance.save")}</wt-button

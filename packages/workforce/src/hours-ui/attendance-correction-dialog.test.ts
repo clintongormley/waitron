@@ -813,7 +813,9 @@ describe("attendance correction time and reason", () => {
     await fill(el, "attendanceReason", "Late close");
     el.busy = true;
     await el.updateComplete;
-    expect(save(el).hasAttribute("disabled")).toBe(true);
+    expect([save(el).loading, save(el).disabled]).toEqual([true, false]);
+    save(el).click();
+    expect(sent).toEqual([]);
     el.busy = false;
     await el.updateComplete;
     const oldSave = save(el);
