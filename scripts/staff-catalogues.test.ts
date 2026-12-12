@@ -1049,6 +1049,12 @@ const topics: {
     overrides: dashboardInvoices(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard Returned invoices",
+    english: dashboardReturnedInvoices(dashboardEnglish),
+    base: dashboardReturnedInvoices(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardReturnedInvoices(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
     name: "Catalan and Valencian Dashboard invoice month refusals",
     english: dashboardInvoiceCodeText("en"),
     base: dashboardInvoiceCodeText("ca-ES"),
@@ -1546,6 +1552,25 @@ function dashboardInvoices(strings: Strings): Strings {
     Object.entries(strings).filter(([key]) => key.startsWith("tax_office.")),
   );
 }
+
+function dashboardReturnedInvoices(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(returned_invoices\.|handover_intervals\.(source|zone)$)/.test(key),
+    ),
+  );
+}
+
+it.each([
+  ["ca-ES", "Cerca factures retornades"],
+  ["ca-ES-valencia", "Busca factures retornades"],
+] as const)("uses the %s search wording for Returned invoices", (locale, search) => {
+  const words = dashboardReturnedInvoices({
+    ...regionalDashboardCatalogues["ca-ES"],
+    ...regionalDashboardCatalogues[locale],
+  });
+  expect(words["returned_invoices.search"]).toBe(search);
+});
 
 function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   return localizedCodeText(

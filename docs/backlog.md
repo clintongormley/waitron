@@ -843,8 +843,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **Regional languages** (bundle of 3, size L, needs the owner). C125, the staff screens in every
   official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
-  labels, the box’s startup waiting, public handover and restore clock pages, and Find a bill’s
-  cancellation and refund labels are staged for Catalan and Valencian.
+  labels, the box’s startup waiting, public handover and restore clock pages, Dashboard Returned
+  invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

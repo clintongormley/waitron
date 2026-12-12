@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
-import { en, es } from "../i18n/strings.js";
+import { en, es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { HandoverIntervalsScreen } from "./handover-intervals-screen.js";
 
@@ -79,9 +79,14 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
   it.each([
     ["en-GB", en],
     ["es-ES", es],
+    ["ca-ES", regionalDashboardCatalogues["ca-ES"]],
+    [
+      "ca-ES-valencia",
+      { ...regionalDashboardCatalogues["ca-ES"], ...regionalDashboardCatalogues["ca-ES-valencia"] },
+    ],
   ] as const)(
     "keeps loading, empty, populated and failed states accessible (%s)",
-    async (language, words) => {
+    async (language, words: Partial<Record<StringKey, string>>) => {
       setLocale(language);
       let resolve!: (value: unknown) => void;
       const row = {

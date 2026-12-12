@@ -1,6 +1,10 @@
 import { catalanAlerts, valencianAlerts } from "./strings/alerts.js";
 import { catalanCardReaders, valencianCardReaders } from "./strings/card-readers.js";
 import { catalanDiagnostics, valencianDiagnostics } from "./strings/diagnostics.js";
+import {
+  catalanHandoverIntervals,
+  valencianHandoverIntervals,
+} from "./strings/handover-intervals.js";
 import { catalanInvoices, valencianInvoices } from "./strings/invoices.js";
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
@@ -10907,6 +10911,7 @@ export const regionalDashboardCatalogues = {
     ...catalanVatReturn,
     ...catalanPaymentChecks,
     ...catalanInvoices,
+    ...catalanHandoverIntervals,
     ...catalanCardReaders,
     ...catalanDiagnostics,
     ...catalanAlerts,
@@ -10935,6 +10940,7 @@ export const regionalDashboardCatalogues = {
     ...valencianVatReturn,
     ...valencianPaymentChecks,
     ...valencianInvoices,
+    ...valencianHandoverIntervals,
     ...valencianCardReaders,
     ...valencianDiagnostics,
     ...valencianAlerts,
