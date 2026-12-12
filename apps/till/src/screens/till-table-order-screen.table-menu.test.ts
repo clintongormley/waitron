@@ -195,14 +195,18 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
   expect(bar.querySelector("[data-bill-switcher]")).toBeNull();
   expect(textOf(bar.querySelector('[slot="title"]')!)).toBe("4");
-  expect(
-    bar.shadowRoot!.querySelector('wt-button[aria-label="Tables"] wt-icon')?.getAttribute("name"),
-  ).toBe("home");
+  const home = bar.shadowRoot!.querySelector('wt-button[aria-label="Tables"] wt-icon')!;
+  expect(home.getAttribute("name")).toBe("home");
+  expect.soft(home.getBoundingClientRect().width).toBe(24);
   const bill = bar.querySelector<HTMLElement>("[data-table-menu]")!;
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
   const billHeading = actionSheetPart(bill.shadowRoot!, "sheet").querySelector("h2")!;
   expect(getComputedStyle(billHeading).textTransform).toBe("none");
   const tableLink = bill.querySelector<HTMLElement>("[data-open-table-menu]")!;
+  const tableIcon = tableLink.querySelector('wt-icon[slot="leading"]')!;
+  expect.soft(tableIcon.getAttribute("name")).toBe("menu-guests");
+  expect(tableIcon.shadowRoot!.querySelector("path")?.getAttribute("d")).toBeTruthy();
+  expect.soft(tableIcon.getBoundingClientRect().width).toBe(22);
   expect(getComputedStyle(tableLink).backgroundColor).toBe(
     tokenColour(el.shadowRoot!, "--wt-color-bg"),
   );
@@ -220,12 +224,28 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   ];
   expect(rows.length).toBeGreaterThan(5);
   expect(rows[0]!.value).toBe("Not reviewed");
+  const rowIconSizes = () =>
+    rows.map((row) => {
+      const { width, height } = row
+        .querySelector('wt-icon[slot="leading"]')!
+        .getBoundingClientRect();
+      return `${width} x ${height}`;
+    });
+  expect(new Set(rowIconSizes())).toEqual(new Set(["22 x 22"]));
+  const rootStyle = document.documentElement.style;
+  const originalFontSize = rootStyle.fontSize;
+  try {
+    rootStyle.fontSize = "32px";
+    expect(new Set(rowIconSizes())).toEqual(new Set(["44 x 44"]));
+  } finally {
+    rootStyle.fontSize = originalFontSize;
+  }
   expect(
     rows.map((row) => row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name")),
   ).toEqual([
     "info",
     "pencil",
-    "menu-account",
+    "menu-guests",
     "menu-rename",
     "floor-bill",
     "menu-move",

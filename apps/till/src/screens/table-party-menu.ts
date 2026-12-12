@@ -124,7 +124,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
                 .value=${seated === undefined ? "" : `· ${seated}`}
                 chevron
               >
-                <wt-icon slot="leading" name="menu-account" size="lg" aria-hidden="true"></wt-icon>
+                <wt-icon slot="leading" name="menu-guests" aria-hidden="true"></wt-icon>
               </wt-menu-row>
             </button>
             <header class="table-order-menu-heading">

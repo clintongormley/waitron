@@ -17,7 +17,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "signal.bill_requested": "floor-bill",
   "split.action": "menu-undo",
   "table.action_close_bill": "close",
-  "table.action_guests": "menu-account",
+  "table.action_guests": "menu-guests",
   "table.action_join": "menu-merge",
   "table.action_merge_bills": "menu-merge",
   "table.action_move_bill": "menu-move",
@@ -138,6 +138,11 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
+  wt-menu-row > wt-icon[slot="leading"] {
+    inline-size: var(--wt-font-size-xl);
+    block-size: var(--wt-font-size-xl);
+  }
+
   [data-row-choice][data-has-value] wt-menu-row::part(trailing) {
     flex: 0 1 auto;
     justify-content: end;
