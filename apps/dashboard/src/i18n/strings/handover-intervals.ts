@@ -31,7 +31,8 @@ export const catalanHandoverIntervals = {
 
 export const valencianHandoverIntervals = {
   "returned_invoices.tracking":
-    "El seguiment comença amb esta funció. Les factures que ja són en una còpia no s’afigen a la llista. La llista no identifica duplicats.",
+    "El seguiment comença amb esta funció. Les factures que ja estan en una còpia no s’afigen a la llista. La llista no identifica duplicats.",
+  "returned_invoices.position": "Posició en la cadena: {sequence}",
   "returned_invoices.search": "Busca factures retornades",
   "returned_invoices.empty": "No hi ha factures retornades registrades en esta llista.",
 } satisfies Partial<Record<keyof typeof catalanHandoverIntervals, string>>;

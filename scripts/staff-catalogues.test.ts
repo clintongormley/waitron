@@ -1572,6 +1572,12 @@ it.each([
   expect(words["returned_invoices.search"]).toBe(search);
 });
 
+it("uses Valencian wording in the Returned invoices tracking note and chain position", () => {
+  const words = dashboardReturnedInvoices(regionalDashboardCatalogues["ca-ES-valencia"]);
+  expect(words["returned_invoices.tracking"]).toContain("ja estan en una còpia");
+  expect(words["returned_invoices.position"]).toBe("Posició en la cadena: {sequence}");
+});
+
 function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   return localizedCodeText(
     {

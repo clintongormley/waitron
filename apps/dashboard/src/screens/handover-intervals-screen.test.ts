@@ -449,6 +449,12 @@ it.each([
     const searchLabel = tableSearchInput(table().shadowRoot!).placeholder;
     expect(searchLabel).not.toBe(en["returned_invoices.search"]);
     expect(searchLabel).toBe(words["returned_invoices.search"]);
+    expect(el.shadowRoot!.querySelector("section.returned-invoices p")?.textContent).toBe(
+      words["returned_invoices.tracking"],
+    );
+    expect(table().shadowRoot!.textContent).toContain(
+      words["returned_invoices.position"]!.replace("{sequence}", String(invoice.sequence)),
+    );
     expect(table().getAttribute("aria-label")).toBe(words["returned_invoices.title"]);
     expect(table().columns.find(({ key }) => key === "source")?.label).toBe(
       words["handover_intervals.source"],
