@@ -6,6 +6,7 @@ import type { WaiterFloatApi, WaiterFloatSummary } from "../api/waiter-float-api
 import { currentLocale, t } from "../i18n/t.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+import { menuPanelButtonStyles } from "./menu-panel-button-styles.js";
 
 export type WaiterFloatMenuOptions = {
   api: Pick<WaiterFloatApi, "readWaiterFloat">;
@@ -39,6 +40,12 @@ export class TillWaiterFloatMenu extends LitElement {
       }
       [data-keep-open] {
         margin: var(--wt-space-2) var(--wt-space-5) var(--wt-space-3);
+      }
+      [data-first-read-retry] {
+        ${menuPanelButtonStyles}
+      }
+      [data-first-read-retry]::part(button) {
+        justify-content: center;
       }
       dl,
       dd {

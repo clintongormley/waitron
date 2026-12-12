@@ -8,6 +8,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { menuPanelButtonStyles } from "../widgets/menu-panel-button-styles.js";
 import { pinDots, pinDotsStyles } from "../widgets/pin-dots.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -19,24 +20,6 @@ import "../widgets/numeric-pad.js";
 
 export type OwnAccountSetting = "pin" | "language" | "phone";
 const pinPrompts = ["visit.current_pin", "visit.new_pin", "visit.repeat_pin"] as const;
-
-// Panels inside More use the button variants' own styles instead of menu row styles.
-export const accountPanelButtonStyles = css`
-  --wt-action-background: initial;
-  --wt-action-border: initial;
-  --wt-action-border-color: initial;
-  --wt-action-danger-text: initial;
-  --wt-action-disabled-opacity: initial;
-  --wt-action-font-size: initial;
-  --wt-action-gap: initial;
-  --wt-action-hover: initial;
-  --wt-action-icon-color: initial;
-  --wt-action-padding: initial;
-  --wt-action-radius: initial;
-  --wt-action-text: initial;
-  --wt-action-text-align: initial;
-  --wt-action-weight: initial;
-`;
 
 export const accountGroupStyles = css`
   .account-group button[data-my-hours]:focus-visible {
@@ -100,7 +83,7 @@ export class TillOwnAccountEditor extends LitElement {
       :host {
         display: block;
         block-size: 100%;
-        ${accountPanelButtonStyles}
+        ${menuPanelButtonStyles}
       }
       .editor wt-button::part(button) {
         justify-content: center;

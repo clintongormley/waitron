@@ -1,6 +1,6 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -967,6 +967,17 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     expect(getComputedStyle(native("break-end")).backgroundColor).toBe(
       getComputedStyle(buttonColour).color,
     );
+    buttonColour.style.color = "var(--wt-color-primary-hover)";
+    await commands.mouseDownOn('[data-clock-action="break-end"] button');
+    try {
+      expect(native("break-end").matches(":active")).toBe(true);
+      expect
+        .soft(getComputedStyle(native("break-end")).backgroundColor)
+        .toBe(getComputedStyle(buttonColour).color);
+    } finally {
+      await commands.parkPointer();
+      await commands.mouseUp();
+    }
     await userEvent.keyboard("{Escape}");
     const strip = el.shadowRoot!.querySelector("[data-floor-break]")!;
     expect(strip.textContent).toContain("On a break · 12 min");
@@ -1083,7 +1094,12 @@ it("keeps Counter More open while retrying the connection to read the cash float
   const float = menu.querySelector("till-waiter-float-menu")!;
   const panel = float.shadowRoot!.querySelector('[data-stage="unreachable"]');
   expect(panel?.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Can't reach the box.");
-  await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  const retry = panel!
+    .querySelector("wt-button[data-first-read-retry]")!
+    .shadowRoot!.querySelector("button")!;
+  expect.soft(getComputedStyle(retry).borderTopWidth).toBe("1px");
+  expect.soft(getComputedStyle(retry).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  await userEvent.click(retry);
   expect(readWaiterFloat).toHaveBeenCalledTimes(2);
   expect(menu.shadowRoot!.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
 });

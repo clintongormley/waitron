@@ -10,11 +10,11 @@ import {
 } from "../state/first-read.js";
 import {
   accountGroupStyles,
-  accountPanelButtonStyles,
   accountSettingsRows,
   type OwnAccountSetting,
 } from "../screens/till-own-account-editor.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+import { menuPanelButtonStyles } from "./menu-panel-button-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 
@@ -62,7 +62,7 @@ export const signedInAccountStyles = [
       inset-block-end: calc((var(--wt-menu-row-height) - var(--wt-space-3)) / 2);
     }
     .account-read-notice {
-      ${accountPanelButtonStyles}
+      ${menuPanelButtonStyles}
       margin-inline: var(--wt-space-5);
     }
     .account-read-notice wt-button::part(button) {

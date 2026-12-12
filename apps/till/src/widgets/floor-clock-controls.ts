@@ -78,6 +78,10 @@ export const floorClockStyles = css`
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
   }
 
+  .floor-clock-actions [data-clock-action="break-end"][variant="primary"] {
+    --wt-action-hover: var(--wt-color-primary-hover);
+  }
+
   [data-floor-break] {
     display: flex;
     align-items: center;
