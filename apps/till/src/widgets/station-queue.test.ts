@@ -5194,7 +5194,8 @@ describe("A803 portion grouping: the station queue", () => {
     const row = el.shadowRoot!.querySelector('[data-item="finished"]')!;
     const label = row.querySelector(".dish-name")!;
     expect(label.getBoundingClientRect().left).toBe(
-      el.shadowRoot!.querySelector('[data-item="cooking"] .dish-name')!.getBoundingClientRect().left,
+      el.shadowRoot!.querySelector('[data-item="cooking"] .dish-name')!.getBoundingClientRect()
+        .left,
     );
     expect(label.getBoundingClientRect().height).toBeCloseTo(
       Number.parseFloat(getComputedStyle(label).lineHeight),
