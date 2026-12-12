@@ -190,11 +190,11 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_title": "Guía",
     "help.guide_close": "Pecha",
     "help.floor.tables_map":
-      "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota», toca «Adía 5 min» nos detalles para volver máis tarde.",
+      "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota» ou «Pasa pola mesa», toca «Adía 5 min» nos detalles para volver máis tarde. En «Pasa pola mesa», toca «Revisada» cando xa viches os comensais.",
     "help.floor.tables_map_view":
       "Toca unha mesa ocupada para volver ao pedido. Mantén premida a mesa e sóltaa para ver os detalles. Se aínda non se enviou ningún pedido, nos detalles aparece «Toma nota».",
     "help.floor.tables_list":
-      "Toca unha tarxeta para volver a unha mesa ocupada ou, se podes tomar pedidos, para sentar comensais nunha mesa libre. A tarxeta Por recoller ten un botón para recoller a mesa. A tarxeta Por mover tamén ten botóns se podes tomar pedidos. Toca «Adía 5 min» en «Toma nota» se os comensais precisan máis tempo.",
+      "Toca unha mesa ocupada para volver ao pedido ou, se podes tomar pedidos, unha libre para sentar os comensais. Unha mesa co aviso «Recolle a mesa» ten un botón para marcala como recollida. Unha co aviso «Move a mesa» tamén o ten se podes tomar pedidos. Se podes tomar pedidos, toca «Adía 5 min» en «Toma nota» ou «Pasa pola mesa» para volver máis tarde, ou «Revisada» en «Pasa pola mesa» cando xa viches os comensais.",
     "help.floor.layout_due":
       "«Actualiza o plano» coloca agora as mesas libres desta zona segundo o plano novo. As mesas ocupadas ou por recoller quedan no seu sitio ata quedaren libres. Entón márcanse como Por mover. As mesas libres que retiraches volven segundo o plano novo.",
     "help.floor.needs_moving":

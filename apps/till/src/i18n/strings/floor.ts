@@ -536,6 +536,7 @@ export const galicianFloor = {
   "floor.take_order": "Toma nota",
   "floor.check_table": "Pasa pola mesa",
   "floor.snooze_warning": "Adía 5 min",
+  "floor.checked_warning": "Revisada",
   "floor.job_held": "En espera",
   "floor.job_fire_in": "envía en {m} min",
   "floor.job_unavailable": "Esgotado: avisa á mesa",
