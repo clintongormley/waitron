@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { RESTRICTED_DOWNLOAD_WORDS } from "./restricted-page.js";
+import { RESTRICTED_DOWNLOAD_WORDS, RESTRICTED_MAIN_BOX_WORDS } from "./restricted-page.js";
 import { REPLACED_PAGE_WORDS, SHUTDOWN_WAIT_WORDS, WAITING_PAGE_WORDS } from "./waiting-page.js";
 
 const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
@@ -61,4 +61,27 @@ describe("waiting page wording", () => {
   it.each(regionalLocales)("names the replacement guide's language in %s", (locale) => {
     expect(REPLACED_PAGE_WORDS[locale].guide).toContain("(en anglès)");
   });
+
+  it.each([
+    ["ca-ES", "Aquest servidor està esperant ", "Aquest servidor ja ha traspassat el local a "],
+    [
+      "ca-ES-valencia",
+      "Este servidor està esperant ",
+      "Este servidor ja ha traspassat el local a ",
+    ],
+  ] as const)(
+    "uses the %s heading, form labels and handover sentence",
+    (locale, title, handover) => {
+      const words = WAITING_PAGE_WORDS[locale];
+      expect(words.title[0]).toBe(title);
+      expect(words.body[1]).toBe(" ha pres el relleu. Ho torna a comprovar cada 15 segons.");
+      expect(words.carryOn.email).toBe("Correu electrònic");
+      expect(RESTRICTED_DOWNLOAD_WORDS[locale].email).toBe("Correu electrònic");
+      expect(words.carryOn.knownHandover).toEqual([
+        handover,
+        ". No pot continuar com a servidor principal.",
+      ]);
+      expect(RESTRICTED_MAIN_BOX_WORDS[locale]).toBe("servidor principal");
+    },
+  );
 });
