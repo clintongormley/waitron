@@ -2,7 +2,8 @@
 
 Status: cleared by the watcher, 2026-12-12 20:46; the drawing waits for the owner.
 
-Replaces an earlier plan (9d-3a), withdrawn and not committed. **Owner, 12 Dec 12:05:** "Yes, several at once" (before it: "doesn't
+Replaces an earlier plan (9d-3a), withdrawn and not committed, and the 9d-3 section of
+[the 9d plan](2026-11-30-till-redesign-order-9d-selecting.md). **Owner, 12 Dec 12:05:** "Yes, several at once" (before it: "doesn't
 frame bi show it happening for multiple selected dishes ... then we want the multiple selection action as well"); one
 reason and one manager PIN for all the dishes ("one correction" is the watcher's wording). Cleared by the watcher 12 Dec
 20:46 with four changes, all made below. Code read at main `565cc40163` and `06927e19ef`; nothing in this first part was run.
@@ -43,7 +44,8 @@ The "sent dishes selected" mock-up of 12 Dec, in light and dark (shown to the ow
   gives the dishes their discounts one after another in one transaction, with today's code, and the second dish is judged
   with the first already counted. The preview does the same and then undoes it all (`withWriteUndone`, as a single dish's
   preview does already), so it asks for the PIN, or refuses, where saving would.
-- **Kitchen slips.** One per different dish, as today.
+- **Kitchen slips.** One per different dish in each ticked row; the same dish ticked in two rows gets two slips;
+  a row broken up by an earlier cancel gets one per portion (below).
 
 ## Leaves out
 Paid bills; the Counter; whole set menus (their dishes can still be ticked); an amount in € for several dishes.
@@ -109,17 +111,20 @@ Answer: `{ revision, billRevision, invoice? }`. Share `parseAsk`'s field checks 
 One transaction, one replay key (`runServiceCommand`, party scope, kind `line.cancel-items`), as `finishPartyService` does, with
 `requireReopenedBillParty(tx, id, expectedEdit.billId)` as its last argument, as `line-cancel.ts` passes it: without it a
 reopened bill at a finished table is refused `party.not_open` (run by the reader).
+Unlike Finish table, trading admission is checked by each `cancelItem` and by the issue step, not before the replay lookup, so
+a resend is answered even once the box has stopped admitting writes. A row's `lineIds` are compared whatever their order.
 Before the first write: the bill is open, the two revisions match, and EVERY dish's `expectedContext` still holds
 (`requireRowCancellationContext`).
 For each dish, in line order, call today's `cancelItem` with:
-- the party's and the bill's revision re-read before each dish
+- the party's revision as the previous dish's cancel returned it, and the bill's re-read before each dish
 - its context and its still-cancellable quantity re-read. **Set menus:** cancelling one dish can regroup the bill, so a row's
   portions stop being one row (bill: 3 Soups and 1 Hake, a Daily menu of Soup and Hake plus a row of two Soups; cancelling
   the menu's Soup moves one Soup of the row into the menu, and the row is then refused `lineIds`). When a row is refused so,
-  its portions still on the bill are cancelled one at a time, each with a freshly read context. That case alone leaves one
-  record and one slip per portion. Reordering does not avoid it.
+  its portions still on the bill are cancelled one at a time, each with a freshly read context. That case alone prints one
+  slip per fired portion, and leaves a record for each portion that was started, or that the request says was started; with the
+  charge kept, every portion leaves one. Reordering does not avoid it.
 - a submission id derived from the request's and the dish's line id, as Finish table derives it
-- `preparationStarted` only for a dish the kitchen was sent (a component with `firedAt`); a dish never sent just comes off,
+- `preparationStarted` only for a dish fired to the kitchen (a component with `firedAt`); a dish never fired just comes off,
   with no reason recorded, since `cancelItem` refuses the flag on it (`invalid("preparationStarted")`)
 - `completeAdjustment` left out, so no dish can close the bill by itself.
 
@@ -129,7 +134,7 @@ outer command, so nothing of it is left when the question is asked. `revision` a
 same `bill.cancel_would_close` question unless `closeConfirmed`, naming the bill's total before the whole request and after
 it. A refusal at any dish undoes every dish.
 
-`keep_charge` with a dish the kitchen was never sent is refused whole, as `cancelItem` refuses it today.
+`keep_charge` with a dish never fired is refused whole, as `cancelItem` refuses it today.
 For `remove_charge`, a reason is required before anything is written when any dish is started or `preparationStarted` is true.
 For `keep_charge` it is optional (sent-dish spec §2, owner, 1 Dec).
 
@@ -144,9 +149,9 @@ If `cancelItem` needs a change, keep it to a new optional argument; say why.
 `finish-party-service.test.ts` use)
 1. Two started dishes, one reason, one PIN: both charges come off; two records with the reason and approver; a kitchen slip
    for each; the bill's and the party's revision in the answer match what is stored.
-2. A mixture: one started, one sent but not started, one never sent, "started, don't charge": the never-sent one leaves no
+2. A mixture: one started, one fired but not started, one never fired, "started, don't charge": the never-fired one leaves no
    record.
-3. `keep_charge`, with and without a reason: both stay charged and neither is left to serve; with one never-sent dish it is refused and nothing changes.
+3. `keep_charge`, with and without a reason: both stay charged and neither is left to serve; with one never-fired dish it is refused and nothing changes.
 4. All or none: the second dish's context is stale; the first is still on the bill, no slip is queued, no record is written.
 5. The last unpaid dishes of a part-paid bill: the first request gets `bill.cancel_would_close` with the totals before and
    after ALL the dishes and changes nothing; with `closeConfirmed` one invoice is issued, once.

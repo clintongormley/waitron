@@ -331,6 +331,9 @@ that approver wait (lane rule 4). The discounts check keeps its own PIN window.
 
 ### 8. Several dishes ticked (9d-3)
 
+2026-12-12: the one-dish limit below no longer stands; the owner chose several at once
+([plan](../plans/2026-12-12-n-9d-3-several-sent-dishes.md)).
+
 When 9d-3's selection foot offers Cancel and Discount for ticked sent dishes, they open these same
 sheets for all the ticked dishes, without How many (**my call**, approved in the playback). 9d-3's
 plan says each acts on one dish's lines at a time; the builder keeps that limit if the box needs it

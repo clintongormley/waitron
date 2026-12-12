@@ -1,5 +1,7 @@
 # Till redesign, order screen PR 9d: selecting rows
 
+2026-12-12: 9d-3 below is replaced by [the several-dishes plan](2026-12-12-n-9d-3-several-sent-dishes.md); the owner chose several at once.
+
 Plan read: lane N's receipts (till-order-9d/plan-read.md), folded in. Cleared by the watcher on 2026-11-30 at 20:49 with five changes: the header is its own first PR (#4849, landed); 9d-3 splits into 3a and 3b; 9d-3 takes the full review wave; the sent foot follows frame `bi` 1's caption; 9d-3's refusal case must not repeat a moved one. Owner answers: A, one dish at a time; C, keep «Cancelar…».
 
 Lane N, item TILL-REDESIGN-ORDER, PR 9d of the [split](docs/superpowers/plans/2026-11-26-till-handheld-redesign-pass-1.md)
