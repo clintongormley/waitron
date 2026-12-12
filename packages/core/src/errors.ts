@@ -39,6 +39,15 @@ declare module "@waitron/shared" {
       reopenedBillId: string;
       reason: "not_whole" | "no_reopened_bill" | "dishes_missing";
     };
+    /** A correction filed on a bill reopening's authority (`authorizeReopening`) whose reopening is
+     * closed or unknown (`not_open`), is of a bill that invoice does not stand for (`other_bill`),
+     * or started from a version since restated (`not_latest_version`). Refused before a number is
+     * allocated. */
+    "sale.correction_reopening_invalid": {
+      saleId: string;
+      reopeningId: string;
+      reason: "not_open" | "other_bill" | "not_latest_version";
+    };
     "sale.correction_not_admitted": {
       reason:
         | Extract<CorrectionAdmission, { eligible: false }>["reason"]

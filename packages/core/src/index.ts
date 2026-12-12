@@ -2,6 +2,7 @@
 export { formatInvoiceNumber, recordSale } from "./record-sale.js";
 export { restate, sameFigures } from "./restatement-figures.js";
 export { receiptGrosses, soldGrosses } from "./filed-grosses.js";
+export { storedLineFacts } from "./sale-line-rows.js";
 export type { RecordSaleInput, RecordSaleLine, RecordSaleTender } from "./record-sale.js";
 export { refuseOverSimplifiedLimit } from "./simplified-limit.js";
 export { settleSale } from "./settle-sale.js";
