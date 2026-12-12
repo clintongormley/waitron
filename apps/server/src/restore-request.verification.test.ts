@@ -234,21 +234,45 @@ it.each([
   await expect(f.marker()).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-it("keeps production backup-file restore available after opening Cloud recovery", async () => {
-  const f = await fixture(undefined, "production");
-  const started = { ...f.saved, pointId: undefined, snapshotVerification: undefined };
-  const path = join(f.stateDir, "cloud/recovery.json");
-  await writeFile(path, JSON.stringify(started));
-  await stageRestoreRequest(f.stateDir, {
-    artifact: f.request.artifact,
-    recoveryKey: f.request.recoveryKey,
-    environment: "production",
-  });
-  const restore = vi.fn<(deps: RestoreFileDeps) => Promise<void>>(async () => {});
-  expect(await runStagedRestore(f.deps, restore)).toBe(true);
-  expect(restore).toHaveBeenCalledWith(expect.objectContaining({ environment: "production" }));
-  expect(await readFile(path, "utf8")).toBe(JSON.stringify(started));
-});
+it.each(["preproduction", "production"] as const)(
+  "keeps %s backup-file restore available after opening Cloud recovery",
+  async (environment) => {
+    const f = await fixture(undefined, environment);
+    const started = { ...f.saved, pointId: undefined, snapshotVerification: undefined };
+    const path = join(f.stateDir, "cloud/recovery.json");
+    await writeFile(path, JSON.stringify(started));
+    const artifactPath = join(f.root, "received");
+    await writeFile(artifactPath, f.request.artifact);
+    await stageRestoreRequest(f.stateDir, {
+      kind: "archive-file",
+      artifactPath,
+      recoveryKey: f.request.recoveryKey,
+      environment,
+    });
+    const restore = vi.fn<(deps: RestoreFileDeps) => Promise<void>>(async () => {});
+    expect(await runStagedRestore(f.deps, restore)).toBe(true);
+    expect(restore).toHaveBeenCalledWith(expect.objectContaining({ environment }));
+    expect(await readFile(path, "utf8")).toBe(JSON.stringify(started));
+  },
+);
+
+it.each(["managedCloud", "snapshotVerification"] as const)(
+  "refuses production staging with %s but no selected Cloud snapshot",
+  async (field) => {
+    const f = await fixture(undefined, "production");
+    const started = { ...f.saved, pointId: undefined, snapshotVerification: undefined };
+    await writeFile(join(f.stateDir, "cloud/recovery.json"), JSON.stringify(started));
+    await expect(
+      stageRestoreRequest(f.stateDir, {
+        artifact: f.request.artifact,
+        recoveryKey: f.request.recoveryKey,
+        environment: "production",
+        [field]: f.request[field],
+      }),
+    ).rejects.toThrow(unavailable);
+    await expect(f.marker()).rejects.toMatchObject({ code: "ENOENT" });
+  },
+);
 
 it("matching v2 stages the complete descriptor and fresh request key", async () => {
   const f = await fixture();
@@ -774,23 +798,21 @@ it.each(["none", "ciphertext", "approval"])(
     }
   },
 );
-it("refuses an ordinary uploaded file beside saved v2 Cloud state", async () => {
-  const f = await fixture();
-  const artifactPath = join(f.root, "received");
-  await writeFile(artifactPath, f.request.artifact);
-  const validate = vi.fn(async () => {});
-  await expect(
-    stageRestoreRequest(
-      f.stateDir,
-      {
-        kind: "archive-file",
-        artifactPath,
-        recoveryKey: "key",
-        environment: "preproduction",
-      },
-      validate,
-    ),
-  ).rejects.toThrow(unavailable);
-  expect(validate).not.toHaveBeenCalled();
-  await expect(f.marker()).rejects.toMatchObject({ code: "ENOENT" });
-});
+it.each(["preproduction", "production"] as const)(
+  "refuses an ordinary uploaded file beside a selected %s Cloud snapshot",
+  async (environment) => {
+    const f = await fixture(undefined, environment);
+    const artifactPath = join(f.root, "received");
+    await writeFile(artifactPath, f.request.artifact);
+    const validate = vi.fn(async () => {});
+    await expect(
+      stageRestoreRequest(
+        f.stateDir,
+        { kind: "archive-file", artifactPath, recoveryKey: "key", environment },
+        validate,
+      ),
+    ).rejects.toThrow(unavailable);
+    expect(validate).not.toHaveBeenCalled();
+    await expect(f.marker()).rejects.toMatchObject({ code: "ENOENT" });
+  },
+);

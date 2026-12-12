@@ -490,9 +490,9 @@ Use a production box for a production snapshot and a preparation box for a prepa
 The box checks the archive’s environment before replacing its database. It restores a retained
 snapshot through the same local cold restore and module hooks as a backup file. It does not recover changes after the
 snapshot, activate a Cloud route, or fence a running server. Reconnecting the replacement to its
-Cloud venue is a separate step, described in the next section. Use a backup file for the existing
-local recovery path. Do not start trading on a replacement
-while another server may hold newer data.
+Cloud venue is a separate step, described in the next section. If you have opened Cloud recovery,
+you can still restore a backup file before you choose a snapshot. Do not start trading on a
+replacement while another server may hold newer data.
 
 The replacement saves its recovery request and signing key in `cloud/recovery.json` under
 `WAITRON_STATE_DIR` before contacting Cloud. The file is mode 0600 and is outside the named
