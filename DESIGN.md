@@ -962,16 +962,26 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### The till's ☰ menu and bottom bar
 
-- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order You, Waiting for you (only while something waits), Bills and cash, Your time, This device, with `wt-menu-row` rows and no leading icons.
+- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, This device, Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons.
+- **You:** the person's row ends in an arrow and opens You: their name and email, then My hours and
+  My schedule, then Change PIN, Language and Phone. There is no Your time row, and Language is in You,
+  not This device. In the sheet, You's two groups are plain edge-to-edge rows 16 px apart, each
+  opening with one line and with none under its last row. On an account visit they are rounded,
+  outlined groups.
+- **This device's second line** reads "Theme, settings, report a problem" / "Tema, ajustes, informar
+  de un problema".
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
-- **The count of open questions:** while Check your times questions are open, ☰'s **Your time** row and
-  the **My hours** row inside it each carry an amber `wt-count-badge` of their number before the arrow,
-  as the Waiting for you rows do, and each row's spoken name says it. With no My schedule, My hours sits
-  on the first layer and carries it alone. These questions put nothing on ☰ itself: its number is for
-  incoming transfers, and its dot means "on a break".
+- **The count of open questions:** while Check your times questions are open, the person's row in ☰ and
+  the **My hours** row inside You each carry an amber `wt-count-badge` of their number before the arrow,
+  as the Waiting for you rows do. The person's row is spoken as their name, their clock state, then "My
+  hours" and the number. These questions put nothing on ☰ itself: its number is for incoming transfers,
+  and its dot means "on a break".
 - **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your
   hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`
-  (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`).
+  (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`). Which rows, now that Your
+  time has gone: 12 Dec 2026, "Name and My hours (Recommended)"
+  (`~/waitron-campaign-shared/desk/done/20261212-0906-d-a2010-amber-count.md`).
+- **Owner decision, You:** frames approved 11 Dec 2026, A2010 `t1`–`t5` ("Current drawings").
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
 ### The floor map's Key (till)
@@ -1262,8 +1272,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
   `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
   questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
-  next clock-in. For the ☰ menu's own look, see its entry, not these frames. My hours' day is `h3`
-  in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames.
+  next clock-in. For the ☰ menu's own look, see its entry, not these frames; the count sits on the
+  person's row and on My hours inside You (A2010), not where `h4b` and `h4d` draw it. My hours' day
+  is `h3` in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames.
 - **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then the other jobs (taking an order, clearing a table); with All
   zones, the most urgent items by station across every zone, then the other jobs; with one station
@@ -1287,7 +1298,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **You, Someone else…, PIN codes and Set someone's PIN (till, handheld, kitchen):**
   `mockups/2026-12-11-a2010-account-section/png/` `t1`–`t5`, `s1`–`s5`, `m1`, `m2`, `k1`, `k2a`,
   `k2`, `k3`. Spec: `2026-12-11-a2010-account-section-design.md` §1–4, §6–7. Approved 11 Dec. Later
-  words win over the Floor ☰ menu entry for its Your time row and This device's Language row.
+  words win over the Floor ☰ menu entry for its name row, its Your time row, and This device's second
+  line and Language row. The sheet's own look follows the Floor ☰ menu entry, not the grey cards in
+  `t1`, `t2`, `t4` and `t5`.
 - **Station (kitchen) screens and the pass:** reached through `till/aj` (approved 26
   Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12` (one header row
   with the Waitron logo and a ⋮ menu, the shared kitchen card, Overview, merged stations, Pass
