@@ -539,7 +539,7 @@ export const galicianFloor = {
   "floor.checked_warning": "Revisada",
   "floor.job_held": "En espera",
   "floor.job_fire_in": "envía en {m} min",
-  "floor.job_unavailable": "Esgotado: avisa á mesa",
+  "floor.job_unavailable": "Esgotado: avisa a mesa",
   "floor.job_unavailable_short": "Avisa a mesa",
   "floor.job_not_sent": "Sen enviar",
   "floor.held": "{n} en espera",

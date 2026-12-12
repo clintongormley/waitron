@@ -344,6 +344,9 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 | Noces de macadamia ou de Australia | «noces macadamia ou noces de Australia» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The staff phrase retains both names from the kitchen ticket. |
 | Altramuces; Cebada; Anacardios; Castañas de Pará | «Altramuces», «cebada», «anacardios» and «castañas de Pará» ([Servizo Galego de Saúde, food labelling guide, p. 16](https://www.sergas.gal/gal/documentacionTecnica/docs/SaudePublica/Alimentos/Guia%20de%20indicacions%20obrigatorias%20no%20etiquetado%20dos%20produtos%20alimenticios.pdf#page=16)) | Staff screens and kitchen tickets use the guest names for these four terms (owner, 12 December, “Health words everywhere (Recommended)”, relayed by the watcher at 12:37 in the Lane E questions). |
 
+The Servizo Galego de Saúde guide on p. 16 uses «avena» where A Coruña’s guide uses «avea».
+Waitron keeps «Avea» for oats.
+
 ### Producing and checking words
 
 Use agents to draft translations against the current English keys in the owning app or module.
