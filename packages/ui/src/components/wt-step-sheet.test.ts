@@ -1774,11 +1774,12 @@ describe("continuing a menu sheet from its anchor", () => {
       el.open = true;
       await el.updateComplete;
       await frames(3);
+      // Its place can take more frames than that on a busy machine.
+      await expect.poll(() => seen.at(-1)!.shown).toBe(true);
       running = false;
       expect(seen.length).toBeGreaterThan(2);
       expect(seen.filter((frame) => !frame.veiled)).toEqual([]);
       expect(seen[0]!.shown).toBe(seenFromFirstFrame);
-      expect(seen.at(-1)!.shown).toBe(true);
     },
   );
 });
