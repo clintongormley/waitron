@@ -167,7 +167,12 @@ import "./widgets/alerts-bell.js";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
 import { AlertArrivals } from "./state/alert-arrivals.js";
 import { goToLabel, markAlertHandled } from "./widgets/alert-format.js";
-import { alertToastStyles, alertToastView, type AlertToastNotice } from "./widgets/alert-toast.js";
+import {
+  alertToastStyles,
+  alertToastView,
+  makeAlertToastNotice,
+  type AlertToastNotice,
+} from "./widgets/alert-toast.js";
 import type { DashboardApi } from "./api/client.js";
 import type { TradingAdmissionView } from "./api/venue-api.js";
 import type { AlertView, AlertsResponse, DiskStopResponse } from "./api/servers-api.js";
@@ -1796,10 +1801,7 @@ export class DashboardApp extends LitElement {
     const arrived = this.#alertArrivals.next(response.alerts);
     this.alerts = response.alerts;
     if (arrived.length === 0) return;
-    this.alertToast = {
-      alerts: arrived,
-      tone: arrived.some((a) => a.severity === "error") ? "error" : "info",
-    };
+    this.alertToast = makeAlertToastNotice(arrived, response.alerts, this.#canOpenScreen);
   }
 
   #clearAlerts(): void {

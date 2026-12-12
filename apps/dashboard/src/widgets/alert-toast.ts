@@ -11,13 +11,61 @@ import {
   wholeTimesText,
 } from "./alert-format.js";
 
-export type AlertToastNotice = { alerts: AlertView[]; tone: "info" | "error" };
+export type AlertToastNotice = {
+  messageAlert: AlertView | undefined;
+  count: number;
+  tone: "info" | "error";
+};
 
 export const alertToastStyles = css`
   wt-toast[data-test="alert-toast"] a {
     color: var(--wt-color-primary-text);
   }
+  .filing-case-action {
+    box-sizing: border-box;
+    padding-inline: var(--wt-space-2);
+  }
+  @media (max-width: 48rem) {
+    .filing-case-action {
+      padding-block-end: var(--wt-space-1);
+    }
+  }
 `;
+
+function openFilingCaseHref(
+  alert: AlertView,
+  openIds: ReadonlySet<unknown>,
+  canOpen: (screen: string) => boolean,
+) {
+  if (openIds.has(alert.params.registroId)) return filingCaseLink(alert, openIds, canOpen)?.href;
+}
+
+export function makeAlertToastNotice(
+  arrivals: readonly AlertView[],
+  alerts: readonly AlertView[],
+  canOpen: (screen: string) => boolean,
+): AlertToastNotice {
+  const [first, second] = arrivals;
+  let messageAlert = arrivals.length === 1 ? first : undefined;
+  if (arrivals.length === 2 && first && second) {
+    const [summary, incident] = first.kind === "ongoing" ? [first, second] : [second, first];
+    const openIds = openFilingCaseIds(alerts);
+    const href = openFilingCaseHref(summary, openIds, canOpen);
+    if (
+      summary.kind === "ongoing" &&
+      incident.kind === "event" &&
+      href &&
+      href === openFilingCaseHref(incident, openIds, canOpen)
+    ) {
+      messageAlert = incident;
+    }
+  }
+  return {
+    messageAlert,
+    count: arrivals.length,
+    tone: arrivals.some((alert) => alert.severity === "error") ? "error" : "info",
+  };
+}
 
 export function alertToastView({
   notice,
@@ -36,32 +84,13 @@ export function alertToastView({
   close: (event: Event) => void;
   dismiss: (notice: AlertToastNotice) => void;
 }) {
-  const arrivals = notice?.alerts ?? [];
-  const openIds = openFilingCaseIds(alerts);
-  const hrefFor = (alert: AlertView) =>
-    openIds.has(alert.params.registroId)
-      ? filingCaseLink(alert, openIds, canOpen)?.href
-      : undefined;
-  const [first, second] = arrivals;
-  let messageAlert = arrivals.length === 1 ? first : undefined;
-  if (arrivals.length === 2 && first && second) {
-    const [summary, incident] = first.kind === "ongoing" ? [first, second] : [second, first];
-    const href = hrefFor(summary);
-    if (
-      summary.kind === "ongoing" &&
-      incident.kind === "event" &&
-      href &&
-      href === hrefFor(incident)
-    ) {
-      messageAlert = incident;
-    }
-  }
+  const messageAlert = notice?.messageAlert;
   const message = messageAlert
     ? wholeTimesText(alertMessage(messageAlert.code, messageAlert.params))
     : notice === null
       ? ""
-      : fill("alerts.toast_many", { count: String(arrivals.length) });
-  const href = messageAlert && hrefFor(messageAlert);
+      : fill("alerts.toast_many", { count: String(notice.count) });
+  const href = messageAlert && openFilingCaseHref(messageAlert, openFilingCaseIds(alerts), canOpen);
   return html`<wt-toast
     data-test="alert-toast"
     .open=${notice !== null}
@@ -73,7 +102,7 @@ export function alertToastView({
     @wt-close=${close}
     >${
       notice && href
-        ? html`<span slot="action"
+        ? html`<span class="filing-case-action" slot="action"
             >${renderFilingCaseSentence(
               { message: "alerts.incident_filing_case", href },
               (href, label) =>

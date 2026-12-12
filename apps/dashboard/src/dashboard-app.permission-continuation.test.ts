@@ -975,13 +975,13 @@ async function arriveAtFilingToast(
     app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-test=alert-toast]")!;
   await expect.poll(() => toast.open).toBe(true);
   await toast.updateComplete;
-  return { app, toast, link: toast.querySelector<HTMLAnchorElement>("a[href]") };
+  return { app, api, listAlerts, toast, link: toast.querySelector<HTMLAnchorElement>("a[href]") };
 }
 
 it("links the first filing refusal, keeps the notice after Stay, and opens the case with Enter", async () => {
   const { app, toast, link } = await arriveAtFilingToast([
-    filingRefusalAlert("rec-1"),
     filingSummaryAlert("rec-1"),
+    filingRefusalAlert("rec-1"),
   ]);
   expect(toast.message).toContain("A required field is missing");
   expect(link?.getAttribute("href")).toBe(filingCasePath);
@@ -1026,6 +1026,66 @@ it("links the first filing refusal, keeps the notice after Stay, and opens the c
   history.back();
   await expect.poll(() => location.pathname).toBe("/test-evidence");
 });
+
+it("keeps the first refusal visible when its filing case closes", async () => {
+  const refusal = filingRefusalAlert("rec-1");
+  const { api, listAlerts, toast, link } = await arriveAtFilingToast([
+    filingSummaryAlert("rec-1"),
+    refusal,
+  ]);
+  expect(toast.message).toContain("A required field is missing");
+  expect(link?.getAttribute("href")).toBe(filingCasePath);
+
+  listAlerts.mockResolvedValue({ visible: true, alerts: [refusal] });
+  api.liveData.invalidate([{ type: "incidents" }]);
+  await expect.poll(() => toast.querySelector("a[href]")).toBeNull();
+  expect(toast.message).toContain("A required field is missing");
+});
+
+it.each(["pop-up", "bell"])(
+  "opens a new filing case from the %s over the already-open list",
+  async (source) => {
+    const listAlerts = vi.fn<DashboardApi["listAlerts"]>(async () => ({
+      visible: true,
+      alerts: [],
+    }));
+    const filingRequest = filingRequestFor().mockResolvedValueOnce(
+      overview({ cases: [], totalCases: 0 }) as never,
+    );
+    const { app, api } = await mountShell(
+      "/fiscal-filing",
+      ["report.export", "fiscal.view"],
+      { listAlerts },
+      filingRequest,
+      filingModules,
+    );
+    await vi.waitFor(() =>
+      expect(filingScreen(app)?.shadowRoot?.querySelector("[data-test=read-at]")).toBeTruthy(),
+    );
+    const bell = await vi.waitFor(() => {
+      const element = app.shadowRoot!.querySelector("dashboard-alerts-bell");
+      expect(element).not.toBeNull();
+      return element!;
+    });
+
+    listAlerts.mockResolvedValue({ visible: true, alerts: [filingSummaryAlert("rec-1")] });
+    api.liveData.invalidate([{ type: "incidents" }]);
+    const toast = app.shadowRoot!.querySelector("[data-test=alert-toast]")!;
+    await expect
+      .poll(() => toast.querySelector("a[href]")?.getAttribute("href"))
+      .toBe(filingCasePath);
+    if (source === "bell") {
+      await userEvent.click(toast.shadowRoot!.querySelector<HTMLElement>(".message")!);
+    }
+    const host = source === "bell" ? bell.shadowRoot! : toast;
+    await userEvent.click(host.querySelector<HTMLAnchorElement>(`a[href="${filingCasePath}"]`)!);
+    await expect
+      .poll(() => filingScreen(app)?.shadowRoot?.querySelector("[data-test=case-details]"))
+      .toHaveProperty("open", true);
+    expect(location.pathname).toBe(filingCasePath);
+    expect(filingRequest).toHaveBeenCalledTimes(2);
+  },
+);
 
 it.each([
   { source: "sole summary", alerts: [filingSummaryAlert("rec-1")], previous: [] },

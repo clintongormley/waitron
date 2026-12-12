@@ -40,8 +40,9 @@ The codes and fingerprints your tax adviser may ask for are under **Technical de
 When a message in the alert pop-up, the Alerts bell or the **Open** or **Handled** tab in **Alerts**
 links to a case, select **filing case** to open it here. On [Box status](box-status.md#rows), the same link
 appears when the summary or the reason points to one open case. You can open the case in a new tab
-with Ctrl-click, Cmd-click or the browser’s link menu. When a message or reason covers several
-records, **Go to Fiscal filing** opens the list.
+with Ctrl-click, Cmd-click or the browser’s link menu. The pop-up’s message opens the bell.
+For messages or reasons covering several records, **Go to Fiscal filing** opens the list from
+the bell, Alerts and Box status.
 
 When AEAT refused a record for its operation description, the case shows AEAT's message beside the
 description: correct it there and choose **Send the correction**. When AEAT refused a simplified
