@@ -1112,6 +1112,8 @@ closed from the start: the events, the button's `aria-expanded` and focus change
 sheet takes no taps as it goes. Its layer still matches `:popover-open` until it has gone, so ask
 `aria-expanded`, `openWindows()` or `layerLeaving(layer)` (`packages/ui/src/leaving-layer.ts`)
 whether a menu or sheet is open. Opened again meanwhile, it comes back from where it is.
+A menu open over another one's sheet gives that sheet back at once, with nothing moving; when both
+close together, the one on top slides away and the veil they share fades out.
 
 A sheet goes at once when:
 

@@ -3394,7 +3394,7 @@ describe("how a menu sheet comes in", () => {
       const { outer, open, surface } = await menuInMenu(390);
       await open();
       (outer.el as WtRowActions).hide();
-      await frames(2);
+      await endSlide(outer.popup, surface);
       await userEvent.click(outer.trigger);
       expect(transitionsOf(surface)).toEqual([SLIDE]);
       expect(getComputedStyle(surface).opacity).toBe("1");
@@ -3545,6 +3545,75 @@ describe("how a menu sheet goes", () => {
     expect(moves).toContainEqual(out("translate", path));
     expect(moves.filter(({ property }) => property !== "translate")).toEqual(
       fades ? [out("opacity", ["1", "0"])] : [],
+    );
+  });
+
+  describe("with a menu sheet from one of its rows open over it", () => {
+    async function menuOverMenu(width: number) {
+      await page.viewport(width, 844);
+      const { el, popup, sheet, trigger } = await shown();
+      const row = document.createElement("div");
+      row.innerHTML =
+        '<wt-row-actions label="Table" bottom-sheet data-keep-open><button slot="opener">Table</button><button>Move</button></wt-row-actions>';
+      const inner = row.firstElementChild as WtRowActions;
+      el.append(inner);
+      await inner.updateComplete;
+      inner.querySelector<HTMLElement>("[slot=opener]")!.click();
+      await frames(3);
+      const layer = inner.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      return { el, popup, sheet, trigger, inner, layer, over: actionSheetPart(layer) };
+    }
+    const veils = (...layers: Element[]) =>
+      layers.map((layer) => getComputedStyle(layer, "::before").visibility === "visible");
+
+    it.each([
+      [390, ["none", "0px 100%"]],
+      [1280, ["none", "0px -23px"]],
+    ])(
+      "at %i wide, Back shows it at once with nothing moving, and it then slides away as ever",
+      async (width, path) => {
+        const { el, popup, sheet, inner, layer, over } = await menuOverMenu(width);
+        inner.hide({ restoreFocus: true });
+        expect(layer.matches(":popover-open")).toBe(false);
+        expect(getComputedStyle(sheet).opacity).toBe("1");
+        for (const each of [sheet, over]) expect(transitionsOf(each)).toEqual([]);
+        expect(transitionsOf(popup, "::before")).toEqual([]);
+        expect(veils(popup)).toEqual([true]);
+
+        el.hide();
+        expect(transitionsOf(sheet)).toContainEqual(out("translate", path));
+        expect(transitionsOf(popup, "::before")).toEqual([out("opacity", ["1", "0"])]);
+      },
+    );
+
+    it.each([
+      [390, ["none", "0px 100%"]],
+      [1280, ["none", "0px -23px"]],
+    ])(
+      "at %i wide, closed with it, the one on top slides away under the one veil, and the one under it is not seen",
+      async (width, path) => {
+        const { el, popup, sheet, trigger, inner, layer, over } = await menuOverMenu(width);
+        el.hide({ restoreFocus: true });
+        await Promise.all([el.updateComplete, inner.updateComplete]);
+        for (const menu of [el, inner])
+          expect(
+            menu.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-expanded"),
+          ).toBe("false");
+        expect(el.shadowRoot!.activeElement).toBe(trigger);
+        expect(transitionsOf(over)).toContainEqual(out("translate", path));
+        expect(veils(popup, layer)).toEqual([true, false]);
+        expect(transitionsOf(popup, "::before")).toEqual([out("opacity", ["1", "0"])]);
+        expect(getComputedStyle(sheet).opacity).toBe("0");
+
+        await endSlide(layer, over);
+        await endSlide(popup, sheet);
+        for (const each of [popup, layer]) expect(each.matches(":popover-open")).toBe(false);
+        trigger.click();
+        await frames(3);
+        await endSlide(popup, sheet);
+        expect(getComputedStyle(sheet).opacity).toBe("1");
+        expect(veils(popup)).toEqual([true]);
+      },
     );
   });
 

@@ -1566,6 +1566,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
     await flush(el);
   }
+  const stepSheetOf = (sheet: Element) => sheet.shadowRoot!.querySelector("wt-step-sheet")!;
   async function askedForPin(el: TillApp) {
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
@@ -1626,6 +1627,28 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await tapInSheet(el, "[data-cancel-confirm]");
     await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
     expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
+  });
+
+  it("closes on the box's answer to a manager's PIN, and slides away still showing the PIN step", async () => {
+    const el = await tableWithSentWine({
+      previewAdjustment: needsPin(),
+      listApprovers: martaOnly(),
+      cancelItem: vi.fn().mockResolvedValue({ revision: 2 }),
+    });
+    await askedForPin(el);
+    const sheet = cancelSheet(el)!;
+    const pin = approval(el)!;
+    const height = () =>
+      stepSheetOf(sheet).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().height;
+    const { heading } = stepSheetOf(sheet);
+    const shown = height();
+    el.style.setProperty("--wt-duration-move", "9s");
+    await authorise(el, "5678");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(pin.isConnected).toBe(true);
+    expect(stepSheetOf(sheet).heading).toBe(heading);
+    expect(height()).toBe(shown);
+    await expectSlidesAway(sheet);
   });
 
   it("goes back to the PIN step saying Wrong PIN. when the stop's button is refused for the PIN", async () => {

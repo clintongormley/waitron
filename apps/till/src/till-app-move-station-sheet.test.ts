@@ -101,8 +101,6 @@ async function openStationSheet(el: TillApp) {
 
 beforeEach(() => page.viewport(1280, 900));
 
-beforeEach(() => page.viewport(1280, 900));
-
 afterEach(async () => {
   await commands.parkTouch();
   await page.viewport(1280, 900);

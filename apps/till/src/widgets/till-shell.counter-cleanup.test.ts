@@ -115,30 +115,36 @@ function focusedIn(el: Element): Element | null {
   return active;
 }
 
-it("More keeps the page it shows while it slides away, and opens at its first page again", async () => {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    transferAvailable: true,
-    affordances: ["find-bill"],
-  });
-  const more = await openTillMore(el);
-  const first = focusedIn(el);
-  expect(first).not.toBeNull();
-  more.querySelector<HTMLElement>('[data-floor-layer-link="bills"]')!.click();
-  await vi.waitFor(() => expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull());
-  const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-  const sheet = actionSheetPart(popup);
-  const { height } = sheet.getBoundingClientRect();
-  more.style.setProperty("--wt-duration-move", "9s");
-  more.hide();
-  await frames(2);
-  expect(sheet.getBoundingClientRect().height).toBe(height);
-  await endSlide(popup, sheet);
-  expect(popup.matches(":popover-open")).toBe(false);
-  more.show();
-  expect(more.querySelector("[data-floor-layer-back]")).toBeNull();
-  expect(more.querySelector('[data-floor-layer-link="bills"]')).not.toBeNull();
-  expect(focusedIn(el)).toBe(first);
-});
+it.each(["bills", "you"])(
+  "More keeps its %s page while it slides away, and opens at its first page again",
+  async (layer) => {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      transferAvailable: true,
+      affordances: ["find-bill"],
+      operatorName: "Ana",
+      ownAccount: signedInAccount(),
+    });
+    const more = await openTillMore(el);
+    const first = focusedIn(el);
+    expect(first).not.toBeNull();
+    more.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`)!.click();
+    await vi.waitFor(() => expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull());
+    await frames(2);
+    const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    const sheet = actionSheetPart(popup);
+    const { height } = sheet.getBoundingClientRect();
+    more.style.setProperty("--wt-duration-move", "9s");
+    more.hide();
+    await frames(2);
+    expect(sheet.getBoundingClientRect().height).toBe(height);
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(false);
+    more.show();
+    expect(more.querySelector("[data-floor-layer-back]")).toBeNull();
+    expect(more.querySelector(`[data-floor-layer-link="${layer}"]`)).not.toBeNull();
+    expect(focusedIn(el)).toBe(first);
+  },
+);
 
 it("opens Transfers from More with the keyboard", async () => {
   const { el } = await mountWidget<TillShell>("till-shell", {

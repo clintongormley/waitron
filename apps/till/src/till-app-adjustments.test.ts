@@ -527,20 +527,30 @@ describe("till-app: giving away a dish", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it.each(["confirmed", "dismissed"])(
+  it.each(["confirmed", "confirmed with a manager's PIN", "dismissed"])(
     "a discount %s closes its sheet at once, and the sheet then slides away",
     async (how) => {
-      const { el } = await mountApp();
+      const { el } = await mountApp(
+        how.endsWith("PIN")
+          ? { previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })) }
+          : {},
+      );
       const order = await openTable4(el);
       await previewComp(el, order);
       const closing = sheet(el)!;
       await slidIn(actionSheetPart(closing.shadowRoot!));
       el.style.setProperty("--wt-duration-move", "9s");
-      if (how === "confirmed") await press(el, confirmSheet(el));
-      else await userEvent.keyboard("{Escape}");
+      if (how === "dismissed") await userEvent.keyboard("{Escape}");
+      else await press(el, confirmSheet(el));
+      if (how.endsWith("PIN")) {
+        await expect.poll(() => approval(el)).not.toBeNull();
+        const step = approval(el)!;
+        await pinPad(el, "5678");
+        expect(step.isConnected).toBe(true);
+      }
       await flush(el);
       expect(closing.shadowRoot!.querySelector("wt-step-sheet")!.open).toBe(false);
-      expect(api.applyAdjustment).toHaveBeenCalledTimes(how === "confirmed" ? 1 : 0);
+      expect(api.applyAdjustment).toHaveBeenCalledTimes(how === "dismissed" ? 0 : 1);
       await expectSlidesAway(closing);
     },
   );

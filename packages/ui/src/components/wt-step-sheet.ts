@@ -34,7 +34,6 @@ import {
   sheetSurfaceStyles,
   stepSheetRules,
 } from "./menu-sheet-styles.js";
-import { contentEnd, measuredWith, scrollersOf } from "./scroll-measures.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
 import { carryVeilOn, openSheetAround } from "./menu-sheet-veil.js";
 
@@ -511,8 +510,10 @@ export class WtStepSheet extends LitElement {
     const step = actions && stepsFrom.get(actions.host);
     const left = step && (layerLeaving(step.layer) || step.#isShown()) ? step.layer : null;
     const under = (this.#under = actions && openSheetAround(actions.host));
-    if (under) this.#openLayer.toggleAttribute("data-over-menu", true);
-    if (actions) this.#setInPlace(left ?? under?.#openLayer ?? null);
+    if (actions) this.#openLayer.toggleAttribute("data-over-menu", under !== undefined);
+    this.removeAttribute("data-covered");
+    const replaced = left ?? (under ? under.#openLayer : null);
+    if (actions) this.#setInPlace(replaced);
     endLeaving(left);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
@@ -759,23 +760,27 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.removeAttribute("data-placing");
-    this.#openLayer?.removeAttribute("data-over-menu");
+    const under = this.#under;
+    this.#under = undefined;
+    if (under && !under.open) {
+      // Closed along with the menu it covers: this one is seen to go, towards that one's button.
+      const from = under.sheet.style.getPropertyValue("--sheet-from");
+      this.sheet.style.setProperty("--sheet-from", from);
+    } else this.#openLayer?.removeAttribute("data-over-menu");
+    if (under?.open) under.removeAttribute("data-covered");
     this.removeAttribute("data-centered");
     this.#setInPlace(null);
     this.#menu = null;
-    const under = this.#under;
-    under?.removeAttribute("data-covered");
-    this.#under = undefined;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
     this.#forgetPlace();
     this.#giveRoomBack();
     const focusInside = this.#holdsFocus();
     if (this.#openLayer) leaveLayer(this.#openLayer, this.sheet);
-    if (under?.open) closeLayer(this.#openLayer);
-    // Back: the menu this step came from is already drawn in its place.
+    // Back: the menu this came from, or is in a row of, is already drawn in its place.
     const menu = menuLayerOf(this.anchor);
-    if (this.layer && menu && !layerLeaving(menu)) closeLayer(this.layer);
+    if (this.#openLayer && (under?.open || (menu && !layerLeaving(menu))))
+      closeLayer(this.#openLayer);
     windowToggled(this, false);
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
     this.#opener = null;

@@ -246,9 +246,7 @@ export const stepSheetRules = css`
       ${fadeInStyles}
     }
     :host(:not([modal])) .sheet {
-      transition:
-        translate var(--wt-duration-move) ease-out,
-        opacity var(--wt-duration-move) ease-out;
+      transition: translate var(--wt-duration-move) ease-out;
       @starting-style {
         translate: 0 100%;
       }
@@ -256,6 +254,9 @@ export const stepSheetRules = css`
         translate: 0 100%;
         transition-timing-function: ease-in;
       }
+    }
+    :host([data-sheet-panel]) .sheet {
+      transition-property: translate, opacity;
     }
     :host([dock-to-bar]) .sheet {
       transition-property: translate;
