@@ -1,9 +1,5 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import {
-  kitchenAllergyBlock,
-  kitchenAllergyMarker,
-  kitchenAllergyStyles,
-} from "./kitchen-allergy-block.js";
+import { kitchenAllergyBlock, kitchenAllergyStyles } from "./kitchen-allergy-block.js";
 import { groupName } from "./group-name.js";
 import { queueCrossRefs } from "./queue-crossrefs.js";
 import { ContentLanguageController, type WtSegmentedControl } from "@waitron/ui";
@@ -11,22 +7,21 @@ import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
 import { classifyBand, conjunctionList, thousandthsToDecimal } from "@waitron/shared";
-import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
-import { orderNumber, orderNumberStyles } from "./order-number.js";
-import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
+import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
 import { dishLine, quantityText } from "./dish-format.js";
 import {
   type CourseSection,
   type KitchenCard,
   type MergedQueueGroup,
-  cardPlaces,
   dishesAt,
   headingStage,
   isCounterOrder,
   kitchenCards,
   lateCards,
   overviewDishes,
+  queueOrderPlaces,
   thousandthsToMake,
 } from "../state/kitchen-cards.js";
 import { overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -34,7 +29,6 @@ import { type ColumnKey, type ColumnState, STATION_COLUMNS } from "../state/kitc
 import { type BoardMeasure, columnsFit } from "../state/kitchen-board-fit.js";
 import {
   BoardWidth,
-  ageAccentClasses,
   columnHeading,
   dishAllergens,
   dishModifiers,
@@ -191,8 +185,7 @@ export class TillStationQueue extends LitElement {
     emptyReadMessageStyles,
     nutritionIconStyles,
     kitchenAllergyStyles,
-    orderNumberStyles,
-    takeAwayMarkStyles,
+    kitchenCardStyles,
     kitchenHelpStyles,
     kitchenBoardStyles,
     stationQueueStyles,
@@ -572,7 +565,9 @@ export class TillStationQueue extends LitElement {
         first.afterPeriod !== undefined &&
         (previous?.afterPeriod === undefined ||
           previous.afterPeriodUnasked !== first.afterPeriodUnasked)
-          ? html`<li class="after-period" data-after-period>${afterPeriodWords(first)}</li>`
+          ? html`<li class="after-period">
+              <span data-after-period>${afterPeriodWords(first)}</span>
+            </li>`
           : nothing;
       return html`${mark}
         <li>${row(members)}</li>`;
@@ -718,15 +713,11 @@ export class TillStationQueue extends LitElement {
   #card(card: KitchenCard): TemplateResult {
     const [first] = card.orders as [MergedQueueGroup, ...MergedQueueGroup[]];
     const { since, group } = card;
-    // Every bill on one card is one station's, so the first carries its thresholds.
-    const accent =
-      since === null
-        ? "held"
-        : ageAccentClasses(
-            classifyBand(since, this.#clockNow(), first.thresholds),
-            this.reducedMotion,
-          );
-    const labels = cardPlaces(card);
+    const now = this.#clockNow();
+    const ready = card.column === "ready";
+    const readyTimes = ready
+      ? card.items.flatMap((item) => (item.readyAt === null ? [] : [Date.parse(item.readyAt)]))
+      : [];
     const row = (members: StationQueueItem[]) =>
       this.#renderLine(
         card,
@@ -741,21 +732,7 @@ export class TillStationQueue extends LitElement {
     const tag = (order: StationQueueGroup) =>
       card.orders.length === 1 ? "" : ` #${order.orderNumber}`;
     const stage = headingStage(card);
-    const head = html`${card.orders.map(
-      (order, index) =>
-        html`${index === 0 ? nothing : " · "}${
-            isCounterOrder(order)
-              ? html`<span class="counter">${t("station.counter")}</span> `
-              : nothing
-          }<span class="number">${orderNumber(order.orderNumber, order.formerNumbers)}</span>${
-            order.dining === "takeaway" ? html` ${takeAwayMark()}` : nothing
-          }`,
-    )}
-    ${kitchenAllergyMarker(card.items.some((item) => item.allergy !== null))}
-    ${labels.map((label) => html`<span class="label">${label}</span>`)}
-    ${group === null ? nothing : html`<span class="group-name">${groupName(group)}</span>`}
-    ${sharedCourse === null ? nothing : html`<span class="course-name">${sharedCourse.name}</span>`}
-    ${
+    const heldNote =
       (group?.state === "held" || since === null) && !mixedHeld(card)
         ? html`<span class="held-note" data-group-held
             >${t(
@@ -764,57 +741,51 @@ export class TillStationQueue extends LitElement {
                 : "station.group_held",
             )}</span
           >`
-        : nothing
-    }
-    ${
-      since === null
-        ? nothing
-        : html`<span class="age">${elapsedAgo(since, this.#clockNow())}</span>`
-    }`;
+        : nothing;
     const badge = !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;
-    return html`<article
-      class="ticket help-anchor help-inset ${accent}"
-      data-card=${card.key}
-      data-order=${first.orderNumber}
-      data-card-group=${group?.id ?? "none"}
-    >
-      ${
+    return kitchenCard({
+      key: card.key,
+      orders: card.orders.map((order) => ({
+        ...order,
+        counter: isCounterOrder(order),
+        places: queueOrderPlaces(order),
+      })),
+      groupId: group?.id ?? "none",
+      groupName: group?.numberPartyLabel ? groupName(group) : undefined,
+      course: sharedCourse?.name,
+      note: heldNote,
+      allergy: card.items.some((item) => item.allergy !== null),
+      held: since === null,
+      ready,
+      band: since === null ? null : classifyBand(since, now, first.thresholds),
+      ageFrom: ready ? (readyTimes.length === 0 ? null : Math.max(...readyTimes)) : since,
+      now,
+      reducedMotion: this.reducedMotion,
+      advance:
         stage === undefined
-          ? html`<div class="ticket-head">${head}</div>`
-          : html`<button
-              class="ticket-head"
-              data-card-head
-              @click=${() => this.#advanceHeading(card, stage)}
-            >
-              ${head}<span class="visually-hidden"
-                >${t("station.bump_ticket")} #${first.orderNumber}</span
-              >
-            </button>`
-      }
-      ${stage === undefined ? nothing : this.#wholeTicket(first)}
-      ${card.orders.map((order) => this.#kitchenNote(order, tag(order)))}
-      ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
-      ${sections.map((section) => this.#courseSection(section, row, sections.length > 1))}
-      ${goesWith(card)} ${card.orders.map((order) => this.#elsewhere(order, tag(order)))}
-      ${card.orders.map((order) => this.#collectAction(order, tag(order)))}
-      ${card.orders.map((order) => this.#reprintAction(order, tag(order)))}
-      ${
-        badge
-          ? helpBadge("help.kitchen.card", helpText("help.kitchen.cards_part"), {
-              guide: "kitchen-service.kitchen-screen",
-            })
-          : nothing
-      }
-    </article>`;
-  }
-
-  #kitchenNote(group: StationQueueGroup, tag: string): TemplateResult | typeof nothing {
-    return group.kitchenNote
-      ? html`<p class="kitchen-note" data-kitchen-note>
-          ${t("kitchen_note.heading")}${tag}: ${group.kitchenNote}
-        </p>`
-      : nothing;
+          ? undefined
+          : {
+              run: () => this.#advanceHeading(card, stage),
+              label: `${t("station.bump_ticket")} #${first.orderNumber}`,
+            },
+      notes: card.orders.map((order) => kitchenOrderNote(order.kitchenNote, tag(order))),
+      body: html`
+        ${stage === undefined ? nothing : this.#wholeTicket(first)}
+        ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
+        ${sections.map((section) => this.#courseSection(section, row, sections.length > 1))}
+        ${goesWith(card)} ${card.orders.map((order) => this.#elsewhere(order, tag(order)))}
+      `,
+      actions: card.orders.flatMap((order) => [
+        this.#collectAction(order, tag(order)),
+        this.#reprintAction(order, tag(order)),
+      ]),
+      help: badge
+        ? helpBadge("help.kitchen.card", helpText("help.kitchen.cards_part"), {
+            guide: "kitchen-service.kitchen-screen",
+          })
+        : nothing,
+    });
   }
 
   #printProblem(group: StationQueueGroup, tag: string): TemplateResult | typeof nothing {

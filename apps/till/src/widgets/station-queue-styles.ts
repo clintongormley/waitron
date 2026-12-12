@@ -35,64 +35,9 @@ export const stationQueueStyles = css`
     box-shadow: 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }
 
-  .ticket {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    min-width: var(--wt-till-station-ticket-min-width);
-    padding: var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-top: var(--wt-space-1) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-  }
-
-  .kitchen-note {
-    margin: 0;
-    padding: var(--wt-space-2);
-    color: var(--wt-color-text);
-    background: var(--wt-color-surface);
-    overflow-wrap: anywhere;
-  }
-
-  .ticket-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
-    border: none;
-    border-bottom: 1px solid var(--wt-color-border);
-  }
-
-  button.ticket-head {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    background: none;
-    color: var(--wt-color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .number {
-    font-weight: var(--wt-font-weight-bold);
-  }
-
-  .label {
-    color: var(--wt-color-text);
-  }
-
-  .age {
-    margin-left: auto;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
   .elsewhere {
     border-top: 1px solid var(--wt-color-border);
-    padding-top: var(--wt-space-2);
+    padding: var(--wt-space-2) var(--card-inset);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
@@ -139,7 +84,11 @@ export const stationQueueStyles = css`
     flex-direction: column;
     align-items: flex-start;
     gap: var(--wt-space-1);
-    margin-bottom: var(--wt-space-1);
+    margin-bottom: var(--wt-space-2);
+  }
+
+  .movable > wt-button {
+    margin-inline-start: var(--card-inset);
   }
 
   .line-modifiers,
@@ -171,49 +120,6 @@ export const stationQueueStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  /* The age band along the card's top, never behind text (D7). */
-  .ticket.age-fresh {
-    border-top-color: var(--wt-color-success);
-  }
-
-  .ticket.age-warm {
-    border-top-color: var(--wt-color-warning);
-  }
-
-  .ticket.age-overdue,
-  .ticket.age-forgotten {
-    border-color: var(--wt-color-danger);
-  }
-
-  /* A board card in a column fills it. */
-  .column .ticket {
-    min-width: 0;
-  }
-
-  /* Every dish held: dashed, as a held line is, with no age band. */
-  .ticket.held {
-    border-style: dashed;
-    border-color: var(--wt-color-field-line);
-  }
-
-  /* .flash is set only while reduced motion is not asked for; the @media rule also stops a card
-         drawn before the preference changed. */
-  .ticket.age-forgotten.flash {
-    animation: age-forgotten-flash var(--wt-duration-pulse-fast) ease-in-out infinite;
-  }
-
-  @keyframes age-forgotten-flash {
-    50% {
-      border-color: var(--wt-color-danger-pulse-dim);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ticket.age-forgotten.flash {
-      animation: none;
-    }
-  }
-
   .board-head {
     display: flex;
     flex-wrap: wrap;
@@ -240,8 +146,12 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-1);
   }
 
+  .course + .course {
+    border-top: 1px solid var(--wt-color-border);
+  }
+
   .course-head {
-    margin: var(--wt-space-1) 0 0;
+    margin: var(--wt-space-1) var(--card-inset) 0;
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-text-muted);
@@ -250,6 +160,8 @@ export const stationQueueStyles = css`
 
   .goes-with {
     margin: 0;
+    padding-inline: var(--card-inset);
+    padding-block-end: var(--wt-space-2);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
@@ -261,7 +173,7 @@ export const stationQueueStyles = css`
 
   /* Warning chips — the printing-problem tell and the late-send mark — words first so neither rests on colour. */
   .print-problem,
-  .after-period {
+  [data-after-period] {
     padding: var(--wt-space-1) var(--wt-space-2);
     border-radius: var(--wt-radius-sm);
     background: var(--wt-color-warning);
@@ -272,11 +184,20 @@ export const stationQueueStyles = css`
 
   .print-problem {
     align-self: flex-start;
-    margin: 0;
+    margin: var(--wt-space-1) var(--card-inset);
+  }
+
+  .after-period {
+    padding: var(--wt-space-2) var(--card-inset) 0;
+  }
+
+  [data-after-period] {
+    display: block;
   }
 
   .whole-ticket {
     display: inline-block;
+    margin: var(--wt-space-1) var(--card-inset);
     align-self: flex-start;
     padding: 0 var(--wt-space-2);
     border: 1px solid var(--wt-color-border);

@@ -1,7 +1,6 @@
 import { BAND_RANK, classifyBand, type TimingBand } from "@waitron/shared";
 import { mergeLabel } from "@waitron/ui";
 import type { PassBoard, PassCard, PassCardItem, TicketState } from "../api/kitchen-api.js";
-import { t } from "../i18n/t.js";
 import type { ColumnKey } from "./kitchen-columns.js";
 import { dishThousandths, type OverviewDish } from "./kitchen-overview.js";
 import { orderLabel } from "../widgets/order-label.js";
@@ -24,7 +23,6 @@ export interface ItemView {
 export interface CardView {
   card: PassCard;
   column: "held" | "toFire" | "inProgress" | "ready";
-  kindWord: string | null;
   ageFrom: string | null;
   ageWord: "minutes" | "ready" | null;
   band: TimingBand | null;
@@ -38,12 +36,6 @@ export interface CardView {
 
 type PassColumn = CardView["column"];
 const PASS_CARD_COLUMNS: readonly PassColumn[] = ["held", "toFire", "inProgress", "ready"];
-
-const KIND_WORDS = {
-  new_order: "pass.kind.new_order",
-  next_course: "pass.kind.next_course",
-  added: "pass.kind.added",
-} as const;
 
 /** A held dish is not cooking and keeps its insert time, so it has no band. */
 export function passItemBand(item: PassCardItem, now: number): TimingBand | null {
@@ -108,7 +100,6 @@ function cardView(
   return {
     card,
     column,
-    kindWord: card.kind === "held" ? null : t(KIND_WORDS[card.kind]),
     ...age,
     band: cardBand([...items, ...hidden]),
     allergy: dishes.some((item) => item.visible && item.allergy !== null),

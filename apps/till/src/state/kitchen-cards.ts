@@ -150,14 +150,12 @@ export function isCounterOrder(order: StationQueueGroup): boolean {
   return order.party === undefined && order.tableShortNames === undefined;
 }
 
-/** The tables' short names and the typed name of a counter order, each shown once. */
-export function cardPlaces(card: KitchenCard): string[] {
-  const places = card.orders.flatMap((order) => {
-    if (order.tableShortNames === undefined) return [order.label];
-    const table = mergeLabel(order.tableShortNames);
-    return order.party === undefined ? [table, order.label] : [table];
-  });
-  return [...new Set(places.filter((place): place is string => !!place))];
+/** The bill's short table names and, for counter service, its typed label. */
+export function queueOrderPlaces(order: StationQueueGroup): string[] {
+  const table = order.tableShortNames === undefined ? undefined : mergeLabel(order.tableShortNames);
+  return [table, order.party === undefined || table === undefined ? order.label : null].filter(
+    (place): place is string => !!place,
+  );
 }
 
 /** The state a heading tap moves: its least advanced fired dish not Ready; undefined when none (D8). */
