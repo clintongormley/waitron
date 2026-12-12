@@ -330,7 +330,7 @@ it("shows the gap when moving past a held group on another bill", async () => {
 });
 
 it.each(["held", "fired", "served"] as const)(
-  "a sent %s row cannot drag a group or serve on release",
+  "a sent %s row held and then moved cannot open, drag a group or serve on release",
   async (kind) => {
     const el = await mount();
     const id = { held: "l-flan", fired: "l-croq", served: "l-salad" }[kind];
@@ -345,6 +345,8 @@ it.each(["held", "fired", "served"] as const)(
     pointer(window, "pointermove", end.x, end.y);
     pointer(window, "pointerup", end.x, end.y);
     line.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+    await el.updateComplete;
+    expect(line.getAttribute("aria-expanded")).toBe("false");
     expect([reorder, serve, info]).toEqual([[], [], []]);
   },
 );

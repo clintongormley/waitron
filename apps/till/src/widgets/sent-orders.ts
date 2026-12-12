@@ -91,7 +91,7 @@ interface SentModel {
 const sliceId = (slice: SentSlice) => JSON.stringify([slice.row.lineId, slice.kind]);
 const isHeld = (section: SentSection) => section.title.state === "held";
 
-/** The slices a row's information and hold name: what is left of it, or else all of it. */
+/** The slices a row's information names: what is left of it, or else all of it. */
 const infoMembers = (row: SentRow) => (row.left.length > 0 ? row.left : row.slices);
 /** The served slices a row joins to what is left of it, which its information names apart. */
 const servedBeside = (row: SentRow) =>
@@ -144,6 +144,7 @@ export class TillSentOrders extends LitElement {
   #gestures?: Gestures;
   #pressed?: {
     row: SentRow;
+    portion: boolean;
     scope: string;
     billId: string;
     target: EventTarget;
@@ -230,7 +231,7 @@ export class TillSentOrders extends LitElement {
           press.scope === this.scope &&
           press.billId === this.billId
         )
-          this.#info(press.row);
+          this.#tapRow(press.row, press.portion);
         this.#releaseHeading();
       },
       pan: ({ dy }) => {
@@ -624,15 +625,14 @@ export class TillSentOrders extends LitElement {
     this.#pressedNow = undefined;
     this.requestUpdate();
   }
-  #pressLine(row: SentRow, event: PointerEvent): void {
+  #pressLine(row: SentRow, event: PointerEvent, portion = false): void {
     const slice = row.lead;
     this.#releaseHeading();
     this.#suppressClick = false;
-    if (this.busy) return;
     const target = event.composedPath()[0];
     if (target === undefined) return;
-    this.#pressed = { row, scope: this.scope, billId: this.billId, target };
-    if (slice.kind === "fired") {
+    this.#pressed = { row, portion, scope: this.scope, billId: this.billId, target };
+    if (!this.busy && slice.kind === "fired") {
       this.#pressedModel = this.#model();
       this.#pressedNow = this.now ?? Date.now();
     }
@@ -666,26 +666,28 @@ export class TillSentOrders extends LitElement {
     if (portions === undefined) this.#portionsByRow.set(row, (portions = sentPortions(row)));
     return portions;
   }
+  #clickRow(row: SentRow, event: MouseEvent, portion = false): void {
+    if (event.detail !== 0 && this.#suppressClick) this.#releasePointer();
+    else this.#tapRow(row, portion);
+  }
   /** A row's tap: an unfolded row with one of its dishes open opens, staying unfolded; another
    * unfolded or open row closes and folds; any other opens, unfolding when it holds several
    * dishes, and every other row folds. A portion's tap opens or closes it alone. */
-  #clickRow(row: SentRow, event: MouseEvent, portion = false): void {
-    if (event.detail === 0 || !this.#suppressClick) {
-      const opening = this.#opening;
-      const open = this.#open.is(opening, row.id);
-      const unfolded = row.id === this.#unfoldedRow()?.id;
-      if (portion) this.#open.toggle(opening, row, true);
-      else if (unfolded && this.#portionsOf(row).some((each) => this.#open.is(opening, each.id)))
-        this.#open.toggle(opening, row);
-      else if (open || unfolded) {
-        if (open) this.#open.close();
-        this.#unfolded = undefined;
-      } else {
-        this.#open.toggle(opening, row);
-        this.#unfolded = unfolds(row) ? rowPortions(row) : undefined;
-      }
-      this.requestUpdate();
+  #tapRow(row: SentRow, portion: boolean): void {
+    const opening = this.#opening;
+    const open = this.#open.is(opening, row.id);
+    const unfolded = row.id === this.#unfoldedRow()?.id;
+    if (portion) this.#open.toggle(opening, row, true);
+    else if (unfolded && this.#portionsOf(row).some((each) => this.#open.is(opening, each.id)))
+      this.#open.toggle(opening, row);
+    else if (open || unfolded) {
+      if (open) this.#open.close();
+      this.#unfolded = undefined;
+    } else {
+      this.#open.toggle(opening, row);
+      this.#unfolded = unfolds(row) ? rowPortions(row) : undefined;
     }
+    this.requestUpdate();
     this.#releasePointer();
     if (!this.#open.is(this.#opening, row.id)) return;
     this.#dispatch("sent-row-opened", null);
@@ -899,7 +901,7 @@ export class TillSentOrders extends LitElement {
           ? optionNames(line.optionSnapshots)
           : [],
       marks: this.#marks(row.lead.row),
-      press: (event) => this.#pressLine(row, event),
+      press: (event) => this.#pressLine(row, event, view.portion !== undefined),
       open: (event) => this.#clickRow(row, event, view.portion !== undefined),
       opened: open
         ? sentRowControls({

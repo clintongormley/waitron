@@ -1163,41 +1163,6 @@ it("keeps the browser menu off a fired dish during a touch hold", async () => {
   expect(touchContextMenu(find(el, "[data-sent-row=Bravas]"))).toBe(true);
 });
 
-it("opens a held mouse press as information without serving on the following click", async () => {
-  const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
-  const serves = collect(el, "serve-lines");
-  const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-sent-row=Bravas]");
-  let activity = 0;
-  el.parentElement!.addEventListener("pointerdown", () => activity++);
-  dish.dispatchEvent(
-    new PointerEvent("pointerdown", {
-      bubbles: true,
-      composed: true,
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 10,
-      clientY: 10,
-    }),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  window.dispatchEvent(
-    new PointerEvent("pointerup", {
-      pointerId: 1,
-      pointerType: "mouse",
-      clientX: 10,
-      clientY: 10,
-    }),
-  );
-  dish.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
-  await el.updateComplete;
-  expect(details).toEqual([{ lineId: "Bravas", workingOrderId: "b1", kind: "fired" }]);
-  expect(serves).toEqual([]);
-  expect(dish.getAttribute("aria-expanded")).toBe("false");
-  expect(activity).toBe(1);
-});
-
 it("does not open or serve after pointer cancellation or a scrolling movement", async () => {
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const serves = collect(el, "serve-lines");
@@ -1315,7 +1280,7 @@ it("does not revive stale information controls for food that changed its service
   expect(details).toEqual([]);
 });
 
-it("does not turn a held-row hold followed by movement into serving, information or a drag", async () => {
+it("does not turn a held-row hold followed by movement into opening, serving, information or a drag", async () => {
   const el = await mount(
     current([row("ready", { readyAt: at(59) })], [group("g", [row("held", { released: false })])]),
   );
@@ -1336,6 +1301,8 @@ it("does not turn a held-row hold followed by movement into serving, information
   await new Promise((resolve) => setTimeout(resolve, 550));
   window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 10, clientY: 50 }));
   window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 10, clientY: 50 }));
+  await el.updateComplete;
+  expect(dish.getAttribute("aria-expanded")).toBe("false");
   expect(details).toEqual([]);
   expect(serves).toEqual([]);
 });
@@ -1680,37 +1647,24 @@ it("A803 portion grouping: a grouped row's information names every member by lin
   ]);
 });
 
-it("A803 portion grouping: a long press on a grouped row names every member", async () => {
+it("A803 portion grouping: a hold on a grouped row opens it, and its More names every member", async () => {
   const el = await mount(current([burger("burger-2", 2), burger("burger-1", 1)]), {
     lines: burgers,
   });
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-sent-row=burger-1]");
-  dish.dispatchEvent(
-    new PointerEvent("pointerdown", {
-      bubbles: true,
-      composed: true,
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 10,
-      clientY: 10,
-    }),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  window.dispatchEvent(
-    new PointerEvent("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 }),
-  );
-  dish.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+  await userEvent.click(find(el, "[data-sent-row=burger-1]"), { delay: 600 });
   await el.updateComplete;
+  expect(find(el, "[data-sent-row=burger-1]").getAttribute("aria-expanded")).toBe("true");
+  expect(details).toEqual([]);
+  await openDetails(el, "[data-fired-line=burger-1]:not([data-sent-portion])");
   expect(details).toEqual([
     { lineId: "burger-1", workingOrderId: "b1", kind: "fired", lineIds: ["burger-1", "burger-2"] },
   ]);
   expect(serves).toEqual([]);
 });
 
-it("A803 portion grouping: a long press on a part-served row names what is left and what was served", async () => {
+it("A803 portion grouping: a hold on a part-served row opens it, and its More names what is left and what was served", async () => {
   const el = await mount(
     current([
       burger("burger-3", 3),
@@ -1719,24 +1673,13 @@ it("A803 portion grouping: a long press on a part-served row names what is left 
     ]),
     { lines: burgers },
   );
+  const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-sent-row=burger-2]");
-  dish.dispatchEvent(
-    new PointerEvent("pointerdown", {
-      bubbles: true,
-      composed: true,
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 10,
-      clientY: 10,
-    }),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  window.dispatchEvent(
-    new PointerEvent("pointerup", { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 }),
-  );
+  await userEvent.click(find(el, "[data-sent-row=burger-2]"), { delay: 600 });
   await el.updateComplete;
+  expect(find(el, "[data-sent-row=burger-2]").getAttribute("aria-expanded")).toBe("true");
+  expect(details).toEqual([]);
+  await openDetails(el, "[data-fired-line=burger-2]:not([data-sent-portion])");
   expect(details).toEqual([
     {
       lineId: "burger-2",
@@ -1746,6 +1689,7 @@ it("A803 portion grouping: a long press on a part-served row names what is left 
       servedLineIds: ["burger-1"],
     },
   ]);
+  expect(serves).toEqual([]);
 });
 
 describe("A773 at the pass", () => {
