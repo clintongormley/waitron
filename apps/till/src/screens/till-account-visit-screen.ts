@@ -114,6 +114,9 @@ export class TillAccountVisit extends LitElement {
       .pin {
         inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-till-form-column-width));
       }
+      .pin-back::part(heading) {
+        visibility: hidden;
+      }
       .pin-status {
         margin-block: var(--wt-space-4);
         min-block-size: var(--wt-space-4);
@@ -392,6 +395,7 @@ export class TillAccountVisit extends LitElement {
     return this.#panel(
       html`<wt-top-bar
           slot="header"
+          class=${pin ? "pin-back" : nothing}
           .heading=${heading}
           .backLabel=${t("action.back")}
           .backDisabled=${this.busy}

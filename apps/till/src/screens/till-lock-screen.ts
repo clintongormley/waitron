@@ -539,6 +539,7 @@ export class TillLockScreen extends LitElement {
   async #findYourself(): Promise<void> {
     const connection = this.#connection;
     this.finding = true;
+    this.pinChanged = false;
     this.visitStaff = undefined;
     this.visitStaffFailed = undefined;
     try {
@@ -691,6 +692,7 @@ export class TillLockScreen extends LitElement {
         .done=${(pinChanged?: true) => this.#endVisit(pinChanged)}
         @pointerdown=${() => this.#visitIdle?.touch()}
         @keydown=${() => this.#visitIdle?.touch()}
+        @wt-change=${() => this.#visitIdle?.touch()}
       ></till-account-visit>`;
     if (this.mainServerSilent) return this.#renderMainServer();
     const salesWait = this.#visibleSalesWait();

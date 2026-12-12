@@ -175,7 +175,7 @@ describe("till-lock-screen", () => {
     await flushFake(el);
     await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     expect(query(el, '[data-person="p1"]')).toBeNull();
-    if (end === "Done") visitDone(el)!.click();
+    if (end === "Done") await page.getByRole("button", { name: "Done" }).click({ timeout: 2000 });
     else {
       await vi.advanceTimersByTimeAsync(20_000);
       for (let tap = 0; tap < 4; tap++)
@@ -207,6 +207,7 @@ describe("till-lock-screen", () => {
     let saved: unknown;
     const api = new TillApi("", async (url, init) => {
       if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
       if (url === "/api/session" && init?.method === "GET")
@@ -250,6 +251,14 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByRole("button", { name: "Listo", exact: true }))
       .not.toBeInTheDocument();
+    await blurAll();
+    const deadline = () => JSON.parse(sessionStorage.getItem("waitron.pageAccountVisit")!).idleBy;
+    const beforeTyping = deadline();
+    await userEvent.keyboard("1111");
+    expect(deadline()).toBeGreaterThan(beforeTyping);
+    await page.getByRole("button", { name: "Siguiente" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Atrás" }).click({ timeout: 2000 });
+    await expect.element(page.getByRole("heading", { name: t("visit.current_pin") })).toBeVisible();
     for (const [digits, action] of [
       ["1111", "Siguiente"],
       ["4567", "Siguiente"],
@@ -274,6 +283,11 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByText("PIN changed", { exact: true }), { timeout: 2000 })
       .toBeVisible();
+    await page.getByRole("button", { name: "Someone else…" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByText("PIN changed", { exact: true }), { timeout: 2000 })
+      .not.toBeInTheDocument();
     expect(saved).toEqual({ currentPin: "0123", pin: "4567" });
     expect(loggedIn).not.toHaveBeenCalled();
   });

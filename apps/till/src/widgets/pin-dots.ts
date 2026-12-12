@@ -4,6 +4,7 @@ export const pinDotsStyles = css`
   .pin-display {
     font-size: var(--wt-menu-row-label-size);
     color: var(--wt-color-text);
+    line-height: 1;
     letter-spacing: var(--wt-space-4);
     margin-inline-end: calc(-1 * var(--wt-space-4));
   }

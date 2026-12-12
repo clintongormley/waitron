@@ -36,7 +36,7 @@ export const visitPickerStyles = css`
   .visit-roster .first-read-notice {
     margin: var(--wt-space-3);
   }
-  .chooser-screen .heading {
+  .chooser-screen:has(.someone-else) .heading {
     text-align: center;
     font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
   }
