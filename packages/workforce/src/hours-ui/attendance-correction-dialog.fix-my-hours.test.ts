@@ -35,6 +35,12 @@ const twoShifts: Times = [
   ["out", "2026-11-26T21:20"],
 ];
 const firstStillOpen = twoShifts.filter((_, index) => index !== 1);
+const touching: Times = [
+  ["in", "2026-11-26T12:00"],
+  ["out", "2026-11-26T16:00"],
+  ["in", "2026-11-26T16:00"],
+  ["out", "2026-11-26T20:00"],
+];
 
 const mount = (props: Partial<AttendanceCorrectionDialog>) =>
   mountDialog({ initialChanges: [], ...props });
@@ -42,6 +48,16 @@ const root = (el: AttendanceCorrectionDialog) => el.shadowRoot!;
 const times = (el: AttendanceCorrectionDialog) => [
   ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]'),
 ];
+async function chooseOffset(el: AttendanceCorrectionDialog, index: number, offset: string) {
+  const chooser = root(el).querySelector(`[name="attendanceOffset${index}"]`)!.shadowRoot!;
+  await userEvent.click(chooser.querySelector<HTMLElement>("button.trigger")!);
+  await userEvent.click(
+    [...chooser.querySelectorAll<HTMLElement>("[role=option]")].find((option) =>
+      option.textContent!.includes(offset),
+    )!,
+  );
+  await el.updateComplete;
+}
 async function atWidth<T>(width: number, run: () => Promise<T>): Promise<T> {
   const size = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(width, 844);
@@ -212,6 +228,8 @@ describe("Fix my hours window", () => {
     ["both of those", twoShifts, { 1: "20:00", 2: "18:00" }, 2, OVERLAP],
     ["a clock-in moved before the other shift", twoShifts, { 2: "11:00" }, 2, OVERLAP],
     ["neither, the earlier shift having no clock-out", firstStillOpen, { 3: "22:00" }, 2, OVERLAP],
+    ["a clock-out at the next clock-in", twoShifts, { 1: "19:10" }, 1, PAST_NEXT],
+    ["a clock-in at the earlier clock-out", twoShifts, { 2: "15:30" }, 2, OVERLAP],
     [
       "a clock-in past its own clock-out",
       twoShifts,
@@ -230,6 +248,55 @@ describe("Fix my hours window", () => {
     expect(times(el).map(({ error }) => error)).toEqual(
       times(el).map((_, index) => (index === marked ? words : "")),
     );
+  });
+
+  it("sends another time beside recorded shifts that touch", async () => {
+    const el = await mount({ workerDay: fixDay(touching) });
+    const sent = watch(el);
+    await fill(el, "attendanceTime0", "11:50");
+    await fill(el, "attendanceReason", "Started early");
+    await userEvent.click(send(el));
+    expect(sent).toHaveLength(1);
+  });
+
+  const BREAK_OUTSIDE = "The break must be inside its shift.";
+  it.each<[string, Record<number, string>, number]>([
+    ["the break end moved to the clock-out", { 2: "21:20" }, 2],
+    ["the clock-out moved to the break end", { 3: "20:45" }, 2],
+    ["the break start moved to the clock-in", { 1: "17:10" }, 1],
+    ["the clock-in moved to the break start", { 0: "20:15" }, 1],
+  ])("refuses a recorded break touching its shift's start or end: %s", async (_, typed, marked) => {
+    const el = await mount({ workerDay: withBreak() });
+    const sent = watch(el);
+    for (const [index, value] of Object.entries(typed))
+      await fill(el, `attendanceTime${index}`, value);
+    await fill(el, "attendanceReason", "Break at the edge of the shift");
+    await userEvent.click(send(el));
+    expect(sent).toEqual([]);
+    expect(times(el).map(({ error }) => error)).toEqual(
+      times(el).map((_, index) => (index === marked ? BREAK_OUTSIDE : "")),
+    );
+  });
+
+  it("refuses a clock-out moved to the second 02:15 past the next clock-in, beside the clock-out", async () => {
+    const day = fixDay(
+      [
+        ["in", "2026-10-25T01:45"],
+        ["out", "2026-10-25T02:15"],
+        ["in", "2026-10-25T02:30"],
+        ["out", "2026-10-25T04:00"],
+      ],
+      "2026-10-25",
+    );
+    for (const { entry } of day.record.entries.slice(0, 3)) {
+      const at = new Date(Date.parse(entry.eventAt) - 3_600_000).toISOString();
+      Object.assign(entry, { eventAt: at, recordedAt: at, offsetMinutes: 120 });
+    }
+    const el = await mount({ workerDay: day });
+    await chooseOffset(el, 1, "+01:00");
+    await fill(el, "attendanceReason", "Left after the clocks went back");
+    await userEvent.click(send(el));
+    expect(times(el).map(({ error }) => error)).toEqual(["", PAST_NEXT, "", ""]);
   });
 
   it("keeps an untouched clock-out where it was, refusing a clock-in typed after it on the clock-in", async () => {
@@ -310,13 +377,7 @@ describe("Fix my hours window", () => {
       value: string;
     };
     expect(chooser.value).toBe("120");
-    await userEvent.click(chooser.shadowRoot!.querySelector<HTMLElement>("button.trigger")!);
-    await userEvent.click(
-      [...chooser.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].find((option) =>
-        option.textContent!.includes("+01:00"),
-      )!,
-    );
-    await el.updateComplete;
+    await chooseOffset(el, 1, "+01:00");
     await fill(el, "attendanceTime3", "04:30");
     expect(chooser.value).toBe("60");
     const sent = watch(el);

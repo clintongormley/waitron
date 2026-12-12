@@ -232,6 +232,43 @@ describe("a dispute's note names both versions", () => {
   });
 });
 
+const clockOutOntoNextIn = {
+  target: { entryId: "time-1" },
+  at: "2026-01-05T13:00:00.000Z",
+  offsetMinutes: 60,
+};
+it.each([
+  { what: "a clock-out at the next clock-in", typed: { 1: "14:00" } },
+  {
+    what: "a clock-out the worker asked to move to the next clock-in",
+    item: dayRequest({ direction: "worker_request", changes: [clockOutOntoNextIn] }),
+  },
+  {
+    what: "an added shift up to a moved clock-in",
+    add: "Add a shift",
+    typed: { 2: "13:30", 4: "12:30", 5: "13:30" },
+  },
+  {
+    what: "an added break up to a moved clock-out",
+    add: "Add a break",
+    typed: { 1: "11:00", 2: "11:30", 3: "11:30" },
+    message: "The break must be inside its shift.",
+  },
+])(
+  "refuses $what in the managers' window",
+  async ({ item, add, typed = {}, message = "This shift overlaps another shift." }) => {
+    const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+    const sent = watch(el);
+    if (add) await page.getByRole("button", { name: add }).first().click();
+    for (const [index, value] of Object.entries(typed))
+      await fill(el, `attendanceTime${index}`, value);
+    await fill(el, "attendanceReason", "Touching times");
+    await userEvent.click(save(el));
+    const marked = field(el, "attendanceTime2") as HTMLElementTagNameMap["wt-input"];
+    expect([marked.error, sent]).toEqual([message, []]);
+  },
+);
+
 it("marks a blank added shift's empty fields and sends nothing when Save is pressed", async () => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   const sent = watch(el);
@@ -573,6 +610,17 @@ describe("attendance correction time and reason", () => {
     retry.click();
     expect(reads).toHaveLength(1);
     expect(retries).toHaveLength(1);
+  });
+
+  it("leaves Save pale without a spinner while it only reads whether the last send arrived", async () => {
+    const { el } = await mount({
+      blocked: true,
+      recovery: "uncertain",
+      receiptReadError: { message: "Could not check.", unreachable: false },
+    });
+    el.busy = true;
+    await el.updateComplete;
+    expect([save(el).loading, save(el).disabled]).toEqual([false, true]);
   });
 
   it("opens quiet, retains stored date/time/offset in a changed venue zone and does not mutate input", async () => {

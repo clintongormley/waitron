@@ -310,7 +310,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
           .timeZone=${this.editor.view.timeZone}
           .busy=${this.busy}
           .blocked=${this.pending !== null}
-          .recovery=${this.pending ? "retry" : null}
+          .recovery=${this.pending && !this.busy ? "retry" : null}
           .error=${this.actionError}
           .reasonRefusal=${this.reasonRefusal}
           @correction-save=${this.#propose}

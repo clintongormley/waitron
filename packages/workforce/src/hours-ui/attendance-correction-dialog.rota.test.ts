@@ -188,6 +188,87 @@ describe("Fix my hours rota buttons", () => {
     ]);
   });
 
+  describe("on the day the clocks go back, for a rota starting at the first 02:45", () => {
+    const clocksBack = (clockIn: string) => ({
+      ...fixDay(
+        [
+          ["in", `2026-10-25T${clockIn}`],
+          ["out", "2026-10-25T04:00"],
+        ],
+        "2026-10-25",
+      ),
+      rotaShifts: [
+        {
+          ...rotaShift("2026-10-25T02:45", "2026-10-25T04:00"),
+          startsAt: "2026-10-25T00:45:00.000Z",
+          startsOffsetMinutes: 120,
+        },
+      ],
+    });
+    const occurrence = (el: AttendanceCorrectionDialog) =>
+      (field(el, "attendanceOffset0") as HTMLElementTagNameMap["wt-combobox"]).value;
+
+    it("leaves the pill unpressed beside a clock-in at the second, fills the first, and puts the second back", async () => {
+      const el = await mount({ workerDay: clocksBack("02:45") });
+      expect([await pressed(pills(el)[0]!), occurrence(el)]).toEqual(["false", "60"]);
+      await tap(el, 0);
+      expect([await pressed(pills(el)[0]!), occurrence(el)]).toEqual(["true", "120"]);
+      await tap(el, 0);
+      expect([await pressed(pills(el)[0]!), occurrence(el)]).toEqual(["false", "60"]);
+    });
+
+    it("sends the rota's own 02:45 without asking which one", async () => {
+      const el = await mount({ workerDay: clocksBack("03:05") });
+      const sent = watch(el);
+      await tap(el, 0);
+      await fill(el, "attendanceReason", "Worked my rota shift.");
+      await userEvent.click(send(el));
+      expect(sent.map(({ detail }) => detail.changes)).toEqual([
+        [{ target: { entryId: "in-0" }, at: "2026-10-25T00:45:00.000Z", offsetMinutes: 120 }],
+      ]);
+    });
+  });
+
+  it("sends the rota's times at the venue's offset when the rota was stored at another", async () => {
+    const rota = rotaShift("2026-11-26T17:00", "2026-11-26T23:30");
+    const el = await mount({
+      workerDay: evening({
+        ...rota,
+        startsAt: "2026-11-26T15:00:00.000Z",
+        startsOffsetMinutes: 120,
+      }),
+    });
+    const sent = watch(el);
+    await tap(el, 0);
+    await fill(el, "attendanceReason", "Worked my rota shift.");
+    await userEvent.click(send(el));
+    expect(sent.map(({ detail }) => detail.changes)).toEqual([
+      [
+        { target: { entryId: "in-0" }, at: "2026-11-26T16:00:00.000Z", offsetMinutes: 60 },
+        { target: { entryId: "out-1" }, at: "2026-11-26T22:30:00.000Z", offsetMinutes: 60 },
+      ],
+    ]);
+  });
+
+  it("sends two rota shifts that touch, filled with both pills", async () => {
+    const el = await mount({
+      workerDay: {
+        ...twoShifts(),
+        rotaShifts: [
+          rotaShift("2026-11-26T12:00", "2026-11-26T16:00"),
+          rotaShift("2026-11-26T16:00", "2026-11-26T20:00"),
+        ],
+      },
+    });
+    const sent = watch(el);
+    await tap(el, 0);
+    await tap(el, 1);
+    expect(values(el)).toEqual(["12:00", "16:00", "16:00", "20:00"]);
+    await fill(el, "attendanceReason", "Worked both rota shifts.");
+    await userEvent.click(send(el));
+    expect(sent.map(({ detail }) => detail.changes.length)).toEqual([4]);
+  });
+
   it("disables the pills while the window is busy or blocked", async () => {
     for (const state of [{ busy: true }, { blocked: true }]) {
       const el = await mount({ workerDay: thursday(), ...state });

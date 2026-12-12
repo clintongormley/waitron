@@ -311,11 +311,17 @@ describe("Fix my hours Add a break", () => {
     expect(await sendWithBreak(el, 1, "21:00", "21:20")).toHaveLength(1);
   });
 
-  it("still accepts a recorded break touching the clock-out", async () => {
-    const el = await mount({ workerDay: withBreak() });
+  it("still accepts a break recorded up to the clock-out", async () => {
+    const workerDay = day(
+      ["in", "17:10"],
+      ["break_start", "20:00"],
+      ["break_end", "20:15"],
+      ["out", "20:15"],
+    );
+    const el = await mount({ workerDay });
     const sent = watch(el);
-    await fill(el, "attendanceTime3", "20:15");
-    await fill(el, "attendanceReason", "Left after my break.");
+    await fill(el, "attendanceTime0", "17:00");
+    await fill(el, "attendanceReason", "Started early.");
     await click(el, send(el));
     expect(sent).toHaveLength(1);
   });

@@ -275,13 +275,21 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
     if (!changes) return;
     const remaining = [...changes];
-    const instants = rows.map((row) =>
-      counted.includes(row) ? Date.parse(remaining.shift()!.at) : NaN,
-    );
-    const asRecorded = (row: TimeDraft) => {
-      const wall = wallTime(row.original);
-      return wall !== "" && wall.slice(0, 16) === `${row.date}T${row.time}`;
-    };
+    const resolved = rows.map((row) => (counted.includes(row) ? remaining.shift() : undefined));
+    const instants = resolved.map((change) => (change ? Date.parse(change.at) : NaN));
+    const sent = this.managerDay
+      ? managerDayEdits(this.managerDay, changes)
+      : changedTimes(rows, changes);
+    const isSent = (index: number) => sent.includes(resolved[index]!);
+    /** The server can put two times at the same instant in the wrong order, and then refuses the
+     * request or its approval, when only one is changed or an added one comes first. */
+    const touches = (first: number, second: number) =>
+      instants[first] === instants[second] &&
+      (isSent(first) !== isSent(second) ||
+        ("missingKind" in resolved[first]!.target && "entryId" in resolved[second]!.target));
+    const asRecorded = ({ original, date, time, offset }: TimeDraft) =>
+      wallTime(original).slice(0, 16) === `${date}T${time}` &&
+      offset === String(original.offsetMinutes);
     /** Of two times in the wrong order, the one the person moved; the later one when both or
      * neither moved. */
     const moved = (later: number, earlier: number) =>
@@ -305,7 +313,10 @@ export class AttendanceCorrectionDialog extends LitElement {
         if ((kind !== "break_start" && kind !== "break_end") || !counted.includes(rows[index]!))
           continue;
         const at = instants[index]!;
-        const touchesShiftEnd = (added || optional) && (at === start || at === end);
+        const touchesShiftEnd =
+          added || optional
+            ? at === start || at === end
+            : touches(inIndex, index) || touches(index, outIndex);
         if (at < start || at > end || touchesShiftEnd)
           errors[index]!.time = this.#t("hours.break_outside_shift");
         else if (
@@ -335,7 +346,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
     let latest: (typeof spans)[number] | undefined;
     for (const next of spans.sort((a, b) => a.start - b.start)) {
-      if (latest && next.start < latest.end) {
+      if (latest && (next.start < latest.end || touches(latest.outIndex, next.inIndex))) {
         const atFault = [next.inIndex, latest.outIndex, latest.inIndex].find(typed);
         const index = (this.managerDay ? undefined : atFault) ?? next.inIndex;
         errors[index]!.time = this.#t(
@@ -441,20 +452,20 @@ export class AttendanceCorrectionDialog extends LitElement {
     this.#scope?.changed();
   }
 
-  /** Fills the pair with the rota's times, or puts back the opened ones while they are the rota's. */
+  /** Fills the pair with the rota's times or, when it already holds them, puts back the opened ones. */
   #rota(button: RotaButton): void {
     const opened = rotaPressed(this.draft.rows, button) ? this.#baseline?.rows : undefined;
     for (const [index, rota] of [
       [button.in, button.starts],
       [button.out, button.ends],
     ] as const) {
-      const { rows } = this.draft;
-      const value = opened ? opened[index]!.time : rota.time;
-      this.#edit(
-        new CustomEvent("wt-change", { detail: { value } }),
-        rows.indexOf(openedRows(rows)[index]!),
-        "time",
-      );
+      const { time, offset } = opened?.[index] ?? rota;
+      const row = this.draft.rows.indexOf(openedRows(this.draft.rows)[index]!);
+      const fill = (key: "time" | "offset", value: string) =>
+        this.#edit(new CustomEvent("wt-change", { detail: { value } }), row, key);
+      fill("time", time);
+      if (this.#choices(this.draft.rows[row]!).some((choice) => String(choice.offset) === offset))
+        fill("offset", offset);
     }
   }
 
@@ -613,8 +624,10 @@ export class AttendanceCorrectionDialog extends LitElement {
     const worker = this.#fixDay();
     const fullScreen = !!manager;
     const all = manager || worker ? this.#changes() : null;
+    // With a recovery showing, busy means reading, not sending.
+    const sending = this.busy && !this.recovery;
     const blocked =
-      !this.busy &&
+      !sending &&
       (this.blocked ||
         action.unchanged ||
         invalid ||
@@ -804,7 +817,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const save = html`<wt-button
       data-save
       variant=${worker ? "primary" : blocked ? "secondary" : action.variant}
-      .loading=${this.busy}
+      .loading=${sending}
       .disabled=${blocked}
       @click=${(event: Event) => void this.#save(event)}
       >${manager ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.send_for_approval" : "attendance.save")}</wt-button

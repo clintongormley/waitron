@@ -9,6 +9,8 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 interface WallTime {
   date: string;
   time: string;
+  /** Which of a repeated hour's two times it is, on the day the clocks go back. */
+  offset: string;
 }
 
 export interface RotaButton {
@@ -22,10 +24,11 @@ export interface RotaButton {
 
 const wall = (at: string, offset: number): WallTime => {
   const stored = storedAttendanceTime(at, offset);
-  return { date: stored.slice(0, 10), time: stored.slice(11, 16) };
+  return { date: stored.slice(0, 10), time: stored.slice(11, 16), offset: String(offset) };
 };
 
-const minutes = ({ date, time }: WallTime) => Date.parse(`${date}T${time}:00Z`) / 60_000;
+const minutes = ({ date, time }: Pick<WallTime, "date" | "time">) =>
+  Date.parse(`${date}T${time}:00Z`) / 60_000;
 
 /** An empty time is no distance, so a shift still to be filled is as near as can be. */
 const distance = (row: FixRow, rota: WallTime) =>
@@ -75,7 +78,7 @@ export function rotaButtons(
 
 export function rotaPressed(rows: FixRow[], button: RotaButton): boolean {
   const same = (row: FixRow | undefined, rota: WallTime) =>
-    row?.date === rota.date && row.time === rota.time;
+    row?.date === rota.date && row.time === rota.time && row.offset === rota.offset;
   const opened = openedRows(rows);
   return same(opened[button.in], button.starts) && same(opened[button.out], button.ends);
 }

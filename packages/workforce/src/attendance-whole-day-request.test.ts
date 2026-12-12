@@ -249,6 +249,27 @@ it("a missing-times question is answered by a whole-day request that fills its m
   expect(await pendingQuestions()).toEqual([questionId]);
 });
 
+it.each<[string, Record<number, string>, boolean]>([
+  ["the earlier clock-out, beside another time", { 0: "08:50", 3: "19:10" }, false],
+  ["both times", { 3: "16:00", 4: "16:00" }, true],
+])(
+  "two shifts made to touch by moving %s are approved only when both moved",
+  async (_, moves, approved) => {
+    await recordedDay();
+    await f.run((tx) => f.backend.clockIn(tx, f.event(at("19:10"))));
+    await f.run((tx) => f.backend.clockOut(tx, f.event(at("21:20"))));
+    const entries = await f.entries();
+    const { commandId } = await send(
+      wholeDay(
+        Object.entries(moves).map(([index, time]) => retime(entries[Number(index)]!.id, time)),
+      ),
+    );
+    const approval = send({ action: "approve", itemId: commandId }, f.manager);
+    if (approved) await approval;
+    else await expect(approval).rejects.toMatchObject({ params: { reason: "invalid_group" } });
+  },
+);
+
 it("a whole-day request refuses a change dated outside its day", async () => {
   await recordedDay();
   const before = await f.entries();
