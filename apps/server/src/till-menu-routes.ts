@@ -344,6 +344,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             const screened = screenCustomLine(
               line as unknown as Record<string | symbol, unknown>,
               await orderDining(),
+              "routing",
             );
             asked.push(
               ...customDeadEndLine({

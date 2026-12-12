@@ -167,6 +167,7 @@ interface ScreenedLine {
 export function screenCustomLine(
   line: Record<string | symbol, unknown>,
   dining: Dining,
+  purpose: "pricing" | "routing" = "pricing",
 ): ScreenedLine {
   if (REFUSED_ON_CUSTOM.some((key) => Object.hasOwn(line, key))) throw invalid("lines");
   // A symbol here is a set-menu folder's mark, which a custom line cannot carry.
@@ -186,7 +187,7 @@ export function screenCustomLine(
   assertCustomQuantity(line.quantity);
   const makeAt = line.makeAt ?? null;
   if (makeAt !== null && (typeof makeAt !== "string" || !isUuid(makeAt))) throw invalid("makeAt");
-  const rateWanted = dining === "takeaway";
+  const rateWanted = dining === "takeaway" && !(purpose === "routing" && takeawayRateBp === null);
   if (
     rateWanted
       ? typeof takeawayRateBp !== "number" || !Number.isInteger(takeawayRateBp)
