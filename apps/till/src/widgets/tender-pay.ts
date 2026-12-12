@@ -194,6 +194,8 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) confirmation?: RetainedTender;
   /** False draws {@link confirmation} without Confirm payment, which sends it again. */
   @property({ type: Boolean }) resends = true;
+  /** The app's refusal box says {@link confirmation}'s warning, so it is not drawn again here. */
+  @property({ type: Boolean }) unconfirmedSaid = false;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
   /** The latest press's read, `owed` unset while unanswered. Each press makes a new object, so an
@@ -911,6 +913,7 @@ export class TillTenderPay extends LitElement {
     return renderTenderConfirmation(confirmation, {
       busy: this.busy,
       held: this.held,
+      said: this.unconfirmedSaid,
       ...(this.resends ? { onConfirm: () => this.#retryConfirmation(confirmation) } : {}),
     });
   }

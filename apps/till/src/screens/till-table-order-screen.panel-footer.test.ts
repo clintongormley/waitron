@@ -18,6 +18,7 @@ import {
   openPartyMenu,
   openTableMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { aboveDock, payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 beforeEach(async () => {
   setLocale("en");
@@ -689,6 +690,7 @@ describe("A803 pay scope", () => {
 
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
+    /** Each control stays where it was while the box shows over it and after ✕ closes the box. */
     async function expectQuiet(
       el: TillTableOrderScreen,
       controls: () => HTMLElement[],
@@ -707,17 +709,23 @@ describe("A803 pay scope", () => {
         // Tapped at the window's bottom edge, as after scrolling down a long bill.
         controls()[index]!.scrollIntoView({ block: "end" });
         await frame();
+        const at = () => JSON.stringify(controls()[index]!.getBoundingClientRect());
+        const before = at();
         await userEvent.click(controls()[index]!);
         await el.updateComplete;
         await frame();
-        const alert = q(el, "[data-pay-unsent]")!;
+        const alert = (await payUnsent())!;
         expect(alert.getAttribute("role")).toBe("alert");
-        expect(alert.checkVisibility()).toBe(true);
+        await expect.poll(() => alert.firstElementChild!.checkVisibility()).toBe(true);
         const box = alert.getBoundingClientRect();
         expect(box.top).toBeGreaterThanOrEqual(0);
         expect(Math.floor(box.bottom)).toBeLessThanOrEqual(innerHeight);
         expect(alert.textContent!.trim()).toBe(text);
-        expect(alert.closest("[data-order-dock]")).not.toBeNull();
+        expect(aboveDock(alert, el)).toBeCloseTo(8);
+        expect(at()).toBe(before);
+        await userEvent.click(alert.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+        await expect.poll(() => payUnsent()).toBeNull();
+        expect(at()).toBe(before);
         const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
         await tender?.updateComplete;
         if (tender) expect(tender.shadowRoot!.querySelector(".pay-card")).not.toBeNull();
@@ -740,7 +748,7 @@ describe("A803 pay scope", () => {
         await page.viewport(width, height);
         const { el } = await mountFooter({ ...twoBills, draftStore: withUnsent() });
         await showFoot(el);
-        expect(q(el, "[data-pay-unsent]")).toBeNull();
+        expect(await payUnsent()).toBeNull();
         await expectQuiet(el, await payButtons(el));
         expect(el.shadowRoot!.querySelectorAll("[data-pay-sheet]")).toHaveLength(1);
       },
@@ -787,6 +795,40 @@ describe("A803 pay scope", () => {
       await expectQuiet(el, () => [rest()!]);
     });
 
+    it("A1976 floats the refusal above the dock and leaves Pay the rest where it was", async () => {
+      const { el } = await mountFooter({
+        ...partPaid,
+        lines: [],
+        bills: [
+          { ...footerBill, total: "0.00", hasPayments: true, outstanding: "8.00" },
+          twoBills.bills[1]!,
+        ],
+        draftStore: withUnsent(),
+      });
+      await resized(el);
+      const kept = () =>
+        JSON.stringify(
+          [q(el, "[data-pay-rest]")!, q(el, "[data-order-dock]")!].map((node) =>
+            node.getBoundingClientRect(),
+          ),
+        );
+      const before = kept();
+      await userEvent.click(q(el, "[data-pay-rest]")!);
+      const alert = (await payUnsent())!;
+      await expect
+        .poll(() =>
+          Math.round(
+            q(el, "[data-order-dock]")!.getBoundingClientRect().top -
+              alert.getBoundingClientRect().bottom,
+          ),
+        )
+        .toBe(8);
+      expect(kept()).toBe(before);
+      await userEvent.click(alert.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+      await expect.poll(() => payUnsent()).toBeNull();
+      expect(kept()).toBe(before);
+    });
+
     it("keeps a handheld's Pay quiet", async () => {
       await page.viewport(390, 844);
       const { el } = await mountFooter({ ...twoBills, handheld: true, draftStore: withUnsent() });
@@ -816,7 +858,7 @@ describe("A803 pay scope", () => {
       const payments = capture(el, "bill-pay");
       await userEvent.click(pay);
       expect(payments).toHaveLength(1);
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
     });
 
     it("lets a handheld's Pay reopen its unanswered whole payment of a presented bill, with no send-first sentence", async () => {
@@ -837,7 +879,7 @@ describe("A803 pay scope", () => {
       expect(pay.getAttribute("variant")).toBe("secondary");
       await userEvent.click(pay);
       expect(presented.map((event) => event.detail)).toEqual([{ workingOrderId: "wo-4" }]);
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
     });
 
     it("lets the pay ways reopen a bill payment held on this bill, while Cash and Card stay quiet", async () => {
@@ -851,7 +893,7 @@ describe("A803 pay scope", () => {
       await userEvent.click(q(el, "[data-pay-sheet]")!);
       expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("secondary");
       expect(q(el, "[data-pay-sheet]")!.hasAttribute("unavailable")).toBe(false);
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
       expect(payments.map((event) => event.detail.way)).toEqual(["whole"]);
     });
 
@@ -870,7 +912,7 @@ describe("A803 pay scope", () => {
       expect(payments.map((event) => [event.detail.way, event.detail.amount])).toEqual([
         ["whole", undefined],
       ]);
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
     });
 
     it.each([
@@ -894,7 +936,7 @@ describe("A803 pay scope", () => {
         await userEvent.click(pay);
         await el.updateComplete;
         expect(sent).toHaveLength(1);
-        expect(q(el, "[data-pay-unsent]")).toBeNull();
+        expect(await payUnsent()).toBeNull();
       },
     );
 
@@ -927,7 +969,7 @@ describe("A803 pay scope", () => {
       await userEvent.click(pay);
       await el.updateComplete;
       expect(payments).toHaveLength(1);
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
     }
 
     it("starts a payment from Pay for an unsent-draft entry of this bill when no draft of it with dishes is on the screen", async () => {
@@ -945,10 +987,10 @@ describe("A803 pay scope", () => {
       await resized(el);
       await userEvent.click((await payButtons(el))()[0]!);
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).not.toBeNull();
+      expect(await payUnsent()).not.toBeNull();
       el.otherDrafts = [];
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
       await expectPayable(el);
     });
 
@@ -985,20 +1027,20 @@ describe("A803 pay scope", () => {
       await resized(el);
       await userEvent.click((await payButtons(el))()[0]!);
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).not.toBeNull();
+      expect(await payUnsent()).not.toBeNull();
       el.orderId = "wo-5";
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
       el.orderId = "wo-4";
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
 
       await userEvent.click((await payButtons(el))()[0]!);
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).not.toBeNull();
+      expect(await payUnsent()).not.toBeNull();
       draft.clear();
       await el.updateComplete;
-      expect(q(el, "[data-pay-unsent]")).toBeNull();
+      expect(await payUnsent()).toBeNull();
       expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("primary");
     });
   });

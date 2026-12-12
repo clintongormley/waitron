@@ -7528,7 +7528,7 @@ describe("A773 Pay saves the bill's New order before payment", () => {
       expect(tableOrder(el)!.orderId).toBe("wo-4");
       expect(el.shadowRoot!.querySelector("till-ticket-screen")).toBeNull();
       expect(banner(el)!.textContent?.trim()).toBe(
-        "4 · Bill 1. This bill cannot be paid while it has unsent dishes.",
+        "This bill cannot be paid while it has unsent dishes.",
       );
       expect(api.submitDraft).not.toHaveBeenCalled();
     },

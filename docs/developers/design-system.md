@@ -710,9 +710,16 @@ What each element sends, and what its code does not show at a glance:
   both; `has-error` forces the section open and makes the header inert. `wt-toggle` — `{ open }`.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
-  (the click is stopped). For `variant="floating-dismissible"`, put the banner in a positioned
-  container below the list toolbar and give it a localized `close-label`. The banner floats over
-  the rows and defaults to `role="alert"`. Close uses a thin 16 px mark and a 44 px target.
+  (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
+  localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
+  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it. Close uses a thin
+  16 px mark and a 44 px target.
+  `holds` says what its message slot holds. `sentence`, the default, is one message, however many
+  sentences, with or without a link: the warning sign and Close are centred on the box, and the words
+  keep at least 4 px clear above and below. `parts` is for a button, or a second, separate message under a
+  dividing line: the sign and Close are at the top, level with the first line, with 10 px clear above
+  and below. In a browser without `anchor-scope`, `parts` centres both.
+  `--wt-floating-refusal-font-size` sets the words' size, by default `--wt-font-size-md`.
   Handle `wt-close` — `{}` — to clear the message.
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. Add its styles to the host and render the message at the list boundary,
@@ -745,7 +752,8 @@ What each element sends, and what its code does not show at a glance:
   an identical message. Pressing the `action` slot's control neither closes the toast nor fires
   `wt-activate`. A notice action sits beside the message while there is room for the text,
   then moves below it. An open toast is not drawn while a `wt-dialog` or `wt-modal` it is not inside is
-  open. `variant="bar"` is the Undo bar, opened with `duration=0` and closed by its owner. Positioning
+  open. An info notice has a thin border all round; an error notice also has a wide red starting edge.
+  `variant="bar"` is the Undo bar, opened with `duration=0` and closed by its owner. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
@@ -831,7 +839,7 @@ What each element sends, and what its code does not show at a glance:
   those open, the earliest opened first: a modal step sheet as the `wt-dialog` it draws, and an
   action menu drawn as a bottom sheet once.
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
-  in `row-refusal`; the table supplies the offset below its headings. `wt-selection-change` —
+  in `row-refusal`; the table places it 4 px below its headings. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not
   for a choice restored from storage); `wt-sort-change`; `wt-expand-change` — `{ key, expanded }`
   (not from `setExpanded`); `wt-columns-change` — `{ shown }`. In a tree with static headings,

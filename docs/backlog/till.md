@@ -685,12 +685,21 @@ marked as the critique's.
 ## A1976. Refusals the person notices
 
 The owner, 9 December 2026: "that red box isn't very visible. i think we need a more prominent way of
-showing errors, maybe a floating red box?". Mock-ups go to the owner. The house rules on what a
-refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
+showing errors, maybe a floating red box?". The owner approved the look the same day; the rules on what a
+refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals that were the red band at the
+top, and Pay's unsent-dishes sentence, show in the floating red box just above its buttons; while the order
+loads, or a dish is weighed in the phone's menu, they keep the band, and one raised while a window is open is
+a band until the window closes. Still to move, in this order
+([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
-- **One noticeable way to show a refusal on every till screen**, perhaps a floating red box, in the
-  shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
-  (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
+- **Windows, sheets and Pay,** Paid included, and the screens outside the shell (the PIN screen, clocking in). **Show the list**
+  goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
+  refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
+  this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
+- **The floor map, the kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
+  stripe; and the new words for a missing permission, a wrong PIN and being logged out.
+
+The Counter's order keeps the red band until A1988 gives it the table's order column.
 
 ## A1984. A quieter order screen on the phone
 

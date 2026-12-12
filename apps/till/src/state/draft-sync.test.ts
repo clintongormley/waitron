@@ -1784,6 +1784,55 @@ describe("DraftSync: after a submission", () => {
   });
 });
 
+describe('DraftSync: what is not the person\'s edit raises no "edited"', () => {
+  function watched() {
+    const draft = sync();
+    const edited = vi.fn();
+    draft.store.on("edited", edited);
+    return { draft, edited };
+  }
+
+  it("the first read, the save giving ids, another device's newer copy, a corrected place and the send's end", async () => {
+    const { draft, edited } = watched();
+    await draft.load();
+    draft.store.addProduct(beer, "1");
+    expect(edited).toHaveBeenCalledOnce();
+    edited.mockClear();
+
+    await settle();
+    expect(draft.store.lines[0]!.draftLineId).toBeDefined();
+    const [saved] = server.drafts;
+    server.save("v1", {
+      billId: "wo-4",
+      draftId: saved!.id,
+      revision: saved!.revision,
+      lines: saved!.lines.map((line) => ({ ...line, quantity: "2" })),
+    });
+    await draft.load();
+    expect(rows(draft)).toEqual(["Beer ×2"]);
+    const place = { kind: "new", slot: 1 } as const;
+    const moved = new Map([[0, { ...draft.store.lines[0]!, place }]]);
+    expect(await draft.correctPlaces(moved, new AbortController().signal, () => true)).toBe(
+      "saved",
+    );
+    expect(draft.store.lines[0]!.place).toEqual(place);
+
+    server.drafts = [];
+    draft.submitted(null, draft.store.lines, server.edit("wo-4"));
+    expect(draft.store.lineCount).toBe(0);
+    expect(edited).not.toHaveBeenCalled();
+  });
+
+  it("a take-over", async () => {
+    const theirs = seed("p2", steak);
+    const { draft, edited } = watched();
+    await draft.load();
+    expect(await draft.takeOver(theirs.id, theirs.revision)).toBe("taken");
+    expect(rows(draft)).toEqual(["Steak ×1"]);
+    expect(edited).not.toHaveBeenCalled();
+  });
+});
+
 describe("DraftSync: a party's draft store", () => {
   it.each<Pick<FreshDraftLine, "slot" | "joinGroupId" | "afterGroupId" | "releaseOverride">>([
     { slot: 2, joinGroupId: null, afterGroupId: null },

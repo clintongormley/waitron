@@ -23,6 +23,7 @@ import { orderFootStyles } from "../widgets/order-foot.js";
 import { tablePartyMenuStyles } from "./table-party-menu.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { orderColumnStyles } from "./order-column-styles.js";
+import { refusalRoomStyles } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tableOrderDetailStyles = css`
@@ -219,13 +220,6 @@ export const tableOrderScreenStyles = css`
 
   .line-total {
     font-variant-numeric: tabular-nums;
-  }
-
-  .pay-unsent {
-    margin: var(--wt-space-2) 0 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-danger);
-    border-radius: var(--wt-radius-md);
   }
 
   .total-row {
@@ -541,4 +535,5 @@ export const tableOrderStyleSheets = [
   tableOrderScreenStyles,
   orderColumnStyles,
   draftSelectingStyles,
+  refusalRoomStyles,
 ];

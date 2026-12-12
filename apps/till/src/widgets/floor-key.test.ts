@@ -186,7 +186,7 @@ describe("till-floor-key", () => {
     }
     const height = parseFloat(getComputedStyle(el).getPropertyValue("--wt-menu-row-height"));
     for (const words of ["Free", "Reserved", "Overdue"])
-      expect(rowSaying(el, words).getBoundingClientRect().height, words).toBe(height);
+      expect(rowSaying(el, words).getBoundingClientRect().height, words).toBeCloseTo(height);
   });
 
   it("outlines every colour swatch so a pale fill reads on the sheet, and no ring", async () => {

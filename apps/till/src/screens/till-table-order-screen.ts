@@ -101,6 +101,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { MenuCover } from "../widgets/menu-cover.js";
+import { RefusalFoot } from "../widgets/refusal-box.js";
 import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
@@ -907,8 +908,11 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
   @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
-  /** The bill a quiet Pay was tapped on, while it still has unsent dishes. */
-  @state() private payUnsentFor: { billId: string | undefined } | null = null;
+  readonly #refusals = new RefusalFoot(
+    this,
+    ".order-dock, .menu-sheet-footer",
+    "[data-bill-actions]",
+  );
 
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = [];
   @property({ attribute: false }) nextRoundMenu?: TillMenuOffers["nextRoundMenu"];
@@ -1298,12 +1302,7 @@ export class TillTableOrderScreen extends LitElement {
       get quotedTotal() {
         return screen.#setMenu.quotedBill?.total;
       },
-      get payUnsentFor() {
-        return screen.payUnsentFor;
-      },
-      set payUnsentFor(value) {
-        screen.payUnsentFor = value;
-      },
+      refusals: screen.#refusals,
       nameForLine: (line) => screen.#nameForLine(line),
       money: (amount) => screen.#money(amount),
       finishRefusal: () => screen.#billDocuments.finishRefusal(),
@@ -1431,7 +1430,7 @@ export class TillTableOrderScreen extends LitElement {
     if (changed.has("busy") && this.busy) this.#actionWindow.actionsChanged();
     if (changed.has("busy")) this.#splitPanel.followBusyFocus();
     this.#setMenu.refresh();
-    this.#pay.clearPayUnsent();
+    this.#pay.clearPayUnsent(changed);
     if (changed.has("groups") || this.#heldGroupIds === undefined) {
       this.#heldGroupIds = heldGroupIds(this.groups);
       this.#groupsInOrder = [...this.groups].sort((a, b) => a.position - b.position);
@@ -1870,7 +1869,7 @@ export class TillTableOrderScreen extends LitElement {
             ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
             : draft !== null && this.#selecting.active
               ? this.#draftDishes.selectionFoot(draft)
-              : html`${this.#pay.payUnsent()} ${this.#foot(draft, sendHelp, paid)}`
+              : this.#foot(draft, sendHelp, paid)
       }
     </div>`;
   }

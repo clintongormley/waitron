@@ -22,6 +22,7 @@ import {
 } from "../state/bill-state.js";
 import { openBillTotal } from "../state/bill-total.js";
 import { billHasUnsent } from "../state/bill-unsent.js";
+import { lineKey, toDraftLineInput } from "../state/draft-lines.js";
 import {
   footPayAmount,
   stillToPayShows,
@@ -32,6 +33,7 @@ import {
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import type { PayWay } from "../widgets/bill-pay-dialog.js";
+import type { RefusalFoot } from "../widgets/refusal-box.js";
 import "../widgets/tender-pay.js";
 import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
 import {
@@ -51,7 +53,7 @@ interface TableOrderPayOptions {
   readonly selecting: boolean;
   readonly payPending: boolean;
   readonly quotedTotal: string | undefined;
-  payUnsentFor: { billId: string | undefined } | null;
+  readonly refusals: RefusalFoot;
   nameForLine(line: TabLine): string;
   money(amount: string): string;
   finishRefusal(): TemplateResult | typeof nothing;
@@ -67,6 +69,8 @@ type PayControl = "tender" | "bill-pay" | "sheet";
 
 export class TableOrderPaySummary {
   #payStore?: TabPayStore;
+  /** This person's New order, and whether it was being sent, when a quiet Pay was tapped. */
+  #payQuietFor = "";
 
   constructor(
     private readonly screen: TillTableOrderScreen,
@@ -102,12 +106,15 @@ export class TableOrderPaySummary {
     }
   }
 
-  clearPayUnsent(): void {
+  clearPayUnsent(changed: PropertyValues<TillTableOrderScreen>): void {
     if (
-      this.options.payUnsentFor !== null &&
-      (this.options.payUnsentFor.billId !== this.screen.orderId || !this.billHasUnsent())
+      this.options.refusals.unsent &&
+      (changed.has("orderId") ||
+        this.options.selecting ||
+        !this.billHasUnsent() ||
+        this.#payQuietFor !== this.#unsentNow())
     )
-      this.options.payUnsentFor = null;
+      this.options.refusals.sayUnsent(false);
   }
 
   footControls(store: WorkingOrderStore | null) {
@@ -138,7 +145,7 @@ export class TableOrderPaySummary {
   orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.footPays();
     const totals = this.#billTotals(draft);
-    const actions = this.options.selecting ? nothing : this.#paySection(docked, totals !== nothing);
+    const actions = this.options.selecting ? nothing : this.#paySection(totals !== nothing);
     return html`${this.options.finishRefusal()} ${this.options.mealEndOutcome()}
       ${beingPaidNotice(this.balanceShown())} ${bookingPaymentNotice(this.balanceShown())}
       ${this.options.discountFoot()} ${this.#billAmount(draft, totals !== nothing)}
@@ -329,29 +336,23 @@ export class TableOrderPaySummary {
    * goes ahead takes down the sentence an earlier quiet tap showed. */
   #payQuietTap(control: PayControl): boolean {
     if (!this.#payQuiet(control)) {
-      this.options.payUnsentFor = null;
+      this.options.refusals.sayUnsent(false);
       return false;
     }
-    this.options.payUnsentFor = { billId: this.screen.orderId };
-    void this.#revealPayUnsent();
+    this.#payQuietFor = this.#unsentNow();
+    this.options.refusals.sayUnsent(true);
     return true;
   }
 
-  async #revealPayUnsent(): Promise<void> {
-    await this.screen.updateComplete;
-    this.screen.renderRoot
-      .querySelector<HTMLElement>("[data-pay-unsent]")
-      ?.scrollIntoView({ block: "nearest" });
+  /** Leaves out the ids the box gives the dishes when it saves them. */
+  #unsentNow(): string {
+    const draft = this.options.draftStore!;
+    const lines = draft.lines.map(toDraftLineInput);
+    return [draft.sending, ...lines.map((line) => lineKey(line) + Number(line.quantity))].join();
   }
 
-  payUnsent(): TemplateResult | typeof nothing {
-    if (this.options.payUnsentFor === null) return nothing;
-    return html`<p class="pay-unsent" role="alert" data-pay-unsent>${t("bill_pay.unsent")}</p>`;
-  }
-
-  /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
-   * dock when there is one. */
-  #paySection(docked: boolean, totalsShown: boolean): TemplateResult | typeof nothing {
+  /** What the pay section holds besides the foot's Pay. */
+  #paySection(totalsShown: boolean): TemplateResult | typeof nothing {
     if (
       !this.payOffered() &&
       (this.screen.canSettle || this.screen.paymentConfirmation === undefined)
@@ -366,7 +367,6 @@ export class TableOrderPaySummary {
         ? shown
         : undefined;
     const sheet = this.screen.canSettle && this.#paysOnSheet(shown);
-    const unsent = docked ? nothing : this.payUnsent();
     if (partlyPaid === undefined && !sheet)
       return html`<section
         class="pay"
@@ -385,11 +385,10 @@ export class TableOrderPaySummary {
           .payQuiet=${this.#payQuiet("tender")}
           .confirmation=${this.screen.paymentConfirmation}
           .resends=${this.screen.canSettle}
+          .unconfirmedSaid=${this.options.refusals.says("sale.unconfirmed")}
         ></till-tender-pay>
-        ${unsent}
       </section>`;
-    if (partlyPaid === undefined) return unsent;
-    if (totalsShown && sheet) return unsent;
+    if (partlyPaid === undefined || (totalsShown && sheet)) return nothing;
     return html`<section class="pay" data-bill-payments>
       ${
         totalsShown
@@ -414,7 +413,6 @@ export class TableOrderPaySummary {
               ${t("bill.take_rest")}
             </wt-button>`
       }
-      ${unsent}
     </section>`;
   }
 

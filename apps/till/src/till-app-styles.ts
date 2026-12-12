@@ -10,6 +10,7 @@ import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import { floorToastStyles } from "./widgets/floor-bar-styles.js";
+import { refusalBoxStyles } from "./widgets/refusal-box.js";
 
 const COUNTER_PANEL =
   'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])';
@@ -41,7 +42,7 @@ export const tillAppStyles = css`
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
 
-  .error {
+  p.error {
     margin: 0 0 var(--wt-space-3);
     padding: var(--wt-space-3);
     border-radius: var(--wt-radius-md);
@@ -72,7 +73,7 @@ export const tillAppStyles = css`
   .error-part + .error-part {
     margin-top: var(--wt-space-2);
     padding-top: var(--wt-space-2);
-    border-top: 1px solid var(--wt-color-on-danger);
+    border-top: 1px solid currentColor;
   }
 
   .refresh-message {
@@ -171,6 +172,7 @@ export const tillAppSheets = [
   serverConnectionNoticeStyles,
   firstReadNoticeStyles,
   floorToastStyles,
+  refusalBoxStyles,
   baseStyles,
   tillAppStyles,
 ];

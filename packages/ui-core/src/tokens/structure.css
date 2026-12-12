@@ -69,6 +69,7 @@
   --wt-course-heading-padding-bottom: 6px;
   --wt-toast-bar-height: 52px;
   --wt-toast-bar-font-size: 0.9375rem;
+  --wt-floating-refusal-font-size: var(--wt-font-size-md);
 
   --wt-opacity-disabled: 0.5;
   --wt-opacity-hover: 0.85;

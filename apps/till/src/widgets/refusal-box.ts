@@ -1,0 +1,371 @@
+import {
+  css,
+  html,
+  nothing,
+  type ReactiveController,
+  type ReactiveElement,
+  type TemplateResult,
+} from "lit";
+import "@waitron/ui/src/components/wt-banner.js";
+import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
+import { modalOpen, onModalChange } from "@waitron/ui/src/modal-layer.js";
+import { t } from "../i18n/t.js";
+import type { PrintBill } from "../screens/print-bill.js";
+import type { WorkingOrderStore } from "../state/working-order.js";
+import type { CounterError } from "../state/counter-error.js";
+import { billUnsentText } from "../state/bill-unsent.js";
+import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
+import { saysPaymentOutcome } from "./disk-stop-screen.js";
+import { errorNotice } from "./page-notices.js";
+import { scrollAreaOf } from "./row-text.js";
+
+/** Asked up the page by a screen that draws a foot; the app's {@link RefusalBox} answers in it. */
+const ASK_EVENT = "refusal-box-ask";
+
+interface Refusal {
+  /** What tells this refusal from another raised in its place. */
+  value: CounterError;
+  said: string | TemplateResult;
+  /** Ends this refusal; without one the box has no ✕. */
+  close?: (() => void) | undefined;
+}
+
+export const refusalBoxStyles = css`
+  [data-refusal-stack] {
+    position: fixed;
+    left: calc(var(--till-foot-left) + var(--wt-space-3));
+    width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+    pointer-events: none;
+    --wt-floating-refusal-position: static;
+    --wt-floating-refusal-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
+
+  [data-refusal-stack] > wt-banner {
+    pointer-events: auto;
+  }
+
+  [data-refusal-stack] .error-part + .error-part {
+    border-top-color: var(--wt-color-danger-pulse-dim);
+  }
+
+  [data-refusal-bands] {
+    position: fixed;
+    inset-inline: var(--wt-space-3);
+    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+    z-index: 10;
+  }
+`;
+
+/** Room under a screen's next step for the box to float in, so the step can be scrolled clear of it. */
+export const refusalRoomStyles = css`
+  [data-bill-actions] {
+    margin-block-end: var(--till-refusal-room, 0px);
+  }
+`;
+
+/** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
+ * the page while none is reported. */
+export class RefusalBox implements ReactiveController {
+  readonly #host: ReactiveElement;
+  #from?: RefusalFoot;
+  #foot?: HTMLElement;
+  /** The app's error closed with ✕, which the disk-full stop screen still words the payment from;
+   * the app forgets it when its error is next set. */
+  closed?: CounterError | undefined;
+  /** The app's error the person sees, or closed with ✕, while a foot is reported. */
+  saying?: CounterError | undefined;
+  /** What each place in the stack shows as a box. */
+  #boxed: (CounterError | undefined)[] = [];
+  #stopWatchingModals?: () => void;
+  /** In the next frame: placing the box resizes both things watched, and the keyboard's event
+   * reaches the app before the screen that moves the foot on it. */
+  readonly #placeNext = () => void requestAnimationFrame(this.place);
+  readonly #resize = new ResizeObserver(this.#placeNext);
+  #stack: HTMLElement | null = null;
+  /** The stack's height and words when its foot's next step was last scrolled clear of it. */
+  #revealed = "";
+
+  readonly #clear: () => void;
+
+  /** `clear` clears the app's own error. */
+  constructor(host: ReactiveElement, clear: () => void) {
+    this.#host = host;
+    this.#clear = clear;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.#host.addEventListener(ASK_EVENT, this.#answer);
+    window.addEventListener("resize", this.#placeNext);
+    window.addEventListener(KEYBOARD_EVENT, this.#placeNext);
+    window.visualViewport?.addEventListener("scroll", this.#placeNext);
+    this.#stopWatchingModals = onModalChange(() => {
+      if (this.#host.renderRoot.querySelector("[data-refusal-bands]")) this.#host.requestUpdate();
+    });
+  }
+
+  hostDisconnected(): void {
+    this.#host.removeEventListener(ASK_EVENT, this.#answer);
+    window.removeEventListener("resize", this.#placeNext);
+    window.removeEventListener(KEYBOARD_EVENT, this.#placeNext);
+    window.visualViewport?.removeEventListener("scroll", this.#placeNext);
+    this.#stopWatchingModals?.();
+    this.#resize.disconnect();
+    this.#stack = null;
+  }
+
+  hostUpdated(): void {
+    const stack = this.#host.renderRoot.querySelector<HTMLElement>("[data-refusal-stack]");
+    if (stack !== this.#stack) {
+      if (this.#stack !== null) this.#resize.unobserve(this.#stack);
+      this.#stack = stack;
+      if (stack !== null) this.#resize.observe(stack);
+    }
+    this.place();
+  }
+
+  readonly #answer = (event: Event): void => {
+    event.stopPropagation();
+    (event as CustomEvent<{ box?: RefusalBox }>).detail.box = this;
+  };
+
+  report(from: RefusalFoot, foot: HTMLElement | undefined): void {
+    this.#from = from;
+    if (foot !== this.#foot) {
+      if (this.#foot !== undefined) this.#resize.unobserve(this.#foot);
+      this.#foot = foot;
+      if (foot !== undefined) this.#resize.observe(foot);
+    }
+    this.#host.requestUpdate();
+  }
+
+  leave(from: RefusalFoot): void {
+    if (from !== this.#from) return;
+    this.report(from, undefined);
+    this.#from = undefined;
+  }
+
+  readonly place = (): void => {
+    const stack = this.#stack;
+    const foot = this.#foot;
+    const { style } = this.#host;
+    if (foot === undefined) {
+      style.removeProperty("--till-foot-left");
+      style.removeProperty("--till-foot-width");
+    } else {
+      const left = foot.getBoundingClientRect().left + foot.clientLeft;
+      style.setProperty("--till-foot-left", `${left}px`);
+      style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
+    }
+    if (stack === null || foot === undefined) {
+      style.removeProperty("--till-refusal-top");
+      this.#leaveRoom(style, foot !== undefined);
+      this.#revealed = "";
+      return;
+    }
+    const dragging = foot.querySelector("till-drag-bin") !== null;
+    stack.style.visibility = dragging ? "hidden" : "";
+    const height = stack.offsetHeight;
+    const tokens = getComputedStyle(foot);
+    const gap = parseFloat(tokens.getPropertyValue("--wt-space-2"));
+    // The box's shadow (`--wt-shadow-2`: 0 8px 24px) reaches at most 16 px above it.
+    const clear = parseFloat(tokens.getPropertyValue("--wt-space-4"));
+    const bottom = innerHeight - foot.getBoundingClientRect().top + gap;
+    stack.style.bottom = `${bottom}px`;
+    style.setProperty("--till-refusal-top", `${bottom + height}px`);
+    style.setProperty("--till-refusal-room", `${height + gap + clear}px`);
+    const shown = `${height} ${stack.textContent}`;
+    if (dragging || shown === this.#revealed) return;
+    this.#revealed = shown;
+    const step = this.#from?.nextStep();
+    const over =
+      step && step.getBoundingClientRect().bottom - (innerHeight - bottom - height - clear);
+    if (over !== undefined && over > 0) scrollAreaOf(step!).scrollBy({ top: over });
+  };
+
+  /** Takes away the room under the next step but for the part the page is scrolled into, so the
+   * box going moves nothing. */
+  #leaveRoom(style: CSSStyleDeclaration, footShown: boolean): void {
+    const room = parseFloat(style.getPropertyValue("--till-refusal-room"));
+    const step = footShown && room > 0 ? this.#from?.nextStep() : undefined;
+    const area = step && scrollAreaOf(step);
+    const used = area ? area.scrollTop + area.clientHeight - (area.scrollHeight - room) : 0;
+    if (used > 0) style.setProperty("--till-refusal-room", `${used}px`);
+    else style.removeProperty("--till-refusal-room");
+  }
+
+  /** The person changed a dish, their next action: what was refused before it goes, except what
+   * became of a payment, which a dish does nothing about. */
+  dishChanged(
+    printBill: Pick<PrintBill, "errorShown" | "closeError">,
+    error: CounterError | undefined,
+  ): void {
+    if (printBill.errorShown() !== undefined) printBill.closeError();
+    if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) this.#clear();
+  }
+
+  /** `wordsOf` words an error: Print bill's, and the app's own. With a
+   * foot reported, one raised while a window is open is a band over the page's top until the window
+   * closes. */
+  render(
+    wordsOf: (error: CounterError) => string | TemplateResult,
+    printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
+    error: CounterError | undefined,
+  ) {
+    const unsent = this.#from?.unsent === true ? billUnsentText() : undefined;
+    const endUnsent = () => this.#from?.sayUnsent(false);
+    const said = error && wordsOf(error);
+    const closeError = () => {
+      this.#clear();
+      this.closed = error;
+      if (said === unsent) endUnsent();
+    };
+    const printError = printBill?.errorShown();
+    const shown: (Refusal | undefined)[] = [
+      printError && {
+        value: printError,
+        said: wordsOf(printError),
+        close: () => printBill!.closeError(),
+      },
+      // Retry and the PIN screen also read `boot.error`.
+      error && {
+        value: error,
+        said: said!,
+        close: error === "boot.error" ? undefined : closeError,
+      },
+    ];
+    if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
+      shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });
+    const saying = this.#foot === undefined ? undefined : (error ?? this.closed);
+    if (saying !== this.saying) {
+      this.saying = saying;
+      this.#from?.changed();
+    }
+    if (this.#foot === undefined)
+      return html`${shown.map((refusal) => (refusal ? errorNotice(refusal.said) : nothing))}`;
+    const covered = modalOpen();
+    const boxes = shown.map((refusal, at) =>
+      covered && refusal?.value !== this.#boxed[at] ? undefined : refusal,
+    );
+    this.#boxed = boxes.map((refusal) => refusal?.value);
+    const bands = shown.filter((refusal, at) => refusal !== boxes[at]);
+    return html`${
+      boxes.every((refusal) => refusal === undefined)
+        ? nothing
+        : html`<div data-refusal-stack>
+            ${boxes.map((refusal) => (refusal ? refusalBox(refusal) : nothing))}
+          </div>`
+    }${
+      bands.length === 0
+        ? nothing
+        : html`<div data-refusal-bands>${bands.map((refusal) => errorNotice(refusal!.said))}</div>`
+    }`;
+  }
+}
+
+/** `errorText` words a refusal shown by its code with nothing more than a link. */
+const holds = ({ value, said }: Refusal): WtBannerHolds =>
+  typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
+
+const refusalBox = (refusal: Refusal) =>
+  html`<wt-banner
+    class="error"
+    variant="floating-dismissible"
+    holds=${holds(refusal)}
+    close-label=${refusal.close ? t("equipment.close") : ""}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      refusal.close?.();
+    }}
+    ><span slot="message">${refusal.said}</span></wt-banner
+  >`;
+
+/** Tells the app which of a screen's elements matching `feet` is the foot now showing, and holds
+ * whether the screen's quiet Pay was tapped, in a place of its own so it replaces no other refusal. */
+export class RefusalFoot implements ReactiveController {
+  readonly #host: ReactiveElement;
+  readonly #feet: string;
+  readonly #steps: string;
+  #box?: RefusalBox | undefined;
+  #foot?: HTMLElement | undefined;
+  unsent = false;
+
+  /** `steps` holds the screen's next step: the lowest primary button shown in it. */
+  constructor(host: ReactiveElement, feet: string, steps: string) {
+    this.#host = host;
+    this.#feet = feet;
+    this.#steps = steps;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    const detail: { box?: RefusalBox } = {};
+    this.#host.dispatchEvent(new CustomEvent(ASK_EVENT, { detail, bubbles: true, composed: true }));
+    this.#box = detail.box;
+    this.#host.renderRoot.addEventListener("transitionend", this.#moved);
+  }
+
+  hostDisconnected(): void {
+    this.#host.renderRoot.removeEventListener("transitionend", this.#moved);
+    this.#foot = undefined;
+    this.#box?.leave(this);
+    this.#box = undefined;
+  }
+
+  hostUpdated(): void {
+    const foot = this.#shown(this.#feet);
+    if (foot === this.#foot) this.#box?.place();
+    else this.#box?.report(this, (this.#foot = foot));
+  }
+
+  #shown(selector: string): HTMLElement | undefined {
+    return [...this.#host.renderRoot.querySelectorAll<HTMLElement>(selector)].find(
+      (each) => each.closest("[hidden], [inert]") === null,
+    );
+  }
+
+  readonly #moved = (): void => this.#box?.place();
+
+  /** Whether the app's refusal box says `error`, or did until the person closed it. */
+  says(error: CounterError): boolean {
+    return this.#box?.saying === error;
+  }
+
+  changed(): void {
+    this.#host.requestUpdate();
+  }
+
+  nextStep(): HTMLElement | undefined {
+    const steps = this.#shown(this.#steps);
+    const buttons = steps === undefined ? [] : [...primaryButtons(steps)];
+    return buttons
+      .filter((button) => button.checkVisibility())
+      .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+  }
+
+  sayUnsent(unsent: boolean): void {
+    if (unsent === this.unsent) return;
+    this.unsent = unsent;
+    this.#box?.report(this, this.#foot);
+  }
+}
+
+/** The primary buttons in `root`, through the shadow roots of what it holds. */
+function* primaryButtons(root: Element | ShadowRoot): Generator<HTMLElement> {
+  for (const node of root.querySelectorAll<HTMLElement>("*")) {
+    if (node.matches('wt-button[variant="primary"]')) yield node;
+    if (node.shadowRoot !== null) yield* primaryButtons(node.shadowRoot);
+  }
+}
+
+export function endingRefusals(
+  order: WorkingOrderStore,
+  dishEdited: () => void,
+): WorkingOrderStore {
+  order.on("edited", dishEdited);
+  return order;
+}

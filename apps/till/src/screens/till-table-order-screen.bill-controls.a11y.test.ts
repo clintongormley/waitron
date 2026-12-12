@@ -11,6 +11,7 @@ import { partyBill, switcherParty } from "./till-table-order-screen.bill-switche
 import { mountFooter } from "./till-table-order-screen.panel-footer.test-helpers.js";
 import { beer, leaveMenuSheet, resized } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
+import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -231,8 +232,8 @@ describe.each(["light", "dark"] as const)("A803 quiet Pay, %s theme", (theme) =>
 
       await userEvent.click(pay);
       await el.updateComplete;
-      const alert = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-unsent]")!;
-      expect(alert.checkVisibility()).toBe(true);
+      const alert = (await payUnsent())!;
+      await expect.poll(() => alert.firstElementChild!.checkVisibility()).toBe(true);
       await expectNoA11yViolations(host);
     },
   );

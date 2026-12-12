@@ -58,16 +58,30 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
     await page.viewport(oldWidth, oldHeight);
   });
 
-  it("draws the red notice whole, 12px above the order's bar", async () => {
+  it("draws the red notice whole, 12px above the bar of an order still loading", async () => {
     const el = await tillApp();
     const order = await openPartyTable(el);
-    Object.assign(el, { errorKey: "held.stale" });
+    Object.assign(el, { tableOpening: true, errorKey: "held.stale" });
     await flush(el);
     await resized(order);
+    expect(order.shadowRoot!.querySelector(".loading-screen")).not.toBeNull();
     expectWhole(el, notice(el, "p.error"));
   });
 
-  it("draws the yellow menu-change notice whole under the red one, 12px apart", async () => {
+  it("leaves an open order's bar where it was when a refusal comes", async () => {
+    const el = await tillApp();
+    const order = await openPartyTable(el);
+    await resized(order);
+    const bar = order.shadowRoot!.querySelector("wt-top-bar")!;
+    const before = bar.getBoundingClientRect().top;
+    Object.assign(el, { errorKey: "held.stale" });
+    await flush(el);
+    await resized(order);
+    expect(notice(el, "wt-banner.error").checkVisibility()).toBe(true);
+    expect(bar.getBoundingClientRect().top).toBe(before);
+  });
+
+  it("draws the yellow menu-change notice whole at the top while the refusal floats above the order's foot", async () => {
     const el = await tillApp();
     const order = await openPartyTable(el);
     Object.assign(el, { errorKey: "held.stale", basketStale: true });
@@ -78,8 +92,10 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
       "The menu has changed.",
     );
     expectWhole(el, refresh);
-    const error = notice(el, "p.error").getBoundingClientRect();
-    expect(refresh.getBoundingClientRect().top - error.bottom).toBe(12);
+    const error = notice(el, "wt-banner.error").getBoundingClientRect();
+    const dock = order.shadowRoot!.querySelector(".order-dock")!.getBoundingClientRect();
+    expect(dock.top - error.bottom).toBeCloseTo(8);
+    expect(error.top).toBeGreaterThan(refresh.getBoundingClientRect().bottom);
   });
 
   it("keeps the notices' own 12px margin on the floor, with no table's order open", async () => {

@@ -25,6 +25,7 @@ export function dangerPanelIcon(name: DangerPanelIcon) {
 
 const iconSize = css`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`;
 const columnGap = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
+const blockPadding = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
 const titleSize = css`calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4)`;
 
 /**
@@ -42,8 +43,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex-wrap: wrap;
       align-items: center;
       gap: var(--wt-space-2) ${columnGap};
-      padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
-        calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+      padding: ${blockPadding} calc(var(--wt-space-3) + var(--wt-space-1) / 2);
       border: 0;
       border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
       background: var(--wt-color-notice-danger-tint);
@@ -102,9 +102,9 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex-basis: calc(100% - ${iconSize} - ${columnGap});
     }
 
-    /* The icon sits level with the title's first line, however many lines the words take and whether
-       a button shares their line. Without anchor-scope support it stays in the row, centred on the
-       words. */
+    /* The icon sits level with the title's first line, except in a floating refusal holding one
+       message and no button, where it is centred on the box. Without anchor-scope support it stays in
+       the row, centred on the words. */
     @supports (anchor-scope: --a) {
       :where(${at}:has(> [data-danger-icon])) {
         position: relative;
@@ -128,6 +128,11 @@ export function dangerPanelStyles(panel: string): CSSResult {
         font-size: ${titleSize};
       }
 
+      ${at}[data-floating-refusal="sentence"] > [data-danger-icon] {
+        inset-block: 0;
+        margin-block: auto;
+      }
+
       ${at}:has(> [data-danger-icon]) > :is([data-danger-title], [data-danger-words]) {
         margin-inline-start: calc(${iconSize} + ${columnGap});
       }
@@ -137,18 +142,39 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex-wrap: nowrap;
       padding-block: 0;
       border: 1px solid var(--wt-color-danger-pulse-dim);
+      min-block-size: var(--wt-floating-refusal-min-size, auto);
       border-radius: var(--wt-radius-lg);
+      font-size: var(--wt-floating-refusal-font-size);
+      line-height: 1.35;
+    }
+
+    ${at}[data-floating-refusal]:has(> wt-icon-button) {
+      padding-inline-end: 0;
     }
 
     ${at}[data-floating-refusal] > [data-danger-title] {
       flex-basis: 0;
+      margin-block: var(--wt-space-1);
       font: inherit;
+      text-wrap: pretty;
     }
 
     ${at}[data-floating-refusal] > wt-icon-button {
       flex: none;
       margin: 0;
       --wt-font-size-md: var(--wt-space-4);
+    }
+
+    ${at}[data-floating-refusal="parts"] > [data-danger-title] {
+      margin-block: ${blockPadding};
+    }
+
+    /* Level with the warning sign, which without anchor-scope support is centred, as the button is. */
+    @supports (anchor-scope: --a) {
+      ${at}[data-floating-refusal="parts"] > wt-icon-button {
+        align-self: flex-start;
+        margin-block-start: calc(${blockPadding} + (${iconSize} - var(--wt-tap-min)) / 2);
+      }
     }
 
     ${at}[data-floating-refusal] > wt-icon-button::part(button) {

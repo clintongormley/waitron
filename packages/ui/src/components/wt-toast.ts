@@ -28,14 +28,13 @@ export class WtToast extends LitElement {
         gap: var(--wt-space-1);
         padding: var(--wt-space-1);
         border: 1px solid var(--wt-color-border);
-        border-inline-start-width: var(--wt-space-1);
-        border-inline-start-color: var(--wt-color-primary);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface-raised);
         color: var(--wt-color-text);
         box-shadow: var(--wt-shadow-2);
       }
       :host([tone="error"]) .toast {
+        border-inline-start-width: var(--wt-space-1);
         border-inline-start-color: var(--wt-color-danger);
       }
       button {

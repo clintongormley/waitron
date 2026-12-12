@@ -1608,6 +1608,111 @@ test("phone summaries retain accessible repeated headings and place a refusal be
   await expect.poll(() => Math.abs(box(panel).top - box(group).bottom)).toBeLessThanOrEqual(1);
 });
 
+test.each([390, 1440])(
+  "a refusal stands 4 px under the headings, and at the top of a list without them (%d px)",
+  async (width) => {
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const panel = await tableWithRefusal(3, width);
+      const table = panel.closest("wt-data-table") as WtDataTable<string>;
+      const root = table.shadowRoot!;
+      const top = () => panel.shadowRoot!.querySelector("[part=bar]")!.getBoundingClientRect().top;
+      await expect
+        .poll(() => top() - root.querySelector("thead")!.getBoundingClientRect().bottom)
+        .toBeCloseTo(4, 1);
+
+      table.rows = [];
+      await table.updateComplete;
+      expect(root.querySelector("thead")).toBeNull();
+      await expect
+        .poll(() => top() - root.querySelector(".table-rows")!.getBoundingClientRect().top)
+        .toBeCloseTo(0, 1);
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
+
+test("on a phone, a refusal stands 4 px under the count line of a tree's one top row, and at the top of a list with several", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const panel = await tableWithRefusal(1, 390);
+    const table = panel.closest("wt-data-table") as WtDataTable<Row>;
+    const root = table.shadowRoot!;
+    table.rowKey = (row) => row.id;
+    table.rowParent = (row) => row.parent;
+    table.phoneRow = (row) => ({
+      title: row.name,
+      disclosure: row.parent === null ? { label: "1 category, 2 products" } : undefined,
+    });
+    table.rows = [
+      { id: "all", parent: null, name: "All products", status: "active" },
+      ...rows.map((row) => ({ ...row, parent: row.parent ?? "all" })),
+    ];
+    await table.updateComplete;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(table.hasAttribute("phone-rows")).toBe(true);
+    const top = () => panel.shadowRoot!.querySelector("[part=bar]")!.getBoundingClientRect().top;
+    const countLine = (key: string) =>
+      root
+        .querySelector(`tr[data-row-key="${key}"] [part="phone-row-disclosure"]`)!
+        .getBoundingClientRect().bottom;
+    await expect.poll(() => top() - countLine("all")).toBeCloseTo(4, 1);
+
+    table.rows = rows;
+    await table.updateComplete;
+    await expect.poll(() => top() - countLine("food")).toBeLessThan(0);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+test("on a phone, a refusal under a tree's count line is at least 54 px tall and covers the first child row's text", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const panel = await tableWithRefusal(1, 390);
+    panel.setAttribute("message", "Request unsuccessful, please try again.");
+    const table = panel.closest("wt-data-table") as WtDataTable<Row>;
+    table.rowKey = (row) => row.id;
+    table.rowParent = (row) => row.parent;
+    table.phoneRow = (row) => ({
+      title: row.name,
+      disclosure: { label: row.parent === null ? "1 category, 2 products" : "0 products" },
+    });
+    table.rows = [
+      { id: "all", parent: null, name: "All products", status: "active" },
+      { id: "food", parent: "all", name: "Food", status: "active" },
+      { id: "drinks", parent: "all", name: "Drinks", status: "active" },
+    ];
+    await table.updateComplete;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const box = () => panel.shadowRoot!.querySelector("[part=bar]")!.getBoundingClientRect();
+    const textBottom = (words: string) => {
+      const walker = document.createTreeWalker(
+        table.shadowRoot!.querySelector('tr[data-row-key="food"]')!,
+        NodeFilter.SHOW_TEXT,
+      );
+      while (walker.nextNode()) {
+        if (walker.currentNode.textContent!.trim() !== words) continue;
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        return range.getBoundingClientRect().bottom;
+      }
+      throw new Error(`no "${words}" in the first child row`);
+    };
+    await expect.poll(() => box().height).toBeGreaterThanOrEqual(54);
+    expect(box().bottom).toBeGreaterThan(textBottom("Food"));
+    expect(box().bottom).toBeGreaterThan(textBottom("0 products"));
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
   const panel = await tableWithRefusal(35, 390);
   host.style.height = "340px";

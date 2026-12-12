@@ -125,11 +125,6 @@ export const orderLayoutStyles = css`
     margin-inline-end: 0;
   }
 
-  /* What the dock holds above the foot stays where the screen's padding puts it. */
-  .order-dock .pay-unsent {
-    margin-inline: var(--order-end-reach);
-  }
-
   /* The dialogs after the order draw nothing while closed, so they take no gap under the dock. */
   .screen > .layout ~ :not(.order-dock) {
     margin-block-start: calc(-1 * var(--wt-space-4));

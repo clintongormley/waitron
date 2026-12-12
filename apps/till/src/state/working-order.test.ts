@@ -2398,3 +2398,61 @@ describe("setEndedPeriods", () => {
     expect(changed).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('WorkingOrderStore "edited"', () => {
+  /** Two coffees and a ham, then each event `change` raises, in order. */
+  function raisedBy(change: (store: DraftStore) => void): string[] {
+    const store = new DraftStore();
+    store.loadFrom("draft", [
+      { product: { ...coffee, menuItemId: "offer-coffee" }, quantity: "2", makeAt: "bar" },
+      { product: ham, quantity: "1" },
+    ]);
+    const raised: string[] = [];
+    store.on("edited", () => raised.push("edited"));
+    store.on("changed", () => raised.push("changed"));
+    change(store);
+    return raised;
+  }
+  const undone = (store: DraftStore) => store.restoreLines(store.snapshotForUndo());
+
+  it.each<[string, (store: DraftStore) => void]>([
+    ["adds a dish", (store) => store.addProduct(ham, "1")],
+    ["changes its quantity", (store) => store.setLineQuantity(0, "3")],
+    ["writes a note", (store) => store.setLineExtras(0, { note: "no ice" })],
+    [
+      "changes its details",
+      (store) => void store.setLineDetails(0, { quantity: "2", note: "hot", selection: {} }),
+    ],
+    ["moves it to a course", (store) => store.setLineCourse(0, "drinks")],
+    ["moves it to a group", (store) => store.setLinePlaces([0], { kind: "new", slot: 1 })],
+    ["chooses where it is made", (store) => store.setLineMakeAt(0, "kitchen")],
+    ["splits it", (store) => store.splitLine(0)],
+    ["removes it", (store) => store.removeLine(0)],
+    ["undoes a removal", undone],
+  ])("comes before the change when the person %s", (_, change) => {
+    expect(raisedBy(change)).toEqual(["edited", "changed"]);
+  });
+
+  it.each<[string, (store: DraftStore) => void]>([
+    ["a station no longer listed", (store) => store.setLineMakeAt(0, undefined)],
+    ["dishes brought from another order", (store) => store.appendLines([...store.lines])],
+    ["a new menu's lines", (store) => store.adoptLines(new Map([[0, { ...store.lines[0]! }]]))],
+    ["the lines a send took", (store) => store.removeLines([store.lines[0]!])],
+    ["the box's copy", (store) => store.loadFrom("draft", [...store.lines])],
+    ["a dish the box calls unavailable", (store) => store.setUnavailableOnServer([true])],
+    ["a dish marked blocked", (store) => store.setBlocked(["period_ended"])],
+    ["another person holding the order", (store) => void (store.ownershipLocked = true)],
+    ["a send", (store) => void (store.sending = true)],
+  ])("stays quiet for %s", (_, change) => {
+    expect(raisedBy(change)).toEqual(["changed"]);
+  });
+
+  it("stays quiet for a dish the order refuses", () => {
+    expect(
+      raisedBy((store) => {
+        store.canSelectProduct = () => false;
+        store.addProduct(ham, "1");
+      }),
+    ).toEqual([]);
+  });
+});

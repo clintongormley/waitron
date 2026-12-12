@@ -92,6 +92,7 @@ export const tableRefusalStyles = css`
   .table-rows {
     display: contents;
     --wt-refusal-heading-size: 0px;
+    --wt-floating-refusal-min-size: auto;
   }
 
   .table-rows:is([data-refusal], :has(> [data-first-read-failed])) {
@@ -107,6 +108,10 @@ export const tableRefusalStyles = css`
     --wt-floating-refusal-position: relative;
   }
 
+  .table-rows[data-refusal]:has(> .scroll thead) > slot::slotted(*) {
+    padding-block-start: calc(var(--wt-refusal-heading-size) + var(--wt-space-1));
+  }
+
   /* The panel shares the rows' grid cell without sitting inside their clipping box. */
   .table-rows[data-refusal] > .scroll,
   .table-rows[data-refusal]:has(> .scroll) > slot::slotted(*) {
@@ -115,7 +120,12 @@ export const tableRefusalStyles = css`
 `;
 
 export function tableHeading(root: ParentNode): Element | null {
-  return root.querySelector("thead, tr[data-repeated-headings]");
+  const heading = root.querySelector("thead, tr[data-repeated-headings]");
+  if (!(root instanceof ShadowRoot && root.host.hasAttribute("phone-rows"))) return heading;
+  // Phone rows hide the headings, so a tree's one top row, which holds every other row, heads the list.
+  const tops = root.querySelectorAll('tbody > tr[aria-level="1"]');
+  const countLine = tops.length === 1 && tops[0]!.querySelector('[part="phone-row-disclosure"]');
+  return countLine || heading;
 }
 
 export function padTableScrollForHeading(root: ParentNode): void {
@@ -130,9 +140,12 @@ export function padTableScrollForHeading(root: ParentNode): void {
     scroll && bounds && !sticky
       ? bounds.bottom - scroll.getBoundingClientRect().top + scroll.scrollTop
       : headingHeight + (scroll?.clientTop ?? 0);
-  root
-    .querySelector<HTMLElement>(".table-rows")
-    ?.style.setProperty("--wt-refusal-heading-size", `${offset}px`);
+  const rows = root.querySelector<HTMLElement>(".table-rows");
+  rows?.style.setProperty("--wt-refusal-heading-size", `${offset}px`);
+  // Tall enough to cover the first child row's two lines, so no strip of them shows below the box.
+  if (head?.matches('[part="phone-row-disclosure"]'))
+    rows?.style.setProperty("--wt-floating-refusal-min-size", "54px");
+  else rows?.style.removeProperty("--wt-floating-refusal-min-size");
 }
 
 export function placeRowRefusal(event: Event): void {
