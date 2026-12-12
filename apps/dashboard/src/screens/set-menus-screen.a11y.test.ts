@@ -47,9 +47,11 @@ it.each([
   );
   const table = page.elementLocator(el).getByRole("table");
   await expect.element(table.getByRole("link", { name: "Lunch menus" })).toBeVisible();
-  const layout = width === 390 ? "narrow" : "wide";
-  await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")?.className).toBe(layout);
-  if (width === 390) await expect.element(table.getByText("Offered on")).toBeVisible();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-data-table")?.hasAttribute("phone-rows"))
+    .toBe(width === 390);
+  if (width === 390)
+    await expect.element(table.getByText("Offered on: Lunch menus", { exact: true })).toBeVisible();
   else await expect.element(table.getByRole("columnheader", { name: "Offered on" })).toBeVisible();
   const unused = table.getByText("Not on any menu", { exact: true });
   await expect.element(unused).toBeVisible();

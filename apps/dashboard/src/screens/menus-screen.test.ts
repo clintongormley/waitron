@@ -57,7 +57,7 @@ import type { ProductEditor } from "../widgets/product-editor.js";
 import type { SectionAddProducts } from "../widgets/section-add-products.js";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { decimal, type MenuStructureSaveInput } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -1291,6 +1291,30 @@ async function at(
   }
 }
 
+function phoneRowPiece(
+  el: MenusScreen,
+  id: string,
+  name: "title" | "end" | "detail",
+): HTMLElement | null {
+  return table(el).shadowRoot.querySelector<HTMLElement>(
+    `tr[data-row-key="${id}"] [part="phone-row-${name}"]`,
+  );
+}
+
+/** A phone row's name, what ends the name's line, and the details, "" for a piece not drawn. */
+function phoneRowText(el: MenusScreen, id: string): string[] {
+  return (["title", "end", "detail"] as const).map((name) =>
+    text(phoneRowPiece(el, id, name)).replaceAll("\u00a0", " "),
+  );
+}
+
+/** A page wide enough for the menus list's columns. */
+async function widePage(): Promise<void> {
+  const size = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1280, 900);
+}
+
 describe("the menus list's heading row", () => {
   it.each([
     [[1280, 900], "en-GB"],
@@ -1424,6 +1448,7 @@ describe("a menus list row", () => {
   });
 
   it("opens its menu once from a real click on the name", async () => {
+    await widePage();
     const opens = countOpens();
     const el = await mount();
     await table(el).updateComplete;
@@ -1433,6 +1458,7 @@ describe("a menus list row", () => {
   });
 
   it("gives the menu row its editor address and opens once from Enter", async () => {
+    await widePage();
     const opens = countOpens();
     const el = await mount();
     await table(el).updateComplete;
@@ -1449,6 +1475,7 @@ describe("a menus list row", () => {
   });
 
   it("keeps the row menu and the sort heading to themselves", async () => {
+    await widePage();
     const opens = countOpens();
     const el = await mount();
     await table(el).updateComplete;
@@ -1514,9 +1541,11 @@ it.each([
       expect(search).not.toBeNull();
       expect(search!.getAttribute("aria-label")).toBe(label);
       const names = () =>
-        [...list.shadowRoot.querySelectorAll('tbody [part="name"]')].map((row) =>
-          row.textContent!.trim(),
-        );
+        [
+          ...list.shadowRoot.querySelectorAll(
+            `tbody [part="${width === 390 ? "phone-row-title" : "name"}"]`,
+          ),
+        ].map((row) => row.textContent!.trim());
       await userEvent.fill(search!, "lunch");
       await vi.waitFor(() => expect(names()).toEqual(["Lunch Menu"]));
       await userEvent.fill(search!, "Dinner");
@@ -1571,7 +1600,7 @@ describe("the menus list's columns", () => {
           await table(el).updateComplete;
           expect(table(el).shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2);
         });
-        expect(table(el).classList.contains("narrow")).toBe(true);
+        expect(table(el).hasAttribute("phone-rows")).toBe(true);
         expect(table(el).shadowRoot.querySelector(".columns-trigger")).toBeNull();
       });
     });
@@ -1583,7 +1612,7 @@ describe("the menus list's columns", () => {
         await click(el, "back");
         await vi.waitFor(() => expect(table(el)).not.toBeNull());
         await table(el).updateComplete;
-        expect(table(el).classList.contains("narrow")).toBe(true);
+        expect(table(el).hasAttribute("phone-rows")).toBe(true);
       });
     });
   });
@@ -1607,9 +1636,11 @@ describe("the menus list's columns", () => {
         expect(heads()).not.toContain(t("menus.status"));
       });
       await vi.waitFor(() =>
-        expect(text(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"] td'))).toBe(
-          `Lunch Menu Published · 1 h 15 min ago Unpublished changes`,
-        ),
+        expect(phoneRowText(el, "menu-lunch")).toEqual([
+          "Lunch Menu",
+          "Published",
+          "1 h 15 min ago Unpublished changes",
+        ]),
       );
       expect(table(el).shadowRoot.querySelector(".columns-trigger")).toBeNull();
     });
@@ -1673,6 +1704,16 @@ describe("the menus list's Status column and its changes link", () => {
       await table(el).updateComplete;
       // The publication time's words are drawn a moment after the state's label.
       expect(statusOf(el, "menu-dinner")).toMatch(new RegExp(`^${t("menu_status.current")} · \\S`));
+    });
+    return el;
+  }
+
+  async function listedOnPhone(client: Api): Promise<MenusScreen> {
+    const el = await mount(client);
+    await vi.waitFor(async () => {
+      await table(el).updateComplete;
+      expect(table(el).hasAttribute("phone-rows")).toBe(true);
+      expect(phoneRowText(el, "menu-dinner")[2]).toMatch(/^20 Sep 18:00/);
     });
     return el;
   }
@@ -1744,23 +1785,34 @@ describe("the menus list's Status column and its changes link", () => {
     });
   });
 
-  it.each(["en-GB", "es-ES"])(
-    "keeps the dot and the time on the state's line at phone width (%s)",
-    async (locale) => {
-      await at([390, 844], locale, async () => {
-        const el = await mount(mixed());
+  it.each([
+    [390, "en-GB"],
+    [390, "es-ES"],
+    [320, "es-ES"],
+  ] as const)(
+    "keeps each dot with its link, and the time whole, on a phone (%i px, %s)",
+    async (width, locale) => {
+      await at([width, 844], locale, async () => {
+        const el = await mount(clashing());
         await vi.waitFor(async () => {
           await table(el).updateComplete;
-          expect(statusOf(el, "menu-lunch")).toMatch(/ · \S/);
+          expect(table(el).hasAttribute("phone-rows")).toBe(true);
+          expect(clashLink(el, "menu-lunch")).not.toBeNull();
         });
-        const state = table(el).shadowRoot.querySelector<HTMLElement>(
-          '[data-test="status-menu-lunch"]',
-        )!;
-        const time = state.querySelector<HTMLElement>('[part~="time"]')!;
-        const line = firstLine(state);
-        for (const box of time.getClientRects()) {
-          expect(box.top).toBeLessThan(line.bottom);
-          expect(box.bottom).toBeGreaterThan(line.top);
+        const detail = phoneRowPiece(el, "menu-lunch", "detail")!;
+        expect(detail.querySelector('[part="time"]')!.getClientRects()).toHaveLength(1);
+        const box = detail.getBoundingClientRect();
+        for (const anchor of [link(el, "menu-lunch")!, clashLink(el, "menu-lunch")!]) {
+          const dot = anchor
+            .parentElement!.querySelector("dashboard-status-dot")!
+            .getBoundingClientRect();
+          const line = firstLine(anchor);
+          expect(dot.width).toBeGreaterThan(0);
+          expect(dot.top).toBeGreaterThan(line.top);
+          expect(dot.bottom).toBeLessThan(line.bottom);
+          expect(line.left - dot.right, "one space between them").toBeCloseTo(dot.width, 0);
+          expect(dot.left).toBeGreaterThanOrEqual(box.left);
+          expect(line.right).toBeLessThanOrEqual(box.right);
         }
       });
     },
@@ -1941,6 +1993,7 @@ describe("the menus list's Status column and its changes link", () => {
   });
 
   it("leaves a click on the clash link with a modifier key to the browser", async () => {
+    await widePage();
     const opens = opened();
     const el = await listed(clashing());
     const seen: boolean[] = [];
@@ -2102,6 +2155,7 @@ describe("the menus list's Status column and its changes link", () => {
   });
 
   it("opens the Preview tab from Enter on the focused link", async () => {
+    await widePage();
     const opens = opened();
     const el = await listed(mixed());
     link(el, "menu-lunch")!.focus();
@@ -2111,6 +2165,7 @@ describe("the menus list's Status column and its changes link", () => {
   });
 
   it("leaves a click with a modifier key to the browser, such as opening a new tab", async () => {
+    await widePage();
     const opens = opened();
     const el = await listed(mixed());
     const seen: boolean[] = [];
@@ -2170,18 +2225,26 @@ describe("the menus list's Status column and its changes link", () => {
     [1280, 900],
     [390, 844],
   ] as const)(
-    "starts each menu's name, and on a phone its state, under the Name heading's text (%i px)",
+    "starts each menu's name under the Name heading's text, or on a phone in line with its details, its state ending the name's line (%i px)",
     async (width, height) => {
       await at([width, height], "en-GB", async () => {
-        const el = await listed(mixed());
-        const heading = firstLine(table(el).shadowRoot.querySelector("thead th")!);
+        const phone = width === 390;
+        const el = await (phone ? listedOnPhone : listed)(mixed());
+        // The time is drawn inside its own element, so a phone's details start at its box.
+        const time = (id: string) =>
+          phoneRowPiece(el, id, "detail")!.querySelector('[part="time"]')!.getBoundingClientRect();
+        const start = phone
+          ? time("menu-lunch").left
+          : firstLine(table(el).shadowRoot.querySelector("thead th")!).left;
         // The Name heading also carries its sort arrow.
         expect(text(table(el).shadowRoot.querySelector("thead th"))).toMatch(/^Name\b/);
         for (const id of ["menu-lunch", "menu-dinner", "menu-brunch"]) {
           const item = row(el, id);
           const activator = item.querySelector<HTMLAnchorElement>("a.row-activate")!;
-          const name = firstLine(item.querySelector('[part="name"]')!);
-          expect(Math.abs(name.left - heading.left), id).toBeLessThanOrEqual(1);
+          const name = firstLine(
+            item.querySelector(`[part="${phone ? "phone-row-title" : "name"}"]`)!,
+          );
+          expect(Math.abs(name.left - start), id).toBeLessThanOrEqual(1);
           expect(
             activator.getBoundingClientRect().height,
             `${id}'s tap height`,
@@ -2201,29 +2264,41 @@ describe("the menus list's Status column and its changes link", () => {
             `${id}'s focus ring inside the table`,
           ).toBeGreaterThanOrEqual(edge + 1);
           activator.blur();
-          if (width === 390) {
-            const state = firstLine(
-              table(el).shadowRoot.querySelector(`[data-test="status-${id}"]`)!,
+          if (phone) {
+            const state = firstLine(phoneRowPiece(el, id, "end")!);
+            expect(Math.abs(state.bottom - name.bottom), `${id}'s state`).toBeLessThanOrEqual(1);
+            expect(state.left).toBeGreaterThan(name.right);
+            expect(state.right).toBeLessThanOrEqual(
+              item.querySelector("wt-row-actions")!.getBoundingClientRect().left,
             );
-            expect(Math.abs(state.left - heading.left), `${id}'s state`).toBeLessThanOrEqual(1);
+            if (id === "menu-brunch") expect(phoneRowPiece(el, id, "detail")).toBeNull();
+            else {
+              expect(Math.abs(time(id).left - start), `${id}'s details`).toBeLessThanOrEqual(1);
+              expect(time(id).top).toBeGreaterThanOrEqual(name.bottom - 1);
+            }
           }
         }
       });
     },
   );
 
-  it("stacks the state and the changes link under the name at phone width, with no column chooser", async () => {
+  it("ends the name's line with the state and puts the time and the changes link under it at phone width, with no column chooser", async () => {
     await at([390, 844], "en-GB", async () => {
       const opens = opened();
-      const el = await listed(mixed());
+      const el = await listedOnPhone(mixed());
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       const first = row(el, "menu-lunch").querySelector("td")!;
-      expect(text(first)).toBe("Lunch Menu Published · 1 h 15 min ago Unpublished changes");
+      expect(phoneRowText(el, "menu-lunch")).toEqual([
+        "Lunch Menu",
+        "Published",
+        "1 h 15 min ago Unpublished changes",
+      ]);
       expect(link(el, "menu-lunch")!.closest("td")).toBe(first);
       expect(mark(el, "menu-lunch")!.closest("td")).toBe(first);
-      expect(text(row(el, "menu-dinner").querySelector("td"))).toBe(
-        "Dinner Menu Published · 20 Sep 18:00",
-      );
+      const under = link(el, "menu-lunch")!.getBoundingClientRect().top;
+      const time = phoneRowPiece(el, "menu-lunch", "detail")!.querySelector('[part="time"]')!;
+      expect(under).toBeGreaterThanOrEqual(time.getBoundingClientRect().bottom - 1);
+      expect(phoneRowText(el, "menu-dinner")).toEqual(["Dinner Menu", "Published", "20 Sep 18:00"]);
       expect(link(el, "menu-dinner")).toBeNull();
       expect(mark(el, "menu-dinner")).toBeNull();
       expect(table(el).shadowRoot.querySelector(".columns-trigger")).toBeNull();
@@ -2242,7 +2317,7 @@ describe("the menus list's Status column and its changes link", () => {
     });
   });
 
-  it("keeps Status shown when it is saved hidden under the list's own key, and stacks it on a phone", async () => {
+  it("keeps Status shown when it is saved hidden under the list's own key, and on a phone", async () => {
     localStorage.setItem(`${LIST_KEY}:columns`, JSON.stringify({ status: false }));
     await at([1280, 900], "en-GB", async () => {
       const el = await mount(mixed());
@@ -2254,9 +2329,11 @@ describe("the menus list's Status column and its changes link", () => {
       expect(link(el, "menu-lunch")!.closest("td")).toBe(statusColumnCell(el, "menu-lunch"));
       await at([390, 844], "en-GB", async () => {
         await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
-        expect(text(row(el, "menu-lunch").querySelector("td"))).toBe(
-          "Lunch Menu Published · 1 h 15 min ago Unpublished changes",
-        );
+        expect(phoneRowText(el, "menu-lunch")).toEqual([
+          "Lunch Menu",
+          "Published",
+          "1 h 15 min ago Unpublished changes",
+        ]);
       });
     });
   });
@@ -2337,10 +2414,10 @@ describe("the menus list's Status column and its changes link", () => {
   }
 
   describe.each([
-    [600, "en-GB"],
-    [600, "es-ES"],
-    [700, "en-GB"],
-    [700, "es-ES"],
+    [769, "en-GB"],
+    [769, "es-ES"],
+    [800, "en-GB"],
+    [800, "es-ES"],
     [790, "en-GB"],
     [790, "es-ES"],
     [816, "en-GB"],
@@ -2383,7 +2460,7 @@ describe("the menus list's Status column and its changes link", () => {
   });
 
   it("opens the Preview tab, and not the row, from the link in the Status cell", async () => {
-    await at([700, 900], "en-GB", async () => {
+    await at([800, 900], "en-GB", async () => {
       const opens = opened();
       const el = await listed(mixed());
       await threeColumns(el);
@@ -2395,14 +2472,14 @@ describe("the menus list's Status column and its changes link", () => {
 
   it.each([
     ["wide Status", [1280, 900], 1],
-    ["Status", [700, 900], 1],
+    ["Status", [800, 900], 1],
     ["phone-width Name", [390, 844], 0],
   ] as const)(
     "opens the menu once from a click on the %s cell's blank space beside its link",
     async (_, size, column) => {
       await at([...size], "en-GB", async () => {
         const opens = opened();
-        const el = await listed(mixed());
+        const el = await (column === 0 ? listedOnPhone : listed)(mixed());
         const structure = "/menus/menu/menu-lunch/view/structure";
         // The cell's padding corner, and the padding past the link's end on its line.
         for (const point of ["corner", "past the link"] as const) {
@@ -2432,7 +2509,7 @@ describe("the menus list's Status column and its changes link", () => {
   );
 
   it("keeps the focus on a row's link when the list narrows to the phone layout", async () => {
-    await at([700, 900], "en-GB", async () => {
+    await at([800, 900], "en-GB", async () => {
       const opens = opened();
       const el = await listed(mixed());
       await threeColumns(el);
@@ -2441,7 +2518,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(before.closest("td")).toBe(row(el, "menu-lunch").querySelectorAll("td")[0]);
       before.focus();
       await page.viewport(390, 844);
-      await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
+      await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
       await table(el).updateComplete;
       const after = row(el, "menu-lunch").querySelector<HTMLAnchorElement>("a.row-activate")!;
       expect(after.closest("td")).toBe(row(el, "menu-lunch").querySelectorAll("td")[0]);
@@ -2456,7 +2533,7 @@ describe("the menus list's Status column and its changes link", () => {
   it("opens the menu once from a real click on the phone-width Actions cell's blank space", async () => {
     await at([390, 844], "en-GB", async () => {
       const opens = opened();
-      const el = await listed(mixed());
+      const el = await listedOnPhone(mixed());
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       const cell = row(el, "menu-lunch").querySelector<HTMLElement>("td[data-pinned]")!;
       const activator = row(el, "menu-lunch").querySelector<HTMLAnchorElement>("a.row-activate")!;
@@ -2476,6 +2553,187 @@ describe("the menus list's Status column and its changes link", () => {
       const structure = "/menus/menu/menu-lunch/view/structure";
       await vi.waitFor(() => expect(location.pathname).toBe(structure));
       expect(opens()).toEqual([structure]);
+    });
+  });
+
+  describe("on a phone", () => {
+    const period = (
+      label: string,
+      menuId: string,
+      staffMenuIds: string[] = [],
+      href: string | undefined = `/periods/period/${label.toLowerCase()}`,
+    ): MenuPeriodUsage => ({ periodId: label, label, menuId, staffMenuIds, href });
+
+    /** Lunch has every detail, Dinner only its date and a staff period with no link, Brunch is
+     * unpublished and unused. */
+    async function phoneList(periods?: MenuPeriodUsage[]): Promise<MenusScreen> {
+      const client = mixed({
+        listMenus: vi
+          .fn()
+          .mockResolvedValue([{ ...menus[0]!, onlineAddress: "lunch" }, menus[1]!, BRUNCH]),
+        getMenuStatuses: vi.fn().mockResolvedValue({
+          ...statuses(),
+          "menu-lunch": { ...statuses()["menu-lunch"], clashes: 2 },
+          "menu-brunch": { state: "unpublished", clashes: 0 },
+        }),
+        getCustomerMenuCloudStatus: async () => ({
+          status: "ready",
+          origin: "https://cafe.example.test",
+        }),
+      });
+      const el = await mount(client);
+      if (periods)
+        el.menuPeriodUsage = {
+          watch(publish) {
+            publish(periods);
+            return () => {};
+          },
+        } satisfies MenuPeriodUsageProvider;
+      await vi.waitFor(async () => {
+        await el.updateComplete;
+        await table(el).updateComplete;
+        expect(table(el).hasAttribute("phone-rows")).toBe(true);
+        expect(phoneRowText(el, "menu-lunch")[2]).toContain("/lunch");
+        if (periods) expect(phoneRowText(el, "menu-brunch")[2]).not.toBe("");
+      });
+      return el;
+    }
+
+    it.each([
+      ["en-GB", "1 h 15 min ago", "20 Sep 18:00"],
+      ["es-ES", "hace 1 h 15 min", "20 sep 18:00"],
+    ] as const)(
+      "draws the name, the state at the end of its line, the details and the two problems (%s)",
+      async (locale, lunchTime, dinnerTime) => {
+        await at([390, 844], locale, async () => {
+          const published = t("menu_status.current");
+          const staff = t("menus.period_staff");
+          const el = await phoneList([
+            period("Lunch", "menu-lunch"),
+            period("Dinner", "menu-lunch"),
+            period("Late bar", "elsewhere", ["menu-lunch"]),
+            { ...period("Breakfast", "elsewhere", ["menu-dinner"]), href: undefined },
+          ]);
+          expect(text(phoneRowPiece(el, "menu-lunch", "title"))).toBe("Lunch Menu");
+          expect(text(phoneRowPiece(el, "menu-lunch", "end"))).toBe(published);
+          expect(phoneRowText(el, "menu-lunch")[2]).toBe(
+            [
+              `${lunchTime} · ${t("menus.period_starts")}: Lunch, Dinner`,
+              `${staff}: Late bar`,
+              `${t("customer_menu.online")}: /lunch ${t("menus.changes_link")} ${fill("menus.price_clashes", { count: "2" })}`,
+            ].join(" · "),
+          );
+          const name = phoneRowPiece(el, "menu-lunch", "title")!;
+          expect(firstLine(phoneRowPiece(el, "menu-lunch", "end")!).bottom).toBeCloseTo(
+            firstLine(name).bottom,
+            0,
+          );
+          const time = phoneRowPiece(el, "menu-lunch", "detail")!.querySelector('[part="time"]')!;
+          expect(time.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+            name.getBoundingClientRect().bottom - 1,
+          );
+          const changes = link(el, "menu-lunch")!.getBoundingClientRect();
+          const clashes = clashLink(el, "menu-lunch")!.getBoundingClientRect();
+          expect(clashes.top, "the problems side by side").toBeCloseTo(changes.top, 0);
+          expect(clashes.left).toBeGreaterThan(changes.right);
+          const address = row(el, "menu-lunch").querySelector('[part="online-link"]')!;
+          expect(changes.top, "the problems under the details").toBeGreaterThanOrEqual(
+            address.getBoundingClientRect().bottom - 1,
+          );
+          expect(text(phoneRowPiece(el, "menu-dinner", "end"))).toBe(published);
+          expect(phoneRowText(el, "menu-dinner")[2]).toBe(`${dinnerTime} · ${staff}: Breakfast`);
+          expect(row(el, "menu-dinner").querySelector('[part~="period-link"]')).toBeNull();
+          expect(text(phoneRowPiece(el, "menu-brunch", "end"))).toBe(t("menu_status.unpublished"));
+          expect(phoneRowText(el, "menu-brunch")[2]).toBe(t("menus.period_unused"));
+          const scroll = scrollBox(el);
+          expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+        });
+      },
+    );
+
+    it("draws no details line for an unpublished menu with no period or online information", async () => {
+      await at([390, 844], "en-GB", async () => {
+        const el = await phoneList();
+        expect(text(phoneRowPiece(el, "menu-brunch", "end"))).toBe("Unpublished");
+        expect(phoneRowPiece(el, "menu-brunch", "detail")).toBeNull();
+        expect(phoneRowText(el, "menu-dinner")[2]).toBe("20 Sep 18:00");
+      });
+    });
+
+    it("says Checking… and then Could not be checked at the end of the name's line, muted", async () => {
+      await at([390, 844], "en-GB", async () => {
+        let fail!: (error: Error) => void;
+        const el = await mount(
+          api({
+            getMenuStatuses: vi.fn().mockReturnValue(
+              new Promise((_, reject) => {
+                fail = reject;
+              }),
+            ),
+          }),
+        );
+        const muted = computedColour(el.shadowRoot!, "var(--wt-color-text-muted)");
+        for (const words of ["Checking…", "Could not be checked"]) {
+          if (words !== "Checking…") fail(new Error("offline"));
+          await expect.poll(() => text(phoneRowPiece(el, "menu-lunch", "end"))).toBe(words);
+          const inner = phoneRowPiece(el, "menu-lunch", "end")!.querySelector('[part~="muted"]')!;
+          expect(text(inner)).toBe(words);
+          expect(getComputedStyle(inner).color).toBe(muted);
+          expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
+        }
+      });
+    });
+
+    it.each([
+      ["changes", '[data-test="changes-menu-lunch"]', PREVIEW("menu-lunch")],
+      ["clashes", '[data-test="clashes-menu-lunch"]', CLASHES("menu-lunch")],
+      ["main menu period", 'a[href="/periods/period/lunch"]', null],
+      ["staff period", 'a[href="/periods/period/dinner"]', null],
+      ["online address", '[part="online-link"]', null],
+    ] as const)(
+      "follows the %s link itself, without opening the row",
+      async (_, selector, opens) => {
+        await at([390, 844], "en-GB", async () => {
+          const pushed = opened();
+          const el = await phoneList([
+            period("Lunch", "menu-lunch"),
+            period("Dinner", "elsewhere", ["menu-lunch"]),
+          ]);
+          const seen: boolean[] = [];
+          // Runs after the screen's own handlers, then keeps the test page where it is.
+          const watch = (event: Event) => {
+            seen.push(event.defaultPrevented);
+            event.preventDefault();
+          };
+          window.addEventListener("click", watch);
+          onTestFinished(() => window.removeEventListener("click", watch));
+          await userEvent.click(row(el, "menu-lunch").querySelector(selector)!);
+          await vi.waitFor(() => expect(seen).toHaveLength(1));
+          await el.updateComplete;
+          expect(seen).toEqual([opens !== null]);
+          expect(pushed()).toEqual(opens === null ? [] : [opens]);
+          expect(location.pathname).toBe(opens ?? "/menus");
+        });
+      },
+    );
+
+    it("starts a long period name beside its label and wraps it in place, whole", async () => {
+      await at([390, 844], "en-GB", async () => {
+        const name =
+          "Weekday lunches on the terrace and in the main dining room until half past four";
+        const el = await phoneList([{ ...period("Lunch", "menu-lunch"), label: name }]);
+        const anchor = row(el, "menu-lunch").querySelector<HTMLElement>('[part~="period-link"]')!;
+        const lines = [...anchor.getClientRects()];
+        expect(lines.length).toBeGreaterThan(1);
+        expect(lines[0]!.top).toBeCloseTo(
+          firstLine(phoneRowPiece(el, "menu-lunch", "detail")!).top,
+          -1,
+        );
+        const box = phoneRowPiece(el, "menu-lunch", "detail")!.getBoundingClientRect();
+        expect(lines[0]!.left).toBeGreaterThan(box.left + 100);
+        expect(lines[1]!.left).toBeLessThan(lines[0]!.left);
+        for (const line of lines) expect(line.right).toBeLessThanOrEqual(box.right);
+      });
     });
   });
 
@@ -2503,7 +2761,7 @@ describe("the menus list's Status column and its changes link", () => {
         const wide = heads(el);
         expect(wide[0]).toMatch(/^Name\b/);
         expectLinkOnScreen(el, "menu-lunch");
-        await at([700, 900], "en-GB", async () => {
+        await at([800, 900], "en-GB", async () => {
           await threeColumns(el);
           expectLinkOnScreen(el, "menu-lunch");
         });
@@ -7796,7 +8054,7 @@ describe("publishing", () => {
     expect(table(el).shadowRoot.querySelector(".columns-trigger")).toBeNull();
   });
 
-  it("shows each menu's state under its name on a phone-width list, with no status column", async () => {
+  it("shows each menu's state beside its name on a phone-width list, with no status column", async () => {
     const reported: string[] = [];
     const report = (event: ErrorEvent) => reported.push(event.message);
     window.addEventListener("error", report);
@@ -7809,11 +8067,12 @@ describe("publishing", () => {
         [...table(el).shadowRoot.querySelectorAll("thead th")].map((th) => text(th)),
       ).not.toContain("Status");
     });
-    const lunchRow = table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')!;
     await vi.waitFor(() =>
-      expect(text(lunchRow.querySelector("td"))).toBe(
-        `Lunch Menu Published · 1 h 15 min ago Unpublished changes`,
-      ),
+      expect(phoneRowText(el, "menu-lunch")).toEqual([
+        "Lunch Menu",
+        "Published",
+        "1 h 15 min ago Unpublished changes",
+      ]),
     );
     const scroll = table(el).shadowRoot.querySelector<HTMLElement>(".scroll")!;
     expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
@@ -7866,9 +8125,9 @@ describe("publishing", () => {
       const row = (id: string) => table(el)?.shadowRoot.querySelector(`tr[data-row-key="${id}"]`);
       const headings = () =>
         [...(table(el)?.shadowRoot.querySelectorAll("thead th") ?? [])].map(text);
-      for (const [width, stacked] of [
+      for (const [width, phone] of [
         [1280, false],
-        [790, true],
+        [790, false],
         [390, true],
       ] as const) {
         await page.viewport(width, 900);
@@ -7876,27 +8135,30 @@ describe("publishing", () => {
           const lunch = row("menu-lunch");
           const starting = lunch?.querySelector('a[href="/periods/period/lunch"]');
           expect(starting?.textContent?.trim()).toBe(periodName);
-          expect(starting?.closest("td")).toBe(lunch?.querySelectorAll("td")[stacked ? 0 : 2]);
-          expect(headings().includes(mainHeading)).toBe(!stacked);
-          expect(headings().includes(staffHeading)).toBe(!stacked);
+          expect(starting?.closest("td")).toBe(lunch?.querySelectorAll("td")[phone ? 0 : 2]);
+          expect(headings().includes(mainHeading)).toBe(!phone);
+          expect(headings().includes(staffHeading)).toBe(!phone);
           expect(headings()).not.toContain(kindHeading);
-          expect(table(el).shadowRoot.querySelector(".columns-trigger") !== null).toBe(!stacked);
+          expect(table(el).shadowRoot.querySelector(".columns-trigger") !== null).toBe(!phone);
           expect(text(row("menu-dinner"))).toContain(periodName);
           expect(text(row("menu-dinner"))).not.toContain(t("menus.period_unused"));
           expect(text(row("unused"))).toContain(t("menus.period_unused"));
           expect(row("set-daily")).toBeNull();
-          if (stacked) {
-            expect(text(lunch?.querySelector('[part="period-label"]') ?? null)).toBe(mainHeading);
-            expect(text(row("menu-dinner")?.querySelector('[part="period-label"]') ?? null)).toBe(
-              staffHeading,
+          if (phone) {
+            const [title, state, details] = phoneRowText(el, "menu-lunch");
+            expect([title, state]).toEqual(["Lunch Menu", t("menu_status.current")]);
+            expect(details).toMatch(/^\S.* · /);
+            expect(details).toContain(` · ${mainHeading}: ${periodName} `);
+            expect(details).not.toContain(staffHeading);
+            expect(phoneRowText(el, "menu-dinner")[2]).toMatch(
+              new RegExp(` · ${staffHeading}: ${periodName}$`),
             );
-            const unusedRow = row("unused")!;
-            const state = unusedRow.querySelector('[data-test="status-unused"]')!;
-            const periodState = [...unusedRow.querySelectorAll("[part]")].find(
-              (part) => text(part) === t("menus.period_unused"),
-            )!;
-            expect(periodState.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-              state.getBoundingClientRect().bottom,
+            expect(phoneRowText(el, "unused")[2]).toBe(t("menus.period_unused"));
+            expect(
+              phoneRowPiece(el, "unused", "detail")!.getBoundingClientRect().top,
+            ).toBeGreaterThanOrEqual(
+              row("unused")!.querySelector('[data-test="status-unused"]')!.getBoundingClientRect()
+                .bottom,
             );
           }
           const scroll = table(el).shadowRoot.querySelector<HTMLElement>(".scroll")!;
@@ -7930,7 +8192,7 @@ describe("publishing", () => {
     expect(lunch()).not.toContain("Could not check periods");
   });
 
-  it("sorts by name, and shows it, when a list sorted by status turns phone-width", async () => {
+  it("keeps a list sorted by status in that order when it turns phone-width and back", async () => {
     const client = api({
       listMenus: vi
         .fn()
@@ -7949,11 +8211,19 @@ describe("publishing", () => {
       );
     expect(order()).toEqual(["menu-brunch", "menu-lunch", "menu-dinner"]);
     await page.viewport(390, 844);
-    await vi.waitFor(() => expect(order()).toEqual(["menu-brunch", "menu-dinner", "menu-lunch"]));
-    const sorted = [...table(el).shadowRoot.querySelectorAll("thead th")].filter(
-      (th) => th.getAttribute("aria-sort") === "ascending",
-    );
-    expect(sorted.map((th) => text(th))).toEqual(["Name▲"]);
+    await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
+    el.requestUpdate();
+    await el.updateComplete;
+    await table(el).updateComplete;
+    const sorted = () =>
+      [...table(el).shadowRoot.querySelectorAll("thead th")]
+        .filter((th) => th.getAttribute("aria-sort") === "ascending")
+        .map((th) => text(th));
+    expect(order()).toEqual(["menu-brunch", "menu-lunch", "menu-dinner"]);
+    expect(sorted()).toEqual([]);
+    await page.viewport(1280, 844);
+    await vi.waitFor(() => expect(sorted()).toEqual(["Status▲"]));
+    expect(order()).toEqual(["menu-brunch", "menu-lunch", "menu-dinner"]);
   });
 
   it("follows every menu's state on the list alone, and one menu's in its editor", async () => {
@@ -8648,6 +8918,7 @@ describe("patching the live menu", () => {
   });
 
   it("keeps the filtered row and returns focus to its menu after patching", async () => {
+    await widePage();
     const initial = statuses();
     const current = { ...initial, "menu-lunch": { ...initial["menu-lunch"]!, state: "current" } };
     const client = api({ getMenuStatuses: vi.fn().mockResolvedValue(current) });
@@ -9178,7 +9449,7 @@ describe("the name forms", () => {
 
 describe("the menus list just wider than its narrow layout", () => {
   it.each(["en-GB", "es-ES"])(
-    "keeps every menu row's menu on screen and uncovered (600 px, %s)",
+    "keeps every menu row's menu on screen and uncovered (769 px, %s)",
     async (locale) => {
       const longMenus: MenuSummary[] = [
         {
@@ -9195,8 +9466,8 @@ describe("the menus list just wider than its narrow layout", () => {
       const before = currentLocale();
       try {
         setLocale(locale);
-        await page.viewport(600, 844);
-        expect(window.innerWidth).toBe(600);
+        await page.viewport(769, 844);
+        expect(window.innerWidth).toBe(769);
         const el = await mount(api({ listMenus: vi.fn().mockResolvedValue(longMenus) }));
         await vi.waitFor(async () => {
           await table(el).updateComplete;

@@ -559,25 +559,43 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
   });
 
   it.each([
-    ["under each name, on a phone", 390],
+    ["beside each name, with its details under it, on a phone", 390],
     ["in its own column", 1280],
   ])("accessible menus list with each menu's state %s", async (_where, width) => {
     const frame = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(width, 900);
     onTestFinished(() => page.viewport(frame.width, frame.height));
     const { el, host } = await mount("populated", theme, "/menus");
+    el.menuPeriodUsage = {
+      watch(publish) {
+        publish([
+          {
+            periodId: "lunch",
+            label: "Lunch service",
+            menuId: "menu-lunch",
+            staffMenuIds: ["menu-dinner"],
+            href: "/periods/period/lunch",
+          },
+        ]);
+        return () => {};
+      },
+    };
     const table = q(el, '[data-test="menus"]');
     await vi.waitFor(() =>
       expect(
         table.shadowRoot!.querySelector('[data-test="status-menu-dinner"]')?.textContent?.trim(),
       ).toBe(t("menu_status.unpublished")),
     );
+    await vi.waitFor(() =>
+      expect(table.shadowRoot!.querySelectorAll('[part~="period-link"]')).toHaveLength(2),
+    );
+    expect(table.hasAttribute("phone-rows")).toBe(width === 390);
     await expectNoA11yViolations(host);
   });
 
-  it("accessible menus list with Lunch's changes link under its state in Status, 700px wide", async () => {
+  it("accessible menus list with Lunch's changes link under its state in Status, 800px wide", async () => {
     const frame = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(700, 900);
+    await page.viewport(800, 900);
     onTestFinished(() => page.viewport(frame.width, frame.height));
     const { el, host } = await mount("populated", theme, "/menus");
     const table = q(el, '[data-test="menus"]');

@@ -583,7 +583,7 @@ Abre un menú para ver los órdenes de plato, las opciones y los suplementos. Co
 alérgenos o dietas, consulta los iconos de alérgenos junto a su nombre y las declaraciones dietéticas debajo.
 Elige **Carta** para seguir donde estabas. Para revisar o publicar tus cambios, abre **Vista previa**.
 
-Si la columna **En línea** de **Cartas** muestra una dirección pública, ábrela desde ahí. En **Carta para clientes**,
+Si **En línea** en **Cartas** muestra una dirección pública, ábrela desde ahí. En **Carta para clientes**,
 pulsa **Copiar enlace** para compartir la dirección completa. Pulsa **Descargar** para guardar el
 código QR como imagen o **Imprimir** para ponerlo en un cartel. Para mostrar la carta en tu sitio web,
 abre **Código para insertar**, pulsa **Copiar código** y pégalo donde quieras que aparezca la carta.
