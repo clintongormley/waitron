@@ -812,9 +812,9 @@ hours appear only where the venue records working time and the profile allows cl
 - **Fix my hours**: which time, the right time and why (both required), and what the day would come
   to. The button is **Ask a manager**. The day then shows the request waiting ("Sent to the managers
   at 17:05") with nothing to press.
-  _2026-12-12: A1979 P3a replaced this window with frames h2, h6 and h7 of
-  `2026-12-09-check-your-times` (owner-approved 11 Dec): one window for the day with every time
-  filled in, no date fields, and **Send for approval**._
+  _2026-12-12: from My hours' day and from a card about Waitron's clock-out or a missing clock-out,
+  A1979 P3a replaced this window with frames h2, h6 and h7 of `2026-12-09-check-your-times`
+  (owner-approved 11 Dec)._
 - **No manager approves on the worker's device.** Today's "Approve with a PIN" on the worker's day
   goes. Owner: "we wouldn't hand the same device to a manager to ask for their pin, it would be sent
   to an approval queue in the dashboard (which may also be visible in a manager's device)".
