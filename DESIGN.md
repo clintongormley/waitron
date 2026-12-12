@@ -992,9 +992,10 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Dots:** every PIN entry shows one dot for each digit typed and nothing before the first, so it never hints at how long a PIN is. Sign-in, an account visit and Change PIN use `pinDots` (`apps/till/src/widgets/pin-dots.ts`); an account visit's PIN steps centre the heading, the muted line and the dots above the keypad.
 - **Keys:** the till's one keypad, square outlined keys with Clear, on every PIN entry.
+- **Setting someone's PIN:** picking a name in ☰ > Set someone's PIN first asks about any unsaved work, then opens the full-screen panel Change PIN uses (`apps/till/src/widgets/till-manager-pin.ts`): **‹ Cancel** in the top bar; the person's initials, "{first name}, choose your PIN" and "Set up by {manager}"; the dots, the keypad, and a full-width **Next**, then **Save** after the second entry. Two PINs that differ go back to the first entry, with the message in the dots' place, so the keys do not move. Save and Cancel both end the manager's sign-in, because the colleague is holding the till; after Save, sign-in shows "PIN saved" in muted text under its heading.
 - **Approval inside a sheet:** a till sheet that needs someone else's approval asks for it as its own step, not in a window over the sheet: what is being approved, **Who approves**, the dots, the keypad, then **Cancel** and **Authorise** side by side at the bottom. That step has no Back at its top; Cancel returns to the step before with every choice kept. Drawn by `approvalStep` (`apps/till/src/widgets/approval-step.ts`) in a dish's Cancel, Discount and an extra's Cancel. The other approvals still open `till-supervisor-override-dialog` as a window or a sheet of its own; A2015 gives that window this step's look.
 - **Refused:** "Wrong PIN." or "Too many wrong PINs.", then the seconds left while the box makes that person wait. In the step and the approval sheet the line sits in the button row, under its dividing line and directly above Cancel and Authorise. Authorise keeps its primary fill, pale while it cannot be used.
-- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 (`~/waitron-campaign-shared/desk/done/20261211-1250-n-a1762-approval-back.md`) and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0000-n-5773-pin-step.md`, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0215-d-a2010-pin-keys.md`); the refusal line's place and Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773).
+- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 (`~/waitron-campaign-shared/desk/done/20261211-1250-n-a1762-approval-back.md`) and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0000-n-5773-pin-step.md`, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0215-d-a2010-pin-keys.md`); the refusal line's place and Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773); setting someone's PIN, frame `m2` and 12 Dec 2026 21:25, "Back to sign-in (as built)" (`~/waitron-campaign-shared/desk/done/20261212-2012-d-a2010-set-someones-pin.md`, #5891).
 
 ### Colour pickers
 
@@ -1003,12 +1004,19 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### The till's ☰ menu and bottom bar
 
-- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, This device, Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons.
+- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, Set someone's PIN (below), This device, Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons.
 - **You:** the person's row ends in an arrow and opens You: their name and email, then My hours and
   My schedule, then Change PIN, Language and Phone. There is no Your time row, and Language is in You,
   not This device. In the sheet, You's two groups are plain edge-to-edge rows 16 px apart, each
   opening with one line and with none under its last row. On an account visit they are rounded,
   outlined groups.
+- **Set someone's PIN** / "Poner el PIN de alguien" shows only for a person who may manage both staff
+  details and staff permissions, and has no second line. It opens a list in the same sheet:
+  edge-to-edge `wt-menu-row` rows with initials, the name, "No PIN yet" or "Has a PIN" in small muted
+  text under it, and an arrow, with no line under the last row. Below them, in muted text: "Hand the
+  device to the person to type their PIN." It lists the active colleagues whose PIN this person may
+  set, never the person's own name: their own PIN is in You. What a name opens: "PIN and approval
+  steps".
 - **This device's second line** reads "Theme, settings, report a problem" / "Tema, ajustes, informar
   de un problema".
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
@@ -1022,7 +1030,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`). Which rows, now that Your
   time has gone: 12 Dec 2026, "Name and My hours (Recommended)"
   (`~/waitron-campaign-shared/desk/done/20261212-0906-d-a2010-amber-count.md`).
-- **Owner decision, You:** frames approved 11 Dec 2026, A2010 `t1`–`t5` ("Current drawings").
+- **Owner decision, You and Set someone's PIN:** frames approved 11 Dec 2026, A2010 `t1`–`t5` and `m1`
+  ("Current drawings").
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
 ### The floor map's Key (till)
@@ -1366,7 +1375,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `k2`, `k3`. Spec: `2026-12-11-a2010-account-section-design.md` §1–4, §6–7. Approved 11 Dec. Later
   words win over the Floor ☰ menu entry for its name row, its Your time row, and This device's second
   line and Language row. The sheet's own look follows the Floor ☰ menu entry, not the grey cards in
-  `t1`, `t2`, `t4` and `t5`.
+  `t1`, `t2`, `t4`, `t5` and `m1`. Patterns, "PIN and approval steps", wins over `m2` for the square
+  keys with Clear, the top bar's ‹ Cancel and the full-width Next.
 - **Station (kitchen) screens and the pass:** reached through `till/aj` (approved 26
   Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12` (one header row
   with the Waitron logo and a ⋮ menu, the shared kitchen card, Overview, merged stations, Pass
