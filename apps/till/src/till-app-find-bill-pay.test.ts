@@ -1853,6 +1853,7 @@ it("after Pay's reader timeout on S/101, Pay for items from the table's Pay wind
     sourceBalance: { ...owing, workingOrderId: "wo-53", status: "open", total: "40.00" },
   });
   const { el, api } = await payTimedOut({
+    getTill: vi.fn().mockResolvedValue({ ...readerTill, tipsEnabled: false }),
     previewItemPayment: vi
       .fn()
       .mockResolvedValue({ total: "12.00", applied: "12.00", tip: "0.00", change: "38.00" }),
