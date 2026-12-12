@@ -9345,8 +9345,7 @@ export class TillApp extends LitElement {
   }
 
   /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
-   * the table or the bill on screen changed while the save was out. True when it showed a bill, whose
-   * lines and balance the caller reads. */
+   * the table or the bill on screen changed while the save was out. */
   async #switchToBill(workingOrderId: string, menu = false, keepOrder = false): Promise<boolean> {
     this.#switchTo = { workingOrderId, menu, keepOrder };
     const left = this.#billLeaving();

@@ -78,21 +78,27 @@ it("on a phone, a tap at the forgotten-order notice's close just after it closes
 
 it("on a phone, a tap at the notice's close just after a new reading of the tables clears it serves nothing", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, serves } = await phoneWithForgottenOrder();
+  const { el, notice, close, panel, serves } = await phoneWithForgottenOrder();
   const spot = middle(close);
 
   el.tables = [seated({ timingBand: "fresh" })];
   await el.updateComplete;
   await notice.updateComplete;
   expect(notice.open).toBe(false);
+  const statusRoot = notice.getRootNode() as ShadowRoot;
+  expect(
+    statusRoot.elementFromPoint(spot.x, spot.y) === notice,
+    "the old close spot is guarded",
+  ).toBe(true);
   await tapAt(el, spot.x, spot.y);
   await el.updateComplete;
   expect(serves).toEqual([]);
 
   vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
-  await tapAt(el, spot.x, spot.y);
+  expect(statusRoot.elementFromPoint(spot.x, spot.y) === notice).toBe(false);
+  await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>("[data-serve-all]")!);
   await el.updateComplete;
-  expect(serves, "the spot is Serve all's again once the guard ends").toHaveLength(1);
+  expect(serves, "Serve all works at its new position once the guard ends").toHaveLength(1);
 });
 
 it("on a phone, the notice's close still closes it, and Serve all tapped directly serves", async () => {
