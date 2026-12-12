@@ -106,6 +106,9 @@ export class TillAccountVisit extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
+      button[data-my-hours]:focus-visible {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
       .floor-clock-actions {
         padding: 0;
       }

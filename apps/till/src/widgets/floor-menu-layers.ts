@@ -13,7 +13,7 @@ export interface FloorMenuLayer {
   count?: number;
 }
 
-/** For `floorHoursRows`, after `actionChoiceStyles`: the count sits before the chevron. */
+/** For `floorHoursRows`: the count sits before the chevron. */
 export const floorHoursRowStyles = css`
   button[data-my-hours] wt-menu-row::part(trailing) {
     order: 1;
