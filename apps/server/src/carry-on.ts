@@ -1,13 +1,7 @@
 import type { KeyRing } from "@waitron/credentials";
 import "./errors.js";
 import type { Context, Hono } from "hono";
-import {
-  AppError,
-  FALLBACK_LOCALE,
-  hasCode,
-  isAppError,
-  type SupportedLocale,
-} from "@waitron/shared";
+import { AppError, FALLBACK_LOCALE, hasCode, isAppError } from "@waitron/shared";
 import {
   withNodeTransaction,
   withTransaction,
@@ -23,7 +17,12 @@ import {
   withInspectorAdmitted,
 } from "@waitron/identity";
 import { appendHandoverEventTx } from "@waitron/node-db";
-import { SHUTDOWN_WAIT_WORDS, WAITING_PAGE_WORDS, type CarryOnWords } from "./i18n/waiting-page.js";
+import {
+  SHUTDOWN_WAIT_WORDS,
+  WAITING_PAGE_WORDS,
+  type CarryOnWords,
+  type WaitingUiLocale,
+} from "./i18n/waiting-page.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { NewerBucketMain } from "./stream-host.js";
 import type { Logger } from "./logger.js";
@@ -145,7 +144,7 @@ function formSection(
   other: string,
   words: CarryOnWords,
   destination: string,
-  shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[SupportedLocale],
+  shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[WaitingUiLocale],
 ): string {
   const error = (field: Field) =>
     view.errors[field] === undefined
@@ -218,7 +217,7 @@ function postedSecurely(c: Context): boolean {
 const refresh = (destination: string) =>
   `<meta http-equiv="refresh" content="5; url=${escapeHtml(destination)}">\n`;
 
-const flowPage = (locale: SupportedLocale, title: string, body: string, head = "") =>
+const flowPage = (locale: WaitingUiLocale, title: string, body: string, head = "") =>
   renderLogoBoxPage(locale, title, `<h1>${escapeHtml(title)}</h1>\n${body}`, "", head);
 
 /**
@@ -230,14 +229,14 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
   const renderPage = (
     other: string,
-    locale: SupportedLocale,
+    locale: WaitingUiLocale,
     section: string,
     destination: string,
   ) =>
     deps.shutdown === undefined
       ? renderWaitingPage(other, locale, section, destination)
       : renderShutdownWaitingPage(locale, section, destination);
-  const successorName = async (id: string | null, locale: SupportedLocale) =>
+  const successorName = async (id: string | null, locale: WaitingUiLocale) =>
     id === null
       ? `<strong>${escapeHtml(otherBoxPhrase([null], locale))}</strong>`
       : successorText(

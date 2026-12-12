@@ -27,7 +27,7 @@ import {
   webauthnCredentials,
 } from "@waitron/identity";
 import { signingPasskey } from "@waitron/identity/test/passkey-signer.js";
-import type { SignedMembershipDocument } from "@waitron/membership";
+import type { MembershipNode, SignedMembershipDocument } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   appendHandoverEventTx,
@@ -46,7 +46,7 @@ import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { escapeHtml } from "./html-page.js";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
-import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
+import { RESTRICTED_DOWNLOAD_WORDS, RESTRICTED_MAIN_BOX_WORDS } from "./i18n/restricted-page.js";
 import { insertFiscalRecord, seedFiscalParents } from "./testing/fiscal-fixtures.js";
 import { row } from "./testing/xlsx-rows.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
@@ -54,6 +54,19 @@ import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { readBoxAddresses } from "./restricted-page.js";
 import { BOX_FORM_STYLE } from "./guide-pages.js";
 import { startWaiting, type WaitingStartDeps } from "./waiting-start.js";
+
+const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) => {
+      const [tag] = args;
+      return regionalLocales.find((locale) => locale === tag) ?? actual.resolveLoginLocale(...args);
+    },
+  };
+});
 
 const NODE_ID = "00000000-0000-4000-8000-0000000000aa";
 const SPARE_ID = "00000000-0000-4000-8000-0000000000cc";
@@ -789,24 +802,24 @@ describe("the waiting start", () => {
       sockets.push(socket);
       return { incoming: { socket } };
     };
-    const page = async (secure = true) =>
+    const page = async (secure = true, locale = "en-GB") =>
       (
         await h
           .app()
           .request(
             "https://box.test/",
-            { headers: { "accept-language": "en-GB" } },
+            { headers: { "accept-language": locale } },
             secure ? tls() : {},
           )
       ).text();
-    const post = (fields: Record<string, string>, secure = true) =>
+    const post = (fields: Record<string, string>, secure = true, locale = "en-GB") =>
       h.app().request(
         "https://box.test/carry-on",
         {
           method: "POST",
           headers: {
             "content-type": "application/x-www-form-urlencoded",
-            "accept-language": "en-GB",
+            "accept-language": locale,
           },
           body: new URLSearchParams(fields).toString(),
         },
@@ -825,13 +838,20 @@ describe("the waiting start", () => {
     const ADMIN = { email: "owner@example.test", password: "dashPass123" };
     const events = () => suite.node.select().from(nodeHandoverEvents);
     /** This box's held chart in its venue copy, where the known-handover sentence reads addresses. */
-    const holdChart = () =>
+    const holdChart = (successorIsMain = false) =>
       writeNodeMembership(suite.db, {
         ...CHART,
         body: {
           ...CHART.body,
           nodes: [
-            ...CHART.body.nodes,
+            ...CHART.body.nodes.map((entry): MembershipNode =>
+              successorIsMain
+                ? {
+                    ...entry,
+                    standing: entry.nodeId === SPARE_ID ? "serving-primary" : "serving-secondary",
+                  }
+                : entry,
+            ),
             { nodeId: TERRACE_ID, contactUrl: "https://terrace.example", standing: "sell-only" },
           ],
         },
@@ -1025,7 +1045,7 @@ describe("the waiting start", () => {
       });
       expect(answer.status).toBe(403);
       expect(await answer.text()).toContain(
-        "Your role does not let you choose which box runs the venue. Sign in here as an administrator to carry on.",
+        "Your role does not let you choose which box runs the venue. Nothing was changed.",
       );
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1043,7 +1063,7 @@ describe("the waiting start", () => {
       });
       expect(answer.status).toBe(403);
       expect(await answer.text()).toContain(
-        "Your role does not let you choose which box runs the venue. Sign in here as an administrator to carry on.",
+        "Your role does not let you choose which box runs the venue. Nothing was changed.",
       );
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1055,7 +1075,7 @@ describe("the waiting start", () => {
       expect([wrong.status, unknown.status]).toEqual([401, 401]);
       const [wrongPage, unknownPage] = [await wrong.text(), await unknown.text()];
       expect(wrongPage).toContain(
-        "That email and password do not match an account here. Check them and try again. Nothing was changed.",
+        "That email and password do not match an account on this box. Nothing was changed.",
       );
       expect(unknownPage.replace("nobody@example.test", "owner@example.test")).toBe(wrongPage);
       // A sign-in's refusal marks no field.
@@ -1070,9 +1090,7 @@ describe("the waiting start", () => {
       expect(asked.status).toBe(401);
       const askedPage = await asked.text();
       expect(askedPage).toContain('name="totp"');
-      expect(askedPage).toContain(
-        "Enter your password again and the code from your authenticator app, or one of your recovery codes.",
-      );
+      expect(askedPage).toContain("An authenticator code or recovery code is required.");
       await stillWaiting();
       const answer = await post({ ...ADMIN, totp: generateSync({ secret }), ...BOTH });
       expect(answer.status).toBe(200);
@@ -1118,6 +1136,23 @@ describe("the waiting start", () => {
       );
     });
 
+    it.each(regionalLocales)("renders both HTTPS forms in the %s preview", async (locale) => {
+      const shown = await page(true, locale);
+      const { title, body, carryOn } = WAITING_PAGE_WORDS[locale];
+      const download = RESTRICTED_DOWNLOAD_WORDS[locale];
+      expect.soft(shown).toContain(`<html lang="${locale}">`);
+      expect.soft(shown).toContain(`<h1>${escapeHtml(title[0])}Spare${escapeHtml(title[1])}</h1>`);
+      expect.soft(shown).toContain(`<strong>Spare</strong>${escapeHtml(body[1])}</p>`);
+      expect.soft(shown).toContain('action="/carry-on"');
+      expect
+        .soft(shown)
+        .toContain(`<button type="submit" disabled>${escapeHtml(carryOn.action)}</button>`);
+      expect.soft(shown).toContain(`<label for="carry-on-email">${escapeHtml(carryOn.email)}`);
+      expect.soft(shown).toContain('action="/old-box-data"');
+      expect.soft(shown).toContain(`<button type="submit">${escapeHtml(download.action)}</button>`);
+      expect.soft(shown).toContain(`<label for="old-box-data-email">${escapeHtml(download.email)}`);
+    });
+
     it("draws its whole page in the box pages' typeface and colours", async () => {
       const head = (await page()).split("</head>")[0]!;
       const body = /\nbody \{\n([^}]*)\}/.exec(head)?.[1];
@@ -1155,15 +1190,15 @@ describe("the waiting start", () => {
         expect(answer.status).toBe(400);
         const html = await answer.text();
         expect(html).toContain('<button type="submit" disabled>Carry on as the main box</button>');
-        expect(html).toContain("Tick this to confirm it.");
-        expect(html).toContain("Correct the highlighted fields to continue.");
+        expect(html).toContain("This statement has not been confirmed.");
+        expect(html).toContain("Some fields are not valid.");
       }
       await stillWaiting();
       expect(await events()).toEqual([]);
     });
 
-    it("a box with a restriction refuses `handover.known_handover`", async () => {
-      await holdChart();
+    const recordSuccessor = async (successorIsMain = false) => {
+      await holdChart(successorIsMain);
       await withNodeTransaction(suite.node, (tx) =>
         recordHandoverRestrictionTx(tx, {
           nodeId: NODE_ID,
@@ -1173,6 +1208,10 @@ describe("the waiting start", () => {
           membershipTerm: 4,
         }),
       );
+    };
+
+    it("a box with a restriction refuses `handover.known_handover`", async () => {
+      await recordSuccessor();
       const sentence =
         "This box has already handed over to <strong>spare.example</strong>. It cannot carry on as the main box.";
       const shown = await page();
@@ -1190,6 +1229,22 @@ describe("the waiting start", () => {
       expect(refused).toContain('<a href="/">Back to this box&#39;s status</a>');
       await stillWaiting();
       expect(await events()).toEqual([]);
+    });
+
+    it.each(regionalLocales)("names the known successor in the %s preview", async (locale) => {
+      await recordSuccessor(true);
+      const shown = await page(true, locale);
+      const answer = await post({ ...ADMIN, ...BOTH }, true, locale);
+      expect(answer.status).toBe(409);
+      const [before, after] = WAITING_PAGE_WORDS[locale].carryOn.knownHandover;
+      const role = RESTRICTED_MAIN_BOX_WORDS[locale];
+      for (const html of [shown, await answer.text()]) {
+        expect(html).toContain(`<html lang="${locale}">`);
+        expect(html).toContain(
+          `${escapeHtml(before)}<strong>spare.example</strong> (${escapeHtml(role)})${escapeHtml(after)}`,
+        );
+        expect(html).not.toContain("<form");
+      }
     });
 
     it("a box that is the source of an open handover refuses `handover.known_handover`", async () => {
@@ -1429,7 +1484,7 @@ describe("the waiting start", () => {
       expect(carried.status).toBe(409);
       const recorded = await carried.text();
       expect(recorded).toContain(
-        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.",
+        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.</p>",
       );
       expectLogoPage(recorded, "This box is restarting");
       expect((await stepped).status).toBe(200);
@@ -1468,9 +1523,7 @@ describe("the waiting start", () => {
     it("over plain HTTP the page offers no form, and a sign-in is refused", async () => {
       const shown = await page(false);
       expect(shown).not.toContain("<form");
-      expect(shown).toContain(
-        "To carry on as the main box, open this page at its https:// address.",
-      );
+      expect(shown).toContain("This box cannot carry on as the main box over HTTP.");
       const answer = await post({ ...ADMIN, ...BOTH }, false);
       expect(answer.status).toBe(403);
       await stillWaiting();

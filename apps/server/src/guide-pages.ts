@@ -4,6 +4,7 @@ import type { Context, Hono } from "hono";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide } from "./guide-markdown.js";
 import { GUIDE_FRAME_WORDS } from "./i18n/guide-pages.js";
+import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
@@ -273,13 +274,14 @@ ${body}
 
 /** `renderBoxPage` for a page read in a sign-in locale. */
 export function renderLogoBoxPage(
-  locale: SupportedLocale,
+  locale: WaitingUiLocale,
   title: string,
   body: string,
   extraStyle = "",
   head = "",
 ): string {
-  return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, { head });
+  const lang = locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
+  return renderBoxPage(lang, title, body, extraStyle, { head });
 }
 
 export const BOX_LANGUAGE = "box-language";

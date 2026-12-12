@@ -1,5 +1,12 @@
 import type { SupportedLocale } from "@waitron/shared";
 
+export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia";
+
+const catalanBucketWait = {
+  title: "S’està esperant la ubicació de la còpia de seguretat",
+  body: "Aquest servidor està comprovant la còpia de seguretat abans de fer vendes o enviar registres a Hisenda. La comprovació pot trigar fins a un minut.",
+};
+
 export const BUCKET_WAIT_WORDS = {
   "en-GB": {
     title: "Waiting for your backup location",
@@ -9,7 +16,20 @@ export const BUCKET_WAIT_WORDS = {
     title: "Esperando a la ubicación de la copia de seguridad",
     body: "Este servidor está comprobando su copia de seguridad antes de hacer ventas o enviar registros a Hacienda. La comprobación puede tardar hasta un minuto.",
   },
-} satisfies Record<SupportedLocale, { title: string; body: string }>;
+  "ca-ES": catalanBucketWait,
+  "ca-ES-valencia": {
+    ...catalanBucketWait,
+    body: "Este servidor està comprovant la còpia de seguretat abans de fer vendes o enviar registres a Hisenda. La comprovació pot tardar fins a un minut.",
+  },
+} satisfies Record<WaitingUiLocale, { title: string; body: string }>;
+
+const catalanShutdownWait = {
+  title: "Aquest servidor està aturat",
+  body: "Un administrador ha apagat aquest servidor. Inicia la sessió per continuar venent aquí o per mantenir-lo aturat. Si un altre servidor ha pres el relleu, mantenir aquest apagat permet conservar juntes les vendes i els registres de facturació.",
+  carry: "Continua venent en aquest servidor",
+  keep: "Mantén-lo aturat",
+  kept: "Aquest servidor continuarà aturat.",
+};
 
 export const SHUTDOWN_WAIT_WORDS = {
   "en-GB": {
@@ -26,7 +46,19 @@ export const SHUTDOWN_WAIT_WORDS = {
     keep: "Mantenerlo detenido",
     kept: "Este servidor seguirá detenido.",
   },
-} as const;
+  "ca-ES": catalanShutdownWait,
+  "ca-ES-valencia": {
+    ...catalanShutdownWait,
+    title: "Este servidor està parat",
+    body: "Un administrador ha apagat este servidor. Inicia la sessió per a continuar venent ací o per a mantindre’l parat. Si un altre servidor ha pres el relleu, mantindre este apagat permet conservar juntes les vendes i els registres de facturació.",
+    carry: "Continua venent en este servidor",
+    keep: "Mantín-lo parat",
+    kept: "Este servidor continuarà parat.",
+  },
+} satisfies Record<
+  WaitingUiLocale,
+  { title: string; body: string; carry: string; keep: string; kept: string }
+>;
 
 /** The words of the page's "Carry on as the main box" form and its answers. */
 export interface CarryOnWords {
@@ -67,18 +99,74 @@ export interface CarryOnWords {
   carriedOnBody: string;
 }
 
+interface WaitingPageWords {
+  title: readonly [string, string];
+  body: readonly [string, string];
+  otherBox: string;
+  carryOn: CarryOnWords;
+}
+
+const catalanCarryOn: CarryOnWords = {
+  heading: "Continua com a servidor principal",
+  bucketMain:
+    "Un altre servidor ha publicat una còpia de seguretat signada més recent d’aquest local. Aquest servidor no pot continuar com a servidor principal.",
+  openMain: "Obre l’altre servidor",
+  intro: [
+    "Només si ",
+    " està apagat. Aquest servidor torna a fer vendes, però s’atura si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
+  ],
+  email: "Correu electrònic",
+  password: "Contrasenya",
+  totp: "Codi de l’autenticador",
+  recoveryCode: "O un dels teus codis de recuperació",
+  switchedOff: ["", " està apagat"],
+  noOtherRecovery:
+    "Ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor",
+  action: "Continua com a servidor principal",
+  emailMissing: "Falta el correu electrònic.",
+  passwordMissing: "Falta la contrasenya.",
+  totpMissing: "Falta el codi de l’autenticador o un codi de recuperació.",
+  statementMissing: "Falta confirmar aquesta declaració.",
+  fixFields: "Hi ha camps que no són vàlids.",
+  signInRefused:
+    "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
+  totpRequired: "Falta el codi de l’autenticador o un codi de recuperació.",
+  notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
+  throttled: (minutes) =>
+    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
+  insecure: "No es pot continuar com a servidor principal amb una connexió HTTP.",
+  unavailable: "No s’ha pogut mostrar el formulari per continuar com a servidor principal.",
+  failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  knownHandover: [
+    "Aquest servidor ja ha traspassat el local a ",
+    ". No pot continuar com a servidor principal.",
+  ],
+  back: "Torna a l’estat d’aquest servidor",
+  knownTitle: "Aquest servidor ja ha traspassat el local",
+  restartingTitle: "Aquest servidor s’està reiniciant",
+  restarting:
+    "Aquest servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
+  restartingAfterRecord:
+    "S’ha registrat la teva decisió, però aquest servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
+  peerAnsweredTitle: "L’altre servidor ha respost",
+  peerAnswered:
+    "Ha respost abans que continuessis. Aquest servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’aquí a uns segons.",
+  carriedOnTitle: "Aquest servidor continua com a servidor principal",
+  carriedOnBody: "Torna a fer vendes. La pàgina es torna a carregar d’aquí a uns segons.",
+};
+
+const catalanWaiting: WaitingPageWords = {
+  title: ["Aquest servidor està esperant ", ""],
+  body: [
+    "No farà vendes ni enviarà registres a Hisenda fins que sàpiga si ",
+    " ha pres el relleu. Ho torna a comprovar cada 15 segons.",
+  ],
+  otherBox: "l’altre servidor",
+  carryOn: catalanCarryOn,
+};
+
 /** The words of the page a box serves while it waits for its peers (`../waiting-page.ts`). */
-export const WAITING_PAGE_WORDS: Readonly<
-  Record<
-    SupportedLocale,
-    {
-      title: readonly [string, string];
-      body: readonly [string, string];
-      otherBox: string;
-      carryOn: CarryOnWords;
-    }
-  >
-> = {
+export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWords>> = {
   "en-GB": {
     title: ["This box is waiting for ", ""],
     body: [
@@ -103,20 +191,19 @@ export const WAITING_PAGE_WORDS: Readonly<
       noOtherRecovery:
         "Nobody is restoring this venue from a backup or switching it to another box right now",
       action: "Carry on as the main box",
-      emailMissing: "Enter your email.",
-      passwordMissing: "Enter your password.",
-      totpMissing: "Enter the code from your authenticator app, or one of your recovery codes.",
-      statementMissing: "Tick this to confirm it.",
-      fixFields: "Correct the highlighted fields to continue.",
+      emailMissing: "Email is missing.",
+      passwordMissing: "Password is missing.",
+      totpMissing: "An authenticator code or recovery code is required.",
+      statementMissing: "This statement has not been confirmed.",
+      fixFields: "Some fields are not valid.",
       signInRefused:
-        "That email and password do not match an account here. Check them and try again. Nothing was changed.",
-      totpRequired:
-        "Enter your password again and the code from your authenticator app, or one of your recovery codes.",
+        "That email and password do not match an account on this box. Nothing was changed.",
+      totpRequired: "An authenticator code or recovery code is required.",
       notPermitted:
-        "Your role does not let you choose which box runs the venue. Sign in here as an administrator to carry on. Nothing was changed.",
+        "Your role does not let you choose which box runs the venue. Nothing was changed.",
       throttled: (minutes) =>
-        `Too many incorrect attempts. Wait ${minutes === 1 ? "a minute" : `${minutes} minutes`} and try again. Nothing was changed.`,
-      insecure: "To carry on as the main box, open this page at its https:// address.",
+        `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
+      insecure: "This box cannot carry on as the main box over HTTP.",
       unavailable: "The form to carry on as the main box could not be shown.",
       failed: "Request unsuccessful, please try again.",
       knownHandover: [
@@ -127,9 +214,9 @@ export const WAITING_PAGE_WORDS: Readonly<
       knownTitle: "This box has already handed over",
       restartingTitle: "This box is restarting",
       restarting:
-        "Another box has taken over, or this box is shutting down, so it did not carry on. Nothing was recorded. Open this page again in a minute.",
+        "Another box has taken over, or this box is shutting down, so it did not carry on. Nothing was recorded.",
       restartingAfterRecord:
-        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on. Open this page again in a minute.",
+        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.",
       peerAnsweredTitle: "The other box answered",
       peerAnswered:
         "It answered before you carried on, so this box is starting normally. Nothing was recorded. This page reloads in a few seconds.",
@@ -161,21 +248,19 @@ export const WAITING_PAGE_WORDS: Readonly<
       noOtherRecovery:
         "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
       action: "Seguir como servidor principal",
-      emailMissing: "Introduce tu correo electrónico.",
-      passwordMissing: "Introduce tu contraseña.",
-      totpMissing:
-        "Introduce el código de tu aplicación de autenticación o uno de tus códigos de recuperación.",
-      statementMissing: "Marca esta casilla para confirmarlo.",
-      fixFields: "Corrige los campos marcados para continuar.",
+      emailMissing: "Falta el correo electrónico.",
+      passwordMissing: "Falta la contraseña.",
+      totpMissing: "Se requiere un código del autenticador o un código de recuperación.",
+      statementMissing: "No se ha confirmado esta declaración.",
+      fixFields: "Hay campos que no son válidos.",
       signInRefused:
-        "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de aquí. Revísalos y vuelve a intentarlo. No se ha cambiado nada.",
-      totpRequired:
-        "Vuelve a introducir tu contraseña y el código de tu aplicación de autenticación o uno de tus códigos de recuperación.",
+        "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. No se ha cambiado nada.",
+      totpRequired: "Se requiere un código del autenticador o un código de recuperación.",
       notPermitted:
-        "Tu función no te permite elegir qué servidor lleva el local. Inicia sesión aquí como administrador para seguir. No se ha cambiado nada.",
+        "Tu función no te permite elegir qué servidor lleva el local. No se ha cambiado nada.",
       throttled: (minutes) =>
-        `Demasiados intentos incorrectos. Espera ${minutes === 1 ? "un minuto" : `${minutes} minutos`} y vuelve a intentarlo. No se ha cambiado nada.`,
-      insecure: "Para seguir como servidor principal, abre esta página en su dirección https://.",
+        `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
+      insecure: "Este servidor no puede seguir como servidor principal por HTTP.",
       unavailable: "No se ha podido mostrar el formulario para seguir como servidor principal.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       knownHandover: [
@@ -186,9 +271,9 @@ export const WAITING_PAGE_WORDS: Readonly<
       knownTitle: "Este servidor ya ha pasado el local",
       restartingTitle: "Este servidor se está reiniciando",
       restarting:
-        "Otro servidor ha pasado a llevar el local, o este servidor se está apagando, así que no ha seguido. No se ha registrado nada. Vuelve a abrir esta página dentro de un minuto.",
+        "Otro servidor ha pasado a llevar el local, o este servidor se está apagando, así que no ha seguido. No se ha registrado nada.",
       restartingAfterRecord:
-        "Tu decisión se ha registrado, pero otro servidor ha pasado a llevar el local, o este servidor se está apagando, así que no ha seguido. Vuelve a abrir esta página dentro de un minuto.",
+        "Tu decisión se ha registrado, pero otro servidor ha pasado a llevar el local, o este servidor se está apagando, así que no ha seguido.",
       peerAnsweredTitle: "El otro servidor ha respondido",
       peerAnswered:
         "Respondió antes de que siguieras, así que este servidor se inicia con normalidad. No se ha registrado nada. Esta página se vuelve a cargar en unos segundos.",
@@ -197,7 +282,52 @@ export const WAITING_PAGE_WORDS: Readonly<
         "Está empezando a hacer ventas de nuevo. Esta página se vuelve a cargar en unos segundos.",
     },
   },
+  "ca-ES": catalanWaiting,
+  "ca-ES-valencia": {
+    ...catalanWaiting,
+    title: ["Este servidor està esperant ", ""],
+    carryOn: {
+      ...catalanCarryOn,
+      openMain: "Obri l’altre servidor",
+      throttled: (minutes) =>
+        `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
+      bucketMain:
+        "Un altre servidor ha publicat una còpia de seguretat signada més recent d’este local. Este servidor no pot continuar com a servidor principal.",
+      intro: [
+        "Només si ",
+        " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
+      ],
+      statementMissing: "Falta confirmar esta declaració.",
+      signInRefused:
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. No s’ha canviat res.",
+      unavailable: "No s’ha pogut mostrar el formulari per a continuar com a servidor principal.",
+      knownHandover: [
+        "Este servidor ja ha traspassat el local a ",
+        ". No pot continuar com a servidor principal.",
+      ],
+      back: "Torna a l’estat d’este servidor",
+      knownTitle: "Este servidor ja ha traspassat el local",
+      restartingTitle: "Este servidor s’està reiniciant",
+      restarting:
+        "Este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
+      restartingAfterRecord:
+        "S’ha registrat la teua decisió, però este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
+      peerAnswered:
+        "Ha respost abans que continuares. Este servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’ací a uns segons.",
+      carriedOnTitle: "Este servidor continua com a servidor principal",
+      carriedOnBody: "Torna a fer vendes. La pàgina es torna a carregar d’ací a uns segons.",
+    },
+  },
 };
+
+const catalanReplaced = {
+  title: "Aquest servidor s’ha substituït",
+  body: "El servidor de substitució és ara el principal del local. Deixa aquest servidor apagat.",
+  recovery:
+    "Per tornar a fer servir aquest servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en aquest servidor.",
+  guide: "Com restaurar la còpia del servidor de substitució (en anglès)",
+};
+
 export const REPLACED_PAGE_WORDS = {
   "en-GB": {
     title: "This box has been replaced",
@@ -213,4 +343,15 @@ export const REPLACED_PAGE_WORDS = {
       "Para volver a usar este servidor, apaga el servidor de sustitución y restaura aquí su copia de seguridad más reciente.",
     guide: "Consulta cómo restaurar la copia del servidor de sustitución",
   },
-} as const;
+  "ca-ES": catalanReplaced,
+  "ca-ES-valencia": {
+    ...catalanReplaced,
+    title: "Este servidor s’ha substituït",
+    body: "El servidor de substitució és ara el principal del local. Deixa este servidor apagat.",
+    recovery:
+      "Per a tornar a fer servir este servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en este servidor.",
+  },
+} satisfies Record<
+  WaitingUiLocale,
+  { title: string; body: string; recovery: string; guide: string }
+>;
