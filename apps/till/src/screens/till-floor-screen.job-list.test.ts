@@ -34,6 +34,31 @@ const ready: TableSignal = {
   ],
 };
 
+it("distinguishes collecting food from clearing a table in Galician", async () => {
+  const priorLocale = currentLocale();
+  try {
+    setLocale("gl-ES");
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tables: [
+        seated({ signals: [ready] }),
+        table({ id: "t5", label: "5", condition: "needs_clearing" }),
+      ],
+      tablesAnswered: true,
+      wideFloor: true,
+      now,
+    });
+    const root = el.shadowRoot!;
+    const collectionHeading = root.querySelector(".floor-job-section")?.textContent?.trim();
+    expect(collectionHeading).toBe(t("floor.job_to_collect"));
+    expect(collectionHeading).not.toBe(t("floor.needs_clearing"));
+    expect(root.textContent).toContain(t("floor.job_clear"));
+  } finally {
+    cleanupWidgets();
+    setLocale(priorLocale);
+  }
+});
+
 it("opens Move delivery from the delivery row only when the till takes orders", async () => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone],

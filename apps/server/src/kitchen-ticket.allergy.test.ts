@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitchenAllergyBlock } from "@waitron/module";
 import { columnsFor, type EscSetting } from "@waitron/printing";
+import { guestMenuWords } from "@waitron/shared";
 import {
   arrangeTicketItems,
   formatCorrectionSlip,
@@ -260,6 +261,14 @@ it.each([
   );
   expect(text).toContain(`CEREALS QUE CONTINGUIN GLUTEN (BLAT, ${oats}), LLET`);
   expect(text).toContain(KITCHEN_ALLERGY_WORDS.ca.clash.replace("{allergens}", "LLET"));
+});
+
+it("prints the Galician milk warning from the recorded allergen code", () => {
+  const text = words(
+    printedLines(formatKitchenTicket(ticket("gl-ES"), layouts[0]!, TEST_TIME_ZONE)),
+  );
+  const milk = guestMenuWords("gl-ES", "en").text.milk!.toLocaleUpperCase("gl-ES");
+  expect(text).toContain(KITCHEN_ALLERGY_WORDS.gl.clash.replace("{allergens}", milk));
 });
 
 describe("A669 paper grouping", () => {
