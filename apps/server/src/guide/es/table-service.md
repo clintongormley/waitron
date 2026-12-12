@@ -585,7 +585,7 @@ Para un plato que ha pasado a la estación pero no está marcado como empezado, 
 preparación**. Para los demás, la ventana muestra la respuesta. Marca **Devolución** junto a cada
 plato cuyo dinero se devuelve; un plato empieza marcado cuando la preparación no ha empezado. Un
 solo **Motivo** sirve para todos los platos, y empieza en **No servido** si tu local conserva
-ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero vuelve con los platos
+ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se devuelve con los platos
 pagados de la cuenta cuando los marcas todos.
 
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
@@ -643,7 +643,7 @@ nada más en él.
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
 
-En **Cómo se devuelve**, elige cómo devolver el dinero. Cada opción muestra su importe máximo.
+En **Método de devolución**, elige uno. Cada opción muestra su importe máximo.
 Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
 **Devolver también lo pagado de más** para devolverlo a la vez.
 
@@ -679,7 +679,7 @@ elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde 
 imprima. Una corrección de ticket, corrección de factura, ticket de anulación o factura de
 anulación que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 
-Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
+Si cierras la ventana antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba
 en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
 **Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta** para continuar:
 

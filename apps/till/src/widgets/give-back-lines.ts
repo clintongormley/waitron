@@ -157,7 +157,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
   </fieldset>`;
 }
 
-/** "How it goes back": each payment, up to what it holds for `purpose`, or why it must wait. */
+/** "Refund method": each payment, up to what it holds for `purpose`, or why it must wait. */
 export function wayLines(
   ways: readonly GiveBackWay[],
   options: {

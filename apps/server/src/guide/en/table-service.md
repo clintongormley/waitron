@@ -104,7 +104,7 @@ drawer stays shut.
 
 While you have a float, keep the cash you take from guests, including on a till. **More** on any
 device shows what you should hold. To get more change, choose **Add to float** on a till. If you
-refund a payment taken into a float, give the money back from a till's drawer.
+refund a payment taken into a float, give the guest the cash from a till's drawer.
 
 Before leaving, choose **Settle** on a till. Count the cash you hold, put it in the drawer and
 choose **Save the count**. Check the difference and use **Count again** once if you need to. Choose
@@ -602,14 +602,14 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
 On a table's receipt that took off payments with their own receipt or invoice, other than a booking's
-payment, **Refund** can also give back what those payments hold, after the receipt's own payments. Their receipts or invoices are
+payment, **Refund** can also refund what those payments hold, after the receipt's own payments. Their receipts or invoices are
 then filed at zero, and the table's receipt is restated without them. Once the bill has taken such a
-payment off, **Refund** on the payment's own receipt or invoice gives back only its tip, unless the
+payment off, **Refund** on the payment's own receipt or invoice refunds only its tip, unless the
 bill is a Counter order whose receipt was issued with nothing else paid on it.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
 
-Under **How it goes back**, choose a method. Each shows how much you can refund that way.
+Under **Refund method**, choose one. Each shows how much you can refund that way.
 With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
 **Refund the extra paid on top too** to refund it as well.
 
@@ -637,8 +637,8 @@ and **Refund the rest** when the window offers it. If you cannot give refunds yo
 supervisor or manager approves asking with their PIN. If the window says the box did not answer,
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. An
 invoice correction or cancellation invoice goes out by itself when it is filed. The window says where it goes: to send it
-to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
+to another printer or email address, choose **Change** before you refund the money. If the card company answers only later (when you
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
@@ -1765,8 +1765,8 @@ have agreed with the company to keep the whole payment. Choose **Keep the differ
 them to enter their PIN. Waitron takes off only what the bill still owes, issues the bill's invoice
 at once for €0.00 and closes the bill, even in the middle of the meal: anything ordered afterwards
 goes on a new bill. A bill that still holds dishes not yet sent to the kitchen stays open, and what
-is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not give it
-back. Keep the difference is refused while another bill of the same party is open or printed, and
+is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not refund
+it. Keep the difference is refused while another bill of the same party is open or printed, and
 when the money the bill has already received covers the meal.
 
 ## Defer payment {#deferred-payment}

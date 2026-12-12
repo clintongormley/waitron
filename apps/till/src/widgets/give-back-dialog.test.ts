@@ -1062,7 +1062,7 @@ describe("a card refund the box knows is waiting", () => {
   });
 });
 
-describe("How it goes back", () => {
+describe("Refund method", () => {
   it("shows a payment on account's card waiting for the bill's own payments, with what they hold", async () => {
     const deposit = {
       ...CARD,
@@ -1113,8 +1113,8 @@ describe("How it goes back", () => {
     expect(text(next)).toBe("Next · €12.50");
     await userEvent.click(page.elementLocator(next!));
     expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
-    expect(heading(el)).toBe("How it goes back");
-    expect(text(root(el).querySelector("[data-how] legend"))).toBe("Back to");
+    expect(heading(el)).toBe("Refund method");
+    expect(text(root(el).querySelector("[data-how] legend"))).toBe("Refund to");
     expect(text(way(el, "cash"))).toBe("From the drawer");
     expect(text(submit(el))).toBe("Refund €12.50");
     expect(api.giveBack).not.toHaveBeenCalled();
@@ -1346,7 +1346,7 @@ describe("How it goes back", () => {
     await reason(el, "complaint");
     await type(el, "5");
     await openRefundMethod(el);
-    expect(heading(el)).toBe("How it goes back");
+    expect(heading(el)).toBe("Refund method");
     expect(wayText(el, "cash")).toBe("Cash · up to €30.00");
     expect(wayText(el, "card-1")).toBe("Card ··4242 · up to €17.00");
     expect(way(el, "cash")!.selected).toBe(true);
