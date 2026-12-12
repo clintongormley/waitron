@@ -159,13 +159,17 @@ export const CORRECTS_A_CORRECTION_REFUSAL =
   "a corrective corrects an invoice or its replacement, not a correction";
 
 /**
- * `bill_reopenings_check_insert`: a reopening whose `status_before` or `settled_at_before` is not
+ * `bill_reopenings_check_insert`: a reopening written already closed, or whose `status_before` or `settled_at_before` is not
  * what its bill holds, or whose `reopened_version_id` is not the document that stands for the bill.
  */
 export const REOPENING_INSERT_REFUSAL =
   "a bill reopening records the closed bill and the invoice that stands for it";
 
-/** `bill_reopenings_guard_update`: a column other than the close's changed, or a close set twice. */
+/**
+ * `bill_reopenings_guard_update`: a column other than the close's changed, a close set twice, or a
+ * close naming a sale that does not correct the reopened version's invoice, by differences or by
+ * restating that version.
+ */
 export const REOPENING_CHANGE_REFUSAL = "a bill reopening cannot make that change";
 
 /** `bill_reopenings_no_delete`. */

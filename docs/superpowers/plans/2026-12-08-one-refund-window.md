@@ -543,7 +543,9 @@ sale the reopening started from, `latestVersionOf` at reopen), `closed_at`, `clo
 once, from null, and nothing else change; deletes are refused.
 (2026-12-12: `reopened_version_id` is the document that stands for the bill: `latestVersionOf` of
 `correctionTargetFor` of its own sale. So it names a full invoice the receipt was made or moved into,
-or a refused one's replacement, and the insert check accepts no other document.)
+or a refused one's replacement, and the insert check accepts no other document. A row is never
+written already closed, and a close's `corrective_sale_id` must be a correction of that version's
+invoice, by differences or restating that version.)
 
 **Triggers** (`packages/db/triggers/core.sql`):
 - `working_orders_enforce_transition` (`:900`): new branches placed→open and settled→open, allowed

@@ -1,6 +1,6 @@
 /**
  * An order goes back to `open` by a status-only update in three cases
- * (`working_orders_enforce_transition`'s to-open branches in `packages/db/triggers/core.sql`). Two
+ * (`working_orders_enforce_transition`'s to-open branch, in `packages/db/triggers/core.sql`). Two
  * are a placed order with no sale: a sent Counter order in a pay-after-sending zone, and one
  * holding a held discount; the database then allows anything an open order allows. Only
  * `apps/server/src/sent-order-open.ts` takes those two: `withSentOrderOpen` and

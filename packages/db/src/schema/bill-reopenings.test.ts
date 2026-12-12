@@ -430,9 +430,8 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
     });
 
     it("refuses a settlement while the reopening is open", async () => {
-      const { saleId } = await closedBill("placed");
+      const { billId, saleId } = await closedBill("placed");
       await tender(saleId);
-      const { billId } = await bill_of(saleId);
       await reopen(billId, saleId, "placed");
       const error = await captureError(() => settle(saleId));
       expect(triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)).toBe(true);
@@ -460,14 +459,6 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
         .where(eq(saleSettlements.saleId, saleId));
       expect(rows).toHaveLength(1);
     });
-
-    async function bill_of(saleId: string) {
-      const [row] = await db
-        .select({ billId: sales.workingOrderId })
-        .from(sales)
-        .where(eq(sales.id, saleId));
-      return { billId: row!.billId! };
-    }
   });
 
   describe("the reopening row", () => {
@@ -495,11 +486,12 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       expect((await reopening(reopeningId)).closedHow).toBe("printed");
       const second = await captureError(() => closeReopening(reopeningId, "printed"));
       expect(triggerRaised(second, REOPENING_CHANGE_REFUSAL)).toBe(true);
+      const correctiveSaleId = await byDifferences(saleId);
       const corrective = await captureError(() =>
         withTransaction(db, async (tx) =>
           tx
             .update(billReopenings)
-            .set({ correctiveSaleId: saleId })
+            .set({ correctiveSaleId })
             .where(eq(billReopenings.id, reopeningId)),
         ),
       );
@@ -578,6 +570,14 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
     });
 
+    it("refuses a reopening written already closed", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      const error = await captureError(() =>
+        reopen(billId, saleId, "placed", { closedAt: LATER, closedHow: "unchanged" }),
+      );
+      expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
+    });
+
     it("refuses a reopening naming another bill's receipt, or a corrective of it", async () => {
       const { billId } = await closedBill("placed");
       const { saleId: other } = await closedBill("placed");
@@ -602,8 +602,8 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
         correctionReason: "article_80",
         total: -100,
       });
-    const byDifferences = (saleId: string) =>
-      issue({ correctsSaleId: saleId, correctionReason: "article_80", total: -100 });
+    const byDifferences = (saleId: string, total = -100) =>
+      issue({ correctsSaleId: saleId, correctionReason: "article_80", total });
     const replace = (saleId: string) =>
       issue({ correctsSaleId: saleId, correctionReason: "other", replacesOriginal: true });
 
@@ -739,5 +739,89 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
         expect(triggerRaised(error, REOPENING_INSERT_REFUSAL)).toBe(true);
       },
     );
+
+    const itself = async (receipt: string) => receipt;
+    const restated = (receipt: string) => restate(receipt, receipt);
+    const fullInvoice = async (receipt: string) => (await makeFullInvoice(receipt)).invoice;
+    const replacedInvoice = async (receipt: string) => replace(await fullInvoice(receipt));
+
+    /** A new bill's reopening, which names the bill's `standing` document, and the close that names
+     * as its corrective what `corrective` issues once that row is written. */
+    async function closeNaming(
+      standing: (receipt: string) => Promise<string>,
+      corrective: (of: { receipt: string; version: string }) => Promise<string | null>,
+    ) {
+      const { billId, saleId: receipt } = await closedBill("placed");
+      const version = await standing(receipt);
+      const id = await reopen(billId, version, "placed");
+      const correctiveSaleId = await corrective({ receipt, version });
+      const close = () =>
+        withTransaction(db, async (tx) =>
+          tx
+            .update(billReopenings)
+            .set({ closedAt: LATER, closedHow: "printed", correctiveSaleId })
+            .where(eq(billReopenings.id, id)),
+        );
+      return { id, correctiveSaleId, close };
+    }
+
+    it.each<[string, ...Parameters<typeof closeNaming>]>([
+      ["a receipt", itself, ({ receipt }) => restate(receipt, receipt)],
+      ["a receipt, to zero by differences", itself, ({ receipt }) => byDifferences(receipt, -1000)],
+      ["a substitution", restated, ({ receipt, version }) => restate(receipt, version)],
+      [
+        "a substitution, to zero by differences",
+        restated,
+        ({ receipt }) => byDifferences(receipt, -900),
+      ],
+      [
+        "the full invoice a receipt was made into",
+        fullInvoice,
+        ({ version }) => restate(version, version),
+      ],
+      [
+        "that full invoice, to zero by differences",
+        fullInvoice,
+        ({ version }) => byDifferences(version, -1000),
+      ],
+      ["a full invoice's replacement", replacedInvoice, ({ version }) => restate(version, version)],
+      ["a receipt, filing nothing", itself, async () => null],
+    ])("closes naming the correction of %s", async (_name, standing, corrective) => {
+      const { id, correctiveSaleId, close } = await closeNaming(standing, corrective);
+      await close();
+      expect(await reopening(id)).toMatchObject({ closedHow: "printed", correctiveSaleId });
+    });
+
+    it.each<[string, ...Parameters<typeof closeNaming>]>([
+      ["another bill's receipt", itself, async () => (await closedBill("placed")).saleId],
+      [
+        "another bill's corrective",
+        itself,
+        async () => byDifferences((await closedBill("placed")).saleId),
+      ],
+      ["the bill's own receipt", itself, async ({ receipt }) => receipt],
+      ["the reopened version itself", restated, async ({ version }) => version],
+      [
+        "a substitution of an older version",
+        async (receipt) => restate(receipt, await restated(receipt)),
+        async ({ receipt }) => {
+          const [first] = await db
+            .select({ id: sales.id })
+            .from(sales)
+            .where(eq(sales.restatesSaleId, receipt));
+          return first!.id;
+        },
+      ],
+      ["a replacement of the invoice", itself, ({ receipt }) => replace(receipt)],
+      [
+        "a correction of the receipt a full invoice was made from",
+        fullInvoice,
+        ({ receipt }) => byDifferences(receipt),
+      ],
+    ])("refuses a close naming %s", async (_name, standing, corrective) => {
+      const { id, close } = await closeNaming(standing, corrective);
+      expect(triggerRaised(await captureError(close), REOPENING_CHANGE_REFUSAL)).toBe(true);
+      expect(await reopening(id)).toMatchObject({ closedAt: null, correctiveSaleId: null });
+    });
   });
 });

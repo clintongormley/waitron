@@ -893,8 +893,8 @@ BEGIN
     OR NOT exists (SELECT 1 FROM working_orders WHERE id = new.reopened_from AND status = 'placed');
 END;
 --> statement-breakpoint
--- Its first placed-to-open branch names the modes `paysAfterSending` (apps/server/src/working-order-context.ts)
--- lists; the two lists change together, and nothing guards that. A bill's copied fingerprint, in
+-- Its first case of going back to open names the modes `paysAfterSending`
+-- (apps/server/src/working-order-context.ts) lists; the two lists change together, and nothing guards that. A bill's copied fingerprint, in
 -- every status, is set only from none and then never changed or cleared.
 CREATE TRIGGER working_orders_enforce_transition
 BEFORE UPDATE ON working_orders
@@ -954,96 +954,21 @@ BEGIN
                AND new.invoice_type IN ('F1', 'F2')
                AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)))
         AND new.delivery_table_label IS old.delivery_table_label)
-    OR (old.status = 'placed' AND new.status = 'open'
+    OR (new.status = 'open' AND new.settled_at IS NULL
+        AND ((old.status = 'placed' AND old.party_id IS NULL
+              AND old.service_mode IS 'ticket_then_pay'
+              AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id))
+          OR (old.status = 'placed'
+              AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)
+              AND (EXISTS (SELECT 1 FROM bill_discounts WHERE working_order_id = old.id)
+                OR EXISTS (SELECT 1 FROM bill_discounts
+                           JOIN working_order_lines ON working_order_lines.id = bill_discounts.line_id
+                           WHERE working_order_lines.working_order_id = old.id)))
+          OR (old.status IN ('placed', 'settled')
+              AND EXISTS (SELECT 1 FROM bill_reopenings
+                          WHERE working_order_id = old.id AND closed_at IS NULL
+                            AND status_before = old.status)))
         AND new.kitchen_ticketed IS old.kitchen_ticketed
-        AND old.party_id IS NULL
-        AND old.service_mode IS 'ticket_then_pay'
-        AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)
-        AND new.id IS old.id
-        AND new.source IS old.source
-        AND new.device_id IS old.device_id
-        AND new.node_id IS old.node_id
-        AND new.order_number IS old.order_number
-        AND new.label IS old.label
-        AND new.opened_at IS old.opened_at
-        AND new.trusted_opened_at IS old.trusted_opened_at
-        AND new.before_restore IS old.before_restore
-        AND new.copied_fingerprint IS old.copied_fingerprint
-        AND new.settled_at IS old.settled_at
-        AND new.delivery_table_id IS old.delivery_table_id
-        AND new.delivery_table_label IS old.delivery_table_label
-        AND new.collected_at IS old.collected_at
-        AND new.revision IS old.revision
-        AND new.invoice_type IS old.invoice_type
-        AND new.recipient_tax_id IS old.recipient_tax_id
-        AND new.recipient_legal_name IS old.recipient_legal_name
-        AND new.recipient_address IS old.recipient_address
-        AND new.recipient_country_code IS old.recipient_country_code
-        AND new.recipient_identifier_type IS old.recipient_identifier_type
-        AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
-        AND new.invoice_delivery IS old.invoice_delivery
-        AND new.receipt_locale IS old.receipt_locale
-        AND new.party_id IS old.party_id
-        AND new.bill_number IS old.bill_number
-        AND new.bill_name IS old.bill_name
-        AND new.editor_id IS old.editor_id
-        AND new.editor_version IS old.editor_version
-        AND new.dining IS old.dining
-        AND new.zone_id IS old.zone_id
-        AND new.department_id IS old.department_id
-        AND new.service_mode IS old.service_mode
-        AND new.items_paid_from IS old.items_paid_from
-        AND new.set_menus_exact IS old.set_menus_exact
-        AND new.reopened_from IS old.reopened_from)
-    OR (old.status = 'placed' AND new.status = 'open'
-        AND new.kitchen_ticketed IS old.kitchen_ticketed
-        AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)
-        AND (EXISTS (SELECT 1 FROM bill_discounts WHERE working_order_id = old.id)
-          OR EXISTS (SELECT 1 FROM bill_discounts
-                     JOIN working_order_lines ON working_order_lines.id = bill_discounts.line_id
-                     WHERE working_order_lines.working_order_id = old.id))
-        AND new.id IS old.id
-        AND new.source IS old.source
-        AND new.device_id IS old.device_id
-        AND new.node_id IS old.node_id
-        AND new.order_number IS old.order_number
-        AND new.label IS old.label
-        AND new.opened_at IS old.opened_at
-        AND new.trusted_opened_at IS old.trusted_opened_at
-        AND new.before_restore IS old.before_restore
-        AND new.copied_fingerprint IS old.copied_fingerprint
-        AND new.settled_at IS old.settled_at
-        AND new.delivery_table_id IS old.delivery_table_id
-        AND new.delivery_table_label IS old.delivery_table_label
-        AND new.collected_at IS old.collected_at
-        AND new.revision IS old.revision
-        AND new.invoice_type IS old.invoice_type
-        AND new.recipient_tax_id IS old.recipient_tax_id
-        AND new.recipient_legal_name IS old.recipient_legal_name
-        AND new.recipient_address IS old.recipient_address
-        AND new.recipient_country_code IS old.recipient_country_code
-        AND new.recipient_identifier_type IS old.recipient_identifier_type
-        AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
-        AND new.invoice_delivery IS old.invoice_delivery
-        AND new.receipt_locale IS old.receipt_locale
-        AND new.party_id IS old.party_id
-        AND new.bill_number IS old.bill_number
-        AND new.bill_name IS old.bill_name
-        AND new.editor_id IS old.editor_id
-        AND new.editor_version IS old.editor_version
-        AND new.dining IS old.dining
-        AND new.zone_id IS old.zone_id
-        AND new.department_id IS old.department_id
-        AND new.service_mode IS old.service_mode
-        AND new.items_paid_from IS old.items_paid_from
-        AND new.set_menus_exact IS old.set_menus_exact
-        AND new.reopened_from IS old.reopened_from)
-    OR (old.status IN ('placed', 'settled') AND new.status = 'open'
-        AND EXISTS (SELECT 1 FROM bill_reopenings
-                    WHERE working_order_id = old.id AND closed_at IS NULL
-                      AND status_before = old.status)
-        AND new.kitchen_ticketed IS old.kitchen_ticketed
-        AND new.settled_at IS NULL
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id
@@ -1657,16 +1582,16 @@ BEGIN
   );
 END;
 --> statement-breakpoint
--- A reopening row is never corrected, so it is checked when written, before the bill goes to open. It
--- names the one document that stands for the bill: the newest version (`latestVersionOf`) of the
--- invoice a correction of the bill's receipt is filed against (`correctionTargetFor`, in
--- packages/core/src/correction-target.ts).
+-- A reopening row is never corrected, so it is checked when written, before the bill goes to open,
+-- and is never written already closed. It names the one document that stands for the bill: the newest
+-- version (`latestVersionOf`) of the invoice a correction of the bill's receipt is filed against
+-- (`correctionTargetFor`, in packages/core/src/correction-target.ts).
 CREATE TRIGGER bill_reopenings_check_insert
 BEFORE INSERT ON bill_reopenings
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a bill reopening records the closed bill and the invoice that stands for it')
-  WHERE NOT exists (
+  WHERE new.closed_at IS NOT NULL OR NOT exists (
     SELECT 1 FROM working_orders
     JOIN sales AS receipt ON receipt.working_order_id = working_orders.id
     LEFT JOIN sale_reissues AS link ON link.original_sale_id = receipt.id
@@ -1683,6 +1608,8 @@ BEGIN
   );
 END;
 --> statement-breakpoint
+-- A close names no sale but a correction of the reopened version's invoice, by differences or
+-- restating that version.
 CREATE TRIGGER bill_reopenings_guard_update
 BEFORE UPDATE ON bill_reopenings
 FOR EACH ROW
@@ -1696,7 +1623,16 @@ BEGIN
     OR new.authorized_by IS NOT old.authorized_by
     OR new.status_before IS NOT old.status_before
     OR new.settled_at_before IS NOT old.settled_at_before
-    OR new.reopened_version_id IS NOT old.reopened_version_id;
+    OR new.reopened_version_id IS NOT old.reopened_version_id
+    OR (new.corrective_sale_id IS NOT NULL AND NOT exists (
+      SELECT 1 FROM sales AS corrective
+      JOIN sales AS version ON version.id = old.reopened_version_id
+      WHERE corrective.id = new.corrective_sale_id
+        AND corrective.corrects_sale_id
+          = CASE WHEN version.restates_sale_id IS NULL THEN version.id ELSE version.corrects_sale_id END
+        AND corrective.replaces_original = 0
+        AND (corrective.restates_sale_id IS NULL OR corrective.restates_sale_id = version.id)
+    ));
 END;
 --> statement-breakpoint
 CREATE TRIGGER bill_reopenings_no_delete
