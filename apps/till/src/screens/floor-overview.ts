@@ -55,7 +55,7 @@ export function floorOverview(
             return html`<article class="overview-room">
               <button type="button" data-floor-overview-zone=${key} @click=${() => select(key)}>
                 <span>${name}</span
-                >${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.pill ?? mark.words)}
+                >${mark === undefined ? nothing : floorZoneDot(mark.kind, mark.warning, mark.words)}
               </button>
               ${
                 tables.length === 0

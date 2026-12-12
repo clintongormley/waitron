@@ -467,7 +467,7 @@ export class TillShell extends LitElement {
     if (floor) {
       floor.useFloorFooter = !this.#barless();
       floor.wideFloor = !this.isNarrowFloor;
-      floor.openCounterFromCue = this.openFloorCounter;
+      floor.openCounterFromCard = this.openFloorCounter;
     }
     const shortcuts =
       bottomFloor && this.formFactor !== "till"
