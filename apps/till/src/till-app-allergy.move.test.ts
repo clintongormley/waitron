@@ -217,7 +217,7 @@ it.each(["preview", "write"])(
   },
 );
 
-it("retires a counter take-over when browser history leaves the counter", async () => {
+it("closes a counter take-over question on Back, and Back and Forward do not bring it back", async () => {
   const conflict = {
     ...ownedCounter.edit,
     billId: "b2",
@@ -236,24 +236,64 @@ it("retires a counter take-over when browser history leaves the counter", async 
     "none",
   );
   const screenShown = () => el.shadowRoot!.querySelector("till-shell")?.activeScreen;
+  const paths: Record<string, string> = {};
   for (const screen of ["floor", "counter"]) {
     emit(shell(el), "screen-select", { screen });
     await flush(el);
     expect(screenShown()).toBe(screen);
+    paths[screen] = location.pathname;
   }
   const prompt = () => el.shadowRoot!.querySelector("till-bill-edit-conflicts-dialog");
   move();
   await vi.waitFor(() => expect(prompt()).not.toBeNull());
-  for (const screen of ["floor", "counter"]) {
+  await expect.poll(() => location.pathname).toBe(`${paths.counter}/window/1`);
+  for (const [screen, step] of [
+    ["counter", "back"],
+    ["floor", "back"],
+    ["counter", "forward"],
+    ["counter", "forward"],
+  ] as const) {
     const moved = new Promise<void>((done) =>
       window.addEventListener("popstate", () => done(), { once: true }),
     );
-    if (screen === "floor") history.back();
+    if (step === "back") history.back();
     else history.forward();
     await moved;
     await flush(el);
     expect(screenShown()).toBe(screen);
+    await expect.poll(() => location.pathname).toBe(paths[screen]);
+    if (screen === "counter" && step === "back") await expect.poll(prompt).toBeNull();
     expect(prompt()).toBeNull();
+  }
+});
+
+it("retires a counter take-over the till leaves for another screen while it is open", async () => {
+  const conflict = {
+    ...ownedCounter.edit,
+    billId: "b2",
+    editorId: "luis",
+    editorName: "Luis",
+    draftId: "d2",
+  };
+  const { el, move } = await counter(
+    {
+      getFindBill: vi.fn().mockResolvedValue(ownedCounter),
+      listDrafts: vi.fn().mockResolvedValue({ drafts: [], billEdits: [conflict] }),
+      previewBillMoveAllergy: vi
+        .fn()
+        .mockRejectedValue({ code: "draft.taken_over", conflicts: [conflict] }),
+    },
+    "none",
+  );
+  const screenShown = () => el.shadowRoot!.querySelector("till-shell")?.activeScreen;
+  const prompt = () => el.shadowRoot!.querySelector("till-bill-edit-conflicts-dialog");
+  move();
+  await vi.waitFor(() => expect(prompt()).not.toBeNull());
+  for (const screen of ["floor", "counter"]) {
+    emit(shell(el), "screen-select", { screen });
+    await flush(el);
+    expect(screenShown()).toBe(screen);
+    expect(prompt(), screen).toBeNull();
   }
 });
 

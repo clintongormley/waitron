@@ -1,4 +1,5 @@
 import type { BuiltInScreen } from "./built-in-screens.js";
+import { windowKey } from "./till-history-steps.js";
 import type { TillNavigationScreen } from "./till-navigation.js";
 
 /** Shows tab `key` on `screen` and says which tab and zone its address takes: an undefined zone
@@ -37,4 +38,50 @@ export function switchTab(
     }
   }
   return { tab, zone };
+}
+
+/** Shows the tab, and the Counter's zone, that a history entry's address names; on a phone, the
+ * floor when that zone cannot open. */
+export function restoreTabPage(
+  screen: TillNavigationScreen,
+  read: (key: string) => string | null,
+): void {
+  if (read("till-tab") === "counter") {
+    const zone = read("till-zone");
+    if (zone !== null && screen.canOpenCounterZone(zone)) return screen.restoreCounterZone(zone);
+    if (screen.handheld()) return screen.restoreTab("floor", false);
+  }
+  const key = screen.resolveScreen(read("till-tab"));
+  if (key !== undefined) screen.restoreTab(key, key === "counter");
+}
+
+/** Whether the floor or the Counter is the page shown, with no table, destination, document,
+ * opening order, collection or paid pane over it. */
+export function onTabPage(
+  screen: TillNavigationScreen,
+  address: { read(key: string): string | null },
+): boolean {
+  const read = (key: string) => address.read(key);
+  const tab = read("till-tab");
+  return (
+    (tab === "floor" || tab === "counter") &&
+    screen.activeTab() === tab &&
+    read("till-table") === null &&
+    read("till-collect") === null &&
+    screen.drill() === undefined &&
+    !screen.tableOpening() &&
+    !screen.counterPaidOpen()
+  );
+}
+
+/** Writes the room chosen, in place of a window's step when the address is on one. A choice the
+ * address already holds writes nothing, so closing the window removes its step as any other close
+ * does. */
+export function writeRoom(
+  address: { read(key: string): string | null },
+  changes: Record<string, string | null>,
+  write: (changes: Record<string, string | null>, replace: boolean) => void,
+): void {
+  if (Object.entries(changes).every(([key, value]) => address.read(key) === value)) return;
+  write({ ...changes, [windowKey]: null }, !!address.read(windowKey));
 }

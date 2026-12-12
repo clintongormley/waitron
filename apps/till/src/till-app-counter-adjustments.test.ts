@@ -1,5 +1,6 @@
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { pressBack } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -3900,9 +3901,9 @@ describe("till-app: comping a stored counter order", () => {
     expect(counter(el).heldOrders).toEqual([]);
   });
 
-  describe("a cancel the box confirms after the person went Back to the Floor", () => {
+  describe("a cancel the box confirms after the person went to the Floor", () => {
     /** On a till with tables as well as counters, sends a cancel of Croquetas on Counter order wo-9,
-     * goes Back to the Floor before the box gives `answer`, then returns to the Counter.
+     * goes to the Floor by its tab before the box gives `answer`, then returns to the Counter.
      * `unansweredFirst`: the first try gets no answer, and `answer` is the retry's. */
     async function answeredAfterLeaving(
       answer: { revision: number; invoice?: TillSaleResult },
@@ -3931,7 +3932,7 @@ describe("till-app: comping a stored counter order", () => {
         consent: sheet.consent,
       });
       await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
-      history.back();
+      emit(shell(el), "screen-select", { screen: "floor" });
       await expect.poll(() => el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
       await expect.poll(() => cancelItem.mock.calls.length).toBe(unansweredFirst ? 2 : 1);
       response.resolve(answer);
@@ -4005,6 +4006,41 @@ describe("till-app: comping a stored counter order", () => {
       expect(counter(el).store.lines).toHaveLength(0);
       expect(counter(el).heldOrders).toEqual([]);
       expect(banner(el)).toBeNull();
+    });
+
+    it("keeps the cancel sheet open over the Counter when Back is pressed while the cancel is being sent, and closes it once the box answers", async () => {
+      const response = deferred<{ revision: number }>();
+      const cancelItem = vi.fn().mockReturnValue(response.promise);
+      const el = await retrieved(
+        {
+          getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+          cancelItem,
+          ...readsWithoutCroquetas(),
+        },
+        { fromFloor: true },
+      );
+      await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+      const sheet = el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet")!;
+      emit(sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+      const address = location.href;
+
+      await pressBack(el);
+      await flush(el, 8);
+      expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBe(sheet);
+      expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
+      await expect.poll(() => location.href).toBe(address);
+
+      response.resolve({ revision: 5 });
+      await expect.poll(() => el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
+      expect(cancelItem).toHaveBeenCalledTimes(1);
+      await expect.poll(() => basketRead(el)).toEqual({ revision: 5, lineIds: ["l-2"] });
     });
   });
 

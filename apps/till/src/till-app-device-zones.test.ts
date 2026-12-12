@@ -2,7 +2,7 @@ import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, navigationGuardFor } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   floorPartyBills,
@@ -35,6 +35,7 @@ import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
 import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import { pushedPaths } from "../test/window-back.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -246,6 +247,13 @@ const zoneChooser = (el: TillApp) =>
   shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     "[data-floor-zone-chooser]",
   );
+async function browserBack(el: TillApp) {
+  const moved = new Promise((done) => addEventListener("popstate", done, { once: true }));
+  history.back();
+  await moved;
+  await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+  await el.updateComplete;
+}
 async function openZoneChooser(el: TillApp) {
   await vi.waitFor(() => expect(zoneChooser(el)).not.toBeNull());
   const chooser = zoneChooser(el)!;
@@ -1294,13 +1302,15 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(counter(el)!.selectedServiceZoneId).toBe("bar");
   });
 
-  it("returns from Floor to the counter with the basket's lines kept", async () => {
+  it("returns from Floor to the counter with the basket's lines kept, and one Back reaches the floor", async () => {
     const { el, api } = await mount(selection(["bar", "shop", "room"], "bar"));
     const store = counter(el)!.store!;
     store.addProduct(counter(el)!.products[0]!, "1");
     emit(shell(el), "screen-select", { screen: "floor" });
     await vi.waitFor(() => expect(counter(el)).toBeNull());
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+    await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor"));
+    const floorIndex = navigationGuardFor(window)!.position.index;
     const push = vi.spyOn(history, "pushState");
 
     try {
@@ -1308,10 +1318,26 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       await page.getByRole("menuitem", { name: "Bar", exact: true }).click();
 
       await vi.waitFor(() => expect(counter(el)).not.toBeNull());
-      expect(push).toHaveBeenCalledOnce();
+      expect(pushedPaths(push)).toEqual(["/pos/tabs/floor/window/1", "/pos/tabs/counter/zone/bar"]);
     } finally {
       push.mockRestore();
     }
+    expect(location.pathname).toBe("/pos/tabs/counter/zone/bar");
+    expect(counter(el)!.store).toBe(store);
+    expect(store.lines).toHaveLength(1);
+    expect(alert(el)).toBeNull();
+    expect(api.listZoneOffers).not.toHaveBeenCalled();
+    expect(page.getByRole("button", { name: "Back to Counter" }).query()).not.toBeNull();
+
+    await browserBack(el);
+    expect(location.pathname).toBe("/pos/tabs/floor");
+    expect(counter(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+    expect(popoverOpen(el)).toBe(false);
+    await browserBack(el);
+    await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(floorIndex - 1);
+    expect(location.pathname).toBe("/pos/tabs/counter");
+    await vi.waitFor(() => expect(counter(el)).not.toBeNull());
     expect(counter(el)!.store).toBe(store);
     expect(store.lines).toHaveLength(1);
     expect(alert(el)).toBeNull();
@@ -1391,17 +1417,22 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(api.listZoneOffers).not.toHaveBeenCalled();
   });
 
-  it("adds no history entry and re-reads no stations when the menu is already showing", async () => {
+  it("adds only the chooser's own step, which picking the zone showing takes back, and re-reads no stations", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"));
     await page.getByRole("button", { name: "New order", exact: true }).click();
     counter(el)!.store!.addProduct(counter(el)!.products[0]!, "1");
     await el.updateComplete;
+    expect(location.pathname).toBe("/pos/tabs/counter");
+    const before = navigationGuardFor(window)!.position.index;
     const stationReads = api.listStations.mock.calls.length;
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
       await pickZone(el, "bar");
-      expect(push).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/counter"));
+      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+      expect(pushedPaths(push)).toEqual(["/pos/tabs/counter/window/1"]);
+      expect(navigationGuardFor(window)!.position.index).toBe(before);
       expect(replace).not.toHaveBeenCalled();
       expect(api.listStations).toHaveBeenCalledTimes(stationReads);
       expect(alert(el)).toBeNull();
@@ -1852,7 +1883,7 @@ async function chooseUnsaved(el: TillApp, choice: "keep" | "discard") {
   await userEvent.click(q.shadowRoot!.querySelector<HTMLElement>(`[data-choice="${choice}"]`)!);
   await vi.waitFor(() => expect(q.open).toBe(false));
 }
-it("browser Back restores its accepted URL on Keep and discards settings without saving", async () => {
+it("browser Back over Choose zones on the floor asks, keeps its step on Keep, and on Discard closes it and stays on the floor", async () => {
   const { el, api } = await mount(selection(["bar", "room"], "bar"));
   const push = vi.spyOn(history, "pushState");
   shell(el).dispatchEvent(
@@ -1863,8 +1894,11 @@ it("browser Back restores its accepted URL on Keep and discards settings without
     }),
   );
   await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor"));
-  expect(push).toHaveBeenCalledOnce();
+  expect(pushedPaths(push)).toEqual(["/pos/tabs/floor"]);
+  const floorIndex = navigationGuardFor(window)!.position.index;
   const dialog = await openZones(el);
+  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor/window/1"));
+  expect(pushedPaths(push)).toEqual(["/pos/tabs/floor", "/pos/tabs/floor/window/1"]);
   await userEvent.click(
     dialog.shadowRoot!.querySelector<HTMLInputElement>(
       'input[name="starting-zone"][value="room"]',
@@ -1872,18 +1906,56 @@ it("browser Back restores its accepted URL on Keep and discards settings without
   );
   history.back();
   await chooseUnsaved(el, "keep");
-  expect(location.pathname).toBe("/pos/tabs/floor");
+  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor/window/1"));
+  expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).toBe(dialog);
   expect(
     dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="room"]')!
       .checked,
   ).toBe(true);
+  const startingAtClose: boolean[] = [];
+  dialog.addEventListener(
+    "close-device-zones",
+    () =>
+      startingAtClose.push(
+        ...["bar", "room"].map(
+          (zone) =>
+            dialog.shadowRoot!.querySelector<HTMLInputElement>(
+              `input[name="starting-zone"][value="${zone}"]`,
+            )!.checked,
+        ),
+      ),
+    { once: true },
+  );
   history.back();
   await chooseUnsaved(el, "discard");
-  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/counter"));
-  expect(
-    dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="bar"]')!
-      .checked,
-  ).toBe(true);
+  await vi.waitFor(() => expect(startingAtClose).toEqual([true, false]));
+  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor"));
+  await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+  expect(navigationGuardFor(window)!.position.index).toBe(floorIndex);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).toBeNull(),
+  );
+  expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+  expect(counter(el)).toBeNull();
+  expect(api.setDeviceZones).not.toHaveBeenCalled();
+  const reopened = await openZones(el);
+  const starting = (zone: string) =>
+    reopened.shadowRoot!.querySelector<HTMLInputElement>(
+      `input[name="starting-zone"][value="${zone}"]`,
+    )!.checked;
+  expect(starting("bar")).toBe(true);
+  expect(starting("room")).toBe(false);
+  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor/window/1"));
+  await browserBack(el);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).toBeNull(),
+  );
+  expect(location.pathname).toBe("/pos/tabs/floor");
+  expect(navigationGuardFor(window)!.position.index).toBe(floorIndex);
+  await browserBack(el);
+  await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(floorIndex - 1);
+  expect(location.pathname).toBe("/pos/tabs/counter");
+  await vi.waitFor(() => expect(counter(el)).not.toBeNull());
   expect(api.setDeviceZones).not.toHaveBeenCalled();
   push.mockRestore();
 });
@@ -3297,10 +3369,14 @@ describe("a handheld's zones", () => {
       await openFromBar(el, "table-garden");
       await tapFloor(el);
       await showZone(el, "room");
+      const shown = navigationGuardFor(window)!.position.index;
       await showZone(el, "room");
       await el.updateComplete;
       expect(await activeTab(el)).toBe("room");
-      expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
+      await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor/zone/room"));
+      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+      expect(navigationGuardFor(window)!.position.index).toBe(shown);
+      expect(await activeTab(el)).toBe("room");
     });
 
     it("opens on the table's zone when the zone choice could not be read", async () => {

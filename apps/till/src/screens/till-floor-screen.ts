@@ -359,6 +359,7 @@ export class TillFloorScreen extends LitElement {
   }
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
+  @property({ attribute: false }) writeZone?: (changes: Record<string, string>) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
   @property({ attribute: false }) openCounterFromCue?: FloorChooserActions["openCounter"];
@@ -474,7 +475,9 @@ export class TillFloorScreen extends LitElement {
     this.setAllZones?.(key === null);
     if (key === null) return;
     this.activeZone = key;
-    this.#url.write({ "till-tab": this.#url.read("till-tab") ?? "floor", "till-zone": key });
+    const changes = { "till-tab": this.#url.read("till-tab") ?? "floor", "till-zone": key };
+    if (this.writeZone) this.writeZone(changes);
+    else this.#url.write(changes);
   }
 
   #pagingRooms(): ZoneTab[] {

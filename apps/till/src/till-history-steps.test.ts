@@ -44,6 +44,24 @@ describe("backTarget", () => {
   });
 });
 
+describe("retiredStepTarget", () => {
+  const at = { epoch: "e1", index: 3 };
+
+  it("skips the copies under a rewritten step, stopping at a step at another address", () => {
+    const counter = step({ pathname: "/pos/tabs/counter/zone/c", parent: 0 });
+    const floor = step({ pathname: "/pos/tabs/floor", parent: 1 });
+    const rewritten = step({ pathname: "/pos/tabs/floor", parent: 2, retiredParent: 2 });
+    const steps = new Map([
+      [1, counter],
+      [2, floor],
+      [3, rewritten],
+    ]);
+    expect(retiredStepTarget(steps, { ...at, route: "" }, { epoch: "e1", index: 2 })).toBe(1);
+    steps.set(1, { ...counter, pathname: "/pos/tabs/floor" });
+    expect(retiredStepTarget(steps, { ...at, route: "" }, { epoch: "e1", index: 2 })).toBe(0);
+  });
+});
+
 describe("replaceTableStep", () => {
   const at = { epoch: "e1", index: 3 };
 

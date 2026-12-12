@@ -25,19 +25,26 @@ function isOrderWindow(each: Element): each is OrderWindow {
   return each instanceof WtDialog || each instanceof WtRowActions || each instanceof WtStepSheet;
 }
 
+/** Whether Pay, or the Counter's own payment, draws `each`. */
 function insidePay(each: Element): boolean {
-  for (let at = renderedParent(each); at; at = renderedParent(at))
-    if (at instanceof Element && at.localName === "till-bill-pay-dialog") return true;
+  let tender = false;
+  for (let at = renderedParent(each); at; at = renderedParent(at)) {
+    if (!(at instanceof Element)) continue;
+    if (at.localName === "till-bill-pay-dialog") return true;
+    if (tender && at.localName === "till-counter-screen") return true;
+    tender ||= at.localName === "till-tender-pay";
+  }
   return false;
 }
 
-/** The open windows, the earliest opened first, leaving out what Pay draws. */
+/** The open windows, the earliest opened first, leaving out what Pay or the Counter's own payment
+ * draws. */
 function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** The windows, sheets and action menus open over the order, the earliest opened first, leaving
- * out Pay and what it draws. */
+/** The windows, sheets and action menus open over the page shown, the earliest opened first,
+ * leaving out what Pay or the Counter's own payment draws. */
 export function orderWindows(): OrderWindow[] {
   return openOutsidePay().map(closerOf).filter(isOrderWindow);
 }
@@ -53,7 +60,7 @@ export function latestWindow(): OrderWindow | undefined {
 
 const windowStep = /\/window\/\d+$/;
 
-/** Whether a Forward being decided reaches a window's step over the order shown: no window opens
+/** Whether a Forward being decided reaches a window's step over the page shown: no window opens
  * there, so nothing on screen changes. */
 export function forwardOntoOwnWindowStep(): boolean {
   const guard = navigationGuardFor(window);

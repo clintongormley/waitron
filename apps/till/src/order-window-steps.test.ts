@@ -11,7 +11,7 @@ it("a till move undone while a leave question is open does not let the next Back
   document.body.append(order);
   const host = { addController() {}, removeController() {}, requestUpdate() {} };
   const steps = new OrderWindowSteps(host as unknown as ReactiveControllerHost, {
-    overOrder: () => true,
+    takesWindowSteps: () => true,
     shown: () => 0,
     push() {},
     replace() {},
@@ -67,7 +67,7 @@ it("a till that leaves the page while a window's step is being removed settles w
   const start = location.href;
   const host = { addController() {}, removeController() {}, requestUpdate() {} };
   const steps = new OrderWindowSteps(host as unknown as ReactiveControllerHost, {
-    overOrder: () => true,
+    takesWindowSteps: () => true,
     shown: () => 1,
     push() {},
     replace() {},

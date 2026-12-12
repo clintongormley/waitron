@@ -61,6 +61,9 @@ What the till does today (read from the code on 2026-12-01, not run):
    (11 December 2026, A1984: built for every window over a table's order, one history step each, on
    the owner's answer of 10 December; windows on the floor, the Counter and inside Pay have no step
    yet, `docs/backlog/till.md`.)
+   (12 December 2026, A2014: windows on the floor and the Counter now take a step each too; windows
+   inside Pay and the Counter's own payment, windows inside a destination such as Find a bill or Hours,
+   the Counter's phone menu and the floor basket still have none, `docs/backlog/till.md`.)
 8. **Closing a dialog by any route removes its step**: Cancel, Escape, Back, and finishing it (Save,
    Done, a choice that closes it). Closing never leaves a step behind for Back to land on. A dialog
    that opens another dialog adds its own step on top, and closing the inner one returns to the

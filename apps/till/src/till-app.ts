@@ -12125,6 +12125,7 @@ export class TillApp extends LitElement {
         .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}
+        .writeZone=${this.#navigation.writeZone}
         .live=${this.#live}
         .zones=${
           signingIn

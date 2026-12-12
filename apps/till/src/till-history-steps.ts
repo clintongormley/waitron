@@ -1,7 +1,7 @@
 import type { LitElement } from "lit";
 
 export const foundDocumentKey = "till-found-document";
-/** How many windows are open over a table's order, each with its own history step. */
+/** How many windows are open over the page shown, each with its own history step. */
 export const windowKey = "till-window";
 export const foundDocumentChanges = { [foundDocumentKey]: "open" };
 export const printAgainKey = "till-print-again";
@@ -147,13 +147,20 @@ export function clearDocumentParentAfterBack(
   );
 }
 
+/** `index`, or the index below the steps from there down that copy `step`: same history, route and
+ * address. The address tells apart pages whose routes are the same: the floor, its rooms and the
+ * Counter's zones. */
 export function beforeDuplicateSteps(
   steps: ReadonlyMap<number, HistoryStep>,
   index: number,
   step: HistoryStep,
 ): number {
   let parent = steps.get(index);
-  while (parent?.epoch === step.epoch && parent.route === step.route) {
+  while (
+    parent?.epoch === step.epoch &&
+    parent.route === step.route &&
+    parent.pathname === step.pathname
+  ) {
     index = parent.retiredParent ?? parent.parent;
     parent = steps.get(index);
   }
@@ -192,6 +199,19 @@ export function replaceTableStep(
     parent: opening,
     retiredParent: opening,
   });
+}
+
+/** Records the floor's or the Counter's entry at `position`, which the till writes without a step of
+ * its own, so Back from a rewritten window step above it can skip its copy. */
+export function pageStep(
+  steps: Map<number, HistoryStep>,
+  position: Position | undefined,
+  route: string,
+): HistoryStep | undefined {
+  if (!position || position.index === 0) return undefined;
+  const step = { ...position, route, pathname: location.pathname, parent: position.index - 1 };
+  steps.set(position.index, step);
+  return step;
 }
 
 export function historyStepAt<Step extends HistoryStep>(

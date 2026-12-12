@@ -32,3 +32,20 @@ it("leaves out a window drawn anywhere inside Pay, also with Pay's own window cl
   expect(orderWindows()).toEqual([overOrder]);
   expect(shown).toEqual([insidePay, overOrder]);
 });
+
+/** Opens a window inside a `till-tender-pay` drawn by an element named `screen`. */
+async function openInTender(screen: string): Promise<WtDialog> {
+  const host = document.createElement(screen);
+  const tender = document.createElement("till-tender-pay");
+  host.attachShadow({ mode: "open" }).append(tender);
+  document.body.append(host);
+  return openIn(tender.attachShadow({ mode: "open" }));
+}
+
+it("leaves out a window the Counter's payment draws, and keeps one a table's order's payment draws", async () => {
+  const counterPay = await openInTender("till-counter-screen");
+  const overOrder = await openInTender("till-table-order-screen");
+
+  expect(orderWindows()).toEqual([overOrder]);
+  expect(shown).toEqual([counterPay, overOrder]);
+});
