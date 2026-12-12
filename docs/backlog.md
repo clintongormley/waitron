@@ -489,7 +489,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   table's order, on the floor, on the Counter, its own payment included, and over Pay have one.
   [Detail](backlog/till.md#the-counters-paid-pane-the-delivery-screen-destinations-windows-the-counters-phone-menu-and-the-floor-basket-take-no-history-step-left-open-by-a1984-5707-and-a2014).
 
-- **A1988. The Counter on the new order column (owner, 2026-12-09).** Add one check at Pay or Send
+- **A1988. The Counter on the new order column (owner, 2026-12-09).** Combine the questions at Pay or Send in one sheet
   for orders that need preparation. Ask about allergies and ask the name where no number prints. Print the number and receipt as two joined tickets when numbers
   are used. The order screen and its Park action wait for A1984's shared column.
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
