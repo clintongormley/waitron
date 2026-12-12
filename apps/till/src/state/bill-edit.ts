@@ -1,3 +1,4 @@
+import type { BillRow } from "../api/find-bill-types.js";
 import type { BillEditExpected, BillEditState } from "../api/order-types.js";
 
 /** The edit state a bill was read with, as a write on that bill expects it. */
@@ -35,4 +36,16 @@ export function foundBillEdit(row: {
   if (row.partyId === null) return null;
   if (row.edit === undefined || row.edit === null) return undefined;
   return expectedEditOf(row.edit);
+}
+
+/** Its table may be finished, so a printed table bill holding a payment is paid from Find a bill. */
+export function partPaidTableBill(
+  row: Pick<BillRow, "partyId" | "orderStatus" | "invoiceNumber" | "state">,
+): boolean {
+  return (
+    row.partyId !== null &&
+    row.orderStatus === "placed" &&
+    row.invoiceNumber !== null &&
+    row.state === "part-paid"
+  );
 }

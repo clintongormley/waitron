@@ -336,7 +336,7 @@ import {
 } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
-import { foundBillEdit } from "./state/bill-edit.js";
+import { foundBillEdit, partPaidTableBill } from "./state/bill-edit.js";
 import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
@@ -5084,13 +5084,7 @@ export class TillApp extends LitElement {
         this.#navigation.openPay(row.workingOrderId, "counter");
         return;
       }
-      // Its table may be finished, so a printed table bill holding a payment is paid from here.
-      if (
-        row.partyId !== null &&
-        row.orderStatus === "placed" &&
-        row.invoiceNumber !== null &&
-        row.state === "part-paid"
-      ) {
+      if (partPaidTableBill(row)) {
         await this.#openBillPaying("contribution", [], row.stillOwed, {
           surface: "counter",
           billId: row.workingOrderId,
