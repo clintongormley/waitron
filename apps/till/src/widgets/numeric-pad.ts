@@ -105,6 +105,13 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
         font-size: var(--wt-till-keypad-font-size, var(--wt-font-size-xl));
       }
 
+      @media (hover: none) {
+        /* A tap can leave the key hovered after the finger lifts. */
+        .key::part(button):enabled:hover {
+          border-color: var(--wt-action-border-color, var(--wt-color-border));
+        }
+      }
+
       /* The icon's path spans 12 of its 16 units, so 8/7 of the figure size draws it 6/7 of the
          figure size wide: the width of the ⌫ glyph it replaced. As a block it leaves no text line
          around it, so the key centres the icon itself rather than a line it sits on the baseline of. */

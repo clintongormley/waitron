@@ -32,6 +32,8 @@ interface PlaywrightPage {
 
 type CdpSession = Awaited<ReturnType<ReturnType<PlaywrightPage["context"]>["newCDPSession"]>>;
 const reducedTransparencySessions = new WeakMap<PlaywrightPage, CdpSession>();
+const exclude = [...configDefaults.exclude, "**/.stryker-tmp/**"];
+const touchTests = "src/widgets/numeric-pad.touch.test.ts";
 
 /** Playwright's `emulateMedia` has no reduced-transparency switch, so this asks Chromium over CDP;
  * `false` detaches the page's session, which drops the emulation with it. */
@@ -86,7 +88,7 @@ export default defineConfig({
     clearMocks: false,
     setupFiles: [fileURLToPath(new URL("./test/fresh-tab-setup.ts", import.meta.url))],
     // A crashed Stryker run leaves mutated copies of the source, tests included, in .stryker-tmp.
-    exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
+    exclude,
     provide: {
       startupEngines: startupEnginesFromEnv(),
     },
@@ -95,7 +97,13 @@ export default defineConfig({
       provider: playwright({}),
       headless: true,
       instances: [
-        { browser: "chromium" },
+        { browser: "chromium", exclude: [...exclude, touchTests] },
+        {
+          browser: "chromium",
+          name: "chromium-touch",
+          include: [touchTests],
+          provider: playwright({ contextOptions: { hasTouch: true } }),
+        },
         {
           browser: "chromium",
           name: "chromium-fallback",

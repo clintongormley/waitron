@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { TillNumericPad, nextPadValue, nextPinValue } from "./numeric-pad.js";
@@ -118,6 +118,18 @@ describe("till-numeric-pad", () => {
 
   const keyButton = (el: TillNumericPad, key: string) =>
     el.shadowRoot!.querySelector(`[data-key="${key}"]`)!.shadowRoot!.querySelector("button")!;
+
+  it("accents the key border under the mouse", async () => {
+    await commands.parkPointer();
+    onTestFinished(() => commands.parkPointer());
+    const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
+    const key = keyButton(el, "9");
+    const restingBorder = getComputedStyle(key).borderColor;
+
+    await userEvent.hover(key);
+
+    expect(getComputedStyle(key).borderColor).not.toBe(restingBorder);
+  });
 
   it("draws the compact look: 46 px keys 6 px apart, 8 px corners, a line border, 18 px bold", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });

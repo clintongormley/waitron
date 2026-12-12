@@ -1742,7 +1742,8 @@ before the note, other-station references, Contains and the warning. Indent only
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. The field uses `inputmode="none"` to keep the device
-keyboard shut and accepts physical keys in the editable text box. A window holding it takes
+keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`
+keeps the key's resting border on touchscreens without hover. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
 `apps/till/src/widgets/compact-keys.ts`). A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
 amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
