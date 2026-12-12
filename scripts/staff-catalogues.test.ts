@@ -1798,6 +1798,12 @@ it.each([
   },
 );
 
+it.each(["ca-ES", "ca-ES-valencia"])("uses the Dashboard's %s passkey sign-in label", (locale) => {
+  expect(startupText(locale)["download.passkeyAction"]).toBe(
+    catalanSignInAndShell["login.with_passkey"],
+  );
+});
+
 function orderCounts(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => key.startsWith("order_counts.")),

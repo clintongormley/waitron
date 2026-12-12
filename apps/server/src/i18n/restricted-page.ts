@@ -171,11 +171,11 @@ const catalanDownload: RestrictedDownloadWords = {
   busy: "Aquest servidor ja està creant el fitxer.",
   signInRefused:
     "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. Els comptes són els de l’última vegada que aquest servidor portava el local.",
-  passkeyAction: "Inicia sessió amb una passkey",
+  passkeyAction: "Inicia la sessió amb una clau d’accés",
   passkeyRefused:
-    "No s’ha pogut iniciar la sessió amb aquesta passkey. Les passkeys són les de l’última vegada que aquest servidor portava el local.",
-  passkeyExpired: "La sol·licitud d’inici de sessió amb passkey ha caducat.",
-  passkeyCancelled: "L’inici de sessió amb passkey no s’ha completat.",
+    "No s’ha pogut iniciar la sessió amb aquesta clau d’accés. Les claus d’accés són les de l’última vegada que aquest servidor portava el local.",
+  passkeyExpired: "La sol·licitud d’inici de sessió amb clau d’accés ha caducat.",
+  passkeyCancelled: "L’inici de sessió amb clau d’accés no s’ha completat.",
   totpRequired: "Falta el codi de l’autenticador.",
   notPermitted: "Aquest compte no pot descarregar les dades d’aquest servidor.",
 };
@@ -264,7 +264,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       signInRefused:
         "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor portava el local.",
       passkeyRefused:
-        "No s’ha pogut iniciar la sessió amb esta passkey. Les passkeys són les de l’última vegada que este servidor portava el local.",
+        "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor portava el local.",
       notPermitted: "Este compte no pot descarregar les dades d’este servidor.",
     },
   };
