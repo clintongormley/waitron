@@ -310,11 +310,21 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   positive(completedTotal(outcome)) &&
   outcome.parts.every((part) => part.state === "completed");
 
-export function resultHeading(outcome: GiveBackOutcome): StringKey {
+function resultHeading(outcome: GiveBackOutcome): StringKey {
   if (fullyRefunded(outcome)) return "give_back.refunded";
   if (waitsForCard(outcome) || outcome.parts.some((part) => part.state === "pending"))
     return "give_back.result_waiting";
   return positive(completedTotal(outcome)) ? "give_back.result_partial" : "give_back.result_failed";
+}
+
+/** The window's title once a step has an outcome; while a refund is under way, only once `filed`. */
+export function panelResult(
+  step: Step | null,
+  underWay: boolean,
+  filed: boolean,
+): StringKey | undefined {
+  if (underWay) return filed ? "give_back.refunded" : undefined;
+  return step?.kind === "done" ? resultHeading(step.outcome) : undefined;
 }
 
 /** What a device that may not print receipts has to print a receipt on. */
