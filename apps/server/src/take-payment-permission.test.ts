@@ -28,6 +28,7 @@ import {
 import {
   expectRefused as expectSplitRefused,
   printed,
+  reopenInPlace,
   split,
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -534,24 +535,14 @@ describe("POST /api/working-orders/:id/reopen needs payment.take", () => {
     const admission = testTradingAdmission();
     const deps = { db: venue.db, backend: venue.backend, clock: venue.clock, admission };
     await issueOrderInvoice(deps, venue.cfg, id, venue.operatorId);
-    const [bill] = await inTx(venue, (tx) =>
-      tx
-        .select({ revision: workingOrders.revision })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, id)),
-    );
-    const reopen = () =>
-      send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/reopen`, {
-        expectedRevision: bill!.revision,
-      });
-    return { id, reopen };
+    return id;
   }
 
   it("refuses to reopen a closed bill, leaving it closed", async () => {
-    const { id, reopen } = await closedBill();
+    const id = await closedBill();
     gate.deny = true;
 
-    const refused = await reopen();
+    const refused = await reopenInPlace(venue, id);
 
     expectRefused(refused);
     expectAsked();
@@ -559,9 +550,9 @@ describe("POST /api/working-orders/:id/reopen needs payment.take", () => {
   });
 
   it("reopens it when the permission is held", async () => {
-    const { id, reopen } = await closedBill();
+    const id = await closedBill();
 
-    const answer = await reopen();
+    const answer = await reopenInPlace(venue, id);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expectAsked();

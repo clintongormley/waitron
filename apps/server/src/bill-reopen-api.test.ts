@@ -9,6 +9,8 @@ import { createPinThrottle } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenBill } from "./bill-reopen.js";
+import * as kitchenNotes from "./order-kitchen-note.js";
+import * as partyBills from "./till-party-bills.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
@@ -21,7 +23,7 @@ import {
   send,
   statusOf,
 } from "./testing/bill-venue.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import {
   collect,
   credit,
@@ -83,10 +85,7 @@ function filed() {
 
 async function ownSale(billId: string) {
   const [sale] = await inTx(venue, (tx) =>
-    tx
-      .select({ id: sales.id, issuedAt: sales.issuedAt })
-      .from(sales)
-      .where(eq(sales.workingOrderId, billId)),
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
   );
   return sale!;
 }
@@ -115,14 +114,8 @@ async function answerCopied(billId: string, body: Record<string, unknown>) {
   expect(answered.status, JSON.stringify(answered.json)).toBe(200);
 }
 
-/** A clock in the trading day after the bill's receipt. */
-async function clockDayAfter(billId: string) {
-  const { issuedAt } = await ownSale(billId);
-  return clockAtIso(new Date(Date.parse(issuedAt) + 30 * 3600_000).toISOString());
-}
-
 async function dayAfter(billId: string) {
-  return venue.appAt(await clockDayAfter(billId));
+  return venue.appAt(await clockDayAfter(venue, billId));
 }
 
 async function expectRefused(
@@ -457,6 +450,21 @@ describe("POST /api/working-orders/:id/reopen", () => {
     ]);
   });
 
+  it("refuses an approver that is not an object as that field, not as a wrong PIN", async () => {
+    const id = await placedIssuedBill(venue, "Tarta");
+    const answer = await send(
+      await dayAfter(id),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/reopen`,
+      { expectedRevision: await billRevision(id), approver: "7777" },
+    );
+    expect({ status: answer.status, json: answer.json }).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "approver" } },
+    });
+  });
+
   it("refuses an earlier day's bill on a wrong PIN", async () => {
     const id = await placedIssuedBill(venue, "Tarta");
     const app = await dayAfter(id);
@@ -472,7 +480,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
     const id = await placedIssuedBill(venue, "Tarta");
     const clockAt = { now: 1_000 };
     const app = venue.appWith({
-      clock: await clockDayAfter(id),
+      clock: await clockDayAfter(venue, id),
       pinThrottle: createPinThrottle({ now: () => clockAt.now }),
     });
     const approvedBy = (pin: string) =>
@@ -495,7 +503,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
 
   it("judges the day by the bill's own receipt, not by a later corrective", async () => {
     const id = await placedIssuedBill(venue, "Tarta");
-    const clock = await clockDayAfter(id);
+    const clock = await clockDayAfter(venue, id);
     await credit({ ...venue, clock }, id, "2.73", "-3.00");
     const app = venue.appAt(clock);
     await expectRefused(id, () => reopen(id, { app }), {
@@ -503,6 +511,36 @@ describe("POST /api/working-orders/:id/reopen", () => {
       code: "authorization.not_permitted",
     });
   });
+
+  it.each([
+    ["table's", () => vi.spyOn(partyBills, "readTillPartyBills")],
+    ["Counter order's", () => vi.spyOn(kitchenNotes, "readOrderKitchenNotes")],
+  ] as const)(
+    "leaves a %s bill closed when its answer cannot be read, so trying again reopens it",
+    async (whose, spyOnAnswer) => {
+      const party = whose === "table's" ? await printedTableBill() : null;
+      const id = party?.tabId ?? (await placedIssuedBill(venue, "Tarta"));
+      const stored = async () => ({
+        status: await statusOf(venue, id),
+        bill: await billRevision(id),
+        party: party === null ? null : revisionOf(venue, party.partyId),
+        reopenings: (await reopeningsOf(id)).length,
+      });
+      const before = await stored();
+      expect(before).toMatchObject({ status: "placed", reopenings: 0 });
+      const read = spyOnAnswer().mockRejectedValue(new Error("the answer's read failed"));
+      try {
+        expect((await reopen(id)).status).toBe(500);
+        expect(read).toHaveBeenCalledOnce();
+      } finally {
+        read.mockRestore();
+      }
+      expect(await stored()).toEqual(before);
+
+      const again = await reopen(id);
+      expect(again.status, JSON.stringify(again.json)).toBe(200);
+    },
+  );
 
   it("refuses a bill the till read at another revision", async () => {
     const party = await printedTableBill();

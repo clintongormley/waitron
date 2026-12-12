@@ -480,21 +480,20 @@ export async function tableHeld(tx: Transaction, tableId: string): Promise<boole
 
 /**
  * Check and move on the revision of the party a bill action changes, against
- * `expectedPartyRevision`, which it must carry. A party that is not open is refused before its
- * revision moves. `bump: false` checks without moving it.
+ * `expectedPartyRevision`, which it must carry. A party not in `requiredState`, open by default, is
+ * refused before its revision moves. `bump: false` checks without moving it.
  */
 export async function guardParty(
   tx: Transaction,
   partyId: string,
   command: Omit<PartyCommand, "operatorId">,
-  options: { bump?: boolean } = {},
+  { bump, requiredState = "open" }: { bump?: boolean; requiredState?: "open" | "any" } = {},
 ): Promise<void> {
   if (command.expectedPartyRevision === undefined) {
     throw new AppError("management.request_invalid", { field: "expectedPartyRevision" });
   }
-  if (options.bump === false)
-    await checkPartyRevision(tx, partyId, command.expectedPartyRevision, "open");
-  else await checkAndBumpParty(tx, partyId, command.expectedPartyRevision, "open");
+  const check = bump === false ? checkPartyRevision : checkAndBumpParty;
+  await check(tx, partyId, command.expectedPartyRevision, requiredState);
 }
 
 /** The party's revision as it stands in the transaction now. */
@@ -509,13 +508,14 @@ export async function partyRevision(tx: Transaction, partyId: string): Promise<n
 /**
  * Compare a command's party revision with the party's and move it on, in the caller's transaction,
  * so a command prepared from a stale copy of the party writes nothing. A party not in
- * `requiredState` is `party.not_open` whatever revision was sent. Returns the new revision.
+ * `requiredState` (`"any"` takes every party that exists) is `party.not_open` whatever revision was
+ * sent. Returns the new revision.
  */
 export async function checkAndBumpParty(
   tx: Transaction,
   partyId: string,
   expectedPartyRevision: number,
-  requiredState: "open",
+  requiredState: "open" | "any",
   alsoSet: { guestCount?: number | null } = {},
 ): Promise<number> {
   const revision =
@@ -532,13 +532,13 @@ export async function checkPartyRevision(
   tx: Transaction,
   partyId: string,
   expectedPartyRevision: number,
-  requiredState: "open",
+  requiredState: "open" | "any",
 ): Promise<number> {
   const [party] = await tx
     .select({ state: parties.state, revision: parties.revision })
     .from(parties)
     .where(eq(parties.id, partyId));
-  if (party?.state !== requiredState) {
+  if (party === undefined || (requiredState === "open" && party.state !== "open")) {
     throw new AppError("party.not_open", { partyId });
   }
   if (party.revision !== expectedPartyRevision) {

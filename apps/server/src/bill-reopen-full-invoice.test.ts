@@ -8,7 +8,7 @@ import { statusOf, inTx, seatedWith } from "./testing/bill-venue.js";
 import { replaceRefused } from "./testing/customer-fix.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { payInCash, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -144,12 +144,11 @@ describe("what still refuses reopening a receipt made a full invoice", () => {
 
   it("an earlier day's receipt, though its full invoice was issued today", async () => {
     const { billId, receiptId } = await paidReceipt();
-    const [receipt] = await venue.db.select().from(sales).where(eq(sales.id, receiptId));
-    const nextDay = new Date(Date.parse(receipt!.issuedAt) + 30 * 3600_000).toISOString();
-    const app = venue.appAt(clockAtIso(nextDay));
+    const clock = await clockDayAfter(venue, billId);
+    const app = venue.appAt(clock);
     const { invoiceSaleId } = await fixture.makeFullInvoice(app, adminCookie, receiptId);
     const [invoice] = await venue.db.select().from(sales).where(eq(sales.id, invoiceSaleId));
-    expect(invoice!.issuedAt).toBe(nextDay);
+    expect(invoice!.issuedAt).toBe(clock.now().instant.toISOString());
     await expectRefused(billId, { status: 403, code: "authorization.not_permitted" }, app);
   });
 

@@ -13,12 +13,12 @@ import type { Run } from "./till-api-errors.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
   overridePinAttempts,
-  parseDrawerOverride,
+  parseOverrideField,
   requireRevision,
   requireUuidId,
 } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
-import { getHeldOrder } from "./working-order-held-read.js";
+import { readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
@@ -43,19 +43,17 @@ export function mountBillReopenApi(
       const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
-      const approver = parseDrawerOverride(
-        body.approver as { personId?: unknown; pin?: unknown } | undefined,
-      );
+      const approver = parseOverrideField(body.approver, "approver");
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const toCheck = await overrideToCheck(
         deps.db,
         { sessionId, permission: "sale.rectify" },
         approver,
       );
-      const { partyId } = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
+      const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withTransaction(deps.db, async (tx) => {
           await checkZones(tx, session, [{ orderId: id }]);
-          return reopenBill(
+          const { partyId } = await reopenBill(
             tx,
             deps,
             cfg,
@@ -64,13 +62,13 @@ export function mountBillReopenApi(
             { personId, sessionId, attempts },
             withCheck(approver, checked),
           );
+          // Read before the commit, so an answer that cannot be read leaves the bill closed.
+          if (partyId === null) return readHeldOrder(tx, id);
+          const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
+          return bills.find((bill) => bill.workingOrderId === id)!;
         }),
       );
-      if (partyId === null) return c.json(await getHeldOrder({ db: deps.db }, id));
-      const bills = await deps.db.withWriteLock(() =>
-        readTillPartyBills(deps.db, deps, cfg, log, partyId),
-      );
-      return c.json(bills.find((bill) => bill.workingOrderId === id)!);
+      return c.json(answer);
     }),
   );
 }

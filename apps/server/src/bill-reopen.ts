@@ -2,18 +2,19 @@ import { and, eq, isNull } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
 import {
   billReopenings,
-  readVenueClock,
   sales,
   unpaidDepartures,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { authorize, type Override, type PinAttempts } from "@waitron/identity";
-import { AppError, beforeCurrentBusinessDay, saleId as brandSaleId } from "@waitron/shared";
+import type { Override, PinAttempts } from "@waitron/identity";
+import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { approverOf } from "./approver-pin.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { bumpPartyRevision } from "./parties.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
+import { receivedOnEarlierDay } from "./trading-day.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
@@ -39,7 +40,7 @@ export async function reopenBill(
   expectedRevision: number,
   operator: ReopenOperator,
   approver?: Override,
-): Promise<{ reopeningId: string; partyId: string | null }> {
+): Promise<{ partyId: string | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const now = deps.clock.now();
   // An unconfirmed clock could date an earlier day's bill as today's.
@@ -54,27 +55,24 @@ export async function reopenBill(
   await refuseSplitMoney(tx, billId);
   await refuseLeftUnpaid(tx, billId);
   await refuseClosedAtZero(tx, billId, bill.sale);
-  const authorizedBy = beforeCurrentBusinessDay(
-    await readVenueClock(tx),
-    bill.sale.issuedAt,
-    now.instant,
-  )
-    ? await approverOf(tx, operator, approver)
+  const authorizedBy = (await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant))
+    ? await approverOf(
+        tx,
+        { sessionId: operator.sessionId, permission: "sale.rectify", override: approver },
+        operator.attempts,
+      )
     : null;
 
   const standing = await correctionTargetFor(tx, brandSaleId(bill.sale.id));
-  const [reopening] = await tx
-    .insert(billReopenings)
-    .values({
-      workingOrderId: billId,
-      reopenedAt: now.instant.toISOString(),
-      reopenedBy: operator.personId,
-      authorizedBy,
-      statusBefore: bill.status,
-      settledAtBefore: bill.settledAt,
-      reopenedVersionId: await latestVersionOf(tx, standing),
-    })
-    .returning({ id: billReopenings.id });
+  await tx.insert(billReopenings).values({
+    workingOrderId: billId,
+    reopenedAt: now.instant.toISOString(),
+    reopenedBy: operator.personId,
+    authorizedBy,
+    statusBefore: bill.status,
+    settledAtBefore: bill.settledAt,
+    reopenedVersionId: await latestVersionOf(tx, standing),
+  });
   // Two updates: the trigger reopens a bill only with every other column unchanged.
   await tx
     .update(workingOrders)
@@ -82,7 +80,7 @@ export async function reopenBill(
     .where(eq(workingOrders.id, billId));
   await bumpRevisionKeepingPayment(tx, [billId]);
   if (bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
-  return { reopeningId: reopening!.id, partyId: bill.partyId };
+  return { partyId: bill.partyId };
 }
 
 interface ClosedBill {
@@ -137,18 +135,4 @@ async function refuseClosedAtZero(
   if (corrections.length === 0) return;
   if (corrections.reduce((sum, { total }) => sum + total, sale.total) === 0)
     throw new AppError("bill.closed_at_zero", { workingOrderId: billId });
-}
-
-/** The approver whose PIN allowed it, or null when the operator holds `sale.rectify` themselves. */
-async function approverOf(
-  tx: Transaction,
-  { sessionId, attempts }: ReopenOperator,
-  override: Override | undefined,
-): Promise<string | null> {
-  const granted = await authorize(
-    tx,
-    { sessionId, permission: "sale.rectify", override },
-    attempts,
-  );
-  return granted.viaOverride ? granted.authorizedBy : null;
 }
