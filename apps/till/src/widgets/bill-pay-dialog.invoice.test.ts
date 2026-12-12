@@ -1,7 +1,7 @@
 import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -364,10 +364,9 @@ describe("A part payer's own receipt", () => {
       ...over,
     });
   }
+  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
   const answer = async (el: TillBillPayDialog, value: "yes" | "no") => {
-    el.shadowRoot!.querySelector<HTMLElement>(
-      `input[name="ownReceipt"][value="${value}"]`,
-    )!.click();
+    segmentedButton(el.shadowRoot!, receiptBar, value === "yes" ? "separate" : "part")!.click();
     await el.updateComplete;
   };
   const ownLine = (el: TillBillPayDialog) =>
@@ -408,9 +407,7 @@ describe("A part payer's own receipt", () => {
       };
     });
     el.quoteContext = "table bill";
-    await expect
-      .poll(() => el.shadowRoot!.querySelector('input[name="ownReceipt"][value="yes"]'))
-      .not.toBeNull();
+    await expect.poll(() => segmentedButton(el.shadowRoot!, receiptBar, "separate")).not.toBeNull();
     return el;
   }
   /** The one invoice line Pay draws; fails when it draws none or more than one. */
@@ -493,8 +490,8 @@ describe("A part payer's own receipt", () => {
     const seen = confirmed(el);
     await answer(el, "yes");
     expect(ownLine(el)).toBeNull();
-    const legend = el.shadowRoot!.querySelector("[data-pay-own-receipt] legend")!;
-    expect(legend.textContent).toContain(t("bill_pay.own_receipt"));
+    const question = el.shadowRoot!.querySelector("[data-pay-own-receipt] > p")!;
+    expect(question.textContent).toContain(t("bill_pay.receipt_for_amount"));
     await confirm(el);
     expect(seen).toEqual([{ ownReceipt: true }]);
   });
@@ -503,7 +500,10 @@ describe("A part payer's own receipt", () => {
     const el = await paying();
     await answer(el, "yes");
     const question = el.shadowRoot!.querySelector("[data-pay-own-receipt]")!;
-    expect(question.tagName).toBe("FIELDSET");
+    const name = t("bill_pay.receipt_for_amount");
+    await expect
+      .element(page.elementLocator(el).getByRole("radiogroup", { name, exact: true }))
+      .toBeVisible();
     expect(question.contains(ownLine(el))).toBe(true);
   });
 
@@ -555,6 +555,19 @@ describe("A part payer's own receipt", () => {
     expect(line.shadowRoot!.querySelector("[data-receipt-instead]")).not.toBeNull();
   });
 
+  it("keeps the confirmation width when Separate receipt shows the payer's invoice", async () => {
+    const el = await confirming({ savedInvoice: office, ownInvoice: { line: office } }, "20.00");
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    await answer(el, "no");
+    const partWidth = dialog.getBoundingClientRect().width;
+
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    expect(line.invoice).toEqual(office);
+    expect(dialog.getBoundingClientRect().width).toBe(partWidth);
+  });
+
   it("shows the payer's own choice once set, not the bill's", async () => {
     const el = await confirming({
       savedInvoice: office,
@@ -588,12 +601,14 @@ describe("A part payer's own receipt", () => {
     expect(billChoice).not.toHaveBeenCalled();
   });
 
-  it("Receipt instead only raises pay-own-receipt-instead: the choice is the app's to set", async () => {
+  it("switches the separate document label after the app applies Receipt instead", async () => {
     const el = await confirming({ savedInvoice: office, ownInvoice: { line: office } });
     const own = vi.fn();
     const billReceipt = vi.fn();
     el.addEventListener("pay-own-receipt-instead", own);
     el.addEventListener("pay-receipt-instead", billReceipt);
+    const separate = () => segmentedButton(el.shadowRoot!, receiptBar, "separate")!;
+    expect(separate().textContent?.trim()).toBe("Separate invoice");
     await answer(el, "yes");
     const line = ownLine(el)!;
     await line.updateComplete;
@@ -602,6 +617,11 @@ describe("A part payer's own receipt", () => {
     expect(own).toHaveBeenCalledOnce();
     expect(billReceipt).not.toHaveBeenCalled();
     expect(el.ownInvoice).toEqual({ line: office });
+
+    el.ownInvoice = { line: null, invoice: { invoiceType: "F2" } };
+    await expect.poll(() => separate().textContent?.trim()).toBe("Separate receipt");
+    expect(separate().getAttribute("aria-checked")).toBe("true");
+    expect(ownLine(el)!.invoice).toBeNull();
   });
 
   it("sends the payer's choice with Yes, only ownReceipt when the payer keeps the bill's choice, and neither with No", async () => {

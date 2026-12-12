@@ -782,7 +782,9 @@ describe("the guest's tip, charged once with the card", () => {
         )!
         .click();
       await flush(el);
-      await expect.poll(() => inDialog(el, 'input[name="ownReceipt"]')).not.toBeNull();
+      await expect
+        .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+        .not.toBeNull();
       await answerOwnReceipt(el, "no");
       await choosePayMethod(el, "manual");
       await takeBillPaymentFromDialog(el);
@@ -1214,7 +1216,9 @@ describe("the guest's tip, charged once with the card", () => {
     await openPay(el);
     await handBack(el, "skip");
     await splitAmong(el, 2);
-    await expect.poll(() => inDialog(el, 'input[name="ownReceipt"]')).not.toBeNull();
+    await expect
+      .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+      .not.toBeNull();
     await answerOwnReceipt(el, "no");
     await type(el, "cardTip", "5");
     await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("65.00"));

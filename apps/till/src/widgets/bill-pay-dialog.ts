@@ -199,9 +199,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) readerStop: BillReaderStopStatus | null = null;
   @property({ attribute: false }) readerStopRefusal: PayRefusal | null = null;
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
-  /** The bill has no invoice yet, so a part payment may have its own. */
   @property({ type: Boolean }) ownReceiptOffered = false;
-  /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
@@ -252,7 +250,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) quiet = false;
   @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";
-  /** The inputs of the device sheet, or of a handheld's reader and printer row. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
@@ -2450,8 +2447,12 @@ export class TillBillPayDialog extends LitElement {
     return renderOwnReceiptChoice(
       this,
       { answer: this.ownReceipt, applied, receiptLanguage, switched: this.amountStep !== null },
-      (...args) => this.#radio(...args),
-      (yes) => (this.ownReceipt = yes),
+      (separate) => {
+        if (!this.isConnected || !this.#active || this.busy) return false;
+        this.ownReceipt = separate;
+        this.#changedDraft();
+        return true;
+      },
       (name, receiptAllowed) => this.#emit(name, { receiptAllowed }),
     );
   }

@@ -15,6 +15,10 @@ import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
 export const billPayDialogStyles = css`
+  wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {
+    inline-size: var(--wt-modal-compact-width);
+  }
+
   .body {
     display: flex;
     flex-direction: column;
@@ -122,6 +126,22 @@ export const billPayDialogStyles = css`
 
   [data-pay-lines][data-unpriced] wt-dish-pick-row::part(portion-amount) {
     color: var(--wt-color-text-muted);
+  }
+
+  [data-pay-own-receipt] > p {
+    margin-block-end: var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+  }
+
+  [data-quiet-pay] [data-pay-own-receipt] {
+    margin-block-start: var(--wt-space-2);
+  }
+
+  [data-quiet-pay] [data-pay-own-receipt] > :is(p, wt-segmented-control) {
+    max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
+    margin-inline: auto;
   }
 
   .required,

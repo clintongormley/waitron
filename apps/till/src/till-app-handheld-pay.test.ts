@@ -6,7 +6,7 @@ import type { WtCombobox, WtShareList, WtTopBar } from "@waitron/ui";
 import { navigationGuardFor } from "@waitron/ui";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
-import { cleanupWidgets, drawnText, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, drawnText, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -764,7 +764,13 @@ describe("till-app: paying a table from a handheld", () => {
       await expect.poll(acknowledgment).toBeNull();
       expect(location.pathname).toBe(confirmPath);
       expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("40.00"));
-      expect(inDialog(el, 'input[name="ownReceipt"][value="no"]')).toHaveProperty("checked", true);
+      expect(
+        segmentedButton(
+          dialog(el)!.shadowRoot!,
+          "[data-pay-own-receipt] wt-segmented-control",
+          "part",
+        )?.getAttribute("aria-checked"),
+      ).toBe("true");
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       await expect
         .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("data-payment-refund-ack"))
@@ -865,7 +871,13 @@ describe("till-app: paying a table from a handheld", () => {
       await close();
       await expect.poll(scanner).toBeNull();
       expect(location.pathname).toBe(confirmPath);
-      expect(inDialog(el, 'input[name="ownReceipt"][value="no"]')).toHaveProperty("checked", true);
+      expect(
+        segmentedButton(
+          dialog(el)!.shadowRoot!,
+          "[data-pay-own-receipt] wt-segmented-control",
+          "part",
+        )?.getAttribute("aria-checked"),
+      ).toBe("true");
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     }
     replace.mockClear();
@@ -10897,8 +10909,8 @@ describe("a parked counter bill from Find a bill", () => {
     await type(el, "tendered", "2");
     await press(el, "[data-pay-continue]");
 
-    expect(text(inDialog(el, "[data-pay-own-receipt] legend"))).toBe(
-      `${t("bill_pay.own_invoice")}\u2060*`,
+    expect(text(inDialog(el, "[data-pay-own-receipt] > p"))).toBe(
+      `${t("bill_pay.receipt_for_amount")}\u2060*`,
     );
     await answerOwnReceipt(el, "yes");
     await press(el, "[data-pay-confirm]");

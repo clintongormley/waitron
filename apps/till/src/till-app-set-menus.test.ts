@@ -511,7 +511,7 @@ it.each([undefined, "F1/7"])(
     emit(counter(), "pay-waiting-order", { id: "placed-takeaway" });
     await pay();
     const question = await toTakePart();
-    if (invoiceNumber === undefined) expect(question).toContain(t("bill_pay.own_receipt"));
+    if (invoiceNumber === undefined) expect(question).toContain(t("bill_pay.receipt_for_amount"));
     else expect(question).toBeNull();
   },
 );

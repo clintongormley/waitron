@@ -40,6 +40,10 @@ export const catalanOrderEntry = {
   "basket_refresh.title": "La carta ha canviat",
   "basket_refresh.unavailable": "{name} no està disponible",
   "basket_refresh.unit_changed": "{name}: la quantitat ja no s’ajusta a la unitat",
+  "bill_pay.amount_part_payment": "Pagament parcial",
+  "bill_pay.amount_separate_invoice": "Factura pròpia",
+  "bill_pay.amount_separate_receipt": "Tiquet propi",
+  "bill_pay.receipt_for_amount": "Tiquet d’aquest import",
   "counter.floor_back": "Torna al taulell",
   "counter.floor_new": "Comanda nova",
   "counter.floor_not_paid": "sense pagar",
@@ -604,6 +608,7 @@ export const valencianOrderEntry = {
     "Ara no estan disponibles. Es queden en la comanda sense enviar-se.",
   "basket_refresh.extra_removed": "{name} ja no s’oferix amb este plat",
   "basket_refresh.removed": "{name} ja no està en esta carta",
+  "bill_pay.receipt_for_amount": "Tiquet d’este import",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
   "custom_item.approval_prompt":

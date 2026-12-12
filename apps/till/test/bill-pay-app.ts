@@ -5,6 +5,7 @@ import type { WtShareList, WtStepper } from "@waitron/ui";
 import {
   adjustmentStubs,
   draftServer,
+  segmentedButton,
   servedMenus,
   type DraftServer,
 } from "../src/widgets/test-helpers.js";
@@ -788,9 +789,8 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
     await press(el, "[data-pay-confirm]");
 }
 
-/** Presses `selector` in the Pay window. Take payment first answers an unanswered own-receipt
- * question No, the answer that changes nothing else the payment sends; the question's own cases
- * answer it themselves. The next guest's button also skips that guest's share screen. */
+/** Take payment chooses Part payment when the receipt choice is unanswered. The next guest's
+ * button also skips that guest's share screen. */
 export async function press(el: TillApp, selector: string): Promise<void> {
   if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector)) {
     await reviewItems(el);
@@ -902,27 +902,15 @@ export async function answerOwnReceipt(
   answer: "yes" | "no",
   options: { ifUnanswered?: boolean } = {},
 ): Promise<void> {
-  const receipt = dialog(el)?.shadowRoot?.querySelector<
-    HTMLElementTagNameMap["wt-segmented-control"]
-  >("[data-amount-receipt] wt-segmented-control");
-  if (receipt) {
-    await receipt.updateComplete;
-    const wanted = answer === "yes" ? "separate" : "part";
-    if (!options.ifUnanswered && receipt.value !== wanted) {
-      receipt.shadowRoot!.querySelector<HTMLElement>(`button[value="${wanted}"]`)!.click();
-      await flush(el);
-    }
-    return;
-  }
-  const radios = [
-    ...(dialog(el)?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[name="ownReceipt"]') ??
-      []),
-  ];
-  if (options.ifUnanswered === true && (radios.length === 0 || radios.some((r) => r.checked)))
-    return;
-  const radio = radios.find((r) => r.value === answer);
-  expect(radio).toBeDefined();
-  radio!.click();
+  const root = dialog(el)!.shadowRoot!;
+  const selector = 'wt-segmented-control[name="ownReceipt"]';
+  const receipt = root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(selector);
+  if (options.ifUnanswered && (receipt === null || receipt.value !== "")) return;
+  expect(receipt).not.toBeNull();
+  await receipt!.updateComplete;
+  const wanted = answer === "yes" ? "separate" : "part";
+  if (receipt!.value === wanted) return;
+  segmentedButton(root, selector, wanted)!.click();
   await flush(el);
 }
 

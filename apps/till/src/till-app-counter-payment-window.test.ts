@@ -10,6 +10,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import {
   cleanupWidgets,
   mountWidget,
+  segmentedButton,
   servedMenus,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
@@ -320,8 +321,17 @@ it("persists the first Counter payment before opening the window, then offers th
   expect(inDialog(el, "wt-top-bar")).toHaveProperty("backLabel", "Counter · z1");
   await choosePayWay(el, "contribution");
   await type(el, "amount", "10");
-  const receipt = () => inDialog(el, "[data-pay-own-receipt]");
-  await expect.poll(() => text(receipt())).toContain("No, include it on the final receipt");
+  await expect
+    .poll(() =>
+      text(
+        segmentedButton(
+          dialog(el)!.shadowRoot!,
+          "[data-pay-own-receipt] wt-segmented-control",
+          "part",
+        ),
+      ),
+    )
+    .toBe("Part payment");
   expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
   await answerOwnReceipt(el, "no");
   await enterCash(el, "20");
