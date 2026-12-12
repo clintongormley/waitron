@@ -190,15 +190,15 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.guide_title": "Guía",
     "help.guide_close": "Pecha",
     "help.floor.tables_map":
-      "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece Tomar nota, toca Adiar 5 min nos detalles para volver máis tarde.",
+      "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota», toca «Adía 5 min» nos detalles para volver máis tarde.",
     "help.floor.tables_map_view":
-      "Toca unha mesa ocupada para volver ao pedido. Mantén premida a mesa e sóltaa para ver os detalles. Se aínda non se enviou ningún pedido, nos detalles aparece Tomar nota.",
+      "Toca unha mesa ocupada para volver ao pedido. Mantén premida a mesa e sóltaa para ver os detalles. Se aínda non se enviou ningún pedido, nos detalles aparece «Toma nota».",
     "help.floor.tables_list":
-      "Toca unha tarxeta para volver a unha mesa ocupada ou, se podes tomar pedidos, para sentar comensais nunha mesa libre. A tarxeta Por recoller ten un botón para recoller a mesa. A tarxeta Por mover tamén ten botóns se podes tomar pedidos. Toca Adiar 5 min en Tomar nota se os comensais precisan máis tempo.",
+      "Toca unha tarxeta para volver a unha mesa ocupada ou, se podes tomar pedidos, para sentar comensais nunha mesa libre. A tarxeta Por recoller ten un botón para recoller a mesa. A tarxeta Por mover tamén ten botóns se podes tomar pedidos. Toca «Adía 5 min» en «Toma nota» se os comensais precisan máis tempo.",
     "help.floor.layout_due":
-      "Actualizar o plano coloca agora as mesas libres desta zona segundo o plano novo. As mesas ocupadas ou por recoller quedan no seu sitio ata quedaren libres. Entón márcanse como Por mover. As mesas libres que retiraches volven segundo o plano novo.",
+      "«Actualiza o plano» coloca agora as mesas libres desta zona segundo o plano novo. As mesas ocupadas ou por recoller quedan no seu sitio ata quedaren libres. Entón márcanse como Por mover. As mesas libres que retiraches volven segundo o plano novo.",
     "help.floor.needs_moving":
-      "Non se pode sentar a ninguén nesta mesa ata que se resolva. Deixala aquí mantén a mesa no seu sitio ata que se volvan colocar as mesas e permite usala decontado.",
+      "Non se pode sentar a ninguén nesta mesa ata que se resolva. «Déixaa aquí» mantén a mesa no seu sitio ata que se volvan colocar as mesas e permite usala decontado.",
   },
 };
 

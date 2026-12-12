@@ -339,14 +339,10 @@ An EN/ES-only upstream provider argument or fixed legal text needs its own sourc
 
 | Staff label | Source wording | Use in Waitron |
 | --- | --- | --- |
-| Cereais con glute; Orxo; Avea | «Cereais con glute» and «centeo, orxo, avea» ([A Coruña municipal markets’ food information guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The shared staff lookup uses the existing kitchen ticket’s group and cereal names. |
-| Dióxido de xofre e sulfitos; Chícharos de raposo | «Dióxido de xofre e sulfitos» and «Chícharos de raposo» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | Both match the kitchen ticket. |
-| Anacardos; Noces do Brasil; Noces de macadamia ou de Australia | «anacardos», «noces do Brasil» and «noces macadamia ou noces de Australia» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)); «macadámias» ([Servizo Galego de Saúde, food labelling guide, p. 16](https://www.sergas.gal/gal/documentacionTecnica/docs/SaudePublica/Alimentos/Guia%20de%20indicacions%20obrigatorias%20no%20etiquetado%20dos%20produtos%20alimenticios.pdf#page=16)) | The macadamia phrase retains both names from the kitchen ticket. The guest catalogue keeps its own wording. |
-
-The [Servizo Galego de Saúde guide, p. 16](https://www.sergas.gal/gal/documentacionTecnica/docs/SaudePublica/Alimentos/Guia%20de%20indicacions%20obrigatorias%20no%20etiquetado%20dos%20produtos%20alimenticios.pdf#page=16) uses «avena» where A Coruña uses «avea». It also lists «Altramuces», «cebada», «anacardios» and
-«castañas de Pará», the terms used on the Galician guest menu.
-The corresponding staff and kitchen labels are Chícharos de raposo, Orxo, Anacardos and Noces do
-Brasil. Check these pairs before offering Galician, so staff can match the words a guest reads.
+| Cereais con glute; Avea | «Cereais con glute» and «avea» ([A Coruña municipal markets’ food information guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The shared staff lookup keeps the kitchen ticket’s group and oat names. |
+| Dióxido de xofre e sulfitos | «Dióxido de xofre e sulfitos» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | Matches the kitchen ticket. |
+| Noces de macadamia ou de Australia | «noces macadamia ou noces de Australia» ([A Coruña guide, p. 14](https://www.coruna.gal/descarga/1453681380097/GUIA_BBPP_MERCADOS_GALL_2.pdf#page=15)) | The staff phrase retains both names from the kitchen ticket. |
+| Altramuces; Cebada; Anacardios; Castañas de Pará | «Altramuces», «cebada», «anacardios» and «castañas de Pará» ([Servizo Galego de Saúde, food labelling guide, p. 16](https://www.sergas.gal/gal/documentacionTecnica/docs/SaudePublica/Alimentos/Guia%20de%20indicacions%20obrigatorias%20no%20etiquetado%20dos%20produtos%20alimenticios.pdf#page=16)) | Staff screens and kitchen tickets use the guest names for these four terms (owner, 12 December, “Health words everywhere (Recommended)”, relayed by the watcher at 12:37 in the Lane E questions). |
 
 ### Producing and checking words
 

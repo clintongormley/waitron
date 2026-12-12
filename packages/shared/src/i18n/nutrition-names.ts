@@ -97,35 +97,10 @@ const VALENCIAN_ALLERGENS = {
 } satisfies Record<AllergenCode | Kind, string>;
 
 const GALICIAN_ALLERGENS = {
+  ...nutritionWords("gl"),
   gluten: "Cereais con glute",
-  crustaceans: "Crustáceos",
-  eggs: "Ovos",
-  fish: "Peixe",
-  peanuts: "Cacahuetes",
-  soybeans: "Soia",
-  milk: "Leite",
-  nuts: "Froitos de casca",
-  celery: "Apio",
-  mustard: "Mostaza",
-  sesame: "Grans de sésamo",
-  sulphites: "Dióxido de xofre e sulfitos",
-  lupin: "Chícharos de raposo",
-  molluscs: "Moluscos",
-  wheat: "Trigo",
-  rye: "Centeo",
-  barley: "Orxo",
-  oats: "Avea",
-  spelt: "Espelta",
-  kamut: "Trigo khorasan",
-  almonds: "Améndoas",
-  hazelnuts: "Abelás",
-  walnuts: "Noces",
-  cashews: "Anacardos",
-  pecans: "Pacanas",
-  brazil_nuts: "Noces do Brasil",
-  pistachios: "Pistachos",
   macadamia: "Noces de macadamia ou de Australia",
-} satisfies Record<AllergenCode | Kind, string>;
+};
 
 const allergenCodes = new Set<string>(ALLERGEN_CODES);
 const allergenKinds = new Set<string>([...CEREAL_KINDS, ...NUT_KINDS]);
