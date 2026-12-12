@@ -7,11 +7,12 @@ import { t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { PartyBill } from "./api/floor-api.js";
-import type { BillPaymentResult, BillReaderStopOutcome } from "./api/payments-api.js";
+import type { BillPaymentResult } from "./api/payments-api.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
 import { decimal, sumDecimals } from "@waitron/shared";
 import type { TillApi } from "./api/client.js";
 import type { RefundLink } from "./api/line-cancel-types.js";
+import type { BillReaderStop } from "./state/bill-reader-stop.js";
 import type { BillEditConflict } from "./state/bill-edit-conflicts.js";
 import type { CancellingItem } from "./state/bill-windows.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
@@ -102,7 +103,7 @@ export const NOT_CHARGED_OUTCOMES = new Set<BillPaymentResult["outcome"]>([
  * reader took the stop, or a Stripe reader whose stop got no sure answer declined the payment
  * without a reason. */
 export function stoppedOnReader(
-  stop: BillReaderStopOutcome | undefined,
+  stop: BillReaderStop["status"] | undefined,
   stripeReader: boolean,
   result: Pick<BillPaymentResult, "outcome" | "failureReason">,
 ): boolean {

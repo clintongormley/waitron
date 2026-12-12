@@ -97,9 +97,11 @@ describe("whether the till's stop ended a bill payment on the reader", () => {
     expect(stoppedOnReader("unknown", true, { outcome: "network_unavailable" })).toBe(false);
   });
 
-  it("is not so when the stop was refused, unavailable or never asked", () => {
+  it("is not so when the stop was refused, unavailable, still being sent or never asked", () => {
     expect(stoppedOnReader("refused", true, declined)).toBe(false);
     expect(stoppedOnReader("unavailable", true, declined)).toBe(false);
     expect(stoppedOnReader(undefined, true, declined)).toBe(false);
+    expect(stoppedOnReader("ready", true, declined)).toBe(false);
+    expect(stoppedOnReader("sending", true, declined)).toBe(false);
   });
 });

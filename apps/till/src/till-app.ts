@@ -2861,12 +2861,7 @@ export class TillApp extends LitElement {
       });
       if (
         (out.outcome === "declined" || out.outcome === "network_unavailable") &&
-        (stop?.status === "requested" ||
-          stop?.status === "sending" ||
-          (stripeReader &&
-            stop?.status === "unknown" &&
-            out.outcome === "declined" &&
-            out.failureReason === undefined))
+        (stop?.status === "sending" || stoppedOnReader(stop?.status, stripeReader, out))
       )
         return { ...out, noPaymentTaken: true };
       return out;
