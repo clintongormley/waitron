@@ -147,13 +147,19 @@ export function clearDocumentParentAfterBack(
   );
 }
 
+/** `index`, or the index below the steps from there down that copy `step`: same history, route and
+ * address. The address tells apart the floor and the Counter, whose routes are the same. */
 export function beforeDuplicateSteps(
   steps: ReadonlyMap<number, HistoryStep>,
   index: number,
   step: HistoryStep,
 ): number {
   let parent = steps.get(index);
-  while (parent?.epoch === step.epoch && parent.route === step.route) {
+  while (
+    parent?.epoch === step.epoch &&
+    parent.route === step.route &&
+    parent.pathname === step.pathname
+  ) {
     index = parent.retiredParent ?? parent.parent;
     parent = steps.get(index);
   }

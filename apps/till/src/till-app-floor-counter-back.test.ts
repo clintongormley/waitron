@@ -192,6 +192,30 @@ describe("till-app: a phone's floor window step reached without its window", () 
     expect(await settled()).toEqual(before);
   });
 
+  it("Back from a rewritten floor window returns to the preceding Counter", async () => {
+    const { el } = await onPhone("counter");
+    const counterEntry = await settled();
+    await openReport(el);
+    await expect.poll(() => location.pathname).toBe(counterEntry.pathname + "/window/1");
+    await pressBack(el);
+    expect(await settled()).toEqual(counterEntry);
+
+    await show(el, "floor");
+    const floorEntry = await settled();
+    await openReport(el);
+    await expect.poll(() => location.pathname).toBe(floorEntry.pathname + "/window/1");
+    await pressBack(el);
+    expect(await settled()).toEqual(floorEntry);
+    history.forward();
+    await expect.poll(() => guard().position.index).toBe(floorEntry.index + 1);
+    await expect.poll(() => location.pathname).toBe(floorEntry.pathname);
+
+    await pressBack(el);
+
+    expect(await settled()).toEqual(counterEntry);
+    expect(counter(el)).not.toBeNull();
+  });
+
   it("Back from Find a bill onto a window step whose window was closed there shows the floor with no window", async () => {
     const { el, before } = await onPhone("floor");
     const shown = await settled();
