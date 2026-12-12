@@ -366,7 +366,12 @@ export function createFirstSetupResolutionActions(
         state.frozen.nodeId;
     if (interruptedPublication) {
       const wal = snapshot.inspection.artifacts.find((file) => file.name === VENUE_WAL_FILE);
-      if (wal?.status !== "missing" && wal?.digest !== EMPTY_FILE_DIGEST) unavailable("unexpected");
+      if (wal?.status !== "missing" && wal?.digest !== EMPTY_FILE_DIGEST)
+        throw new AppError(
+          "setup.not_ready",
+          { cause: "unexpected" },
+          { reason: `${VENUE_WAL_FILE} was not verified empty or missing` },
+        );
     }
     const heldOption = held || interruptedPublication ? { held: true as const } : {};
     // Before the read, which may copy the whole database: a refusal here costs nothing.

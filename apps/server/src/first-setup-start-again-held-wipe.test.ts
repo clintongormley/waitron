@@ -86,6 +86,14 @@ it("a committed setup with saved trading settings and an empty write-ahead log c
   });
 });
 
+it("a held setup with its database, trading settings and a nonempty write-ahead log can still start again", async () => {
+  const f = await heldSetup({ tradingSettings: true, crash: { walBytes: 8000 } });
+  const { ids, actions } = await withoutSignIn(f);
+  await expect(actions.startAgainSummary(ids)).resolves.toEqual({ reached: "fiscal-finished" });
+  await expect(actions.startAgainFirstSetup(ids)).resolves.toBeUndefined();
+  await expectStartAgainDeleted(f.roots);
+});
+
 it.each(["mismatched node", "remaining write-ahead log"] as const)(
   "a committed setup with a missing database and %s refuses Start again and keeps its files",
   async (leftover) => {
@@ -100,7 +108,13 @@ it.each(["mismatched node", "remaining write-ahead log"] as const)(
       );
     else await unlink(venueDb(f));
     const { ids, actions } = await withoutSignIn(f);
-    const refusal = { code: "setup.not_ready", params: { cause: "unexpected" } };
+    const refusal = {
+      code: "setup.not_ready",
+      params: { cause: "unexpected" },
+      reason: expect.stringContaining(
+        leftover === "mismatched node" ? "state/trading.env" : "venue.db-wal",
+      ),
+    };
     await expectStartAgainRefused(
       f,
       async () => {

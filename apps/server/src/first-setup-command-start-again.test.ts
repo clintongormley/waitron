@@ -352,6 +352,31 @@ it.each(["activation-started", "uncertain"] as const)(
   },
 );
 
+it.each(["activation-started", "uncertain"] as const)(
+  "a missing database with saved trading settings at %s still refuses Start again",
+  async (cutOff) => {
+    const f = await cutOffSetup(cutOff);
+    const state = (await f.host.store.read())!;
+    await writeFile(
+      join(f.folders.stateDir, "trading.env"),
+      `WAITRON_NODE_ID=${state.frozen.nodeId}\n`,
+    );
+    await rm(join(f.folders.venueDir, "venue.db"));
+    const ids = await f.ids();
+    const before = await diskSnapshot(f.folders);
+    const actions = f.actions();
+    const refusal = { code: "setup.not_ready", params: { cause: "unexpected" } };
+    await expect(actions.startAgainSummary(ids)).rejects.toMatchObject(refusal);
+    await expect(
+      actions.startAgainFirstSetup({
+        ...ids,
+        confirmMissingDatabase: { nothingFiledOrSold: true, shown: { reached: "fiscal-started" } },
+      }),
+    ).rejects.toMatchObject(refusal);
+    expect(await diskSnapshot(f.folders)).toEqual(before);
+  },
+);
+
 it("a command's published trading configuration still refuses Start again on an empty database", async () => {
   const f = await cutOffSetup("uncertain");
   await writeFile(join(f.folders.stateDir, "trading.env"), "WAITRON_NODE_ID=published\n");
