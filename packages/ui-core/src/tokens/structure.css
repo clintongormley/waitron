@@ -100,8 +100,8 @@
   --wt-keyboard-top: 0px;
   /* The highest a wt-step-sheet's wide panel may put its top; the till sets it on the sheet. */
   --wt-step-sheet-panel-top: 0px;
-  /* How far a till sheet's veil stops short of its column's line, and of a bar under the screen; the
-     till sets them on the sheet. */
+  /* How much a till sheet's veil leaves bare: at its start, its column's own line; at its foot, a bar
+     under the screen. The till sets them on the sheet. */
   --wt-step-sheet-veil-line: 0px;
   --wt-step-sheet-veil-foot: 0px;
   /* How wide a field in a wt-modal may grow. Fields read --wt-field-max-width, which is none here and

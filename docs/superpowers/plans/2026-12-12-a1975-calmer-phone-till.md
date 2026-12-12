@@ -280,7 +280,9 @@ tests first there and in the two components' files, motion on:
 3. Reduced motion: the layer is closed straight after `hide()`.
 4. A spinner turning inside the sheet does not hold it open.
 5. The button, Escape, a resize and a scroll during the slide neither reopen the menu nor move it.
-6. A step opened while its menu is leaving takes the menu's place, as from an open one.
+6. A step opened while its menu is leaving takes the menu's place, as from an open one. `carryVeilOn`
+   (`menu-sheet-veil.ts`) copies the running fade whichever way it goes; from a leaving menu the step's veil must
+   fade in from that strength.
 7. `surfaceOutside` and `openSurfaces` leave out a leaving sheet; `order-columns` does not reopen a leaving menu.
 8. ☰'s layer ends at the bar's top edge while the sheet is halfway.
 
@@ -306,7 +308,7 @@ Failing tests first:
    meanwhile.
 
 Then: variables on `wt-dialog`'s `::backdrop` (its colour; blur, default none; inline inset, default 0) set by
-`wt-step-sheet` and by the three rising windows; `sheetEnterStyles` in `wt-full-screen-panel`; and `.menu-sheet-scrim` in `table-menu-sheet.ts`,
+`wt-step-sheet` and by the three rising windows; `sheetEnterStyles` in `wt-full-screen-panel`; and `.menu-sheet-veil` in `table-menu-sheet.ts`,
 whose `[hidden]` waits for the slide in CSS (it is not a pop-up, so nothing is drawn over it). The three rising
 windows get the frost too (watcher, 12 Dec): `wt-full-screen-panel` draws them with the same sheet top, handle and
 slide, so a dark layer behind them would be a second look for one piece. Look at the phone's Menu with the filter box open inside it:

@@ -296,7 +296,7 @@ describe("the menu box's cover on a till", () => {
       expect(shownBottom(host)).toBe(h);
       expect(box(column(root)).bottom).toBeCloseTo(h, 1);
       expectCoverToFoot(root, host);
-      // The order beside it is not dimmed: Pay is under the clear layer, not the cover.
+      // The order beside it is not veiled: Pay is under the clear layer, not the cover.
       expect(hitAt(pay)).toBe(menuClearOf(root));
       expect(getComputedStyle(menuClearOf(root)!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     },
