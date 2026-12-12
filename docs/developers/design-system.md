@@ -353,7 +353,8 @@ focus-zoom or OS-text-size run has been made.
 | [Chrome's text-scale guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/respect-os-text-scale.md) | “Unsupported in: Firefox and Safari.” | The opt-in is a progressive enhancement; Safari/iPad system Text Size is outside this change. |
 
 `--wt-duration-move` is read by `ReorderController` (`packages/ui/src/reorder-table.ts`) and by a
-till sheet and the veil behind it as they come in (`menu-sheet-styles.ts`). The floor rings' pulse
+till sheet and the veil behind it as they come and go (`menu-sheet-styles.ts`), the phone's Menu
+included (`apps/till/src/screens/table-menu-sheet.ts`). The floor rings' pulse
 keyframes are in `packages/ui/src/floor-ring.ts`; a forgotten station card (`station-queue-styles.ts`) keeps its own keyframe and reads
 `--wt-duration-pulse-fast`.
 
@@ -1105,7 +1106,21 @@ menu when it takes its place back; a veil still fading in goes on with its fade.
 the other sheet stays open under it, not drawn, and its veil is the only one. Do not open a step
 from that inner menu: the other sheet is drawn again beneath the step, with a second veil. With
 `prefers-reduced-motion: reduce` nothing moves or fades.
-Closing has no motion: the sheet and the veil go at once.
+
+A closed sheet goes back the way it came, over the same time, and the veil fades out with it. It is
+closed from the start: the events, the button's `aria-expanded` and focus change at once, and the
+sheet takes no taps as it goes. Its layer still matches `:popover-open` until it has gone, so ask
+`aria-expanded`, `openWindows()` or `layerLeaving(layer)` (`packages/ui/src/leaving-layer.ts`)
+whether a menu or sheet is open. Opened again meanwhile, it comes back from where it is.
+
+A sheet goes at once when:
+
+- it is a dialog: a `modal` step sheet or a `rising` panel in a `wt-dialog`. A dialog kept open for
+  its slide would hold back taps on the page;
+- the browser closes the menu itself, as for a tap on the bar kept clear below it or a window opened
+  over it. Escape, a tap on the page or a window opened while a menu slides away also ends its slide;
+- its owner takes it out of the page without `leavingSheet`
+  (`apps/till/src/widgets/leaving-sheet.ts`), or a step takes its place.
 
 A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.

@@ -115,10 +115,19 @@ see [Primitives](design-system.md#primitives).
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss; its page
   closes it, and `requestClose(reason)` asks the page to, as Escape does. The copied-bill
   question uses its modal mode. It sits over a frosted page with a grey line along its edges, and
-  slides or fades in ([how it looks and moves](design-system.md#menu-sheets)). Beside an order
+  slides or fades in, and back out unless it is modal
+  ([how it looks and moves](design-system.md#menu-sheets)). Beside an order
   column, its wide panel stays below the column's top.
   After you tap an answer, the next step takes focus without drawing a ring. Select **Step sheet** in
   the workbench to see **Why?**.
+- `leavingSheet(content)` draws a till step sheet or menu sheet that its screen takes out of the page
+  by drawing `nothing`: the sheet closes at once and stays, inert, until it has slid away. Cancel,
+  the discount sheets, the move to another station and Table details use it. `heldAsItLeaves(content)`
+  keeps what a menu sheet holds until that sheet has gone, as the sent dish's sheet does.
+  [Source](../../apps/till/src/widgets/leaving-sheet.ts)
+- `leaveLayer(layer, sheet)` closes an open popover once its sheet's own movement has ended;
+  `wt-step-sheet` uses it, and `wt-row-actions` through it.
+  [Source](../../packages/ui/src/leaving-layer.ts)
 - `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
   tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
   renderer. The booking move shows a destination’s next booking in the tile’s hint.
