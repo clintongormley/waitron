@@ -2,10 +2,17 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { hashPin, deactivatePerson } from "@waitron/identity";
-import { invoiceSeries, printJobs, sales, taxpayer, withTransaction } from "@waitron/db";
+import { hashPin, deactivatePerson, loginWithPin } from "@waitron/identity";
+import {
+  invoiceSeries,
+  printJobs,
+  readLiveSeriesIdTx,
+  sales,
+  taxpayer,
+  withTransaction,
+} from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { recordSale } from "@waitron/core";
+import { recordCorrection, recordSale } from "@waitron/core";
 import { and, eq } from "drizzle-orm";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -14,6 +21,8 @@ import { seedNode } from "@waitron/db/testing/seed.js";
 import { seatedWith, send } from "./testing/bill-venue.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { insertCorrective } from "./testing/replacement-fixture.js";
 import {
   billlessSale,
   collect,
@@ -323,6 +332,71 @@ describe("Orders routes", () => {
       expect(corrective!.cancellation).toBe(whole ? true : undefined);
     },
   );
+
+  it("types a replacement by its own record", async () => {
+    const billId = await placedIssuedBill(venue, "Red wine bottle");
+    await withTransaction(venue.db, async (tx) => {
+      const [sale] = await tx
+        .select({ id: sales.id })
+        .from(sales)
+        .where(eq(sales.workingOrderId, billId));
+      await insertCorrective(tx, sale!.id, { replaces: true });
+    });
+    const answer = await get(venue.supervisorDashboard, `/${billId}`);
+    expect(answer.status).toBe(200);
+    expect(
+      (answer.json as { invoices: { kind: string; invoiceType?: string }[] }).invoices.map(
+        ({ kind, invoiceType }) => [kind, invoiceType],
+      ),
+    ).toEqual([
+      ["invoice", "F2"],
+      ["replacement", "R5"],
+    ]);
+  });
+
+  it("types each corrective by its own record, so a refund of the full invoice made from a receipt is an invoice's", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, party.tabId);
+    await withTransaction(venue.db, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await recordCorrection(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+        correctsSaleId: swap.fullInvoice.saleId,
+        total: "-3.00",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Descuento",
+            descriptions: { [venue.cfg.locale]: "Descuento" },
+            quantity: "-1",
+            unitPrice: "2.73",
+            vatRate: "10.00",
+            lineTotal: "-2.73",
+          },
+        ],
+        fullInvoice: true,
+        clock: venue.clock,
+        authz: { sessionId: session.id },
+      });
+    });
+    const answer = await get(venue.supervisorDashboard, `/${party.tabId}`);
+    expect(answer.status).toBe(200);
+    expect(
+      (answer.json as { invoices: { kind: string; invoiceType?: string }[] }).invoices.map(
+        ({ kind, invoiceType }) => [kind, invoiceType],
+      ),
+    ).toEqual([
+      ["invoice", "F2"],
+      ["corrective", "R1"],
+    ]);
+  });
 
   it("identifies filed full and simplified invoices in order details", async () => {
     const simplified = await billlessSale(venue);

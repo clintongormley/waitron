@@ -117,7 +117,7 @@ export interface OrderDetailDto {
   invoices: (OrderInvoiceReferenceDto & {
     kind: "invoice" | "corrective" | "replacement";
     cancellation?: true;
-    invoiceType?: "F1" | "F2";
+    invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
     recipient?: {
       taxId: string;
       legalName: string;

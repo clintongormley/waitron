@@ -14,7 +14,8 @@ export const catalanOrders = {
   "orders.detail.cancellation_receipt": "Tiquet d’anul·lació",
   "orders.detail.customer": "Client",
   "orders.detail.issuer_address": "Domicili fiscal de l’emissor",
-  "orders.detail.replacement": "Substituïda per",
+  "orders.detail.replacement_receipt": "Correcció de tiquet per substitució",
+  "orders.detail.replacement_invoice": "Correcció de factura per substitució",
   "orders.detail.reissued": "Factura completa emesa: {invoice} {customer} · abonament {credit}",
   "orders.detail.reissued_credit_replaced":
     "Factura completa emesa: {invoice} {customer} · abonament {credit}, substituït per {replacement}",
@@ -25,7 +26,7 @@ export const catalanOrders = {
     "Facturada de nou amb les dades del client corregides: {invoice} {customer} · abonament {credit}",
   "orders.detail.details_corrected_credit_replaced":
     "Facturada de nou amb les dades del client corregides: {invoice} {customer} · abonament {credit}, substituït per {replacement}",
-  "orders.detail.rung_by": "Cobrada per {name}",
+  "orders.detail.rung_by": "per {name}",
   "orders.detail.payments": "Pagaments",
   "orders.detail.cash": "Efectiu",
   "orders.detail.card": "Targeta",

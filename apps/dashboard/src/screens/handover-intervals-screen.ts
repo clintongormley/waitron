@@ -1,4 +1,9 @@
-import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import {
+  formatAbsoluteDate,
+  formatMoney,
+  formatRecentMinute,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -155,7 +160,7 @@ export class HandoverIntervalsScreen extends LitElement {
         label: t("returned_invoices.invoice"),
         cell: (row) =>
           html`<span part="value"
-            >${row.invoiceNumber}<br />${row.issueDate}<br />${t(row.category !== "correction" ? `returned_invoices.kind_${row.category}` : row.cancellation ? `returned_invoices.kind_cancellation_${row.kind === "R5" ? "receipt" : "invoice"}` : row.kind === "R5" ? "returned_invoices.kind_correction_receipt" : "returned_invoices.kind_correction")}${row.category === "cancellation" ? "" : html`<br />${row.kind}`}</span
+            >${row.invoiceNumber}<br />${formatAbsoluteDate(row.issueDate, currentLocale())}<br />${t(row.category !== "correction" ? `returned_invoices.kind_${row.category}` : row.cancellation ? `returned_invoices.kind_cancellation_${row.kind === "R5" ? "receipt" : "invoice"}` : row.kind === "R5" ? "returned_invoices.kind_correction_receipt" : "returned_invoices.kind_correction")}${row.category === "cancellation" ? "" : html`<br />${row.kind}`}</span
           >`,
       },
       {
@@ -171,7 +176,13 @@ export class HandoverIntervalsScreen extends LitElement {
         key,
         choosable: "shown" as const,
         label: t(`returned_invoices.${key}`),
-        cell: (row: ReturnedInvoiceRecord) => row[key] ?? t("returned_invoices.not_recorded"),
+        numeric: true,
+        cell: (row: ReturnedInvoiceRecord) => {
+          const amount = row[key];
+          return amount === null
+            ? t("returned_invoices.not_recorded")
+            : formatMoney(amount, currentLocale());
+        },
       })),
       {
         key: "receivedAt",

@@ -359,7 +359,7 @@ it("names an invoice correction and distinguishes a possible print from the next
   }
 });
 
-describe("an invoice correction's and a cancellation invoice's delivery alerts", () => {
+describe("an invoice correction's, a replacement's and a cancellation invoice's delivery alerts", () => {
   const params = { invoice: "R1A/3", printer: "Back office", hold: "paper_out" };
   const corrections = [
     [
@@ -425,11 +425,51 @@ describe("an invoice correction's and a cancellation invoice's delivery alerts",
       "La factura de anulación R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
     ],
   ] as const;
+  const replacements = [
+    [
+      "invoice_delivery.failed",
+      "Replacement invoice correction R1A/3 has not reached its customer: the last attempt to send or print it failed.",
+      "La corrección de factura por sustitución R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+    ],
+    [
+      "invoice_delivery.uncertain",
+      "Replacement invoice correction R1A/3 may not have reached its customer. Check before sending it again.",
+      "Puede que la corrección de factura por sustitución R1A/3 no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+    ],
+    [
+      "invoice_delivery.office_printer_unclaimed",
+      "Replacement invoice correction R1A/3 is waiting for office printer “Back office”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
+      "La corrección de factura por sustitución R1A/3 está esperando a la impresora de oficina «Back office» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+    ],
+    [
+      "invoice_delivery.held",
+      "Replacement invoice correction R1A/3 is waiting at office printer “Back office”. It is out of paper: load paper. The invoice will then print by itself: do not print it again.",
+      "La corrección de factura por sustitución R1A/3 está esperando en la impresora de oficina «Back office». No tiene papel: carga papel. Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+    ],
+    [
+      "invoice_delivery.uncertain_held",
+      "Replacement invoice correction R1A/3 may still print on office printer “Back office”: the printer was holding it when Waitron lost track of it.",
+      "Puede que la corrección de factura por sustitución R1A/3 aún se imprima en la impresora de oficina «Back office»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+    ],
+    [
+      "invoice_delivery.queued_behind_hold",
+      "Replacement invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La corrección de factura por sustitución R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+    ],
+  ] as const;
 
   it.each(corrections)("calls a correction an invoice correction in %s", (code, en, es) => {
     expect(alertMessage(code, { ...params, corrective: true }, "en")).toBe(en);
     expect(alertMessage(code, { ...params, corrective: true }, "es")).toBe(es);
   });
+
+  it.each(replacements)(
+    "calls a full invoice's replacement a replacement invoice correction in %s",
+    (code, en, es) => {
+      expect(alertMessage(code, { ...params, replacement: true }, "en")).toBe(en);
+      expect(alertMessage(code, { ...params, replacement: true }, "es")).toBe(es);
+    },
+  );
 
   it.each(cancellations)(
     "calls a corrective that cancels its invoice a cancellation invoice in %s",

@@ -512,7 +512,7 @@ export class OrderDetailDialog extends LitElement {
                     ${detail.invoices.map(
                       (invoice) =>
                         html`<li>
-                          ${invoice.kind === "corrective" ? t(`orders.detail.${invoice.cancellation ? "cancellation" : "corrective"}_${detail.invoices.some((original) => original.kind === "invoice" && original.invoiceType === "F1") ? "invoice" : "receipt"}`) : invoice.kind === "replacement" ? t("orders.detail.replacement") : invoice.invoiceType === "F1" ? t("orders.invoice_full") : t("orders.col.invoice")}
+                          ${invoice.kind === "corrective" ? t(`orders.detail.${invoice.cancellation ? "cancellation" : "corrective"}_${invoice.invoiceType === "R5" ? "receipt" : "invoice"}`) : invoice.kind === "replacement" ? t(`orders.detail.replacement_${invoice.invoiceType === "R5" ? "receipt" : "invoice"}`) : invoice.invoiceType === "F1" ? t("orders.invoice_full") : t("orders.print_document.receipt")}
                           ${invoiceNumber(invoice, this.canInspectInvoices)} ·
                           ${date(invoice.issuedAt)} ·
                           ${money(invoice.total)}${invoice.rungBy === null ? nothing : html` · ${fill("orders.detail.rung_by", { name: invoice.rungBy })}`}${

@@ -207,7 +207,7 @@ it("loads returned invoices independently and pages, retries and refreshes to ze
   await vi.waitFor(() => expect(table().rows).toEqual([invoice]));
   expect(table().shadowRoot!.textContent).toContain("Simplified invoice");
   expect(table().shadowRoot!.textContent).toContain("F2");
-  expect(table().shadowRoot!.textContent).toContain("2026-07-20");
+  expect(table().shadowRoot!.textContent).toContain("20 Jul 2026");
   expect(table().shadowRoot!.textContent).toContain("01:30");
   await click("next");
   await vi.waitFor(() => expect(table().rows[0]).toMatchObject({ recordId: "next" }));
@@ -479,6 +479,80 @@ it.each([
         words["returned_invoices.corrects"]!.replace("{id}", correctsRecordId!),
       );
     }
+  },
+);
+
+it.each([
+  [
+    "en-GB",
+    "10 Dec 2026",
+    "Invoice cancelled",
+    ["−\u2060€30.91", "−\u2060€34.00", "−\u2060€3.09"],
+    "Not recorded",
+  ],
+  [
+    "es-ES",
+    "10 dic 2026",
+    es["returned_invoices.kind_cancellation"],
+    ["−30,91\u00a0€", "−34,00\u00a0€", "−3,09\u00a0€"],
+    es["returned_invoices.not_recorded"],
+  ],
+] as const)(
+  "writes returned amounts as money on the right and issue dates as days in %s",
+  async (locale, day, cancelled, amounts, notRecorded) => {
+    setLocale(locale);
+    const correction: ReturnedInvoiceRecord = {
+      ...invoice,
+      recordId: "correction",
+      invoiceNumber: "R/7",
+      issueDate: "2026-12-10",
+      kind: "R1",
+      category: "correction",
+      taxable: "-30.91",
+      gross: "-34.00",
+      tax: "-3.09",
+    };
+    const annulment: ReturnedInvoiceRecord = {
+      ...invoice,
+      recordId: "annulment",
+      invoiceNumber: "T/203",
+      issueDate: "2026-12-10",
+      kind: "cancellation",
+      category: "cancellation",
+      taxable: null,
+      gross: null,
+      tax: null,
+    };
+    const { el } = await mountWidget<HandoverIntervalsScreen>(
+      "dashboard-handover-intervals-screen",
+      {
+        api: {
+          listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
+          listReturnedInvoices: async () => ({
+            ...invoicePage,
+            rows: [correction, annulment],
+            total: 2,
+          }),
+        } as unknown as DashboardApi,
+      },
+    );
+    const table = () => el.shadowRoot!.querySelectorAll("wt-data-table")[1]!;
+    await vi.waitFor(() => expect(table().rows).toHaveLength(2));
+    await table().updateComplete;
+    const root = table().shadowRoot!;
+    for (const key of ["taxable", "gross", "tax"])
+      expect(root.querySelector(`th[part="column-${key}"][data-numeric]`)).not.toBeNull();
+    const rows = [...root.querySelectorAll("tbody tr")];
+    const numbers = (row: Element) =>
+      [...row.querySelectorAll("td[data-numeric]")].map((cell) => cell.textContent!.trim());
+    expect(rows.map(numbers)).toEqual([amounts, [notRecorded, notRecorded, notRecorded]]);
+    const invoiceLines = (number: string) =>
+      [...root.querySelectorAll<HTMLElement>('[part~="value"]')]
+        .find((value) => value.textContent!.includes(number))!
+        .innerText.split("\n");
+    expect(invoiceLines("R/7").slice(0, 2)).toEqual(["R/7", day]);
+    expect(invoiceLines("T/203")).toEqual(["T/203", day, cancelled]);
   },
 );
 

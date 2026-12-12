@@ -45,6 +45,7 @@ import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type { LineNutrition } from "./line-nutrition.js";
 import { cancellingIds } from "./corrective-to-zero.js";
+import { invoiceTypeSql } from "./invoice-typing.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
 import "./errors.js";
@@ -69,9 +70,9 @@ export interface OrderInvoiceReference {
 
 export interface OrderInvoice extends OrderInvoiceReference {
   kind: "invoice" | "corrective" | "replacement";
-  /** Set on a corrective after which what it corrects stands at zero (`cancelsWhatItCorrects`). */
+  /** Set on a corrective after which what it corrects stands at zero. */
   cancellation?: true;
-  invoiceType?: "F1" | "F2";
+  invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   recipient?: {
     taxId: string;
     legalName: string;
@@ -486,6 +487,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       total: sales.total,
       rungBy: persons.displayName,
       replacesOriginal: sales.replacesOriginal,
+      invoiceType: invoiceTypeSql(),
     })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
@@ -530,6 +532,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     })),
     ...replacements.map((invoice): OrderInvoice => ({
       kind: "replacement",
+      invoiceType: invoice.invoiceType,
       ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,
@@ -537,6 +540,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     ...corrections.map((invoice): OrderInvoice => ({
       kind: "corrective",
       ...(cancelling.has(invoice.id) ? { cancellation: true as const } : {}),
+      invoiceType: invoice.invoiceType,
       ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,

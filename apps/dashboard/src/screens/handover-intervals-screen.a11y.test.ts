@@ -171,9 +171,13 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
       );
       expect(table().shadowRoot!.textContent).toContain(words["returned_invoices.kind_simplified"]);
       expect(table().shadowRoot!.textContent).toContain("F2");
-      expect(table().shadowRoot!.textContent).toContain("100.00");
+      expect(table().shadowRoot!.textContent).toContain(
+        language === "en-GB" ? "€100.00" : "100,00\u00a0€",
+      );
       expect(table().shadowRoot!.textContent).toContain("prior-record");
-      expect(table().shadowRoot!.textContent).toContain("2026-07-20");
+      expect(table().shadowRoot!.textContent).toContain(
+        language === "en-GB" ? "20 Jul 2026" : "20 jul 2026",
+      );
       expect(table().shadowRoot!.textContent).toContain("1:30");
       await expectNoA11yViolations(host);
       await userEvent.click(button);

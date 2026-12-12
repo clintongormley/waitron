@@ -5,7 +5,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { allergenLabel } from "../i18n/domain.js";
-import { catalogues, en, es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderDetailDto, OrderInvoiceReferenceDto } from "../api/orders-api.js";
@@ -234,40 +234,50 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it.each([
-  ["en-GB", "Replaced by"],
-  ["es-ES", "Sustituida por"],
-])("names an invoice's replacement as what replaced it, in %s", async (locale, words) => {
-  setLocale(locale);
-  const replacement: OrderDetailDto["invoices"][number] = {
-    ...detail.invoices[0]!,
-    kind: "replacement",
-    number: "R/3",
-    saleId: "00000000-0000-4000-8000-000000000003",
-    issueDay: "2026-10-01",
-  };
-  const api = {
-    getOrder: vi.fn().mockResolvedValue({
-      ...detail,
-      invoices: [detail.invoices[0]!, replacement],
-    }),
-    liveData: new LiveData(),
-  } as unknown as DashboardApi;
-  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
-    api,
-    orderId: "bill-1",
-    canInspectInvoices: true,
-  });
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("R/3"));
-  const invoices = [...el.shadowRoot!.querySelectorAll("li")]
-    .map((item) => item.textContent!.replace(/\s+/g, " ").trim())
-    .filter((text) => text.includes("R/3"));
-  expect(invoices).toHaveLength(1);
-  expect(invoices[0]).toMatch(new RegExp(`^${words} R/3 `));
-  const link = [...el.shadowRoot!.querySelectorAll("a")].find((item) => item.textContent === "R/3");
-  expect(link?.getAttribute("href")).toBe(
-    "/invoices/from/2026-10-01/to/2026-10-01/invoice/00000000-0000-4000-8000-000000000003",
-  );
-});
+  ["R5", "en-GB", "Replacement receipt correction"],
+  ["R4", "en-GB", "Replacement invoice correction"],
+  ["R5", "es-ES", "Corrección de ticket por sustitución"],
+  ["R4", "es-ES", "Corrección de factura por sustitución"],
+  ["R5", "ca-ES", "Correcció de tiquet per substitució"],
+  ["R4", "ca-ES-valencia", "Correcció de factura per substitució"],
+] as const)(
+  "names an %s replacement as Find a bill does, in %s",
+  async (invoiceType, locale, words) => {
+    setLocale(locale);
+    const replacement: OrderDetailDto["invoices"][number] = {
+      ...detail.invoices[0]!,
+      kind: "replacement",
+      invoiceType,
+      number: "R/3",
+      saleId: "00000000-0000-4000-8000-000000000003",
+      issueDay: "2026-10-01",
+    };
+    const api = {
+      getOrder: vi.fn().mockResolvedValue({
+        ...detail,
+        invoices: [detail.invoices[0]!, replacement],
+      }),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+      canInspectInvoices: true,
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("R/3"));
+    const invoices = [...el.shadowRoot!.querySelectorAll("li")]
+      .map((item) => item.textContent!.replace(/\s+/g, " ").trim())
+      .filter((text) => text.includes("R/3"));
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0]).toMatch(new RegExp(`^${words} R/3 `));
+    const link = [...el.shadowRoot!.querySelectorAll("a")].find(
+      (item) => item.textContent === "R/3",
+    );
+    expect(link?.getAttribute("href")).toBe(
+      "/invoices/from/2026-10-01/to/2026-10-01/invoice/00000000-0000-4000-8000-000000000003",
+    );
+  },
+);
 
 it.each(["en-GB", "es-ES"])(
   "names the full invoice a receipt was made into, its customer and its credit, in %s",
@@ -1094,30 +1104,33 @@ it.each([
 const receivedLocale = currentLocale();
 
 it.each([
-  ["F2", "en-GB", false, "Receipt correction"],
-  ["F1", "en-GB", false, "Invoice correction"],
-  ["F2", "es-ES", false, es["orders.detail.corrective_receipt"]],
-  ["F1", "es-ES", false, es["orders.detail.corrective_invoice"]],
-  ["F2", "ca-ES", false, catalogues["ca-ES"]!["orders.detail.corrective_receipt"]],
-  ["F1", "ca-ES", false, catalogues["ca-ES"]!["orders.detail.corrective_invoice"]],
-  ["F2", "en-GB", true, "Cancellation receipt"],
-  ["F1", "en-GB", true, "Cancellation invoice"],
-  ["F2", "es-ES", true, es["orders.detail.cancellation_receipt"]],
-  ["F1", "es-ES", true, es["orders.detail.cancellation_invoice"]],
-  ["F2", "ca-ES", true, catalogues["ca-ES"]!["orders.detail.cancellation_receipt"]],
-  ["F1", "ca-ES", true, catalogues["ca-ES"]!["orders.detail.cancellation_invoice"]],
+  ["F2", "R5", "en-GB", false, "Receipt correction"],
+  ["F2", "R1", "en-GB", false, "Invoice correction"],
+  ["F1", "R1", "en-GB", false, "Invoice correction"],
+  ["F2", "R5", "es-ES", false, "Corrección de ticket"],
+  ["F2", "R1", "es-ES", false, "Corrección de factura"],
+  ["F2", "R5", "ca-ES", false, "Correcció de tiquet"],
+  ["F2", "R1", "ca-ES", false, "Correcció de factura"],
+  ["F2", "R5", "en-GB", true, "Cancellation receipt"],
+  ["F2", "R1", "en-GB", true, "Cancellation invoice"],
+  ["F1", "R1", "en-GB", true, "Cancellation invoice"],
+  ["F2", "R5", "es-ES", true, "Ticket de anulación"],
+  ["F2", "R1", "es-ES", true, "Factura de anulación"],
+  ["F2", "R5", "ca-ES", true, "Tiquet d’anul·lació"],
+  ["F2", "R1", "ca-ES", true, "Factura d’anul·lació"],
 ] as const)(
-  "names the corrective of an %s in %s (cancellation: %s)",
-  async (invoiceType, locale, cancellation, named) => {
+  "names an %s's corrective by its own type %s in %s (cancellation: %s)",
+  async (baseType, invoiceType, locale, cancellation, named) => {
     setLocale(locale);
     const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
       api: {
         getOrder: vi.fn().mockResolvedValue({
           ...detail,
           invoices: [
-            { ...detail.invoices[0]!, invoiceType },
+            { ...detail.invoices[0]!, invoiceType: baseType },
             {
               ...detail.invoices[1]!,
+              invoiceType,
               ...(cancellation ? { total: "-30.00", cancellation: true } : {}),
             },
           ],
@@ -1132,6 +1145,35 @@ it.each([
     expect(corrective()!.textContent!.trim().replace(/\s+/g, " ")).toMatch(
       new RegExp(`^${named} R/2 `),
     );
+  },
+);
+
+it.each([
+  ["F2", "en-GB", "Receipt", "Rung by Luis"],
+  ["F2", "es-ES", "Ticket", "por Luis"],
+  ["F2", "ca-ES", "Tiquet", "per Luis"],
+  ["F1", "en-GB", "Full invoice", "Rung by Luis"],
+  ["F1", "es-ES", "Factura completa", "por Luis"],
+  ["F1", "ca-ES", "Factura completa", "per Luis"],
+] as const)(
+  "names the order's own %s document in %s and who rang it up",
+  async (invoiceType, locale, named, rungBy) => {
+    setLocale(locale);
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api: {
+        getOrder: vi.fn().mockResolvedValue({
+          ...detail,
+          invoices: [{ ...detail.invoices[0]!, invoiceType }],
+        }),
+        liveData: new LiveData(),
+      } as unknown as DashboardApi,
+      orderId: "bill-1",
+    });
+    const own = () =>
+      [...el.shadowRoot!.querySelectorAll("li")].find((item) => item.textContent!.includes("A/12"));
+    await vi.waitFor(() => expect(own()).toBeDefined());
+    const text = own()!.textContent!.trim().replace(/\s+/g, " ");
+    expect(text).toMatch(new RegExp(`^${named} A/12 · .* · ${rungBy}$`));
   },
 );
 

@@ -43,6 +43,7 @@ import { realSleep } from "./loop.js";
 import { mailSendJob, runMailPass } from "./mail-sender.js";
 import { createPageTestPages, type PageTestPages } from "./page-test-pages.js";
 import { invoiceDeliveryAlertSource, undeliveredInvoice } from "./alert-sources.js";
+import { insertCorrective } from "./testing/replacement-fixture.js";
 import { recordSyntheticInvoice, SYNTHETIC_CUSTOMER } from "./testing/synthetic-invoice.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -259,6 +260,25 @@ describe("invoiceDeliveryAlertSource", () => {
         severity: "error",
         since: since.toISOString(),
         screen: "orders",
+      },
+    ]);
+  });
+
+  it("marks a full invoice's replacement a replacement, naming no screen", async () => {
+    const v = await venue();
+    const original = await invoice(v);
+    const replacement = await withTransaction(suite.db, (tx) =>
+      insertCorrective(tx, original.saleId, { replaces: true }),
+    );
+    await attempt(v, replacement, "email", "failed");
+
+    expect(await alerts()).toEqual([
+      {
+        key: `invoice_delivery.undelivered:${replacement}`,
+        code: "invoice_delivery.failed",
+        params: { invoice: expect.stringMatching(/\//), replacement: true },
+        severity: "error",
+        since: REPORTED.toISOString(),
       },
     ]);
   });

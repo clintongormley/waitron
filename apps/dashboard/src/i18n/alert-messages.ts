@@ -756,6 +756,11 @@ export const ALERT_MESSAGES: Readonly<
         en: "Invoice correction {invoice} has not reached its customer: the last attempt to send or print it failed.",
         es: "La corrección de factura {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
       },
+      replacement: {
+        mode: "replace",
+        en: "Replacement invoice correction {invoice} has not reached its customer: the last attempt to send or print it failed.",
+        es: "La corrección de factura por sustitución {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
+      },
       cancellation: {
         mode: "replace",
         en: "Cancellation invoice {invoice} has not reached its customer: the last attempt to send or print it failed.",
@@ -771,6 +776,11 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} may not have reached its customer. Check before sending it again.",
         es: "Puede que la corrección de factura {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+      },
+      replacement: {
+        mode: "replace",
+        en: "Replacement invoice correction {invoice} may not have reached its customer. Check before sending it again.",
+        es: "Puede que la corrección de factura por sustitución {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
       },
       cancellation: {
         mode: "replace",
@@ -788,6 +798,11 @@ export const ALERT_MESSAGES: Readonly<
         en: "Invoice correction {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
         es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
       },
+      replacement: {
+        mode: "replace",
+        en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
+        es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+      },
       cancellation: {
         mode: "replace",
         en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
@@ -803,6 +818,11 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
         es: "La corrección de factura {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+      },
+      replacement: {
+        mode: "replace",
+        en: "Replacement invoice correction {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
+        es: "La corrección de factura por sustitución {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
       },
       cancellation: {
         mode: "replace",
@@ -820,6 +840,11 @@ export const ALERT_MESSAGES: Readonly<
         en: "Invoice correction {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
         es: "Puede que la corrección de factura {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
       },
+      replacement: {
+        mode: "replace",
+        en: "Replacement invoice correction {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
+        es: "Puede que la corrección de factura por sustitución {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+      },
       cancellation: {
         mode: "replace",
         en: "Cancellation invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
@@ -835,6 +860,11 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
         es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+      },
+      replacement: {
+        mode: "replace",
+        en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+        es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
       },
       cancellation: {
         mode: "replace",

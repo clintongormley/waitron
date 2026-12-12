@@ -676,6 +676,7 @@ async function undeliveredCandidates(tx: Transaction) {
     id: sales.id,
     workingOrderId: sales.workingOrderId,
     correctsSaleId: sales.correctsSaleId,
+    replacesOriginal: sales.replacesOriginal,
     code: invoiceSeries.code,
     number: sales.invoiceNumber,
   };
@@ -743,7 +744,7 @@ export async function readUndeliveredInvoices(
 }
 
 /** The alert names the invoice number and its Orders destination, or for a corrective whether it
- * is a cancellation or a correction, without including customer details. */
+ * is a replacement, a cancellation or a correction, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
   testPages: Pick<PageTestPages, "holdOn">;
 }): AlertSource {
@@ -763,9 +764,11 @@ export function invoiceDeliveryAlertSource(deps: {
         const corrective = sale.correctsSaleId !== null;
         const params = !corrective
           ? { invoice, orderId: sale.workingOrderId ?? sale.id }
-          : cancelling.has(sale.id)
-            ? { invoice, cancellation: true }
-            : { invoice, corrective: true };
+          : sale.replacesOriginal
+            ? { invoice, replacement: true }
+            : cancelling.has(sale.id)
+              ? { invoice, cancellation: true }
+              : { invoice, corrective: true };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
           severity: "error",
