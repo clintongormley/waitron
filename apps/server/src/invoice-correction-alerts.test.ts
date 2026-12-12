@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import {
   incidents,
   invoiceCorrections,
+  readLiveSeriesIdTx,
   sales,
   refunds,
   tenders,
@@ -13,11 +14,17 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { markIncidentHandled, previewCorrectionAmounts } from "@waitron/core";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { markIncidentHandled, previewCorrectionAmounts, recordReplacement } from "@waitron/core";
 import { persons } from "@waitron/identity";
 import type { Logger } from "@waitron/server-kit";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import {
+  decimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  type SaleId,
+} from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
@@ -438,6 +445,27 @@ async function letTheBoxEmail(): Promise<TenderRefundDeps> {
   onTestFinished(() => inTx(v, (tx) => setReceiptContact(tx)));
   return { ...v.deps, invoiceEmailAvailable: () => Promise.resolve(true) };
 }
+/** Records the replacement of the receipt `saleId` once AEAT has refused it, delivered to nobody;
+ * the replacement's id. */
+function replace(saleId: SaleId): Promise<SaleId> {
+  return inTx(v, async (tx) => {
+    await refusedByAeat(tx, saleId);
+    const replaced = await recordReplacement(tx, v.backend, {
+      operationDescription: "Restaurante",
+      origin: v.cfg.origin,
+      nodeId: v.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, v.cfg.nodeId, "corrective")),
+      correctsSaleId: saleId,
+      authz: { sessionId: v.operator.sessionId },
+      clock: v.deps.clock,
+    });
+    return replaced.saleId;
+  });
+}
+/** Marks the sale's email attempts as refused by the mailer for their address. */
+const refuseAddress = (saleId: SaleId) =>
+  v.db.run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'
+      where subject_id in (select id from invoice_deliveries where sale_id = ${saleId})`);
 /** The invoice email queued for the corrective that filed `correctionId`. */
 async function mailOf(correctionId: string) {
   const { correctiveSaleId } = await correctionOf(correctionId);
@@ -800,8 +828,7 @@ describe("automatic filing of a correction whose money is all back", () => {
     const mailing = await letTheBoxEmail();
     const t = await paidOnTheReader();
     await markDelivered(v, t.saleId, { medium: "email", recipient: "gone@example.test" }, "failed");
-    v.db.run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'
-      where subject_id in (select id from invoice_deliveries where sale_id = ${t.saleId})`);
+    refuseAddress(t.saleId);
     const correctionId = await open(t.saleId, "10.00");
     await cardLeg(t, correctionId, "10.00", standIn(true).backend);
 
@@ -850,6 +877,63 @@ describe("automatic filing of a correction whose money is all back", () => {
     expect(await deliveriesOf(correctionId)).toEqual([
       { medium: "email", recipient: "second@example.test" },
     ]);
+  });
+
+  describe("of a receipt since replaced, both emailed", () => {
+    const email = (recipient: string) => ({ medium: "email" as const, recipient });
+
+    /** What the corrective of a €10.00 correction of `t`'s receipt was delivered by, once the
+     * background check files it on a box that can email: its emails and its print jobs. */
+    async function filedInBackground(t: { saleId: SaleId; tenderId: string }) {
+      const mailing = await letTheBoxEmail();
+      const correctionId = await open(t.saleId, "10.00");
+      await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+      at(1);
+      await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+      return {
+        emails: await deliveriesOf(correctionId),
+        prints: await receiptJobsOf(correctionId),
+      };
+    }
+
+    it("emails the replacement's address over the receipt's, though the receipt was emailed more often", async () => {
+      await letTheTillPrintReceipts(v);
+      const t = await paidOnTheReader();
+      await markDelivered(v, t.saleId, email("receipt@example.test"));
+      await markDelivered(v, t.saleId, email("receipt@example.test"));
+      await markDelivered(v, await replace(t.saleId), email("replacement@example.test"));
+
+      expect(await filedInBackground(t)).toEqual({
+        emails: [email("replacement@example.test")],
+        prints: [],
+      });
+    });
+
+    it("emails the receipt's address when only its email was sent", async () => {
+      await letTheTillPrintReceipts(v);
+      const t = await paidOnTheReader();
+      await markDelivered(v, t.saleId, email("receipt@example.test"));
+      await markDelivered(v, await replace(t.saleId), email("replacement@example.test"), "failed");
+
+      expect(await filedInBackground(t)).toEqual({
+        emails: [email("receipt@example.test")],
+        prints: [],
+      });
+    });
+
+    it("prints, emailing nothing, when the mailer refused the receipt's address for the replacement", async () => {
+      const printer = await letTheTillPrintReceipts(v);
+      const t = await paidOnTheReader();
+      await markDelivered(v, t.saleId, email("guest@example.test"));
+      const replacementId = await replace(t.saleId);
+      await markDelivered(v, replacementId, email("guest@example.test"), "failed");
+      refuseAddress(replacementId);
+
+      expect(await filedInBackground(t)).toEqual({
+        emails: [],
+        prints: [{ kind: "document", printerId: printer.id, copy: 0 }],
+      });
+    });
   });
 
   it("prints the receipt of a person's card leg once, emailing nothing, when the background check runs after its refund is saved and before its filing", async () => {
