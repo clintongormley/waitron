@@ -20,6 +20,7 @@ export class WtFullScreenPanel extends LitElement {
         grid-template-rows: auto auto minmax(0, 1fr) auto;
         max-inline-size: var(--wt-form-max-width);
         margin-inline: auto;
+        background: var(--wt-color-surface);
         ${sheetTopStyles}
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-block-end: 0;

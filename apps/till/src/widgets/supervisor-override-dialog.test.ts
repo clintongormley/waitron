@@ -91,7 +91,8 @@ describe("till-supervisor-override-dialog", () => {
     };
     const frost = getComputedStyle(await dialog(el), "::backdrop");
     expect([frost.backgroundColor, frost.backdropFilter]).toEqual(["rgb(1, 2, 3)", "blur(7px)"]);
-    expect([frost.paddingInline, frost.maskClip]).toEqual(["120px 0px", "content-box"]);
+    // Past the order column's own 1 px line.
+    expect([frost.paddingInline, frost.maskClip]).toEqual(["121px 0px", "content-box"]);
     const panel = root(el).querySelector("wt-full-screen-panel")!;
     expect(transitionsOf(panel)).toMatchObject([
       { property: "translate", path: ["0px 100%", "none"] },

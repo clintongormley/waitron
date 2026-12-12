@@ -857,7 +857,8 @@ test("a long menu sheet scrolls only its rows, keeping the grab handle and headi
     const sheet = actionSheetPart(popup);
     const heading = sheet.querySelector("h2")!;
     const last = el.querySelector<HTMLElement>("button:last-of-type")!;
-    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    await slidIn(sheet);
+    expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
     const top = heading.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
     last.scrollIntoView({ block: "end" });
     await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(500);

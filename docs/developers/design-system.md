@@ -601,7 +601,7 @@ dialog's outer body clips its content, so the panel supplies the scrolling. Set 
 `requestClose` to keep the dialog's leave check. In a wide till order, set `panelInset` on the
 dialog to the measured edge of the order column, in pixels; unset, a full-screen dialog uses
 `--wt-dialog-inset-inline-start`. Set `rising` to make the panel a sheet that slides up its own
-height from the bottom, with a line over its top and down its sides; its handle is `part="handle"`,
+height from the bottom, white, with a line over its top and down its sides; its handle is `part="handle"`,
 so a sheet can take its touch gestures. The panel does not draw what is behind it: for the veil in
 place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the dialog's
 `::part(dialog)::backdrop`, as the till's clocking-out window does.
@@ -949,7 +949,11 @@ The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.t
 `--wt-color-border` line over its top and down its sides, and all the way round when it is a wide
 panel not joined to a bar, or a centred or wide form `modal`. The page behind it has the veil.
 `--wt-row-actions-sheet-inline-inset` keeps the sheet and its veil inside a part of the window, such
-as the till's order column.
+as the till's order column. The till's `orderSheetPlacement` sets it, and stops the veil short of the
+column's own line and of a bar under the screen, so both stay sharp.
+
+A line under the last thing in a sheet is covered, however deep its row is in the page's own markup;
+the row keeps its height. A box that ends the sheet keeps its bottom edge.
 
 A sheet comes in over `--wt-duration-move`, and the veil fades in with it. One at the bottom, or a
 wide panel joined to a bar (`dock-to-bar`), slides its own height. Any other wide panel moves
@@ -966,7 +970,8 @@ Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up w
 Change the space under the last row on the `rows` part. Style a `wt-step-sheet` title through its `heading` part, exported by `wt-row-actions` for menu sheets. A sheet without
 `sheet-heading` takes its name from `sheet-label`, or from the trigger's `label`. To stop the sheet
 above a bottom bar, set `--wt-menu-sheet-bottom-offset` to the distance from the bar's top to the
-bottom of the viewport, and add `dock-to-bar` to keep the wide panel there too. A `wt-combobox` in a
+bottom of the viewport, and add `dock-to-bar` to keep the wide panel there too. The bar's own top line
+stays as it is under the sheet. A `wt-combobox` in a
 sheet goes inside an element marked `data-keep-open`, and so does a `wt-dialog` a pick opens; without
 the mark, a tap on the dropdown's trigger closes the sheet, as any action does.
 

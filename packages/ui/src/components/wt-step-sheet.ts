@@ -32,6 +32,7 @@ import {
   sheetSurfaceStyles,
   stepSheetRules,
 } from "./menu-sheet-styles.js";
+import { watchLastLine } from "./menu-sheet-last-line.js";
 
 const SWIPE_CLOSE_PX = 60;
 
@@ -154,9 +155,6 @@ export class WtStepSheet extends LitElement {
       wt-dialog .rows {
         padding-inline: var(--wt-space-4);
         padding-block-end: max(var(--wt-space-5), env(safe-area-inset-bottom));
-      }
-      wt-dialog.form {
-        --wt-dialog-surface: var(--wt-color-surface-raised);
       }
       wt-dialog.form::part(dialog) {
         box-sizing: border-box;
@@ -914,7 +912,7 @@ export class WtStepSheet extends LitElement {
             ? html`<p class="message" part="message" role="alert">${this.message}</p>`
             : nothing
         }
-        <div class="rows" part="rows" @click=${this.holdWhileBusy}>
+        <div class="rows" part="rows" @slotchange=${watchLastLine} @click=${this.holdWhileBusy}>
           <slot @slotchange=${this.#watchRows}></slot>
         </div>
       </div>

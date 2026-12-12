@@ -347,7 +347,7 @@ it("gives a form actions row inside it the sheet's own surface, whatever its pag
   expect(getComputedStyle(el.querySelector("wt-form-actions")!).backgroundColor).toBe(painted);
 });
 
-it("gives a form actions row in a modal form the dialog's raised surface, not the plain one", async () => {
+it("gives a form actions row in a modal form the sheet's own surface, not an ordinary window's raised one", async () => {
   const el = await openSheet(
     "modal form-layout",
     "<wt-form-actions><button>Print</button></wt-form-actions>",
@@ -357,9 +357,9 @@ it("gives a form actions row in a modal form the dialog's raised surface, not th
   const dialog = el
     .shadowRoot!.querySelector("wt-dialog")!
     .shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!;
-  expect(getComputedStyle(dialog).backgroundColor).toBe("rgb(20, 20, 20)");
+  expect(getComputedStyle(dialog).backgroundColor).toBe("rgb(10, 10, 10)");
   expect(getComputedStyle(el.querySelector("wt-form-actions")!).backgroundColor).toBe(
-    "rgb(20, 20, 20)",
+    "rgb(10, 10, 10)",
   );
 });
 
@@ -3119,4 +3119,81 @@ describe("how a sheet comes in", () => {
       expect(transitionsOf(menuLayer, "::before")).toEqual([FADE]);
     },
   );
+});
+
+describe("the line under a sheet's last row", () => {
+  const ANSWERS =
+    '<wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Terrace"></wt-answer-row>';
+  const CARD =
+    '<div style="box-sizing: border-box; block-size: 40px; border: var(--wt-field-line-width) solid var(--wt-color-border)">Table 4</div>';
+  beforeEach(async () => {
+    await page.viewport(390, 844);
+    await commands.emulateReducedMotion("reduce");
+  });
+  afterEach(async () => {
+    await commands.emulateReducedMotion(null);
+    await page.viewport(1280, 900);
+  });
+
+  /** A sheet of `rows` whose lines are 6 px, wide enough to read one's colour from a picture. */
+  async function thickLined(rows: string) {
+    const el = await openSheet("", rows);
+    host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-field-line-width", "6px");
+    await frames(2);
+    return el;
+  }
+  async function lined(el: Element, row: Element): Promise<boolean> {
+    const pixel = await elementPixels(sheet(el));
+    const box = row.getBoundingClientRect();
+    return pixel(box.left + box.width / 2, box.bottom - 3).join() === "1,2,3";
+  }
+
+  it.each([
+    ["answers", ANSWERS, "wt-answer-row"],
+    ["rows in a group", `<div>${ANSWERS}</div>`, "wt-answer-row"],
+    ["cards", CARD + CARD, "div"],
+  ])(
+    "is left out under %s only where it would be a line with nothing below",
+    async (kind, rows, selector) => {
+      const el = await thickLined(rows);
+      const [first, last] = [...el.querySelectorAll(selector)];
+      expect(await lined(el, first!)).toBe(true);
+      expect(await lined(el, last!)).toBe(kind === "cards");
+    },
+  );
+
+  it("moves with the last row, taking no room", async () => {
+    const el = await thickLined(ANSWERS);
+    const last = el.querySelector("wt-answer-row:last-child")!;
+    const under = () =>
+      sheet(el).getBoundingClientRect().bottom -
+      el.lastElementChild!.getBoundingClientRect().bottom;
+    expect(under()).toBeCloseTo(24, 0);
+    const added = document.createElement("wt-answer-row");
+    added.setAttribute("label", "Bar");
+    el.append(added);
+    await frames(2);
+    expect(await lined(el, last)).toBe(true);
+    expect(await lined(el, added)).toBe(false);
+    expect(under()).toBeCloseTo(24, 0);
+  });
+});
+
+it("draws a docked wide panel's shadow above it, as every sheet from the bottom has", async () => {
+  const el = (await openAnchoredSheet("left: 400px; bottom: 0", "dock-to-bar")).el;
+  const probe = document.createElement("span");
+  probe.style.boxShadow = "var(--wt-menu-sheet-shadow)";
+  host.append(probe);
+  expect(el.hasAttribute("data-sheet-panel")).toBe(true);
+  expect(getComputedStyle(sheet(el)).boxShadow).toBe(getComputedStyle(probe).boxShadow);
+});
+
+it("starts the frost past the line the sheet's column opens with", async () => {
+  const el = await openSheet(
+    'style="--wt-row-actions-sheet-inline-inset: 300px 0px; --sheet-veil-line: 1px"',
+  );
+  expect(veil(el).left).toBe("300px");
+  expect(veil(el).marginLeft).toBe("1px");
+  expect(parseFloat(veil(el).width)).toBe(innerWidth - 301);
 });

@@ -281,7 +281,7 @@ it.each([
   [390, 844],
   [1024, 768],
 ])(
-  "at %i wide draws the line under the ⋮ sheet's last choice as the sent dish's sheet does",
+  "at %i wide leaves out the line under the ⋮ sheet's last choice, as the sent dish's sheet does",
   async (width, height) => {
     await page.viewport(width, height);
     const sent = bottomLine(await sentLastChoice());
@@ -289,6 +289,9 @@ it.each([
     const unsent = [...more.querySelectorAll<HTMLElement>("[data-row-choice]")].at(-1)!;
     expect(unsent.hasAttribute("data-comp-line")).toBe(true);
     expect(bottomLine(unsent)).toEqual(sent);
+    expect(
+      unsent.assignedSlot!.assignedSlot!.parentElement!.hasAttribute("data-ends-in-line"),
+    ).toBe(true);
   },
 );
 

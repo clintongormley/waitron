@@ -65,6 +65,16 @@ test("a rising panel has rounded top corners, a line along its top and sides, sq
   expect(look.borderBottomWidth).toBe("0px");
 });
 
+test("a rising panel is the sheets' surface colour, a full screen one the page's", async () => {
+  const panel = await mountPanel("rising");
+  host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-bg", "rgb(4, 5, 6)");
+  expect(getComputedStyle(panel).backgroundColor).toBe("rgb(1, 2, 3)");
+  panel.rising = false;
+  await panel.updateComplete;
+  expect(getComputedStyle(panel).backgroundColor).toBe("rgb(4, 5, 6)");
+});
+
 test("a rising panel draws a centred, unnamed handle above its header that takes no tab stop", async () => {
   const panel = await mountPanel("rising");
   const handle = handleOf(panel);

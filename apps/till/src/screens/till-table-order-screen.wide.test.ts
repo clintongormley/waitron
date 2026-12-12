@@ -2537,7 +2537,11 @@ describe.each(kinds)("a dish's options rise over the order column on %s", (_, ha
     expect([frost.backdropFilter, frost.maskClip]).toEqual(["blur(4px)", "content-box"]);
     const column = pane(el).getBoundingClientRect();
     expect(column.left).toBeGreaterThan(0);
-    expect(parseFloat(frost.paddingLeft)).toBeCloseTo(column.left, 0);
+    // Past the column's own line, which stays sharp.
+    expect(parseFloat(frost.paddingLeft)).toBeCloseTo(column.left + 1, 0);
+    expect(getComputedStyle(panel).backgroundColor).toBe(
+      getComputedStyle(pane(el)).backgroundColor,
+    );
     expect(parseFloat(frost.paddingRight)).toBeCloseTo(1280 - column.right, 0);
   });
 

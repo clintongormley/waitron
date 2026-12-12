@@ -815,6 +815,13 @@ it.each([
       expect(footer).not.toBeNull();
       return footer!;
     });
+    const line = () => {
+      const style = getComputedStyle(footer);
+      return [style.borderBlockStartWidth, style.borderBlockStartColor, style.boxShadow];
+    };
+    const closedLine = line();
+    const probe = host.appendChild(document.createElement("span"));
+    probe.style.boxShadow = "var(--wt-menu-sheet-shadow)";
     for (const selector of ["[data-floor-zone-chooser]", ".floor-menu"]) {
       const menu = footer.querySelector<HTMLElement>(selector)!;
       const trigger = menu.shadowRoot!.querySelector("button")!;
@@ -833,7 +840,16 @@ it.each([
       expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
       expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual(["0px", "0px"]);
       expect(paint.borderBlockEndWidth).toBe("0px");
-      expect(getComputedStyle(footer).borderBlockStartColor).toBe("rgba(0, 0, 0, 0)");
+      // The bar's own line stays put; the frost and the sheet end at it, and no shadow of the
+      // sheet's passes it.
+      expect(line()).toEqual(closedLine);
+      expect(closedLine).toEqual(["1px", getComputedStyle(sheet).borderTopColor, "none"]);
+      expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        footer.getBoundingClientRect().top + 0.5,
+      );
+      expect(getComputedStyle(popup).overflow).toBe("clip");
+      expect(paint.boxShadow).toBe(getComputedStyle(probe).boxShadow);
+      expect(actionSheetPart(popup, "rows").hasAttribute("data-ends-in-line")).toBe(true);
       expect(getComputedStyle(popup, "::after").content).toBe("none");
       expect(getComputedStyle(actionSheetPart(popup, "rows")).paddingBottom).toBe("0px");
       expect(getComputedStyle(popup).boxShadow).toBe("none");
@@ -851,13 +867,9 @@ it.each([
         const gutter = getComputedStyle(footer, "::after");
         expect(footer.getBoundingClientRect().bottom + parseFloat(gutter.height)).toBe(height);
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
-        expect(getComputedStyle(footer).boxShadow).not.toBe("none");
       } else {
         const divider = getComputedStyle(footer, "::after");
-        expect(divider.boxShadow).not.toBe("none");
         expect([divider.insetInlineStart, divider.insetInlineEnd]).toEqual(["-8px", "-8px"]);
-        expect(getComputedStyle(popup).overflow).toBe("clip");
-        expect(paint.boxShadow).not.toBe("none");
         expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
         if (selector === ".floor-menu") {
           expect(sheet.getBoundingClientRect().right).toBeCloseTo(
@@ -890,9 +902,7 @@ it.each([
       await expectNoA11yViolations(host);
       await userEvent.click(footer.querySelector<HTMLElement>("[data-view-toggle], .operator")!);
       expect(popup.matches(":popover-open")).toBe(false);
-      await vi.waitFor(() =>
-        expect(getComputedStyle(footer).borderBlockStartColor).not.toBe("rgba(0, 0, 0, 0)"),
-      );
+      expect(line()).toEqual(closedLine);
       await page.viewport(width, height);
     }
   } finally {

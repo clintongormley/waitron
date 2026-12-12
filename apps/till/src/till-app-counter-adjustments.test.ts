@@ -1747,6 +1747,16 @@ describe("till-app: comping a stored counter order", () => {
         expect(sheet().bottom).toBeLessThanOrEqual(pay.getBoundingClientRect().top + 0.5);
         expect(more.clear).toBe(entry);
         expect(more.floor).toBe(pay);
+        // The frost keeps to the order column: past its own line, and above the bar under it.
+        const frost = getComputedStyle(more.shadowRoot!.querySelector("[popover]")!, "::before");
+        const column = counter(el).shadowRoot!.querySelector(".basket-cell")!;
+        const inside = column.getBoundingClientRect().left + column.clientLeft;
+        expect(column.clientLeft).toBe(1);
+        expect(parseFloat(frost.left) + parseFloat(frost.marginLeft)).toBeCloseTo(inside, 0);
+        expect(parseFloat(frost.width)).toBeCloseTo(width - inside, 0);
+        const foot = pay.getBoundingClientRect().bottom;
+        expect(foot).toBeLessThan(height - 40);
+        expect(parseFloat(frost.height)).toBeCloseTo(foot, 0);
       } finally {
         await page.viewport(1280, 900);
       }

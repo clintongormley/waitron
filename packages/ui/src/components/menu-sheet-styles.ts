@@ -28,7 +28,12 @@ export const sheetVeilStyles = css`
  * backdrop's inline padding: masked rather than inset, so a tap beside it still reaches the dialog. */
 export const sheetBackdropStyles = css`
   box-sizing: border-box;
-  padding-inline: var(--wt-dialog-inset-inline-start, 0px) 0;
+  /* Past the line a column opens with, where the sheet is in one. */
+  padding-inline: calc(
+      var(--wt-dialog-inset-inline-start, 0px) +
+        min(var(--wt-dialog-inset-inline-start, 0px), var(--wt-field-line-width))
+    )
+    0;
   mask: linear-gradient(var(--wt-color-bg), var(--wt-color-bg)) content-box;
   ${sheetVeilStyles}
 `;
@@ -55,6 +60,8 @@ export const sheetLayerStyles = css`
     z-index: -1;
     inset-block: 0;
     inset-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+    margin-inline-start: var(--sheet-veil-line, 0px);
+    margin-block-end: var(--sheet-veil-foot, 0px);
     ${sheetVeilStyles}
   }
   &[data-in-place]::before {
@@ -104,6 +111,17 @@ export const menuSheetRowsStyles = css`
   overscroll-behavior: contain;
   /* Inside the scroller, so a long list runs to the sheet's edge and the gap follows its last row. */
   padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
+  /* Covers the line under the last row, taking no room (watchLastLine). */
+  &[data-ends-in-line]::after {
+    content: "";
+    position: relative;
+    display: block;
+    flex: none;
+    block-size: var(--wt-field-line-width);
+    margin-block-start: calc(-1 * var(--wt-field-line-width));
+    background: var(--wt-color-surface);
+    pointer-events: none;
+  }
 `;
 
 export const menuSheetHandleStyles = css`
@@ -189,9 +207,16 @@ export const stepSheetRules = css`
   :host([data-sheet-panel]:not([dock-to-bar])) .sheet {
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
   }
+  /* Over the bar it joins; the layer clips it at the bar, so none falls on that. */
+  :host([dock-to-bar][data-sheet-panel]) .sheet {
+    box-shadow: var(--wt-menu-sheet-shadow);
+  }
   wt-dialog::part(dialog)::backdrop {
     ${sheetBackdropStyles}
     padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+    border: 0 solid transparent;
+    border-inline-start-width: var(--sheet-veil-line, 0px);
+    border-block-end-width: var(--sheet-veil-foot, 0px);
   }
   :host(:is([data-centered], [data-form-wide])) wt-dialog::part(dialog) {
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);

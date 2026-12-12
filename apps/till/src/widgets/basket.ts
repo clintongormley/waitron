@@ -531,7 +531,8 @@ export class TillBasket extends LitElement {
   readonly placeOrderPanels = () => {
     const insets = this.readOrderSheetInsets?.();
     if (insets === undefined) return;
-    placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), insets);
+    for (const sheet of this.renderRoot.querySelectorAll("wt-row-actions"))
+      placeOrderSheet(sheet, insets);
     const editor = this.renderRoot.querySelector("till-order-kitchen-note");
     if (editor?.editorOpen) editor.panelInset = insets.start;
     const dish = this.renderRoot.querySelector("till-modifier-picker");
