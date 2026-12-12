@@ -1,5 +1,7 @@
 import type { PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
+import type { WtFormActions } from "@waitron/ui";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -693,6 +695,14 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await flush(el);
   }
 
+  /** The sheet's red box says the PIN was wrong, in exactly those words. */
+  async function expectWrongPinOn({ sheet }: Asked): Promise<void> {
+    const message = () =>
+      formMessageOf(sheet()!.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!);
+    await expect.poll(async () => (await message())?.textContent).toBe("Wrong PIN.");
+    expect((await message())!.checkVisibility()).toBe(true);
+  }
+
   /** Presses Back and waits for the PIN window's own close, which follows its hiding. */
   async function backClosesPinWindow({ el, order, sheet }: Asked): Promise<void> {
     const closed = new Promise((resolve) =>
@@ -732,7 +742,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await backClosesPinWindow(asked);
 
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expect.element(page.getByText("Wrong PIN.", { exact: true })).toBeVisible();
+      await expectWrongPinOn(asked);
       expect(pinWindow(el)).toBeNull();
 
       await askAgain();
@@ -748,7 +758,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await typePin(asked, "11");
       await backClosesPinWindow(asked);
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expect.element(page.getByText("Wrong PIN.", { exact: true })).toBeVisible();
+      await expectWrongPinOn(asked);
 
       await askAgain();
       await expect.poll(() => pinWindow(el)).not.toBeNull();

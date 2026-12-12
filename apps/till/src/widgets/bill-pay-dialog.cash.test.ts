@@ -1051,7 +1051,7 @@ async function expectEveryKeyReachable(el: TillBillPayDialog) {
   }
 }
 
-/** Cash with a box refusal above the foot that names no field: one line, or five. */
+/** Cash with a box refusal above the foot that names no field: one line, or three. */
 async function refuseCash(
   el: TillBillPayDialog,
   short: boolean,
@@ -1079,7 +1079,7 @@ const chargedClockRefusal = {
   reason: "clock_unconfirmed",
 };
 const refusals = [
-  ["one line", { code: "bill.nothing_outstanding" }, 1],
+  ["one line", { code: "bill.paid" }, 1],
   ["three lines", chargedClockRefusal, 3],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
