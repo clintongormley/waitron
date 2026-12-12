@@ -76,6 +76,7 @@ declare module "@waitron/shared" {
      * longer exists. `apps/server` also raises it for a malformed account-action request and for an
      * email-change code it did not accept. */
     "account_action.invalid": Record<string, never>;
+    "account_action.rate_limited": Record<string, never>;
     /** Neither the session's operator nor any supplied override holds the required permission. */
     "authorization.not_permitted": { permission: string };
     /** A sign-in holding only `invoice.inspect` reached a route that does not admit it (see

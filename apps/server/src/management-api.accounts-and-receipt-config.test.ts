@@ -719,16 +719,30 @@ describe("Management API staff + session routes", () => {
             password: "a replacement password",
           }),
         });
-      for (const email of ["unknown@example.test", ...Array<string>(guesses).fill(STAFF_EMAIL)]) {
-        const started = performance.now();
-        expect((await complete(sentCode === "654321" ? "012345" : "654321", email)).status).toBe(
-          400,
-        );
-        expect(performance.now() - started).toBeGreaterThanOrEqual(15);
+      const unknownEmail = "unknown@example.test";
+      const wrongCode = sentCode === "654321" ? "012345" : "654321";
+      for (let attempt = 0; attempt < guesses; attempt++) {
+        for (const email of [unknownEmail, STAFF_EMAIL]) {
+          const started = performance.now();
+          const response = await complete(wrongCode, email);
+          expect(response.status).toBe(400);
+          expect((await response.json()).error).toMatchObject({ code: "account_action.invalid" });
+          expect(performance.now() - started).toBeGreaterThanOrEqual(15);
+        }
       }
       const completed = await complete(sentCode!);
       if (guesses === 5) {
-        expect(completed.status).toBe(400);
+        for (const response of [
+          completed,
+          await complete(wrongCode, ` ${unknownEmail.toUpperCase()} `),
+          await requestReset(app, ` ${STAFF_EMAIL.toUpperCase()} `),
+          await requestReset(app, unknownEmail),
+        ]) {
+          expect(response.status).toBe(429);
+          expect((await response.json()).error).toMatchObject({
+            code: "account_action.rate_limited",
+          });
+        }
         return;
       }
       expect(completed.status).toBe(200);

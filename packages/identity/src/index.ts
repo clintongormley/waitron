@@ -144,6 +144,7 @@ export {
   ACCOUNT_ACTION_CODE_TTL_MS,
   completeAccountAction,
   completePasswordResetByCode,
+  assertPasswordResetAttemptAvailable,
   inspectAccountAction,
   issueAccountAction,
   issueQueuedAccountAction,

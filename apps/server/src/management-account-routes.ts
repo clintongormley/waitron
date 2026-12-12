@@ -12,6 +12,7 @@ import {
   inspectAccountAction,
   completeAccountAction,
   completePasswordResetByCode,
+  assertPasswordResetAttemptAvailable,
   endManagementSession,
 } from "@waitron/identity";
 import type { PasswordThrottle } from "@waitron/provisioning";
@@ -115,10 +116,9 @@ export function mountManagementAccountRoutes(
       passwordResetRateLimiter.check(
         typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
       );
-      if (typeof body.email === "string" && !acceptPasswordReset(body.email)) {
-        return c.body(null, 202);
-      }
       if (typeof body.email === "string") {
+        await assertPasswordResetAttemptAvailable(deps.db, body.email);
+        if (!acceptPasswordReset(body.email)) return c.body(null, 202);
         // Answered before the lookup, so a known address answers as fast as an unknown one.
         // Shutdown waits for the write through `settle`, not for the email.
         const email = body.email;
@@ -189,7 +189,7 @@ export function mountManagementAccountRoutes(
       ) {
         const { email, code, password } = body;
         completionRateLimiter.check(email.trim().toLowerCase());
-        // A missing reset skips the attempt write. Use one refusal deadline outside the write lock.
+        // The refusal deadline runs outside the database write lock.
         const refusalReady = delay(20);
         const reset = await withTransaction(deps.db, (tx) =>
           completePasswordResetByCode(tx, { email, code, password, keyRing: credentialKeyRing }),

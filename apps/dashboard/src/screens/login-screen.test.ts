@@ -945,7 +945,9 @@ describe("login-screen", () => {
       expect(field(el, "reset-code")).toBeTruthy();
       const notice = el.shadowRoot!.querySelector("[data-test=reset-sent]")?.textContent;
       expect(notice).toContain("pending@example.test");
-      expect(notice).toContain("open the link in an invitation");
+      expect(notice).toContain(
+        "Type the code from it, then choose a password. If it is an invitation, open its link.",
+      );
     },
   );
 
@@ -2311,6 +2313,39 @@ describe("login-screen: password reset by email", () => {
     await el.updateComplete;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("uses the Spanish confirmation label and explains a missing confirmation beside the field", async () => {
+    setLocale("es-ES");
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    await openPassword(el);
+    click(el, "reset-by-email");
+    await flush(el);
+    expect.soft(field(el, "repeat-password").label).toBe("Repítela");
+    input(el, "reset-code", "123456");
+    input(el, "new-password", "a replacement password");
+    click(el, "save-reset-password");
+    await flush(el);
+    expect(field(el, "repeat-password").error).toBe("Confirma la contraseña");
+  });
+
+  it("shows an unverified reset code above the buttons without marking a field", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({
+        completePasswordResetByCode: vi.fn().mockRejectedValue({ code: "account_action.invalid" }),
+      }),
+    });
+    await openPassword(el);
+    click(el, "reset-by-email");
+    await flush(el);
+    input(el, "reset-code", "123456");
+    input(el, "new-password", "a replacement password");
+    input(el, "repeat-password", "a replacement password");
+    click(el, "save-reset-password");
+    await flush(el);
+    expect(await bottomOf(el)).toBe("This code is incorrect or no longer valid.");
+    expect(field(el, "reset-code").error).toBe("");
   });
 
   it("starts no countdown when the reset answer arrives after the screen is removed", async () => {

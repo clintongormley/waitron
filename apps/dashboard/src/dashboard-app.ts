@@ -852,7 +852,7 @@ export class DashboardApp extends LitElement {
       }
 
       .body {
-        padding: var(--wt-table-body-gutter);
+        padding: var(--wt-table-body-gutter, var(--wt-space-4));
       }
 
       /* Narrow screens (a phone or a split view): the sidebar becomes an off-canvas DRAWER inside the

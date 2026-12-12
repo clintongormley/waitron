@@ -223,14 +223,16 @@ describe("management account actions", () => {
         .mockImplementationOnce(() => 246810);
       const first = await issue(personId);
       expect(first.codeExpiresAt).toBe(later(10).toISOString());
-      for (let attempt = 0; attempt < 4; attempt++) {
-        expect(await redeem(email, "654321")).toBeNull();
-      }
       expect(await redeem(email, first.code!, later(10))).toBeNull();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        expect(await redeem(email, "654321", later(11))).toBeNull();
+      }
       const next = await issue(personId, later(29));
       expect(next.codeExpiresAt).toBe(later(39).toISOString());
       expect(await redeem(email, "654321", later(29))).toBeNull();
-      expect(await redeem(email, next.code!, later(29))).toBeNull();
+      await expect(redeem(email, next.code!, later(29))).rejects.toMatchObject({
+        code: "account_action.rate_limited",
+      });
       expect(
         await run((tx) =>
           issueQueuedAccountAction(

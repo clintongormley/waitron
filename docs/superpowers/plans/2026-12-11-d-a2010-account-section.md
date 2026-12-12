@@ -55,7 +55,8 @@ Keep links already sent usable until expiry or replacement.
    migration. Use `till-session-routes.ts` and `till-pin-recovery-screen.ts`. Test purpose
    separation, ending till sessions and clearing recovery when another permitted PIN change wins.
 5. **Invitations** (260 / 190). Add the cleared first-PIN flow to the till and Have a code? to
-   dashboard `login-screen.ts`, using `login-recovery-form.ts` and `till-pin-recovery-screen.ts`.
+   dashboard `login-screen.ts`, using `login-recovery-form.ts` and `till-pin-recovery-screen.ts`. Remove the
+   sentence about opening an invitation link from the dashboard's reset acknowledgement.
    Test eligibility and entry on both surfaces, resend and completion, including dashboard-first
    password and PIN setup.
 6. **Till and handheld screens** (130 / 100). `floor-menu-layers.ts` opens the shared You view

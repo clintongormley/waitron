@@ -57,8 +57,8 @@ En la pantalla de passkey, **Entrar con passkey** inicia la verificación y
 **Usar tu contraseña** abre la pantalla de contraseña. Allí, pulsa **¿Has olvidado tu contraseña?**.
 Introduce el código de seis dígitos de tu correo, escribe dos veces la contraseña nueva y pulsa
 **Guardar contraseña**. El servidor comprueba el código, así que puedes hacerlo desde la red local.
-Si solicitas otro código, usa el más reciente. Después de cinco códigos incorrectos, puedes recibir
-otro cuando hayan pasado 30 minutos desde el último correo de restablecimiento. La confirmación es
+Si solicitas otro código, usa el más reciente. Después de cinco códigos incorrectos, guardar una
+contraseña y solicitar otro código quedan bloqueados durante 30 minutos. La confirmación es
 la misma para todas las direcciones.
 Restablecer la contraseña no habilita una cuenta deshabilitada.
 

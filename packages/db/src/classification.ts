@@ -361,6 +361,7 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
     "state",
     "pending account activation and recovery proofs; copied to a standby, never drained back",
   ),
+  classify("password_reset_attempts", "state", "unexpired password reset limit for an address"),
   classify(
     "webauthn_credentials",
     "state",

@@ -531,7 +531,8 @@ export class LoginScreen extends LitElement {
       if (!/^[0-9]{6}$/.test(this.resetCode)) errors["reset-code"] = t("login.reset_code_required");
       if (this.password === "") errors["new-password"] = t("form.password_required");
       else if (this.password.length < 8) errors["new-password"] = codeMessage("password.too_short");
-      if (this.repeatPassword === "") errors["repeat-password"] = t("form.password_required");
+      if (this.repeatPassword === "")
+        errors["repeat-password"] = t("form.confirm_password_required");
       else if (this.password !== this.repeatPassword)
         errors["repeat-password"] = t("account.password_mismatch");
     } else if (this.step === "setup-passkey") {
