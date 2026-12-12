@@ -179,7 +179,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
 
     history.forward();
 
-    await expect.poll(() => location.pathname).toBe(shown.pathname);
+    await expect.poll(() => guard().position.index).toBe(shown.index + 1);
     expect(await settled()).toEqual({ ...shown, index: shown.index + 1 });
     expect(openDialogs()).toEqual([]);
     await pressBack(el);
