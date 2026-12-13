@@ -32,7 +32,8 @@
 - Add one first-layer Dashboard link after This device. Reuse `floorMoreSheet` and
   `wt-row-actions` for the sheet and the My hours `data-row-choice` style with the
   `wt-menu-row` face. Use the localized Dashboard name for both visible and accessible text.
-  Put the shared `open-in-new` icon at the end of the row. It uses the Dashboard’s existing drawing.
+  Put the shared `open-in-new` icon at the end of the row, the same size as Help’s
+  question mark and aligned with the row chevrons. It uses the Dashboard’s existing drawing.
   The owner approved this row with “y” on 13 December, recorded at 16:02 in
   `~/waitron-campaign-d/questions.md`.
 

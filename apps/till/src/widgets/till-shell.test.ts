@@ -502,6 +502,34 @@ it("More shows the hours waiting for approval and opens them", async () => {
   expect(opened).toHaveBeenCalledOnce();
 });
 
+it("aligns Dashboard, Help and the device chevron in the phone menu", async () => {
+  const width = innerWidth;
+  const height = innerHeight;
+  await page.viewport(390, 720);
+  try {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      activeScreen: "counter",
+      formFactor: "phone-portrait",
+      operatorName: "Ana",
+      dashboardHref: "https://serving.example.test/",
+    });
+    const menu = await openTillMore(el);
+    const dashboard = menu.querySelector('wt-icon[name="open-in-new"]')!;
+    const helpButton = menu.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;
+    const help = helpButton.querySelector("wt-icon")!;
+    const chevron = menu.querySelector('[data-floor-layer-link="phone"] wt-icon')!;
+    const bounds = [dashboard, help, chevron].map((icon) => icon.getBoundingClientRect());
+    const [dashboardMark, helpMark, deviceMark] = bounds;
+    const centre = (mark: DOMRect) => mark.x + mark.width / 2;
+    expect(dashboardMark!.width).toBe(helpMark!.width);
+    expect(centre(dashboardMark!)).toBeCloseTo(centre(deviceMark!), 0);
+    expect(centre(helpMark!)).toBeCloseTo(centre(deviceMark!), 0);
+    expect(helpButton.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(width, height);
+  }
+});
+
 it.each([
   ["en-GB", "Dashboard"],
   ["es-ES", "Panel"],

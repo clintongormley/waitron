@@ -73,6 +73,11 @@ export const floorMenuLayerStyles = css`
   [data-row-choice] wt-icon[name="open-in-new"] {
     --wt-action-native-icon-color: var(--wt-color-text-muted);
   }
+  [data-floor-help] {
+    --wt-menu-row-padding-end: calc(
+      var(--wt-space-4) - (var(--wt-tap-min) - var(--wt-font-size-lg)) / 2
+    );
+  }
   [data-floor-layer-heading] {
     display: flex;
     align-items: center;
@@ -335,12 +340,12 @@ export function floorMoreLayers(options: {
               aria-label=${t("shell.dashboard")}
             >
               <wt-menu-row label=${t("shell.dashboard")}>
-                <wt-icon name="open-in-new" size="sm" aria-hidden="true"></wt-icon>
+                <wt-icon name="open-in-new" size="lg" aria-hidden="true"></wt-icon>
               </wt-menu-row>
             </a>`
           : nothing
       }
-      ${options.help === nothing ? nothing : html`<wt-menu-row .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
+      ${options.help === nothing ? nothing : html`<wt-menu-row data-floor-help .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
       ${options.logout} ${options.poweredBy}
     `,
   );
