@@ -862,7 +862,10 @@ What each element sends, and what its code does not show at a glance:
   that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
   Set `description-subtitle` when the description is only a day or a board's name: it is then muted
-  and sits closer to the heading than to the content. `wt-modal` adds
+  and sits closer to the heading than to the content. Set `back-label` on a window's second step to
+  draw an icon-only back arrow before the heading, named by the label, with the description lined
+  up under the heading's text; pressing it sends `wt-dialog-back` and leaves the dialog open, and
+  the dialog never opens with focus on it. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
   a confirmation: pairing, Paid, the refund's done screen and the drawer close's done screen. Give

@@ -40,6 +40,20 @@ describe.each(["light", "dark"] as const)("wt-dialog a11y (%s theme)", (theme) =
     await expectNoA11yViolations(host);
   });
 
+  test("open, with a back button, a description and help", async () => {
+    setHelpMode(true);
+    const el = (await mountThemed(
+      `<wt-dialog heading="Fix my hours" description="Thu 26 Nov" description-subtitle back-label="Back">
+      <wt-help-tooltip slot="help" mode="help-mode" aria-label="About fixing hours">Change a time.</wt-help-tooltip>
+      <p>Till used 16:52</p>
+    </wt-dialog>`,
+      theme,
+    )) as Openable;
+    el.open = true;
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
+
   test("open, with a footer", async () => {
     const el = (await mountThemed(
       '<wt-dialog heading="Void sale">Body<wt-button slot="footer" variant="danger">Void</wt-button></wt-dialog>',
