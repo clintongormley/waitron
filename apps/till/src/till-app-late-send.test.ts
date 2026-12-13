@@ -2365,7 +2365,7 @@ describe("counter pay of a partly paid order", () => {
             snapshot: {
               answer: "allergies",
               guests: [{ id: "g", who: "May", allergens: { milk: {} }, note: null }],
-              ticks: [],
+              ticks: [{ guestId: "g", workingLineId: "wol-omelette", draftLineId: null }],
               revision: 1,
             },
             dishes: [
@@ -2393,6 +2393,37 @@ describe("counter pay of a partly paid order", () => {
       ticks: [{ line, guestIndex: 0 }],
     });
     expect(billPayDialog(el)).not.toBeNull();
+  });
+
+  it("offers an unassigned parked dish to a saved guest", async () => {
+    const line = { kind: "working", id: "wol-omelette" };
+    const el = await counterBasket(
+      billPayment({
+        askSaleDeadEnds: vi.fn().mockResolvedValue({
+          sends: true,
+          needsPreparation: true,
+          numbered: true,
+          stations: [],
+          deadEnds: [],
+          allergy: {
+            snapshot: {
+              answer: "allergies",
+              guests: [{ id: "g", who: "May", allergens: { milk: {} }, note: null }],
+              ticks: [],
+              revision: 1,
+            },
+            dishes: [{ line, name: "Omelette", quantity: "1", allergens: {}, extras: [] }],
+          },
+        }),
+      }),
+      { products: [], held: true },
+    );
+    const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await flush(el, 6);
+    const editor = windowOf(el)?.shadowRoot?.querySelector("till-party-allergy-dialog")?.shadowRoot;
+    expect(editor?.textContent).toContain("Omelette");
+    expect(editor?.textContent).toContain("May");
   });
 
   it("goes straight to bill payment when the numbered order already answered None", async () => {

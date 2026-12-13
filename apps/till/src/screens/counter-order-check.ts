@@ -57,12 +57,17 @@ export async function checkCounterOrder(
             store.persisted ? (options.diningChoice() ?? "none") : null,
             store.diningStart,
           )?.switchable;
-        const fresh =
+        const unassigned =
           allergy?.snapshot?.answer === "allergies"
-            ? allergy.dishes.filter((dish) => dish.line.kind === "submitted")
+            ? allergy.dishes.filter(
+                ({ line }) =>
+                  line.kind === "submitted" ||
+                  (line.kind === "working" &&
+                    !allergy.snapshot?.ticks.some((tick) => tick.workingLineId === line.id)),
+              )
             : undefined;
         const askAllergy =
-          step === "pay" && allergy && (!allergy.snapshot?.answer || fresh?.length);
+          step === "pay" && allergy && (!allergy.snapshot?.answer || unassigned?.length);
         if (askName || dining || late || askAllergy) {
           const n = newOrderItems(
             store.lines.filter((line) => !round || line.workingOrderLineId === undefined),
@@ -80,7 +85,7 @@ export async function checkCounterOrder(
             action: pay ?? fill(t("table.foot_send"), { n: String(n) }),
             askName,
             allergy: askAllergy
-              ? { ...allergy, dishes: fresh ?? allergy.dishes, partyId: null }
+              ? { ...allergy, dishes: unassigned ?? allergy.dishes, partyId: null }
               : undefined,
             label: askName ? previous?.label : undefined,
             dining: dining ? (previous?.dining ?? store.dining) : undefined,
