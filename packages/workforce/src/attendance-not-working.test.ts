@@ -104,3 +104,22 @@ it.each([
   });
   expect(await f.state()).toEqual(before);
 });
+
+it("refuses not working on a rota shift the person later clocked into", async () => {
+  const planned = [f.plan("dinner", "2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")];
+  await f.process({ facts: [], planned });
+  const clockIn = await f.open("2026-01-05T17:05:00Z");
+  await f.process({ facts: [], planned });
+  const question = await onlyQuestion();
+  expect(question).toMatchObject({
+    shiftKey: "rota:dinner",
+    kind: "missing-times",
+    openEntryId: clockIn,
+  });
+  const before = await f.state();
+  await expect((await notWorking(question.id)).send()).rejects.toMatchObject({
+    code: "correction.invalid",
+    params: { reason: "not_till_use_or_rota" },
+  });
+  expect(await f.state()).toEqual(before);
+});
