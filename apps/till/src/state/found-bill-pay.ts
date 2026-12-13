@@ -4,7 +4,7 @@ import type { BillUnsent, ShownInvoice, Tender, TillSaleResult } from "../api/pa
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { FindBillPayDetail } from "../widgets/find-bill-dialog.js";
-import type { PayRefusal } from "../widgets/pay-refusal.js";
+import { refusalText, type PayRefusal } from "../widgets/pay-refusal.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
 import { paymentNotRecorded } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
@@ -59,6 +59,11 @@ interface Observation {
 }
 
 type ReaderRequest = Parameters<TillApi["pay"]>[0];
+
+/** How Pay's reader card ended; a `reread` with the amount Pay sent it for and what Pay said of it. */
+type FoundEnd = ReaderEnd | { end: "reread"; owed: string; said: PayRefusal | null };
+
+const CHANGED = { code: "bill.allocation_changed" };
 
 /** Cash or a hand-keyed card, from the window or from Pay (`payId`); or Pay's reader card. */
 type FoundWay =
@@ -138,18 +143,23 @@ export class FoundBillPay {
     });
   }
 
-  /** Opens `billId` again for what it owes, saying that the bill changed where it then opens, the
-   * window or a part payment, when it owes another amount than `owed`. */
+  /** Opens `billId` again for what it owes and, when it owes another amount than `owed`, says that
+   * the bill changed on the window, or on the part payment that opens in its place unless that
+   * already shows a refusal. */
   async #reopenChanged(billId: string, owed: string, session: number): Promise<void> {
     const { host } = this;
     await withinLimit(host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
     if (session !== host.session()) return;
     const bill = host.collectionBill();
-    const part = host.billPaying();
-    const changed = { code: "bill.allocation_changed" };
-    if (bill?.workingOrderId === billId && bill.stillOwed !== owed) host.setWindowError(changed);
-    else if (part?.found && part.billId === billId && part.amount !== owed && !part.refusal)
-      host.showBillPaying({ ...part, refusal: changed });
+    if (bill?.workingOrderId === billId && bill.stillOwed !== owed) host.setWindowError(CHANGED);
+    else this.#sayChangedOnPart(billId, owed);
+  }
+
+  #sayChangedOnPart(billId: string, owed: string, said: PayRefusal | null = null): void {
+    const part = this.host.billPaying();
+    if (!part?.found || part.billId !== billId || part.amount === owed || part.refusal) return;
+    const text = said === null ? {} : { text: refusalText(said, { owed: part.amount }) };
+    this.host.showBillPaying({ ...part, refusal: { ...CHANGED, ...text } });
   }
 
   /** The window's red line: its own payment's refusal, else a whole payment or a card on its bill
@@ -225,7 +235,7 @@ export class FoundBillPay {
       visit === host.visit();
 
     let payment = unanswered;
-    let ended: ReaderEnd = null;
+    let ended: FoundEnd = null;
     if (payId !== undefined) host.started();
     host.setSubmitting(true);
     host.setWindowBusy(true);
@@ -292,7 +302,7 @@ export class FoundBillPay {
     if (ended?.end === "reader_lost") await host.readerNotHeld(workingOrderId);
     if (ended?.end === "partial") host.offerSlip(workingOrderId, ended.slipPaymentId);
     if ((ended?.end === "partial" || ended?.end === "reread") && current())
-      void this.#reread(workingOrderId);
+      void this.#reread(workingOrderId, ended);
     if (ended?.end !== "paid" || !current()) return;
     await host.rendered();
     if (current()) host.refreshAfterWrite(session);
@@ -300,10 +310,14 @@ export class FoundBillPay {
 
   /** Reads the window's bill again. It may no longer be one the window collects, or may not be read:
    * the window and Pay then close, as they would show the old amount. */
-  async #reread(billId: string): Promise<void> {
-    const before = this.host.collectionBill();
-    await withinLimit(this.host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
-    if (this.host.collectionBill() === before) this.host.paidLate(billId);
+  async #reread(billId: string, ended: FoundEnd): Promise<void> {
+    const { host } = this;
+    const before = host.collectionBill();
+    const session = host.session();
+    await withinLimit(host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
+    if (host.collectionBill() === before) host.paidLate(billId);
+    if (ended !== null && "owed" in ended && session === host.session())
+      this.#sayChangedOnPart(billId, ended.owed, ended.said);
   }
 
   /** Pay's reader card for the window's bill, for `owed`, the amount Pay showed when pressed. */
@@ -312,13 +326,15 @@ export class FoundBillPay {
     invoiced: boolean,
     { payId, owed }: { payId: number; owed: string },
     current: () => boolean,
-  ): Promise<ReaderEnd> {
+  ): Promise<FoundEnd> {
     const host = this.host;
     const billId = request.id;
     const reader = host.reader(request.readerId);
     const here = () => current() && host.payOpen(payId);
+    const answers = host.readerAnswers(payId, here);
+    let said: PayRefusal | null = null;
     const ended = await answerReader(
-      host.readerAnswers(payId, here),
+      { ...answers, showRefusal: (refusal) => answers.showRefusal((said = refusal)) },
       { billId, owed },
       reader.printsSlip,
       (onSubmission) => host.payOnReader(request, here, payId, { owed, onSubmission }),
@@ -330,6 +346,6 @@ export class FoundBillPay {
         invoiced,
         settlementForTicket("counter", ended.ticket, reader),
       );
-    return ended;
+    return ended?.end === "reread" ? { ...ended, owed, said } : ended;
   }
 }
