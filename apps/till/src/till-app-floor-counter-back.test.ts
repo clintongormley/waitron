@@ -465,7 +465,7 @@ describe("till-app: the room picker on a phone's floor", () => {
       }),
     });
     const room = await settled();
-    expect(room.pathname).toBe("/pos/tabs/floor");
+    expect(room.pathname).toBe("/app/tabs/floor");
     const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
     await expect.poll(() => location.pathname).toBe(`${room.pathname}/window/1`);
     hold = true;
@@ -485,7 +485,7 @@ describe("till-app: the room picker on a phone's floor", () => {
     reply();
 
     await expect.poll(() => counter(el)).not.toBeNull();
-    expect((await settled()).pathname).toBe("/pos/tabs/counter/zone/zone-bar");
+    expect((await settled()).pathname).toBe("/app/tabs/counter/zone/zone-bar");
     expect(floor(el)).toBeNull();
     expect(openPopovers()).toEqual([]);
   });
