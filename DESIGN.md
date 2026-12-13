@@ -407,8 +407,10 @@ be found is solid teal from the start.
   `field-underline` along the bottom. The label rests in the middle while the field is empty,
   then floats small at the top left. Product descriptions start at two lines and grow with the
   text in browsers that support CSS field sizing.
-- **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal.
-  An invalid field also shows the focus ring when focused by keyboard (Patterns, "Focus ring").
+- **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal. Focused by
+  keyboard, the field also shows the focus ring beside that line (Patterns, "Focus ring"). A boxed
+  field has no bottom line: its border thickens to 2px of Waitron Teal instead, with no ring
+  unless it is invalid.
 - **Error:** a red bottom line and a message under each invalid field. In a long form, also show
   one line above the buttons saying what failed, such as “2 fields are not valid.”
 - **Placeholder and hints:** muted ink, upright.
@@ -777,15 +779,25 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
   room and scrolls that button 16 px clear of it. Its words are 16 px on the till and 14 px on the
   Dashboard, with at least 4 px above and below. It may hold one button, a link, or a second message
   under a dividing line; with a button or a second message it has 10 px above and below. Drawn by
-  `RefusalBox` and `RefusalFoot` (`apps/till/src/widgets/refusal-box.ts`). The till's other windows
-  and screens still use the refusal line or the red band, and move to the box in A1976's next parts.
+  `RefusalBox` and `RefusalFoot` (`apps/till/src/widgets/refusal-box.ts`).
+- **A refusal in a till window:** in the till's windows, sheets and page forms with the shared
+  buttons row or a window's own foot, Pay included, the same box floats 8 px above the line over
+  the buttons (`till-foot-refusal`, `apps/till/src/widgets/foot-refusal.ts`). Where the next step
+  stands above those buttons, the window makes room and scrolls it at least 16 px clear; ✕ takes
+  the room away. A message too long for a very small screen can still cover it until ✕. The
+  approval window, step and sheet keep their red line (PIN and approval steps) until #5885 draws
+  the strip above their buttons that the owner chose, never over the PIN keys. The till's other
+  windows and screens still use the refusal line or the red band, and move to the box in A1976's
+  next parts.
 - **Owner decision:** 9 Dec 2026, "that red box isn't very visible … maybe a floating red box?"; the
   look, 19:51, "All good except "This person does not have permission to grant approval.""
   (`~/waitron-campaign-shared/desk/done/20261209-1744-b-a1976-0-pictures.md`), with the pale edge,
   19:55 (`…-a1976-a-red-edge.md`); floating on the order screen too, 11 Dec 2026 14:07, "Float there
   too" (`~/waitron-campaign-shared/desk/done/20261211-1250-b-a1976-float-order-screen.md`); as built,
   12 Dec 2026 10:44, "Land it as built (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261211-2318-b-5709-r9.md`, #5709).
+  (`~/waitron-campaign-shared/desk/done/20261211-2318-b-5709-r9.md`, #5709); windows and sheets,
+  10 Dec 2026, "they should float, not be in the flow" (#5884); the approval window's strip, 12 Dec
+  2026 21:33, "Strip above buttons (Recommended)" (#5884, #5885).
 
 ### Loading
 
@@ -992,10 +1004,10 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### Focus ring
 
 - **Use:** one ring on every screen, `--wt-focus-ring`: 2px of Waitron Teal, Sky on dark screens. It shows where the keyboard is: after Tab, an arrow or another navigation key, or when Enter or Space presses a control. A tap or click clears it, and typing in a field afterwards does not bring it back.
-- **Fields:** a field shows focus by its own line or border (Inputs / Fields), however it was reached; a table's search box has no second ring round it.
+- **Fields:** an underlined field or dropdown shows its 2px line however it was reached, and the ring beside it when reached by keyboard. A boxed field whose border thickens on focus, such as a table's search box, shows that border alone, with no second ring round it, unless it is invalid; a boxed field whose border stays thin shows the ring. Leave 4px round a field inside a scrolling box, or the ring is cut off.
 - **Marks that are not focus:** an outline that says something is selected, in error or refused stays after a tap or click; one drawn like the ring uses `--wt-state-outline`.
 - **Till keypad:** on a touch screen a tapped key keeps its resting border; under a mouse the border turns teal.
-- **Owner decision:** no ring after a tap, 11 Dec 2026 12:16, "dropping the focus ring here should apply everywhere" (A2001, #5787); the keypad, 12 Dec 2026 10:41, "Remove the key's edge first" (`~/waitron-campaign-shared/desk/done/20261211-2233-e-a2001-focus.md`); the marks that stay, the watcher, 11 Dec 2026 19:57.
+- **Owner decision:** the ring on underlined fields, 4 Dec 2026, "Everything on this page" (`docs/superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md` §8, F32); no ring after a tap, 11 Dec 2026 12:16, "dropping the focus ring here should apply everywhere" (A2001, #5787); the keypad, 12 Dec 2026 10:41, "Remove the key's edge first" (`~/waitron-campaign-shared/desk/done/20261211-2233-e-a2001-focus.md`); the marks that stay, the watcher, 11 Dec 2026 19:57.
 
 ### PIN and approval steps (till)
 
@@ -1135,8 +1147,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   (Recommended)" (desk `done/20261212-0150-b-a1974-pr2-drawings.md`): a room's page shows only that
   room, with no "ready to hand over" line either. Set aside: `a2c`.
 - **A refused action:** `mockups/2026-12-09-refusal-look/` `r1`–`r16`. Approved 9 Dec (Patterns,
-  "Refusal line"). A window's box floats too, as `r12x`; `r12`'s own room and `r15`'s are set aside, as
-  is `r2b`'s full red edge.
+  "Refusal line"). A window's box floats too, except in the approval window, which keeps the red
+  line until #5885's strip (owner, 12 Dec 2026 21:33, "Strip above buttons (Recommended)"), so
+  neither `r12` nor `r12x` is built; `r15`'s own room is set aside, as is `r2b`'s full red edge.
 - **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
   `#overview`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
   §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`);
