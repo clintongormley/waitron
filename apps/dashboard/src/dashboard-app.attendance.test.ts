@@ -217,14 +217,29 @@ it.each([
     ["workforce.correct"],
     "supervisor",
     `/time-corrections/person/${dayPath}`,
+    [finishedDay],
   );
   const root = approvalScreen(el);
   await expect.poll(() => location.pathname).toBe("/time-corrections");
-  expect(root.querySelector("workforce-hours-approval-queue")?.shadowRoot?.textContent).toContain(
-    message,
+  await finishedLink(root);
+  const alert = page
+    .elementLocator(root.querySelector(".screen")!)
+    .getByRole("alert")
+    .filter({ hasText: message });
+  await expect.element(alert).toBeVisible();
+  const heading = root
+    .querySelector("workforce-hours-approval-queue")!
+    .shadowRoot!.querySelector("header")!;
+  expect(alert.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    heading.getBoundingClientRect().bottom,
   );
   expect(approvalEditor(root).open).toBe(false);
   expect(requests.some((path) => path.includes("/attendance/day?"))).toBe(false);
+
+  await alert.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1000 });
+  await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+  expect(root.activeElement).toBe(root.querySelector("h1"));
+  await expect.element(await finishedLink(root)).toBeVisible();
 });
 
 it("keeps a Staff person's address when Back leaves a Finished day", async () => {

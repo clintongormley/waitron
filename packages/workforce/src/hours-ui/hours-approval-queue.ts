@@ -273,6 +273,20 @@ export class HoursApprovalQueue extends LitElement {
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
       }
+      .list,
+      header {
+        position: relative;
+      }
+      slot[name="row-refusal"] {
+        display: block;
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline: 0;
+        z-index: 4;
+      }
+      .list > slot[name="row-refusal"] {
+        inset-block-start: 0;
+      }
       header {
         display: flex;
         flex-wrap: wrap;
@@ -679,7 +693,9 @@ export class HoursApprovalQueue extends LitElement {
     );
     const blocked = this.busy || this.reading || this.recovery !== null;
     const empty = asked.length + disputed.length + finishedDays.length === 0;
+    const rowRefusal = this.dashboard ? html`<slot name="row-refusal"></slot>` : nothing;
     return html`<div class="list" aria-busy=${this.reading}>
+      ${!this.queue ? rowRefusal : nothing}
       ${
         this.firstRead === "quiet"
           ? nothing
@@ -704,7 +720,10 @@ export class HoursApprovalQueue extends LitElement {
       ${
         asked.length
           ? html`<section aria-labelledby="asked">
-              <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
+              <header>
+                <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
+                ${rowRefusal}
+              </header>
               ${asked.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
@@ -712,7 +731,10 @@ export class HoursApprovalQueue extends LitElement {
       ${
         disputed.length
           ? html`<section aria-labelledby="disputed">
-              <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
+              <header>
+                <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
+                ${!asked.length ? rowRefusal : nothing}
+              </header>
               ${disputed.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
@@ -722,6 +744,7 @@ export class HoursApprovalQueue extends LitElement {
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
                 <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
+                ${!asked.length && !disputed.length ? rowRefusal : nothing}
                 ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
               ${
