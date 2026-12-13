@@ -1382,7 +1382,7 @@ was served**, which cancels the receipt rather than correcting it, still refuses
 `recordVoid`).)
 
 _2026-12-10 (A1986, pull requests 1a-i and 1a-ii): the box can close a table's bill whose guests left
-without paying, when something on it was served (`/api/bills/:id/close-without-paying`; no till
+without paying (a Counter order too since pull request 1c), when something on it was served (`/api/bills/:id/close-without-paying`; no till
 screen uses it yet). The owner, 9 December: "If a dish is served then it should be billed". What the
 served dishes still owe is recorded unpaid; served dishes worth 0.00 with nothing paid settle the
 invoice instead. When the payments cover the served dishes, the close is refused._
@@ -1414,11 +1414,23 @@ cancelled" («Cuenta anulada»)._
   [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
   built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
 - _A simplified receipt's corrective to zero prints nothing until lane L's #5795 lands._
-- _A pay-later Counter order moved to a table with no receipt is refused
-  (`working_order.not_open`); A1986 pull request 1c builds it._
 - _The till's refund window cannot yet give back a tip left alone on a waiting cancelled bill: it
   answers `bill.not_overpaid` when the bill's overpaid amount is 0.00 and only a tip is held. The
   refund route itself accepts that tip. Pull request 2a's window must offer it._
+
+_2026-12-13 (A1986, pull request 1c): both endings work on a Counter order, filing what they file
+for a table's bill. A Counter order left unpaid gets an unpaid record with no table, leaves the
+Counter's waiting list and stays owed in Find a bill; one cancelled while holding money stays on the
+list until the refund. A pay-later order sent with no receipt, at the Counter or moved to a table
+with nothing served there, is cancelled with its dishes kept on the bill, filing nothing._
+
+- _At the Counter no dish can be marked served, so a pay-later order there can only be cancelled. A
+  customer who leaves without paying goes through Pay later, which issues the receipt (the A1988
+  spec §3, answer 4a; watcher, lane C `questions.md`, 13 December 12:34). Pull request 2a and A1988-2
+  word the Counter row so staff do not cancel food that was eaten._
+- _A pay-later Counter order moved to a table, with no receipt and one dish served there while
+  another was not, is still refused (`working_order.not_open`; watcher, lane C `questions.md`,
+  13 December 12:34, Q3)._
 
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 
