@@ -223,9 +223,12 @@ it("A738 More choices keep their navigation and session events", async () => {
   expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
 });
 
-it.each(['[data-test="more-menu"]', "[data-floor-zone-chooser]"])(
-  "%s closed by its own button slides away as a tap on the frost does",
-  async (selector) => {
+it.each([
+  ["More", '[data-test="more-menu"]'],
+  ["the zone menu", "[data-floor-zone-chooser]"],
+])(
+  "%s closed by its own button stays drawn, inert, until it has slid away",
+  async (_, selector) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(390, 844);
     try {

@@ -869,7 +869,8 @@ What each element sends, and what its code does not show at a glance:
   `wt-qr-read` and `wt-qr-unavailable` at the scanner, and every inner event. `wt-change` —
   `{ masterKey? }`, only while the field holds a whole key.
 - `wt-qr-scanner`: every word comes from the caller. It keeps reading after every code until
-  `stop()`, so a caller that refuses a code sets `message` and lets it go on. `canFilm()` says
+  `stop()`, so a caller that refuses a code sets `message` and lets it go on. `freeze()` stops it
+  as `stop()` does and leaves the last picture on the video. `canFilm()` says
   whether the browser has `getUserMedia`. A subclass overrides the protected `onFrame(text)`, as the
   till's `till-equipment-scanner` does. `wt-qr-read` — `{ text }`, again on later frames;
   `wt-qr-unavailable` — `{ reason: "unsupported" | "refused" | "failed" }`.
@@ -1109,9 +1110,9 @@ the other sheet stays open under it, not drawn, and its veil is the only one. Do
 from that inner menu: the other sheet is drawn again beneath the step, with a second veil. With
 `prefers-reduced-motion: reduce` nothing moves or fades.
 
-A closed sheet goes back the way it came, over the same time, and the veil fades out with it. It is
-closed from the start: the events, the button's `aria-expanded` and focus change at once, and the
-sheet takes no taps as it goes. Its layer still matches `:popover-open` until it has gone, so ask
+A closed sheet goes back the way it came, over the same time (a sliding one on past the reach of its
+shadow), and the veil fades out with it. It is closed from the start: the events, the button's
+`aria-expanded` and focus change at once, and the sheet takes no taps as it goes. Its layer still matches `:popover-open` until it has gone, so ask
 `aria-expanded`, `openWindows()` or `layerLeaving(layer)` (`packages/ui/src/leaving-layer.ts`)
 whether a menu or sheet is open. Opened again meanwhile, it comes back from where it is; one kept by
 `leavingSheet` is drawn afresh and comes in from the start.
