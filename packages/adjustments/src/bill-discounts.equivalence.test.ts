@@ -43,8 +43,8 @@ interface Draft {
 
 const GROUPS = ["croquettes", "steak", "wine", "bread"];
 
-/** A bill: bound dish groups, some dishes at no price as a comp written in leaves a reopened bill,
- * lone dishes, extras weighed and not, set menus holding both kinds. */
+/** A bill: bound dish groups, some of their dishes at no price, lone dishes, extras weighed and
+ * not, set menus holding both kinds. */
 function generateBill(random: Random): BillDiscountLine[] {
   const { int, chance, pick } = random;
   const drafts: Draft[] = [];
