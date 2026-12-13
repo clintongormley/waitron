@@ -727,6 +727,13 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
+- **A2045 — each venue sets its own suggested tips, and one tap on a tip finishes (owner,
+  2026-12-13).** One to three suggested tips under the "Offer tips at the till" switch, as three
+  percentage boxes (an empty box offers fewer), replacing the till's fixed 5, 10 and 15%. On the
+  guest's screens a tap on a rate hands the tip over with no Done; the tip page shows the bill in
+  large type like a guest's share, with a small Back link; Other amount keeps Done. Designed and
+  approved; for lane D. [Spec](superpowers/specs/2026-12-13-a2045-tip-rates-design.md).
+
 - **Test a card reader from the Prepare Dashboard (A2002, #5908).** Add the Card readers action
   for the SumUp charge and refund after the owner approves its drawings. The
   [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) records the server
