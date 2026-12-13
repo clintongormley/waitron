@@ -124,6 +124,8 @@ export const catalanPrinters = {
   "printers.job_width_test": "Prova d’amplada",
   "printers.queued_at": "A la cua des de",
   "printers.delivered_at": "Enviat el",
+  "printers.queued_label": "A la cua",
+  "printers.delivered_label": "Enviat",
   "printers.view_job": "Mostra el document imprès",
   "printers.resend_job": "Torna a imprimir",
   "printers.last_seen_by": "Últim agent que l’ha detectada",

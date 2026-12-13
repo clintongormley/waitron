@@ -107,6 +107,12 @@ function pinPrinterDay(): void {
   });
 }
 
+async function showWideTables() {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1280, 900);
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+}
+
 function showOptionalPrinterColumns(...columns: ("agent" | "paper" | "pending")[]): void {
   localStorage.setItem(
     "waitron.printers.table:columns",
@@ -1872,7 +1878,7 @@ describe("the Printers tab at phone width", () => {
 
 describe("the Print queue tab at phone width", () => {
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
-    "shows the failed job's status before scrolling to its later columns (390 px, %s)",
+    "shows a failed job and its actions in one row (390 px, %s)",
     async (locale) => {
       const { innerWidth, innerHeight } = window;
       const previous = currentLocale();
@@ -1893,6 +1899,7 @@ describe("the Print queue tab at phone width", () => {
                 ...jobs[0]!,
                 canResend: true,
                 lastError: "print_job.could_not_connect",
+                printout: { kind: "kitchen_ticket", detail: "Table 12" },
                 reprintPrinterIds: ["p2"],
               },
               jobs[1]!,
@@ -1903,7 +1910,36 @@ describe("the Print queue tab at phone width", () => {
         el.style.marginInline = "var(--wt-space-2)";
         await flush(el);
         await selectTab(el, "queue");
-        const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+        const subject = q(el, "[data-test=jobs-table]")!;
+        await expect.poll(() => subject.hasAttribute("phone-rows")).toBe(true);
+        const table = subject.shadowRoot!;
+        const row = table.querySelector('[data-row-key="j1"]')!;
+        expect(row.querySelector('[part="phone-row-title"]')?.textContent).toContain("Table 12");
+        const end = row.querySelector('[part="phone-row-end"]')!;
+        expect.soft(end.textContent?.trim()).toBe(jobStatusName("failed"));
+        expect(end.querySelector("dashboard-status-dot")).not.toBeNull();
+        const detail = row.querySelector('[part="phone-row-detail"]')!;
+        expect(detail.querySelector('[data-test="job-printer-j1"]')?.textContent?.trim()).toBe(
+          "Kitchen",
+        );
+        expect.soft(detail.querySelector('[data-test="job-printer-j1"]')?.localName).toBe("span");
+        const delivered = table.querySelector(
+          '[data-row-key="j2"] [part="phone-row-detail"] wt-relative-time[datetime="2026-08-25T13:00:05.000Z"]',
+        );
+        expect(delivered).not.toBeNull();
+        expect
+          .soft(delivered?.closest('[part="job-date"]')?.textContent)
+          .toContain(`${t("printers.delivered_label").replaceAll(" ", "\u00a0")}:`);
+        const deliveryDetail = delivered
+          ?.closest('[part="phone-row-detail"]')
+          ?.textContent?.replaceAll("\u00a0", " ");
+        for (const key of [
+          "printers.preview_queued_at",
+          "printers.preview_delivered_at",
+        ] as const) {
+          expect.soft(deliveryDetail).toContain(`${t(key).split("·")[0]!.trim()}:`);
+        }
+        expect(row.querySelector('[data-test="job-attempts-j1"]')).toBeNull();
         const date = document.createRange();
         date.selectNodeContents(
           table
@@ -1912,24 +1948,23 @@ describe("the Print queue tab at phone width", () => {
         );
         expect.soft(date.getClientRects()).toHaveLength(1);
         const scroll = table.querySelector<HTMLElement>(".scroll")!;
-        const status = q(el, "[data-test=job-status-j1]")!.closest("td")!;
+        const status = q(el, "[data-test=job-status-j1]")!;
         const frame = scroll.getBoundingClientRect();
         expect(frame.right).toBeLessThanOrEqual(390);
-        expect(scroll.scrollLeft).toBe(0);
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
         expect.soft(resizeErrors).toEqual([]);
         expect.soft(status.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
         const details = q(el, "[data-test=job-send-attempts-j1]")!;
         expect.soft(details.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
 
         const menuSelector = "[data-test=print-job-actions-j2]";
-        expectRowMenusOnScreen(q(el, "[data-test=jobs-table]")!, 1, menuSelector);
+        expectRowMenusOnScreen(subject, 1, menuSelector, false);
         const menu = q(el, menuSelector)!;
         const statusContent = document.createRange();
         statusContent.selectNodeContents(status);
         expect
           .soft(statusContent.getBoundingClientRect().right)
           .toBeLessThanOrEqual(menu.closest("td")!.getBoundingClientRect().left);
-        scroll.scrollLeft = scroll.scrollWidth;
         const moveButton = q(el, "[data-test=move-printout-j1]")!.shadowRoot!.querySelector(
           "button",
         )!;
@@ -1954,22 +1989,62 @@ describe("the Print queue tab at phone width", () => {
   );
 });
 
-it.each(["es-ES", "ca-ES"])(
-  "shows both Queue actions on a 1440 px dashboard in %s",
+it("keeps the failed job and its reason visible without a Move button for a viewer on a phone", async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    canManage: false,
+    api: stubApi({
+      listRecentJobs: vi.fn().mockResolvedValue([
+        {
+          ...jobs[0]!,
+          attempts: 0,
+          canResend: true,
+          reprintPrinterIds: ["p2"],
+          lastError: "print_job.could_not_connect",
+        },
+      ]),
+    }),
+  });
+  await flush(el);
+  await selectTab(el, "queue");
+  const table = q(el, "[data-test=jobs-table]")!;
+  await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+  expect(q(el, "[data-test=job-printer-j1]")?.checkVisibility()).toBe(true);
+  expect(q(el, '[part="phone-row-detail"] [data-test=job-error-j1]')?.textContent?.trim()).toBe(
+    codeMessage("print_job.could_not_connect"),
+  );
+  expect(q(el, "[data-test=move-printout-j1]")).toBeNull();
+});
+
+it.each(["en-GB", "es-ES", "ca-ES"])(
+  "fits Queue times, table names and both actions on a 1440 px dashboard in %s",
   async (locale) => {
     const { innerWidth, innerHeight } = window;
     const previous = currentLocale();
+    const tableName = "Table 12";
     setLocale(locale);
+    vi.setSystemTime(new Date("2026-08-25T14:50:00Z"));
     await page.viewport(1440, 960);
     onTestFinished(async () => {
+      vi.useRealTimers();
       setLocale(previous);
       await page.viewport(innerWidth, innerHeight);
     });
     const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      canManage: true,
       api: stubApi({
-        listRecentJobs: vi
-          .fn()
-          .mockResolvedValue([{ ...jobs[0]!, lastError: "print_job.could_not_connect" }, jobs[1]!]),
+        listRecentJobs: vi.fn().mockResolvedValue([
+          {
+            ...jobs[0]!,
+            lastError: "print_job.connection_refused",
+            canResend: true,
+            reprintPrinterIds: ["p2"],
+            printout: { kind: "kitchen_ticket", detail: tableName },
+          },
+          { ...jobs[1]!, printout: { kind: "receipt", detail: "R/142" } },
+        ]),
       }),
     });
     const font = await loadPhoneFont();
@@ -1983,7 +2058,35 @@ it.each(["es-ES", "ca-ES"])(
     await selectTab(el, "queue");
 
     const table = q(el, "[data-test=jobs-table]")!;
-    expect(table.hasAttribute("wrap-to-fit")).toBe(false);
+    expect(table.hasAttribute("phone-rows")).toBe(false);
+    const delivered = table.shadowRoot!.querySelector('[data-row-key="j2"]')!;
+    const times = delivered.querySelectorAll("[part=job-date] wt-relative-time");
+    expect(times).toHaveLength(2);
+    for (const relativeTime of times) {
+      const time = relativeTime.shadowRoot!.querySelector("time")!;
+      expect.soft(time.textContent).toMatch(/1 h (49|50) min/);
+      const range = document.createRange();
+      range.selectNodeContents(time);
+      expect.soft(range.getClientRects(), time.textContent!).toHaveLength(1);
+      expect
+        .soft(range.getBoundingClientRect().right)
+        .toBeLessThanOrEqual(relativeTime.closest("td")!.getBoundingClientRect().right);
+    }
+    const printout =
+      table.shadowRoot!.querySelector<HTMLTableRowElement>('[data-row-key="j1"]')!.cells[0]!;
+    const text = document.createTreeWalker(printout, NodeFilter.SHOW_TEXT);
+    let name = text.nextNode();
+    while (name && !name.textContent?.includes(tableName)) name = text.nextNode();
+    expect(name).not.toBeNull();
+    const start = name!.textContent!.indexOf(tableName);
+    const nameRange = document.createRange();
+    nameRange.setStart(name!, start);
+    nameRange.setEnd(name!, start + tableName.length);
+    expect.soft(nameRange.getClientRects(), tableName).toHaveLength(1);
+    const move = q(el, "[data-test=move-printout-j1]")!;
+    expect(move.getBoundingClientRect().right).toBeLessThanOrEqual(
+      move.closest("tr")!.cells[move.closest("tr")!.cells.length - 1]!.getBoundingClientRect().left,
+    );
     const menuSelector = "[data-test=print-job-actions-j2]";
     expectRowMenusOnScreen(table, 1, menuSelector, false);
     await userEvent.click(q(el, menuSelector)!.shadowRoot!.querySelector("button")!);
@@ -2004,7 +2107,7 @@ describe("the Agents tab at phone width", () => {
     ...agents.slice(1).map((agent) => ({ ...agent, active: true })),
   ];
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
-    "fits the agent location and keeps the menus visible when scrolling (390 px, %s)",
+    "puts the agent location, check-in and actions in one row (390 px, %s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -2023,21 +2126,50 @@ describe("the Agents tab at phone width", () => {
         await selectTab(el, "agents");
 
         const table = q(el, "[data-test=agents-table]")!;
-        const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-        const heading = (key: string) =>
-          table.shadowRoot!.querySelector(`th[part=column-${key}]`)!.getBoundingClientRect();
-        expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions");
-        expect(heading("host").right).toBeLessThanOrEqual(heading("actions").left + 1);
-        expect(heading("lastSeen").left).toBeGreaterThanOrEqual(heading("actions").right);
-        const boxTag = q(el, "[data-test=agent-main-a2]")!;
-        expect(boxTag.getClientRects()).toHaveLength(1);
-
-        scroll.scrollLeft = scroll.scrollWidth;
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        expect(heading("lastSeen").left).toBeGreaterThanOrEqual(
-          scroll.getBoundingClientRect().left,
+        await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+        const root = table.shadowRoot!;
+        const scroll = root.querySelector<HTMLElement>(".scroll")!;
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+        const phoneRow = root.querySelector('[data-row-key="a1"]')!;
+        expect(phoneRow.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe(
+          phoneAgents[0]!.name,
         );
-        expect(heading("lastSeen").right).toBeLessThanOrEqual(heading("actions").left + 1);
+        expect(phoneRow.querySelector('[part="phone-row-end"]')).toBeNull();
+        const detail = phoneRow.querySelector('[part="phone-row-detail"]')!;
+        expect(detail.textContent).toContain("waitron-spare.local");
+        expect(
+          detail.querySelector('[part="agent-bluetooth-reason"]')?.textContent?.trim(),
+        ).toMatch(/^\(.+[^.]\)$/);
+        expect(
+          detail.querySelector('wt-relative-time[datetime="2026-08-25T14:30:00.000Z"]'),
+        ).not.toBeNull();
+        expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
+        const boxTag = q(el, "[data-test=agent-main-a2]")!;
+        const mainDetails = boxTag.closest('[part="phone-row-detail"]')!;
+        expect(mainDetails.textContent).toContain(t("printers.agent_this_box"));
+        expect(mainDetails.textContent.replaceAll("\u00a0", " ")).not.toContain(
+          t("printers.agent_printers"),
+        );
+        expect(mainDetails.textContent).not.toContain("Bluetooth");
+        const tagText = document.createRange();
+        tagText.selectNodeContents(boxTag);
+        expect(tagText.getClientRects()).toHaveLength(1);
+        const mainRow = boxTag.closest("tr")!;
+        const menu = mainRow
+          .querySelector("dashboard-row-actions")!
+          .shadowRoot!.querySelector("button")!;
+        await userEvent.click(menu);
+        expect
+          .soft(getComputedStyle(boxTag.shadowRoot!.querySelector("span")!).backgroundColor)
+          .not.toBe(getComputedStyle(boxTag.closest("td")!).backgroundColor);
+
+        const address = detail.querySelector('[part="agent-host"]');
+        expect.soft(address?.textContent).toBe("waitron-spare.local");
+        if (address) {
+          const addressText = document.createRange();
+          addressText.selectNodeContents(address);
+          expect(addressText.getClientRects()).toHaveLength(1);
+        }
       } finally {
         document.fonts.delete(font);
         setLocale(before);
@@ -2383,6 +2515,7 @@ describe("printers-screen", () => {
   });
 
   it("renders each job's status, attempts, resolved printer and last error", async () => {
+    await showWideTables();
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
@@ -3013,6 +3146,7 @@ describe("printers-screen", () => {
   });
 
   it("shows the saved printers each agent reaches and its reported Bluetooth status", async () => {
+    await showWideTables();
     const office = pageRow({
       name: "Accounts",
       host: "office.local",
@@ -3099,6 +3233,7 @@ describe("printers-screen", () => {
   });
 
   it("shows only the reported reason below Bluetooth Off", async () => {
+    await showWideTables();
     const reasons = [
       ["no_controller", "printers.bluetooth_unavailable.no_controller"],
       ["bluez_not_answering", "printers.bluetooth_unavailable.not_enabled"],
@@ -7474,6 +7609,7 @@ it("shows a localized resend failure and permits another attempt", async () => {
 });
 
 it("words a job moved to another printer and shows no attempts for it", async () => {
+  await showWideTables();
   const moved: PrintJobRow = {
     ...jobs[0]!,
     id: "j40",
@@ -7489,6 +7625,7 @@ it("words a job moved to another printer and shows no attempts for it", async ()
 });
 
 it("words an original receipt a later payment could not be added to and shows no attempts for it", async () => {
+  await showWideTables();
   const outOfDate: PrintJobRow = {
     ...jobs[0]!,
     id: "j41",
@@ -7651,6 +7788,7 @@ it("keeps the current Print Queue after an older page fails and clears the warni
 });
 
 it("shows office printer holds and allows viewing uncertain invoice pages", async () => {
+  await showWideTables();
   const before = currentLocale();
   onTestFinished(() => setLocale(before));
   setLocale("en");
@@ -7763,6 +7901,7 @@ it("distinguishes job statuses with coloured dots and words the failed send", as
 });
 
 it("lines a job's status text up with the text beside it in its row", async () => {
+  await showWideTables();
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({
       listRecentJobs: vi.fn().mockResolvedValue([{ ...jobs[0]!, status: "failed" }]),
@@ -12070,6 +12209,9 @@ describe("Bluetooth calibration transport outcomes", () => {
               },
               theme,
             );
+            await selectTab(el, "queue");
+            const table = q(el, "[data-test=jobs-table]")!;
+            await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
             expect(text(el, "[data-test=job-error-expired]")).toBe(
               locale === "en"
                 ? "The drawer command expired before it was sent."
@@ -12090,11 +12232,20 @@ describe("Bluetooth calibration transport outcomes", () => {
               "print_job.drawer_outcome_unknown",
             );
             expect(text(el, "[data-test=job-wait-waiting]")).not.toBe("printer.not_visible");
-            expect(text(el, "[data-test=job-error-waiting]")).toBe(
-              codeMessage("print_job.delivery_failed"),
-            );
-            expect(text(el, "[data-test=job-attempts-expired]")).toBe("0");
-            expect(text(el, "[data-test=job-attempts-unknown]")).toBe("0");
+            if (width === 390) {
+              expect(text(el, "[data-test=job-status-waiting]")).toBe(jobStatusName("failed"));
+              expect(text(el, "[data-test=job-send-attempts-waiting]")).toContain(
+                fill("printers.job_failed_details", { printer: "Bar Bluetooth" }),
+              );
+              expect(q(el, "[data-test=job-attempts-expired]")).toBeNull();
+              expect(q(el, "[data-test=job-attempts-unknown]")).toBeNull();
+            } else {
+              expect(text(el, "[data-test=job-error-waiting]")).toBe(
+                codeMessage("print_job.delivery_failed"),
+              );
+              expect(text(el, "[data-test=job-attempts-expired]")).toBe("0");
+              expect(text(el, "[data-test=job-attempts-unknown]")).toBe("0");
+            }
             expect(q(el, "[data-test=resend-job-expired]")).toBeNull();
             expect(q(el, "[data-test=resend-job-unknown]")).toBeNull();
           } finally {
@@ -12106,6 +12257,7 @@ describe("Bluetooth calibration transport outcomes", () => {
     }
 
   it("shows a transport failure and its actual attempt count", async () => {
+    await showWideTables();
     const { el } = await mountWith({
       listRecentJobs: vi.fn().mockResolvedValue([ended, { ...jobs[0], attempts: 1 }]),
     });
@@ -12135,8 +12287,19 @@ describe("Bluetooth calibration transport outcomes", () => {
               },
               theme,
             );
-            expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
-            expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
+            await selectTab(el, "queue");
+            const table = q(el, "[data-test=jobs-table]")!;
+            await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+            if (width === 390) {
+              expect(text(el, "[data-test=job-status-j11]")).toBe(jobStatusName("failed"));
+              expect(q(el, "[data-test=job-attempts-j11]")).toBeNull();
+              expect(text(el, "[data-test=job-send-attempts-j11]")).toContain(
+                fill("printers.job_tries", { count: "5" }),
+              );
+            } else {
+              expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
+              expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
+            }
             await page.screenshot({
               path: `__screenshots__/a984-jobs-${theme}-${locale}-${width}.png`,
             });
@@ -13460,6 +13623,7 @@ describe("Deleting a printer", () => {
   ])(
     "a job a deletion ended keeps its printer's old name and says why, with no resend (%s)",
     async (locale, reason) => {
+      await showWideTables();
       const before = currentLocale();
       setLocale(locale);
       try {
@@ -17177,6 +17341,7 @@ describe("searching and filtering the printer tables", () => {
   );
 
   it("explains why a restart and a missing result leave printouts uncertain", async () => {
+    await showWideTables();
     const before = currentLocale();
     setLocale("en-GB");
     onTestFinished(() => setLocale(before));
@@ -17205,6 +17370,7 @@ describe("searching and filtering the printer tables", () => {
   it.each([false, true])(
     "shows the Printout column first and searches its label (saved view: %s)",
     async (saved) => {
+      await showWideTables();
       if (saved) {
         localStorage.setItem(
           "waitron.printers.jobs.table:column-order",

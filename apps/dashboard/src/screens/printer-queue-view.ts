@@ -1,4 +1,8 @@
 import { css, html, nothing } from "lit";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { PrintJobRow, PrintQueueMoveOffer } from "../api/printing-api.js";
 import { printJobLabel } from "../widgets/print-job-label.js";
@@ -13,6 +17,7 @@ import {
   jobStatusTone,
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
+import { printerTime } from "./printer-list-presentation.js";
 import "../widgets/status-dot.js";
 
 export function printQueueIntro() {
@@ -54,8 +59,20 @@ export function printQueuePagination(
 
 export const printerQueueStyles = css`
   wt-data-table::part(job-reason) {
-    max-width: calc(var(--wt-space-6) * 8);
     overflow-wrap: anywhere;
+  }
+  wt-data-table:not([phone-rows])::part(job-reason) {
+    max-width: calc(var(--wt-space-6) * 8);
+  }
+  wt-data-table::part(job-date) {
+    white-space: nowrap;
+  }
+  wt-data-table::part(job-printout) {
+    display: block;
+    text-wrap: balance;
+  }
+  wt-data-table[phone-rows]::part(job-reason) {
+    margin-block: 0;
   }
   wt-data-table::part(job-failed),
   wt-data-table::part(job-held),
@@ -64,10 +81,13 @@ export const printerQueueStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   wt-data-table::part(job-send-details) {
-    max-width: calc(var(--wt-space-6) * 10);
     margin-block: var(--wt-space-1) 0;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(job-phone-move) {
+    display: block;
+    margin-block-start: var(--wt-space-2);
   }
   wt-data-table::part(job-attempts-sentence) {
     display: inline-block;
@@ -93,24 +113,54 @@ const namedMoveKinds = [
   "refund_receipt",
 ] as const;
 
+function movePrintout(job: PrintJobRow, open: (job: PrintJobRow) => void) {
+  return job.canResend &&
+    (job.stuck ||
+      (job.status === "failed" &&
+        (job.lastError === null || !ENDED_BY_SERVER.has(job.lastError)))) &&
+    job.reprintPrinterIds.length > 0
+    ? html`<wt-button
+        variant="secondary"
+        data-test=${`move-printout-${job.id}`}
+        @click=${() => open(job)}
+        >${t("printers.move_one")}</wt-button
+      >`
+    : nothing;
+}
+
 export function movePrintoutColumn(open: (job: PrintJobRow) => void): DataTableColumn<PrintJobRow> {
   return {
     key: "move",
     label: t("printers.move_one"),
     hideHeadingLabel: true,
-    cell: (job) =>
-      job.canResend &&
-      (job.stuck ||
-        (job.status === "failed" &&
-          (job.lastError === null || !ENDED_BY_SERVER.has(job.lastError)))) &&
-      job.reprintPrinterIds.length > 0
-        ? html`<wt-button
-            variant="secondary"
-            data-test=${`move-printout-${job.id}`}
-            @click=${() => open(job)}
-            >${t("printers.move_one")}</wt-button
-          >`
-        : nothing,
+    cell: (job) => movePrintout(job, open),
+  };
+}
+
+export function queueJobDate(at: string | null, label?: string) {
+  const time = printerTime(at);
+  return html`<span part="job-date">${label ? phoneRowLabelled(label, time) : time}</span>`;
+}
+
+export function printJobPhoneRow(
+  job: PrintJobRow,
+  printer: ReturnType<typeof html>,
+  openMove?: (job: PrintJobRow) => void,
+) {
+  const move = openMove ? movePrintout(job, openMove) : nothing;
+  return {
+    title: printJobLabel(job),
+    end: queueJobBadge(job, true),
+    detail: html`${queueJobDetails(job, true)}
+    ${phoneRowJoined(
+      [
+        phoneRowLabelled(t("printers.job_printer"), printer),
+        queueJobDate(job.createdAt, t("printers.queued_label")),
+        job.deliveredAt ? queueJobDate(job.deliveredAt, t("printers.delivered_label")) : nothing,
+      ],
+      " · ",
+    )}
+    ${move === nothing ? nothing : html`<span part="job-phone-move">${move}</span>`}`,
   };
 }
 
@@ -167,7 +217,7 @@ export function printoutColumn(): DataTableColumn<PrintJobRow> {
     key: "printout",
     label: t("printers.job_printout"),
     searchValue: printJobLabel,
-    cell: printJobLabel,
+    cell: (job) => html`<span part="job-printout">${printJobLabel(job)}</span>`,
   };
 }
 
@@ -193,8 +243,21 @@ export function queueJobStatusSearch(job: PrintJobRow): string {
 }
 
 export function renderQueueJobStatus(job: PrintJobRow) {
+  return html`${queueJobBadge(job)}${queueJobDetails(job)}`;
+}
+
+function queueJobBadge(job: PrintJobRow, phone = false) {
   const status = jobStatus(job);
   const stuck = job.stuck && status === "queued";
+  return html`<span
+    part=${stuck ? "job-stuck" : `job-${status}`}
+    data-test=${`job-status-${job.id}`}
+    ><dashboard-status-dot tone=${stuck ? "warning" : jobStatusTone(status)}></dashboard-status-dot
+    >${!phone && jobHasFailedSend(job) ? html`<span data-test=${`job-error-${job.id}`}>${jobErrorMessage(job)}</span>` : jobStatusName(status)}</span
+  >`;
+}
+
+function queueJobDetails(job: PrintJobRow, phone = false) {
   const waiting = queueWaitMessage(job);
   const error = jobErrorMessage(job);
   const failedSend = jobHasFailedSend(job);
@@ -205,28 +268,19 @@ export function renderQueueJobStatus(job: PrintJobRow) {
     job.attempts === 1
       ? t("printers.job_one_try")
       : fill("printers.job_tries", { count: String(job.attempts) });
-  return html`<span
-      part=${stuck ? "job-stuck" : `job-${status}`}
-      data-test=${`job-status-${job.id}`}
-      ><dashboard-status-dot
-        tone=${stuck ? "warning" : jobStatusTone(status)}
-      ></dashboard-status-dot
-      >${failedSend ? html`<span data-test=${`job-error-${job.id}`}>${error}</span>` : jobStatusName(status)}</span
-    >${
-      failedSend && job.attempts > 0
-        ? html`<p part="job-reason job-send-details" data-test=${`job-send-attempts-${job.id}`}>
-            ${details} <span part="job-attempts-sentence">${tries}</span>
-          </p>`
-        : nothing
-    }${
-      !failedSend && error !== undefined
-        ? html`<p part="job-reason" data-test=${`job-error-${job.id}`}>${error}</p>`
-        : nothing
-    }${
-      waiting === undefined
-        ? nothing
-        : html`<p part="job-reason job-send-details" data-test=${`job-wait-${job.id}`}>
-            ${waiting}
-          </p>`
-    }`;
+  return html`${
+    failedSend && job.attempts > 0
+      ? html`<p part="job-reason job-send-details" data-test=${`job-send-attempts-${job.id}`}>
+          ${details} <span part="job-attempts-sentence">${tries}</span>
+        </p>`
+      : nothing
+  }${
+    (!failedSend || (phone && job.attempts === 0)) && error !== undefined
+      ? html`<p part="job-reason" data-test=${`job-error-${job.id}`}>${error}</p>`
+      : nothing
+  }${
+    waiting === undefined
+      ? nothing
+      : html`<p part="job-reason job-send-details" data-test=${`job-wait-${job.id}`}>${waiting}</p>`
+  }`;
 }

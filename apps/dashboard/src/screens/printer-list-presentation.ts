@@ -147,28 +147,6 @@ export const printerListStyles = css`
     }
   }
   @container (inline-size < 440px) {
-    #agents-table {
-      --wt-table-cell-padding-inline: var(--wt-space-2);
-      --printer-columns-width: calc(
-        100cqi - var(--wt-tap-min) - 6 * var(--wt-space-2) - var(--printer-column-inset, 0px)
-      );
-      --printer-name-width: calc(var(--printer-columns-width) * var(--printer-name-share));
-      --printer-second-width: calc(var(--printer-columns-width) - var(--printer-name-width));
-      --printer-column-inset: calc(2 * var(--wt-field-line-width));
-      --printer-name-share: 0.42;
-    }
-    #agents-table::part(column-name) {
-      min-inline-size: calc(var(--printer-name-width) + 2 * var(--wt-space-2));
-    }
-    #agents-table::part(column-host) {
-      min-inline-size: calc(var(--printer-second-width) + 2 * var(--wt-space-2));
-    }
-    #agents-table::part(agent-name) {
-      max-inline-size: var(--printer-name-width);
-    }
-    #agents-table::part(agent-location) {
-      max-inline-size: var(--printer-second-width);
-    }
     .printer-attention::part(bar) {
       padding-block: var(--wt-space-2) var(--wt-space-3);
     }
@@ -184,24 +162,18 @@ export const printerListStyles = css`
       --wt-focus-offset: -2px;
     }
   }
-  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-failed) {
+  [data-test="jobs-table"]:not([phone-rows])::part(job-failed) {
     display: inline-block;
   }
-  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-failed),
-  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-reason) {
+  [data-test="jobs-table"]:not([phone-rows])::part(job-failed),
+  [data-test="jobs-table"]:not([phone-rows])::part(job-reason) {
     max-inline-size: calc(6 * var(--wt-space-6));
   }
-  [data-test="jobs-table"][wrap-to-fit] {
-    --wt-table-cell-padding-inline: var(--wt-space-1);
-  }
-  [data-test="jobs-table"][wrap-to-fit]::part(column-status) {
-    min-inline-size: calc(5 * var(--wt-space-6) + var(--wt-space-2));
-  }
-  [data-test="jobs-table"][wrap-to-fit]::part(column-attempts),
-  [data-test="jobs-table"][wrap-to-fit]::part(column-queued),
-  [data-test="jobs-table"][wrap-to-fit]::part(column-delivered),
-  [data-test="jobs-table"][wrap-to-fit]::part(job-date) {
-    white-space: nowrap;
+  [data-test="jobs-table"][phone-rows]::part(phone-row-end) {
+    max-inline-size: 60%;
+    text-align: end;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 `;
 
