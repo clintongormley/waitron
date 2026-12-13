@@ -1,4 +1,4 @@
-import { dietName } from "@waitron/shared";
+import { DASHBOARD_NAMES, dietName } from "@waitron/shared";
 import {
   hoursViewCatalan,
   hoursViewEnglish,
@@ -565,6 +565,7 @@ export const en = {
   "department_transfer.read_failed": "Transfer updates could not be loaded.",
   "department_transfer.open": "Transfers ({count} pending)",
   "shell.more": "More",
+  "shell.dashboard": DASHBOARD_NAMES.en,
   "counter.floor_ready": "Ready to hand over",
   "counter.floor_preparing": "Preparing",
   "counter.preparation_forgotten": "Forgotten",
@@ -3681,6 +3682,7 @@ export const es: Record<StringKey, string> = {
   "department_transfer.read_failed": "No se pudieron cargar las novedades.",
   "department_transfer.open": "Traspasos (pendientes: {count})",
   "shell.more": "Más",
+  "shell.dashboard": DASHBOARD_NAMES.es,
   "counter.floor_ready": "Listos para entregar",
   "counter.floor_preparing": "En preparación",
   "counter.preparation_forgotten": "Olvidado",

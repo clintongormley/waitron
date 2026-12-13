@@ -2,6 +2,7 @@ import { ensureBuiltInRoles, setPersonAccessRoles } from "./roles.js";
 import {
   CORE_MIGRATIONS,
   persons,
+  personRoles,
   webauthnCredentials,
   dashboardSessions,
   withTransaction,
@@ -12,7 +13,7 @@ import { seedPersons } from "../test/person-rows.js";
 import { TOTP_KEY_RING } from "../test/fixtures.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { assertUsableAdminRemains } from "./admin-anchor.js";
+import { assertUsableAdminRemains, hasDashboardEnrollment } from "./admin-anchor.js";
 import { readPersonAuthority } from "./authority.js";
 import { startManagementSession } from "./management-session.js";
 import { deactivatePerson, resetPersonLogin } from "./staff.js";
@@ -20,6 +21,31 @@ import { unlinkOwnGoogle, removeOwnPasskey } from "./profile.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const operations = ["demote", "suspend", "reset", "passkey", "google"] as const;
+
+it.each([
+  ["password", true],
+  ["google", true],
+  ["passkey", true],
+  ["pin-only", false],
+  ["suspended", false],
+] as const)("reads Dashboard enrollment for a %s account", async (kind, enrolled) => {
+  const [person] = await seedPersons(suite.db, {
+    displayName: "Operator",
+    email: "operator@example.test",
+    role: "manager",
+    status: kind === "suspended" ? "suspended" : "active",
+    passwordHash: kind === "password" || kind === "suspended" ? "password" : null,
+    googleSubject: kind === "google" ? "google" : null,
+    pinHash: "pin",
+  });
+  if (enrolled) await suite.db.delete(personRoles).where(eq(personRoles.personId, person!.id));
+  if (kind === "passkey")
+    await suite.db
+      .insert(webauthnCredentials)
+      .values({ personId: person!.id, credentialId: "operator-key", publicKey: "key" });
+
+  expect(await hasDashboardEnrollment(suite.db, person!.id)).toBe(enrolled);
+});
 
 it.each(operations)(
   "refuses %s with only a PIN-only Admin left; permits it with a usable Admin",

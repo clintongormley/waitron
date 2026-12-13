@@ -1,5 +1,5 @@
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons, type PersonSeed } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -76,11 +76,15 @@ async function tillCookie(): Promise<string> {
   return `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
 }
 
-async function person(pin: string): Promise<string> {
+async function person(
+  pin: string,
+  account?: Pick<PersonSeed, "role" | "passwordHash">,
+): Promise<string> {
   const [row] = await seedPersons(suite.db, {
     displayName: `Staff ${randomUUID()}`,
     pinHash: hashPin(pin),
     role: "staff",
+    ...account,
   });
   return row!.id;
 }
@@ -346,8 +350,8 @@ describe("POST /api/session PIN checks", () => {
   it("signs in two different people at once on the same till", async () => {
     const app = mountApp();
     const cookie = await tillCookie();
-    const first = await person("1357");
-    const second = await person("2468");
+    const first = await person("1357", { passwordHash: "dashboard-password" });
+    const second = await person("2468", { role: "manager" });
 
     const [a, b] = await Promise.all([
       signIn(app, cookie, { personId: first, pin: "1357" }),
@@ -355,9 +359,9 @@ describe("POST /api/session PIN checks", () => {
     ]);
 
     expect([a.status, b.status]).toEqual([200, 200]);
-    expect([
-      ((await a.json()) as { personId: string }).personId,
-      ((await b.json()) as { personId: string }).personId,
-    ]).toEqual([first, second]);
+    expect(await a.json()).toMatchObject({ personId: first, dashboardEnrolled: true });
+    const pinOnly = await b.json();
+    expect(pinOnly).toMatchObject({ personId: second });
+    expect(pinOnly).not.toHaveProperty("dashboardEnrolled");
   });
 });

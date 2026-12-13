@@ -252,6 +252,7 @@ export function floorMoreLayers(options: {
   transfer: (hasOtherActions: boolean) => Row;
   settings: TemplateResult;
   information: TemplateResult;
+  dashboardHref?: string;
   help: Row;
   logout: TemplateResult;
   poweredBy: Row;
@@ -321,6 +322,19 @@ export function floorMoreLayers(options: {
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
       ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
       ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}
+      ${
+        options.dashboardHref
+          ? html`<a
+              data-row-choice
+              href=${options.dashboardHref}
+              target="_blank"
+              rel="noopener"
+              aria-label=${t("shell.dashboard")}
+            >
+              <wt-menu-row label=${t("shell.dashboard")}></wt-menu-row>
+            </a>`
+          : nothing
+      }
       ${options.help === nothing ? nothing : html`<wt-menu-row .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
       ${options.logout} ${options.poweredBy}
     `,

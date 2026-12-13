@@ -77,6 +77,7 @@ async function till(): Promise<Till> {
 async function person(contact?: {
   email: string;
   telephone: string;
+  passwordHash?: string;
 }): Promise<{ personId: string; displayName: string }> {
   const displayName = `Staff ${randomUUID()}`;
   const [row] = await seedPersons(suite.db, {
@@ -127,7 +128,11 @@ async function expectRefused(res: Response, status: number, code: string): Promi
 describe("GET /api/session", () => {
   it("answers the signed-in person's own details along with their name, permissions and locale", async () => {
     const t = await till();
-    const p = await person({ email: "worker@example.test", telephone: "+34600111222" });
+    const p = await person({
+      email: "worker@example.test",
+      telephone: "+34600111222",
+      passwordHash: "dashboard-password",
+    });
     const signedIn = await signIn(app, { cookie: t.deviceCookie }, p.personId);
 
     const res = await resume(app, {
@@ -144,14 +149,20 @@ describe("GET /api/session", () => {
       locale: "es",
       email: "worker@example.test",
       telephone: "+34600111222",
+      dashboardEnrolled: true,
     });
     expect(signedIn.answer.permissions.length).toBeGreaterThan(0);
   });
 
-  it("keeps email out of a You-only visit", async () => {
+  it("keeps email and Dashboard enrollment out of a You-only visit", async () => {
     const t = await till();
-    const p = await person({ email: "visitor@example.test", telephone: "+34600333444" });
+    const p = await person({
+      email: "visitor@example.test",
+      telephone: "+34600333444",
+      passwordHash: "dashboard-password",
+    });
     const signedIn = await signIn(app, { cookie: t.deviceCookie }, p.personId, true);
+    expect(signedIn.answer).not.toHaveProperty("dashboardEnrolled");
 
     const res = await resume(app, {
       cookie: `${t.deviceCookie}; ${signedIn.sessionCookie}`,
@@ -167,6 +178,19 @@ describe("GET /api/session", () => {
       visit: true,
       telephone: "+34600333444",
     });
+  });
+
+  it("returns no Dashboard enrollment for a PIN-only manager", async () => {
+    const t = await till();
+    const p = await person();
+    const signedIn = await signIn(app, { cookie: t.deviceCookie }, p.personId);
+    const res = await resume(app, {
+      cookie: `${t.deviceCookie}; ${signedIn.sessionCookie}`,
+      [PERSON_HEADER]: p.personId,
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).not.toHaveProperty("dashboardEnrolled");
   });
 
   it("records no device sighting, even when one is due", async () => {

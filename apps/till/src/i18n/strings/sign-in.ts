@@ -1,3 +1,4 @@
+import { DASHBOARD_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
@@ -97,6 +98,7 @@ export const catalanSignInAndShell = {
   "shell.language": "Idioma",
   "shell.logout": "Tanca la sessió",
   "shell.more": "Més",
+  "shell.dashboard": DASHBOARD_NAMES.ca,
   "shell.more_transfers": "Més, {n} traspassos pendents",
   "shell.more_transfers_one": "Més, 1 traspàs pendent",
   "shell.table_unsent": "{table}, amb plats sense enviar",
@@ -240,6 +242,7 @@ export const galicianSignInAndShell = {
   "shell.language": "Idioma",
   "shell.logout": "Pecha a sesión",
   "shell.more": "Máis",
+  "shell.dashboard": DASHBOARD_NAMES.gl,
   "shell.more_transfers": "Máis, {n} traspasos pendentes",
   "shell.more_transfers_one": "Máis, 1 traspaso pendente",
   "shell.table_unsent": "{table}, con pratos sen enviar",

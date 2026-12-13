@@ -677,6 +677,7 @@ export {
   type CustomerMenuSettings,
 } from "./menu-document/customer-menu-print.js";
 export { guestMenuWords } from "./i18n/guest-menu.js";
+export { DASHBOARD_NAMES } from "./i18n/app-names.js";
 export { allergenKindName, allergenLabel, allergenName, dietName } from "./i18n/nutrition-names.js";
 
 export { isSqlIdentifier } from "./sql-identifier.js";

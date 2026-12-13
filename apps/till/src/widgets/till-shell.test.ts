@@ -496,6 +496,32 @@ it("More shows the hours waiting for approval and opens them", async () => {
   expect(opened).toHaveBeenCalledOnce();
 });
 
+it.each([
+  ["en-GB", "Dashboard"],
+  ["es-ES", "Panel"],
+  ["ca-ES", "Tauler"],
+  ["ca-ES-valencia", "Tauler"],
+  ["gl-ES", "Panel"],
+])("offers one new-tab link to Dashboard in %s", async (locale, label) => {
+  const before = currentLocale();
+  setLocale(locale);
+  try {
+    const href = "https://serving.example.test/";
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      operatorName: "Ana",
+      dashboardHref: href,
+    });
+    const menu = await openTillMore(el);
+    const links = Array.from(menu.querySelectorAll(`a[href="${href}"]`));
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(label);
+    expect(links[0]).toHaveAttribute("target", "_blank");
+    expect(links[0]).toHaveAttribute("rel", "noopener");
+  } finally {
+    setLocale(before);
+  }
+});
+
 it("keeps the sheet usable after leaving and returning to the page", async () => {
   const { el, host } = await mountWidget<TillShell>("till-shell", { loadLocales });
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

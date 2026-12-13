@@ -204,7 +204,7 @@ export { IDENTITY_BACKUP_VERIFICATION } from "./backup-verification.js";
 
 export { requireFreshManagementSignIn } from "./fresh-sign-in.js";
 
-export { assertUsableAdminRemains } from "./admin-anchor.js";
+export { assertUsableAdminRemains, hasDashboardEnrollment } from "./admin-anchor.js";
 
 export { resealTwoStepSecrets } from "./reseal.js";
 

@@ -33,7 +33,7 @@ import {
 import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/language-settings.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
-import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
+import { DASHBOARD_NAMES, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
   "access_roles.job_roles":
     "Staff roles put people on the rota and on devices; they grant no permissions.",
@@ -1437,7 +1437,7 @@ export const en = {
   "action.moved_out": "{item} moved out to {list}",
   "mode.demo": "Demo",
   "demo_bar.navigation": "Demo navigation",
-  "demo_bar.dashboard": "Dashboard",
+  "demo_bar.dashboard": DASHBOARD_NAMES.en,
   "demo_bar.device": "Device",
   "update.message": "Waitron was updated.",
   "update.reload": "Reload",
@@ -1528,7 +1528,7 @@ export const en = {
   "alerts.handled_by": "{time} by {person}",
   "alerts.someone": "someone",
   "alerts.loading": "Loading alerts…",
-  "source.dashboard": "Dashboard",
+  "source.dashboard": DASHBOARD_NAMES.en,
   "source.fiscal_filing": "Tax filing",
   "source.payment_check": "Payment check",
   "source.kitchen_timer": "Station timer",
@@ -6855,7 +6855,7 @@ export const es: Record<StringKey, string> = {
   "action.moved_out": "{item} sacado a {list}",
   "mode.demo": "Demostración",
   "demo_bar.navigation": "Navegación de demostración",
-  "demo_bar.dashboard": "Panel",
+  "demo_bar.dashboard": DASHBOARD_NAMES.es,
   "demo_bar.device": "Dispositivo",
   "update.message": "Waitron se ha actualizado.",
   "update.reload": "Recargar",
@@ -7096,7 +7096,7 @@ export const es: Record<StringKey, string> = {
   "alerts.handled_by": "{time} por {person}",
   "alerts.someone": "alguien",
   "alerts.loading": "Cargando avisos…",
-  "source.dashboard": "Panel",
+  "source.dashboard": DASHBOARD_NAMES.es,
   "source.fiscal_filing": "Envío fiscal",
   "source.payment_check": "Comprobación de pagos",
   "source.kitchen_timer": "Temporizador de estación",

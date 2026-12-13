@@ -50,7 +50,7 @@ import {
 } from "../widgets/server-connection-notice.js";
 import type { TillApi } from "../api/client.js";
 import type { SalesWait } from "../api/server-router.js";
-import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
+import type { SessionResult, StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import {
@@ -66,16 +66,8 @@ import * as pageSignIn from "../state/page-sign-in.js";
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
 const lastOperatorKey = (deviceId: string): string => `waitron.lastOperator.${deviceId}`;
 
-/**
- * `permissions` is the server's answer from `POST /api/session`, so the client never re-derives it
- * from a role.
- */
-export interface LoggedInDetail {
-  personId: string;
+export interface LoggedInDetail extends SessionResult {
   displayName: string;
-  permissions: string[];
-  /** `null` when the operator has never set one. */
-  locale: string | null;
 }
 
 /** Account-specific causes stay private at sign-in. */
@@ -635,7 +627,7 @@ export class TillLockScreen extends LitElement {
         await signedOut;
         if (!this.isConnected || submission !== this.#submission) return;
       }
-      const { personId, permissions, locale } = await (visit
+      const { personId, permissions, locale, dashboardEnrolled } = await (visit
         ? this.api.loginVisit(person.personId, submitted)
         : this.api.login(person.personId, submitted));
       if (!this.isConnected || connection !== this.#connection) return;
@@ -650,7 +642,13 @@ export class TillLockScreen extends LitElement {
       this.#remember(personId);
       this.dispatchEvent(
         new CustomEvent<LoggedInDetail>("logged-in", {
-          detail: { personId, displayName: person.displayName, permissions, locale },
+          detail: {
+            personId,
+            displayName: person.displayName,
+            permissions,
+            locale,
+            dashboardEnrolled,
+          },
           bubbles: true,
           composed: true,
         }),

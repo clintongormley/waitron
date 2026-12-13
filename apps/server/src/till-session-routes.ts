@@ -2,6 +2,7 @@ import { withTransaction, readNodeMembership } from "@waitron/db";
 import {
   type PinThrottle,
   canUseDeviceProfile,
+  hasDashboardEnrollment,
   loginWithPin,
   persons,
   readPersonAuthority,
@@ -107,7 +108,9 @@ export function mountTillSessionRoutes(
                   outcome: "qualified",
                 });
               }
-              return opened;
+              const dashboardEnrolled =
+                !visit && (await hasDashboardEnrollment(tx, opened.personId));
+              return { ...opened, dashboardEnrolled };
             });
             pinThrottle.clear(device.deviceId, personId);
             return opened;
@@ -127,6 +130,7 @@ export function mountTillSessionRoutes(
         permissions: visit ? [] : [...session.authority.permissions],
         locale: session.locale,
         ...(visit ? { visit: true } : {}),
+        ...(session.dashboardEnrolled ? { dashboardEnrolled: true } : {}),
       });
     });
   app.post("/api/session", signIn(false));
@@ -178,6 +182,7 @@ export function mountTillSessionRoutes(
           .from(persons)
           .where(eq(persons.id, personId));
         const authority = session.visit ? null : await readPersonAuthority(tx, personId);
+        const dashboardEnrolled = !session.visit && (await hasDashboardEnrollment(tx, personId));
         c.header("Cache-Control", "no-store");
         return c.json({
           personId,
@@ -186,6 +191,7 @@ export function mountTillSessionRoutes(
           locale: person!.locale,
           telephone: person!.telephone,
           ...(session.visit ? { visit: true } : { email: person!.email }),
+          ...(dashboardEnrolled ? { dashboardEnrolled: true } : {}),
         });
       });
     }),

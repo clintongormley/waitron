@@ -127,6 +127,7 @@ export interface ManagerPinStaff extends StaffMember {
 export interface SessionResult {
   personId: string;
   permissions: string[];
+  dashboardEnrolled?: true;
   /** The operator's stored UI locale, or `null` when they have never set one. */
   locale: string | null;
 }

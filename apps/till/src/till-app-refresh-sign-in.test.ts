@@ -8,12 +8,16 @@ import {
   flush,
   lock,
   mountApp,
+  openMore,
   resetDraftServer,
   shell,
+  stubApi,
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
+import { userEvent } from "vitest/browser";
 import type { SessionPerson } from "./api/client.js";
+import { ServerRouter } from "./api/server-router.js";
 import { TillLockScreen } from "./screens/till-lock-screen.js";
 import * as pageSignIn from "./state/page-sign-in.js";
 import type { TillApp } from "./till-app.js";
@@ -55,6 +59,60 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   cleanupWidgets();
+});
+
+it("offers the serving box's Dashboard after resuming an enrolled operator", async () => {
+  pageSignIn.save({ ...ANA, idleBy: null });
+  const serving = "https://serving.example.test";
+  const router = new ServerRouter({
+    origin: location.origin,
+    fetchImpl: async (url) => {
+      if (url === `${serving}/api/node`)
+        return Response.json({ acceptingSales: true, term: 2, standing: "serving-primary" });
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  router.setServers([{ url: serving }]);
+  await router.probeNow();
+  expect(router.current).toBe(serving);
+  const api = stubApi({
+    resume: vi.fn().mockResolvedValue({ ...answer, dashboardEnrolled: true }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api, router });
+  await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+  await settled(el);
+
+  const menu = await openMore(el);
+  expect(menu.querySelector("a[target=_blank]")?.getAttribute("href")).toBe(
+    "https://serving.example.test/",
+  );
+});
+
+it("offers Dashboard after PIN sign-in and drops it before the next operator", async () => {
+  const login = vi
+    .fn()
+    .mockResolvedValueOnce({
+      personId: "p1",
+      permissions: [],
+      locale: "en",
+      dashboardEnrolled: true,
+    })
+    .mockResolvedValueOnce({ personId: "p2", permissions: [], locale: "en" });
+  const listStaff = vi.fn().mockResolvedValue([ANA, { personId: "p2", displayName: "Ben" }]);
+  const { el } = await mountApp({ login, listStaff });
+  await settled(el);
+  await keyInPin(el);
+  await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+  expect((await openMore(el)).querySelector("a[target=_blank]")?.getAttribute("href")).toBe(
+    `${location.origin}/`,
+  );
+
+  await userEvent.keyboard("{Escape}");
+  emit(shell(el)!, "logout");
+  await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+  await keyInPin(el, "p2");
+  await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+  expect((await openMore(el)).querySelector("a[target=_blank]")).toBeNull();
 });
 
 describe("a reload keeps the person signed in", () => {
