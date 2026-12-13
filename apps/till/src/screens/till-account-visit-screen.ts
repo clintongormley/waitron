@@ -113,7 +113,6 @@ export class TillAccountVisit extends LitElement {
         min-block-size: var(--wt-menu-row-height);
       }
       .visit-time {
-        --wt-visit-top-bar-position: sticky;
         --wt-visit-schedule-width: var(--wt-form-max-width);
       }
     `,
