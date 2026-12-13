@@ -2,6 +2,8 @@
 
 Status: cleared by the watcher, 2026-12-12 20:46; normal-weight words, "Problem" starting the grey line and no severity colour go to lane P and the owner before landing.
 
+**Superseded in part, 13 Dec:** the change below ("the Alerts page uses the bell's row") replaces "What each row shows", the `belowPhoneRow` option and the first `Design rule change:` line. Where they differ, the change and its answers describe the build.
+
 **Outcome:** on a phone, a manager can read every alert: its words use the full width of the list, and its buttons sit under them. Today the words are squeezed into a strip about 50 px wide and broken inside words, in every language (lane P, 12 Dec 10:24). Where the list is wider than 48 rem (768 px) nothing changes.
 
 **It reaches small laptops too.** The switch follows the list's own width, as on every other list. With the side menu open, a 1024 px window leaves the list 692 px wide, so it shows rows as well; by arithmetic that holds up to a window of about 1,100 px. There the Since column is out of view today, and in rows it shows.
@@ -243,3 +245,13 @@ With A, add "on the Alerts page, where the list draws rows"; with B, "at every w
 
 1. **A.** The bell's row where the page shows rows (768 px or narrower, and 1024 px with the side menu open); the wide table stays. So `belowPhoneRow` gives way to the smaller `hiddenOnPhone`.
 2. **Yes.** The shared row shows where the alert came from after the area, in the bell too.
+
+`Design rule change:` as settled: "Alerts: on the Alerts page, where the list draws rows, and in the
+bell, each alert is one shared row (`dashboard-alert-row`): a red, amber or teal edge for how serious,
+the words in normal weight, one grey line of how serious, area, where it came from (left out when it
+names the area again) and time, then its buttons one under another."
+
+**As built, beyond the pictures list above:** the wide table also offers Go to Diagnostics on a
+backup-copy alert, by the same rule as the row, so at 1440 px it is identical to main except for that
+button. The bell keeps the time whole on one line, as the page always has, so at 320-326 px in
+Spanish a date and its time move to the next line together.
