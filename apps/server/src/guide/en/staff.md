@@ -361,8 +361,9 @@ and check the new worked total, then choose **Save and send to** the worker. The
 or disagree at their next sign-in.
 
 In the dashboard, Ctrl-click a row under **Finished days** (Cmd-click on a Mac) to open the day
-in another tab and keep your place in the list. The same shortcut works on **Open day to propose
-a change** after you choose a worker and date. In the new tab, the editor opens over **To approve**.
+in another tab and keep your place in the list. The same shortcut works on **Edit** on a request
+or dispute, and on **Open day to propose a change** after you choose a worker and date. In the new
+tab, the editor opens over **To approve**.
 
 To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
@@ -385,6 +386,7 @@ shift, look in the month when the shift started.
 
 Choose a worker and date, or find the day in the worked-hours list. Use Ctrl-click, Cmd-click
 or middle-click on **Open day to propose a change** to see that day on **Hours** in another tab.
+Use the same shortcut on a request’s **Details** to open its day with the request selected.
 
 If your account has an email address and your venue uses its own mail server, you receive a reminder
 the day before close when the month has missing times to check or requests waiting for review.

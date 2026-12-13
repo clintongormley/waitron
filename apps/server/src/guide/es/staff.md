@@ -387,8 +387,8 @@ desacuerdo la próxima vez que inicie sesión.
 
 En el panel, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic en una fila de **Días terminados**
 para abrir la jornada en otra pestaña y conservar tu posición en la lista. Puedes hacer lo mismo en
-**Abrir jornada para proponer un cambio** tras elegir un trabajador y una fecha. En la nueva
-pestaña, la jornada se abre sobre **Por aprobar**.
+**Editar** en una solicitud o un desacuerdo, y en **Abrir jornada para proponer un cambio** tras
+elegir un trabajador y una fecha. En la nueva pestaña, la jornada se abre sobre **Por aprobar**.
 
 Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** encima de las listas y
 pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día sin salida muestra la
@@ -411,7 +411,8 @@ termina al día siguiente, búscalo en el mes en que empezó.
 
 Elige un trabajador y una fecha, o busca el día en la lista de horas. Haz clic con Ctrl o Cmd,
 o con el botón central, en **Abrir jornada para proponer un cambio** para ver ese día en
-**Horas** en otra pestaña.
+**Horas** en otra pestaña. Usa el mismo atajo en **Detalles** para abrir la jornada con la
+solicitud seleccionada.
 
 Si tu cuenta tiene una dirección de correo y tu local usa su propio servidor de correo, recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes

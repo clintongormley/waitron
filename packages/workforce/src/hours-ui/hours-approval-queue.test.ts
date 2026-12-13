@@ -154,15 +154,30 @@ it("uses the large text-coloured row chevron on the dashboard", async () => {
   );
 });
 
-it("leaves a modified Finished days link click to the browser", async () => {
+it.each(["finished day", "request"])("leaves modified %s clicks alone", async (source) => {
+  const address = "/time-corrections/person/worker/day/2026-10-13";
+  const props = {
+    dashboard: true,
+    finishedDayHref: () => address,
+    requestEditHref: () => `${address}/request/request`,
+  };
   const { el, root } = await mount(
-    { items: [], finishedDays: [{ ...other, times: [...times] }] },
-    { finishedDayHref: () => "/time-corrections/person/worker/day/2026-10-13" },
+    source === "request"
+      ? { items: [requested], finishedDays: [] }
+      : { items: [], finishedDays: [{ ...other, times: [...times] }] },
+    props,
   );
   const edit = vi.fn();
   el.addEventListener("hours-approval-edit", edit);
-  const button = root.querySelector<HTMLElement>("[data-edit-day]")!;
-  await expect.poll(() => button.shadowRoot?.querySelector("a[href]")).toBeTruthy();
+  const button =
+    source === "request"
+      ? [...root.querySelectorAll("wt-button")].find(
+          (candidate) => candidate.textContent?.trim() === "Edit",
+        )!
+      : root.querySelector<HTMLElement>("[data-edit-day]")!;
+  await expect
+    .poll(() => button.shadowRoot?.querySelector("a[href]")?.getAttribute("href"))
+    .toBe(source === "request" ? `${address}/request/request` : address);
   const link = button.shadowRoot!.querySelector("a[href]")!;
   const defaultAllowed = vi.fn();
   el.addEventListener("click", (event) => {

@@ -29,8 +29,18 @@ export function productAddress(productId: string, categoryId: string | null = nu
   return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
 }
 
-export function hoursDayAddress(personId: string, date: string): string {
-  return `/hours/person/${encodePathSegment(personId)}/day/${encodePathSegment(date)}`;
+const dayAddressSuffix = { day: null, request: null };
+export const dayAddressFields = Object.keys(dayAddressSuffix);
+export const clearedDayAddress = { dayPerson: null, ...dayAddressSuffix };
+
+export function hoursDayAddress(
+  screen: "hours" | "time-corrections",
+  personId: string,
+  date: string,
+  requestId?: string | null,
+): string {
+  const day = `/${screen}/person/${encodePathSegment(personId)}/day/${encodePathSegment(date)}`;
+  return requestId == null ? day : `${day}/request/${encodePathSegment(requestId)}`;
 }
 export function modifierListPath(kind: "extras" | "options", id?: string): string {
   const base = `${dashboardPath.basePath}/${kind}`;
@@ -110,8 +120,8 @@ export const dashboardPath: UrlPathConfig = {
     units: { view: "view", unit: "unit" },
     sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },
-    hours: { dayPerson: "person", day: "day", view: "view" },
-    "time-corrections": { dayPerson: "person", day: "day" },
+    hours: { dayPerson: "person", day: "day", request: "request", view: "view" },
+    "time-corrections": { dayPerson: "person", day: "day", request: "request" },
     "access-roles": { role: "role" },
     appearance: { theme: "theme" },
     translations: { language: "language", view: "view" },

@@ -298,9 +298,11 @@ The till's screen also owns its commands and day editor; the dashboard's uses
 uses too. Both send an answer only when `currentItem` finds the request in a fresh read of its day
 still showing what its card showed. An in-place opening from a Finished days row checks
 `finishedDayCurrent`. **Open day to propose a change** uses the same address as Finished days
-once you choose a worker and a date. A saved dashboard link uses the day picker’s read.
+once you choose a worker and a date. The dashboard supplies `requestEditHref` for **Edit** on
+a request or dispute. A saved dashboard link uses the day picker’s read.
 On Dashboard **Hours**, the picker and the day cards rendered by `dashboard-hours-record`
-link to the inline day. Both screens use `dayAddressRefusal` to validate the saved choice.
+link to the inline day. **Details** also selects its request there. Both screens use
+`dayAddressRefusal` and `dayAddressRequest` to check the saved choice.
 
 Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
 for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
