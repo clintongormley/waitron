@@ -23,6 +23,7 @@ import {
   sentGroup,
 } from "../../test/sent-row-fixtures.js";
 import { sentDishSheet } from "./sent-dish-sheet.js";
+import { expandSentDone } from "../../test/open-sent-row.js";
 import type { TillSentOrders } from "./sent-orders.js";
 import "./sent-orders.js";
 
@@ -75,7 +76,9 @@ async function moreTrigger(el: Panel): Promise<HTMLButtonElement> {
 }
 const serveN = (n: string) => es["table.row_serve_n"].replace("{n}", n);
 async function tap(el: Panel, selector: string) {
-  await userEvent.click(page.elementLocator(find(el, selector)!));
+  const target = find(el, selector)!;
+  await expandSentDone(target);
+  await userEvent.click(page.elementLocator(target));
   await el.updateComplete;
 }
 function collect(el: Panel, name: string) {
@@ -112,6 +115,17 @@ it("a tap serves nothing on its own", async () => {
   expect(serves).toEqual([]);
 });
 
+it("keeps a served dish's row open when an Undo puts the dish back to serve", async () => {
+  const dish = sentDish("bravas");
+  const el = await mount(sentCurrent([{ ...dish, servedQuantity: "1.000", servedAt: at(59) }]));
+  await tap(el, toggle("bravas"));
+  expect(find(el, "[data-served-line=bravas][data-open]")).not.toBeNull();
+  el.snapshot = { ...el.snapshot!, current: sentCurrent([dish]) };
+  await el.updateComplete;
+  expect(find(el, "[data-fired-line=bravas][data-open]")).not.toBeNull();
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
+});
+
 it("offers Serve 1 and Serve 2 on two identical portions and serves the first by line number, or both, once each", async () => {
   const el = await mount(sentCurrent([burgerDish("burger-2", 2), burgerDish("burger-1", 1)]), {
     lines: burgers,
@@ -133,12 +147,13 @@ it("offers Serve 1 and Serve 2 on two identical portions and serves the first by
   ]);
 });
 
-it("reads 1 of 3 served on one line of 3 and on three identical lines of 1", async () => {
+it("keeps the served dish apart from the two left on one line or three identical lines", async () => {
   const line = await mount(
     sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
   );
   await tap(line, toggle("bravas"));
-  expect(opened(line)).toEqual([["bravas", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(line)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
+  expect(text(find(line, "[data-served-line=bravas] .row-qty")!)).toBe("1");
   cleanupWidgets();
   const portions = await mount(
     sentCurrent([
@@ -149,7 +164,8 @@ it("reads 1 of 3 served on one line of 3 and on three identical lines of 1", asy
     { lines: [{ ...burgers[0]!, servedAt: at(55) }, burgers[1]!, burgers[2]!] },
   );
   await tap(portions, toggle("burger-2"));
-  expect(opened(portions)).toEqual([["burger-2", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(portions)).toEqual([["burger-2", null, ["Serve 1", "Serve 2"]]]);
+  expect(text(find(portions, "[data-served-line=burger-1] .row-qty")!)).toBe("1");
   const serves = collect(portions, "serve-lines");
   await tap(portions, "[data-sent-serve=one]");
   expect(serves).toEqual([{ items: [{ lineId: "burger-2", quantity: "1" }] }]);
@@ -169,10 +185,8 @@ it.each(["en", "es"] as const)(
         }),
       ]),
     );
-    const li = find(el, toggle("juice"))!.closest("li")!;
-    expect(text(li.querySelector(".row-more")!)).toBe(
-      t("table.row_served_of").replace("{served}", "100 ml").replace("{quantity}", "250 ml"),
-    );
+    expect(text(find(el, "[data-fired-line=juice] .row-qty")!)).toBe("150 ml");
+    expect(text(find(el, "[data-served-line=juice] .row-qty")!)).toBe("100 ml");
   },
 );
 
@@ -284,7 +298,7 @@ it("starts a name 28 px into the row in an order without a unit, also once its d
 });
 
 it.each([390, 1280])(
-  "at %i wide Served and the Serve buttons start under the name in an order with a unit",
+  "at %i wide a served unit is announced and the Serve buttons start under the name",
   async (width) => {
     await page.viewport(width, 800);
     for (const unit of ["rac", "millilitres of a prepared drink"]) {
@@ -300,13 +314,12 @@ it.each([390, 1280])(
         ]),
       );
       const salad = find(el, toggle("salad"))!;
-      expect(text(salad.querySelector(".row-more")!)).toBe("Served");
+      expect(salad.querySelector(".row-more")).toBeNull();
       await expect
         .element(salad)
-        .toHaveAccessibleName(new RegExp(`^1 ${unit} ?salad ?Served`, "u"));
+        .toHaveAccessibleName(new RegExp(`^1 ${unit} ?salad.*Served`, "u"));
       const left = (within: Element, selector: string) =>
         within.querySelector(selector)!.getBoundingClientRect().left;
-      expect(left(salad, ".row-more")).toBe(left(salad, ".product-name"));
       await tap(el, toggle("bravas"));
       const box = find(el, "li[data-open]")!;
       expect(left(box, "[data-sent-serve=one]"), unit).toBeCloseTo(left(box, ".product-name"), 0);
@@ -348,7 +361,8 @@ it("after Serve 1 the same row stays open and reads the new count", async () => 
     ]),
   };
   await el.updateComplete;
-  expect(opened(el)).toEqual([["bravas", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
+  expect(text(find(el, "[data-served-line=bravas] .row-qty")!)).toBe("1");
 });
 
 const focused = (el: Panel) => root(el).activeElement as HTMLElement | null;
@@ -386,7 +400,7 @@ it("keeps keyboard focus on Serve 1 while a portion is sent and after it lands",
       sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", servedAt: at(59) }),
     ]),
   );
-  expect(opened(el)).toEqual([["bravas", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
   expect(focused(el)).toBe(find(el, "li[data-open] [data-sent-serve=one]"));
   await userEvent.keyboard("{Enter}");
   expect(serves).toEqual([
@@ -395,7 +409,7 @@ it("keeps keyboard focus on Serve 1 while a portion is sent and after it lands",
   ]);
 });
 
-it("follows the open row with keyboard focus when a serve regroups it, then closes it and focuses the row holding its last portion when that row has another to serve", async () => {
+it("follows the open row with keyboard focus while it has dishes left, then focuses More on the served row", async () => {
   const ready = { readyAt: at(55) };
   const el = await mount(
     sentCurrent([
@@ -433,8 +447,11 @@ it("follows the open row with keyboard focus when a serve regroups it, then clos
     ]),
     [burgers[0]!, ...burgers.slice(1).map((line) => ({ ...line, servedAt: at(59) }))],
   );
-  expect(opened(el)).toEqual([]);
-  expect(focused(el)).toBe(find(el, toggle("burger-1")));
+  expect(opened(el)).toEqual([["burger-2", null, []]]);
+  expect(focused(el)).toBe(find(el, '[data-served-line="burger-2"] [data-sent-more]'));
+  expect(
+    find(el, '[data-fired-line="burger-1"] [data-sent-row]')?.getAttribute("aria-expanded"),
+  ).toBe("false");
   expect(serves).toEqual([
     { items: [{ lineId: "burger-2", quantity: "1" }] },
     { items: [{ lineId: "burger-3", quantity: "1" }] },
@@ -495,7 +512,7 @@ it("leaves focus where the browser puts it after a pointer press on Serve, while
       sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", servedAt: at(59) }),
     ]),
   );
-  expect(opened(el)).toEqual([["bravas", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
   expect(focused(el)).toBe(where);
 });
 
@@ -562,8 +579,8 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
     ),
   );
   await tap(el, toggle("done"));
-  // Its second line already reads Served, so no count repeats it.
-  expect(text(find(el, "li[data-open] .row-more")!)).toBe("Served");
+  expect(find(el, "li[data-open] .row-more")).toBeNull();
+  await expect.element(find(el, "li[data-open] [data-sent-row]")!).toHaveAccessibleName(/Served/);
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
   for (const line of ["done", "waiting", "held"]) {
     if (line !== "done") await tap(el, toggle(line));
@@ -707,7 +724,7 @@ it("sends nothing when any portion of the row changed since it was drawn", async
   rest.click();
   expect(serves).toEqual([]);
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-1", "1 of 2 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["burger-1", null, ["Serve 1"]]]);
 });
 
 it("sends nothing on one line whose quantity changed since it was drawn", async () => {
@@ -1002,7 +1019,7 @@ it.each<[string, (el: Panel) => Promise<void> | void]>([
   expect(details).toEqual([]);
 });
 
-it("follows the open row when Serve 1 joins its portion to another row, and closes once that row has a portion of its own to serve", async () => {
+it("follows the open row when Serve 1 splits the portion and keeps the served row open at the end", async () => {
   const ready = { readyAt: at(55) };
   const el = await mount(
     sentCurrent([
@@ -1043,7 +1060,7 @@ it("follows the open row when Serve 1 joins its portion to another row, and clos
   };
   el.lines = [burgers[0]!, ...burgers.slice(1).map((line) => ({ ...line, servedAt: at(59) }))];
   await el.updateComplete;
-  expect(opened(el)).toEqual([]);
+  expect(opened(el)).toEqual([["burger-2", null, []]]);
   expect(find(el, "[data-sent-serve]")).toBeNull();
 });
 
@@ -1070,7 +1087,8 @@ it("follows what the row held when it was served from, not when it was opened", 
   };
   el.lines = [{ ...burgers[0]!, servedAt: at(59) }, burgers[1]!];
   await el.updateComplete;
-  expect(opened(el)).toEqual([]);
+  expect(opened(el)).toEqual([["burger-1", null, []]]);
+  expect(find(el, "[data-fired-line=burger-2][data-open]")).toBeNull();
 });
 
 it("keeps the row open when the bill's new lines are drawn before its new current orders", async () => {
@@ -1083,7 +1101,7 @@ it("keeps the row open when the bill's new lines are drawn before its new curren
     { lines: [{ ...burgers[0]!, servedAt: at(50), movable: false }, ...burgers.slice(1)] },
   );
   await tap(el, toggle("burger-2"));
-  expect(opened(el)).toEqual([["burger-2", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["burger-2", null, ["Serve 1", "Serve 2"]]]);
   await tap(el, "[data-sent-serve=one]");
   el.lines = [
     { ...burgers[0]!, servedAt: at(50), movable: false },
@@ -1100,7 +1118,7 @@ it("keeps the row open when the bill's new lines are drawn before its new curren
     ]),
   };
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-3", "2 of 3 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
 });
 
 it("Serve 1 until nothing is left keeps the same row open, with no Serve", async () => {
@@ -1113,7 +1131,7 @@ it("Serve 1 until nothing is left keeps the same row open, with no Serve", async
     ]);
   el.snapshot = { ...el.snapshot!, current: servedOf("1.000") };
   await el.updateComplete;
-  expect(opened(el)).toEqual([["bravas", "1 of 2 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
   await tap(el, "[data-sent-serve=one]");
   el.snapshot = { ...el.snapshot!, current: servedOf("2.000") };
   await el.updateComplete;
@@ -1253,9 +1271,10 @@ it.each<[string, CurrentOrders]>([
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
   const opens = collect(el, "sent-row-opened");
+  const dish = find(el, toggle("bravas"))!;
+  await expandSentDone(dish);
   let presses = 0;
   el.parentElement!.addEventListener("pointerdown", () => presses++);
-  const dish = find(el, toggle("bravas"))!;
   await userEvent.click(dish, { delay: 600 });
   await el.updateComplete;
   expect(opened(el).map(([line]) => line)).toEqual(["bravas"]);
@@ -1285,7 +1304,9 @@ it("holding a dish while busy opens its row, and serves nothing", async () => {
 
 it("draws the opened row as the new rows' box, its text in full colour and weight", async () => {
   const el = await mount(
-    sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
+    sentCurrent([
+      sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", readyAt: at(59) }),
+    ]),
   );
   const li = find(el, "[data-fired-line=bravas]")!;
   const closedQty = getComputedStyle(li.querySelector(".row-qty")!).fontWeight;
@@ -1335,13 +1356,10 @@ it("reads the count and Serve words in Spanish", async () => {
     sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
   );
   await tap(el, toggle("bravas"));
-  expect(opened(el)).toEqual([
-    [
-      "bravas",
-      es["table.row_served_of"].replace("{served}", "1").replace("{quantity}", "3"),
-      [serveN("1"), serveN("2")],
-    ],
-  ]);
+  expect(opened(el)).toEqual([["bravas", null, [serveN("1"), serveN("2")]]]);
+  await expect
+    .element(find(el, '[data-served-line="bravas"] [data-sent-row]')!)
+    .toHaveAccessibleName(new RegExp(es["table.row_served"]));
 });
 
 it.each([390, 844, 1280])(
@@ -1522,8 +1540,8 @@ it.each([
 );
 
 it.each([
-  ["en", "€23.40", "€5.50"],
-  ["es", "23,40 €", "5,50 €"],
+  ["en", "€15.60", "€5.50"],
+  ["es", "15,60 €", "5,50 €"],
 ] as const)(
   "in %s, in an upright 800 px till's box, opened Croquettes and closed Almond cake keep their names on one line",
   async (locale, croquettes, cake) => {
@@ -1598,26 +1616,27 @@ function computed(el: Panel, property: "color" | "marginTop", value: string): st
   return want;
 }
 
-it("an opened part-served row keeps its count on its second line, where the closed row draws it", async () => {
+it("opening a split row keeps its own count and its kitchen note in place", async () => {
   const el = await mount(
     sentCurrent([
       sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", note: "no salt" }),
     ]),
   );
   const li = find(el, "[data-fired-line=bravas]")!;
-  const more = () => text(li.querySelector(".row-more")!);
+  const quantity = () => text(li.querySelector(".row-qty")!);
   const under = () => {
     const name = rectOf(li, ".row-name");
-    const second = rectOf(li, ".row-more");
+    const second = rectOf(li, ".row-note");
     return [second.left - name.left, second.top - name.bottom];
   };
-  expect(more()).toBe("1 of 3 served");
+  expect(quantity()).toBe("2");
+  expect(text(find(el, "[data-served-line=bravas] .row-qty")!)).toBe("1");
   const closed = under();
   expect(text(li.querySelector(".row-note")!)).toBe(`${t("line.note.kitchen")}: no salt`);
   await tap(el, toggle("bravas"));
   expect(li.hasAttribute("data-open")).toBe(true);
-  expect(more()).toBe("1 of 3 served");
-  expect(li.querySelectorAll(".row-more")).toHaveLength(1);
+  expect(quantity()).toBe("2");
+  expect(li.querySelector(".row-more")).toBeNull();
   expect(text(li.querySelector(".row-note")!)).toBe(`${t("line.note.kitchen")}: no salt`);
   expect(li.querySelector("[data-sent-open-count], .sent-open-count")).toBeNull();
   const open = under();
@@ -1685,7 +1704,7 @@ it("More opens the menu sheet and asks for the dish's details, without serving",
   };
   expect(more.bottomSheet).toBe(true);
   expect(more.icon).toBe("kebab");
-  expect(more.getAttribute("sheet-label")).toBe("3 Burger");
+  expect(more.getAttribute("sheet-label")).toBe("2 Burger");
   const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
   expect(trigger.getAttribute("aria-label")).toBe("More for Burger");
   expect(details).toEqual([]);

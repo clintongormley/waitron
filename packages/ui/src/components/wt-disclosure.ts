@@ -105,6 +105,12 @@ export class WtDisclosure extends LitElement {
         background: var(--wt-color-surface-lifted-subtle);
       }
 
+      @media (hover: none) {
+        :host([leading-marker]:not([has-error])) .header:hover:not(:focus-visible) {
+          background: transparent;
+        }
+      }
+
       .header:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: calc(-1 * var(--wt-focus-offset));

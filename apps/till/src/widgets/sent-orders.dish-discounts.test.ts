@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { CurrentOrders } from "../api/kitchen-api.js";
@@ -7,6 +6,7 @@ import type { BillDiscountsView, TillBillDiscountRow } from "./bill-discount-row
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { at, now, sentCurrent, sentDish } from "../../test/sent-row-fixtures.js";
+import { openSentRow } from "../../test/open-sent-row.js";
 import "./sent-orders.js";
 
 type Panel = LitElement & {
@@ -106,11 +106,8 @@ it("puts a served dish's discount below the opened row's Served, which stays str
     servedAt: new Date(now - 1000).toISOString(),
   });
   const el = await mount(sentCurrent([done]), [onLine("d-burger", "burger")]);
-  const button = el.shadowRoot!.querySelector<HTMLElement>('[data-sent-row="burger"]')!;
-  await userEvent.click(page.elementLocator(button));
-  await el.updateComplete;
-
-  const li = el.shadowRoot!.querySelector<HTMLElement>("li[data-open]")!;
+  const li = await openSentRow(el, "burger", "served");
+  const button = li.querySelector<HTMLElement>("[data-sent-row]")!;
   const state = li.querySelector<HTMLElement>("[data-sent-open-state]")!;
   expect(state.textContent!.trim()).toBe("Served");
   const [row] = await rowsIn(li);

@@ -14,6 +14,14 @@ export async function expandSentCourse(heading: HTMLElementTagNameMap["wt-course
   await ((heading.getRootNode() as ShadowRoot).host as LitElement).updateComplete;
 }
 
+export async function expandSentDone(target: Element): Promise<void> {
+  const done = target.closest<HTMLElementTagNameMap["wt-disclosure"]>("wt-disclosure[data-done]");
+  if (done === null || done.open) return;
+  await done.updateComplete;
+  await userEvent.click(done.shadowRoot!.querySelector("button")!);
+  await done.whenSettled();
+}
+
 /** A sent row's own button (`data-sent-row`), the row picked by `kind` when given. */
 export function sentRowButton(
   panel: LitElement,
@@ -40,12 +48,7 @@ export async function openSentRow(
   kind?: SentRowKind,
 ): Promise<HTMLLIElement> {
   const button = sentRowButton(panel, lineId, kind);
-  const done = button.closest<HTMLElementTagNameMap["wt-disclosure"]>("wt-disclosure[data-done]");
-  if (done !== null && !done.open) {
-    await done.updateComplete;
-    await userEvent.click(done.shadowRoot!.querySelector("button")!);
-    await done.whenSettled();
-  }
+  await expandSentDone(button);
   const heading = button.closest("section[data-sent-section]")?.querySelector("wt-course-heading");
   if (heading) await expandSentCourse(heading);
   expect(button.checkVisibility(), `the sent row for ${lineId} is visible`).toBe(true);

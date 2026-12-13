@@ -52,7 +52,12 @@ import { HeldHeadingDrag } from "./sent-heading-drag.js";
 import { buildSentModel, type SentModel, sliceId } from "./sent-orders-model.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
-import { courseDishCount, courseKey, courseSections, doneCourses } from "./sent-course-sections.js";
+import {
+  CourseCompletion,
+  courseDishCount,
+  courseKey,
+  doneCourses,
+} from "./sent-course-sections.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -119,6 +124,7 @@ export class TillSentOrders extends LitElement {
   ) => TemplateResult | typeof nothing;
   #opening = "";
   #doneOpen = false;
+  readonly #courses = new CourseCompletion();
   readonly #courseOpen = new Map<string, boolean>();
   readonly #open = new OpenSentRow();
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
@@ -274,6 +280,8 @@ export class TillSentOrders extends LitElement {
     if (changed.has("hasDraft")) this.#courseOpen.clear();
     if (this.#headingPress && !this.#canReorder(this.#headingPress.expected))
       this.#releaseHeading();
+    const model = this.#model();
+    this.#courses.update(opening, model === null ? null : (this.#pressedModel ?? model).sections);
     const rows = this.#rowsOfModel();
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
@@ -294,8 +302,7 @@ export class TillSentOrders extends LitElement {
   #closeFoldedRow(row: Element, focused: Element | null): void {
     const id = row.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
     if (id === undefined) return;
-    const { done } = courseSections(this.#model()?.sections ?? [], this.#displayNow());
-    const completed = done.some(({ section }) => courseKey(section) === id);
+    const completed = this.#courses.done.some(({ section }) => courseKey(section) === id);
     if (completed ? this.#doneOpen : (this.#courseOpen.get(id) ?? !this.hasDraft)) return;
     this.#open.close();
     this.#unfolded = undefined;
@@ -322,9 +329,8 @@ export class TillSentOrders extends LitElement {
     clearTimeout(this.#ageTimer);
     if (this.now !== undefined) return;
     const sections = this.#model()?.sections ?? [];
-    const nextDone = courseSections(sections, Date.now()).next;
     const ready = sections.some((section) => section.rows.some((row) => row.state === "ready"));
-    const delay = Math.min(nextDone - Date.now(), ready ? 20_000 : Infinity);
+    const delay = Math.min(this.#courses.next - performance.now(), ready ? 20_000 : Infinity);
     if (Number.isFinite(delay)) this.#ageTimer = setTimeout(() => this.requestUpdate(), delay);
     const dueAt = reminderDueAt(this.#current()?.reminder);
     if (Number.isFinite(dueAt)) {
@@ -798,14 +804,6 @@ export class TillSentOrders extends LitElement {
         .expanded=${expanded}
         @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
           this.#courseOpen.set(id, event.detail.open);
-          if (
-            !event.detail.open &&
-            this.renderRoot
-              .querySelector("li[data-open]")
-              ?.closest("[data-sent-section]")
-              ?.getAttribute("data-sent-section") === id
-          )
-            this.closeOpen();
           this.requestUpdate();
         }}
       >
@@ -967,7 +965,7 @@ export class TillSentOrders extends LitElement {
     if (!model || !this.#drawn) return nothing;
     const expected = this.#heldOrder()!;
     const now = this.#displayNow();
-    const courses = courseSections(model.sections, now);
+    const courses = this.#courses;
     const saved =
       this.tablePayFirst &&
       model.sections.some(({ group, rows }) => group === null && rows.some(rowAwaitsPayment));

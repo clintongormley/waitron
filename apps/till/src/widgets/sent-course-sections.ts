@@ -17,19 +17,42 @@ function servedAt(section: SentSection): number {
 
 export const courseKey = (section: SentSection): string => section.group?.id ?? "";
 
-export function courseSections(sections: readonly SentSection[], now: number) {
-  const active: SentSection[] = [];
-  const done: { section: SentSection; servedAt: number }[] = [];
-  let next = Infinity;
-  for (const section of sections) {
-    const at = servedAt(section);
-    if (at + UNDO_MS <= now) done.push({ section, servedAt: at });
-    else {
-      active.push(section);
-      if (Number.isFinite(at)) next = Math.min(next, at + UNDO_MS);
+export class CourseCompletion {
+  #opening?: string;
+  #readyAt?: Map<string, number>;
+  active: SentSection[] = [];
+  done: { section: SentSection; servedAt: number }[] = [];
+  next = Infinity;
+
+  update(opening: string, sections: readonly SentSection[] | null): void {
+    this.active = [];
+    this.done = [];
+    this.next = Infinity;
+    if (opening !== this.#opening) this.#readyAt = undefined;
+    this.#opening = opening;
+    if (!sections) return;
+
+    const now = performance.now();
+    const deadlines = new Map<string, number>();
+    for (const section of sections) {
+      const at = servedAt(section);
+      if (!Number.isFinite(at)) {
+        this.active.push(section);
+        continue;
+      }
+      const key = courseKey(section);
+      // The first read shows past service under Done. Later reads start the wait once.
+      const readyAt =
+        this.#readyAt?.get(key) ?? (this.#readyAt === undefined ? now : now + UNDO_MS);
+      deadlines.set(key, readyAt);
+      if (readyAt <= now) this.done.push({ section, servedAt: at });
+      else {
+        this.active.push(section);
+        this.next = Math.min(this.next, readyAt);
+      }
     }
+    this.#readyAt = deadlines;
   }
-  return { active, done, next };
 }
 
 export function courseDishCount(sections: readonly SentSection[], completed = false): string {
@@ -45,11 +68,13 @@ export function courseDishCount(sections: readonly SentSection[], completed = fa
       })
     );
   }, 0);
+  if (!countServed && sections.every((section) => section.title.state !== "held"))
+    return `${count} ${t("floor.to_serve")}`;
   return countText(count, "table.move_dishes_count", "table.move_dishes_count_one");
 }
 
 export function doneCourses(
-  done: ReturnType<typeof courseSections>["done"],
+  done: CourseCompletion["done"],
   open: boolean,
   toggle: (event: CustomEvent<{ open: boolean }>) => void,
   sectionView: (section: SentSection, state: string) => TemplateResult,

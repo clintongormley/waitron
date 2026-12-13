@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { decimal, type BillSetMenuState } from "@waitron/shared";
@@ -136,23 +136,30 @@ it("stays absent until this bill has sent food in the current visit's snapshot",
 
 it("keeps a fully served course visible for ten seconds before moving it into collapsed Done", async () => {
   const servedAt = at(59);
-  const el = await mount(
-    current(
+  const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => {
+    steady.mockRestore();
+  });
+  const drinks = row("Beer", { quantity: "3.000" });
+  const el = await mount(current([], [group("drinks", [drinks], { state: "fired" })]), {
+    now: Date.parse(servedAt) + 9999,
+  });
+  el.snapshot = {
+    ...el.snapshot!,
+    current: current(
       [],
-      [
-        group("drinks", [row("Beer", { quantity: "3.000", servedQuantity: "3.000", servedAt })], {
-          state: "fired",
-        }),
-      ],
+      [group("drinks", [{ ...drinks, servedQuantity: "3.000", servedAt }], { state: "fired" })],
     ),
-    { now: Date.parse(servedAt) + 9999 },
-  );
+  };
+  await el.updateComplete;
+  steady.mockReturnValue(9999);
   const section = "[data-sent-section=drinks]";
   expect(find(el, `${section} [data-served-line=Beer]`).checkVisibility()).toBe(true);
   expect(root(el).querySelector("wt-disclosure[data-done]")).toBeNull();
   await openRow(el, `${section} [data-served-line=Beer]`);
   const rowButton = find(el, `${section} [data-sent-row=Beer]`);
   expect(root(el).activeElement).toBe(rowButton);
+  steady.mockReturnValue(10000);
   el.now += 1;
   await el.updateComplete;
   const done = root(el).querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
@@ -189,12 +196,14 @@ it("folds earlier courses when the first dish is drafted and opens them again af
   expect(root(el).querySelector("li[data-open]")).toBeNull();
   await expect.poll(() => heading.shadowRoot!.activeElement).toBe(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  expect(text(heading.querySelector('[slot="end"]')!)).toBe("1 dish");
+  expect(text(heading.querySelector('[slot="end"]')!)).toBe("1 to serve");
   await userEvent.click(page.elementLocator(toggle));
   await el.updateComplete;
   expect(beer.checkVisibility()).toBe(true);
+  await openRow(el, "[data-fired-line=Beer]");
   await userEvent.click(page.elementLocator(toggle));
   await el.updateComplete;
+  expect(root(el).querySelector("li[data-open]")).toBeNull();
   el.hasDraft = false;
   await el.updateComplete;
   expect(beer.checkVisibility()).toBe(true);
@@ -202,12 +211,41 @@ it("folds earlier courses when the first dish is drafted and opens them again af
 
 it("keeps the dish count on a folded course during the ten seconds before Done", async () => {
   const servedAt = at(59);
-  const el = await mount(
-    current([row("Beer", { quantity: "3.000", servedQuantity: "3.000", servedAt })]),
-    { hasDraft: true, now: Date.parse(servedAt) + 9999 },
-  );
+  const beer = row("Beer", { quantity: "3.000" });
+  const el = await mount(current([beer]), { hasDraft: true, now: Date.parse(servedAt) });
+  el.snapshot = {
+    ...el.snapshot!,
+    current: current([{ ...beer, servedQuantity: "3.000", servedAt }]),
+  };
+  await el.updateComplete;
   expect(text(find(el, "wt-course-heading [slot=end]"))).toBe("3 dishes");
 });
+
+it.each([
+  ["en", "2 to serve", "2 dishes"],
+  ["es", `2 ${es["floor.to_serve"]}`, es["table.move_dishes_count"].replace("{n}", "2")],
+] as const)(
+  "names the serving count separately from held dishes in %s",
+  async (locale, serve, held) => {
+    setLocale(locale);
+    const el = await mount(
+      current(
+        [],
+        [
+          group(
+            "drinks",
+            [row("Beer", { quantity: "5.000", servedQuantity: "3.000", servedAt: at(59) })],
+            { state: "fired" },
+          ),
+          group("desserts", [row("Flan", { quantity: "2.000", released: false })]),
+        ],
+      ),
+      { hasDraft: true },
+    );
+    expect(text(find(el, '[data-sent-section="drinks"] [slot="end"]'))).toBe(serve);
+    expect(text(find(el, '[data-sent-section="desserts"] [slot="end"]'))).toBe(held);
+  },
+);
 
 it("draws every row with a hidden level-2 Sent heading and level-3 section headings", async () => {
   const el = await mount(
@@ -953,22 +991,21 @@ it.each(["en", "es"] as const)(
 );
 
 it("draws a disabled Serve all quiet, not teal", async () => {
-  const el = await mount(
+  const beer = row("beer");
+  const order = (dish: CurrentOrderRow) =>
     current(
       [],
       [
-        group(
-          "served",
-          [row("beer", { servedQuantity: "1.000", servedAt: new Date(now - 1000).toISOString() })],
-          {
-            state: "fired",
-            firedAt: at(48),
-          },
-        ),
+        group("served", [dish], { state: "fired", firedAt: at(48) }),
         group("fired", [row("wine")], { position: 2, state: "fired", firedAt: at(48) }),
       ],
-    ),
-  );
+    );
+  const el = await mount(order(beer));
+  el.snapshot = {
+    ...el.snapshot!,
+    current: order({ ...beer, servedQuantity: "1.000", servedAt: at(59) }),
+  };
+  await el.updateComplete;
   el.style.setProperty("--wt-color-primary-text", "rgb(1, 2, 3)");
   const colour = (id: string) =>
     getComputedStyle(
@@ -1312,7 +1349,10 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
     ),
   );
   const details = collect(el, "sent-line-info");
-  expect(second(el, "[data-served-line=served]")).toBe("Served");
+  expect(second(el, "[data-served-line=served]")).toBe("");
+  await expect
+    .element(find(el, "[data-served-line=served] [data-sent-row]"))
+    .toHaveAccessibleName(/Served/);
   expect(text(find(el, "[data-served-line=served] .row-note"))).toBe(
     `${t("line.note.kitchen")}: No salt`,
   );
@@ -1548,27 +1588,44 @@ it("refreshes Ready N min every 20 seconds while a fired row shows, and runs no 
   }
 });
 
-it("moves a wholly served course into Done without a server read", async () => {
-  vi.useFakeTimers({
-    toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"],
-  });
-  try {
-    vi.setSystemTime(Date.parse(at(50)));
-    const done = row("done", { servedQuantity: "1.000", servedAt: at(50) });
-    const el = await mount(current([], [group("g", [done], { state: "fired", firedAt: at(48) })]), {
-      now: undefined,
+it.each([-30_000, 30_000])(
+  "moves a course into Done after ten seconds with the till clock offset by %i ms",
+  async (offset) => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date", "performance"],
     });
-    const active = "[data-sent-panel] > [data-sent-section=g]";
-    expect(find(el, active)).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(9999);
-    expect(find(el, active)).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
-    await el.updateComplete;
-    expect(find(el, active)).toBeNull();
-    expect(find(el, "[data-done] [data-sent-section=g]")).not.toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
+    try {
+      const servedAt = at(50);
+      vi.setSystemTime(Date.parse(servedAt) + offset);
+      const beer = row("Beer");
+      const orders = (dish: CurrentOrderRow) =>
+        current([], [group("g", [dish], { state: "fired", firedAt: at(48) })]);
+      const el = await mount(orders(beer), { now: undefined });
+      el.snapshot = {
+        ...el.snapshot!,
+        current: orders({ ...beer, servedQuantity: "1.000", servedAt }),
+      };
+      await el.updateComplete;
+      const active = "[data-sent-panel] > [data-sent-section=g]";
+      expect(find(el, active)).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(find(el, active)).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      await el.updateComplete;
+      expect(find(el, active)).toBeNull();
+      expect(find(el, "[data-done] [data-sent-section=g]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("puts a course already served when the bill opens straight into Done", async () => {
+  const servedAt = at(50);
+  const el = await mount(current([row("Beer", { servedQuantity: "1.000", servedAt })]), {
+    now: Date.parse(servedAt) - 30_000,
+  });
+  expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
 });
 
 it("moves fired ages on their own clocks, redrawing the list only while a Ready age shows", async () => {
@@ -1684,6 +1741,10 @@ it("shows identical portions in separate served and active rows, and serves only
   );
   expect(shownLines(el, "data-fired-line")).toEqual([["burger-2", "2", "Burger", "€19.00"]]);
   expect(shownLines(el, "data-served-line")).toEqual([["burger-1", "1", "Burger", "€9.50"]]);
+  const served = find(el, "[data-served-line] [data-sent-row]");
+  expect(served.querySelector(".row-more")).toBeNull();
+  expect(served.querySelector('wt-icon[name="check"]')).not.toBeNull();
+  await expect.element(page.elementLocator(served)).toHaveAccessibleName(/Served/);
   expect(getComputedStyle(find(el, "[data-fired-line] .row-name")).color).not.toBe(
     getComputedStyle(find(el, "[data-served-line] .row-name")).color,
   );
@@ -1861,7 +1922,10 @@ describe("A773 at the pass", () => {
     expect(find(el, "wt-course-heading").shadowRoot!.querySelector('[part="mark"]')).toBeNull();
     expect(find(el, "[data-serve-all]")).toBeTruthy();
     expect(second(el, "[data-fired-line=burger]")).toBe("");
-    expect(second(el, "[data-served-line=done]")).toBe(es["table.row_served"]);
+    expect(second(el, "[data-served-line=done]")).toBe("");
+    await expect
+      .element(find(el, "[data-served-line=done] [data-sent-row]"))
+      .toHaveAccessibleName(new RegExp(es["table.row_served"]));
   });
 
   it("says a dish is at the pass while one of its kitchen items waits there, though its own has fired", async () => {

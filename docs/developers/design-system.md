@@ -1554,7 +1554,8 @@ text and the words in the accessible heading. Use `mark-action` when staff can c
 from the heading itself. The `mark` part exposes the badge’s outer box. The text inside the badge
 uses the lozenge’s colour and font-size tokens.
 
-Set `.expanded` on `wt-course-heading` to draw the title as a toggle with a leading triangle.
+Set `.expanded` on `wt-course-heading` to draw the title as a toggle with a leading triangle while
+keeping its separate actions outside the toggle.
 Handle `wt-toggle` with `{ open }` to update the value and show or hide your rows. The `end` slot
 holds separate actions or a count. Calling `focus()` on a heading with `.expanded` set focuses its
 toggle.

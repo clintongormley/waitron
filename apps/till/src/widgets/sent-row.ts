@@ -76,6 +76,7 @@ export function sentStateWords(
  * open. */
 function stateText(view: SentRowView): TemplateResult | string | undefined {
   const heldPortion = view.portion !== undefined && view.row.state === "held";
+  if (view.row.state === "served" && view.portion === undefined) return undefined;
   if ((view.row.state === view.heading && !heldPortion) || view.hideState === true)
     return undefined;
   return sentRowStateWords(view.row, view.now, view.heldNow);
@@ -158,6 +159,11 @@ export function sentRow(view: SentRowView): TemplateResult {
       @click=${view.open}
     >
       ${contents}
+      ${
+        row.state === "served" && view.portion === undefined
+          ? html`<span class="visually-hidden">${t("table.row_served")}</span>`
+          : nothing
+      }
     </button>
     ${view.opened} ${view.under ?? nothing}
     ${view.end ?? nothing}${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}

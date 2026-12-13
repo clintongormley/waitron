@@ -18,6 +18,7 @@ import {
 } from "../../test/sent-row-fixtures.js";
 import { toRow } from "../state/sent-sections.js";
 import { sentPortions } from "../state/sent-portions.js";
+import { expandSentDone } from "../../test/open-sent-row.js";
 import "./sent-orders.js";
 
 type Panel = LitElement & {
@@ -73,6 +74,7 @@ const portions = (el: Panel) => [
 ];
 async function tap(el: Panel, target: string | HTMLElement) {
   const node = typeof target === "string" ? find(el, target)! : target;
+  await expandSentDone(node);
   await userEvent.click(page.elementLocator(node));
   await el.updateComplete;
 }
@@ -366,7 +368,8 @@ it("serving one portion leaves the row unfolded, and a served portion offers no 
   await el.updateComplete;
   expect(expanded(el, "burger-1")).toBe("true");
   expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
-  expect(opened(el)).toEqual([[false, "Served", []]]);
+  expect(opened(el)).toEqual([[false, null, []]]);
+  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
 });
 
 /** As the app draws a serve: the list busy, the bill's new `lines` drawn first, then the new
@@ -424,7 +427,8 @@ it("keeps the row unfolded when serving its first portion moves that portion to 
     ["1", null, "€9.50"],
     ["1", null, "€9.50"],
   ]);
-  expect(opened(el)).toEqual([[false, "Served", []]]);
+  expect(opened(el)).toEqual([[false, null, []]]);
+  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
   // Opening the other row unfolds it, and folds this one: one row is open and unfolded at a time.
   await tap(el, rowButton(el, "burger-0"));
   expect(expanded(el, "burger-0")).toBe("true");
@@ -460,7 +464,8 @@ it("keeps a served portion's box drawn, and its row unfolded, through the draw o
   );
   expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
   expect(find(el, 'li[data-served-line="burger-1"][data-open]')).not.toBeNull();
-  expect(opened(el)).toEqual([[false, "Served", []]]);
+  expect(opened(el)).toEqual([[false, null, []]]);
+  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
 });
 
 it("keeps a served portion open, reading Served, when the bill's new lines are drawn before its new current orders", async () => {
@@ -555,7 +560,8 @@ it("moves a box opened on one line of 3 to the dish its Serve 1 served", async (
   await el.updateComplete;
   expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
   expect(find(el, "li[data-served][data-open]")).not.toBeNull();
-  expect(opened(el)).toEqual([[false, "Served", []]]);
+  expect(opened(el)).toEqual([[false, null, []]]);
+  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
   await tapPortion(el, 1);
   await tap(el, "li[data-open] [data-sent-serve=one]");
   el.snapshot = {
@@ -805,7 +811,8 @@ async function servedPortionOpen() {
     ]),
     () => {},
   );
-  expect(opened(el)).toEqual([[false, "Served", []]]);
+  expect(opened(el)).toEqual([[false, null, []]]);
+  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
   return el;
 }
 const unservedAgain = () =>
@@ -1017,15 +1024,15 @@ it("draws the arrow level with the price on a row with a second line, and centre
   const li = (line: string) => rowOf(el, line);
   const icon = (line: string) => iconMiddle(el, line);
   const level = (line: string) => expectLevel(el, line);
-  for (const line of ["bravas", "water"]) {
-    expect(li(line).querySelector(".row-more")).not.toBeNull();
+  expect(li("bravas").querySelector(".row-more")).not.toBeNull();
+  level("bravas");
+  expect(find(el, arrow("bravas"))!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  for (const line of ["water", "beer"]) {
+    const row = li(line);
+    expect(row.querySelector(".row-more")).toBeNull();
+    expect(icon(line)).toBeCloseTo(row.getBoundingClientRect().top + row.clientHeight / 2, 0);
     level(line);
-    expect(find(el, arrow(line))!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
-  expect(li("beer").querySelector(".row-more")).toBeNull();
-  const beer = li("beer");
-  expect(icon("beer")).toBeCloseTo(beer.getBoundingClientRect().top + beer.clientHeight / 2, 0);
-  level("beer");
   await tap(el, `li:not([data-sent-portion]) [data-sent-row="bravas"]`);
   expect(find(el, "li[data-open] [data-sent-serve]")).not.toBeNull();
   level("bravas");

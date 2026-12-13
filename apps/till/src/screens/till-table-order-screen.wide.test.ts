@@ -1443,7 +1443,8 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       const rows = Array.from({ length: 2 }, (_, n) =>
         row(`l-${n}`, `Sent dish ${n}`, "1.000", { lineNo: n + 1 }),
       );
-      const height = source === "the bill's lines" ? 824 : 802;
+      // The current-orders heading is folded while a draft is open.
+      const height = source === "the bill's lines" ? 824 : 698;
       const { el } = await inWideShell(1280, height, {
         ...order(2, 7),
         ...(source === "the bill's lines"

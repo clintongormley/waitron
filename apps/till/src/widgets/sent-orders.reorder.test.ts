@@ -213,6 +213,7 @@ it("keeps the held course title reachable by a pointer when its heading can fold
   await userEvent.click(page.elementLocator(title), { force: true });
   expect(pressed).toBe(true);
   expect(q(el, '[data-held-group="g3"] ul').checkVisibility()).toBe(false);
+  expect(q(el, '[data-group-fire="g3"]')).toBeNull();
 });
 
 function pointer(target: EventTarget, type: string, x: number, y: number) {
