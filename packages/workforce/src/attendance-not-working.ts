@@ -1,8 +1,9 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { cancelUnclaimedAttendanceMail, reopenAttendanceMail } from "./attendance-mail.js";
 import { readRotaSubjects } from "./attendance-subjects.js";
 import { attendanceQuestions } from "./schema/attendance.js";
+import { attendanceAnswers } from "./schema/attendance-responses.js";
 import type { AttendanceFact, PlannedAttendanceShift } from "./attendance-types.js";
 import {
   compareFacts,
@@ -108,7 +109,10 @@ export interface NotWorkingAnswers {
 const shiftTimes = (shift: { startsAt: string; endsAt: string }) =>
   `${Date.parse(shift.startsAt)}/${Date.parse(shift.endsAt)}`;
 
-/** What each person said they were not working for on one attendance day. */
+/**
+ * What each person said they were not working for on one attendance day, and the till uses on a card
+ * their own request answers: those are not asked about again while that request stands.
+ */
 export async function readNotWorkingAnswers(
   tx: Transaction,
   attendanceDayId: string,
@@ -125,7 +129,36 @@ export async function readNotWorkingAnswers(
     )
     .orderBy(desc(attendanceQuestions.shiftKey));
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const closed = rows.filter((row) => closedNotWorking(rootIn(byId, row)));
+  const resolvedTillUse = rows.filter(
+    (row) => isTillUseQuestionKey(row.shiftKey) && row.resolvedByEntryId !== null,
+  );
+  const requested = new Set(
+    resolvedTillUse.length === 0
+      ? []
+      : (
+          await tx
+            .select({
+              questionId: attendanceAnswers.questionId,
+              entryIds: attendanceAnswers.entryIds,
+            })
+            .from(attendanceAnswers)
+            .where(
+              and(
+                eq(attendanceAnswers.action, "request"),
+                inArray(
+                  attendanceAnswers.questionId,
+                  resolvedTillUse.map((row) => row.id),
+                ),
+              ),
+            )
+        ).flatMap(({ questionId, entryIds }) => entryIds.map((id) => `${questionId}/${id}`)),
+  );
+  const answeredByRequest = (row: QuestionRow) =>
+    requested.has(`${row.id}/${row.resolvedByEntryId}`);
+  const closed = rows.filter((row) => {
+    const root = rootIn(byId, row);
+    return closedNotWorking(root) || answeredByRequest(root);
+  });
   const rotaShifts = await readRotaSubjects(tx, closed);
   const people = new Map<
     string,
@@ -154,7 +187,7 @@ export async function readNotWorkingAnswers(
     own.closedKeys.add(row.shiftKey);
     const shift = rotaShifts.get(rotaShiftIdOf(row.shiftKey) ?? "");
     if (shift) own.shifts.add(shiftTimes(shift));
-    if (closedNotWorking(row) && isTillUseQuestionKey(row.shiftKey))
+    if ((closedNotWorking(row) && isTillUseQuestionKey(row.shiftKey)) || answeredByRequest(row))
       for (const key of row.evidenceKeys) own.tillUses.add(tillUseOf(key));
   }
   for (const row of rows) {

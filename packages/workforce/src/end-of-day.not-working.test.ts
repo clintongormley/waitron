@@ -456,3 +456,100 @@ describe("a rota shift that joined a till use's card and then left the rota", ()
     expect(await pendingMail()).toEqual([]);
   });
 });
+
+describe("a till use answered by a worker's whole-day request", () => {
+  const tillUse = "2026-01-05T16:52:00.000Z";
+  const facts = () => use(tillUse);
+  const time = (target: api.AttendanceChange["target"], at: string): api.AttendanceChange => ({
+    target,
+    at: `2026-01-05T${at}:00.000Z`,
+    offsetMinutes: 0,
+  });
+  const addShift = (from: string, to: string) => [
+    time({ missingKind: "in" }, from),
+    time({ missingKind: "out" }, to),
+  ];
+  async function send(payload: api.AttendanceCommandPayload, by = f.personId) {
+    const commandId = newId();
+    await f.run(async (tx) =>
+      api.executeAttendanceCommand(tx, {
+        nodeId: f.nodeId,
+        requestedByPersonId: by,
+        authorizedByPersonId: by,
+        origin: jobOrigin("dashboard"),
+        command: {
+          ...payload,
+          commandId,
+          expectedRevision: await readAttendanceRevision(tx, f.personId),
+        },
+        now: new Date("2026-01-06T09:00:00.000Z"),
+      } as Parameters<typeof api.executeAttendanceCommand>[1]),
+    );
+    return commandId;
+  }
+  async function answer(changes: api.AttendanceChange[]) {
+    await f.process({ facts: facts() });
+    const [question] = await f.questions();
+    expect(question!.shiftKey.startsWith("activity:")).toBe(true);
+    return send({
+      action: "request",
+      questionId: question!.id,
+      date: "2026-01-05",
+      reason: "Forgot",
+      changes,
+    });
+  }
+  const approve = (itemId: string) => send({ action: "approve", itemId }, f.manager);
+  const shift = async (from: string, to: string) => {
+    await f.open(`2026-01-05T${from}:00Z`);
+    await f.run((tx) => f.backend.clockOut(tx, f.event(`2026-01-05T${to}:00Z`)));
+    return (await f.entries()).map((e) => e.id) as [string, string];
+  };
+
+  it("is not asked again after an approved separate shift that misses it moves its gap", async () => {
+    await shift("09:00", "13:00");
+    await approve(await answer(addShift("14:00", "15:00")));
+    expect(await f.process({ facts: facts() })).toEqual({ automaticEntryIds: [], questionIds: [] });
+    expect(await open()).toEqual([]);
+  });
+
+  it("is not asked again after an approved added shift that misses it", async () => {
+    await approve(await answer(addShift("12:00", "14:00")));
+    expect(await f.process({ facts: facts() })).toEqual({ automaticEntryIds: [], questionIds: [] });
+    expect(await open()).toEqual([]);
+  });
+
+  it("is not asked again after an approved clock-in change that misses it", async () => {
+    const [clockIn] = await shift("17:30", "21:00");
+    await approve(await answer([time({ entryId: clockIn }, "17:00")]));
+    expect(await f.process({ facts: facts() })).toEqual({ automaticEntryIds: [], questionIds: [] });
+    expect(await open()).toEqual([]);
+  });
+
+  it("is not asked again when a manager's edit moves its gap while the request waits", async () => {
+    const [, clockOut] = await shift("09:00", "13:00");
+    await answer([time({ entryId: clockOut }, "17:00")]);
+    const proposal = await send(
+      {
+        action: "propose",
+        personId: f.personId,
+        date: "2026-01-05",
+        reason: "Second shift",
+        changes: addShift("14:00", "15:00"),
+      },
+      f.manager,
+    );
+    await send({ action: "accept", itemId: proposal });
+    expect(await f.process({ facts: facts() })).toEqual({ automaticEntryIds: [], questionIds: [] });
+    expect(await open()).toEqual([]);
+  });
+
+  it("leaves a later, different till use in the same gap to be asked", async () => {
+    await approve(await answer(addShift("12:00", "14:00")));
+    const later = "2026-01-05T18:10:00.000Z";
+    await f.process({ facts: [...facts(), ...use(later, "r2")] });
+    expect((await open()).map((q) => q.evidence)).toEqual([
+      [`order:staff:r2:first:${later}`, `order:staff:r2:latest:${later}`],
+    ]);
+  });
+});
