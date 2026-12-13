@@ -1,7 +1,9 @@
+import type { LitElement } from "lit";
+import { navigationGuardFor, type NavigationLeave } from "@waitron/ui";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { isTillDestination } from "./navigation.js";
 import { foundDocumentKey, printAgainKey, windowKey } from "./till-history-steps.js";
-import type { TillNavigationScreen } from "./till-navigation.js";
+import type { TillNavigation, TillNavigationScreen } from "./till-navigation.js";
 
 /** Shows tab `key` on `screen` and says which tab and zone its address takes: an undefined zone
  * leaves the address's zone as it is. `leave` runs once the tab shown before is known. */
@@ -43,17 +45,32 @@ export function switchTab(
 
 /** Shows the tab, and the Counter's zone, that a history entry's address names; on a phone, the
  * floor when that zone cannot open. */
-export function restoreTabPage(
+export async function restoreTabPage(
   screen: TillNavigationScreen,
-  read: (key: string) => string | null,
-): void {
-  if (read("till-tab") === "counter") {
-    const zone = read("till-zone");
-    if (zone !== null && screen.canOpenCounterZone(zone)) return screen.restoreCounterZone(zone);
-    if (screen.handheld()) return screen.restoreTab("floor", false);
+  host: LitElement,
+  navigation: TillNavigation,
+): Promise<void> {
+  const read = (key: string) => navigation.read(key);
+  const tab = read("till-tab");
+  const zone = read("till-zone");
+  if (tab === "counter" && zone !== null && screen.canOpenCounterZone(zone))
+    await screen.restoreCounterZone(zone);
+  else {
+    if (tab === "counter" && screen.handheld()) {
+      if (read("till-pane")) navigation.writeUrl({ "till-pane": null }, true);
+      return screen.restoreTab("floor", false);
+    }
+    const key = screen.resolveScreen(tab);
+    if (key === undefined) return;
+    screen.restoreTab(key, key === "counter");
   }
-  const key = screen.resolveScreen(read("till-tab"));
-  if (key !== undefined) screen.restoreTab(key, key === "counter");
+  if (tab !== "counter") return;
+  await host.updateComplete;
+  if (read("till-tab") !== tab || read("till-zone") !== zone || read("till-table")) return;
+  const counter = host.renderRoot.querySelector("till-counter-screen");
+  if (counter?.wide && read("till-pane") === "menu")
+    navigation.writeUrl({ "till-pane": counter.counterFloor ? "basket" : null }, true);
+  counter?.restorePane(read("till-pane"));
 }
 
 /** Whether the floor or the Counter, an order being collected there included, is the page shown,
@@ -80,7 +97,7 @@ export function pageTakesWindowSteps(
   pay: boolean,
   tableShown: () => boolean,
 ): boolean {
-  if (pay) return !screen.counterPaidOpen();
+  if (pay || (screen.counterPaidOpen() && address.read("till-payment") === "receipt")) return true;
   const kind = screen.drill()?.kind;
   if (isTillDestination(kind)) return true;
   if (kind === "ticket")
@@ -98,4 +115,47 @@ export function writeRoom(
 ): void {
   if (Object.entries(changes).every(([key, value]) => address.read(key) === value)) return;
   write({ ...changes, [windowKey]: null }, !!address.read(windowKey));
+}
+
+/** A docked receipt has no phase dialog beneath the windows it opens. */
+export function dockedPaid(host: HTMLElement): boolean {
+  const receipt = host.shadowRoot?.querySelector("till-settlement-document-dialog");
+  return receipt?.counterPaid !== undefined && (receipt.panelInset ?? 0) > 0;
+}
+
+export function counterPanes(
+  host: HTMLElement,
+  navigation: TillNavigation,
+  change: (pane: string | null) => void,
+): void {
+  host.addEventListener("counter-pane", (event) => {
+    if (navigation.read("till-tab") === "counter" && !navigation.hasTableAddress())
+      change((event as CustomEvent<{ pane: string | null }>).detail.pane);
+  });
+}
+
+export function hasTableAddress(navigation: TillNavigation): boolean {
+  return (
+    navigation.read("till-tab") === "order" ||
+    ["till-table", "till-bill"].some((key) => navigation.read(key) !== null) ||
+    (navigation.read("till-tab") !== "counter" && navigation.read("till-pane") !== null)
+  );
+}
+
+export function basketBack(host: HTMLElement, destination: string): NavigationLeave | null {
+  const counter = host.shadowRoot?.querySelector("till-counter-screen");
+  const from = navigationGuardFor(window)?.href;
+  if (
+    !counter?.store.lineCount ||
+    !from ||
+    new URL(from).pathname !== new URL(destination).pathname + "/pane/basket"
+  )
+    return null;
+  return {
+    isDirty: () => true,
+    request: async () => {
+      counter.backToCounter();
+      return "kept";
+    },
+  };
 }

@@ -258,6 +258,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await pressBack(el);
     const warning = unsavedQuestion(el);
     await expect.poll(() => warning.open).toBe(true);
+    await expectWindowSteps(2, base);
 
     await pressBack(el);
 

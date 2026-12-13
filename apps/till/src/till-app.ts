@@ -2986,7 +2986,7 @@ export class TillApp extends LitElement {
       allowsDestination: (destination) => this.#allowsDestination(destination),
       dismissStationChoices: () => this.#stationChoices.dismiss(),
       canOpenCounterZone: (zone) => this.#canOpenCounterZone(zone),
-      restoreCounterZone: (zone) => void this.#selectCounterZone(zone, true, true),
+      restoreCounterZone: (zone) => this.#selectCounterZone(zone, true, true),
       restoreTab: (tab, counterFloor) => this.#onTabSelect(tab, true, true, counterFloor),
       restoreTable: (address) => void this.#tableOpener.restoreAddressedTable(address),
       replaceInvalidTable: () => this.#tableOpener.replaceInvalidTable(),

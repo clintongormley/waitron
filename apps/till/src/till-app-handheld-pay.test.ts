@@ -1,4 +1,4 @@
-import { pressBack, openDialogs } from "../test/window-back.js";
+import { pressBack, openDialogs, pageEntry, settledAt } from "../test/window-back.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -525,13 +525,14 @@ describe("till-app: paying a table from a handheld", () => {
         await flush(el);
       };
       await press("[data-paid-delivery]");
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt/window/1`);
       await press("[data-test=email-invoice]");
       const form = () => receipt.shadowRoot!.querySelector("wt-invoice-email-dialog");
       emit(form()!.shadowRoot!.querySelector("wt-input")!, "wt-change", {
         value: "guest@example.com",
       });
       await flush(el);
-      const emailStep = `${billPath}/payment/receipt/window/1`;
+      const emailStep = `${billPath}/payment/receipt/window/2`;
       await expect.poll(() => location.pathname).toBe(emailStep);
 
       history.back();
@@ -7021,6 +7022,23 @@ describe("the document choice on a handheld", () => {
     expect(vi.mocked(api.printReceipt)).toHaveBeenCalledWith("wo-4");
     expect(vi.mocked(api.getReceiptPrintStatus)).toHaveBeenCalledTimes(2);
     expect(documentChoice(el)!.originalReceiptAvailable).toBe(false);
+  });
+
+  it("Back from table Paid delivery returns to Paid, then the bill", async () => {
+    const { el } = await threeShares(simplified(), {
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    });
+    const paid = await pageEntry(/\/payment\/receipt$/);
+    await openDelivery(el);
+    expect(inChoice(el, '[data-test="print-receipt"]')).not.toBeNull();
+    await settledAt(paid.index + 1, paid.pathname + "/window/1");
+    await pressBack(el);
+    await settledAt(paid.index, paid.pathname);
+    expect(inChoice(el, "[data-paid-delivery]")).not.toBeNull();
+    await pressBack(el);
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+    expect(documentChoice(el)).toBeNull();
+    expect(tableOrder(el).orderId).toBe("wo-4");
   });
 
   it("a ticket that failed to print is retried from the document choice", async () => {

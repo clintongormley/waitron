@@ -363,6 +363,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       open
       full-screen
       .panelInset=${this.panelInset}
+      data-paid-delivery-screen
       aria-label=${title}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
