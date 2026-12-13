@@ -1428,16 +1428,16 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await page.getByRole("button", { name: "New order", exact: true }).click();
     counter(el)!.store!.addProduct(counter(el)!.products[0]!, "1");
     await el.updateComplete;
-    expect(location.pathname).toBe("/pos/tabs/counter");
+    expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
     const before = navigationGuardFor(window)!.position.index;
     const stationReads = api.listStations.mock.calls.length;
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
       await pickZone(el, "bar");
-      await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/counter"));
+      await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/counter/pane/basket"));
       await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
-      expect(pushedPaths(push)).toEqual(["/pos/tabs/counter/window/1"]);
+      expect(pushedPaths(push)).toEqual(["/pos/tabs/counter/pane/basket/window/1"]);
       expect(navigationGuardFor(window)!.position.index).toBe(before);
       expect(replace).not.toHaveBeenCalled();
       expect(api.listStations).toHaveBeenCalledTimes(stationReads);

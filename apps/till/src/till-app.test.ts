@@ -10520,7 +10520,7 @@ describe("till-app", () => {
       await flush(el);
       const push = vi.spyOn(history, "pushState");
       try {
-        await toCounter(el);
+        await toCounter(el, false);
         expect(shell(el)!.activeScreen).toBe("counter");
         expect(schedule(el)).not.toBeNull();
         expect(push).not.toHaveBeenCalled();
@@ -13835,7 +13835,7 @@ describe("till-app", () => {
         getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
       });
       const c = await toCounter(el);
-      const counterPath = location.pathname;
+      expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
       const id = c.store.id;
@@ -13863,7 +13863,7 @@ describe("till-app", () => {
       expect(push).not.toHaveBeenCalled();
       history.back();
       await expect.poll(() => ticket(el)).toBeNull();
-      expect(location.pathname).toBe(counterPath);
+      expect(location.pathname).toBe("/pos/tabs/counter");
       expect(currentApi.collectOrder).toHaveBeenCalledOnce();
     });
 
@@ -13901,7 +13901,7 @@ describe("till-app", () => {
       );
       await flush(el);
       first.dispatchEvent(new CustomEvent("find-bill-back", { bubbles: true, composed: true }));
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/counter/pane/basket");
       await el.updateComplete;
       const reopened = await show();
       expect(reopened.busy).toBe(false);
@@ -16054,7 +16054,7 @@ describe("till-app", () => {
       expect(el.shadowRoot!.querySelector("till-allergen-screen")).toBeNull();
       expect(shell(el)!.shadowRoot!.querySelector(".allergens")).toBeNull();
       expect(drill(el)).toBeNull();
-      expect(location.pathname).toBe("/pos/tabs/counter");
+      expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
     });
 
     it("pops a drill-in back to the counter tab on back-to-counter", async () => {
@@ -17171,7 +17171,7 @@ describe("till-app", () => {
       expect(selected(el)).toBe("cat-drinks");
 
       const pushHistory = vi.spyOn(history, "pushState");
-      const path = location.pathname;
+      expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
       // Payment and receipt are steps in this order, not browser destinations.
       emit(c, "confirm-payment", { method: "cash", amount: "5" });
       await flush(el);
@@ -17185,7 +17185,7 @@ describe("till-app", () => {
       shownMenuIs(el, "cat-drinks", "Bebidas");
       expect(gridNames(el)).toEqual(["Cerveza"]);
       expect(pushHistory).not.toHaveBeenCalled();
-      expect(location.pathname).toBe(path);
+      expect(location.pathname).toBe("/pos/tabs/counter");
     });
 
     it("keeps the last menu when the basket is parked", async () => {
@@ -17488,7 +17488,7 @@ describe("remembered dietary filters", () => {
     }));
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
-    const path = location.pathname;
+    const menuPath = "/pos/tabs/counter/pane/menu";
     const index = navigationGuardFor(window)!.position.index;
     await showCounterMenu(c);
     await pick(c, "vegan");
@@ -17502,16 +17502,16 @@ describe("remembered dietary filters", () => {
     );
     await flush(el);
     expect(names(el)).toEqual(["Ensalada"]);
-    await settledAt(index + 1, `${path}/window/1`);
-    expect(pushedPaths(push)).toEqual([`${path}/window/1`]);
+    await settledAt(index + 2, `${menuPath}/window/1`);
+    expect(pushedPaths(push)).toEqual([menuPath, `${menuPath}/window/1`]);
     expect(replace).not.toHaveBeenCalled();
     expect(
       c.store.lines.map((line) => ({ name: line.product.name, quantity: line.quantity })),
     ).toEqual(before);
     widget.shadowRoot!.querySelector<HTMLElement>("wt-dialog [slot=footer]:last-child")!.click();
     await flush(el);
-    await settledAt(index, path);
-    expect(pushedPaths(push)).toEqual([`${path}/window/1`]);
+    await settledAt(index + 1, menuPath);
+    expect(pushedPaths(push)).toEqual([menuPath, `${menuPath}/window/1`]);
     expect(replace).not.toHaveBeenCalled();
     const chosen = { diets: ["vegan", "no-fish"], exclude: { nuts: ["walnuts"] } };
     expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
@@ -17586,7 +17586,7 @@ describe("persistent till destinations", () => {
         display: { showNonPassStations: true },
       }),
     });
-    await toCounter(el);
+    await toCounter(el, false);
     const expo = el.shadowRoot!.querySelector("till-pass-screen")!;
     await flush(el);
     expect(expo).toBeNull();
@@ -17646,7 +17646,7 @@ describe("persistent till destinations", () => {
         ],
       }),
     });
-    await toCounter(el);
+    await toCounter(el, false);
     emit(el.shadowRoot!.querySelector("till-shell")!, event);
     await flush(el);
     expect(el.shadowRoot!.querySelector(selector)).not.toBeNull();
@@ -17675,7 +17675,7 @@ describe("persistent till destinations", () => {
     });
     await flush(fresh);
     expect(fresh.shadowRoot!.querySelector(selector)).toBeNull();
-    await toCounter(fresh);
+    await toCounter(fresh, false);
     expect(fresh.shadowRoot!.querySelector(selector)).not.toBeNull();
     expect(location.pathname).toBe(destination);
     const pushes = vi.spyOn(history, "pushState");
@@ -17826,7 +17826,7 @@ describe("persistent till destinations", () => {
   it.each(["ticket", "table-order", "unknown"])("drops non-restorable %s paths", async (view) => {
     history.replaceState(null, "", `/pos/tabs/counter/view/${view}/station/forbidden`);
     const { el } = await mountApp();
-    await toCounter(el);
+    await toCounter(el, false);
     expect(location.pathname).toBe("/pos/tabs/counter");
     expect(el.shadowRoot!.querySelector('[slot="drill"]')).toBeNull();
   });
@@ -18001,7 +18001,7 @@ describe("the device profile decides which screens a device offers", () => {
     async (view) => {
       history.replaceState(null, "", `/pos/tabs/counter/view/${view}`);
       const el = await signIn("till", ["print-receipt"]);
-      expect(location.pathname).toBe("/pos/tabs/counter");
+      expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
       expect(el.shadowRoot!.querySelector('[slot="drill"]')).toBeNull();
     },
   );
@@ -22976,7 +22976,7 @@ describe("W69 till shell leave routes", () => {
       theme,
     );
     if (activity) el.sessionActivity = activity as never;
-    await toCounter(el);
+    await toCounter(el, false);
     if (fromFloor) {
       selectTab(el, "floor");
       await expect.poll(() => shell(el)!.activeScreen).toBe("floor");
@@ -24736,7 +24736,7 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(location.pathname).toContain("/view/find-bill");
     emit(view, "find-bill-back");
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter/pane/basket");
     await flush(el);
     expect(pageOf(el)).toBeNull();
     expect(counter.store.lines).toHaveLength(1);
@@ -24747,8 +24747,10 @@ describe("A737 Find a bill page", () => {
     history.replaceState(null, "", "/pos/tabs/counter/collect/gone-order/payment/pay");
     const retrievePlacedOrder = vi.fn();
     const { el } = await mountApp({ retrievePlacedOrder });
-    await toCounter(el);
+    await toCounter(el, false);
     expect(location.pathname).toBe("/pos/tabs/counter");
+    await startCounterBasket(el);
+    expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
     expect(tenderPay(el).stage).toBe("order");
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(retrievePlacedOrder).not.toHaveBeenCalled();
@@ -24762,7 +24764,7 @@ describe("A737 Find a bill page", () => {
         listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage()),
       });
-      await toCounter(el);
+      await toCounter(el, false);
       expect(pageOf(el)).not.toBeNull();
       expect(location.pathname).toBe("/pos/tabs/counter/view/find-bill");
       expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
@@ -24874,7 +24876,7 @@ describe("A737 Find a bill page", () => {
     expect(ticket(el)).toBeNull();
     history.back();
     await expect.poll(() => pageOf(el)).toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/counter");
+    expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
   });
   it("on a phone keeps the top bar and search in place while only the list scrolls, and brings a sale opened after Show more back into that list", async () => {
     await pageAt(390, 844);
@@ -24998,7 +25000,7 @@ describe("A737 Find a bill page", () => {
     emit(view, "find-transaction-open", { row: transactionRow() });
     await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(1));
     emit(view, "find-bill-back");
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter/pane/basket");
     await flush(el);
     expect(getTransactionReceipt.mock.calls[0]![1].signal.aborted).toBe(true);
     emit(shell(el)!, "find-bill");
@@ -25253,7 +25255,7 @@ describe("A737 Find a bill page", () => {
     expect(counter.store.lines[0]!.quantity).toBe("2");
     history.back();
     await expect.poll(() => pageOf(el)).toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/counter");
+    expect(location.pathname).toBe("/pos/tabs/counter/pane/basket");
   });
   it("opens the refund's original fiscal receipt through its sale identity and leaves its filed totals unchanged", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);
