@@ -5,37 +5,16 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { codeOf, isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
-import {
-  baseStyles,
-  ChangeObserver,
-  navigationGuardFor,
-  type WtCountBadgeTone,
-  type WtRowActions,
-} from "@waitron/ui";
-import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
+import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage } from "../i18n/codes.js";
-import { hasAlertMessage } from "../i18n/alerts.js";
 import type { AlertView } from "../api/servers-api.js";
-import {
-  areaLabel,
-  filingCaseLink,
-  formatAlertTime,
-  goToLabel,
-  incidentIdOf,
-  openFilingCaseIds,
-  renderAlertMessage,
-  screenTargetOf,
-  alertDestination,
-  type AlertDestination,
-  severityLabel,
-  streamAlertSuggestsDiagnostics,
-  wholeTimesStyles,
-} from "./alert-format.js";
+import { openFilingCaseIds } from "./alert-format.js";
+import "./alert-row.js";
 import { countOf } from "./count-text.js";
 
 export const PANEL_LIMIT = 5;
@@ -58,7 +37,6 @@ export class AlertsBell extends LitElement {
     baseStyles,
     emptyReadMessageStyles,
     firstReadNoticeStyles,
-    wholeTimesStyles,
     css`
       :host {
         display: inline-flex;
@@ -108,30 +86,6 @@ export class AlertsBell extends LitElement {
         padding: 0;
         list-style: none;
       }
-      li {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--wt-space-1);
-        padding: var(--wt-space-2);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
-      }
-      li[data-severity="error"] {
-        border-inline-start-color: var(--wt-color-danger);
-      }
-      li[data-severity="warning"] {
-        border-inline-start-color: var(--wt-color-warning);
-      }
-      li[data-severity="notice"] {
-        border-inline-start-color: var(--wt-color-primary);
-      }
-      li a {
-        color: var(--wt-color-primary-text);
-      }
-      .meta {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       .error {
         margin: 0;
         padding: var(--wt-space-2);
@@ -157,7 +111,22 @@ export class AlertsBell extends LitElement {
 
   /** See all is always rendered, so there is always a button to focus. */
   focusPanel(): void {
-    this.#menu()?.querySelector<HTMLElement>("wt-button:not([disabled])")?.focus();
+    const enabled = "wt-button:not([disabled])";
+    [...(this.#menu()?.querySelectorAll<HTMLElement>(`${enabled}, dashboard-alert-row`) ?? [])]
+      .flatMap((found) =>
+        found.localName === "dashboard-alert-row"
+          ? [...found.shadowRoot!.querySelectorAll<HTMLElement>(enabled)]
+          : [found],
+      )[0]
+      ?.focus();
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const done = await super.getUpdateComplete();
+    await Promise.all(
+      [...this.renderRoot.querySelectorAll("dashboard-alert-row")].map((row) => row.updateComplete),
+    );
+    return done;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -173,16 +142,9 @@ export class AlertsBell extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   }
 
-  #onHandle(event: MouseEvent, alert: AlertView, incidentId: string): void {
-    event.stopPropagation();
-    this.#emit("wt-alert-handle", { incidentId, key: alert.key });
-  }
-
-  #onGoTo(event: MouseEvent, destination: AlertDestination): void {
-    event.stopPropagation();
+  #onGoTo = (): void => {
     this.#menu()?.hide();
-    this.#emit("wt-alert-go-to", destination);
-  }
+  };
 
   #onSeeAll(event: MouseEvent): void {
     event.stopPropagation();
@@ -211,65 +173,6 @@ export class AlertsBell extends LitElement {
         this.retrying,
       )}
     </div>`;
-  }
-
-  #item(alert: AlertView, openIds: ReadonlySet<unknown>): TemplateResult {
-    const incidentId = incidentIdOf(alert);
-    const screen = screenTargetOf(alert, this.canOpen);
-    const when = formatAlertTime(alert.since);
-    return html`<li data-severity=${alert.severity} data-test="alert-item">
-      <span
-        >${renderAlertMessage(alert, filingCaseLink(alert, openIds, this.canOpen), (href, label) =>
-          itemEditLink({
-            test: "alert-filing-case",
-            href,
-            disabled: false,
-            content: html`${label}`,
-            open: () => void navigationGuardFor(window)?.write(href),
-          }),
-        )}</span
-      >
-      ${hasAlertMessage(alert.code) ? nothing : html`<span class="meta">${alert.code}</span>`}
-      <span class="meta"
-        >${severityLabel(alert.severity)} ·
-        ${areaLabel(alert.area)}${when ? ` · ${when}` : ""}</span
-      >
-      ${
-        incidentId === null
-          ? nothing
-          : html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-test="alert-handle"
-              data-keep-open
-              ?loading=${this.busyKey === alert.key}
-              @click=${(e: MouseEvent) => this.#onHandle(e, alert, incidentId)}
-              >${t("alerts.mark_handled")}</wt-button
-            >`
-      }
-      ${
-        screen === null
-          ? nothing
-          : html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-test="alert-go-to"
-              @click=${(e: MouseEvent) => this.#onGoTo(e, alertDestination(alert, screen))}
-              >${goToLabel(screen)}</wt-button
-            >`
-      }
-      ${
-        this.canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert)
-          ? html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-test="alert-go-to-diagnostics"
-              @click=${(e: MouseEvent) => this.#onGoTo(e, { screen: "diagnostics" })}
-              >${goToLabel("diagnostics")}</wt-button
-            >`
-          : nothing
-      }
-    </li>`;
   }
 
   override render(): TemplateResult {
@@ -301,8 +204,18 @@ export class AlertsBell extends LitElement {
       }
       ${
         count > 0
-          ? html`<ul>
-              ${this.alerts.slice(0, PANEL_LIMIT).map((alert) => this.#item(alert, openIds))}
+          ? html`<ul @wt-alert-go-to=${this.#onGoTo}>
+              ${this.alerts.slice(0, PANEL_LIMIT).map(
+                (alert) =>
+                  html`<li>
+                    <dashboard-alert-row
+                      .alert=${alert}
+                      .openIds=${openIds}
+                      .canOpen=${this.canOpen}
+                      ?busy=${this.busyKey === alert.key}
+                    ></dashboard-alert-row>
+                  </li>`,
+              )}
             </ul>`
           : this.error === null && readError === null
             ? emptyReadMessage(t("alerts.none"))

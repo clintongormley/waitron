@@ -7,7 +7,12 @@ import type { DashboardApi } from "./api/client.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { LoginScreen } from "./screens/login-screen.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  firstInAlertRows,
+  focusInAlertRows,
+  mountWidget,
+} from "./widgets/test-helpers.js";
 import type { PaymentsScreen } from "./screens/payments-screen.js";
 import "./widgets/menu-delete-dialog.js";
 import {
@@ -1078,7 +1083,7 @@ it.each(["pop-up", "bell"])(
       await userEvent.click(toast.shadowRoot!.querySelector<HTMLElement>(".message")!);
     }
     const host = source === "bell" ? bell.shadowRoot! : toast;
-    await userEvent.click(host.querySelector<HTMLAnchorElement>(`a[href="${filingCasePath}"]`)!);
+    await userEvent.click(firstInAlertRows(host, `a[href="${filingCasePath}"]`)!);
     await expect
       .poll(() => filingScreen(app)?.shadowRoot?.querySelector("[data-test=case-details]"))
       .toHaveProperty("open", true);
@@ -1149,11 +1154,11 @@ it("opens a filing case from the bell with Enter and returns to the previous pag
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   const popup = menu.shadowRoot!.querySelector("[popover]")!;
   expect(popup.matches(":popover-open")).toBe(true);
-  const link = bell.shadowRoot!.querySelector<HTMLAnchorElement>("a[href]");
+  const link = firstInAlertRows(bell.shadowRoot!, "a[href]");
   expect(link?.getAttribute("href")).toBe(filingCasePath);
   const push = vi.spyOn(history, "pushState");
   link!.focus();
-  expect(bell.shadowRoot!.activeElement).toBe(link);
+  expect(focusInAlertRows(bell.shadowRoot!)).toBe(link);
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => {
     expect(location.pathname).toBe(filingCasePath);

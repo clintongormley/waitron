@@ -21,6 +21,7 @@ import type { ProductEditor } from "./widgets/product-editor.js";
 import { productMedia } from "./widgets/product-media.js";
 import {
   cleanupWidgets,
+  firstInAlertRows,
   mountWidget,
   attachScheduleAction,
   menuDocument,
@@ -1287,10 +1288,10 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
   expect(queries.at(-1)!.get("show")).toBeNull();
   expect(lastQuery()).toMatchObject({ search: "bread", offset: "0" });
   if (exit === "alert") {
-    const goToOrder = () =>
-      app
-        .shadowRoot!.querySelector("dashboard-alerts-bell")
-        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=alert-go-to]");
+    const goToOrder = () => {
+      const bell = app.shadowRoot!.querySelector("dashboard-alerts-bell")?.shadowRoot;
+      return bell ? firstInAlertRows(bell, "[data-test=alert-go-to]") : undefined;
+    };
     await expect.poll(goToOrder).toBeTruthy();
     goToOrder()!.click();
     await expect.poll(() => location.pathname).toBe(`/orders/order/${orderId}`);

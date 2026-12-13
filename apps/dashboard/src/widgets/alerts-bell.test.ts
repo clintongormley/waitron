@@ -7,7 +7,13 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { cleanupWidgets, mountWidget, timesAcrossLines } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  focusInAlertRows,
+  inAlertRows,
+  mountWidget,
+  timesAcrossLines,
+} from "./test-helpers.js";
 import type { AlertView } from "../api/servers-api.js";
 import "./alerts-bell.js";
 import type { AlertsBell } from "./alerts-bell.js";
@@ -78,8 +84,9 @@ const suggestionsReady: AlertView = {
 
 const menu = (el: AlertsBell) => el.shadowRoot!.querySelector("wt-row-actions")!;
 const popup = (el: AlertsBell) => menu(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-const q = (el: AlertsBell, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
-const qa = (el: AlertsBell, sel: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>(sel)];
+const qa = (el: AlertsBell, sel: string) => inAlertRows(el.shadowRoot!, sel);
+const q = (el: AlertsBell, sel: string): HTMLElement | null => qa(el, sel)[0] ?? null;
+const focused = (el: AlertsBell) => focusInAlertRows(el.shadowRoot!);
 
 describe("dashboard-alerts-bell", () => {
   it.each([390, 1280])("shows the See all action in a full panel at %d px", async (width) => {
@@ -108,7 +115,7 @@ describe("dashboard-alerts-bell", () => {
     panel.scrollTop += last.getBoundingClientRect().bottom - seeAllTop - 8;
     buttons.at(-2)!.focus({ preventScroll: true });
     await userEvent.tab();
-    expect(el.shadowRoot!.activeElement).toBe(last);
+    expect(focused(el)).toBe(last);
     expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       seeAll.getBoundingClientRect().top,
     );
@@ -150,7 +157,7 @@ describe("dashboard-alerts-bell", () => {
       alerts: [suggestionsReady],
       canOpen: (screen) => screen === "translations",
     });
-    const item = qa(el, "li")[0]!.textContent!.replace(/\s+/g, " ");
+    const item = qa(el, "[data-test=alert-item]")[0]!.textContent!.replace(/\s+/g, " ");
     expect(item).toContain(
       "Translations ready: 1,050 suggestions are waiting for review. 88 couldn't be done this time.",
     );
@@ -233,24 +240,37 @@ describe("dashboard-alerts-bell", () => {
     el.open();
     const badge = q(el, "wt-count-badge")!;
     expect(badge.getAttribute("tone")).toBe("notice");
-    const item = qa(el, "li")[0]!;
+    const item = qa(el, "[data-test=alert-item]")[0]!;
     expect(getComputedStyle(item).borderInlineStartColor).toBe("rgb(1, 2, 3)");
     expect(item.textContent!.replace(/\s+/g, " ")).toContain("Notice · Backups");
     el.alerts = [notice, event("1", "warning")];
     await el.updateComplete;
     expect(badge.getAttribute("tone")).toBe("warning");
-    expect(getComputedStyle(qa(el, "li")[1]!).borderInlineStartColor).toBe("rgb(4, 5, 6)");
+    expect(getComputedStyle(qa(el, "[data-test=alert-item]")[1]!).borderInlineStartColor).toBe(
+      "rgb(4, 5, 6)",
+    );
     el.alerts = [notice, event("2", "error")];
     await el.updateComplete;
     expect(badge.getAttribute("tone")).toBe("error");
+  });
+
+  it("says where an alert came from after its area", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [{ ...event("1"), source: "device", deviceId: "d1", deviceName: "Bar 1" }],
+    });
+    const item = q(el, "[data-test=alert-item]")!.textContent!.replace(/\s+/g, " ");
+    expect(item).toContain("Problem · Card payments · Bar 1 · ");
   });
 
   it("lists at most five alerts with their wording, and always offers See all", async () => {
     setLocale("en-GB");
     const alerts = ["1", "2", "3", "4", "5", "6"].map((id) => event(id));
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts });
-    expect(qa(el, "li")).toHaveLength(5);
-    expect(qa(el, "li")[0]!.textContent).toContain("A card refund of €12.50 has been waiting");
+    expect(qa(el, "[data-test=alert-item]")).toHaveLength(5);
+    expect(qa(el, "[data-test=alert-item]")[0]!.textContent).toContain(
+      "A card refund of €12.50 has been waiting",
+    );
     expect(q(el, "[data-test=alerts-see-all]")).not.toBeNull();
   });
 
@@ -263,7 +283,7 @@ describe("dashboard-alerts-bell", () => {
       canOpen: (screen: string) => screen === "fiscal-filing",
     });
     el.open();
-    const item = qa(el, "li")[0]!;
+    const item = qa(el, "[data-test=alert-item]")[0]!;
     const link = item.querySelector("a");
     expect(link?.getAttribute("href")).toBe("/fiscal-filing/case/record%2Fopen");
     expect(link?.textContent?.trim()).toBe("filing case");
@@ -280,7 +300,7 @@ describe("dashboard-alerts-bell", () => {
       alerts: [filingSummaryAlert("record/open")],
       canOpen: (screen: string) => screen === "orders",
     });
-    const item = qa(el, "li")[0]!;
+    const item = qa(el, "[data-test=alert-item]")[0]!;
     expect(item.textContent).toContain("This filing case needs a decision.");
     expect(item.querySelector("a")).toBeNull();
     expect(item.querySelector("[data-test=alert-go-to]")).toBeNull();
@@ -375,7 +395,7 @@ describe("dashboard-alerts-bell", () => {
     await userEvent.keyboard("{Enter}");
     expect(handled).toEqual([{ incidentId: "9", key: "incident:9" }]);
     expect(popup(el).matches(":popover-open")).toBe(true);
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=alert-handle]"));
+    expect(focused(el)).toBe(q(el, "[data-test=alert-handle]"));
   });
 
   it("shows loading only on the Mark handled button of the alert being handled", async () => {
@@ -466,7 +486,7 @@ describe("dashboard-alerts-bell", () => {
       alerts: [jobsWaiting],
       canOpen: () => false,
     });
-    const item = qa(el, "li")[0]!.textContent!;
+    const item = qa(el, "[data-test=alert-item]")[0]!.textContent!;
     // Real wording from its params, not the generic fallback or the raw code.
     expect(item).toContain("2 print jobs are stuck at “Counter”.");
     expect(item).not.toContain("Something needs attention");
@@ -502,14 +522,14 @@ describe("dashboard-alerts-bell", () => {
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts: [event("1")] });
     el.open();
     el.focusPanel();
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=alert-handle]"));
+    expect(focused(el)).toBe(q(el, "[data-test=alert-handle]"));
   });
 
   it("focusPanel reaches See all when no alert has a button", async () => {
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts: [] });
     el.open();
     el.focusPanel();
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=alerts-see-all]"));
+    expect(focused(el)).toBe(q(el, "[data-test=alerts-see-all]"));
   });
 
   it("shows a generic sentence and the raw code for an alert with no wording", async () => {
@@ -517,7 +537,7 @@ describe("dashboard-alerts-bell", () => {
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
       alerts: [{ ...event("1"), code: "mystery.thing" }],
     });
-    const item = qa(el, "li")[0]!.textContent!;
+    const item = qa(el, "[data-test=alert-item]")[0]!.textContent!;
     expect(item).toContain("Something needs attention");
     expect(item).toContain("mystery.thing");
   });
@@ -606,7 +626,7 @@ describe("backup refused for lack of room", () => {
         alerts: [stopped],
         canOpen: (screen) => screen === "backup",
       });
-      const message = q(el, "li")!.textContent!;
+      const message = q(el, "[data-test=alert-item]")!.textContent!;
       expect(message).toContain(
         locale === "en"
           ? "Backup not made: it needs 6.3 GB free and the disk has 1.9 GB."
