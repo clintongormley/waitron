@@ -5,7 +5,7 @@ import { isValidEmail } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
-  fieldStyles,
+  fieldFeedbackStyles,
   focusFirstInvalid,
   saveActionState,
   submitOnEnter,
@@ -205,7 +205,7 @@ export function correctiveLine(
 export class TillCorrectiveChoice extends LitElement {
   static override styles = [
     baseStyles,
-    fieldStyles,
+    fieldFeedbackStyles,
     css`
       :host {
         display: flex;

@@ -8,7 +8,7 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import {
-  fieldStyles,
+  fieldFeedbackStyles,
   formatDecimalInput,
   submitOnEnter,
   visuallyHiddenStyles,
@@ -125,7 +125,7 @@ const SHORT_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 379.98px)`;
 const SHORTEST_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 369.98px)`;
 
 export const cashPayStyles = css`
-  ${fieldStyles}
+  ${fieldFeedbackStyles}
   ${cashChangePanelStyles}
   ${typedAmountEntryStyles}
   /* Frame ah 3's column, with the page margin either side. */

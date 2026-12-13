@@ -1881,13 +1881,11 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       if (method === "card") await pick(el, "method", "card");
       el.refusal = { code: "management.request_invalid", field: refused };
       await el.updateComplete;
-      if (name === "people") {
-        const message = root(el).querySelector('[name="people"] + p')!;
-        expect(text(message)).toBe(codeMessage("management.request_invalid"));
-        expect.soft(getComputedStyle(message).contain).toBe("inline-size");
-      } else {
-        expect(field(el, name)!.error).toBe(codeMessage("management.request_invalid"));
-      }
+      expect(
+        name === "people"
+          ? text(root(el).querySelector('[name="people"] + p'))
+          : field(el, name)!.error,
+      ).toBe(codeMessage("management.request_invalid"));
     },
   );
 

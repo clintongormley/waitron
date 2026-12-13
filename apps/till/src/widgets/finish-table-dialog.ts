@@ -5,7 +5,7 @@ import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/share
 import {
   baseStyles,
   draftScopeFor,
-  fieldStyles,
+  fieldFeedbackStyles,
   focusFirstInvalid,
   submitOnEnter,
   type DraftScope,
@@ -38,7 +38,7 @@ export class TillFinishTableDialog extends LitElement {
   static override styles = [
     baseStyles,
     tickStyles,
-    fieldStyles,
+    fieldFeedbackStyles,
     css`
       .body,
       .dish {

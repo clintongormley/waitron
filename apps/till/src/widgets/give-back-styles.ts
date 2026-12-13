@@ -1,5 +1,5 @@
 import { css } from "lit";
-import { fieldStyles } from "@waitron/ui";
+import { fieldFeedbackStyles } from "@waitron/ui";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { compactPadWidth } from "./numeric-pad.js";
@@ -11,7 +11,7 @@ export { typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** The Give money back window's look, shared by its steps and the under-way view. */
 export const giveBackStyles = css`
-  ${fieldStyles}
+  ${fieldFeedbackStyles}
 
   wt-dialog[data-approval-covered] {
     --wt-dialog-scrim: transparent;

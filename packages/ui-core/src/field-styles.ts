@@ -48,6 +48,22 @@ export function fieldLabel(forId: string, label: string, required: boolean): Tem
   >`;
 }
 
+export const fieldFeedbackStyles = css`
+  .required,
+  .error {
+    color: var(--wt-color-danger);
+  }
+  .required {
+    margin-inline-start: var(--wt-space-1);
+  }
+  .error {
+    contain: inline-size;
+    overflow-wrap: anywhere;
+    margin: var(--wt-space-1) 0 0;
+    font-size: var(--wt-font-size-sm);
+  }
+`;
+
 /** The filled field box shared by every field primitive: `.field[part=field]` holding a
  * `.field-label` and a `.field-control`, the `.row` that sets it beside a `help` slot, and the
  * `.error` and visually hidden `.hint` paragraphs under it. See design-system.md → Forms. */
@@ -238,19 +254,7 @@ export const fieldStyles = css`
     flex: 1;
     min-width: 0;
   }
-  .required,
-  .error {
-    color: var(--wt-color-danger);
-  }
-  .required {
-    margin-inline-start: var(--wt-space-1);
-  }
-  .error {
-    contain: inline-size;
-    overflow-wrap: anywhere;
-    margin: var(--wt-space-1) 0 0;
-    font-size: var(--wt-font-size-sm);
-  }
+  ${fieldFeedbackStyles}
   .hint {
     ${visuallyHiddenStyles}
   }

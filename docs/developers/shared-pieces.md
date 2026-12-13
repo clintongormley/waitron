@@ -37,7 +37,7 @@ see [Primitives](design-system.md#primitives).
 ## Fields and forms
 
 - `fieldStyles` draws the editing line and keyboard focus ring for underlined field components. For
-  an existing control without its own `error` property, add `fieldStyles` to the host styles and
+  an existing control without its own `error` property, add `fieldFeedbackStyles` to the host styles and
   place a paragraph with `class="error"` directly under the control or group. [Source](../../packages/ui-core/src/field-styles.ts)
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
