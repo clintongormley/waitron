@@ -382,3 +382,17 @@ it("a rota shift published after its till use was asked is asked on its own once
   await f.process({ facts: use(at), planned });
   expect(await open()).toEqual([]);
 });
+
+it("the gap's next question follows its earliest till use, whatever order the uses arrive in", async () => {
+  const first = use("2026-01-05T16:52:00.000Z");
+  await f.process({ facts: first });
+  const [question] = await f.questions();
+  await answerNotWorking(question!.id);
+  const earlier = "2026-01-05T17:30:00.000Z";
+  await f.process({
+    facts: [...use("2026-01-05T18:10:00.000Z", "r3"), ...first, ...use(earlier, "r2")],
+  });
+  expect((await open()).map((q) => q.key)).toEqual([
+    `activity:2026-01-05:after:start:from:order:staff:r2:first:${earlier}`,
+  ]);
+});
