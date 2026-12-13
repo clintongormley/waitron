@@ -762,10 +762,6 @@ export async function readyBillCharge(el: TillApp): Promise<HTMLElementTagNameMa
     dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
       "[data-quiet-pay-card]",
     );
-  await expect
-    .poll(() => charge()?.disabled === false || inDialog(el, "[data-pay-own-receipt]") !== null)
-    .toBe(true);
-  await answerOwnReceipt(el, "no", { ifUnanswered: true });
   await expect.poll(() => charge()?.disabled).toBe(false);
   return charge()!;
 }
@@ -789,15 +785,13 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
     await press(el, "[data-pay-confirm]");
 }
 
-/** Take payment chooses Part payment when the receipt choice is unanswered. The next guest's
- * button also skips that guest's share screen. */
+/** The next guest's button also skips that guest's share screen. */
 export async function press(el: TillApp, selector: string): Promise<void> {
   if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector)) {
     await reviewItems(el);
     await reviewAmount(el);
   }
   if (selector === "[data-quiet-pay-tip]") await reviewAmount(el);
-  if (selector === "[data-pay-confirm]") await answerOwnReceipt(el, "no", { ifUnanswered: true });
   const requested = inDialog(el, selector);
   const control =
     requested ??
@@ -897,15 +891,10 @@ export async function toTake(el: TillApp, amount = "30"): Promise<void> {
 }
 
 /** Answers the Pay window's own-receipt question. */
-export async function answerOwnReceipt(
-  el: TillApp,
-  answer: "yes" | "no",
-  options: { ifUnanswered?: boolean } = {},
-): Promise<void> {
+export async function answerOwnReceipt(el: TillApp, answer: "yes" | "no"): Promise<void> {
   const root = dialog(el)!.shadowRoot!;
   const selector = 'wt-segmented-control[name="ownReceipt"]';
   const receipt = root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(selector);
-  if (options.ifUnanswered && (receipt === null || receipt.value !== "")) return;
   expect(receipt).not.toBeNull();
   await receipt!.updateComplete;
   const wanted = answer === "yes" ? "separate" : "part";

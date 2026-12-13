@@ -3512,7 +3512,6 @@ it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", a
   const payPath = location.pathname;
   await choosePayWay(el, "contribution");
   await type(el, "amount", "20");
-  await answerOwnReceipt(el, "no", { ifUnanswered: true });
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await press(el, "[data-quiet-pay-cash]");
   history.back();
