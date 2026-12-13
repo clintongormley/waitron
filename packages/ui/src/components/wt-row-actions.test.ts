@@ -3458,7 +3458,9 @@ describe("how a menu sheet goes", () => {
     expect(el.shadowRoot!.activeElement).toBe(trigger);
     await el.updateComplete;
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    expect(transitionsOf(sheet)).toEqual([leavingMove("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(sheet)).toEqual([
+      leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+    ]);
     expect(transitionsOf(popup, "::before")).toEqual([leavingMove("opacity", ["1", "0"])]);
     expect(sheet.getBoundingClientRect().height).toBe(box.height);
     expect(popup.getBoundingClientRect().bottom, "the bar's top edge").toBe(764);
@@ -3484,7 +3486,9 @@ describe("how a menu sheet goes", () => {
   ])("slides away when closed by %s, focus back on its button", async (_, close) => {
     const menu = await shown();
     await close(menu);
-    expect(transitionsOf(menu.sheet)).toEqual([leavingMove("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(menu.sheet)).toEqual([
+      leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+    ]);
     expect(menu.el.shadowRoot!.activeElement).toBe(menu.trigger);
     await frames(2);
     expect(menu.toggles).toEqual([false]);
@@ -3494,7 +3498,9 @@ describe("how a menu sheet goes", () => {
     const { el, behind, sheet } = await shown();
     behind.focus();
     el.hide();
-    expect(transitionsOf(sheet)).toEqual([leavingMove("translate", ["none", "0px 100%"])]);
+    expect(transitionsOf(sheet)).toEqual([
+      leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+    ]);
     expect(document.activeElement).toBe(behind);
   });
 
@@ -3539,7 +3545,7 @@ describe("how a menu sheet goes", () => {
 
   it.each([
     ["beside its button, back towards it, fading", "", ["none", "0px -23px"], true],
-    ["joined to the bar, down behind it", "dock-to-bar", ["none", "0px 100%"], false],
+    ["joined to the bar, down behind it", "dock-to-bar", ["none", "0px calc(100% + 32px)"], false],
   ])("a wide panel %s", async (_, attributes, path, fades) => {
     await page.viewport(1280, 900);
     const { el, sheet } = await shown(attributes);
@@ -3570,7 +3576,7 @@ describe("how a menu sheet goes", () => {
       layers.map((layer) => getComputedStyle(layer, "::before").visibility === "visible");
 
     it.each([
-      [390, ["none", "0px 100%"]],
+      [390, ["none", "0px calc(100% + 32px)"]],
       [1280, ["none", "0px -23px"]],
     ])(
       "at %i wide, Back shows it at once with nothing moving, and it then slides away as ever",
@@ -3590,7 +3596,7 @@ describe("how a menu sheet goes", () => {
     );
 
     it.each([
-      [390, ["none", "0px 100%"]],
+      [390, ["none", "0px calc(100% + 32px)"]],
       [1280, ["none", "0px -23px"]],
     ])(
       "at %i wide, closed with it, the one on top slides away under the one veil, and the one under it is not seen",

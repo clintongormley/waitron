@@ -1,7 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { type ChildPart, Directive, directive } from "lit/async-directive.js";
 import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
-import { sheetVeilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { sheetGone, sheetVeilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import {
   MENU_WIDE_SCREEN,
   menuTileHeight,
@@ -86,7 +86,7 @@ export const tableMenuSheetStyles = [
       }
 
       .menu-sheet-room[hidden] > .menu-sheet {
-        translate: 0 100%;
+        translate: ${sheetGone};
       }
 
       .menu-sheet-room[hidden] > .menu-sheet-veil {

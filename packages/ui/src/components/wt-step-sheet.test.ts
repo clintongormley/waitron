@@ -3019,7 +3019,10 @@ describe("how a sheet comes in", () => {
     const el = await openSheet(SLOW);
     el.open = false;
     await el.updateComplete;
-    expect(transitionsOf(sheet(el))).toEqual([]);
+    // Closed before it has moved: it goes on down only past its shadow.
+    expect(transitionsOf(sheet(el))).toEqual([
+      leavingMove("translate", ["0px 100%", "0px calc(100% + 32px)"]),
+    ]);
     el.open = true;
     await el.updateComplete;
     expect(transitionsOf(sheet(el))).toEqual([SLIDE]);
@@ -3299,7 +3302,7 @@ it("starts the frost past the line the sheet's column opens with", async () => {
 });
 
 describe("how a sheet goes", () => {
-  const DOWN = leavingMove("translate", ["none", "0px 100%"]);
+  const DOWN = leavingMove("translate", ["none", "0px calc(100% + 32px)"]);
   const open = (el: Element) => layer(el).matches(":popover-open");
 
   beforeEach(async () => {

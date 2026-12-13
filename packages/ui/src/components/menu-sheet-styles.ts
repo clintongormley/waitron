@@ -211,6 +211,10 @@ export const sheetSlideStyles = css`
   }
 `;
 
+/** Where a bottom sheet slides away to: down its own height and the reach of
+ * `--wt-menu-sheet-shadow` above it, so none of the shadow is left at the edge. */
+export const sheetGone = css`0 calc(100% + var(--wt-space-6))`;
+
 /** Whole rules for `wt-step-sheet`. A bottom sheet slides up as soon as it is drawn; a wide panel
  * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
  * takes an open one's place (`data-in-place`) does not move, nor does a menu's sheet that stays open
@@ -251,7 +255,7 @@ export const stepSheetRules = css`
         translate: 0 100%;
       }
       &[data-leaving] {
-        translate: 0 100%;
+        translate: ${sheetGone};
         transition-timing-function: ease-in;
       }
     }

@@ -175,7 +175,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       foot.querySelector("button")!.focus();
       await showView(el, "order");
       expect(transitionsOf(sheet(el)!)).toMatchObject([
-        { property: "translate", path: ["none", "0px 100%"], easing: "ease-in" },
+        { property: "translate", path: ["none", "0px calc(100% + 32px)"], easing: "ease-in" },
       ]);
       expect(transitionsOf(veil())).toMatchObject([
         { property: "opacity", path: ["1", "0"], easing: "ease-in" },
