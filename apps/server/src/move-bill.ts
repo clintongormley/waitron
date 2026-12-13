@@ -137,12 +137,24 @@ export async function previewBillMoveAllergy(
     options.operatorId,
     options.expectedEdits,
   );
+  const arriving = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: billId });
+  const seated =
+    table.holding === null ? null : await VENUE_SERVICE.readPartyAllergy(tx, table.holding);
   return {
     billId,
     tableId,
     partyId: table.holding,
     snapshot:
-      table.holding === null ? null : await VENUE_SERVICE.readPartyAllergy(tx, table.holding),
+      arriving.answer === null
+        ? seated
+        : seated === null
+          ? arriving
+          : {
+              ...seated,
+              answer: seated.answer === "allergies" ? seated.answer : arriving.answer,
+              guests: [...seated.guests, ...arriving.guests],
+              ticks: [...seated.ticks, ...arriving.ticks],
+            },
     dishes: await readArrivingAllergyDishes(tx, billId),
   };
 }
@@ -245,6 +257,8 @@ async function moveBillOnce(
   let result: MoveBillResult;
   let held: string[] = [];
   const recordAllergy = async (partyId: string) => {
+    if (source === null)
+      await VENUE_SERVICE.mergePartyAllergies(tx, { orderId: billId }, partyId, options.operatorId);
     if (options.allergy === undefined) return;
     const lines = await tx
       .select({ id: workingOrderLines.id })

@@ -1288,7 +1288,10 @@ export interface VenueServiceContribution {
     tx: Transaction,
     tableIds: readonly string[],
   ): Promise<ReadonlySet<string>>;
-  readPartyAllergy(tx: Transaction, partyId: string): Promise<PartyAllergySnapshot>;
+  readPartyAllergy(
+    tx: Transaction,
+    owner: string | { orderId: string },
+  ): Promise<PartyAllergySnapshot>;
   copyTicketAllergy(
     tx: Transaction,
     fromTicketItemId: string,
@@ -1324,7 +1327,11 @@ export interface VenueServiceContribution {
     input: unknown,
     operatorId: string,
   ): Promise<void>;
-  setAllergyLineTicks(tx: Transaction, partyId: string, input: unknown): Promise<void>;
+  setAllergyLineTicks(
+    tx: Transaction,
+    owner: string | { orderId: string },
+    input: unknown,
+  ): Promise<void>;
   moveAllergyDraftTicks(
     tx: Transaction,
     partyId: string,
@@ -1332,7 +1339,7 @@ export interface VenueServiceContribution {
   ): Promise<void>;
   mergePartyAllergies(
     tx: Transaction,
-    from: string,
+    from: string | { orderId: string },
     into: string,
     operatorId: string,
   ): Promise<void>;

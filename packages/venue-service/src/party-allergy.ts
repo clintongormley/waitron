@@ -47,22 +47,29 @@ export async function partiesWithAllergicGuests(
 
 export async function readPartyAllergy(
   tx: Transaction,
-  partyId: string,
+  owner: string | { orderId: string },
 ): Promise<PartyAllergySnapshot> {
+  const table = typeof owner === "string" ? parties : workingOrders;
+  const id = typeof owner === "string" ? owner : owner.orderId;
   const [party] = await tx
     .select({
-      revision: parties.revision,
-      answer: parties.allergyAnswer,
-      changedBy: parties.allergyAnsweredBy,
-      changedAt: parties.allergyAnsweredAt,
+      revision: table.revision,
+      answer: table.allergyAnswer,
+      changedBy: table.allergyAnsweredBy,
+      changedAt: table.allergyAnsweredAt,
     })
-    .from(parties)
-    .where(eq(parties.id, partyId));
+    .from(table)
+    .where(eq(table.id, id));
   if (party === undefined) invalid("partyId");
   const guests = await tx
     .select()
     .from(partyAllergyGuests)
-    .where(eq(partyAllergyGuests.partyId, partyId))
+    .where(
+      eq(
+        typeof owner === "string" ? partyAllergyGuests.partyId : partyAllergyGuests.workingOrderId,
+        id,
+      ),
+    )
     .orderBy(asc(partyAllergyGuests.position), asc(partyAllergyGuests.id));
   const ticks =
     guests.length === 0
@@ -182,19 +189,25 @@ export async function writePartyAllergy(
 
 export async function setAllergyLineTicks(
   tx: Transaction,
-  partyId: string,
+  owner: string | { orderId: string },
   input: unknown,
 ): Promise<void> {
   if (!Array.isArray(input)) invalid("ticks");
-  const [party] = await tx
-    .select({ state: parties.state })
-    .from(parties)
-    .where(eq(parties.id, partyId));
-  if (party === undefined || party.state !== "open") invalid("partyId");
+  if (typeof owner === "string") {
+    const [party] = await tx
+      .select({ state: parties.state })
+      .from(parties)
+      .where(eq(parties.id, owner));
+    if (party?.state !== "open") invalid("partyId");
+  }
   const guests = await tx
     .select({ id: partyAllergyGuests.id })
     .from(partyAllergyGuests)
-    .where(eq(partyAllergyGuests.partyId, partyId));
+    .where(
+      typeof owner === "string"
+        ? eq(partyAllergyGuests.partyId, owner)
+        : eq(partyAllergyGuests.workingOrderId, owner.orderId),
+    );
   const known = new Set(guests.map((g) => g.id));
   const seen = new Set<string>();
   const checked: {
@@ -244,7 +257,7 @@ export async function setAllergyLineTicks(
   const draftLineIds = checked.flatMap((tick) => tick.draftLineId ?? []);
   const workingLineIds = checked.flatMap((tick) => tick.workingLineId ?? []);
   const found = new Set<string>();
-  if (draftLineIds.length > 0)
+  if (draftLineIds.length > 0 && typeof owner === "string")
     for (const { id } of await tx
       .select({ id: orderDraftLines.id })
       .from(orderDraftLines)
@@ -252,7 +265,7 @@ export async function setAllergyLineTicks(
       .where(
         and(
           inArray(orderDraftLines.id, draftLineIds),
-          eq(orderDrafts.partyId, partyId),
+          eq(orderDrafts.partyId, owner),
           eq(orderDrafts.state, "open"),
         ),
       ))
@@ -265,15 +278,17 @@ export async function setAllergyLineTicks(
       .where(
         and(
           inArray(workingOrderLines.id, workingLineIds),
-          inArray(
-            workingOrders.partyId,
-            sql`(
+          typeof owner !== "string"
+            ? and(eq(workingOrders.id, owner.orderId), isNull(workingOrders.partyId))
+            : inArray(
+                workingOrders.partyId,
+                sql`(
               with recursive family(id) as (
-                select ${partyId}
+                select ${owner}
                 union select p.id from parties p join family f on p.merged_into_party_id = f.id
               ) select id from family
             )`,
-          ),
+              ),
           isNull(workingOrderLines.parentLineId),
         ),
       ))
@@ -320,20 +335,23 @@ export async function moveAllergyDraftTicks(
 
 export async function mergePartyAllergies(
   tx: Transaction,
-  from: string,
+  from: string | { orderId: string },
   into: string,
   operatorId: string,
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
+  if (typeof from !== "string" && source.answer === null) return;
   const target = await readPartyAllergy(tx, into);
   const answer =
     source.answer === "allergies" || target.answer === "allergies"
       ? "allergies"
-      : source.answer === null || target.answer === null
-        ? null
-        : "none";
-  if (answer === null) {
+      : typeof from !== "string"
+        ? "none"
+        : source.answer === null || target.answer === null
+          ? null
+          : "none";
+  if (answer === null && typeof from === "string") {
     await tx.delete(partyAllergyGuests).where(inArray(partyAllergyGuests.partyId, [from, into]));
     await tx
       .update(parties)
@@ -348,12 +366,11 @@ export async function mergePartyAllergies(
   for (const [i, guest] of source.guests.entries())
     await tx
       .update(partyAllergyGuests)
-      .set({ partyId: into, position: target.guests.length + i })
+      .set({ partyId: into, workingOrderId: null, position: target.guests.length + i })
       .where(eq(partyAllergyGuests.id, guest.id));
-  await tx
-    .update(parties)
-    .set({ allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null })
-    .where(eq(parties.id, from));
+  const clear = { allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null };
+  if (typeof from === "string") await tx.update(parties).set(clear).where(eq(parties.id, from));
+  else await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
 }
 
 export async function splitPartyAllergies(

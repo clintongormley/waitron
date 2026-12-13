@@ -534,6 +534,10 @@ En **Mostrador**, abre el menú de acciones junto al pedido aparcado, elige **Pa
 esa mesa bloquea el traslado, elige **Tomar el pedido** en cada cuenta indicada. Cierra el aviso
 y vuelve a elegir la mesa.
 
+Cuando pasas una cuenta de una mesa al Mostrador, conserva la respuesta **Sin alergias** o los
+comensales que has asignado a platos de esa cuenta. Al pasarla de nuevo a una mesa, revisa las
+asignaciones junto con los comensales que ya están en la mesa.
+
 Si das un nombre al pedido al aparcarlo, usa hasta 40 caracteres. Tras moverlo, busca el mismo
 nombre cuando lo abras en su nueva mesa o mostrador.
 

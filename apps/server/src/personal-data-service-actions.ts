@@ -171,6 +171,17 @@ async function serviceActions(db: Database, personId: string) {
       .where(and(range, eq(lineServiceCancellations.actorId, personId)))
       .all(),
   );
+  const counterAnswers = await readHistory(db, workingOrders, (range) =>
+    db
+      .select({
+        id: workingOrders.id,
+        order: workingOrders.orderNumber,
+        at: workingOrders.allergyAnsweredAt,
+      })
+      .from(workingOrders)
+      .where(and(range, eq(workingOrders.allergyAnsweredBy, personId)))
+      .all(),
+  );
   const lateConfirmations = await readHistory(db, workingOrderLines, (range) =>
     db
       .select({
@@ -230,6 +241,7 @@ async function serviceActions(db: Database, personId: string) {
     })),
     amendments: amendments.sort(byTime).map(({ order, kind, at }) => ({ order, kind, at })),
     cancellations: cancellations.sort(byTime).map(({ id, ...row }) => ({ lineId: id, ...row })),
+    counterAllergyAnswers: counterAnswers.sort(byTime).map(({ order, at }) => ({ order, at })),
     lateConfirmations: lateConfirmations.sort(byTime).map(({ id, order, at }) => ({
       lineId: id,
       order,

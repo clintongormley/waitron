@@ -1,3 +1,4 @@
+import { moveBill } from "./move-bill.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -505,9 +506,13 @@ describe("A669 capture", () => {
     },
   );
 
-  it.each([false, true])(
-    "corrects a newly introduced extra clash without rewriting the original, separate station=%s",
-    async (separate) => {
+  it.each([
+    [false, false],
+    [true, false],
+    [true, true],
+  ] as const)(
+    "corrects a newly introduced extra clash without rewriting the original, separate station=%s, Counter=%s",
+    async (separate, counter) => {
       await inTx(v, (tx) => updateProduct(tx, v.productId("Burger"), { allergens: {} }));
       const extra = await extraFixture(separate);
       await printer();
@@ -527,6 +532,23 @@ describe("A669 capture", () => {
         },
       };
       expect(original.original).toEqual(originalBlock);
+      if (counter) {
+        const expectedPartyRevision = await revisionOf(v, p.partyId);
+        await inTx(v, async (tx) =>
+          moveBill(
+            tx,
+            v.cfg,
+            p.tabId,
+            { counter: { zoneId: null } },
+            {
+              partyId: p.partyId,
+              expectedPartyRevision,
+              expectedEdits: [await readBillEditState(tx, p.tabId)],
+              operatorId: OPERATOR,
+            },
+          ),
+        );
+      }
       const confirmed = separate
         ? { who: "Corrected guest", note: "Confirmed tools" }
         : { who: guest.who, note: guest.note };
@@ -554,6 +576,8 @@ describe("A669 capture", () => {
       const rows = copies(p.tabId);
       const parent = rows.find((row) => row.lineId === original.lineId)!;
       expect(parent.original).toEqual(originalBlock);
+      if (counter)
+        expect(rows.find((row) => row.lineId !== original.lineId)?.original).toEqual(extraBlock);
       expect(parent.current).toEqual(current);
       const notices = await inTx(v, (tx) => VENUE_SERVICE.listStationNotices(tx, stationId));
       expect(

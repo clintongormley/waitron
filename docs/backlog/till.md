@@ -745,8 +745,8 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - Use the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) for the Counter's order screen (§4) with the Counter's
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
-- **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
-  the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
+- **Risk:** reuse the [stored Counter answer](../superpowers/plans/2026-12-13-f-a1988-counter-allergies.md) on Pay and Send (§5).
+  The joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
 ## Decisions and deliberate limits
@@ -1405,6 +1405,9 @@ Owner-approved [design](https://github.com/clintongormley/waitron/blob/ebd0cc11d
 2026-10-15: allergy answers belong to a table's party, and a dish belongs to at most one guest.
 Only table orders ask about allergies; the counter has no allergy step, and seats are not stored
 as data (owner, 2026-10-14).
+Since 13 December 2026, A1988 also stores an answer on a Counter order moved from a table.
+The bill takes explicit None or the guests assigned to its dishes. An Allergies answer with
+no guest assigned to that bill leaves the Counter order unanswered.
 The [kitchen plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-20-a669-4-kitchen-allergy.md) records the storage
 and presentation choices; the [kitchen guide](../../apps/server/src/guide/en/kitchen-service.md)
 explains the operator behavior.

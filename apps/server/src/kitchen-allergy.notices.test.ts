@@ -1,3 +1,5 @@
+import { moveBill } from "./move-bill.js";
+import { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
@@ -836,5 +838,36 @@ describe("A803 portions", () => {
     expect(await shown(next.id)).toEqual([
       { kind: "allergy_changed", quantity: "2.000", lineName: "BURG" },
     ]);
+  });
+});
+
+it("copies a Counter guest to another portion of their dish", async () => {
+  const p = await sent();
+  const [first, second] = await dishLines(p);
+  const expectedPartyRevision = await revisionOf(v, p.partyId);
+  const ticket = await ticketItemsWithBill(v.db).where(eq(workingOrderLines.id, second!.id));
+  await inTx(v, async (tx) => {
+    await VENUE_SERVICE.setAllergyLineTicks(tx, p.partyId, [
+      { workingLineId: second!.id, guestId: null },
+    ]);
+    await moveBill(
+      tx,
+      v.cfg,
+      p.tabId,
+      { counter: { zoneId: null } },
+      {
+        partyId: p.partyId,
+        expectedPartyRevision,
+        expectedEdits: [await readBillEditState(tx, p.tabId)],
+        operatorId: OPERATOR,
+      },
+    );
+    await copyAllergyWorkingTicks(tx, [{ from: first!.id, to: second!.id }]);
+    expect((await VENUE_SERVICE.readPartyAllergy(tx, { orderId: p.tabId })).ticks).toContainEqual(
+      expect.objectContaining({ workingLineId: second!.id }),
+    );
+    expect((await resolveKitchenAllergyBlocks(tx, [ticket[0]!.id])).get(ticket[0]!.id)).toEqual(
+      original,
+    );
   });
 });

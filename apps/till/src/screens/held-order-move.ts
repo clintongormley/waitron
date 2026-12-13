@@ -186,7 +186,7 @@ export class HeldOrderMove {
         view.billId !== asked.orderId ||
         view.tableId !== asked.tableId ||
         view.partyId !== (opening.asked.target?.id ?? null) ||
-        (view.snapshot?.revision ?? null) !== (opening.asked.target?.revision ?? null)
+        (view.partyId !== null && view.snapshot?.revision !== opening.asked.target?.revision)
       )
         throw { code: "party.out_of_date" };
       return view;

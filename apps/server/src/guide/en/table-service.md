@@ -509,6 +509,10 @@ On **Counter**, open the actions menu beside a parked order, choose **Move to ta
 blocks the move, choose **Take over draft** for each bill listed. Close the message, then choose
 the table again.
 
+When you move a table bill to the Counter, it keeps **No allergies** or the guests you
+assigned to dishes on that bill. When you move it back to a table, check the assignments
+alongside any guests already at the table.
+
 Use up to 40 characters if you name an order when you park it. After moving it, look for the same
 name when you reopen it at its new table or counter.
 

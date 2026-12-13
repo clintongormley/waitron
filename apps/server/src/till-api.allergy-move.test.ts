@@ -5,7 +5,14 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
-import { devices, deviceProfiles, lineServiceCancellations, workingOrderLines } from "@waitron/db";
+import {
+  workingOrders,
+  devices,
+  deviceProfiles,
+  lineServiceCancellations,
+  workingOrderLines,
+} from "@waitron/db";
+import { partyAllergyGuests, allergyLineTicks } from "@waitron/db/schema/venue-service.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { deviceProfileAdmissionRoles, hashSessionToken, tillSessions } from "@waitron/identity";
@@ -580,5 +587,56 @@ it.each(["merge", "separate"] as const)(
       { guestId: before.guests[0]!.id, draftLineId: null, workingLineId: f.line.id },
     ]);
     expect(after.revision).toBe(before.revision + 1);
+  },
+);
+
+it.each([false, true])(
+  "keeps Counter assignments on preview and arrival, occupied %s",
+  async (existing) => {
+    const f = await fixture(existing);
+    const guestId = randomUUID();
+    await inTx(v, async (tx) => {
+      await tx
+        .update(workingOrders)
+        .set({
+          allergyAnswer: "allergies",
+          allergyAnsweredBy: OPERATOR,
+          allergyAnsweredAt: new Date().toISOString(),
+        })
+        .where(eq(workingOrders.id, f.billId));
+      await tx
+        .insert(partyAllergyGuests)
+        .values({
+          id: guestId,
+          workingOrderId: f.billId,
+          position: 0,
+          who: "Counter guest",
+          allergens: { milk: {} },
+        });
+      await tx.insert(allergyLineTicks).values({ guestId, workingLineId: f.line.id });
+    });
+    const expected = {
+      answer: "allergies",
+      guests: [
+        ...(existing ? [{ who: "Seated guest" }] : []),
+        { id: guestId, who: "Counter guest" },
+      ],
+      ticks: [{ guestId, workingLineId: f.line.id }],
+    };
+    const view = (await (await f.request()).json()) as AllergyMoveRead;
+    expect(view.snapshot).toMatchObject(expected);
+    const response = await f.request("", {
+      ...f.body,
+      submissionId: randomUUID(),
+      allergy: {
+        ticks: [{ line: { kind: "working", id: f.line.id }, guestIndex: existing ? 1 : 0 }],
+      },
+    });
+    expect(response.status).toBe(200);
+    const { partyId } = (await response.json()) as { partyId: string };
+    expect(await inTx(v, (tx) => readPartyAllergy(tx, partyId))).toMatchObject(expected);
+    expect(
+      await v.db.select().from(workingOrders).where(eq(workingOrders.id, f.billId)),
+    ).toMatchObject([{ allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null }]);
   },
 );
