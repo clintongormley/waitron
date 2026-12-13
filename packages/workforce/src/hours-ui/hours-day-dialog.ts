@@ -12,8 +12,18 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import type { AttendanceDayView, CorrectionItem } from "../attendance-contract.js";
+import { MovedItems } from "@waitron/ui/src/moved-press.js";
+import type {
+  AttendanceDayView,
+  AttendancePrompt,
+  CorrectionItem,
+} from "../attendance-contract.js";
 import { effectiveClockEntries, originalEntry } from "../attendance-day-edit.js";
+import {
+  attendanceQuestionBody,
+  attendanceQuestionBodyStyles,
+} from "./attendance-question-body.js";
+import { placeDayQuestions, type DayQuestions } from "./hours-day-questions.js";
 import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
@@ -31,6 +41,7 @@ export class HoursDayDialog extends LitElement {
     baseStyles,
     hoursAmountStyles,
     firstReadNoticeStyles,
+    attendanceQuestionBodyStyles,
     css`
       .body {
         inline-size: 100%;
@@ -119,6 +130,16 @@ export class HoursDayDialog extends LitElement {
         margin-block-start: calc(var(--wt-space-1) / 2);
         text-wrap: pretty;
       }
+      .time-row > .question {
+        grid-column: 1 / -1;
+        margin-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      }
+      .time-row > .question:only-child {
+        margin-block-start: 0;
+      }
+      .question .sentence {
+        text-wrap: pretty;
+      }
       :host([dashboard]) .time-row small {
         margin-block-start: 0;
       }
@@ -200,13 +221,26 @@ export class HoursDayDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) dashboard = false;
   @property() date = "";
   @property({ type: Boolean }) reading = false;
+  /** The person's open questions; those about this day are drawn in its rows. */
+  @property({ attribute: false }) prompts: readonly AttendancePrompt[] = [];
+  /** The inbox's correction items, which a manager's proposal question reads. */
+  @property({ attribute: false }) inboxItems: readonly CorrectionItem[] = [];
   @state() private firstRead: FirstReadView = "quiet";
   #stopLoading?: () => void;
+  #moved = new MovedItems();
+  #questions: DayQuestions | null = null;
   override disconnectedCallback(): void {
     this.#stopLoading?.();
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
+    const view = this.#view();
+    // An unread day keeps its last placement, so a question that moved up during a read stays held.
+    if (view) {
+      const before = this.#questions?.order ?? [];
+      this.#questions = this.#placeQuestions(view);
+      this.#moved.reorder(before, this.#questions.order);
+    }
     if (!changed.has("reading") && !changed.has("open")) return;
     this.#stopLoading?.();
     this.firstRead = "quiet";
@@ -214,6 +248,41 @@ export class HoursDayDialog extends LitElement {
       this.#stopLoading = watchFirstRead((stage) => {
         this.firstRead = stage;
       }, true);
+  }
+  protected override updated(): void {
+    for (const question of this.renderRoot.querySelectorAll<HTMLElement>("[data-prompt]"))
+      this.#moved.holdPresses(
+        question,
+        () => question.dataset.prompt,
+        () => this.busy,
+      );
+  }
+  #view(): AttendanceDayView | null {
+    return this.view?.date === this.date && !this.reading ? this.view : null;
+  }
+  #entries(view: AttendanceDayView) {
+    return effectiveClockEntries(view.record.entries.map(({ entry }) => entry)).sort(
+      (a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt),
+    );
+  }
+  #placeQuestions(view: AttendanceDayView): DayQuestions {
+    const byId = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
+    return placeDayQuestions(this.prompts, this.date, this.#entries(view), byId);
+  }
+  #question(prompt: AttendancePrompt) {
+    return html`<dd class="question" data-prompt=${prompt.id}>
+      ${attendanceQuestionBody({
+        locale: this.locale,
+        prompt,
+        items: this.inboxItems,
+        disabled: this.busy || this.blocked || this.reading,
+        emit: (event, type, detail) => {
+          event.stopPropagation();
+          if (!this.isConnected || !this.open || this.busy || this.blocked || this.reading) return;
+          this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+        },
+      })}
+    </dd>`;
   }
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
@@ -293,11 +362,9 @@ export class HoursDayDialog extends LitElement {
     </article>`;
   }
 
-  #times(view: AttendanceDayView, waiting: readonly CorrectionItem[]) {
+  #times(view: AttendanceDayView, waiting: readonly CorrectionItem[], questions: DayQuestions) {
     const rows = new Map(view.record.entries.map((row) => [row.entry.entryId, row]));
-    const entries = effectiveClockEntries(view.record.entries.map(({ entry }) => entry)).sort(
-      (a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt),
-    );
+    const entries = this.#entries(view);
     const timeParts = (entry: (typeof entries)[number]) => {
       const row = rows.get(entry.entryId)!;
       const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
@@ -326,42 +393,61 @@ export class HoursDayDialog extends LitElement {
       notes: ReturnType<typeof timeParts>["notes"],
       key: keyof typeof hoursViewEnglish,
     ) => (notes.length ? html` <small>${this.#t(key)}: ${notes.join(" · ")}</small>` : nothing);
-    return html`<dl class="times">
-        ${entries.map((entry, index) => {
-          const next = entries[index + 1];
-          const paired = entry.entryKind === "break_start" && next?.entryKind === "break_end";
-          if (entry.entryKind === "break_end" && entries[index - 1]?.entryKind === "break_start")
-            return nothing;
-          const kind = entry.entryKind;
-          if (kind !== "in" && kind !== "out" && kind !== "break_start" && kind !== "break_end")
-            return nothing;
-          const start = timeParts(entry);
-          const end = paired ? timeParts(next) : null;
-          return html`<div class="time-row" data-effective=${entry.entryId}>
-            <dt>${this.#t(paired ? "hours.break_label" : `hours.entry_${kind}`)}</dt>
-            <dd>
-              ${start.time}${
-                end
-                  ? html`${TIME_RANGE_SEPARATOR}${end.time}${breakNotes(start.notes, "hours.entry_break_start")}${breakNotes(end.notes, "hours.entry_break_end")}`
-                  : start.notes.map((note) => html` <small>${note}</small>`)
-              }
-              ${view.items
-                .filter(
-                  (item) =>
-                    !waiting.includes(item) &&
-                    item.changes.some(
-                      ({ target }) =>
-                        "entryId" in target &&
-                        (target.entryId === entry.entryId ||
-                          (paired && target.entryId === next.entryId)),
-                    ),
-                )
-                .map((item) => this.#outcome(item))}
-            </dd>
-          </div>`;
-        })}
-      </dl>
-      ${entries.length ? nothing : html`<p class="message">${this.#t("attendance.no_times")}</p>`}
+    const entryRows = entries.map((entry, index) => {
+      const next = entries[index + 1];
+      const paired = entry.entryKind === "break_start" && next?.entryKind === "break_end";
+      if (entry.entryKind === "break_end" && entries[index - 1]?.entryKind === "break_start")
+        return null;
+      const kind = entry.entryKind;
+      if (kind !== "in" && kind !== "out" && kind !== "break_start" && kind !== "break_end")
+        return null;
+      const start = timeParts(entry);
+      const end = paired ? timeParts(next) : null;
+      return {
+        at: Date.parse(entry.eventAt),
+        row: html`<div class="time-row" data-effective=${entry.entryId}>
+          <dt>${this.#t(paired ? "hours.break_label" : `hours.entry_${kind}`)}</dt>
+          <dd>
+            ${start.time}${
+              end
+                ? html`${TIME_RANGE_SEPARATOR}${end.time}${breakNotes(start.notes, "hours.entry_break_start")}${breakNotes(end.notes, "hours.entry_break_end")}`
+                : start.notes.map((note) => html` <small>${note}</small>`)
+            }
+            ${view.items
+              .filter(
+                (item) =>
+                  !waiting.includes(item) &&
+                  item.changes.some(
+                    ({ target }) =>
+                      "entryId" in target &&
+                      (target.entryId === entry.entryId ||
+                        (paired && target.entryId === next.entryId)),
+                  ),
+              )
+              .map((item) => this.#outcome(item))}
+          </dd>
+          ${questions.inRow.get(entry.entryId)?.map((prompt) => this.#question(prompt))}
+        </div>`,
+      };
+    });
+    const questionRows = questions.ownRows.map(({ at, prompt }) => ({
+      at,
+      row:
+        prompt.subject?.kind === "till-use"
+          ? html`<div class="time-row" data-till-use>
+              <dt>${this.#t("hours.till_used")}</dt>
+              <dd>
+                ${shortAttendanceTime(prompt.subject.at, prompt.subject.offsetMinutes, view.date)}
+              </dd>
+              ${this.#question(prompt)}
+            </div>`
+          : html`<div class="time-row">${this.#question(prompt)}</div>`,
+    }));
+    const drawn = [...entryRows.filter((row) => row !== null), ...questionRows].sort(
+      (a, b) => a.at - b.at,
+    );
+    return html`<dl class="times">${drawn.map(({ row }) => row)}</dl>
+      ${entries.length || drawn.length ? nothing : html`<p class="message">${this.#t("attendance.no_times")}</p>`}
       ${view.items
         .filter(
           (item) =>
@@ -392,9 +478,11 @@ export class HoursDayDialog extends LitElement {
 
   override render() {
     const stage = !this.dashboard && this.firstRead === "unreachable" ? "waiting" : this.firstRead;
-    const view = this.view?.date === this.date && !this.reading ? this.view : null;
+    const view = this.#view();
+    const questions = (view && this.#questions) || { inRow: new Map(), ownRows: [], order: [] };
     const title = this.date ? formatBusinessDate(this.date, this.locale) : this.#t("hours.mine");
     const waiting = view?.items.filter((item) => item.status === "waiting-manager") ?? [];
+    const fixable = view && !waiting.length && !questions.order.length;
     const readFailure = this.error && !this.canRetry && !this.actionFailure;
     const rota = this.shifts?.filter((shift) =>
       storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).startsWith(this.date),
@@ -433,7 +521,7 @@ export class HoursDayDialog extends LitElement {
       }
       ${
         view
-          ? this.#times(view, waiting)
+          ? this.#times(view, waiting, questions)
           : this.reading && !readFailure && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
                 ${
@@ -472,7 +560,7 @@ export class HoursDayDialog extends LitElement {
           : nothing
       }
       ${
-        view && !waiting.length
+        fixable
           ? html`<wt-button
               data-fix-entry
               variant="secondary"
@@ -513,7 +601,7 @@ export class HoursDayDialog extends LitElement {
               </section>
               ${content}
               ${
-                (this.error && !readFailure) || this.canRetry || (view && !waiting.length)
+                (this.error && !readFailure) || this.canRetry || fixable
                   ? html`<section slot="footer">
                       <wt-foot-button-bar>${actions}</wt-foot-button-bar>
                     </section>`
