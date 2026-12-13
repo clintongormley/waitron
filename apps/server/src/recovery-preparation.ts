@@ -634,7 +634,9 @@ export function createSetupRecoveryPreparation(
     });
   const checkSource: CheckRecoverySource = async (source) => {
     if (source.kind === "staged")
-      return useStaged(source.stagedId, undefined, (entry) => checkLive(entry.copy));
+      return useStaged(source.stagedId, undefined, (entry) =>
+        checkLive({ ...entry.copy, databasePath: entry.working }),
+      );
     return fromCloud(source, checkLive);
   };
   const clearStaged = async () => {

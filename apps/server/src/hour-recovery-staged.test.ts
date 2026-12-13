@@ -15,7 +15,7 @@ import { selectPastWaits } from "./testing/hour-test-clock.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { mkdtempSync, rmSync } from "node:fs";
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
@@ -31,6 +31,8 @@ import * as restore from "./restore.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { mountSetup } from "./setup-api.js";
 import { buildManifest } from "./backup-manifest.js";
+import type { ArchiveFileRestoreRequest } from "./restore-request.js";
+import { openingKeyFor } from "./backup-file-key.js";
 
 import { decodeMasterKeyCode } from "@waitron/shared";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
@@ -144,12 +146,29 @@ async function stagedHost(older = false, openStore?: () => ObjectStore) {
   vi.setSystemTime(new Date("2026-10-16T13:40:00Z"));
   const stagingDir = join(root, "interactive-validation");
   const coordinator = createFirstSetupCoordinator();
+  const cloudReads: string[] = [];
   const recovery = createSetupRecoveryPreparation({
     ...f.roots,
     stagingDir,
     modules: ALL_MODULES,
     migrationsRoot: older ? codeAhead : null,
     coordinator,
+    cloudRecovery: {
+      preview: async <T>(
+        review: (request: ArchiveFileRestoreRequest) => Promise<T>,
+        pointId: string,
+      ) => {
+        cloudReads.push(pointId);
+        const artifactPath = join(await mkdtemp(join(root, "cloud-download-")), "artifact");
+        await writeFile(artifactPath, artifact);
+        return review({
+          kind: "archive-file",
+          artifactPath,
+          recoveryKey: await openingKeyFor({ artifactPath }, key.secret),
+          environment: "preproduction",
+        });
+      },
+    },
     bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {}, openStore },
   });
   const app = new Hono();
@@ -218,7 +237,19 @@ async function stagedHost(older = false, openStore?: () => ObjectStore) {
     expect(dirs).toHaveLength(1);
     return join(stagingDir, "staged-recovery", dirs[0]!, "venue.db");
   };
-  return { f, recovery, stagingDir, artifact, stage, send, ok, bodies, stagedDatabase, backup };
+  return {
+    f,
+    recovery,
+    stagingDir,
+    artifact,
+    stage,
+    send,
+    ok,
+    bodies,
+    stagedDatabase,
+    backup,
+    cloudReads,
+  };
 }
 
 const sha = async (path: string) =>
@@ -439,7 +470,7 @@ describe("a staged backup for the restore's clock requests", () => {
   });
 });
 
-describe("the old-box check on a staged copy", () => {
+describe("the old-box check on a staged copy or a Cloud backup", () => {
   // The vault key archiveHost's backup carries in secrets/secrets.env.
   const ring = loadKeyRing({
     WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
@@ -517,9 +548,52 @@ describe("the old-box check on a staged copy", () => {
   it("a staged copy whose location is quiet is clear", async () => {
     const h = await locationHost(11);
     const { stagedId } = await h.ok(h.stage());
+    const folder = dirname(await h.stagedDatabase());
+    const files = async () => {
+      const entries = await readdir(folder, { withFileTypes: true });
+      const hashed: Record<string, string> = {};
+      for (const entry of entries)
+        if (entry.isFile()) hashed[entry.name] = await sha(join(folder, entry.name));
+      return hashed;
+    };
+    const working = async () => {
+      const names = (await readdir(join(folder, "working"))).filter((name) =>
+        /^venue\.db(-wal)?$/.test(name),
+      );
+      return Object.fromEntries(
+        await Promise.all(
+          names.map(async (name) => [name, await sha(join(folder, "working", name))]),
+        ),
+      );
+    };
+    const before = await files();
+    const workingBefore = await working();
+    expect(Object.keys(before)).toContain("venue.db");
     await expect(
       h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }),
     ).resolves.toBeUndefined();
+    expect(await files()).toEqual(before);
+    expect(await working()).toEqual(workingBefore);
+  });
+
+  const pointId = "047bacd4-df70-4881-a835-c6dd75ae7ecf";
+  it("checks the location a Cloud backup names", async () => {
+    const h = await locationHost(2);
+    await expect(
+      h.recovery.checkSource({ kind: "cloud", pointId, masterKey: key.secret }),
+    ).rejects.toMatchObject({
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: h.lastChangeAt.toISOString() },
+    });
+    expect(h.cloudReads).toEqual([pointId]);
+  });
+
+  it("a Cloud backup whose location is quiet is clear", async () => {
+    const h = await locationHost(11);
+    await expect(
+      h.recovery.checkSource({ kind: "cloud", pointId, masterKey: key.secret }),
+    ).resolves.toBeUndefined();
+    expect(h.cloudReads).toEqual([pointId]);
   });
 
   it("a replaced or missing staged copy is refused as for preparation", async () => {
