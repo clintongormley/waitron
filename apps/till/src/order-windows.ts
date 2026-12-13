@@ -7,6 +7,7 @@ import {
   WtRowActions,
   WtStepSheet,
 } from "@waitron/ui";
+import { windowStep } from "./till-history-steps.js";
 
 export type OrderWindow = WtDialog | WtRowActions | WtStepSheet;
 
@@ -91,8 +92,6 @@ export function latestWindow(overPay = false): OrderWindow | undefined {
   const closer = latest && closerOf(latest);
   return closer && isOrderWindow(closer) ? closer : undefined;
 }
-
-const windowStep = /\/window\/\d+$/;
 
 /** Whether a Forward being decided reaches a window's step over the page shown: no window opens
  * there, so nothing on screen changes. */

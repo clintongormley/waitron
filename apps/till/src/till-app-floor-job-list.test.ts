@@ -678,7 +678,7 @@ it("leaves collection rows openable on a profile that cannot hand over orders", 
   expect(collect().query()).toBeNull();
 });
 
-it("moves a due booking from Other jobs without opening the order", async () => {
+it("moves a due booking from Jobs without opening the order", async () => {
   const source = seated({ nextReservation: { time: "13:45", due: true } });
   const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
   const destinationBookings = [{ tableId: "t9", time: "18:30", name: "Miller", partySize: 2 }];

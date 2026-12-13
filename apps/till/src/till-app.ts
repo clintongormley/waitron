@@ -104,6 +104,7 @@ import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
 import { isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
+import { pageAddress } from "./till-history-steps.js";
 import { printAgainToggled } from "./print-again-history.js";
 import "./till-app-icons.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
@@ -4089,12 +4090,12 @@ export class TillApp extends LitElement {
       return;
     }
     const session = this.#operatorSession;
-    const from = this.#handheld() ? location.href : undefined;
+    const from = this.#handheld() ? pageAddress() : undefined;
     const allZones = this.floorAllZones;
     const current = () =>
       request === this.#counterOfferRequest &&
       session === this.#operatorSession &&
-      (from === undefined || (location.href === from && this.floorAllZones === allZones));
+      (from === undefined || (pageAddress() === from && this.floorAllZones === allZones));
     try {
       const zoneOffers = await this.#menuOffers.readZoneOffers(zoneId);
       const { context } = zoneOffers;

@@ -134,9 +134,7 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   await el.updateComplete;
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   expect(job.all()).toHaveLength(1);
-  expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe(
-    "Other jobs",
-  );
+  expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe("Jobs");
   expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
