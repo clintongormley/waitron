@@ -131,6 +131,13 @@ it("keeps the retired device address out of the dashboard's page fallback", asyn
   });
   await response.arrayBuffer();
   expect(response.status).toBe(404);
+
+  const dashboard = await fetch(origin("dashboard") + "/devices", {
+    headers: { Accept: "text/html" },
+    redirect: "manual",
+  });
+  expect(dashboard.status).toBe(200);
+  expect(await dashboard.text()).toContain("<title>Waitron Dashboard</title>");
 });
 
 it("serves the manifest linked by the POS page", async () => {

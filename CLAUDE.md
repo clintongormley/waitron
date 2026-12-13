@@ -217,7 +217,7 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   [Limits](docs/developers/conventions-ui.md#backup-location-and-point-of-sale).
 - **The device app opens at `/app/` and uses "Waitron" as its installed name, page title, and name
   on the offline page** (owner, 2026-12-12, A2024). Keep the existing "Point of Sale" ("Punto de
-  venta", "Punt de venda") wording in setup and guides, including links beside Dashboard. Guide
+  venta", "Punt de venda") labels in setup and guides, including links beside Dashboard. Guide
   prose uses "till" (A1796). Name checks: `apps/till/src/manifest.test.ts` for installation,
   `scripts/dev-cross-app-links.test.ts` for the title and `apps/till/src/offline-navigation.test.ts`
   for the English and Spanish offline sentence.
