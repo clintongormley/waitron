@@ -297,7 +297,7 @@ async function openPayQr(el: TillApp): Promise<void> {
 
 async function checkQrReturnToPay(el: TillApp): Promise<void> {
   const payPath = location.pathname;
-  expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+  expect(payPath).toMatch(/^\/app\/.*\/payment\/pay$/);
   const media = vi
     .spyOn(navigator.mediaDevices, "getUserMedia")
     .mockReturnValue(new Promise(() => {}));
@@ -708,7 +708,7 @@ describe("till-app: paying a table from a handheld", () => {
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     const confirmPath = location.pathname;
-    expect(confirmPath).toMatch(/^\/pos\/.*\/payment\/confirm$/);
+    expect(confirmPath).toMatch(/^\/app\/.*\/payment\/confirm$/);
     await answerOwnReceipt(el, "no");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
 
@@ -1185,7 +1185,7 @@ describe("till-app: paying a table from a handheld", () => {
 
     history.back();
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
     expect(tableOrder(el)).toBeNull();
   }
 
@@ -2615,7 +2615,7 @@ describe("a presented bill on a handheld", () => {
       replace.mockRestore();
     }
     history.back();
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
     expect(floor(el)).not.toBeNull();
   });
 
@@ -5565,7 +5565,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     const charge = await readyBillCharge(el);
     const sharePath = location.pathname;
     const amount = text(inDialog(el, "[data-quiet-pay-amount]"));
-    expect(sharePath).toMatch(/^\/pos\/.*\/payment\/share$/);
+    expect(sharePath).toMatch(/^\/app\/.*\/payment\/share$/);
     expect(amount).toBe(money("40.00"));
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
@@ -6010,7 +6010,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
       const { el, reads } = await pendingShare(getBillBalance);
       const paidPath = location.pathname;
-      expect(paidPath).toMatch(/^\/pos\/.*\/payment\/paid$/);
+      expect(paidPath).toMatch(/^\/app\/.*\/payment\/paid$/);
       getBillBalance.mockResolvedValue(ownIs(state));
 
       await tick(el);
@@ -7052,7 +7052,7 @@ describe("the document choice on a handheld", () => {
     await settledAt(paid.index, paid.pathname);
     expect(inChoice(el, "[data-paid-delivery]")).not.toBeNull();
     await pressBack(el);
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/table/t4/bill/wo-4");
     expect(documentChoice(el)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
   });
@@ -10557,7 +10557,7 @@ describe("a parked counter bill from Find a bill", () => {
   it("Escape from Take the next returns to separate phone Counter Pay", async () => {
     const el = await openRow(partPaid, onPhone());
     const payPath = location.pathname;
-    expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+    expect(payPath).toMatch(/^\/app\/.*\/payment\/pay$/);
     const paid = paymentOf({
       id: "counter-cash",
       method: "cash",
@@ -10725,7 +10725,7 @@ describe("a parked counter bill from Find a bill", () => {
     const el = await openPartPaidWithRefund();
     await type(el, "amount", "3.50");
     const payPath = location.pathname;
-    expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+    expect(payPath).toMatch(/^\/app\/.*\/payment\/pay$/);
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     const acknowledgmentPath = payPath.replace(/pay$/, "refund-acknowledgment");

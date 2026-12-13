@@ -2628,7 +2628,7 @@ export class DashboardApp extends LitElement {
     if (this.onboardingIntent !== "demo" && this.onboardingIntent !== "prepare") return nothing;
     const links = [
       { label: t("demo_bar.dashboard"), href: "/", current: true },
-      { label: t("demo_bar.device"), href: "/pos/" },
+      { label: t("demo_bar.device"), href: "/app/" },
       ...(this.onboardingIntent === "demo" &&
       (!authenticated || this.#sessionPermissions.includes("person.admin"))
         ? [{ label: t("nav.email_inbox"), href: "/email" }]

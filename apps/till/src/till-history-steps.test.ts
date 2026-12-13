@@ -10,7 +10,7 @@ import {
 const step = (over: Partial<HistoryStep>): HistoryStep => ({
   epoch: "e1",
   route: "",
-  pathname: "/pos/",
+  pathname: "/app/",
   parent: 0,
   ...over,
 });
@@ -49,16 +49,16 @@ describe("retiredStepTarget", () => {
   const at = { epoch: "e1", index: 3 };
 
   it("skips the copies under a rewritten step, stopping at a step at another address", () => {
-    const counter = step({ pathname: "/pos/tabs/counter/zone/c", parent: 0 });
-    const floor = step({ pathname: "/pos/tabs/floor", parent: 1 });
-    const rewritten = step({ pathname: "/pos/tabs/floor", parent: 2, retiredParent: 2 });
+    const counter = step({ pathname: "/app/tabs/counter/zone/c", parent: 0 });
+    const floor = step({ pathname: "/app/tabs/floor", parent: 1 });
+    const rewritten = step({ pathname: "/app/tabs/floor", parent: 2, retiredParent: 2 });
     const steps = new Map([
       [1, counter],
       [2, floor],
       [3, rewritten],
     ]);
     expect(retiredStepTarget(steps, { ...at, route: "" }, { epoch: "e1", index: 2 })).toBe(1);
-    steps.set(1, { ...counter, pathname: "/pos/tabs/floor" });
+    steps.set(1, { ...counter, pathname: "/app/tabs/floor" });
     expect(retiredStepTarget(steps, { ...at, route: "" }, { epoch: "e1", index: 2 })).toBe(0);
   });
 });
@@ -101,12 +101,12 @@ it("detached retirement removes a found document and its window address", () => 
     history.replaceState(
       history.state,
       "",
-      "/pos/tabs/floor/view/find-bill/document/open/window/1",
+      "/app/tabs/floor/view/find-bill/document/open/window/1",
     );
     retireDocumentStep(step({ parent: 4 }), false, () => {
       throw new Error("detached");
     });
-    expect(location.pathname).toBe("/pos/tabs/floor/view/find-bill");
+    expect(location.pathname).toBe("/app/tabs/floor/view/find-bill");
   } finally {
     history.replaceState(history.state, "", original);
   }

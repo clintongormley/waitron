@@ -175,7 +175,7 @@ it.each<[string, Record<string, string>]>([
   ["a fragment href", { href: "#manage" }],
   ["another target", { href: "/x", target: "_blank" }],
   ["another origin", { href: "https://example.invalid/x" }],
-  ["a till path", { href: "/pos/" }],
+  ["a till path", { href: "/app/" }],
 ])("leaves an anchor with %s to its own handling", (_name, attributes) => {
   history.replaceState(null, "", "/start");
   const { anchor, opened, inner, bubbled } = fixture(attributes);

@@ -78,8 +78,8 @@ export function spareReadGate(deps: {
     if (
       isDashboardPath(path) ||
       isDashboardAssetPath(path) ||
-      path === "/pos" ||
-      path.startsWith("/pos/")
+      path === "/app" ||
+      path.startsWith("/app/")
     ) {
       const main = deps.main();
       if (new URL(c.req.url).hostname !== BOX_HOSTNAME)
@@ -102,7 +102,7 @@ export function spareReadGate(deps: {
         );
       if (main?.silent === true) {
         const back =
-          path === "/pos" || path.startsWith("/pos/")
+          path === "/app" || path.startsWith("/app/")
             ? `?back=${encodeURIComponent(c.req.url)}`
             : "";
         return c.redirect(`/handover/emergency${back}`, 302);

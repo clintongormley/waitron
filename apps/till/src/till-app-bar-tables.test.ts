@@ -982,7 +982,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await flush(el);
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
     await expect.element(unsentRow("T4")).toBeVisible();
   });
 });

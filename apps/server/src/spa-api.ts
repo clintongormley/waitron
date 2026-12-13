@@ -105,7 +105,7 @@ export function mountBuiltApps(
   log: Logger,
 ): void {
   if (apps.tillAppDir !== undefined)
-    mountSpa(app, { root: apps.tillAppDir, basePath: "/pos", navigationPath: "/pos/tabs" }, log);
+    mountSpa(app, { root: apps.tillAppDir, basePath: "/app", navigationPath: "/app/tabs" }, log);
   if (apps.dashboardAppDir !== undefined)
     mountSpa(
       app,

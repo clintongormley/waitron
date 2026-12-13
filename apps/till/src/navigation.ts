@@ -7,7 +7,7 @@ import {
 } from "./till-history-steps.js";
 
 export const tillPath: UrlPathConfig = {
-  basePath: "/pos/tabs",
+  basePath: "/app/tabs",
   primary: "till-tab",
   children: {
     "*": {

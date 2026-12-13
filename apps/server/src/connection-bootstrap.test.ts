@@ -495,7 +495,7 @@ it.each([
 
 it.each([
   ["other-box-answers", "", "https://192.168.1.20:8080"],
-  ["other-box-answers", "?app=pos", "https://192.168.1.20:8080/pos/"],
+  ["other-box-answers", "?app=app", "https://192.168.1.20:8080/app/"],
   ["other-box-answers", "?app=till", "https://192.168.1.20:8080"],
   ["ask-failed", "", "https://waitron.local:8080"],
 ] as const)(

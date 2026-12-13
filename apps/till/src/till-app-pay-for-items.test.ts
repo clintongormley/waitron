@@ -1652,9 +1652,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   it.each(["floor", "live refresh", "Pay closed during the switch"] as const)(
     "Back after a declined card returns to the reopened printed bill (%s)",
     async (entry) => {
-      const opener = "/pos/tabs/floor";
+      const opener = "/app/tabs/floor";
       const reopened = `${opener}/table/t4/bill/wo-5`;
-      history.replaceState(null, "", "/pos/");
+      history.replaceState(null, "", "/app/");
       const closesPay = entry === "Pay closed during the switch";
       const racesSwitch = closesPay || entry === "live refresh";
       const held = deferred<void>();
@@ -1928,7 +1928,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   });
 
   it("on a phone, a card pending on a printed bill then declined, its dishes kept on their own bill, shows that bill", async () => {
-    history.replaceState(null, "", "/pos/");
+    history.replaceState(null, "", "/app/");
     let paid = false;
     let declined = false;
     const pendingOn9 = balanceOf({
@@ -2018,7 +2018,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(kept);
     expect(windowCredited(el)).toBe(kept);
     expect(dialog(el)!.balance?.workingOrderId).toBe("wo-9");
-    const reopened = "/pos/tabs/floor/table/t4/bill/wo-9";
+    const reopened = "/app/tabs/floor/table/t4/bill/wo-9";
     expect(location.pathname).toBe(`${reopened}/payment/items`);
     history.back();
     await expect.poll(() => location.pathname).toBe(`${reopened}/payment/pay`);
@@ -2497,9 +2497,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
       if (fromFloor) {
         emit(shell(el), "screen-select", { screen: "floor" });
-        await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+        await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
         emit(shell(el), "screen-select", { screen: "counter" });
-        await expect.poll(() => location.pathname).toBe("/pos/tabs/counter/zone/z1");
+        await expect.poll(() => location.pathname).toBe("/app/tabs/counter/zone/z1");
       }
       emit(counter(el), "retrieve-order", { id: "wo-1" });
       await flush(el);
@@ -3007,7 +3007,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(el.shadowRoot!.querySelector(".error")).toBeNull();
       expect(location.pathname).toBe(orderPath);
       history.back();
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
       expect(counter(el)?.store.id).not.toBe("wo-1");
       expect(dialog(el)).toBeNull();
     });
@@ -3036,7 +3036,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(billRefundWindow(el)).toBeNull();
       expect(dialog(el)).toBeNull();
       history.back();
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
     });
 
     it("Back from the Counter refund keeps the order until the day-close excess is refunded", async () => {
@@ -3102,7 +3102,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         expect.anything(),
       );
       history.back();
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
       expect(dialog(el)).toBeNull();
     });
 
@@ -3717,7 +3717,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
     expect(dialog(el)).toBeNull();
     history.back();
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
   });
 
   it("Cancel in a day-close refund returns to the bill", async () => {
@@ -3952,7 +3952,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/refund`);
     history.go(-2);
     await expect.poll(refund).toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/floor");
+    expect(location.pathname).toBe("/app/tabs/floor");
   });
 
   it("Back from Give back asks before discarding an edited refund", async () => {
@@ -4379,7 +4379,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     await expect.poll(() => dialog(el)).toBeNull();
     expect(location.pathname).toBe(orderPath);
     history.back();
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
     expect(api.refundBillPayment).toHaveBeenCalledOnce();
   });
 });

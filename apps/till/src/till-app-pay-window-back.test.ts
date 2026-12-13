@@ -546,7 +546,7 @@ describe("till-app: arriving on a window's step over Pay", () => {
   });
 
   it("a reload at a window's step over Pay shows the order, as a reload at Pay's own address does", async () => {
-    const orderPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+    const orderPath = "/app/tabs/floor/table/t4/bill/wo-4";
     history.replaceState(null, "", `${orderPath}/payment/pay/window/1`);
     await pageAt(390, 844);
     onTestFinished(resetPage);

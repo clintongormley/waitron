@@ -1913,7 +1913,7 @@ describe("switching the device's profile from More", () => {
             });
             await expect
               .poll(() => location.pathname)
-              .toBe("/pos/tabs/counter/view/schedule/window/2");
+              .toBe("/app/tabs/counter/view/schedule/window/2");
             await userEvent.keyboard("{Escape}");
             await expect.poll(() => question.open).toBe(false);
             expect(schedule(el)).toBe(owner);

@@ -356,7 +356,7 @@ describe("a closed gate's page for a person", () => {
     return asking[0]!;
   }
 
-  it.each(["/pos/", "/pos", "/devices"])(
+  it.each(["/app/", "/app", "/devices"])(
     "answers GET %s with a page saying the box is standing down, asking again every 5 seconds",
     async (path) => {
       const res = await closedApp().request(path);
@@ -390,13 +390,13 @@ describe("a closed gate's page for a person", () => {
     async (locale) => {
       const words = STANDING_DOWN_PAGE_WORDS[locale];
       const headers = { "Accept-Language": locale };
-      const known = await closedApp().request("/pos/", { headers });
+      const known = await closedApp().request("/app/", { headers });
       expect(known.status).toBe(503);
       const html = await known.text();
       expect(html).toContain(`<html lang="${locale}">`);
       expect(html).toContain(`<h1>${words.title}</h1>`);
       expect(html).toContain(`<p>${words.body}</p>`);
-      const unknown = await closedApp({ successorKnown: false }).request("/pos/", { headers });
+      const unknown = await closedApp({ successorKnown: false }).request("/app/", { headers });
       expect(unknown.status).toBe(503);
       const withoutSuccessor = await unknown.text();
       expect(withoutSuccessor).toContain(`<p>${words.restarting}</p>`);
@@ -407,13 +407,13 @@ describe("a closed gate's page for a person", () => {
   type Answer = () => Promise<Response>;
 
   async function runAsking(answers: Answer[], turns: number) {
-    const html = await (await closedApp().request("/pos/")).text();
+    const html = await (await closedApp().request("/app/")).text();
     const timers: (() => void)[] = [];
     const asked: { to: string; init: RequestInit }[] = [];
     const replaced: string[] = [];
     runInNewContext(scriptOf(html), {
       location: {
-        pathname: "/pos/",
+        pathname: "/app/",
         search: "?x=1",
         replace: (to: string) => replaced.push(to),
       },
@@ -438,7 +438,7 @@ describe("a closed gate's page for a person", () => {
     const { timers, asked, replaced } = await runAsking(
       [
         () => Promise.reject(new TypeError("Failed to fetch")),
-        async () => closedApp().request("/pos/?x=1"),
+        async () => closedApp().request("/app/?x=1"),
         plain(502),
         plain(503),
         plain(504),
@@ -446,13 +446,13 @@ describe("a closed gate's page for a person", () => {
       ],
       6,
     );
-    expect(asked.map((a) => a.to)).toEqual(Array(6).fill("/pos/?x=1"));
+    expect(asked.map((a) => a.to)).toEqual(Array(6).fill("/app/?x=1"));
     expect(asked[0]!.init).toEqual({
       cache: "no-store",
       headers: { accept: "text/html" },
       signal: { timeoutMs: 5000 },
     });
-    expect(replaced).toEqual(["/pos/?x=1"]);
+    expect(replaced).toEqual(["/app/?x=1"]);
     expect(timers).toHaveLength(0);
   });
 
@@ -462,7 +462,7 @@ describe("a closed gate's page for a person", () => {
       const marked: Answer = () =>
         Promise.resolve(new Response("", { status, headers: { "X-Waitron-Standing-Down": "1" } }));
       const { timers, replaced } = await runAsking([marked, plain(200)], 2);
-      expect(replaced).toEqual(["/pos/?x=1"]);
+      expect(replaced).toEqual(["/app/?x=1"]);
       expect(timers).toHaveLength(0);
     },
   );
@@ -471,20 +471,20 @@ describe("a closed gate's page for a person", () => {
     "moves on an unmarked %i, the answer of a box restarted into recovery or a failed restricted page",
     async (status) => {
       const { timers, replaced } = await runAsking([plain(status)], 1);
-      expect(replaced).toEqual(["/pos/?x=1"]);
+      expect(replaced).toEqual(["/app/?x=1"]);
       expect(timers).toHaveLength(0);
     },
   );
 
   it("answers HEAD on a page path with the page's status and headers", async () => {
-    const res = await closedApp().request("/pos/", { method: "HEAD" });
+    const res = await closedApp().request("/app/", { method: "HEAD" });
     expect(res.status).toBe(503);
     expect(res.headers.get("content-type")).toMatch(/^text\/html/);
     expect(res.headers.get("refresh")).toBeNull();
   });
 
   it("speaks Spanish to a Spanish browser", async () => {
-    const res = await closedApp().request("/pos/", { headers: { "Accept-Language": "es" } });
+    const res = await closedApp().request("/app/", { headers: { "Accept-Language": "es" } });
     const html = await res.text();
     expect(html).toContain('<html lang="es">');
     const words = STANDING_DOWN_PAGE_WORDS["es-ES"];
@@ -504,7 +504,7 @@ describe("a closed gate's page for a person", () => {
   ])(
     "names no other box when the gate was closed with no successor known (%s)",
     async (language, title, restarting, successor) => {
-      const res = await closedApp({ successorKnown: false }).request("/pos/", {
+      const res = await closedApp({ successorKnown: false }).request("/app/", {
         headers: { "Accept-Language": language },
       });
       expect(res.status).toBe(503);
@@ -520,7 +520,7 @@ describe("a closed gate's page for a person", () => {
     ["GET", "/api/orders"],
     ["GET", "/assets/app.js"],
     ["GET", "/till/"],
-    ["POST", "/pos/"],
+    ["POST", "/app/"],
     ["POST", "/devices"],
   ])("keeps the JSON refusal for %s %s", async (method, path) => {
     const res = await closedApp().request(path, { method });

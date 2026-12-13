@@ -308,24 +308,24 @@ describe("a page opened while another box answers waitron.local", () => {
   it("keeps the till's path on this box's own address", () => {
     const html = renderTrustPage({
       ...inSetup,
-      httpsUrl: "https://waitron.local:8080/pos/",
+      httpsUrl: "https://waitron.local:8080/app/",
       reachUrls: ["https://waitron.local:8080", "https://192.168.1.50:8080"],
       ownAddress: "https://192.168.1.50:8080",
     });
     expect(html).toContain(
-      '<a class="button" href="https://192.168.1.50:8080/pos/">Continue to Waitron</a>',
+      '<a class="button" href="https://192.168.1.50:8080/app/">Continue to Waitron</a>',
     );
   });
 
   it("sends the lead line's link where Continue goes, naming the address", () => {
     const html = renderTrustPage({
       ...inSetup,
-      httpsUrl: "https://waitron.local:8080/pos/",
+      httpsUrl: "https://waitron.local:8080/app/",
       reachUrls: ["https://waitron.local:8080", "https://192.168.1.50:8080"],
       ownAddress: "https://192.168.1.50:8080",
     });
     expect(html).toContain(
-      'open this address (<a href="https://192.168.1.50:8080/pos/">https://192.168.1.50:8080</a>)',
+      'open this address (<a href="https://192.168.1.50:8080/app/">https://192.168.1.50:8080</a>)',
     );
   });
 

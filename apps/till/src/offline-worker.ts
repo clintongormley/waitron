@@ -5,7 +5,7 @@ import { OFFLINE_LOCALE_CACHE, OFFLINE_LOCALE_KEY } from "./offline-locale.js";
 const activateImmediately = 'self.addEventListener("install", () => self.skipWaiting());';
 
 const retryScript = `
-document.querySelector("a").href = "http://" + location.hostname + "/setup/trust?app=pos";
+document.querySelector("a").href = "http://" + location.hostname + "/setup/trust?app=app";
 async function retry() {
   try {
     const reply = await fetch(location.href, {
@@ -105,7 +105,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode !== "navigate" || request.method !== "GET") return;
   const { origin, pathname } = new URL(request.url);
   if (origin !== self.location.origin ||
-      !(pathname === "/pos/" || pathname === "/pos/tabs" || pathname.startsWith("/pos/tabs/"))) return;
+      !(pathname === "/app/" || pathname === "/app/tabs" || pathname.startsWith("/app/tabs/"))) return;
   event.respondWith(fetch(request, { cache: "no-store" }).catch(async () => {
     return new Response(pages[await offlineLocale()], {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }

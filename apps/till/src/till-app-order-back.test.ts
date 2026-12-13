@@ -1162,7 +1162,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   );
 
   it("Back with a window open over an order that is the tab's first page closes it and stays on the order", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4");
+    history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4");
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp({}, undefined, "light", true);
@@ -1183,7 +1183,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   });
 
   it("a reload at a window's step shows the order and replaces that entry", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4/window/1");
+    history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4/window/1");
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp({}, undefined, "light", true);
@@ -1460,7 +1460,7 @@ describe("till-app: every window over a phone's order takes one history step", (
   });
 
   it("Tables tapped while a closed window's step is still being removed, on an order that is the tab's first page, leaves the table", async () => {
-    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4");
+    history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4");
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp({}, undefined, "light", true);

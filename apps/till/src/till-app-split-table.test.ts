@@ -3184,7 +3184,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(tableOrder(el)!.orderId).toBe("b2");
         expect(refundDialog(el)!.payment.id).toBe("pay-b2");
         expect(amountOf(refundDialog(el)!)).toBe("5.00");
-        const switchedBill = "/pos/tabs/floor/table/t4/bill/b2";
+        const switchedBill = "/app/tabs/floor/table/t4/bill/b2";
         expect(location.pathname).toBe(`${switchedBill}/payment/refund`);
 
         history.back();
@@ -3823,7 +3823,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           el,
           read,
           () => pressSplit(el),
-          binding === "desktop" ? "/pos/tabs/floor" : undefined,
+          binding === "desktop" ? "/app/tabs/floor" : undefined,
         );
         return el;
       }

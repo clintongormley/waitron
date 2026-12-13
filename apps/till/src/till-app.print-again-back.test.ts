@@ -216,13 +216,13 @@ it.each([
     emit(shell(el)!, "logout");
     await left;
     await expect.poll(() => lock(el)).not.toBeNull();
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
     emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
     await expect.poll(() => shell(el)).not.toBeNull();
     expect(ticket(el)).toBeNull();
 
     await back(el);
-    expect(location.pathname).toBe("/pos/tabs/counter");
+    expect(location.pathname).toBe("/app/tabs/counter");
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeNull();
     expect(ticket(el)).toBeNull();
   },

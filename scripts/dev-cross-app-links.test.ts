@@ -77,9 +77,9 @@ it.each([false, true])(
     for (const [app, url, expected] of [
       ["till", "/devices?view=all", `http://localhost:${dashboard}/devices?view=all`],
       ["till", "/", `http://localhost:${dashboard}/`],
-      ["dashboard", "/pos/?dev", `http://localhost:${till}/pos/?dev`],
-      ["dashboard", "/pos", `http://localhost:${till}/pos`],
-      ["setup", "/pos/", `http://localhost:${till}/pos/`],
+      ["dashboard", "/app/?dev", `http://localhost:${till}/app/?dev`],
+      ["dashboard", "/app", `http://localhost:${till}/app`],
+      ["setup", "/app/", `http://localhost:${till}/app/`],
       ["setup", "/email", `http://localhost:${dashboard}/email`],
     ]) {
       const response = await fetch(origin(app!) + url, { redirect: "manual" });
@@ -91,8 +91,8 @@ it.each([false, true])(
 );
 
 it.each([
-  ["till", "/pos", "/pos/"],
-  ["till", "/pos?dev", "/pos/?dev"],
+  ["till", "/app", "/app/"],
+  ["till", "/app?dev", "/app/?dev"],
   ["setup", "/setup", "/setup/"],
   ["setup", "/setup?step=2", "/setup/?step=2"],
 ])("the %s server sends its own address %s to %s", async (app, url, expected) => {
@@ -103,9 +103,9 @@ it.each([
 });
 
 it("keeps app paths local and preserves setup's handover entry", async () => {
-  const till = await fetch(origin("till") + "/pos/", { redirect: "manual" });
+  const till = await fetch(origin("till") + "/app/", { redirect: "manual" });
   expect(till.status).toBe(200);
-  expect(await till.text()).toContain("<title>Waitron Point of Sale</title>");
+  expect(await till.text()).toContain("<title>Waitron</title>");
   for (const app of ["till", "setup"]) {
     for (const url of ["/api/theme", "/management-api"]) {
       const response = await fetch(origin(app) + url, { redirect: "manual" });
@@ -125,12 +125,12 @@ it("keeps app paths local and preserves setup's handover entry", async () => {
 });
 
 it("serves the manifest linked by the POS page", async () => {
-  const page = await fetch(origin("till") + "/pos/");
+  const page = await fetch(origin("till") + "/app/");
   const manifestPath = (await page.text()).match(/<link rel="manifest" href="([^"]+)"/)?.[1];
-  expect(manifestPath).toBe("/pos/manifest.webmanifest");
+  expect(manifestPath).toBe("/app/manifest.webmanifest");
   const manifest = await fetch(origin("till") + manifestPath);
   expect(manifest.headers.get("content-type")).toBe("application/manifest+json");
-  expect((await manifest.json()).start_url).toBe("/pos/");
+  expect((await manifest.json()).start_url).toBe("/app/");
 });
 
 it("routes setup's existing box links before setup page handling", async () => {

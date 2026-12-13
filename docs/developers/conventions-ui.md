@@ -1920,8 +1920,12 @@ owner answered "yes" to the watcher's reading, recorded in the A1796 plan
 (`docs/superpowers/plans/2026-12-03-a1796-plain-backup-and-pos-words.md`); its word table settles
 the Spanish and Catalan forms.
 
+On 2026-12-12 (A2024), the owner chose `/app/` and "Waitron" for the device app. The install
+manifest, page title, and offline page use "Waitron". Setup and guide links that name it beside
+Dashboard keep the Point of Sale wording.
+
 The bucket case in each guard below reads named string tables or pages, and each is weaker than its
-name. Nothing guards the Point of Sale name.
+name.
 
 - `apps/setup/src/i18n/box-word.test.ts` reads the tables its box check reads, plus the `ca-ES`
   and `ca-ES-valencia` catalogues in setup's `strings.ts`, `initialOwnerCa`,

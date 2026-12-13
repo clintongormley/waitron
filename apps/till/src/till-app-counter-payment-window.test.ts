@@ -1765,7 +1765,7 @@ it("goes Back from the sent order when staff press Counter", async () => {
   emit(bar, "wt-back");
   await expect.poll(() => counter.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
   expect(notice()).not.toContain(t("waiting.pay_error"));
-  expect(location.pathname).toBe("/pos/tabs/counter/zone/bar-de-abajo");
+  expect(location.pathname).toBe("/app/tabs/counter/zone/bar-de-abajo");
   expect(counter.counterWaiting.map(({ id }) => id)).toContain("placed-order");
 });
 
@@ -2616,7 +2616,7 @@ async function unwindCounterItems(layout: string) {
       .fn()
       .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
   });
-  expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+  expect(payPath).toMatch(/^\/app\/.*\/payment\/pay$/);
   await choosePayWay(el, "items");
   const items = location.pathname;
   await pressPayDish(el, 1);
@@ -3008,7 +3008,7 @@ async function dockedCounterPay(
   await expect.poll(() => form.panelInset).toBeGreaterThan(0);
   if (smallScreen) expect(form.handheld).toBe(true);
   const payPath = location.pathname;
-  expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+  expect(payPath).toMatch(/^\/app\/.*\/payment\/pay$/);
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   return { el, api, form, payPath, push };
@@ -3555,11 +3555,11 @@ it("replaces Cash with Counter Pay if the device stops taking cash", async () =>
 it.each(["cash", "other-card", "confirm"])(
   "uses the Counter fallback at a fresh %s link",
   async (phase) => {
-    history.replaceState(null, "", `/pos/tabs/counter/collect/placed-order/payment/${phase}`);
+    history.replaceState(null, "", `/app/tabs/counter/collect/placed-order/payment/${phase}`);
     const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
 
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
     expect(dialog(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-counter-screen")?.stage).toBe("order");
   },
@@ -3623,7 +3623,7 @@ it.each([
     else await userEvent.click(newSale()!);
     await expect.poll(documents).toBeNull();
     expect(dialog(el)).toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/counter/zone/bar-de-abajo");
+    expect(location.pathname).toBe("/app/tabs/counter/zone/bar-de-abajo");
 
     const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen");
     expect(counter?.zoneName).toBe("Downstairs bar");
@@ -3631,7 +3631,7 @@ it.each([
     expect(counter!.shadowRoot!.querySelector("till-counter-floor")?.zoneId).toBe("bar-de-abajo");
     if (leave !== "New sale") {
       history.back();
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
     }
   },
 );

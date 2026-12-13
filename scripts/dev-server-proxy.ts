@@ -19,7 +19,7 @@ export function devPort(variable: string, fallback: number): number {
 }
 
 export function devCrossAppLinks(app: "till" | "dashboard" | "setup"): Plugin {
-  const appPath = app === "till" ? "/pos" : `/${app}`;
+  const appPath = app === "till" ? "/app" : `/${app}`;
   return {
     name: "waitron-dev-cross-app-links",
     apply: "serve",
@@ -28,7 +28,7 @@ export function devCrossAppLinks(app: "till" | "dashboard" | "setup"): Plugin {
         const url = request.url ?? "";
         const pathname = url.split("?")[0]!;
         const destination =
-          app !== "till" && /^\/pos(?:\/|$)/.test(pathname)
+          app !== "till" && /^\/app(?:\/|$)/.test(pathname)
             ? devPort("WAITRON_TILL_VITE_PORT", 5190)
             : app !== "dashboard" && isDashboardPath(pathname)
               ? devPort("WAITRON_DASHBOARD_VITE_PORT", 5191)

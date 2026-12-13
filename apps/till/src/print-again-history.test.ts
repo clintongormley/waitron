@@ -85,13 +85,13 @@ describe("printAgainHistory", () => {
 
   it("leaves a move that did not start on Print again's step alone", () => {
     const { el, sheet } = host(true);
-    expect(printAgainHistory(el, from("/pos/tabs/floor/document/open"), read(found))).toBe(false);
+    expect(printAgainHistory(el, from("/app/tabs/floor/document/open"), read(found))).toBe(false);
     expect(sheet.hide).not.toHaveBeenCalled();
   });
 
   it("closes the sheet when history leaves its step for somewhere other than its receipt", () => {
     const { el, sheet } = host(true);
-    const route = "/pos/tabs/floor/document/open/print-again/open";
+    const route = "/app/tabs/floor/document/open/print-again/open";
     expect(printAgainHistory(el, from(route), read({}))).toBe(false);
     expect(sheet.hide).toHaveBeenCalledOnce();
   });

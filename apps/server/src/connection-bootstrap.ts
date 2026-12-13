@@ -100,7 +100,7 @@ export function mountConnectionBootstrap(
         caCertificate: caCertificate ?? undefined,
         caAvailable: status.caAvailable,
         caDownloadPath: "/ca.crt",
-        httpsUrl: c.req.query("app") === "pos" ? new URL("/pos/", origin).href : origin,
+        httpsUrl: c.req.query("app") === "app" ? new URL("/app/", origin).href : origin,
         reachUrls: deps.reachUrls,
         device: trustDeviceForRequest(c.req),
         connection: {

@@ -37,7 +37,7 @@ const BRAND_PRIMARY_HEX = lightPrimary();
 // Emitted rather than placed in `publicDir`, which is the brand directory shared with the other
 // front-ends.
 function webManifest(): PluginOption {
-  const manifestPath = "/pos/manifest.webmanifest";
+  const manifestPath = "/app/manifest.webmanifest";
   const json = JSON.stringify(buildManifest(BRAND_PRIMARY_HEX), null, 2);
   return {
     name: "waitron-webmanifest",
@@ -78,7 +78,7 @@ function tillOfflineWorker(): PluginOption {
 }
 
 export default defineConfig({
-  base: "/pos/",
+  base: "/app/",
   plugins: [
     devCrossAppLinks("till"),
     devLoopbackTwin(),

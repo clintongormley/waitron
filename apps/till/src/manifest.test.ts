@@ -5,13 +5,13 @@ import { buildManifest } from "./manifest.js";
 describe("till web app manifest", () => {
   it("declares an installable standalone app with 192 and 512 icons", () => {
     const m = buildManifest("#000000");
-    expect(m.name).toContain("Waitron");
+    expect(m.name).toBe("Waitron");
     expect(m.display).toBe("standalone");
-    expect(m.start_url).toBe("/pos/");
-    expect(m.scope).toBe("/pos/");
+    expect(m.start_url).toBe("/app/");
+    expect(m.scope).toBe("/app/");
     const sizes = (m.icons as Array<{ sizes: string; src: string }>).map((i) => i.sizes).sort();
     expect(sizes).toEqual(["192x192", "512x512"]);
     for (const i of m.icons as Array<{ src: string }>)
-      expect(i.src).toMatch(/^\/pos\/icon-\d+\.png$/);
+      expect(i.src).toMatch(/^\/app\/icon-\d+\.png$/);
   });
 });

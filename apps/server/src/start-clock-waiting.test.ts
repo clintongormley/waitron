@@ -95,7 +95,7 @@ const html = { accept: "text/html,application/xhtml+xml" };
 const refused = { error: { code: "promotion.break_glass_invalid", params: {} } };
 
 describe("the restore's waiting app: pages", () => {
-  it.each(["/", "/devices", "/pos/anything"])(
+  it.each(["/", "/devices", "/app/anything"])(
     "answers %s with the waiting page even without built Setup assets",
     async (path) => {
       const { app } = await waiting();

@@ -54,7 +54,7 @@ describe("landing app", () => {
     }
   });
 
-  it.each(["/", "/setup/trust?app=pos"])("serves the Spanish guide at %s", async (path) => {
+  it.each(["/", "/setup/trust?app=app"])("serves the Spanish guide at %s", async (path) => {
     const dir = stateDirWithCa();
     try {
       const app = buildLandingApp({
@@ -100,9 +100,9 @@ describe("landing app", () => {
   // `httpsUrl`: the visitor follows it AFTER trusting the CA, escaping the HTTPS interstitial.
   it.each([
     ["/", "https://waitron.local:8080"],
-    ["/setup/trust?app=pos", "https://waitron.local:8080/pos/"],
+    ["/setup/trust?app=app", "https://waitron.local:8080/app/"],
     ["/setup/trust?app=till", "https://waitron.local:8080"],
-    ["/setup/connection?app=pos", "https://waitron.local/pos/"],
+    ["/setup/connection?app=app", "https://waitron.local/app/"],
   ])("renders the HTTPS hand-off link for %s", async (path, destination) => {
     const dir = stateDirWithCa();
     try {
@@ -161,8 +161,8 @@ describe("landing app", () => {
     });
 
     it("continues on the first address when the page was opened by name, keeping the till's path", async () => {
-      const html = await pageFor("http://waitron.local/setup/trust?app=pos", "other-box-answers");
-      expect(html).toContain('<a class="button" href="https://192.168.1.20:8080/pos/">Continue');
+      const html = await pageFor("http://waitron.local/setup/trust?app=app", "other-box-answers");
+      expect(html).toContain('<a class="button" href="https://192.168.1.20:8080/app/">Continue');
     });
 
     it("reads the box's addresses again for each page view", async () => {
