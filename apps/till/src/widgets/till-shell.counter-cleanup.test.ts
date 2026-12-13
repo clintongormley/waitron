@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { actionSheetPart, endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -222,3 +222,42 @@ it("A738 More choices keep their navigation and session events", async () => {
   }
   expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
 });
+
+it.each(['[data-test="more-menu"]', "[data-floor-zone-chooser]"])(
+  "%s closed by its own button slides away as a tap on the frost does",
+  async (selector) => {
+    const before = { width: innerWidth, height: innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        affordances: ["find-bill"],
+        operatorName: "Ana",
+        ownAccount: signedInAccount(),
+        counterZones: [
+          { id: "dining", name: "Dining room" },
+          { id: "terrace", name: "Terrace" },
+        ],
+        selectedCounterZoneId: "dining",
+      });
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
+      await menu.updateComplete;
+      const trigger = menu.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!;
+      await userEvent.click(trigger);
+      await slidIn(actionSheetPart(menu.shadowRoot!));
+      expect(menuOpen(menu)).toBe(true);
+      menu.style.setProperty("--wt-duration-move", "9s");
+      await userEvent.click(trigger);
+      await frames(2);
+      const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      expect([menuOpen(menu), popup.matches(":popover-open"), popup.inert]).toEqual([
+        false,
+        true,
+        true,
+      ]);
+      await endSlideOf(menu);
+      expect(popup.matches(":popover-open")).toBe(false);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
