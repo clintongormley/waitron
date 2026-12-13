@@ -14,7 +14,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AlertView } from "../api/servers-api.js";
 import { openFilingCaseIds } from "./alert-format.js";
-import "./alert-row.js";
+import { AlertRow } from "./alert-row.js";
 import { countOf } from "./count-text.js";
 
 export const PANEL_LIMIT = 5;
@@ -111,13 +111,12 @@ export class AlertsBell extends LitElement {
 
   /** See all is always rendered, so there is always a button to focus. */
   focusPanel(): void {
-    const enabled = "wt-button:not([disabled])";
-    [...(this.#menu()?.querySelectorAll<HTMLElement>(`${enabled}, dashboard-alert-row`) ?? [])]
-      .flatMap((found) =>
-        found.localName === "dashboard-alert-row"
-          ? [...found.shadowRoot!.querySelectorAll<HTMLElement>(enabled)]
-          : [found],
-      )[0]
+    const found = this.#menu()?.querySelectorAll<HTMLElement>(
+      "wt-button:not([disabled]), dashboard-alert-row",
+    );
+    [...(found ?? [])]
+      .map((element) => (element instanceof AlertRow ? element.firstButton() : element))
+      .find((button) => button !== null)
       ?.focus();
   }
 

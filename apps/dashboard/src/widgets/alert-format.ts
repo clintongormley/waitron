@@ -135,12 +135,6 @@ export function alertButtons(alert: AlertView, canOpen: (screen: string) => bool
   };
 }
 
-export const NO_ALERT_BUTTONS: AlertButtons = {
-  incidentId: null,
-  screen: null,
-  diagnostics: false,
-};
-
 export type AlertDestination = { screen: string; orderId?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {

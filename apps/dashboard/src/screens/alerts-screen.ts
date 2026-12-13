@@ -29,19 +29,16 @@ import {
   filingCaseLink,
   type FilingCaseLink,
   formatAlertTime,
-  goToLabel,
   markAlertHandled,
   openFilingCaseIds,
   renderAlertMessage,
-  alertDestination,
-  type AlertDestination,
   severityLabel,
   sourceLabel,
   unbrokenAlertTime,
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
 import { tableTextLinkStyles } from "../widgets/table-text-link.js";
-import "../widgets/alert-row.js";
+import { alertButtonTemplates } from "../widgets/alert-row.js";
 
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];
@@ -86,12 +83,8 @@ export class AlertsScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-      }
-      @container (width > 48rem) {
-        wt-data-table::part(alert-actions) {
-          inline-size: max-content;
-          max-inline-size: 40cqi;
-        }
+        inline-size: max-content;
+        max-inline-size: 40cqi;
       }
       wt-data-table::part(alert-area) {
         display: block;
@@ -200,13 +193,6 @@ export class AlertsScreen extends LitElement {
     }
   }
 
-  #goTo(event: MouseEvent, destination: AlertDestination): void {
-    event.stopPropagation();
-    this.dispatchEvent(
-      new CustomEvent("wt-alert-go-to", { bubbles: true, composed: true, detail: destination }),
-    );
-  }
-
   #onRowHandle = (event: CustomEvent<{ incidentId: string; key: string }>): void => {
     event.stopPropagation();
     void this.#handle(event.detail.key, event.detail.incidentId);
@@ -234,7 +220,6 @@ export class AlertsScreen extends LitElement {
         .openIds=${openIds}
         .canOpen=${this.canOpen}
         .handled=${handled?.(alert) ?? null}
-        .offersButtons=${handled === undefined}
         ?busy=${this.busyKey === alert.key}
       ></dashboard-alert-row>`,
     });
@@ -301,41 +286,11 @@ export class AlertsScreen extends LitElement {
         pinned: "end",
         hiddenOnPhone: true,
         cell: (a) => {
-          const { incidentId, screen, diagnostics } = alertButtons(a, this.canOpen);
-          if (incidentId === null && screen === null && !diagnostics) return nothing;
+          const buttons = alertButtons(a, this.canOpen);
+          if (buttons.incidentId === null && buttons.screen === null && !buttons.diagnostics)
+            return nothing;
           return html`<span part="alert-actions"
-            >${
-              incidentId === null
-                ? nothing
-                : html`<wt-button
-                    size="sm"
-                    variant="secondary"
-                    data-test="alert-handle"
-                    ?loading=${this.busyKey === a.key}
-                    @click=${() => void this.#handle(a.key, incidentId)}
-                    >${t("alerts.mark_handled")}</wt-button
-                  >`
-            }${
-              screen === null
-                ? nothing
-                : html`<wt-button
-                    size="sm"
-                    variant="secondary"
-                    data-test="alert-go-to"
-                    @click=${(e: MouseEvent) => this.#goTo(e, alertDestination(a, screen))}
-                    >${goToLabel(screen)}</wt-button
-                  >`
-            }${
-              diagnostics
-                ? html`<wt-button
-                    size="sm"
-                    variant="secondary"
-                    data-test="alert-go-to-diagnostics"
-                    @click=${(e: MouseEvent) => this.#goTo(e, { screen: "diagnostics" })}
-                    >${goToLabel("diagnostics")}</wt-button
-                  >`
-                : nothing
-            }</span
+            >${alertButtonTemplates(a, buttons, this.busyKey === a.key)}</span
           >`;
         },
       },
@@ -451,7 +406,6 @@ export class AlertsScreen extends LitElement {
             .rows=${this.handled}
             .columns=${this.#handledColumns()}
             .phoneRow=${this.#phoneRow((a) => phoneRowLabelled(t("alerts.col_handled"), this.#handledText(a, unbrokenAlertTime).trim()))}
-            @wt-alert-handle=${this.#onRowHandle}
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.handledLoading}
             .loadingMessage=${t("alerts.loading")}

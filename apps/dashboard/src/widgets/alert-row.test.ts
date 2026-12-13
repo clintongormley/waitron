@@ -176,7 +176,7 @@ describe("dashboard-alert-row", () => {
     const { el } = await mountRow({
       alert: { ...event, screen: "payments" },
       canOpen: () => true,
-      offersButtons: false,
+      handled: html`Handled: Today 13:00 by Marta`,
     });
     expect(qa(el, "wt-button")).toEqual([]);
   });
