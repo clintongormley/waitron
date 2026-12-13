@@ -5136,9 +5136,9 @@ export const en = {
   "box_status.title": "Box status",
   "box_status.network.title": "Network",
   "box_status.network.password_wpa":
-    "Use a password of 8–63 printable ASCII characters (English letters, numbers, spaces and punctuation), or a 64-digit hexadecimal key. Then try Join again.",
+    "The password must have 8–63 printable ASCII characters (English letters, numbers, spaces and punctuation), or be a 64-digit hexadecimal key.",
   "box_status.network.password_sae":
-    "Use a password of 1–256 UTF-8 bytes, without control characters. Then try Join again.",
+    "The password must have 1–256 UTF-8 bytes and no control characters.",
   "box_status.network.forget": "Forget saved Wi-Fi",
   "box_status.network.forget_question": "Forget {name}?",
   "box_status.network.forget_what":
@@ -5153,9 +5153,8 @@ export const en = {
   "box_status.network.join_failed": "The box could not join this network.",
   "box_status.network.forget_failed": "The box could not forget this network.",
   "box_status.network.password_rejected": "The connection was refused. The password may be wrong.",
-  "box_status.network.not_found": "The network was not found. Scan again near the router.",
-  "box_status.network.timed_out":
-    "The connection attempt timed out. Check the network and try Join again.",
+  "box_status.network.not_found": "The network was not found.",
+  "box_status.network.timed_out": "The connection attempt timed out.",
   "box_status.network.copy_pending": "The boot copy is waiting to be checked.",
   "box_status.network.copy_current": "The boot copy is up to date.",
   "box_status.network.copy_absent": "There is no Wi-Fi copy for the next boot.",
@@ -5172,7 +5171,7 @@ export const en = {
   "box_status.network.join": "Join",
   "box_status.network.password": "Wi-Fi password",
   "box_status.network.password_required": "Enter the Wi-Fi password.",
-  "box_status.network.empty": "No networks found. Try Scan again.",
+  "box_status.network.empty": "No networks found.",
   "box_status.network.unsupported": "Unsupported security",
   "box_status.network.warning": "Changing Wi-Fi may disconnect this page from the box.",
   "box_status.network.recovery":
@@ -10648,9 +10647,9 @@ export const es: Record<StringKey, string> = {
   "box_status.title": "Estado del servidor",
   "box_status.network.title": "Red",
   "box_status.network.password_wpa":
-    "Usa 8–63 caracteres ASCII imprimibles (letras sin acentos, números, espacios y puntuación), o una clave hexadecimal de 64 dígitos. Después pulsa Conectar de nuevo.",
+    "La contraseña debe tener entre 8 y 63 caracteres ASCII imprimibles (letras sin acentos, números, espacios y puntuación) o ser una clave hexadecimal de 64 dígitos.",
   "box_status.network.password_sae":
-    "Usa una contraseña de 1–256 bytes UTF-8, sin caracteres de control. Después pulsa Conectar de nuevo.",
+    "La contraseña debe ocupar entre 1 y 256 bytes en UTF-8 y no puede contener caracteres de control.",
   "box_status.network.forget": "Olvidar la Wi-Fi guardada",
   "box_status.network.forget_question": "¿Olvidar {name}?",
   "box_status.network.forget_what":
@@ -10666,9 +10665,8 @@ export const es: Record<StringKey, string> = {
   "box_status.network.forget_failed": "El servidor no ha podido olvidar esta red.",
   "box_status.network.password_rejected":
     "Se ha rechazado la conexión. La contraseña puede ser incorrecta.",
-  "box_status.network.not_found": "No se ha encontrado la red. Busca de nuevo cerca del router.",
-  "box_status.network.timed_out":
-    "Se ha agotado el tiempo para conectar. Revisa la red y pulsa Conectar de nuevo.",
+  "box_status.network.not_found": "No se ha encontrado la red.",
+  "box_status.network.timed_out": "Se ha agotado el tiempo para conectar.",
   "box_status.network.copy_pending": "La copia de arranque está pendiente de comprobar.",
   "box_status.network.copy_current": "La copia de arranque está al día.",
   "box_status.network.copy_absent": "No hay copia Wi-Fi para el próximo arranque.",
@@ -10687,7 +10685,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.join": "Conectar",
   "box_status.network.password": "Contraseña Wi-Fi",
   "box_status.network.password_required": "Introduce la contraseña Wi-Fi.",
-  "box_status.network.empty": "No se han encontrado redes. Pulsa Buscar de nuevo.",
+  "box_status.network.empty": "No se han encontrado redes.",
   "box_status.network.unsupported": "Seguridad no compatible",
   "box_status.network.warning": "Cambiar la Wi-Fi puede desconectar esta página del servidor.",
   "box_status.network.recovery":

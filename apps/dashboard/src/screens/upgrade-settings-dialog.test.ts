@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { DashboardApi } from "../api/client.js";
 import { type BoxUpgradeSettings } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import {
   cleanupWidgets,
   computedLength,
@@ -103,6 +104,20 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
     end: null,
   });
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "marks the end time of a 59-minute upgrade window in the regional language (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const { dialog } = await open();
+    await edit(dialog, "end", "03:59");
+    await userEvent.click(save(dialog));
+    await expect
+      .poll(() => field(dialog, "end").error)
+      .toBe(regionalDashboardCatalogues["ca-ES"]["box_status.upgrade_settings.short_window"]);
+    expect(save(dialog).disabled).toBe(true);
+  },
+);
 
 it.each([
   ["upgrade.settings_stale", 409, "Someone saved different upgrade settings."],

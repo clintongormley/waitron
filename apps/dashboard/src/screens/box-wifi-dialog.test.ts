@@ -6,7 +6,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { CODE_MESSAGES, codeMessage } from "../i18n/codes.js";
 import { BoxWifiDialog } from "./box-wifi-dialog.js";
 
 const networks = [
@@ -19,8 +19,8 @@ afterEach(() => {
   setLocale("en");
   vi.restoreAllMocks();
 });
-async function mount() {
-  setLocale("en");
+async function mount(locale = "en") {
+  setLocale(locale);
   vi.spyOn(document, "URL", "get").mockReturnValue("https://box.example/box-status");
   const scanBoxNetwork = vi.fn().mockResolvedValue({ networks });
   const joinBoxNetwork = vi.fn().mockResolvedValue({});
@@ -32,7 +32,7 @@ async function mount() {
   const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   const choice = dialog.querySelector<WtCombobox>("wt-combobox")!;
   const password = dialog.querySelector<WtInput>("wt-input")!;
-  const join = dialog.querySelector<HTMLElement>("[data-test=wifi-join]")!;
+  const join = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=wifi-join]")!;
   return { el, dialog, choice, password, join, scanBoxNetwork, joinBoxNetwork };
 }
 async function type(password: WtInput, value: string) {
@@ -230,3 +230,19 @@ it("shows a missing Wi-Fi adapter refusal without rereading the box's state", as
     .toBe(codeMessage("box_network.no_wifi"));
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows the regional Join refusal and leaves Join available (%s)",
+  async (locale) => {
+    const { dialog, choice, password, join, joinBoxNetwork } = await mount(locale);
+    const code = "box_host.unavailable";
+    await chooseOption(choice, "426172:wpa-psk");
+    await type(password, "secret password");
+    joinBoxNetwork.mockRejectedValue({ code });
+    await userEvent.click(join);
+    await expect
+      .poll(() => dialog.querySelector("wt-form-actions")?.error)
+      .toBe(CODE_MESSAGES[code][locale]);
+    expect(join.disabled).toBe(false);
+  },
+);

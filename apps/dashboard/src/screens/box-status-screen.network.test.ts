@@ -5,7 +5,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { BoxNetwork } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { BoxStatusScreen } from "./box-status-screen.js";
 import "./box-status-screen.js";
@@ -228,6 +228,24 @@ async function forgetQuestion(el: BoxStatusScreen) {
   await expect.poll(() => dialog.open).toBe(true);
   return dialog;
 }
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "names the saved network and the safe action in the Forget dialog (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const dialog = await forgetQuestion(await mount());
+    const words = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    expect(dialog.heading).toBe(
+      words["box_status.network.forget_question"]?.replace("{name}", "Bar"),
+    );
+    expect(dialog.heading).toContain("Bar");
+    const stop = dialog.querySelector("[data-test=wifi-forget-stop]");
+    expect(stop?.textContent?.trim()).toBe(words["box_status.network.stop"]);
+  },
+);
 
 it("names the saved network before Forget, explains unwired recovery, and Stop sends nothing", async () => {
   const client = Object.assign(

@@ -1172,10 +1172,10 @@ const topics: {
     ...dashboardAlertTopic(/^clock\./),
   },
   {
-    name: "Catalan and Valencian Dashboard Box status and restart",
+    name: "Catalan and Valencian Dashboard Box status",
     ...providerReaderTopic(
       { en: dashboardEnglish, ...regionalDashboardCatalogues },
-      /^box_status\.(?!(?:network|upgrade_settings|shutdown)\.)/,
+      /^(box_status\.|clock\.on_break$)/,
     ),
   },
   {
@@ -2021,7 +2021,7 @@ function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): String
 function dashboardBoxStatusCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
-      /^(clock\.(check_expired|set_refused|set_failed)|fiscal\.(not_filing|awaiting_certificate))$/.test(
+      /^(box_network\.|box_host\.(busy|unavailable)$|box\.shutdown_|clock\.(check_expired|set_refused|set_failed)$|fiscal\.(not_filing|awaiting_certificate)$)/.test(
         code,
       ),
     ),
