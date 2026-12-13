@@ -863,8 +863,8 @@ What each element sends, and what its code does not show at a glance:
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
   Set `description-subtitle` when the description is only a day or a board's name: it is then muted
   and sits closer to the heading than to the content. Set `back-label` on a window's second step to
-  draw an icon-only back arrow before the heading, named by the label, with the description lined
-  up under the heading's text; pressing it sends `wt-dialog-back` and leaves the dialog open, and
+  draw an icon-only back arrow before the heading, named by the label and not drawn, unlike `wt-top-bar`'s and `wt-step-sheet`'s, with the description lined
+  up under the heading's text; pressing it sends `wt-dialog-back` — `{}` — and leaves the dialog open, and
   the dialog never opens with focus on it. Set `back-disabled` to disable it, as while a request is
   sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.

@@ -142,7 +142,7 @@ exists unused. Shown in A585's picker and warnings. After A586.
 
 The owner, 9 December 2026, on the screens approved on 27 November (`till/ca`–`ce`); the redrawn
 screens were approved on 11 December. Check your times now shows one plain line per question, Fix my
-hours is one window holding the whole day, and Answer later is counted on the person's name and
+hours is one window holding the whole day, or, from a till use, the choices that fit it, and Answer later is counted on the person's name and
 My hours. Still to build:
 
 - **The rota-shift card's Fix my hours** opens the whole-day window.
