@@ -342,7 +342,8 @@ sort the rows. Use **Customise columns** to reorder the columns or hide **Flags*
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
 and finished days you can act on from the till. Under **Disputed**, compare the manager’s change
 with the worker’s reply. To change hours, choose **Edit** on a request or dispute, or open a row under
-**Finished days**. Use **Add a break** inside its shift or **Add a shift** below the list. A time
+**Finished days**. Use **Add a break** inside its shift or **Add a shift** below the list. If a
+break has no end before its shift's clock-out, fill in its empty **Break ended**. A time
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
 
@@ -356,9 +357,8 @@ or disagree at their next sign-in.
 
 To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
-**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. In any
-day you edit, a break that was never ended shows an empty **Break ended** time. If you choose your
-own name, change your hours in **My hours** instead.
+**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you
+choose your own name, change your hours in **My hours** instead.
 
 Check the worked totals under **Finished days**, then choose **Approve all**. If the list changes
 while you review it, check the refreshed times before approving again. Open **Hours** to see changes

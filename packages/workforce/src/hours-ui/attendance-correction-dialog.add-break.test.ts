@@ -448,6 +448,36 @@ describe("the managers' window", () => {
       moved("in-0", "15:30"),
       added("break_end", "19:45"),
     ]);
+    await fill(el, "attendanceTime2", "");
+    expect(spoken()).toBe("Worked would be 3 hours and 45 minutes.");
+  });
+
+  it("refuses a break after a recorded one until that one's end is filled, and accepts one before it", async () => {
+    const after = await unendedEdit();
+    const sent = await sendWithBreak(after, 3, "20:45", "21:00");
+    expect(times(after).map(({ label, value }) => [label, value])).toEqual([
+      ["Clocked in", "17:00"],
+      ["Break started", "20:15"],
+      ["Break ended", ""],
+      ["Break started", "20:45"],
+      ["Break ended", "21:00"],
+      ["Clocked out", "21:20"],
+    ]);
+    expect(errors(after)).toEqual(["", "", "", "This break overlaps another break.", "", ""]);
+    await fill(after, "attendanceTime2", "20:50");
+    await click(after, send(after));
+    expect(errors(after)[3]).toBe("This break overlaps another break.");
+    await fill(after, "attendanceTime2", "20:30");
+    expect(sent).toEqual([]);
+    await click(after, send(after));
+    expect(sent.map(({ detail }) => detail.changes)).toEqual([
+      [added("break_end", "19:30"), added("break_start", "19:45"), added("break_end", "20:00")],
+    ]);
+    after.remove();
+    const before = await unendedEdit();
+    expect(
+      (await sendWithBreak(before, 3, "18:00", "18:15")).map(({ detail }) => detail.changes),
+    ).toEqual([[added("break_start", "17:00"), added("break_end", "17:15")]]);
   });
 
   it.each([
