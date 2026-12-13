@@ -176,6 +176,9 @@ it("shows both times and Yes or No before asking for the master key", () =>
     const dialog = page.getByRole("dialog", { name: "Check the time" });
     await dialog.waitFor({ timeout: 2_000 });
     expect(await page.locator(".box-languages a:focus").count()).toBe(0);
+    const linksAt = (await page.getByRole("navigation", { name: "Language" }).boundingBox())!;
+    const dialogAt = (await dialog.boundingBox())!;
+    expect(dialogAt.x + dialogAt.width - linksAt.x - linksAt.width).toBeLessThan(40);
     const readings = page.locator("wt-box-time-dialog dd");
     await expect.poll(() => readings.count()).toBe(2);
     expect(await readings.allTextContents()).toEqual([

@@ -32,6 +32,16 @@ export class WtBoxTimeDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      :host([required]) wt-dialog::part(heading-row) {
+        inline-size: 100%;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--wt-space-3);
+        padding-inline-end: 0;
+      }
+      .words[autofocus]:focus-visible {
+        outline: none;
+      }
       .words p {
         margin: 0 0 var(--wt-space-3);
       }
@@ -48,13 +58,13 @@ export class WtBoxTimeDialog extends LitElement {
       .clocks dd {
         margin: 0;
         font-weight: var(--wt-font-weight-medium);
-        white-space: nowrap;
+        text-wrap: nowrap;
       }
       .words p.question {
         margin: 0 0 var(--wt-space-2);
       }
       wt-button[slot="cancel"] {
-        white-space: nowrap;
+        text-wrap: nowrap;
       }
       /* The empty Cancel place leaves one gap before it. */
       wt-form-actions:not([stacked]) wt-button[data-box-time="close"]:not([slot]) {

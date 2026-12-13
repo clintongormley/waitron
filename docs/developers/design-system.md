@@ -1479,6 +1479,9 @@ Opt into `fixed-heading` on `wt-dialog` or `wt-modal` to keep the heading, descr
 above the scrolling body. Opt into `sticky` on `wt-tabs` to keep its strip at the top of that
 scroller. Both options default off.
 
+`wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot.
+The restore time check uses that part to place the language links at the trailing edge.
+
 Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick list. Include
 `baseStyles` in the component for the shared keyboard focus ring and row sizing. **Select all
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row
