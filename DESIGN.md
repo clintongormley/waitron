@@ -415,6 +415,11 @@ be found is solid teal from the start.
 - **Error:** a red bottom line and a message under each invalid field. In a long form, also show
   one line above the buttons saying what failed, such as “2 fields are not valid.”: that line is
   the red line (Patterns, "Refusal line").
+- **Required:** a required field shows a red * (Danger) straight after its label, drawn by the field
+  itself (`wt-input`, `wt-textarea`); nothing else marks it. The main button works until the first
+  press; a press that fails puts the field's own sentence under it in red, moves the cursor into the
+  field, and only then greys the button until the field is valid. Owner, 13 Dec 2026 (A1988-1,
+  #5909).
 - **Placeholder and hints:** muted ink, upright.
 
 ### Navigation
@@ -750,8 +755,8 @@ file alone is in `docs/superpowers/specs/`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Extras, Options, Menus, Set menus, Printers, Devices, Floor plans, Periods, Departments and zones, Staff roles, Access roles and Prep stations use it; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
-- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, extending Devices and Card readers of 4 Dec 2026; till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §3) ([receipts](docs/developers/design-decisions.md#list-rows)).
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers, Device profiles, Products, Extras, Options, Menus, Set menus, Printers, Devices, Floor plans, Periods, Departments and zones, Staff roles, Access roles, Prep stations, Print agents, Print queue and Modules use it; in Print queue on a phone, a job a manager may move keeps its Print on another printer button under its details, the one button a phone row carries; the other lists keep their wide table until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, extending Devices and Card readers of 4 Dec 2026, and for Print agents, Print queue and Modules with the Move button, the watcher, 13 Dec 2026, inside that approval (#5928); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §3) ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **A row that opens and has nothing else to do:** a dashboard row whose only action is opening
   its item has no ⋮ menu; it ends with a › chevron (the shared `chevron-right` icon, large)
   in a column pinned to the end under a blank heading, after the status, and keeps the shorter
@@ -878,6 +883,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
 - **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
+- **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed) uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon); sections, 8 Dec 2026, and the build, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#tabs-pick-one-bar-and-onoff-pills)).
 
 ### Choosing one
@@ -1147,6 +1153,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table and the
   bill's total with no guest's place: "Table 4 · bill €73.20". Pay the rest after that always shows the
   whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec).
+  The guest's words win over every drawing and the spec (owner, 13 Dec, A2035, #5939): the last tip
+  choice is "Other amount" («Otro importe»), the foot says "Done" («Listo») and "No tip" («Sin
+  propina»), and where no tip is offered the guest's one button is "Done" («Listo»); no button says
+  "hand back to your waiter" in any language. The guest's share (`ba` 2), upright: "Done" (teal, off
+  until a tip is chosen) above "No tip", each full width, as on Pay. Held sideways (#5719, owner,
+  13 Dec): the venue's name, "Your share", the table's line and the share on the left half; "Leave a
+  tip?" over the three percentages across, each over its amount, with "Other amount" in a full-width
+  row under them, on the right half; the foot side by side, "No tip" at the left and "Done" at the
+  right. On an upright phone, where the tips do not fit above the foot without scrolling, in this
+  order: the tiles go from 64 to 56 px; the venue's name goes and the tiles shrink to as little as
+  44 px; the table's name is cut to one line ending in "…", over the guest number and the bill,
+  which always show in full; and where the guest number and the bill need both lines, the table's
+  name is not shown (screen readers still hear it).
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
   where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
   reader's Cancel payment link in place of the drawing's Back.
@@ -1191,7 +1210,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     payment. Its parts, each only where it applies: Name for collection (a counter without
     numbered tickets; required), Eat here or take away? (a counter whose dining the till
     chooses), Allergies?; then Pay €x or Send n, and Cancel. With numbered tickets, Send's sheet
-    says "A number slip prints for the customer."
+    says "A number slip prints for the customer." The name is the standard filled field with its *.
+    Each question is a small grey capitals group label ending in ?, answered by two side-by-side
+    choice tiles. Kitchen closed is `b3` frame 11's amber ⚠ capitals label, with the dishes on one
+    line joined by " · " and its two tiles, Remove these n (Remove it for one) and Send anyway; Pay
+    or Send stays pale until Send anyway is chosen (owner, 13 Dec 2026, #5909).
   - **Zone list and All zones** (`c4`): All zones first, then the seating areas under Seating and
     the counters under Counters (the labels only when the device has both). A seating area's
     alert is only a dot in its most urgent alert's colour; a counter row says only "2 ready",
@@ -1250,6 +1273,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). Later words win for
   a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec). There each question is one plain line, with no line under the title; the answer that
   changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
+  Each open question is its own card with its own buttons, in the order the events happened, on the
+  till and in the dashboard's My hours (`h1c`, approved 11 Dec; #5932). A till use outside the
+  clocked times has its own card, "Were you working when you used the till at 16:52?" / «¿Estabas
+  trabajando cuando usaste la caja a las 16:52?», with no list of the day's times under it. A rota
+  shift nobody clocked has a card laid out the same way, "Rota shift 17:00–23:30, no clock-in or
+  clock-out." / «Turno del cuadrante 17:00–23:30, sin entrada ni salida.» (no frame; owner, 12 Dec).
+  Both answer **I wasn't working** (teal, on top) or **Fix my hours** under it. I wasn't working
+  closes that one question, with no confirmation and no undo; it adds no time and shows on no
+  manager screen, and Waitron does not ask about that till use again, nor about that rota shift
+  while it keeps its times. When a card is answered, a card that moves up into its place, or a new
+  card that appears there, ignores a press that began in its first 800 ms there and looks the same
+  throughout, so a quick double tap never answers a second question (`h1c`'s notes, "Two
+  questions, two answers").
   They also win for
   when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
   `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
