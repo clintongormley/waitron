@@ -15,6 +15,7 @@ import { setRoutingCell } from "@waitron/venue-service";
 import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
+import { VENUE_SERVICE } from "./modules.js";
 import { readBillEditState } from "./bill-editing.js";
 import {
   provisionBillVenue,
@@ -97,6 +98,52 @@ const postRound = (venue: BillVenue, id: string, body: unknown) =>
   send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
 const readPlaced = (venue: BillVenue, id: string) =>
   send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}/placed`);
+
+it("assigns the first allergy answer before firing a later round and matches it on retry", async () => {
+  const { venue, id } = await sentOrder();
+  const guest = { who: "Window guest", allergens: { milk: {} }, note: "Separate pan" };
+  const ticks = [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }];
+  const request = {
+    ...(await roundRequest(venue, id)),
+    allergy: { party: { answer: "allergies", guests: [guest] }, ticks },
+  };
+  const first = await postRound(venue, id, request);
+  expect(first.status).toBe(200);
+  expect(await postRound(venue, id, request)).toEqual(first);
+  const added = (await orderLines(venue, id))[2]!;
+  const [ticket] = await venue.db
+    .select()
+    .from(ticketItems)
+    .where(eq(ticketItems.workingOrderLineId, added.id));
+  const copies = await withTransaction(venue.db, (tx) =>
+    VENUE_SERVICE.readTicketAllergies(tx, [ticket!.id]),
+  );
+  expect(copies.get(ticket!.id)?.originalBlock).toMatchObject(guest);
+  expect(await postRound(venue, id, { ...request, allergy: { ticks: [] } })).toMatchObject({
+    status: 409,
+    json: { code: "submission.id_reused" },
+  });
+  const next = await roundRequest(venue, id);
+  next.lines[0]!.quantity = "2";
+  expect(
+    await postRound(venue, id, {
+      ...next,
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    }),
+  ).toMatchObject({
+    json: { code: "allergy.invalid" },
+  });
+  expect((await postRound(venue, id, { ...next, allergy: { ticks } })).status).toBe(200);
+  const snapshot = await withTransaction(venue.db, (tx) =>
+    VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }),
+  );
+  expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(
+    (await orderLines(venue, id))
+      .slice(2)
+      .map((line) => line.id)
+      .sort(),
+  );
+});
 
 it("names an unnamed order with the added round and replays only the same name", async () => {
   const { venue, id } = await sentOrder();

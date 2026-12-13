@@ -1,4 +1,5 @@
 import type { AllergyPatch } from "@waitron/module";
+import { normaliseAllergyPatch } from "./party-allergy.js";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import {
@@ -464,6 +465,7 @@ export function mountTillWorkingOrderRoutes(
       const subjects = [{ orderId: id }];
       await gateZones(deps, session, subjects);
       const body = await readJsonBody<{
+        allergy?: AllergyPatch;
         submissionId?: unknown;
         label?: unknown;
         lines: ((RequestedLine | CustomOrderLine) & SetMenuWireFields)[];
@@ -501,6 +503,7 @@ export function mountTillWorkingOrderRoutes(
             id,
             {
               submissionId,
+              allergy: body.allergy === undefined ? undefined : normaliseAllergyPatch(body.allergy),
               label: body.label === undefined ? undefined : requireString(body.label, "label"),
               revision,
               lines,
