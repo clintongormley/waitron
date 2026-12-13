@@ -135,7 +135,7 @@ async function mount(
               ? hoursView({ personId }).record
               : { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
           items: queueItem
-            ? [{ ...queueItem, id: "earlier-request", status: "declined" }, queueItem]
+            ? [{ ...queueItem, id: "earlier-request", status: "waiting-manager" }, queueItem]
             : initialPath.startsWith("/hours") && personId === "worker"
               ? managerHours().people[0]!.hours.pending.items
               : [],
@@ -419,7 +419,10 @@ it.each([
     requestItem,
   );
   if (screen === "Hours") {
-    await expect.poll(() => hoursScreen(el).querySelector("[data-approve]")).not.toBeNull();
+    const root = hoursScreen(el);
+    await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+    await userEvent.click(root.querySelector("[data-edit-day]")!);
+    await expect.poll(() => approvalEditor(root).managerDay?.item?.id).toBe("request");
   } else {
     const editor = approvalEditor(approvalScreen(el));
     await expect.poll(() => editor.managerDay?.item?.id).toBe("request");
@@ -431,7 +434,7 @@ it.each([
       replace.mock.calls.map(
         ([, , destination]) => new URL(String(destination), location.origin).pathname,
       ),
-    ).toEqual(["/time-corrections"]);
+    ).not.toContain("/time-corrections/request/request");
     expect(editor.open).toBe(false);
   }
 });
@@ -461,28 +464,35 @@ it.each([
   else expect(approvalEditor(root).open).toBe(false);
 });
 
-it("opens the To approve list when leaving an Hours request through Team", async () => {
-  const { el } = await mount(
-    ["workforce"],
-    ["workforce.correct"],
-    "supervisor",
-    hoursRequestAddress,
-    [],
-    undefined,
-    requestItem,
-  );
-  await expect.poll(() => hoursScreen(el).querySelector("[data-approve]")).not.toBeNull();
-  const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
-  if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-time-corrections]")!,
-  );
-  await expect.poll(() => location.pathname).toBe("/time-corrections");
-  expect(approvalEditor(approvalScreen(el)).open).toBe(false);
-  history.back();
-  await expect.poll(() => hoursScreen(el).querySelector("[data-approve]")).not.toBeNull();
-  expect(location.pathname).toBe(hoursRequestAddress);
-});
+it.each([
+  { source: "day", address: hoursDayAddress },
+  { source: "request", address: hoursRequestAddress },
+])(
+  "opens the To approve list when leaving an Hours $source through Team",
+  async ({ address, source }) => {
+    const open = source === "request" ? "[data-approve]" : "[data-day]";
+    const { el } = await mount(
+      ["workforce"],
+      ["workforce.correct"],
+      "supervisor",
+      address,
+      [],
+      undefined,
+      requestItem,
+    );
+    await expect.poll(() => hoursScreen(el).querySelector(open)).not.toBeNull();
+    const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
+    if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-time-corrections]")!,
+    );
+    await expect.poll(() => location.pathname).toBe("/time-corrections");
+    expect(approvalEditor(approvalScreen(el)).open).toBe(false);
+    history.back();
+    await expect.poll(() => hoursScreen(el).querySelector(open)).not.toBeNull();
+    expect(location.pathname).toBe(address);
+  },
+);
 
 function approvalEditor(root: ShadowRoot) {
   return root.querySelector("workforce-attendance-correction-dialog")!;

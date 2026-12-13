@@ -3034,7 +3034,7 @@ export class DashboardApp extends LitElement {
   #writeScreenUrl(screen: ScreenId, replace = false, removeQuery: readonly string[] = []) {
     const changesScreen = this.#url.read("dashboard") !== screen;
     const view: Record<string, null> = changesScreen ? { view: null } : {};
-    const day = changesScreen && this.#url.read("request") !== null ? clearedDayAddress : {};
+    const day = changesScreen ? clearedDayAddress : {};
     const dailyReport = screen === "sales" ? this.#requestedSalesReportDay() : null;
     return this.#url.write(
       { dashboard: screen, "daily-report": dailyReport, ...view, ...day },
