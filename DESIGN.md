@@ -412,11 +412,16 @@ be found is solid teal from the start.
   keyboard, the field also shows the focus ring beside that line (Patterns, "Focus ring"). A boxed
   field has no bottom line: its border thickens to 2px of Waitron Teal instead, with no ring
   unless it is invalid.
-- **Error:** a red bottom line and a message under each invalid field. In a long form, also show
-  one line above the buttons saying what failed, such as “2 fields are not valid.”: that line is
-  the red line (Patterns, "Refusal line").
-- **Required:** a required field shows a red * (Danger) straight after its label, drawn by the field
-  itself (`wt-input`, `wt-textarea`); nothing else marks it. The main button works until the first
+- **Error:** a red bottom line and a message under each invalid field: red, in the small text size,
+  4 px under the field, under the last choice of a group, under a switch, under a list's outline, or
+  under a whole row with its button, drawn by `fieldFeedbackStyles`
+  (`packages/ui-core/src/field-styles.ts`). In a long form, also show one line above the buttons
+  saying what failed, such as “2 fields are not valid.”: that line is the red line (Patterns,
+  "Refusal line"). One look for every field: one-of-each spec, owner, 2 Dec 2026; A1912, #5931,
+  cleared by the watcher 13 Dec 2026 22:41.
+- **Required:** a required field, choice group or switch shows a red * (Danger) 4 px after its label,
+  drawn by the control itself (`wt-input`, `wt-textarea`, `wt-switch`) or by `fieldFeedbackStyles`;
+  nothing else marks it. The main button works until the first
   press; a press that fails puts the field's own sentence under it in red, moves the cursor into the
   field, and only then greys the button until the field is valid. Owner, 13 Dec 2026 (A1988-1,
   #5909).
