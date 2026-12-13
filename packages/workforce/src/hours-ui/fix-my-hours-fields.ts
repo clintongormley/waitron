@@ -57,7 +57,7 @@ export function offsetField(
     .value=${row.offset}
     .disabled=${field.disabled}
     .options=${choices.map(({ offset }) => ({ value: String(offset), label: `${row.time} ${offsetLabel(offset)}` }))}
-    .error=${field.error}
+    error=${field.error}
     @wt-change=${(event: CustomEvent<{ value: string }>) => field.edit(event)}
   ></wt-combobox>`;
 }

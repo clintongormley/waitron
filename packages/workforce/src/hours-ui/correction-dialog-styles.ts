@@ -41,7 +41,7 @@ export const correctionDialogStyles = css`
   .manager-fields :is(wt-textarea, wt-combobox):focus-within::part(field) {
     border-color: var(--wt-color-primary);
   }
-  .manager-fields wt-textarea[error=""]::part(field) {
+  .manager-fields :is(wt-textarea, wt-combobox)[error=""]:not([invalid])::part(field) {
     --wt-focus-ring: none;
   }
   .manager-fields wt-textarea::part(control) {

@@ -814,6 +814,17 @@ describe("attendance correction time and reason", () => {
     await page.getByRole("option", { name: "02:30 +01:00" }).click();
     await fill(el, "attendanceTime1", "02:45");
     expect(choice().value).toBe("60");
+
+    host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+    const root = choice().shadowRoot!;
+    const trigger = root.querySelector<HTMLButtonElement>("button.trigger")!;
+    trigger.focus();
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    expect(trigger.matches(":focus-visible")).toBe(true);
+    const style = getComputedStyle(root.querySelector('[part="field"]')!);
+    expect(style.borderBottomColor).toBe("rgb(1, 2, 3)");
+    expect(style.outlineStyle).toBe("none");
   });
 
   it("a skipped spring minute is refused without rolling it forward", async () => {
