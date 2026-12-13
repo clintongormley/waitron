@@ -143,6 +143,9 @@ export const hoursViewEnglish = {
   "attendance.automatic_out_question":
     "Waitron clocked you out at {time}, when you last used a till.",
   "attendance.missing_out_question": "Clocked in at {time}, no clock-out.",
+  "attendance.till_use_question": "Were you working when you used the till at {time}?",
+  "attendance.rota_unclocked_question": "Rota shift {range}, no clock-in or clock-out.",
+  "attendance.not_working": "I wasn't working",
   "hours.asked": "Asked to change",
   "hours.disputed": "Disputed",
   "hours.finished": "Finished days",
@@ -305,6 +308,9 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.automatic_out_question":
     "Waitron registró tu salida a la{plural} {time}, cuando usaste una caja por última vez.",
   "attendance.missing_out_question": "Entrada a la{plural} {time}, sin salida.",
+  "attendance.till_use_question": "¿Estabas trabajando cuando usaste la caja a la{plural} {time}?",
+  "attendance.rota_unclocked_question": "Turno del cuadrante {range}, sin entrada ni salida.",
+  "attendance.not_working": "No estaba trabajando",
   "hours.asked": "Cambios solicitados",
   "hours.disputed": "En desacuerdo",
   "hours.finished": "Días terminados",
@@ -467,6 +473,10 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.automatic_out_question":
     "Waitron ha registrat la teva sortida a {hourArticle} {time}, quan vas fer servir una caixa per última vegada.",
   "attendance.missing_out_question": "Entrada a {hourArticle} {time}, sense sortida.",
+  "attendance.till_use_question":
+    "Treballaves quan vas fer servir la caixa a {hourArticle} {time}?",
+  "attendance.rota_unclocked_question": "Torn previst {range}, sense entrada ni sortida.",
+  "attendance.not_working": "No estava treballant",
   "hours.asked": "Canvis demanats",
   "hours.disputed": "En desacord",
   "hours.finished": "Jornades acabades",
@@ -533,6 +543,7 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
   "attendance.automatic_out_question":
     "Waitron ha registrat la teua eixida a {hourArticle} {time}, quan vas fer servir una caixa per última vegada.",
   "attendance.missing_out_question": "Entrada a {hourArticle} {time}, sense eixida.",
+  "attendance.rota_unclocked_question": "Torn previst {range}, sense entrada ni eixida.",
   "hours.both_versions": "Les dos versions queden registrades.",
   "hours.cannot_approve_own": "No tens permís per a aprovar les teues hores.",
 };

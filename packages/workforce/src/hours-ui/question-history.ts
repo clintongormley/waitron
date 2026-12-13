@@ -1,9 +1,15 @@
 import { html, nothing } from "lit";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
-import type { AttendancePrompt, CorrectionItem } from "../attendance-contract.js";
+import type { AttendancePrompt, CorrectionItem, RotaShift } from "../attendance-contract.js";
 import { isClockEntry } from "../effective-entries.js";
 import { attendanceStatusKey, hoursText } from "./strings.js";
-import { attendanceDateInWords, attendanceHourArticle, storedAttendanceTime } from "./time.js";
+import { formatTimeRange } from "@waitron/shared";
+import {
+  attendanceDateInWords,
+  attendanceHourArticle,
+  shortAttendanceLabel,
+  storedAttendanceTime,
+} from "./time.js";
 
 type AttendanceEntry = AttendancePrompt["history"][number];
 type QuestionKey = Parameters<typeof hoursText>[1];
@@ -148,8 +154,11 @@ export function questionAttendanceHistory(
 
 export function questionSentence(
   locale: string,
-  key: "attendance.automatic_out_question" | "attendance.missing_out_question",
-  entry: AttendanceEntry,
+  key:
+    | "attendance.automatic_out_question"
+    | "attendance.missing_out_question"
+    | "attendance.till_use_question",
+  entry: Pick<AttendanceEntry, "eventAt" | "offsetMinutes">,
   { history, businessDay, timeZone }: AttendancePrompt,
 ) {
   const mixed = new Set(history.map((other) => other.offsetMinutes)).size > 1;
@@ -215,4 +224,20 @@ export function questionAttendanceProposal(locale: string, item: CorrectionItem,
       }${reason}
     </li>`;
   });
+}
+
+export function questionRotaSentence(
+  locale: string,
+  shift: RotaShift,
+  { businessDay }: AttendancePrompt,
+) {
+  const starts = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
+  const day = businessDay ?? starts.slice(0, 10);
+  const [before, after] = hoursText(locale, "attendance.rota_unclocked_question").split("{range}");
+  return html`${before}<span class="short-time"
+      >${formatTimeRange(
+        shortAttendanceLabel(starts, day),
+        shortAttendanceLabel(storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes), day),
+      )}</span
+    >${after}`;
 }

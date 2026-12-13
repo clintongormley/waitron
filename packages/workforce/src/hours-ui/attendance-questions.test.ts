@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -7,6 +7,8 @@ import {
   attendanceMissingTimesPrompts,
   attendanceItem,
   attendancePrompt,
+  attendanceRotaPrompt,
+  attendanceTillUsePrompt,
 } from "../../test/attendance-questions.js";
 import type { AttendancePrompt } from "../attendance-contract.js";
 import type { AttendanceQuestions } from "./attendance-questions.js";
@@ -952,5 +954,167 @@ describe("attendance questions before work", () => {
     expect(button(el, "[data-edit]").textContent!.trim()).toBe("Corregir mis horas");
     expect(button(el, "[data-cancel]").textContent!.trim()).toBe("Responder más tarde");
     expect(el.shadowRoot!.textContent).not.toMatch(/My hours|Mis horas|Clock in/);
+  });
+});
+
+describe("a till use or a rota shift nobody clocked", () => {
+  const card = (el: AttendanceQuestions, id: string) =>
+    el.shadowRoot!.querySelector(`[data-prompt="${id}"]`)!;
+  const answers = (article: Element) =>
+    Array.from(article.querySelectorAll("wt-button"), (action) => [
+      words(action),
+      action.getAttribute("variant"),
+    ]);
+
+  it("asks about the till use in one line, with I wasn't working above Fix my hours", async () => {
+    const { el } = await mount({ inbox: attendanceInbox([attendanceTillUsePrompt()]) });
+    const article = card(el, "till-use");
+    expect(Array.from(article.querySelectorAll("h2, p, li"), words)).toEqual([
+      "Thu 26 Nov",
+      "Were you working when you used the till at 16:52?",
+    ]);
+    const time = article.querySelector("p.sentence time")!;
+    expect(time.getAttribute("datetime")).toBe("2026-11-26T15:52:00.000Z");
+    expect(Number(getComputedStyle(time).fontWeight)).toBeGreaterThan(
+      Number(getComputedStyle(time.closest("p")!).fontWeight),
+    );
+    expect(answers(article)).toEqual([
+      ["I wasn't working", "primary"],
+      ["Fix my hours", "secondary"],
+    ]);
+    const notWorking = button(el, "[data-not-working]").getBoundingClientRect();
+    expect(button(el, "[data-edit]").getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      notWorking.bottom,
+    );
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(Array.from(article.querySelectorAll("h2, p, li"), words)).toEqual([
+      "jue 26 nov",
+      "¿Estabas trabajando cuando usaste la caja a las 16:52?",
+    ]);
+    expect(Array.from(article.querySelectorAll("wt-button"), words)).toEqual([
+      "No estaba trabajando",
+      "Corregir mis horas",
+    ]);
+  });
+
+  it("uses the singular Spanish hour article for a till use at one", async () => {
+    const prompt = attendanceTillUsePrompt({
+      subject: { kind: "till-use", at: "2026-11-26T00:15:00.000Z", offsetMinutes: 60 },
+    });
+    const { el } = await mount({ locale: "es-ES", inbox: attendanceInbox([prompt]) });
+    expect(words(el.shadowRoot!.querySelector("p.sentence")!)).toBe(
+      "¿Estabas trabajando cuando usaste la caja a la 01:15?",
+    );
+  });
+
+  it("names a rota shift nobody clocked by its range, with the till use's two answers", async () => {
+    const { el } = await mount({ inbox: attendanceInbox([attendanceRotaPrompt()]) });
+    const article = card(el, "rota");
+    expect(Array.from(article.querySelectorAll("h2, p, li"), words)).toEqual([
+      "Thu 26 Nov",
+      "Rota shift 17:00–23:30, no clock-in or clock-out.",
+    ]);
+    const range = article.querySelector("p.sentence .short-time")!;
+    expect(words(range)).toBe("17:00–23:30");
+    expect(Number(getComputedStyle(range).fontWeight)).toBeGreaterThan(
+      Number(getComputedStyle(range.closest("p")!).fontWeight),
+    );
+    expect(answers(article)).toEqual([
+      ["I wasn't working", "primary"],
+      ["Fix my hours", "secondary"],
+    ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(words(article.querySelector("p.sentence")!)).toBe(
+      "Turno del cuadrante 17:00–23:30, sin entrada ni salida.",
+    );
+  });
+
+  it("sends I wasn't working for that question only, once, and Fix my hours with its prompt", async () => {
+    const prompt = attendanceTillUsePrompt();
+    const { el } = await mount({ inbox: attendanceInbox([prompt]) });
+    const notWorking = watch(el, "attendance-not-working");
+    const edits = watch(el, "attendance-edit");
+    const confirms = watch(el, "attendance-confirm");
+    await userEvent.click(button(el, "[data-not-working]"));
+    await userEvent.click(button(el, "[data-edit]"));
+    expect(notWorking.map((e) => [e.detail, e.bubbles, e.composed])).toEqual([
+      [{ questionId: "till-use" }, true, true],
+    ]);
+    expect(edits.map((e) => e.detail)).toEqual([{ prompt }]);
+    expect(confirms).toEqual([]);
+    el.busy = true;
+    await el.updateComplete;
+    button(el, "[data-not-working]").click();
+    expect(notWorking).toHaveLength(1);
+  });
+
+  it("offers no I wasn't working on a question about a recorded time", async () => {
+    const { el } = await mount();
+    expect(el.shadowRoot!.querySelector("[data-not-working]")).toBeNull();
+  });
+
+  it("drops a press on a card's buttons in their first 800 ms after the card above went", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const first = attendanceTillUsePrompt();
+      const second = attendancePrompt();
+      const { el } = await mount({ inbox: attendanceInbox([first, second]) });
+      const confirms = watch(el, "attendance-confirm");
+      const notWorking = watch(el, "attendance-not-working");
+      button(el, "[data-prompt=till-use] [data-not-working]").click();
+      expect(notWorking).toHaveLength(1);
+      el.inbox = attendanceInbox([second]);
+      await el.updateComplete;
+      const moved = button(el, "[data-prompt=question] [data-confirm]");
+      expect(moved.getAttribute("variant")).toBe("primary");
+      expect(moved.hasAttribute("disabled")).toBe(false);
+      vi.advanceTimersByTime(100);
+      moved.click();
+      expect(confirms).toEqual([]);
+      vi.advanceTimersByTime(800);
+      moved.click();
+      expect(confirms.map((e) => e.detail)).toEqual([{ questionId: "question" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("forgets a moved card that goes, so it comes back without the hold", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const second = attendancePrompt();
+      const { el } = await mount({ inbox: attendanceInbox([attendanceTillUsePrompt(), second]) });
+      const confirms = watch(el, "attendance-confirm");
+      el.inbox = attendanceInbox([second]);
+      await el.updateComplete;
+      el.inbox = attendanceInbox([]);
+      await el.updateComplete;
+      el.inbox = attendanceInbox([second]);
+      await el.updateComplete;
+      vi.advanceTimersByTime(100);
+      button(el, "[data-confirm]").click();
+      expect(confirms.map((e) => e.detail)).toEqual([{ questionId: "question" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a card alone when the card that went was below it", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const first = attendancePrompt();
+      const second = attendanceTillUsePrompt();
+      const { el } = await mount({ inbox: attendanceInbox([first, second]) });
+      const confirms = watch(el, "attendance-confirm");
+      el.inbox = attendanceInbox([first]);
+      await el.updateComplete;
+      vi.advanceTimersByTime(100);
+      button(el, "[data-confirm]").click();
+      expect(confirms.map((e) => e.detail)).toEqual([{ questionId: "question" }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

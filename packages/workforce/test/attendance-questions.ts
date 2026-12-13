@@ -110,6 +110,59 @@ export function attendanceMissingTimesPrompts(): [AttendancePrompt, AttendancePr
     }),
   ];
 }
+/** The owner's day: a till use at 16:52, before the 17:10 clock-in Waitron closed at 21:20. */
+export function attendanceTillUsePrompt(patch: Partial<AttendancePrompt> = {}): AttendancePrompt {
+  const day = {
+    businessDay: "2026-11-26",
+    startAt: "2026-11-26T04:00:00.000Z",
+    endAt: "2026-11-27T04:00:00.000Z",
+  };
+  const worker = { ...attendanceEntry().extension!, authorKind: "worker" as const };
+  return attendancePrompt({
+    id: "till-use",
+    questionId: "till-use",
+    kind: "missing-times",
+    businessDay: day.businessDay,
+    day,
+    timeZone: "Europe/Madrid",
+    automaticEntryId: null,
+    missingKinds: ["in", "out"],
+    history: [
+      attendanceEntry({
+        entryId: "clock-in",
+        entryKind: "in",
+        eventAt: "2026-11-26T16:10:00.000Z",
+        recordedAt: "2026-11-26T16:10:00.000Z",
+        offsetMinutes: 60,
+        sequenceNo: 1,
+        recordedByPersonId: "worker",
+        extension: worker,
+      }),
+      attendanceEntry({
+        eventAt: "2026-11-26T20:20:00.000Z",
+        recordedAt: "2026-11-27T03:00:00.000Z",
+        offsetMinutes: 60,
+      }),
+    ],
+    subject: { kind: "till-use", at: "2026-11-26T15:52:00.000Z", offsetMinutes: 60 },
+    ...patch,
+  });
+}
+export function attendanceRotaPrompt(patch: Partial<AttendancePrompt> = {}): AttendancePrompt {
+  return attendanceTillUsePrompt({
+    id: "rota",
+    questionId: "rota",
+    history: [],
+    subject: {
+      kind: "rota-shift",
+      startsAt: "2026-11-26T16:00:00.000Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-11-26T22:30:00.000Z",
+      endsOffsetMinutes: 60,
+    },
+    ...patch,
+  });
+}
 export function attendanceItem(patch: Partial<CorrectionItem> = {}): CorrectionItem {
   const item: CorrectionItem = {
     id: "proposal",

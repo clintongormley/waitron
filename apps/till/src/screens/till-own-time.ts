@@ -866,10 +866,11 @@ export class TillOwnTime {
       }}
       @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
         event.stopPropagation();
-        void this.#sendAttendance({
-          action: "confirm",
-          questionId: event.detail.questionId,
-        });
+        void this.#sendAttendance({ action: "confirm", questionId: event.detail.questionId });
+      }}
+      @attendance-not-working=${(event: CustomEvent<{ questionId: string }>) => {
+        event.stopPropagation();
+        void this.#sendAttendance({ action: "not-working", questionId: event.detail.questionId });
       }}
       @attendance-decide=${(
         event: CustomEvent<{ itemId: string; action: "accept" | "disagree" }>,

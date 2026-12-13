@@ -19,6 +19,7 @@ import {
   attendanceInbox,
   attendanceItem,
   attendancePrompt,
+  attendanceTillUsePrompt,
 } from "../test/attendance-fixtures.js";
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
 import type { TimeEntryRecord } from "@waitron/workforce/projection";
@@ -368,6 +369,33 @@ describe("till attendance at sign-in and Clock in", () => {
     );
     expect(clockPage(f.el)).toBeNull();
     expect(questions(f.el)).toBeNull();
+  });
+
+  it("I wasn't working on a till-use question at Clock in sends that answer once, then clocks in", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox
+      .mockResolvedValueOnce({
+        ...attendanceInbox([attendanceTillUsePrompt({ personId: "p1" })]),
+        personId: "p1",
+        timeZone: "Europe/Madrid",
+      })
+      .mockResolvedValue(empty());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-not-working]");
+    await working(f.el);
+    expect(f.api.sendAttendanceCommand.mock.calls).toEqual([
+      [
+        {
+          commandId: expect.any(String),
+          expectedRevision: "revision",
+          action: "not-working",
+          questionId: "till-use",
+        },
+        { signal: expect.any(AbortSignal) },
+      ],
+    ]);
+    expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
   it("a proposal waiting for the worker is asked at Clock in with distinct times, then clocks in", async () => {
