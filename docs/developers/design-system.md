@@ -2090,7 +2090,9 @@ shared password button.
 
 Put the final action row at the bottom of the form with `wt-form-actions`. Its default slot stays on
 the bottom right. Put the expected primary action there. Put Cancel or Back in the `cancel` slot so
-it stays on the bottom left. The `start` slot holds a leading action before it. Use the `above`
+it stays on the bottom left. Where a Close or No must wrap with the other choices as one row (the
+till's time window, the invoice question's three choices), put it unslotted first and add
+`choicesBesideClose`; see `wt-form-actions` above. The `start` slot holds a leading action before it. Use the `above`
 slot for a full-width bar inside the sticky footer, above the message and buttons. An empty
 `above` slot takes no space. The floor plan editor's header is the owner's exception: Undo, Redo,
 then Cancel beside Save (A502). **A destructive action in the row — Delete, Clear setting — goes in
