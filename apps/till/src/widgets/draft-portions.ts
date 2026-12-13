@@ -9,6 +9,7 @@ import { lineCourseId } from "../state/draft-place.js";
 import { lineGross, takesExtras } from "../state/order-line.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { dishQuantityText, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { commaParts } from "./dot-parts.js";
 import { draftSelectBox, draftSplitChevron, offeredExtraNutrition } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
 import { optionAnswers, optionNames } from "./option-snapshot.js";
@@ -166,14 +167,13 @@ function portionSummary(family: readonly OrderLine[], index: number) {
               >${dishQuantityText(lineProductName(line.product), String(count))}</span
             >${" "}`
         : nothing;
-      const end = mixed ? ")" : "";
-      const choices = details.map((detail, i) => {
-        const last = i === details.length - 1;
-        return html`<span class="dot-part"
-            >${mixed && i === 0 ? "(" : nothing}${detail}${last ? end : ","}</span
-          >${last ? nothing : " "}`;
-      });
-      return html`<span>${dish}${choices}</span>`;
+      const choices = mixed
+        ? details.map(
+            (detail, i) =>
+              html`${i === 0 ? "(" : nothing}${detail}${i === details.length - 1 ? ")" : nothing}`,
+          )
+        : details;
+      return html`<span>${dish}${commaParts(choices)}</span>`;
     }),
   );
 }

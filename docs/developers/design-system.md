@@ -1863,8 +1863,9 @@ Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Chee
 `perDish` for a counted extra, as in `2 × Lime`. The label leaves the count off when there is one.
 Draft order rows, the basket, selection, Last added and draft summaries use the counted label
 with `perDish`. The folded draft row uses `dishQuantityText` for each group of different portions
-and puts its choices in parentheses. For an option, it shows the short staff answer from
-`optionNames`. On a kitchen screen, pass the label to `kitchenExtraLine`
+and puts its choices in parentheses. It joins them with `commaParts` inside `rowMore`, using
+`rowTextStyles` so a detail that fits the column moves to the next line whole. For an option, it
+shows the short staff answer from `optionNames`. On a kitchen screen, pass the label to `kitchenExtraLine`
 to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
