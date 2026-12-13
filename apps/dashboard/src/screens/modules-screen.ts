@@ -29,6 +29,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { firstReadNotice, firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -92,7 +93,7 @@ export class ModulesScreen extends LitElement {
         block-size: var(--wt-font-size-sm);
         inline-size: calc(2 * var(--wt-space-6));
       }
-      wt-data-table::part(switch-reason) {
+      wt-data-table:not([phone-rows])::part(switch-reason) {
         color: var(--wt-color-text-muted);
         display: block;
         font-size: var(--wt-font-size-sm);
@@ -387,6 +388,26 @@ export class ModulesScreen extends LitElement {
         : "modules.needs_setup",
     );
   }
+  #stateLabel(row: ModuleRow): string {
+    return text(row.enabled ? "modules.enabled" : "modules.disabled");
+  }
+  #restartPending(row: ModuleRow) {
+    return row.applied !== undefined && row.applied !== row.enabled
+      ? html`<span part="switch-reason">${text("modules.restart_pending")}</span>`
+      : nothing;
+  }
+  #configurationCell(row: ModuleRow) {
+    return row.category === "card-provider" && this.#providerRead.view !== "quiet"
+      ? html`<wt-placeholder part="provider-configuration-loading"></wt-placeholder>`
+      : this.#configuration(row);
+  }
+  #phoneRow(row: ModuleRow) {
+    return {
+      title: this.#name(row),
+      end: this.#stateLabel(row),
+      detail: phoneRowJoined([this.#restartPending(row), this.#configurationCell(row)], " · "),
+    };
+  }
   #columns(rows: readonly ModuleRow[]): DataTableColumn<ModuleRow>[] {
     return [
       {
@@ -399,17 +420,13 @@ export class ModulesScreen extends LitElement {
         key: "state",
         choosable: "shown",
         label: text("modules.state"),
-        cell: (row) =>
-          html`${text(row.enabled ? "modules.enabled" : "modules.disabled")}${row.applied !== undefined && row.applied !== row.enabled ? html`<span part="switch-reason">${text("modules.restart_pending")}</span>` : nothing}`,
+        cell: (row) => html`${this.#stateLabel(row)}${this.#restartPending(row)}`,
       },
       {
         key: "configuration",
         choosable: "shown",
         label: text("modules.configuration"),
-        cell: (row) =>
-          row.category === "card-provider" && this.#providerRead.view !== "quiet"
-            ? html`<wt-placeholder part="provider-configuration-loading"></wt-placeholder>`
-            : this.#configuration(row),
+        cell: (row) => this.#configurationCell(row),
         searchValue: (row) => this.#configuration(row),
       },
       {
@@ -605,6 +622,7 @@ export class ModulesScreen extends LitElement {
               .loading=${rows === undefined}
               .loadingMessage=${text("modules.loading")}
               .columns=${this.#columns(rows ?? [])}
+              .phoneRow=${(row: ModuleRow) => this.#phoneRow(row)}
               .rowKey=${(row: ModuleRow) => `${row.category}:${row.id}`}
               .rowClick=${(row: ModuleRow, opener: HTMLElement) => this.#openProvider(row, opener)}
               .rowHref=${(row: ModuleRow) => (this.#hasPanel(row) ? this.#providerHref(row) : null)}

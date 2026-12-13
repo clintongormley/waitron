@@ -504,11 +504,17 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
         theme,
       );
       await flush(el);
-      for (const key of ["queue", "printers", "agents"]) {
+      for (const [tab, list] of [
+        ["queue", "jobs"],
+        ["printers", "printers"],
+        ["agents", "agents"],
+      ]) {
         q(el, "wt-tabs")!
-          .shadowRoot!.querySelector<HTMLButtonElement>(`[data-key="${key}"]`)!
+          .shadowRoot!.querySelector<HTMLButtonElement>(`[data-key="${tab}"]`)!
           .click();
         await flush(el);
+        const table = q(el, `[data-test=${list}-table]`)!;
+        await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
         await expectNoA11yViolations(host);
       }
       await page.viewport(1280, 900);

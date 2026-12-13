@@ -142,10 +142,12 @@ import {
 } from "./printer-list-presentation.js";
 import {
   movePrintoutColumn,
+  printJobPhoneRow,
   printoutColumn,
   printQueueIntro,
   printQueuePagination,
   printerQueueStyles,
+  queueJobDate,
   queueJobStatusSearch,
   renderMoveResult,
   renderQueueJobStatus,
@@ -1116,20 +1118,8 @@ export class PrintersScreen extends LitElement {
     },
   });
 
-  @state() private queueWraps = false;
-  #queueLayoutFrame = 0;
-  readonly #queueLayout = new ResizeObserver(() => {
-    if (this.#queueLayoutFrame !== 0) return;
-    // Changing the Queue can resize the screen during the observer's delivery.
-    this.#queueLayoutFrame = requestAnimationFrame(() => {
-      this.#queueLayoutFrame = 0;
-      this.queueWraps = this.clientWidth < 440;
-    });
-  });
-
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#queueLayout.observe(this);
     void this.#load();
   }
 
@@ -1174,9 +1164,6 @@ export class PrintersScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    this.#queueLayout.disconnect();
-    cancelAnimationFrame(this.#queueLayoutFrame);
-    this.#queueLayoutFrame = 0;
     this.#deleteDialog.close();
     this.#closeEveryStation();
     this.#disposeDetailDrafts();
@@ -3948,6 +3935,24 @@ export class PrintersScreen extends LitElement {
     return this.#jobColumnList;
   }
 
+  #jobPrinterCell(j: PrintJobRow) {
+    const printer = this.#jobPrinter(j);
+    return html`<span data-test=${`job-row-${j.id}`}
+      >${
+        printer
+          ? html`<wt-button
+              variant="ghost"
+              part="printer-name"
+              data-test=${`job-printer-${j.id}`}
+              @click=${(event: Event) =>
+                this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement)}
+              >${printer.name}</wt-button
+            >`
+          : html`<span data-test=${`job-printer-${j.id}`}>${j.printerName}</span>`
+      }</span
+    >`;
+  }
+
   #buildJobColumns(
     printerOptions: { value: string; label: string }[],
   ): DataTableColumn<PrintJobRow>[] {
@@ -3964,23 +3969,7 @@ export class PrintersScreen extends LitElement {
           value: (j) => j.printerId,
           options: printerOptions,
         },
-        cell: (j) => {
-          const printer = this.#jobPrinter(j);
-          return html`<span data-test=${`job-row-${j.id}`}
-            >${
-              printer
-                ? html`<wt-button
-                    variant="ghost"
-                    part="printer-name"
-                    data-test=${`job-printer-${j.id}`}
-                    @click=${(event: Event) =>
-                      this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement)}
-                    >${printer.name}</wt-button
-                  >`
-                : html`<span data-test=${`job-printer-${j.id}`}>${j.printerName}</span>`
-            }</span
-          >`;
-        },
+        cell: (j) => this.#jobPrinterCell(j),
       },
       {
         key: "status",
@@ -4017,14 +4006,14 @@ export class PrintersScreen extends LitElement {
         choosable: "shown",
         label: t("printers.queued_at"),
         sortValue: (j) => j.createdAt,
-        cell: (j) => html`<span part="job-date">${printerTime(j.createdAt)}</span>`,
+        cell: (j) => queueJobDate(j.createdAt),
       },
       {
         key: "delivered",
         choosable: "shown",
         label: t("printers.delivered_at"),
         sortValue: (j) => j.deliveredAt,
-        cell: (j) => html`<span part="job-date">${printerTime(j.deliveredAt)}</span>`,
+        cell: (j) => queueJobDate(j.deliveredAt),
       },
       ...(this.canManage ? [movePrintoutColumn((job) => this.#reprint(job, true))] : []),
       {
@@ -4091,7 +4080,6 @@ export class PrintersScreen extends LitElement {
                 filterSearchPlaceholder=${t("categories.combobox_search")}
                 filterNoResultsLabel=${t("categories.combobox_no_results")}
                 data-test="jobs-table"
-                ?wrap-to-fit=${this.queueWraps}
                 aria-busy=${this.readingCompletedJobs}
                 searchable
                 searchLabel=${t("printers.jobs_search")}
@@ -4113,6 +4101,12 @@ export class PrintersScreen extends LitElement {
                 aria-label=${t("printers.jobs_title")}
                 .rows=${this.jobs}
                 .columns=${this.#jobColumns()}
+                .phoneRow=${(job: PrintJobRow) =>
+                  printJobPhoneRow(
+                    job,
+                    this.#jobPrinterCell(job),
+                    this.canManage ? (row) => this.#reprint(row, true) : undefined,
+                  )}
                 .rowKey=${(j: PrintJobRow) => j.id}
                 .loading=${this.loading}
                 .loadingMessage=${t("printers.table_loading")}

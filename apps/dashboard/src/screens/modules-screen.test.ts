@@ -128,7 +128,7 @@ it("shows a failed menu read and retries without substituting an empty list", as
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });
 
-it("wraps the pending restart note on a Spanish phone display", async () => {
+it("shows a pending restart under the module name on a Spanish phone display", async () => {
   await page.viewport(390, 900);
   try {
     setLocale("es-ES");
@@ -141,12 +141,18 @@ it("wraps the pending restart note on a Spanish phone display", async () => {
           ]),
       }),
     );
-    const reason = el
-      .shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector("[part=switch-reason]")!;
-    const range = document.createRange();
-    range.selectNodeContents(reason);
-    expect(range.getClientRects().length).toBeGreaterThan(1);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+    const row = table.shadowRoot!.querySelector('[data-row-key="module:payments"]')!;
+    expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe(
+      "Pagos con tarjeta",
+    );
+    expect(row.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("Habilitado");
+    const detail = row.querySelector('[part="phone-row-detail"]')!;
+    const reason = detail.querySelector("[part=switch-reason]")!;
+    expect(reason.checkVisibility()).toBe(true);
+    expect(reason.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    expect(row.querySelector("a.row-activate")).toBeNull();
   } finally {
     await page.viewport(1280, 900);
   }
@@ -213,26 +219,42 @@ it("confirms provider Off separately from configuration and keeps attached-reade
     "Front reader",
   );
 });
-it("shows a linked chevron when Configure is the provider's only action", async () => {
-  const el = await mount(
-    modulesClient({
-      listModules: vi
-        .fn()
-        .mockResolvedValue([{ id: "sumup", category: "card-provider", enabled: true }]),
-      listPaymentProviders: vi
-        .fn()
-        .mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]),
-    }),
-  );
-  const table = el.shadowRoot!.querySelector("wt-data-table")!;
-  expect(table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]')).toBeNull();
-  const row = table.shadowRoot!.querySelector('tr[data-row-key="card-provider:sumup"]')!;
-  expect(row.querySelector("wt-row-actions")).toBeNull();
-  const marker = row.querySelector('td:last-child wt-icon[name="chevron-right"]');
-  expect(marker?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
-    "/modules/provider/sumup",
-  );
-});
+it.each([390, 1280])(
+  "shows a linked chevron when Configure is the provider's only action (%i px)",
+  async (width) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(width, 900);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const el = await mount(
+      modulesClient({
+        listModules: vi
+          .fn()
+          .mockResolvedValue([{ id: "sumup", category: "card-provider", enabled: true }]),
+        listPaymentProviders: vi
+          .fn()
+          .mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]),
+      }),
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+    expect(
+      table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
+    ).toBeNull();
+    const row = table.shadowRoot!.querySelector('tr[data-row-key="card-provider:sumup"]')!;
+    if (width === 390) {
+      expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe("SumUp");
+      expect(row.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("Enabled");
+      expect(row.querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe(
+        "Needs setup",
+      );
+    }
+    expect(row.querySelector("wt-row-actions")).toBeNull();
+    const marker = row.querySelector('td:last-child wt-icon[name="chevron-right"]');
+    expect(marker?.closest("td")?.querySelector("a")?.getAttribute("href")).toBe(
+      "/modules/provider/sumup",
+    );
+  },
+);
 
 it.each([true, false])(
   "switches a provider from enabled=%s and refreshes its state without changing configuration",
@@ -447,18 +469,26 @@ it("keeps the Category and State choices on screen when no module matches them",
   }
 });
 
-it("keeps Disconnect reachable without a provider panel or provider-switch permission", async () => {
-  const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", {
-    api: modulesClient(),
-    panels: [],
-  });
-  await vi.waitFor(() => expect(rows(el).join()).toContain("Configured"));
-  const root = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
-  expect(root.querySelector("[data-test=disconnect-sumup]")).not.toBeNull();
-  expect(root.querySelector("[data-test=configure-sumup]")).toBeNull();
-  expect(root.querySelector("[data-test=switch-sumup]")).toBeNull();
-  expect(root.querySelector("[data-test=disconnect-stripe]")).toBeNull();
-});
+it.each([390, 1280])(
+  "keeps Disconnect reachable without a provider panel or provider-switch permission (%i px)",
+  async (width) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(width, 900);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", {
+      api: modulesClient(),
+      panels: [],
+    });
+    await vi.waitFor(() => expect(rows(el).join()).toContain("Configured"));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+    const root = table.shadowRoot!;
+    expect(root.querySelector("[data-test=disconnect-sumup]")).not.toBeNull();
+    expect(root.querySelector("[data-test=configure-sumup]")).toBeNull();
+    expect(root.querySelector("[data-test=switch-sumup]")).toBeNull();
+    expect(root.querySelector("[data-test=disconnect-stripe]")).toBeNull();
+  },
+);
 
 it("offers localized column choices and restores a hidden module state", async () => {
   setLocale("es-ES");
