@@ -324,5 +324,21 @@ it.each([390, 1024])(
       expect(box.width).toBeGreaterThanOrEqual(piece.scrollWidth - 0.5);
       expect(box.right).toBeLessThanOrEqual(Math.min(menu.left, amount.left));
     }
+    expect(dishes.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
+    if (width === 390) {
+      expect(words.getBoundingClientRect().top).toBe(unpaid.getBoundingClientRect().top);
+      expect(row.getBoundingClientRect().height).toBe(64);
+    }
+    const elapsed = row.querySelector<HTMLElement>(".elapsed")!;
+    const left = elapsed.getBoundingClientRect().left;
+    const walker = document.createTreeWalker(elapsed, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent!.indexOf("·");
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      expect(range.getBoundingClientRect().left).toBeGreaterThan(left + 1);
+    }
   },
 );

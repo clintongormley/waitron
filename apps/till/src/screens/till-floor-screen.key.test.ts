@@ -433,6 +433,9 @@ describe("till-floor-screen: the map's Key", () => {
         expect
           .soft(card.querySelector("wt-icon")!.getBoundingClientRect().right)
           .toBeLessThan(card.getBoundingClientRect().right);
+        const arrow = card.querySelector("wt-icon")!.getBoundingClientRect();
+        const count = card.querySelector("dd")!.getBoundingClientRect();
+        expect.soft(arrow.right - count.right).toBeLessThanOrEqual(8.5);
         expect.soft(getComputedStyle(title).fontSize).toBe(roomTitleStyle.fontSize);
         expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitleStyle.fontWeight);
         expect.soft(Math.abs(firstLineTop(title) - firstLineTop(roomTitle))).toBeLessThanOrEqual(2);
