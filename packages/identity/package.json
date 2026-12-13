@@ -13,7 +13,7 @@
     "build": "node ../../scripts/bundle-node.mjs src/credentials-bin.ts=dist/credentials-bin.js"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^14.1.0",
+    "@simplewebauthn/server": "^14.2.0",
     "@waitron/country-packs": "workspace:*",
     "@waitron/credentials": "workspace:*",
     "@waitron/db": "workspace:*",
@@ -25,7 +25,7 @@
     "otplib": "^13.6.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^4.1.12",
     "typescript": "^7.0.0",
     "vitest": "^4.1.12",
