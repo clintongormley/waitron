@@ -417,7 +417,8 @@ be found is solid teal from the start.
   under a whole row with its button, drawn by `fieldFeedbackStyles`
   (`packages/ui-core/src/field-styles.ts`). In a long form, also show one line above the buttons
   saying what failed, such as “2 fields are not valid.”: that line is the red line (Patterns,
-  "Refusal line"). A1912, #5931, 13 Dec 2026.
+  "Refusal line"). One look for every field: one-of-each spec, owner, 2 Dec 2026; A1912, #5931,
+  cleared by the watcher 13 Dec 2026 22:41.
 - **Required:** a required field, choice group or switch shows a red * (Danger) 4 px after its label,
   drawn by the control itself (`wt-input`, `wt-textarea`, `wt-switch`) or by `fieldFeedbackStyles`;
   nothing else marks it. The main button works until the first
