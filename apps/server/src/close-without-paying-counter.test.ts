@@ -1,13 +1,31 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
-import { LEFT_WITHOUT_PAYING_REASON } from "@waitron/adjustments";
-import { orderDrafts, ticketItems, unpaidDepartures, workingOrders } from "@waitron/db";
+import {
+  BILL_CANCELLED_REASON,
+  computeAdjustmentReport,
+  LEFT_WITHOUT_PAYING_REASON,
+} from "@waitron/adjustments";
+import {
+  adjustments,
+  orderDrafts,
+  printJobs,
+  ticketItems,
+  unpaidDepartures,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { filedInvoiceOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedRecordsOf,
+  invoiceRecords,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { readBillEditState } from "./bill-editing.js";
+import { reopenBill } from "./bill-reopen.js";
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
 import { moveBill } from "./move-bill.js";
 import {
@@ -17,20 +35,23 @@ import {
   type CloseBill,
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
+import { printedLines } from "./testing/decode-ticket.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import {
+  billsOfParty,
   counterOrder,
   inTx,
+  paymentsOf,
   revisionOf,
   statusOf,
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { personHolding } from "./testing/session-holding.js";
-import { specDeps, type SpecVenue } from "./testing/set-menu-spec-fixture.js";
+import { specDeps, specRows, type SpecVenue } from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -44,6 +65,8 @@ let app: Hono;
 /** Holds both rights a close can need. */
 let closer: string;
 let cookie: string;
+let kitchenPrinter: string;
+let deviceCookie: string;
 const admission = testTradingAdmission();
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -57,7 +80,7 @@ useVenueDb({
 });
 
 beforeAll(async () => {
-  await attachKitchenPrinter(venue);
+  kitchenPrinter = await attachKitchenPrinter(venue);
   app = new Hono();
   const pinThrottle = createPinThrottle();
   mountTillApi(
@@ -79,7 +102,8 @@ beforeAll(async () => {
   const { token } = await inTx(venue, (tx) =>
     loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId: closer, pin: "5555" }),
   );
-  cookie = `${SESSION_COOKIE}=${token}; ${await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId)}`;
+  deviceCookie = await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId);
+  cookie = `${SESSION_COOKIE}=${token}; ${deviceCookie}`;
 });
 
 const { payCash, print, rowNamed, seated, sendDishes, serve } = closeBillHelpers(() => at);
@@ -148,15 +172,16 @@ async function closed(billId: string, request: object) {
 const departureOf = (billId: string) =>
   venue.db.select().from(unpaidDepartures).where(eq(unpaidDepartures.workingOrderId, billId));
 
-/** A table's bill with a Soup (6.00) served and a Burger (12.00) sent, printed if asked, then moved
- * to the Counter. */
+/** A table's bill with a Soup (6.00), served unless asked, and a Burger (12.00) sent, printed if
+ * asked, then moved to the Counter. */
 async function movedToCounter(
   printed: boolean,
   beforeMove?: (bill: CloseBill) => Promise<unknown>,
+  served = true,
 ): Promise<string> {
   const bill = await seated();
   await sendDishes(bill, [{ name: "Soup" }, { name: "Burger" }]);
-  await serve(bill, "Soup");
+  if (served) await serve(bill, "Soup");
   if (printed) await print(bill);
   await beforeMove?.(bill);
   const expectedPartyRevision = await revisionOf(venue, bill.partyId);
@@ -394,6 +419,233 @@ it("refuses a table's bill sent with the bill's own revision", async () => {
   });
   expect(status).toBe(409);
   expect(body).toMatchObject({ error: { code: "working_order.out_of_date" } });
+});
+
+describe("the cancel ending on a Counter order", () => {
+  const cancelRequest = (billId: string) => counterRequest(billId, { ending: "cancel" });
+
+  const cancellationsOf = (billId: string) =>
+    venue.db
+      .select({
+        name: adjustments.lineName,
+        reduction: adjustments.reduction,
+        after: adjustments.afterAmount,
+        reasonId: adjustments.reasonId,
+      })
+      .from(adjustments)
+      .where(eq(adjustments.workingOrderId, billId))
+      .orderBy(sql`${adjustments}.rowid`);
+  const cancellation = (name: string, reduction: number) => ({
+    name,
+    reduction,
+    after: 0,
+    reasonId: BILL_CANCELLED_REASON.id,
+  });
+
+  /** The text of every slip the kitchen printer has had. */
+  const kitchenSlips = async () =>
+    (
+      await venue.db
+        .select()
+        .from(printJobs)
+        .where(eq(printJobs.printerId, kitchenPrinter))
+        .orderBy(sql`${printJobs}.rowid`)
+    ).map((job) => printedLines(job.payload).join("\n"));
+
+  /** Sales credited and cancellations counted today, over every bill. */
+  const reported = () =>
+    inTx(venue, async (tx) => {
+      const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
+      const day = currentBusinessDay(clock);
+      const range = { ...clock, fromBusinessDay: day, toBusinessDay: day };
+      const { sales, count } = (await computeAdjustmentReport(tx, range)).overall;
+      return { sales, count };
+    });
+
+  /** A pay-later Counter order of one Burger (12.00), placed, so sent with no receipt. After it,
+   * sending dishes to a table's bill in this file is refused `menu.version_changed`, so the cases
+   * using it run last. */
+  async function payLaterOrder(): Promise<string> {
+    await inTx(venue, (tx) =>
+      offerProducts(tx, { zone: { zoneId: venue.counter.zoneId }, paidWhen: "ticket_then_pay" }),
+    );
+    const billId = await counterOrder(venue, "Burger");
+    await placeOrder(
+      { ...specDeps(spec), admission: testTradingAdmission() },
+      venue.cfg,
+      billId,
+      venue.operator.personId,
+    );
+    expect(await statusOf(venue, billId)).toBe("placed");
+    return billId;
+  }
+
+  it("moved from a table with nothing served: files nothing, one row per dish, and ends", async () => {
+    const billId = await movedToCounter(false, undefined, false);
+    expect(await read(billId)).toMatchObject({ ending: "cancel", unpaid: "0.00" });
+    const { body, filed } = await closed(billId, await cancelRequest(billId));
+    expect(body).toEqual({ state: "closed", departures: [] });
+    expect(filed).toEqual([]);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+    expect(await cancellationsOf(billId)).toEqual([
+      cancellation("Soup", 600),
+      cancellation("Burger", 1200),
+    ]);
+    expect(await departureOf(billId)).toEqual([]);
+  });
+  it("printed: annuls the receipt, and leaves the Counter's waiting list", async () => {
+    let saleId = "";
+    const billId = await movedToCounter(
+      false,
+      async (bill) => {
+        saleId = await print(bill);
+      },
+      false,
+    );
+    expect(await waitingIds()).toContain(billId);
+    const filedBefore = (await filedSaleIds()).length;
+    expect(await post(billId, await cancelRequest(billId))).toEqual({
+      status: 200,
+      body: { state: "closed", departures: [] },
+    });
+    expect((await filedSaleIds()).slice(filedBefore)).toEqual([saleId]);
+    expect((await filedRecordsOf(venue.db, saleId)).map(({ kind }) => kind)).toEqual([
+      "invoice",
+      "cancellation",
+    ]);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+    expect(await cancellationsOf(billId)).toEqual([
+      cancellation("Soup", 600),
+      cancellation("Burger", 1200),
+    ]);
+    expect(await waitingIds()).not.toContain(billId);
+  });
+  it("printed with 5.00 held: credited at once, waits on the Counter's waiting list owing 0.00, and ends at the refund", async () => {
+    const billId = await movedToCounter(true, undefined, false);
+    await payCash({ partyId: "", tabId: billId }, "5.00");
+    const { body, filed } = await closed(billId, await cancelRequest(billId));
+    expect(body).toEqual({ state: "closed", departures: [] });
+    expect(filed).toMatchObject([{ kind: "R5", total: "-18.00" }]);
+    expect(await statusOf(venue, billId)).toBe("placed");
+    const waiting = await sendAsTill({ app, cookie }, "GET", "/api/orders/counter-waiting");
+    expect(waiting.body as unknown as { id: string; total: string }[]).toContainEqual(
+      expect.objectContaining({ id: billId, total: "0.00" }),
+    );
+
+    const filedBefore = (await filedSaleIds()).length;
+    const [payment] = await paymentsOf(venue, billId);
+    const refunder = await personHolding(venue.db, ["payment.take", "sale.refund"], {
+      pinHash: fixturePinHash("5555"),
+    });
+    const { token } = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId: refunder, pin: "5555" }),
+    );
+    const refunded = await sendAsTill(
+      { app, cookie: `${SESSION_COOKIE}=${token}; ${deviceCookie}` },
+      "POST",
+      `/api/working-orders/${billId}/payments/${payment!.id}/refunds`,
+      {
+        submissionId: crypto.randomUUID(),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Extra",
+      },
+    );
+    expect(refunded.status, JSON.stringify(refunded.body)).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+    expect(await waitingIds()).not.toContain(billId);
+    expect(await filedSaleIds()).toHaveLength(filedBefore);
+  });
+  it.each([
+    ["cancel", false],
+    ["unpaid", true],
+  ])("refuses a reopened Counter order, filing nothing: the %s ending", async (ending, served) => {
+    const billId = await movedToCounter(true, undefined, served);
+    const { shown } = await read(billId);
+    await inTx(venue, async (tx) =>
+      reopenBill(tx, specDeps(spec), venue.cfg, billId, await billRevision(billId), {
+        personId: venue.operator.personId,
+        sessionId: crypto.randomUUID(),
+      }),
+    );
+    const filedBefore = (await filedSaleIds()).length;
+    const refusal = {
+      status: 409,
+      body: { error: { code: "bill.reopened", params: { workingOrderId: billId } } },
+    };
+    expect(await sendAsTill({ app, cookie }, "GET", path(billId))).toEqual(refusal);
+    const request = {
+      submissionId: crypto.randomUUID(),
+      ending,
+      shown,
+      expectedRevision: await billRevision(billId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    };
+    expect(await post(billId, request)).toEqual(refusal);
+    expect(await filedSaleIds()).toHaveLength(filedBefore);
+    expect(await statusOf(venue, billId)).toBe("open");
+  });
+  it("a pay-later order sent with no receipt: files nothing, tells the kitchen, keeps its lines, and counts the dish once", async () => {
+    const billId = await payLaterOrder();
+    expect(await read(billId)).toMatchObject({
+      ending: "cancel",
+      served: { dishes: [] },
+      sent: { total: "12.00", cancelSlip: true },
+      unpaid: "0.00",
+    });
+    expect(await waitingIds()).toContain(billId);
+    const [before, slipsBefore] = [await reported(), (await kitchenSlips()).length];
+    const { body, filed } = await closed(billId, await cancelRequest(billId));
+    expect(body).toEqual({ state: "closed", departures: [] });
+    expect(filed).toEqual([]);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+    expect(await cancellationsOf(billId)).toEqual([cancellation("Burger", 1200)]);
+    expect((await specRows(spec, billId)).map(({ name }) => name)).toEqual(["Burger"]);
+    const slips = (await kitchenSlips()).slice(slipsBefore).join("\n");
+    expect(slips).toContain(kitchenTicketWords("es").void);
+    expect(slips).toContain("BURG");
+    expect(await reported()).toEqual({ ...before, count: before.count + 1 });
+    expect(await waitingIds()).not.toContain(billId);
+  });
+  it("a pay-later order moved to a table, nothing served: the same, and the table gets a new empty bill", async () => {
+    const billId = await payLaterOrder();
+    const tableId = await venue.table(crypto.randomUUID());
+    await inTx(venue, async (tx) =>
+      moveBill(
+        tx,
+        venue.cfg,
+        billId,
+        { tableId },
+        {
+          partyId: null,
+          otherPartyId: null,
+          submissionId: crypto.randomUUID(),
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+          operatorId: venue.operator.personId,
+          expectedEdits: [await readBillEditState(tx, billId)],
+        },
+      ),
+    );
+    const partyId = (await partyOf(billId))!;
+    const slipsBefore = (await kitchenSlips()).length;
+    const { body, filed } = await closed(billId, {
+      submissionId: crypto.randomUUID(),
+      ending: "cancel",
+      shown: (await read(billId)).shown,
+      expectedPartyRevision: await revisionOf(venue, partyId),
+      expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, partyId)),
+    });
+    expect(body).toEqual({ state: "open", departures: [] });
+    expect(filed).toEqual([]);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+    expect(await cancellationsOf(billId)).toEqual([cancellation("Burger", 1200)]);
+    expect((await specRows(spec, billId)).map(({ name }) => name)).toEqual(["Burger"]);
+    expect((await kitchenSlips()).slice(slipsBefore).join("\n")).toContain("BURG");
+    const others = (await billsOfParty(venue, partyId)).filter((id) => id !== billId);
+    expect(others).toHaveLength(1);
+    expect(await statusOf(venue, others[0]!)).toBe("open");
+    expect(await specRows(spec, others[0]!)).toEqual([]);
+  });
 });
 
 it("takes the unpaid ending on a pay-later Counter order seated at a table with every dish served", async () => {

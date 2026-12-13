@@ -66,6 +66,7 @@ import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { cancelBill } from "./close-without-paying-cancel.js";
 import {
+  dishesStaying,
   readCounterBill,
   refuseStaleRevision,
   type ClosingBill,
@@ -287,10 +288,11 @@ interface CloseOnReceipt {
   corrective: { preview: CorrectionPreview; delivery: CorrectiveDelivery | null } | null;
 }
 
-/** The unserved dishes are already off the bill, and its discounts written when one was served. */
+/** The unserved dishes are already off an open bill, and its discounts written when one was served;
+ * a placed one keeps them. */
 interface CloseWithNoReceipt {
   saleId: null;
-  dishes: (DishComingOff & DishTakenOff)[];
+  dishes: (CancelledDish & DishTakenOff)[];
 }
 
 /** One kind of bill's part of {@link prepareCloseWithoutPaying}. */
@@ -342,7 +344,7 @@ export async function prepareCloseWithoutPaying(
     .where(eq(workingOrders.id, billId));
   if (order === undefined) throw new AppError("tab.not_open", { tabId: billId });
   const { partyId, billRevision } = order;
-  if (partyId !== null && (await isReopenedIn(tx, partyId, billId)))
+  if (await isReopenedIn(tx, partyId, billId))
     throw new AppError("bill.reopened", { workingOrderId: billId });
   const bills =
     partyId === null
@@ -493,7 +495,8 @@ async function workOutOnReceipt(
   };
 }
 
-/** Takes the unserved dishes off the bill and, when a dish was served, writes its discounts. */
+/** Takes the unserved dishes off the bill and, when a dish was served, writes its discounts. A
+ * placed bill keeps them ({@link dishesStaying}), so only when nothing on it was served. */
 async function workOutWithNoReceipt(
   tx: Transaction,
   cfg: DeviceRequestConfig,
@@ -502,7 +505,8 @@ async function workOutWithNoReceipt(
   { onAccount, paid }: Paid,
 ): Promise<Worked<CloseWithNoReceipt>> {
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
-  if (status !== "open" && unserved.length > 0)
+  const stays = status !== "open" && unserved.length > 0;
+  if (stays && (await servedOrCharged(tx, billId)).length > 0)
     throw new AppError("working_order.not_open", { workingOrderId: billId });
   const rows = await readRows(tx, billId);
   const before = new Set(rows.map(({ id }) => id));
@@ -511,12 +515,15 @@ async function workOutWithNoReceipt(
     unserved.map(({ lineId }) => lineId),
   );
   const slips = await cancelSlips(tx, billId, unserved, rows, work);
-  const taken = await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work });
-  const dishes = taken.map((dish) => ({ ...dish, chargeKept: false, menuLineId: null }));
-  const ending = (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
+  const dishes = stays
+    ? dishesStaying(rows, work, unserved)
+    : (await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work })).map(
+        (dish) => ({ ...dish, chargeKept: false, menuLineId: null }),
+      );
+  const ending = stays || (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
   if (ending === "unpaid") await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
   // Not the lines' sum: a receipt row of several portions is rounded once.
-  const total = decimalToCents(await storedOrderTotal(tx, billId));
+  const total = stays ? 0 : decimalToCents(await storedOrderTotal(tx, billId));
   const unpaid = total - paid;
   const covered = ending === "unpaid" && paid > 0 && unpaid <= 0;
   const left =
@@ -770,7 +777,7 @@ export async function closeWithoutPaying(
         await discardBillDraft(tx, billId, operatorId, deps.attendance);
         const authz = { sessionId, override };
         await cancelBill(tx, at, cfg, prepared, authz, operatorId, reason);
-        return { state: "open", departures: [] };
+        return { state: partyId === null ? "closed" : "open", departures: [] };
       }
       const { saleId, amountDue: due } =
         prepared.saleId === null
