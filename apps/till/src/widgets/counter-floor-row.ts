@@ -28,8 +28,9 @@ interface CounterFloorRowOptions {
   unpaid?: boolean;
 }
 
-/** A line may break after the dot, never before it, so no line starts with one. */
-const SEPARATOR = html`<span class="separator"> ·</span> `;
+/** A dot closes the piece before it, and the dishes' minimum leaves it room beside them, so no line
+ * starts with one. */
+const SEPARATOR = html`<span class="separator"> · </span>`;
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
   const { label, open, amount, amountDue, action, menu, preview, minutesSince, unpaid } = options;
@@ -84,7 +85,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
               ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
                 hasMeta
                   ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
-                      >${dishes ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span class="unpaid">${unpaidText}</span>`}${unpaidText && minutes ? SEPARATOR : nothing}${lateness === undefined ? (minutes ?? nothing) : html`<span class="lateness">${lateness.text} ${lateness.time}</span>`}</span
+                      >${dishes ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
                     >`
                   : nothing
               }
@@ -178,24 +179,25 @@ export const counterListRowStyles = css`
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
   }
-  /* The dishes give way first; past that the words wrap whole, never under ⋮ or the amount. */
+  /* The dishes shrink to their minimum before a piece of the words moves, whole, to the next line;
+   * the words' pieces are the line's own flex items, so a moved piece has the line's full width. */
+  .counter-list-row .state {
+    flex-wrap: wrap;
+  }
+  .counter-list-row .state .dishes {
+    flex: 1 1 calc(var(--wt-space-5) + var(--wt-space-1));
+    max-inline-size: max-content;
+  }
   .counter-list-row .elapsed {
-    flex-shrink: 0;
-    max-inline-size: 100%;
-    white-space: pre-wrap;
+    display: contents;
   }
-  .counter-list-row .dishes + .elapsed {
-    max-inline-size: calc(100% - var(--wt-space-5) - var(--wt-space-1));
-  }
-  .counter-list-row .separator {
-    white-space: pre;
-  }
-  .counter-list-row .unpaid,
-  .counter-list-row .lateness {
-    white-space: nowrap;
-  }
+  /* Only where the words are wider than a whole line does the time go below the word. */
   .counter-list-row .lateness {
     font-weight: var(--wt-font-weight-bold);
+    white-space: normal;
+  }
+  .counter-list-row .minutes {
+    white-space: pre;
   }
   [data-preparation-alert="overdue"] .lateness {
     color: var(--wt-color-warning);

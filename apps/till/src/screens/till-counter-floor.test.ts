@@ -7,7 +7,13 @@ import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
 import type { TillHeldOrders } from "../widgets/held-orders.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "../widgets/test-helpers.js";
 import type { TillCounterFloor } from "./till-counter-floor.js";
 import "./till-counter-floor.js";
 
@@ -381,15 +387,6 @@ it("draws the loaded orders, and no list shapes, while no box answers after they
   expect(el.shadowRoot!.querySelector("till-counter-waiting")).not.toBeNull();
 });
 
-const tokenColour = (from: Element, token: string) => {
-  const probe = document.createElement("span");
-  probe.style.color = getComputedStyle(from).getPropertyValue(token).trim();
-  document.body.append(probe);
-  const colour = getComputedStyle(probe).color;
-  probe.remove();
-  return colour;
-};
-
 it.each([
   ["en-GB", "Late 12 min", "Forgotten 23 min"],
   ["es-ES", "Retraso 12 min", "Olvidado 23 min"],
@@ -432,8 +429,8 @@ it.each([
           .map((list) => list.shadowRoot!.querySelector(`[data-waiting-order="${id}"]`))
           .find((found) => found !== null)!;
       const check = (id: string, words: string, token: string) => {
-        const state = row(id).querySelector(".state")!;
-        const word = state.querySelector(".lateness")!;
+        const state = row(id).querySelector<HTMLElement>(".state")!;
+        const word = state.querySelector<HTMLElement>(".lateness")!;
         expect(state.textContent!.replace(/\s+/g, " ").trim()).toBe(`2 × Croquetas · ${words}`);
         expect(word.textContent).toBe(words);
         expect(getComputedStyle(word).fontWeight).toBe(
