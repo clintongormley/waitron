@@ -356,8 +356,9 @@ or disagree at their next sign-in.
 
 To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
-**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you
-choose your own name, change your hours in **My hours** instead.
+**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. In any
+day you edit, a break that was never ended shows an empty **Break ended** time. If you choose your
+own name, change your hours in **My hours** instead.
 
 Check the worked totals under **Finished days**, then choose **Approve all**. If the list changes
 while you review it, check the refreshed times before approving again. Open **Hours** to see changes

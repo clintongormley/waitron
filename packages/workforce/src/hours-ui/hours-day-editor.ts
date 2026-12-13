@@ -128,6 +128,14 @@ export function managerDayRows(day: ManagerDay) {
       requestedTargets.has(key(change.target)) ||
       view.record.sessions.some(({ startedAt, endedAt }) => at >= startedAt && at <= endedAt);
     if (kind === "out") openOnWorkDate = false;
+    const last = rows.at(-1);
+    if (shown && kind === "out" && last?.kind === "break_start" && last.shift === shift)
+      rows.push({
+        change: { target: { missingKind: "break_end" }, at: "", offsetMinutes: 0 },
+        kind: "break_end",
+        shift,
+        optional: true,
+      });
     if (shown) rows.push({ change, kind, shift });
   });
   closeUnfinished();

@@ -381,7 +381,8 @@ desacuerdo la próxima vez que inicie sesión.
 Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** encima de las listas y
 pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día sin salida muestra la
 hora de **Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna
-salida. Si eliges tu propio nombre, corrige tus horas en **Mis horas**.
+salida. En cualquier día que edites, un descanso que nunca terminó muestra la hora de **Fin del
+descanso** vacía. Si eliges tu propio nombre, corrige tus horas en **Mis horas**.
 
 Comprueba los totales trabajados en **Días terminados** y pulsa **Aprobar todos**. Si la lista cambia mientras
 la revisas, comprueba las horas actualizadas antes de volver a aprobar. Abre **Horas** para ver los
