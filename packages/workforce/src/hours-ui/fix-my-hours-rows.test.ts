@@ -154,6 +154,20 @@ describe("Fix my hours rows", () => {
     ]);
   });
 
+  it("keeps a new clock-in on the work date whatever time is typed, unless given a date for it", () => {
+    const day = fixDay([]);
+    const typed = (time: string) =>
+      fixMyHoursRows(day, []).map((row, index) => (index ? row : { ...row, time }));
+    for (const time of ["23:55", "00:05"])
+      expect(withShiftDates(typed(time), day.date).map(({ date }) => date)).toEqual([
+        "2026-11-26",
+        "2026-11-26",
+      ]);
+    expect(
+      withShiftDates(typed("00:05"), day.date, () => "2026-11-27").map(({ date }) => date),
+    ).toEqual(["2026-11-27", "2026-11-27"]);
+  });
+
   it("keeps a recorded clock-in on its own date and dates the rest of its shift from it", () => {
     const day = fixDay([
       ["in", "2026-11-27T01:00"],

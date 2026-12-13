@@ -64,6 +64,7 @@ import {
 import { nextDate } from "../record-dates.js";
 import type { TillUseChoice } from "./fix-from-till-use.js";
 import {
+  tillUseClockInDate,
   tillUseFields,
   tillUseFilled,
   tillUseRows,
@@ -480,7 +481,11 @@ export class AttendanceCorrectionDialog extends LitElement {
         }
         const fixDay = this.#fixDay();
         if (fixDay) {
-          rows = withShiftDates(rows, fixDay.date);
+          rows = withShiftDates(
+            rows,
+            fixDay.date,
+            this.tillUse && tillUseClockInDate(fixDay.date, this.tillUse),
+          );
           rows.forEach((candidate, i) => {
             const before = this.draft.rows[i]!;
             if (candidate.date !== before.date || candidate.time !== before.time)

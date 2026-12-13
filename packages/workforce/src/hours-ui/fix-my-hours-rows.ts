@@ -63,9 +63,13 @@ export function fixMyHoursRows(
 }
 
 /** A clock-in, and any recorded time still as recorded, keeps its recorded date, and a new clock-in
- * the date it was given or else the work date; every other time is on its clock-in's date, or the
- * next day when it is earlier than the clock-in. */
-export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
+ * is on the date `newClockInDate` gives for its time, or else the work date; every other time is on
+ * its clock-in's date, or the next day when it is earlier than the clock-in. */
+export function withShiftDates(
+  rows: FixRow[],
+  workDate: string,
+  newClockInDate?: (time: string) => string,
+): FixRow[] {
   let start: FixRow | undefined;
   return rows.map((row) => {
     const wall = wallTime(row.original);
@@ -78,7 +82,7 @@ export function withShiftDates(rows: FixRow[], workDate: string): FixRow[] {
       validTime(row.time);
     const date =
       row.kind === "in"
-        ? recorded || row.date || workDate
+        ? recorded || newClockInDate?.(row.time) || workDate
         : fromStart
           ? row.time < start!.time
             ? nextDate(start!.date)

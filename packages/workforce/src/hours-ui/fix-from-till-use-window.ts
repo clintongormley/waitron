@@ -11,9 +11,17 @@ import { storedAttendanceTime, timeDraft, validTime } from "./time.js";
 
 export type TillUse = { at: string; offsetMinutes: number };
 
+/** The date of a new clock-in typed for a till use: the till use's date, except that for a till
+ * use after midnight a time later than the till use's own is the work date's evening. */
+export function tillUseClockInDate(workDate: string, tillUse: TillUse): (time: string) => string {
+  const wall = storedAttendanceTime(tillUse.at, tillUse.offsetMinutes);
+  const date = wall.slice(0, 10);
+  return (time) =>
+    date !== workDate && validTime(time) && time > wall.slice(11, 16) ? workDate : date;
+}
+
 /** The rows of the day for a choice: the day's own rows, with an empty clock-in and clock-out
- * added for a separate shift. A day with no recorded shift already holds that empty pair. A new
- * shift is dated on the till use's calendar date, the next day for a till use after midnight. */
+ * added for a separate shift. A day with no recorded shift already holds that empty pair. */
 export function tillUseRows(
   day: AttendanceDayView,
   tillUse: TillUse,
@@ -21,7 +29,6 @@ export function tillUseRows(
 ): FixRow[] {
   const rows = fixMyHoursRows(day, []);
   if (choice?.kind === "change" || !choice) return rows;
-  const date = storedAttendanceTime(tillUse.at, tillUse.offsetMinutes).slice(0, 10);
   const shift = Math.max(...rows.map((row) => row.shift ?? 0)) + 1;
   const added =
     choice.kind === "separate-shift"
@@ -31,12 +38,7 @@ export function tillUseRows(
           shift,
         }))
       : [];
-  return withShiftDates(
-    [...rows, ...added].map((row) =>
-      row.kind === "in" && "missingKind" in row.target ? { ...row, date } : row,
-    ),
-    day.date,
-  );
+  return withShiftDates([...rows, ...added], day.date, tillUseClockInDate(day.date, tillUse));
 }
 
 /** The indices of the rows the time step shows; every other row is hidden but still counted. */

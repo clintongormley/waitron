@@ -306,6 +306,42 @@ describe("Fix my hours from a till-use question after midnight", () => {
       expect(clockIn.error).toBe("Use the work date for a new clock-in.");
     });
   }
+
+  it("sends a separate shift from the work date's evening to past a till use after midnight", async () => {
+    const el = await mount(evening, "2026-11-27T00:10");
+    const seen = watch(el);
+    await choose(el, "Add a separate shift");
+    await fill(el, "attendanceTime2", "23:55");
+    await fill(el, "attendanceTime3", "00:20");
+    await fill(el, "attendanceReason", "Cashed up after closing.");
+    expect(helpTexts(el)).toEqual(["", "Fri 27 Nov"]);
+    send(el).click();
+    expect(seen.map((event) => event.detail)).toEqual([
+      {
+        date: "2026-11-26",
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-11-26T22:55:00.000Z", offsetMinutes: 60 },
+          { target: { missingKind: "out" }, at: "2026-11-26T23:20:00.000Z", offsetMinutes: 60 },
+        ],
+        reason: "Cashed up after closing.",
+      },
+    ]);
+  });
+
+  it("refuses a separate shift whose clock-in is after midnight, before a till use after midnight", async () => {
+    const el = await mount(evening, "2026-11-27T00:10");
+    const seen = watch(el);
+    await choose(el, "Add a separate shift");
+    await fill(el, "attendanceTime2", "00:05");
+    await fill(el, "attendanceTime3", "00:20");
+    await fill(el, "attendanceReason", "Cashed up after closing.");
+    expect(helpTexts(el)).toEqual(["Fri 27 Nov", "Fri 27 Nov"]);
+    send(el).click();
+    await el.updateComplete;
+    expect(seen).toEqual([]);
+    const clockIn = field(el, "attendanceTime2") as HTMLElementTagNameMap["wt-input"];
+    expect(clockIn.error).toBe("Use the work date for a new clock-in.");
+  });
 });
 
 describe("Fix my hours from a till-use question: focus", () => {
