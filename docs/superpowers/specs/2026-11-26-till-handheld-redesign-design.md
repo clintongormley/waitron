@@ -223,6 +223,10 @@ choices, or have two menus originating from different places").
 
 ### 7.1 The guest sees the bill first
 
+> On 13 December 2026 the owner changed the guest tip labels to **Other amount**, **Done** and
+> **No tip** in A2035. The single button where tips are unavailable also says **Done**. The new
+> words apply throughout this section, including the share views.
+
 At a table, **Pay opens a screen for the guest first** when the venue has tips switched on; the
 waiter turns the phone round (owner, 2026-11-26). A small "Skip ›" at the top right is for the
 waiter: it goes straight to Pay (pass 2: the pass-1 picture left it out). A counter sale, or a venue
@@ -421,6 +425,8 @@ reader paired with Waitron is not on it: it cannot take a card on its own when t
 one (§7.8).
 
 ### 7.10 (pass 3) How the ways to pay look
+
+> The [13 December wording decision](#71-the-guest-sees-the-bill-first) applies to the share views below.
 
 What the pictures `ba`–`bd` show, element by element, so the build does not have to guess. The
 colours and sizes are the design-system tokens (`--wt-*`); "lifted" is
