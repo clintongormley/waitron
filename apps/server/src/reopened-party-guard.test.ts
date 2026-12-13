@@ -285,7 +285,7 @@ describe("a bill reopened in a party Finish table closed", () => {
     expect(await heldOnDishes(party.reopened)).toHaveLength(2);
     expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
     expect(await partyState(party.partyId)).toBe("closed");
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("previews a discount of its dishes together, writing nothing", async () => {
@@ -431,7 +431,7 @@ describe("a bill of a closed party that is not reopened", () => {
     const ids = (await dishesOf(venue, party.other)).map(({ id }) => id);
     expect(refusal(await discountItems(party.other, ids))).toEqual(notOpen(party.partyId));
     expect(await heldOnDishes(party.other)).toEqual([]);
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("is refused a preview of a discount on several of its dishes", async () => {
