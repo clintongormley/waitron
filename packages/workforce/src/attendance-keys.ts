@@ -79,7 +79,6 @@ export const isTillUseQuestion = (question: NotWorkingQuestion): boolean =>
   notWorkingTarget(question)?.kind === "till-use";
 
 const FOLLOW_UP = ":from:";
-/** A gap whose question was answered not working asks about what is left under this key. */
 export const followUpKey = (key: string, earliest: AttendanceFact): string =>
   `${key}${FOLLOW_UP}${factEvidence(earliest)}`;
 /** The gap a follow-up question belongs to, or `null` for a gap's own question. */
