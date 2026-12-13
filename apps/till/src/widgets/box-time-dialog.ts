@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, MediaQueryController } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -10,6 +10,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { clockDateTime, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import "./supervisor-override-dialog.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
@@ -127,11 +128,15 @@ export class TillBoxTimeDialog extends LitElement {
       wt-button[slot="cancel"] {
         white-space: nowrap;
       }
-      wt-button[data-box-time="close"]:not([slot]) {
-        margin-inline-end: auto;
+      /* The empty Cancel place leaves one gap before it. */
+      wt-form-actions:not([stacked]) wt-button[data-box-time="close"]:not([slot]) {
+        margin-inline: calc(-1 * var(--wt-space-2)) auto;
       }
     `,
   ];
+
+  // Upright only: on a small phone held sideways a stack covers the times above it.
+  readonly #phone = new MediaQueryController(this, `${PHONE_WIDTH} and (orientation: portrait)`);
 
   @property({ attribute: false }) api!: BoxTimeApi;
 
@@ -289,22 +294,23 @@ export class TillBoxTimeDialog extends LitElement {
   #body(): TemplateResult {
     const view = this.view;
     const close = () => this.#close();
+    const stacked = this.#phone.matches;
     switch (view.kind) {
       case "loading":
         return html`<div class="words" data-box-time-words><p>${t("box_time.loading")}</p></div>
-          <wt-form-actions
+          <wt-form-actions ?stacked=${stacked}
             >${this.#button("close", "box_time.close", close, "cancel")}</wt-form-actions
           >`;
       case "done":
         return html`<div class="words" data-box-time-words><p>${view.text}</p></div>
-          <wt-form-actions
+          <wt-form-actions ?stacked=${stacked}
             >${this.#button("close", "box_time.close", close, "cancel")}</wt-form-actions
           >`;
       case "refused":
         // The box floats, so it gives this view no size: the empty part makes it room in height, and
         // `form-width` in width.
         return html`<div data-refusal-steps></div>
-          <wt-form-actions .error=${view.text}
+          <wt-form-actions ?stacked=${stacked} .error=${view.text}
             >${this.#button("close", "box_time.close", close, "cancel")}${
               view.checkAgain
                 ? this.#button("check-again", "box_time.check_again", () => void this.#check())
@@ -356,7 +362,7 @@ export class TillBoxTimeDialog extends LitElement {
               )}
             </p>
           </div>
-          <wt-form-actions
+          <wt-form-actions ?stacked=${stacked}
             >${closeButton}${
               view.correcting
                 ? nothing

@@ -877,6 +877,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       .ariaLabel=${fullScreen ? title : ""}
       .heading=${fullScreen ? "" : title}
       .description=${worker ? formatBusinessDate(worker.date, this.locale) : ""}
+      ?description-subtitle=${!!worker}
       @wt-close=${this.#closed}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-save]"))}
       >${

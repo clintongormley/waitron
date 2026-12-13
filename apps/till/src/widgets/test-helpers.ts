@@ -499,6 +499,62 @@ export function textRects(node: Node): DOMRect[] {
   return [...range.getClientRects()].filter((rect) => rect.width > 0);
 }
 
+/** The buttons of a window's `wt-form-actions`, in the order written, as drawn: `lines` of words,
+ * `height`, and how far each stands from the row's `top`, `left` and `right` edges. */
+export async function actionButtons(row: Element) {
+  const buttons = [
+    ...row.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>("wt-button"),
+  ];
+  await Promise.all(buttons.map((button) => button.updateComplete));
+  const edge = row.getBoundingClientRect();
+  return buttons.map((button) => {
+    const control = button.shadowRoot!.querySelector("button")!;
+    const box = control.getBoundingClientRect();
+    return {
+      label: button.textContent!.replace(/\s+/g, " ").trim(),
+      lines: new Set(textRects(button).map((rect) => Math.round(rect.top))).size,
+      height: control.offsetHeight,
+      width: box.width,
+      top: box.top - edge.top,
+      left: box.left - edge.left,
+      right: edge.right - box.right,
+    };
+  });
+}
+
+/** Holds that `row` draws `labels` one above the next, each 52 px tall, its words on one line, as
+ * wide as the row. */
+export async function expectActionsStacked(row: Element, labels: readonly string[]) {
+  const buttons = await actionButtons(row);
+  expect(buttons.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(
+    labels.map((label) => ({ label, lines: 1, height: 52 })),
+  );
+  for (const [index, { label, top, left, right }] of buttons.entries()) {
+    expect(left, label).toBeCloseTo(0, 0);
+    expect(right, label).toBeCloseTo(0, 0);
+    if (index === 0) continue;
+    const above = buttons[index - 1]!;
+    expect(top, label).toBeGreaterThanOrEqual(above.top + above.height);
+  }
+}
+
+/** Holds that `row` draws `labels` on one line from left to right, the first at its left edge and
+ * the last at its right, each 52 px tall with its words on one line. */
+export async function expectActionsSideBySide(row: Element, labels: readonly string[]) {
+  const buttons = await actionButtons(row);
+  expect(buttons.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(
+    labels.map((label) => ({ label, lines: 1, height: 52 })),
+  );
+  expect(buttons[0]!.left, labels[0]).toBeCloseTo(0, 0);
+  expect(buttons.at(-1)!.right, labels.at(-1)).toBeCloseTo(0, 0);
+  for (const [index, { label, top, left }] of buttons.entries()) {
+    if (index === 0) continue;
+    const before = buttons[index - 1]!;
+    expect(top, label).toBeCloseTo(before.top, 0);
+    expect(left, label).toBeGreaterThanOrEqual(before.left + before.width);
+  }
+}
+
 function ownTextNodes(root: Element): Text[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>

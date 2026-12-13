@@ -241,11 +241,6 @@ export const printAgainSheetStyles = css`
     padding-inline: var(--wt-space-4);
   }
 
-  .print-again-content [data-print-again] {
-    --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-5) - var(--wt-space-1));
-    --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-  }
-
   /* A sideways phone's panel may end at the window's foot: the fields above scroll behind the row
      when they do not fit. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {

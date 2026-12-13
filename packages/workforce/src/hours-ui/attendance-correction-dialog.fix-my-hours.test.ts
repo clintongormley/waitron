@@ -77,6 +77,7 @@ describe("Fix my hours window", () => {
       "Fix my hours",
       "Thu 26 Nov",
     ]);
+    expect(dialog.descriptionSubtitle).toBe(true);
     expect(times(el).map(({ label, value }) => [label, value])).toEqual([
       ["Clocked in", "17:10"],
       ["Break start", "20:15"],

@@ -22,9 +22,10 @@ const copy = {
 class LeaveTestApp extends LitElement {
   readonly leave = new ui.LeaveController(this);
   rendererKey = 0;
+  stacked?: boolean;
   override render() {
     return html`<wt-input name="draft" label="Name"></wt-input
-      >${keyed(this.rendererKey, this.leave.render(copy))}`;
+      >${keyed(this.rendererKey, this.leave.render(copy, this.stacked))}`;
   }
 }
 customElements.define("leave-test-app", LeaveTestApp);
@@ -94,6 +95,15 @@ for (const decision of ["keep", "discard"] as const) {
     expect(q.open).toBe(false);
   });
 }
+
+test("the question's buttons stack only where the application asks for it", async () => {
+  const app = (await mount("<leave-test-app></leave-test-app>")) as LeaveTestApp;
+  const actions = (q: ui.WtUnsavedChanges) => q.shadowRoot!.querySelector("wt-form-actions")!;
+  expect(actions(await question(app)).stacked).toBe(false);
+  app.stacked = true;
+  app.requestUpdate();
+  expect(actions(await question(app)).stacked).toBe(true);
+});
 
 test("asking is true only while the application question waits for an answer", async () => {
   const { app, scope } = await draft();

@@ -289,6 +289,37 @@ test("leaves --wt-space-3 between the heading and its description, and the large
   );
 });
 
+test.each([false, true])(
+  "with fixed-heading=%s draws a subtitle description muted, close under the heading and further from the content",
+  async (fixed) => {
+    const el = (await mount(
+      `<wt-dialog ${fixed ? "fixed-heading" : ""} heading="Columns" description="Kitchen" description-subtitle>
+        <div style="height: 1800px">Starters</div>
+      </wt-dialog>`,
+    )) as Openable;
+    el.open = true;
+    await el.updateComplete;
+    const heading = el.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
+    const description = el.shadowRoot!.querySelector<HTMLElement>("[part=description]")!;
+    const box = description.getBoundingClientRect();
+    expect(box.top - heading.bottom).toBe(2);
+    expect(el.firstElementChild!.getBoundingClientRect().top - box.bottom).toBe(20);
+    if (fixed) {
+      const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
+      body.scrollTop = 600;
+      expect(body.scrollTop).toBe(600);
+      expect(description.getBoundingClientRect().bottom).toBe(box.bottom);
+      expect(body.getBoundingClientRect().top - box.bottom).toBe(20);
+    }
+    const muted = document.createElement("span");
+    muted.style.cssText = "color: var(--wt-color-text-muted); font-size: var(--wt-font-size-md)";
+    el.append(muted);
+    const { color, fontSize } = getComputedStyle(muted);
+    expect(color).not.toBe(getComputedStyle(el.shadowRoot!.querySelector("h2")!).color);
+    expect(getComputedStyle(description)).toMatchObject({ color, fontSize });
+  },
+);
+
 test("wraps a long unbroken heading inside the dialog at phone width", async () => {
   await page.viewport(390, 844);
   try {

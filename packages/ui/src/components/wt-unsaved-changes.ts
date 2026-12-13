@@ -12,6 +12,8 @@ export class WtUnsavedChanges extends LitElement {
   @property() message = "";
   @property() keepLabel = "";
   @property() discardLabel = "";
+  /** Each button on a row of its own, Keep above Discard. */
+  @property({ type: Boolean }) stacked = false;
 
   @query("wt-modal") private modal!: WtModal;
   @query('[data-choice="keep"]') private keep!: WtButton;
@@ -53,7 +55,7 @@ export class WtUnsavedChanges extends LitElement {
         .description=${this.message}
         @wt-close=${(event: Event) => this.choose(event, "keep")}
       >
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" ?stacked=${this.stacked}>
           <wt-button
             data-choice="keep"
             slot="cancel"

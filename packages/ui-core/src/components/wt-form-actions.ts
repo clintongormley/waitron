@@ -300,6 +300,11 @@ export class WtFormActions extends LitElement {
       :host([stacked]) .primary {
         display: contents;
       }
+
+      ::slotted(wt-button:not([variant="link"])) {
+        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
+      }
     `,
   ];
 

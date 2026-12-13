@@ -127,6 +127,7 @@ export class TillKitchenColumnsDialog extends LitElement {
       .open=${true}
       .heading=${t("station.columns")}
       .description=${this.boardName}
+      description-subtitle
       .opener=${this.opener}
       @wt-close=${(event: Event) => this.#close(event)}
     >

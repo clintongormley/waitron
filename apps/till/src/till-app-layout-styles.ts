@@ -7,6 +7,8 @@ export const tillAppLayoutStyles = css`
     height: 100%;
     /* The page behind the app paints this (index.html). */
     --wt-form-actions-surface: var(--wt-color-bg);
+    --wt-form-actions-button-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+    --wt-form-actions-button-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
 
   /* A notice above the shell takes its height from the shell, never adds it to the page. */

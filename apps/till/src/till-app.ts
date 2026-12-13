@@ -96,7 +96,8 @@ import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
-import { LeaveController, type DraftScope, type LeaveReason } from "@waitron/ui";
+import type { DraftScope, LeaveReason } from "@waitron/ui";
+import { TillLeaveController } from "./till-leave.js";
 import type { BillRow, TransactionOpen } from "./api/find-bill-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
@@ -12625,16 +12626,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  private readonly leave = new LeaveController(this);
-
-  private leaveConfirmation() {
-    return this.leave.render({
-      heading: t("unsaved.heading"),
-      message: t("unsaved.message"),
-      keepLabel: t("unsaved.keep"),
-      discardLabel: t("unsaved.discard"),
-    });
-  }
+  private readonly leave = new TillLeaveController(this);
 
   #renderDiskStop(coveringSignIn: boolean) {
     if (
@@ -12807,7 +12799,7 @@ export class TillApp extends LitElement {
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];
     return html`
-      ${this.leaveConfirmation()}
+      ${this.leave.confirmation()}
       ${
         transferCopy && this.#inShell()
           ? transferLocalCopy(transferCopy, () => {

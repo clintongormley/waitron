@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -137,6 +138,32 @@ async function pressAdd(el: TillApp, dialog: TillCustomItemDialog): Promise<void
   await flush(el);
 }
 
+async function viewport(width: number, height: number): Promise<void> {
+  const was = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...was));
+  await page.viewport(width, height);
+}
+
+/** Where the window, its body, its title, what is under the title and its buttons are drawn. */
+function panelOf(dialog: TillCustomItemDialog) {
+  const root = dialog.shadowRoot!;
+  const window = root.querySelector("wt-dialog")!.shadowRoot!;
+  const box = (from: ShadowRoot, selector: string) =>
+    from.querySelector(selector)!.getBoundingClientRect();
+  return {
+    window: box(window, "dialog"),
+    body: box(window, "[part=body]"),
+    title: box(window, "h2"),
+    contents: {
+      name: box(root, 'wt-input[name="name"]'),
+      makeAt: box(root, 'wt-combobox[name="makeAt"]'),
+      pad: box(root, "till-numeric-pad"),
+    },
+    cancel: box(root, "[data-custom-cancel]"),
+    add: box(root, "[data-custom-add]"),
+  };
+}
+
 const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
 
 const APPROVERS = [
@@ -266,6 +293,63 @@ describe("adding a custom item at the Counter", () => {
     await flush(el);
     expect(windowOf(counter())).toBeNull();
     expect(counter().store.lines).toHaveLength(1);
+  });
+
+  it("draws its buttons 52 px tall with 16 px labels", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    for (const name of ["cancel", "add"]) {
+      const button = dialog
+        .shadowRoot!.querySelector(`[data-custom-${name}]`)!
+        .shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(button).fontSize, name).toBe("16px");
+      expect(button.getBoundingClientRect().height, name).toBe(52);
+    }
+  });
+
+  it("insets its title and fields 24 px all round beside the menu, in line with its buttons", async () => {
+    await viewport(1024, 768);
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    const panel = panelOf(dialog);
+    expect(panel.window.left, "beside the menu").toBeGreaterThan(0);
+    expect([panel.window.top, panel.window.right, panel.window.bottom]).toEqual([0, 1024, 768]);
+    expect([panel.title.top, panel.title.left - panel.window.left]).toEqual([24, 24]);
+    for (const [name, box] of Object.entries(panel.contents))
+      expect([box.left - panel.window.left, 1024 - box.right], name).toEqual([24, 24]);
+    expect([panel.cancel.left, panel.add.right]).toEqual([
+      panel.contents.name.left,
+      panel.contents.name.right,
+    ]);
+  });
+
+  it("scrolls what a short window beside the menu cannot show, its buttons staying in view", async () => {
+    await viewport(1024, 600);
+    const { el, counter } = await counterApp({
+      offers: {
+        ...offers,
+        context: { ...offers.context, dining: { policy: "takeaway", startsAs: "takeaway" } },
+      },
+    });
+    const dialog = await openWindow(el, counter());
+    await fillIn(el, dialog, { name: "", price: "12.50" });
+    expect(dialog.shadowRoot!.querySelector("wt-combobox[name=takeawayRate]")).toMatchObject({
+      error: t("custom_item.rate_required"),
+    });
+    const before = panelOf(dialog);
+    expect(before.window.left, "beside the menu").toBeGreaterThan(0);
+    expect(before.title.top).toBe(24);
+    expect(before.contents.pad.bottom).toBeGreaterThan(before.body.bottom);
+
+    await userEvent.wheel(dialog.shadowRoot!.querySelector(".fields")!, { delta: { y: 2000 } });
+    await expect
+      .poll(() => panelOf(dialog).body.bottom - panelOf(dialog).contents.pad.bottom)
+      .toBe(24);
+    const after = panelOf(dialog);
+    for (const { cancel, add } of [before, after]) {
+      expect(Math.max(cancel.bottom, add.bottom)).toBeLessThanOrEqual(600);
+      expect(Math.min(cancel.top, add.top)).toBeGreaterThanOrEqual(before.body.bottom);
+    }
   });
 
   it("Cancel closes the window and adds nothing", async () => {
