@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { LitElement, html, nothing } from "lit";
-import { layerLeaving, type WtRowActions } from "@waitron/ui";
+import { applyTokens, layerLeaving, type WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { endSlideOf, frames, SLOW_SHEET } from "@waitron/ui/src/test-helpers.js";
 import { ShortWindow } from "./order-columns.js";
@@ -32,6 +32,7 @@ beforeEach(async () => {
   await page.viewport(390, 844);
   el = document.createElement("order-columns-moving-head") as MovingHead;
   document.body.append(el);
+  applyTokens(el);
   await el.updateComplete;
 });
 afterEach(async () => {

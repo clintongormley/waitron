@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commands, page } from "vitest/browser";
 import { LitElement, html, nothing, render } from "lit";
-import type { WtDialog, WtStepSheet } from "@waitron/ui";
+import { applyTokens, type WtDialog, type WtStepSheet } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
@@ -24,6 +24,7 @@ beforeEach(async () => {
   owner = document.createElement("div");
   owner.style.setProperty("--wt-duration-move", "9s");
   document.body.append(owner);
+  applyTokens(owner);
 });
 afterEach(async () => {
   owner.remove();
