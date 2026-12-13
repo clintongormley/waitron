@@ -27,6 +27,7 @@ import { placeDayQuestions, type DayQuestions } from "./hours-day-questions.js";
 import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
+import { tillUsedRow, timeRowStyles } from "./till-used-row.js";
 
 type RotaShift = {
   startsAt: string;
@@ -42,6 +43,7 @@ export class HoursDayDialog extends LitElement {
     hoursAmountStyles,
     firstReadNoticeStyles,
     attendanceQuestionBodyStyles,
+    timeRowStyles,
     css`
       .body {
         inline-size: 100%;
@@ -86,45 +88,6 @@ export class HoursDayDialog extends LitElement {
       }
       :host([dashboard]) .first-content-read:has(> [data-first-read-failed]) {
         margin-inline: 0;
-      }
-      .time-row {
-        display: grid;
-        grid-template-columns:
-          calc(4 * var(--wt-space-5) + var(--wt-space-3) + var(--wt-space-1) / 2)
-          minmax(0, 1fr);
-        gap: var(--wt-space-1) var(--wt-space-2);
-        padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2)
-          calc(var(--wt-space-4) + var(--wt-space-1));
-        line-height: 1.45;
-        align-items: baseline;
-        border-block-start: 1px solid var(--wt-color-border);
-        background: var(--wt-color-surface);
-      }
-      :host([dashboard]) .time-row {
-        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
-        padding: var(--wt-space-3) var(--wt-space-4);
-        line-height: inherit;
-      }
-      :host([dashboard]) .time-row:first-child {
-        border-block-start: 0;
-      }
-      .time-row:last-child {
-        border-block-end: 1px solid var(--wt-color-border);
-      }
-      :host([dashboard]) .time-row:last-child {
-        border-block-end: 0;
-      }
-      dt {
-        color: var(--wt-color-text-muted);
-      }
-      :host([dashboard]) dt {
-        color: inherit;
-      }
-      .time-row time {
-        font-size: var(--wt-menu-row-label-size);
-      }
-      :host([dashboard]) .time-row time {
-        font-size: inherit;
       }
       .time-row small {
         margin-block-start: calc(var(--wt-space-1) / 2);
@@ -174,20 +137,17 @@ export class HoursDayDialog extends LitElement {
           border-block-end: 0;
         }
       }
-      dt,
       wt-amount-block time {
         font-weight: inherit;
       }
       small {
         color: var(--wt-color-text-muted);
       }
-      dd,
       h3,
       p {
         margin: 0;
       }
-      p,
-      dd {
+      p {
         overflow-wrap: anywhere;
       }
       small {
@@ -196,10 +156,6 @@ export class HoursDayDialog extends LitElement {
       .time-row small,
       .message > small {
         font-size: var(--wt-font-size-md);
-      }
-      time {
-        font-weight: var(--wt-font-weight-bold);
-        font-variant-numeric: tabular-nums;
       }
       .waiting {
         padding: var(--wt-space-4);
@@ -445,13 +401,12 @@ export class HoursDayDialog extends LitElement {
       at,
       row:
         prompt.subject?.kind === "till-use"
-          ? html`<div class="time-row" data-till-use>
-              <dt>${this.#t("hours.till_used")}</dt>
-              <dd>
-                ${shortAttendanceTime(prompt.subject.at, prompt.subject.offsetMinutes, view.date)}
-              </dd>
-              ${this.#question(prompt)}
-            </div>`
+          ? tillUsedRow(
+              this.#t("hours.till_used"),
+              prompt.subject,
+              view.date,
+              this.#question(prompt),
+            )
           : html`<div class="time-row">
               <dt class="spoken-label">
                 ${this.#t(
