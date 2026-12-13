@@ -618,15 +618,25 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   the amount has a column of its own, but the words and their order stay the same. Drawn by
   `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
-  Pass, Make now, the late-send window), the Counter's list and the floor's job list use it; other
-  screens and paper still write their own forms, such as an extra's `Sauce ×2` on the order
-  screen, and move to it.
+  Pass, Make now, the late-send window), the Counter's list, the floor's job list, and the order
+  screen's sent rows, their opened portions and their More sheet use it; other screens and paper
+  still write their own forms, such as an extra's `Sauce ×2` on an unsent dish's row, the basket,
+  Last added, an unsent dish's More sheet and Items Pay, and move to it.
+- **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
+  gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
+  dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
+  `2 × Lima · 0,25 kg Queso · Mediano`. On a folded row of identical dishes the kitchen note ends
+  the same line: `2 × Lime · 0.25 kg Cheese · Medium · No salt`. On a single sent row and on each
+  opened portion the dish's state ends the line (`… · Medium · Held`) and the note has a line of
+  its own with the speech-bubble icon. A detail that fits the column moves to the next line whole,
+  so a line may end in ` ·` but never splits `No salt`. Drawn by `rowMore` and `dotParts`
+  (`apps/till/src/widgets/row-text.ts`, `dot-parts.ts`) from `sent-row.ts`.
 - **Rule, extras under a dish on the kitchen boards:** each extra is its own smaller, muted,
   indented line starting with `+`, with the amount for one dish, counted or weighed alike:
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
   Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
 
 ### Counts
 
