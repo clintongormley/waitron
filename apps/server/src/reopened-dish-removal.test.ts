@@ -268,6 +268,24 @@ describe("a bill reopened while its party is still open", () => {
     await expectKeptCancelled(venue, tabId, tarta, totalBefore, filedBefore);
   });
 
+  it("adds a dish after keeping the bill's last-numbered dish", async () => {
+    const { tabId } = await reopenedPaid(await seatedHeldWith(venue, "Tarta", "Octopus"));
+    const tarta = await dish(tabId, "Tarta");
+    const octopus = await dish(tabId, "Octopus");
+    expect(octopus.lineNo).toBeGreaterThan(tarta.lineNo);
+    const kept = { workingOrderLineId: tarta.id, menuItemId: tarta.menuItemId, quantity: "1" };
+    ok(await saveLines(tabId, [kept]));
+
+    ok(await saveLines(tabId, [kept, { menuItemId: venue.offerFor("Croquettes"), quantity: "1" }]));
+
+    const lines = await dishesOf(venue, tabId);
+    expect(lines.map(({ name, lineNo }) => [name, lineNo])).toEqual([
+      ["Tarta", tarta.lineNo],
+      ["Octopus", octopus.lineNo],
+      ["Croquettes", octopus.lineNo + 1],
+    ]);
+  });
+
   it("leaves the kept dish out of the basket, so saving the same lines again changes nothing", async () => {
     const { tabId } = await reopenedPaid(await seatedHeldWith(venue, "Tarta", "Octopus"));
     const tarta = await dish(tabId, "Tarta");

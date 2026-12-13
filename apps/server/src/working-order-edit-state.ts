@@ -452,6 +452,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     partyId,
     lines,
     parents,
+    // Every row: a kept dish still holds its line number.
     maxLineNo: Math.max(0, ...rows.map((line) => line.lineNo)),
     newWork: rows.some(
       (line) =>

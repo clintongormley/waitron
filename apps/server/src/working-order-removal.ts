@@ -169,7 +169,7 @@ export async function removeFromLine(
         wasStarted: preparationStarted || isStarted(item.state),
       })),
   );
-  // The notice and the slip re-read the line.
+  // Before `deleteDishes`: the notice and the slip re-read the line.
   await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const holdPaper = await holdPaperFor(tx, target.groupId === null ? [] : [target.groupId]);
   const own = work.find((item) => item.workingOrderLineId === target.id);
@@ -294,24 +294,11 @@ export async function deleteDishes(
       lineId !== null && isKept.has(lineId) ? [id] : [],
     ),
   );
-  const startedIds = new Set([
-    ...dishes.flatMap(({ id, started }) => (started ? [id] : [])),
-    ...(
-      await tx
-        .select({ id: lineServiceCancellations.lineId })
-        .from(lineServiceCancellations)
-        .where(
-          and(
-            inArray(lineServiceCancellations.lineId, [...filed]),
-            eq(lineServiceCancellations.wasStarted, true),
-          ),
-        )
-    ).map(({ id }) => id),
-  ]);
+  const started = new Map(dishes.map((dish) => [dish.id, dish.started]));
   const cancelledAt = nowIso();
   for (const { id, parentLineId, quantity } of kept) {
     if (parentLineId !== null) continue;
-    const values = { quantity, cancelledAt, wasStarted: startedIds.has(id), actorId: operatorId };
+    const values = { quantity, cancelledAt, wasStarted: started.get(id)!, actorId: operatorId };
     await tx
       .insert(lineServiceCancellations)
       .values({ lineId: id, ...values })
@@ -369,7 +356,7 @@ export async function removePortions(
         wasStarted: preparationStarted || isStarted(item.state),
       })),
   ]);
-  // The notice and the slip re-read the lines.
+  // Before `deleteDishes`: the notice and the slip re-read the lines.
   await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const groupIds = [...new Set(targets.flatMap(({ groupId }) => groupId ?? []))];
   await correctHoldTickets(tx, cfg, await holdCancellations(tx, tabId, targets, work), {
