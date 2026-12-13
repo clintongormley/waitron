@@ -14,11 +14,10 @@ Los filtros **Habilitado**, **Deshabilitado** y **Todos** muestran el estado de 
 de su configuración. **Añadir un módulo** muestra los módulos deshabilitados en la misma lista.
 Elige **Todas las categorías** para ver todos los módulos opcionales.
 
-## Activar las propinas {#payment-settings}
+## Ofrecer propinas {#payment-settings}
 
-Abre **Ajustes del local → Local** y busca **Pagos**. Activa **Ofrecer propina en la caja** y
-pulsa **Guardar**. Con las propinas activadas, **Cobrar** en la cuenta de una mesa muestra primero
-al cliente su cuenta.
+Las propinas están activadas al configurar un local nuevo. Para cambiar el ajuste, abre
+**Ajustes del local → Local** y busca **Pagos**. Cambia **Ofrecer propina en la caja** y pulsa **Guardar**.
 
 ## Desconectar un proveedor de tarjetas {#disconnect-provider}
 

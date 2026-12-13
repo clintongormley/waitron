@@ -1,5 +1,11 @@
-import { defineSettingsDocument, readSettings, type Database, type Transaction } from "@waitron/db";
-import type { ModulePermission } from "@waitron/module";
+import {
+  defineSettingsDocument,
+  readSettings,
+  saveSettings,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
+import type { ModulePermission, ModuleProvisioning } from "@waitron/module";
 
 export const PAYMENTS_PERMISSIONS: readonly ModulePermission[] = [
   { permission: "payments.providers.manage", defaultHolders: [] },
@@ -97,3 +103,19 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
 export function readPaymentsSettings(db: Database | Transaction) {
   return readSettings(db, PAYMENTS_SETTINGS);
 }
+
+export const PAYMENTS_PROVISIONING: ModuleProvisioning = {
+  seed: {
+    summary: "Enable tips for the new venue",
+    async run(tx) {
+      const { doc, revision } = await readPaymentsSettings(tx);
+      if (revision !== 0) return "Kept the venue's payment settings";
+      await saveSettings(tx, PAYMENTS_SETTINGS, {
+        doc: { ...doc, tipsEnabled: true },
+        expectedRevision: revision,
+        personId: null,
+      });
+      return "Enabled tips for the new venue";
+    },
+  },
+};

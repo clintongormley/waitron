@@ -177,6 +177,7 @@ export {
 } from "./capture-mismatch.js";
 export type { CaptureMismatch, CaptureMismatchSink } from "./capture-mismatch.js";
 export {
+  PAYMENTS_PROVISIONING,
   PAYMENTS_SETTINGS,
   PAYMENTS_PERMISSIONS,
   readPaymentsSettings,

@@ -72,6 +72,7 @@ import {
   type WaitronModule,
 } from "@waitron/module";
 import {
+  PAYMENTS_PROVISIONING,
   PAYMENTS_SETTINGS,
   PAYMENTS_PERMISSIONS,
   PAYMENTS_ALERTS,
@@ -294,6 +295,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     handover: PAYMENTS_HANDOVER,
     personalData: PAYMENTS_PERSONAL_DATA,
     settings: [PAYMENTS_SETTINGS],
+    provisioning: PAYMENTS_PROVISIONING,
     permissions: PAYMENTS_PERMISSIONS,
   },
   {

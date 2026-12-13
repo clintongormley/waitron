@@ -3296,8 +3296,7 @@ export class TillApp extends LitElement {
       !this.#unsentOnScreen(paying.billId)
     )
       this.billPaying = { ...paying, refusal: null };
-    if (this.billPaying !== null)
-      this.billPaying = pastGuestBill(this.billPaying, this.tipsEnabled, this.partyBills);
+    if (this.billPaying !== null) this.billPaying = pastGuestBill(this.billPaying, this.partyBills);
     // A sheet shows only the notices of taps made while it is open, and the toast does not repeat
     // them once it closes.
     const sheetOpen = this.#paySheetOpen();
@@ -6592,7 +6591,7 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
-        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, guestFacts)}
+        .guestBill=${this.#guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}
         .tableTip=${this.#tableTip}
         @bill-pay-guest-done=${() => {

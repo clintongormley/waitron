@@ -183,13 +183,11 @@ and **Send anyway**; then **Send 5** and Cancel. No "Sending…" until Send is p
 
 ## 6. Pay shows the guest's bill; tips are on by default
 
-- **Tips default to on** for a venue (`packages/payments/src/settings.ts:62`, `:74`), and the demo
-  venue has them on.
+- **Tips default to on** at first setup, including Demo. The setup saves the starting choice.
 - **Pay's first view is the guest's bill whether or not tips are on.** Today `showsGuestBill`
   (`apps/till/src/state/guest-bill.ts:25-44`) requires tips; drop that condition. The tip choice on
-  it still needs tips on and a card method (`apps/till/src/state/guest-tip.ts:36-41`). The other
-  conditions (a table bill paid whole, not already printed, nothing paid or held on it, a total above
-  zero) are unchanged.
+  it needs tips on and a card method. A whole table bill above zero with nothing paid or held
+  qualifies whether it has been printed or not.
 
 ## 7. Drag grips stay
 

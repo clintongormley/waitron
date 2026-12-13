@@ -313,6 +313,22 @@ describe("the guest's bill in the till", () => {
     },
   );
 
+  it("hands Pay back to staff from a bill without tip choices", async () => {
+    const { el } = await mountApp(
+      tipsVenue({
+        tipsEnabled: false,
+        capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+      }),
+    );
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    expect(guestBill(el)!.tipOffered).toBe(false);
+    await handBack(el, "done");
+
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+    expect(guestBill(el)).toBeNull();
+  });
+
   it("does not show the guest's bill again when a deferred close is cancelled", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({

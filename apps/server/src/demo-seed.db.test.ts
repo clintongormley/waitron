@@ -16,6 +16,7 @@ import { DEMO_BASELINE_FIXTURE_ROOTS } from "@waitron/country-packs/demo/testing
 import { hashPassword, hashPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { parseModuleConfig } from "@waitron/module";
+import { readPaymentsSettings } from "@waitron/payments";
 import type { VenueRequest } from "@waitron/provisioning";
 import { seedInstalledDemo } from "./demo-seed.js";
 import { ALL_MODULES } from "./modules.js";
@@ -78,6 +79,7 @@ it("provisions Spain's demo business and files its practice sales under the demo
     expect(departments.map((d) => d.trading_name)).toEqual(["Bar Casa Delgado", "Deli Delgado"]);
     expect(sales[0]!.n).toBeGreaterThan(0);
     expect(records).toEqual([{ issuer: "B00000000", n: sales[0]!.n }]);
+    expect((await readPaymentsSettings(suite.db)).doc.tipsEnabled).toBe(true);
   } finally {
     await rm(stateDir, { recursive: true, force: true });
   }

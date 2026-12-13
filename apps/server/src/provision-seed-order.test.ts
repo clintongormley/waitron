@@ -46,10 +46,11 @@ describe("first setup module seeds", () => {
     expect(seeded.map((s) => s.module)).toEqual([
       "menu",
       "venue-service",
+      "payments",
       "fiscal-verifactu",
       "adjustments",
     ]);
-    expect(seeded[2]!.report).toMatch(
+    expect(seeded[3]!.report).toMatch(
       /^SIF .* \(installation S000001\); series A-S000001, F-S000001, FR-S000001, R-S000001$/,
     );
 

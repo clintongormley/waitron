@@ -1665,10 +1665,10 @@ la cuenta. Si un cliente paga solo algunos artículos, la cocina recibe solo eso
 
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
-En un local que acepta propinas, **Cobrar** en la cuenta de una mesa, impresa o no, muestra primero al cliente su
-cuenta. Gira la pantalla hacia el cliente; **Omitir** o su botón **Listo**
+**Cobrar** en la cuenta completa y pendiente de una mesa, impresa o no, muestra primero al cliente su
+cuenta. Gira la pantalla hacia el cliente. **Omitir** o su botón **Listo**
 (**Sin propina** si se ofrece propina) pasa a Cobrar.
-En un dispositivo que puede cobrar con tarjeta, la cuenta del cliente también ofrece **¿Dejar
+Si están activadas las propinas y puedes cobrar con tarjeta, la cuenta del cliente también ofrece **¿Dejar
 propina?**, con el 5, el 10 o el 15 % de la cuenta, o **Otro importe**, donde el cliente escribe el
 total que quiere pagar y la propina es lo que supera la cuenta. **Listo** pasa a
 Cobrar, que muestra la cuenta y la propina. La propina se cobra con el pago con tarjeta que

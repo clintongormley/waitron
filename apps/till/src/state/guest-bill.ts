@@ -25,11 +25,9 @@ const above = (value: string) => compareDecimal(decimal(value), ZERO) > 0;
 
 export function showsGuestBill(
   open: BillPaying,
-  tipsEnabled: boolean,
   bill: Pick<PartyBill, "hasPayments" | "total"> | undefined,
 ): boolean {
   if (
-    !tipsEnabled ||
     open.surface !== "table" ||
     open.way !== "whole" ||
     open.taken !== null ||
@@ -45,18 +43,13 @@ export function showsGuestBill(
 
 /** The guest's bill is only ever Pay's first view: once the open Pay shows anything else, with the
  * bill's money known, it is marked handed back so the guest's bill never covers it again. */
-export function pastGuestBill(
-  open: BillPaying,
-  tipsEnabled: boolean,
-  partyBills: readonly PartyBill[],
-): BillPaying {
+export function pastGuestBill(open: BillPaying, partyBills: readonly PartyBill[]): BillPaying {
   if (open.guestHandedBack === true) return open;
   const bill =
     open.surface === "table"
       ? partyBills.find((row) => row.workingOrderId === open.billId)
       : undefined;
-  if ((open.balance === null && bill === undefined) || showsGuestBill(open, tipsEnabled, bill))
-    return open;
+  if ((open.balance === null && bill === undefined) || showsGuestBill(open, bill)) return open;
   return { ...open, guestHandedBack: true };
 }
 
@@ -267,14 +260,13 @@ export function guestBills(
   now: () => string = () => new Date().toISOString(),
 ): (
   open: BillPaying,
-  tipsEnabled: boolean,
   bill: GuestBillParty | undefined,
   facts: GuestBillFacts,
 ) => GuestBillView | null {
   let shown: { payId: number; at: string } | undefined;
   let last: { inputs: unknown[]; view: GuestBillView } | undefined;
-  return (open, tipsEnabled, bill, facts) => {
-    if (!showsGuestBill(open, tipsEnabled, bill)) return null;
+  return (open, bill, facts) => {
+    if (!showsGuestBill(open, bill)) return null;
     if (shown?.payId !== open.id) shown = { payId: open.id, at: now() };
     const inputs = [
       shown,

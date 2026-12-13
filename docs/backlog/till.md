@@ -717,7 +717,6 @@ think: less is more". Approved drawings and every decision are in the spec
 - **A tap on a dish opens its sheet**, new or sent, with – n +, Serve buttons for sent dishes and
   Options without a course field. Nothing opens inside the list.
 - **One check at Send** in place of two dialogs.
-- **Tips default to on, and Pay shows the guest's bill whether or not tips are on.**
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
@@ -2274,8 +2273,8 @@ The ⋮ beside the bill picker opens the current bill's actions. Merge bills and
 open with Back above the list of choices.
 Table Pay uses the
 [shared panels and payment controls](../developers/design-system.md#full-screen-panels-and-payment-controls).
-At a venue with tips on, Pay on a table's whole bill, printed or not, with nothing yet received
-first shows the guest their bill. On a device that can take a card tip, the guest can leave a 5, 10
+Pay on a table's whole bill, printed or not, with nothing paid or held first shows the guest
+their bill. When tips are on and the device takes card tips, the guest can leave a 5, 10
 or 15% tip, or type the total they want to pay, the tip being what is above the bill, charged once
 with the card; Pay's tip line offers Remove tip while a tip shows.
 On Split equally, and on the dishes a guest pays for on Items, each guest is asked the same on their

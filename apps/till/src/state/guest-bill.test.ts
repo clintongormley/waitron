@@ -51,13 +51,13 @@ const paying = (over: Partial<BillPaying> = {}): BillPaying => ({
 const unpaid = { hasPayments: false, total: "20.00" };
 
 describe("showsGuestBill", () => {
-  it("shows on a table's whole, unpaid bill at a venue with tips on", () => {
-    expect(showsGuestBill(paying(), true, unpaid)).toBe(true);
-    expect(showsGuestBill(paying({ balance: balance() }), true, unpaid)).toBe(true);
+  it("shows a table's whole, unpaid bill", () => {
+    expect(showsGuestBill(paying(), unpaid)).toBe(true);
+    expect(showsGuestBill(paying({ balance: balance() }), unpaid)).toBe(true);
   });
 
   it("shows on a printed bill", () => {
-    expect(showsGuestBill(paying({ printed: true, balance: balance() }), true, unpaid)).toBe(true);
+    expect(showsGuestBill(paying({ printed: true, balance: balance() }), unpaid)).toBe(true);
   });
 
   it.each<[string, Partial<BillPaying>]>([
@@ -70,25 +70,21 @@ describe("showsGuestBill", () => {
     ["with money held", { balance: balance({ reserved: "5.00" }) }],
     ["on a zero total", { balance: balance({ total: "0.00" }) }],
   ])("is skipped %s", (_, over) => {
-    expect(showsGuestBill(paying(over), true, unpaid)).toBe(false);
-  });
-
-  it("is skipped with tips off", () => {
-    expect(showsGuestBill(paying(), false, unpaid)).toBe(false);
+    expect(showsGuestBill(paying(over), unpaid)).toBe(false);
   });
 
   it("reads the party bill until the box's balance is read", () => {
-    expect(showsGuestBill(paying(), true, { hasPayments: true, total: "20.00" })).toBe(false);
-    expect(showsGuestBill(paying(), true, { hasPayments: false, total: "0.00" })).toBe(false);
-    expect(showsGuestBill(paying(), true, undefined)).toBe(false);
+    expect(showsGuestBill(paying(), { hasPayments: true, total: "20.00" })).toBe(false);
+    expect(showsGuestBill(paying(), { hasPayments: false, total: "0.00" })).toBe(false);
+    expect(showsGuestBill(paying(), undefined)).toBe(false);
   });
 
   it("follows the box's balance over the party bill once read", () => {
     const read = paying({ balance: balance({ received: "5.00" }) });
-    expect(showsGuestBill(read, true, unpaid)).toBe(false);
-    expect(
-      showsGuestBill(paying({ balance: balance() }), true, { ...unpaid, hasPayments: true }),
-    ).toBe(true);
+    expect(showsGuestBill(read, unpaid)).toBe(false);
+    expect(showsGuestBill(paying({ balance: balance() }), { ...unpaid, hasPayments: true })).toBe(
+      true,
+    );
   });
 });
 
@@ -98,12 +94,12 @@ describe("pastGuestBill", () => {
 
   it("leaves the open Pay as it is while the guest's bill shows", () => {
     const open = paying({ balance: balance() });
-    expect(pastGuestBill(open, true, [partyBill()])).toBe(open);
+    expect(pastGuestBill(open, [partyBill()])).toBe(open);
   });
 
   it("leaves it as it is while neither the balance nor the party bill is known", () => {
     const open = paying();
-    expect(pastGuestBill(open, true, [])).toBe(open);
+    expect(pastGuestBill(open, [])).toBe(open);
   });
 
   it.each<[string, Partial<BillPaying>, { hasPayments?: boolean }]>([
@@ -112,15 +108,15 @@ describe("pastGuestBill", () => {
     ["a payment taken", { taken: {} as NonNullable<BillPaying["taken"]> }, {}],
     ["the party bill's payments before the balance is read", {}, { hasPayments: true }],
   ])("marks it handed back once Pay shows %s", (_, over, bill) => {
-    const past = pastGuestBill(paying(over), true, [partyBill(bill)]);
+    const past = pastGuestBill(paying(over), [partyBill(bill)]);
     expect(past.guestHandedBack).toBe(true);
     const later = { ...past, balance: balance(), refusal: null, taken: null };
-    expect(showsGuestBill(later, true, partyBill())).toBe(false);
+    expect(showsGuestBill(later, partyBill())).toBe(false);
   });
 
   it("reads only the open bill's own party bill", () => {
     const other = { ...partyBill({ hasPayments: true }), workingOrderId: "bill-2" } as PartyBill;
-    expect(pastGuestBill(paying(), true, [other]).guestHandedBack).toBeUndefined();
+    expect(pastGuestBill(paying(), [other]).guestHandedBack).toBeUndefined();
   });
 });
 
@@ -629,13 +625,12 @@ describe("guestBills", () => {
 
   it("is null where the guest's bill does not show", () => {
     const shows = at("2026-11-26T20:00:00.000Z");
-    expect(shows(paying({ guestHandedBack: true }), true, bill(), facts())).toBeNull();
-    expect(shows(paying(), false, bill(), facts())).toBeNull();
+    expect(shows(paying({ guestHandedBack: true }), bill(), facts())).toBeNull();
   });
 
   it("shows the lines with the party bill's discounts and Pay's total beside them", () => {
     const open = paying({ balance: balance({ total: "29.00", outstanding: "29.00" }) });
-    const view = at("2026-11-26T20:00:00.000Z")(open, true, bill(), facts());
+    const view = at("2026-11-26T20:00:00.000Z")(open, bill(), facts());
 
     expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
     expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
@@ -646,7 +641,7 @@ describe("guestBills", () => {
   it("shows no total or discounts beside lines read at another revision", () => {
     const newer = bill({ revision: 5, total: "43.50" });
     const open = paying({ balance: balance({ total: "43.50", outstanding: "43.50" }) });
-    const view = at("2026-11-26T20:00:00.000Z")(open, true, newer, facts());
+    const view = at("2026-11-26T20:00:00.000Z")(open, newer, facts());
 
     expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
     expect(view?.billDiscounts).toEqual([]);
@@ -659,7 +654,7 @@ describe("guestBills", () => {
     const open = paying({
       balance: balance({ revision: 4, total: "29.00", outstanding: "29.00" }),
     });
-    const view = at("2026-11-26T20:00:00.000Z")(open, true, newer, three);
+    const view = at("2026-11-26T20:00:00.000Z")(open, newer, three);
 
     expect(summary(view!)).toEqual([["3", "Beef burger", "43.50", []]]);
     expect(view?.total).toBeNull();
@@ -671,7 +666,7 @@ describe("guestBills", () => {
     const open = paying({
       balance: balance({ revision: 5, total: "43.50", outstanding: "43.50" }),
     });
-    const view = at("2026-11-26T20:00:00.000Z")(open, true, newer, three);
+    const view = at("2026-11-26T20:00:00.000Z")(open, newer, three);
 
     expect(summary(view!)).toEqual([["3", "Beef burger", "43.50", []]]);
     expect(view?.total).toBe("43.50");
@@ -680,14 +675,14 @@ describe("guestBills", () => {
   it("shows what Pay charges where the bill list's total differs from it by a rounding", () => {
     const shows = at("2026-11-26T20:00:00.000Z");
     const open = paying({ balance: balance({ total: "2.67", outstanding: "2.67" }) });
-    const view = shows(open, true, bill({ total: "2.68" }), facts());
+    const view = shows(open, bill({ total: "2.68" }), facts());
 
     expect(view?.total).toBe("2.67");
     expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
   });
 
   it("shows no total until Pay's balance is read", () => {
-    const view = at("2026-11-26T20:00:00.000Z")(paying(), true, bill(), facts());
+    const view = at("2026-11-26T20:00:00.000Z")(paying(), bill(), facts());
 
     expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
     expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
@@ -696,7 +691,7 @@ describe("guestBills", () => {
 
   it("shows the lines with no total while the party bill is not read", () => {
     const open = paying({ balance: balance({ total: "29.00", outstanding: "29.00" }) });
-    const view = at("2026-11-26T20:00:00.000Z")(open, true, undefined, facts());
+    const view = at("2026-11-26T20:00:00.000Z")(open, undefined, facts());
 
     expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
     expect(view?.total).toBeNull();
@@ -705,7 +700,6 @@ describe("guestBills", () => {
   it("shows no rows, discounts or total until the open bill's own lines are read", () => {
     const view = at("2026-11-26T20:00:00.000Z")(
       paying(),
-      true,
       bill(),
       facts({ read: { billId: "bill-2", receiptTradingName: "Bar Sur" } }),
     );
@@ -720,7 +714,6 @@ describe("guestBills", () => {
   it("says the open bill's lines could not be read, with no rows or total", () => {
     const view = at("2026-11-26T20:00:00.000Z")(
       paying(),
-      true,
       bill(),
       facts({ read: { billId: "bill-1", receiptTradingName: null, failed: true } }),
     );
@@ -732,23 +725,20 @@ describe("guestBills", () => {
 
   it("keeps the time a Pay first showed it, and takes a new one on a fresh Pay", () => {
     const shows = at("2026-11-26T20:00:00.000Z", "2026-11-26T20:02:00.000Z");
-    expect(shows(paying(), true, bill(), facts())?.shownAt).toBe("2026-11-26T20:00:00.000Z");
+    expect(shows(paying(), bill(), facts())?.shownAt).toBe("2026-11-26T20:00:00.000Z");
     const read = facts().read;
     expect(
-      shows(paying({ balance: balance({ total: "29.00" }) }), true, bill(), facts({ read }))
-        ?.shownAt,
+      shows(paying({ balance: balance({ total: "29.00" }) }), bill(), facts({ read }))?.shownAt,
     ).toBe("2026-11-26T20:00:00.000Z");
-    expect(shows(paying({ id: 2 }), true, bill(), facts())?.shownAt).toBe(
-      "2026-11-26T20:02:00.000Z",
-    );
+    expect(shows(paying({ id: 2 }), bill(), facts())?.shownAt).toBe("2026-11-26T20:02:00.000Z");
   });
 
   it("keeps the view while its inputs are the same", () => {
     const shows = at("2026-11-26T20:00:00.000Z");
     const [open, party, given] = [paying(), bill(), facts()];
-    const first = shows(open, true, party, given);
+    const first = shows(open, party, given);
 
-    expect(shows({ ...open }, true, party, { ...given })).toBe(first);
-    expect(shows(open, true, bill(), given)).not.toBe(first);
+    expect(shows({ ...open }, party, { ...given })).toBe(first);
+    expect(shows(open, bill(), given)).not.toBe(first);
   });
 });
