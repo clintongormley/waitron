@@ -28,6 +28,7 @@ import {
   settlingErrorOf,
   unknownAfterRefusalBeforeRoute,
 } from "./sale-refusals.js";
+import type { BillPaying } from "./table-pay-quote.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
 import { withinLimit } from "./write-answer.js";
 
@@ -105,6 +106,9 @@ export interface FoundBillPayHost {
   readerNotHeld(billId: string): Promise<void>;
   /** Opens the bill as its row in the list does, read again. */
   reopen(billId: string): Promise<void>;
+  /** The part payment shown, which may be for a bill found in Find a bill. */
+  billPaying(): BillPaying | null;
+  showBillPaying(open: BillPaying): void;
 }
 
 /**
@@ -134,12 +138,18 @@ export class FoundBillPay {
     });
   }
 
+  /** Opens `billId` again for what it owes, saying that the bill changed where it then opens, the
+   * window or a part payment, when it owes another amount than `owed`. */
   async #reopenChanged(billId: string, owed: string, session: number): Promise<void> {
     const { host } = this;
-    await host.reopen(billId);
+    await withinLimit(host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
+    if (session !== host.session()) return;
     const bill = host.collectionBill();
-    if (session === host.session() && bill?.workingOrderId === billId && bill.stillOwed !== owed)
-      host.setWindowError({ code: "bill.allocation_changed" });
+    const part = host.billPaying();
+    const changed = { code: "bill.allocation_changed" };
+    if (bill?.workingOrderId === billId && bill.stillOwed !== owed) host.setWindowError(changed);
+    else if (part?.found && part.billId === billId && part.amount !== owed && !part.refusal)
+      host.showBillPaying({ ...part, refusal: changed });
   }
 
   /** The window's red line: its own payment's refusal, else a whole payment or a card on its bill
@@ -309,7 +319,7 @@ export class FoundBillPay {
     const here = () => current() && host.payOpen(payId);
     const ended = await answerReader(
       host.readerAnswers(payId, here),
-      billId,
+      { billId, owed },
       reader.printsSlip,
       (onSubmission) => host.payOnReader(request, here, payId, { owed, onSubmission }),
     );

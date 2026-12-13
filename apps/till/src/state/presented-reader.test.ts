@@ -16,6 +16,8 @@ import {
 
 const balance = { workingOrderId: "wo-1", outstanding: "32.00" } as BillBalance;
 const ticket = { saleId: "s-1" } as unknown as TillSaleResult;
+/** Pay's bill, which Pay showed as owing 52.00. */
+const onBill = { billId: "wo-1", owed: "52.00" };
 
 /** A Pay still showing, whose sends end with their outcome known unless `unknown`. */
 function hostOf(over: Partial<PresentedReaderHost> = {}) {
@@ -45,7 +47,7 @@ describe("answerReader", () => {
   it("a capture closes Pay and is paid, and marks the submission answered", async () => {
     const host = hostOf();
 
-    const ended = await answerReader(host, "wo-1", false, sending({ outcome: "captured", ticket }));
+    const ended = await answerReader(host, onBill, false, sending({ outcome: "captured", ticket }));
 
     expect(ended).toEqual({ end: "paid", ticket });
     expect(host.closePay).toHaveBeenCalledOnce();
@@ -63,7 +65,7 @@ describe("answerReader", () => {
 
       const ended = await answerReader(
         host,
-        "wo-1",
+        onBill,
         readerMakesSlip,
         sending({ outcome: "partial", balance, slipPaymentId: "part", captureWarning: "x" }),
       );
@@ -77,7 +79,7 @@ describe("answerReader", () => {
   it("a timeout marks the submission's outcome unknown and says so on Pay", async () => {
     const host = hostOf();
 
-    const ended = await answerReader(host, "wo-1", false, sending({ outcome: "timeout" }));
+    const ended = await answerReader(host, onBill, false, sending({ outcome: "timeout" }));
 
     expect(ended).toBeNull();
     expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", "reader");
@@ -89,7 +91,7 @@ describe("answerReader", () => {
 
     const ended = await answerReader(
       host,
-      "wo-1",
+      onBill,
       false,
       sending({ outcome: "timeout", pending: true }),
     );
@@ -102,7 +104,7 @@ describe("answerReader", () => {
   it("a decline after Cancel payment says no payment was taken", async () => {
     const host = hostOf();
 
-    await answerReader(host, "wo-1", false, sending({ outcome: "declined", noPaymentTaken: true }));
+    await answerReader(host, onBill, false, sending({ outcome: "declined", noPaymentTaken: true }));
 
     expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith({
       code: "payment_failed",
@@ -110,17 +112,19 @@ describe("answerReader", () => {
     });
   });
 
-  it("a decline after Cancel payment on a bill that owes another amount now says no payment was taken and that the bill changed", async () => {
+  it("a decline after Cancel payment on a bill that owes another amount says no payment was taken, and that the bill changed once Pay shows another amount", async () => {
     const host = hostOf();
 
     await answerReader(
       host,
-      "wo-1",
+      onBill,
       false,
       sending({ outcome: "declined", noPaymentTaken: true, owedChanged: true }),
     );
 
-    expect(refusalText(vi.mocked(host.showRefusal).mock.calls[0]![0]!)).toBe(
+    const refusal = vi.mocked(host.showRefusal).mock.calls[0]![0]!;
+    expect(refusalText(refusal, { owed: "52.00" })).toBe(t("bill_pay.no_payment_taken"));
+    expect(refusalText(refusal, { owed: "32.00" })).toBe(
       `${t("bill_pay.no_payment_taken")} ${codeMessage("bill.allocation_changed")}`,
     );
   });
@@ -131,12 +135,14 @@ describe("answerReader", () => {
       const host = hostOf();
       const ended = await answerReader(
         host,
-        "wo-1",
+        onBill,
         false,
         sending({ outcome, owedChanged: true }),
       );
       expect(ended).toEqual({ end: "reread" });
-      expect(host.showRefusal).toHaveBeenCalledOnce();
+      expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ owedWas: "52.00" }),
+      );
       expect(host.closePay).not.toHaveBeenCalled();
     },
   );
@@ -144,7 +150,7 @@ describe("answerReader", () => {
   it("an answer once Pay was left shows nothing, though the outcome is still noted", async () => {
     const host = hostOf({ here: vi.fn(() => false) });
 
-    const ended = await answerReader(host, "wo-1", false, sending({ outcome: "captured", ticket }));
+    const ended = await answerReader(host, onBill, false, sending({ outcome: "captured", ticket }));
 
     expect(ended).toBeNull();
     expect(host.cardOutcome).toHaveBeenCalledOnce();
@@ -156,7 +162,7 @@ describe("answerReader", () => {
 
     const ended = await answerReader(
       host,
-      "wo-1",
+      onBill,
       false,
       sending(new TypeError("Failed to fetch"), true),
     );
@@ -177,7 +183,7 @@ describe("answerReader", () => {
 
     await answerReader(
       host,
-      "wo-1",
+      onBill,
       false,
       sending({ code: "sale.charged_not_recorded", reason, status: 507 }, true),
     );
@@ -188,7 +194,7 @@ describe("answerReader", () => {
   it("a send that failed before any submission went out marks nothing", async () => {
     const host = hostOf({ sendEnded: vi.fn(() => true) });
 
-    const ended = await answerReader(host, "wo-1", false, async () => {
+    const ended = await answerReader(host, onBill, false, async () => {
       throw new TypeError("Failed to fetch");
     });
 
@@ -210,7 +216,7 @@ describe("answerReader", () => {
     async (_, unanswered, refusal, said) => {
       const host = hostOf();
 
-      const ended = await answerReader(host, "wo-1", false, sending(refusal, true));
+      const ended = await answerReader(host, onBill, false, sending(refusal, true));
 
       expect(ended).toBeNull();
       expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", unanswered);
@@ -226,7 +232,7 @@ describe("answerReader", () => {
     async (code, refusal) => {
       const host = hostOf();
 
-      await answerReader(host, "wo-1", false, sending(refusal, true));
+      await answerReader(host, onBill, false, sending(refusal, true));
 
       expect(host.cardOutcome).not.toHaveBeenCalled();
       expect(host.refuse).toHaveBeenCalledExactlyOnceWith({ code });
@@ -237,7 +243,7 @@ describe("answerReader", () => {
     const host = hostOf();
     const refusal = { code: "menu.reset_required", status: 500 };
 
-    await answerReader(host, "wo-1", false, sending(refusal, true));
+    await answerReader(host, onBill, false, sending(refusal, true));
 
     expect(host.cardOutcome).not.toHaveBeenCalled();
     expect(host.refuse).not.toHaveBeenCalledWith("sale.unconfirmed");
@@ -246,7 +252,7 @@ describe("answerReader", () => {
   it("a box error before any submission went out marks nothing and says the request failed", async () => {
     const host = hostOf();
 
-    await answerReader(host, "wo-1", false, async () => {
+    await answerReader(host, onBill, false, async () => {
       throw { code: "server.internal", status: 500 };
     });
 
@@ -263,7 +269,7 @@ describe("answerReader", () => {
     const host = hostOf();
     const refusal = code === "device.forbidden_action" ? { code, action: "pay" } : { code };
 
-    expect(await answerReader(host, "wo-1", false, sending(refusal, true))).toEqual(ended);
+    expect(await answerReader(host, onBill, false, sending(refusal, true))).toEqual(ended);
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith(said);
     expect(host.cardOutcome).not.toHaveBeenCalled();
   });
@@ -273,7 +279,7 @@ describe("answerReader", () => {
 
     const ended = await answerReader(
       host,
-      "wo-1",
+      onBill,
       false,
       sending({ code: "reader.not_held" }, true),
     );
@@ -285,7 +291,7 @@ describe("answerReader", () => {
   it("a copied bill's refusal closes Pay for its question", async () => {
     const host = hostOf({ copiedRefused: vi.fn(() => true) });
 
-    const ended = await answerReader(host, "wo-1", false, sending({ code: "copied" }, true));
+    const ended = await answerReader(host, onBill, false, sending({ code: "copied" }, true));
 
     expect(ended).toBeNull();
     expect(host.closePay).toHaveBeenCalledOnce();
@@ -295,7 +301,7 @@ describe("answerReader", () => {
   it("a refusal once Pay was left shows nothing", async () => {
     const host = hostOf({ here: vi.fn(() => false) });
 
-    const ended = await answerReader(host, "wo-1", false, sending({ code: "x" }, true));
+    const ended = await answerReader(host, onBill, false, sending({ code: "x" }, true));
 
     expect(ended).toBeNull();
     expect(host.refuse).not.toHaveBeenCalled();
@@ -478,7 +484,7 @@ describe("Check again refused because a payment is in progress on the bill", () 
         noteCardOutcome(marks, ...args),
       ),
     });
-    await answerReader(host, "wo-1", false, async () => {
+    await answerReader(host, onBill, false, async () => {
       throw { code: "order.payment_in_flight", status: 409 };
     });
     return marks.get("wo-1");

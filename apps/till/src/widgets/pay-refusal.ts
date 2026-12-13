@@ -43,8 +43,9 @@ export interface PayRefusal {
   dishName?: string;
   /** The payment refused was a card already charged on a terminal the box does not talk to. */
   manualCard?: true;
-  /** The bill owes another amount than the refused payment was for: said after the refusal. */
-  owedChanged?: true;
+  /** The amount Pay showed when it sent the refused card, the box having answered that the bill
+   * owes another: once Pay shows another amount, the refusal says the bill changed. */
+  owedWas?: string;
   /** The box answered Check again without settling this payment. */
   checkedAgain?: true;
   /** Only the card reader's payment was refused: Cash takes the same payment. */
@@ -73,11 +74,19 @@ function chargeableText(amount: string): string {
 interface RefusalWording {
   checkTime?: boolean;
   billPayment?: boolean;
+  /** The amount Pay shows. */
+  owed?: string;
 }
+
+/** The refused card was for another amount than Pay shows as `owed`. */
+export const owedChanged = (refusal: PayRefusal | null, owed: string): boolean =>
+  refusal?.owedWas !== undefined && refusal.owedWas !== owed;
 
 export function refusalText(refusal: PayRefusal, wording: RefusalWording = {}): string {
   const said = causeText(refusal, wording);
-  return refusal.owedChanged ? `${said} ${codeMessage("bill.allocation_changed")}` : said;
+  return wording.owed !== undefined && owedChanged(refusal, wording.owed)
+    ? `${said} ${codeMessage("bill.allocation_changed")}`
+    : said;
 }
 
 function causeText(

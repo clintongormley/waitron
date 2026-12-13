@@ -3085,6 +3085,33 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
+  it.each([
+    { outcome: "declined", said: "bill_pay.card_declined", retries: true },
+    { outcome: "network_unavailable", said: "bill_pay.card_unreachable", retries: false },
+  ] as const)(
+    "Check again answered as $outcome for another amount, the bill read again owing what Pay shows, says only that the card was not taken",
+    async ({ outcome, said, retries }) => {
+      const pay = readerSend("timeout");
+      const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+      const { el } = await openPresented({ pay, getPartyBills });
+      const charge = cardLabel(el);
+      await takeOnReader(el);
+      getPartyBills.mockClear();
+      pay.mockImplementation(async (_req, options) => {
+        options?.onSubmission?.("sub-1");
+        return { outcome, owedChanged: true } as never;
+      });
+
+      await takeOnReader(el);
+
+      await vi.waitFor(() => expect(getPartyBills).toHaveBeenCalled());
+      await flush(el);
+      expect(presented(el)!.amount).toBe(placedBill.outstanding);
+      expect(presentedLine(el)).toBe(t(said));
+      expect(cardLabel(el)).toBe(retries ? t("bill_pay.retry") : charge);
+    },
+  );
+
   it("Check again answered as declined on a bill that owes the same says only that, and offers Try again", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });

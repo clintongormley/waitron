@@ -50,7 +50,7 @@ import type { RetainedTender } from "./tender-pay.js";
 import { trackDialog } from "./track-dialog.js";
 import { UnansweredSend } from "./unanswered-send.js";
 import { focusIn } from "./focus-in.js";
-import { refusalText, type PayRefusal } from "./pay-refusal.js";
+import { owedChanged, refusalText, type PayRefusal } from "./pay-refusal.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import { typedAmount } from "../state/bill-payment.js";
@@ -386,6 +386,10 @@ export class TillPresentedPayDialog extends LitElement {
     return heldForEquipment(method === "card", this);
   }
 
+  #wording() {
+    return { checkTime: this.checkTimeOffered, owed: this.amount };
+  }
+
   #money(amount: string): string {
     return formatMoney(amount, currentLocale());
   }
@@ -399,15 +403,14 @@ export class TillPresentedPayDialog extends LitElement {
   #fieldErrors(own: ReadonlyMap<Field, string>): Map<Field, string> {
     const errors = new Map(own);
     const field = this.#refusalField();
-    if (field !== null)
-      errors.set(field, refusalText(this.shownRefusal!, { checkTime: this.checkTimeOffered }));
+    if (field !== null) errors.set(field, refusalText(this.shownRefusal!, this.#wording()));
     return errors;
   }
 
   #bottomMessage(): string {
     const parts: string[] = [];
     if (this.shownRefusal !== null && this.#refusalField() === null)
-      parts.push(refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }));
+      parts.push(refusalText(this.shownRefusal, this.#wording()));
     if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
     return parts.join(" ");
   }
@@ -548,7 +551,7 @@ export class TillPresentedPayDialog extends LitElement {
       refusal:
         this.shownRefusal === null || this.#refusalField() === "tendered"
           ? ""
-          : refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }),
+          : refusalText(this.shownRefusal, this.#wording()),
       notices: [payNotice(this.notice)],
     };
     return this.#cash.render({
@@ -609,7 +612,7 @@ export class TillPresentedPayDialog extends LitElement {
       ? null
       : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
     const retry =
-      (this.shownRefusal?.code === "declined" && !this.shownRefusal.owedChanged) ||
+      (this.shownRefusal?.code === "declined" && !owedChanged(this.shownRefusal, this.amount)) ||
       (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
     const unsettled =
       this.readerOnly && !this.recordedLater && this.shownRefusal?.recoveryUrl === undefined;
@@ -734,7 +737,7 @@ export class TillPresentedPayDialog extends LitElement {
       ${payNotice(this.notice)}`;
     const actions = html`<wt-form-actions
       slot="footer"
-      .error=${this.shownRefusal === null ? "" : refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered })}
+      .error=${this.shownRefusal === null ? "" : refusalText(this.shownRefusal, this.#wording())}
       >${recoveryLink(this.shownRefusal)}
       <wt-button
         slot="cancel"

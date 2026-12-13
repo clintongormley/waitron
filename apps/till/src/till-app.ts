@@ -5569,14 +5569,14 @@ export class TillApp extends LitElement {
     reader: (id) => ({ name: this.#readerName(id), printsSlip: this.#readerMakesSlip(id) }),
     offerSlip: (billId, paymentId) =>
       (this.foundSlip = paymentId === undefined ? null : { billId, paymentId }),
-    readerNotHeld: async (billId) => {
-      await this.updateComplete;
-      await this.#onReaderNotHeld("till-presented-pay-dialog", billId);
-    },
+    readerNotHeld: (billId) =>
+      this.updateComplete.then(() => this.#onReaderNotHeld("till-presented-pay-dialog", billId)),
     reopen: (billId) => {
       this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
       return this.#onFindBillOpen(billId);
     },
+    billPaying: () => this.billPaying,
+    showBillPaying: (open) => (this.billPaying = open),
   });
 
   #closeFoundPaid(): void {
@@ -9678,7 +9678,7 @@ export class TillApp extends LitElement {
       const here = () => !left() && this.#presentedNow(id) !== null;
       ended = await answerReader(
         this.#readerAnswers(id, () => !left()),
-        billId,
+        { billId, owed: bill.outstanding },
         readerMakesSlip,
         (onSubmission) =>
           this.#withReaderPayment(

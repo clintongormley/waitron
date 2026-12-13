@@ -153,11 +153,11 @@ export async function settleCardMark(
   pay.redraw();
 }
 
-/** Pay's reader card for `billId`, sent by `send` and answered on Pay, for the table's bill and a
- * bill found in Find a bill alike. */
+/** Pay's reader card for `billId`, sent by `send` for `owed`, the amount Pay showed, and answered on
+ * Pay, for the table's bill and a bill found in Find a bill alike. */
 export async function answerReader(
   host: PresentedReaderHost,
-  billId: string,
+  { billId, owed }: { billId: string; owed: string },
   readerMakesSlip: boolean,
   send: (onSubmission: (submissionId: string) => void) => Promise<ReaderAnswer>,
 ): Promise<ReaderEnd> {
@@ -201,16 +201,16 @@ export async function answerReader(
       host.closePay();
       return { end: "paid", ticket: out.ticket };
     }
-    const owedChanged = "owedChanged" in out ? ({ owedChanged: true } as const) : undefined;
+    const owedWas = "owedChanged" in out ? { owedWas: owed } : undefined;
     host.showRefusal(
       out.noPaymentTaken
-        ? { code: "payment_failed", text: t("bill_pay.no_payment_taken"), ...owedChanged }
+        ? { code: "payment_failed", text: t("bill_pay.no_payment_taken"), ...owedWas }
         : // Pay with no refusal says, of a card still unresolved, only that it could not be confirmed.
           out.outcome === "timeout" && out.pending
           ? null
-          : { code: PRESENTED_CARD_REFUSALS[out.outcome], ...owedChanged },
+          : { code: PRESENTED_CARD_REFUSALS[out.outcome], ...owedWas },
     );
-    return owedChanged === undefined ? null : { end: "reread" };
+    return owedWas === undefined ? null : { end: "reread" };
   } catch (error) {
     if (!host.here()) return null;
     if (host.copiedRefused(error, billId)) {

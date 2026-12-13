@@ -1066,6 +1066,13 @@ const offered = (shown: Element) =>
     return button === null ? "none" : button.unavailable ? "greyed" : "on";
   });
 
+/** The words on Pay's card button. */
+const cardLabel = (shown: Element) =>
+  shown
+    .shadowRoot!.querySelector("[data-quiet-pay-card]")!
+    .textContent!.replace(/\s+/g, " ")
+    .trim();
+
 /** The red line over Pay's buttons. */
 const redLine = (shown: Element) =>
   shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
@@ -1317,6 +1324,76 @@ it.each([
     expect(shownLine(shown)).toBe(`${t(said)} ${codeMessage("bill.allocation_changed")}`);
   },
 );
+
+it.each([
+  { outcome: "declined", said: "bill_pay.card_declined", retries: true },
+  { outcome: "network_unavailable", said: "bill_pay.card_unreachable", retries: false },
+] as const)(
+  "Check again on Pay over the window answered as $outcome for another amount, the bill read again owing what Pay shows, says only that the card was not taken",
+  async ({ outcome, said, retries }) => {
+    const getFindBill = vi.fn().mockResolvedValue(found);
+    const { el } = await findBill(
+      [
+        () => readerAnswer("timeout"),
+        () => readerAnswer(outcome, { ...owing, received: "20.00", outstanding: "32.00" }),
+      ],
+      {},
+      { getFindBill },
+    );
+    const shown = await openPay(el);
+    const charge = cardLabel(shown);
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+    await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+    getFindBill.mockClear();
+
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalled());
+    await vi.waitFor(() => expect(shown.busy).toBe(false));
+    await flush(el);
+    expect(shown.amount).toBe(found.stillOwed);
+    expect(shownLine(shown)).toBe(t(said));
+    expect(cardLabel(shown)).toBe(retries ? t("bill_pay.retry") : charge);
+  },
+);
+
+/** The part payment that opens in place of the window, for a bill read again as back at its table. */
+const contribution = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
+const contributionLine = (el: TillApp) =>
+  contribution(el)?.shadowRoot?.querySelector("wt-form-actions")?.error ?? "";
+
+/** Pay's card ended on another amount, the bill then read again as part paid at its table, owing
+ * `stillOwed`. */
+async function backAtItsTable(stillOwed: string) {
+  const { el, end, getFindBill } = await unsettledCard();
+  end("failed", { received: "20.00", outstanding: "32.00" });
+  getFindBill.mockResolvedValue({
+    ...found,
+    collectionStatus: null,
+    state: "part-paid",
+    paid: "20.00",
+    stillOwed,
+  });
+
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+
+  await expect.poll(() => contribution(el)?.amount).toBe(stillOwed);
+  expect([pay(el), windowOf(el)]).toEqual([null, null]);
+  return el;
+}
+
+it("a reduced amount found once Pay's card has ended is said on the part payment that opens when the bill read again is back at its table", async () => {
+  const el = await backAtItsTable("32.00");
+
+  await expect.poll(() => contributionLine(el)).toContain(codeMessage("bill.allocation_changed"));
+});
+
+it("the part payment that opens when the bill read again is back at its table, owing what Pay showed, says nothing", async () => {
+  const el = await backAtItsTable(found.stillOwed);
+
+  await flush(el);
+  expect(contributionLine(el)).toBe("");
+});
 
 it("a reader timeout whose resend the reader then declines leaves S/101 reading as unconfirmed no longer, and Pay offers every way again", async () => {
   const { el, posts } = await findBill([
