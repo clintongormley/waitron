@@ -20,7 +20,7 @@ export function pinDots(pin: string, hidden = false) {
 }
 
 /** A PIN's dots as filled circles, one per digit, under a line kept one line tall for what went
- * wrong; `wrong` draws them red. */
+ * wrong; a non-empty `status` fills the line and draws the dots red. */
 export const pinCirclesStyles = css`
   .pin-status {
     margin: 0;
