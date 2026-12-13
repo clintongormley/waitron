@@ -56,6 +56,7 @@ Paid bills; the Counter; whole set menus (their dishes can still be ticked); an 
 | **1. Move** (till) | Holding a sent dish selects; foot with Move only, up to 100 dishes; the box already accepts this | +330 / −40 | +450 |
 | **2. Cancel** (box) | One request for several dishes of one unpaid bill, all or none; nothing on screen yet | +230 / −40 | +450 |
 | **3. Cancel** (till) | Cancel in the foot, its sheet and the PIN step | +200 / −30 | +350 |
+| **3b. Discount calculator** (box) | Reprices only the dish groups a discount touches; its own PR before 4 (watcher, 2026-12-13 12:27) | +28 / −6 | +900 |
 | **4. Discount** (box) | One request and one preview for several dishes, all or none; nothing on screen yet | +180 / −30 | +350 |
 | **5. Discount** (till) | Discount in the foot, its sheet and the PIN step | +200 / −30 | +300 |
 
