@@ -1,7 +1,7 @@
+import { formatBoxTime } from "@waitron/ui/src/box-time-format.js";
 import {
   FALLBACK_LOCALE,
   formatAbsoluteDate,
-  formatAbsoluteTime,
   formatClockTime,
   formatElapsedAgo,
   formatMoney,
@@ -128,7 +128,7 @@ export function clockTime(at: Date | number, timeZone?: string): string {
 
 /** The date and time of day of `at` in the till's own time zone, joined with a no-break space. */
 export function clockDateTime(at: Date | number): string {
-  return formatAbsoluteTime(at, locale).replace(/ (?=\d{2}:\d{2}$)/, "\u00a0");
+  return formatBoxTime(at, locale);
 }
 
 export function pickLocale(

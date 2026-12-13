@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
@@ -10,9 +12,9 @@ import {
 import { bootReader, type BootReading } from "./boot-reader.js";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
-import { pageReturnPath, WAITING_HEADER } from "./waiting-page.js";
+import { leaveWhenDone, pageReturnPath, WAITING_HEADER } from "./waiting-page.js";
 import { escapeHtml } from "./html-page.js";
-import { BOX_FORM_STYLE, BOX_LANGUAGE, boxMessageLocale, renderBoxMessage } from "./guide-pages.js";
+import { BOX_LANGUAGE, boxMessageLocale, renderBoxMessage } from "./guide-pages.js";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
 import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { sentFromThisOrigin } from "./own-page.js";
@@ -22,7 +24,9 @@ import { matchesStagedNodeKey, readStagedMasterKeyName } from "./restore-request
 import { requestIdMiddleware } from "./request-id.js";
 import type { Logger } from "./logger.js";
 import type { SetupClockSetter } from "./setup-clock-set.js";
+import { mountSpa } from "./spa-api.js";
 
+const RESTORE_CLOCK_ASSETS = "/restore-clock-ui";
 const CHALLENGES = 64;
 const RETRY_AFTER_SECONDS = "60";
 
@@ -33,6 +37,7 @@ export interface StartClockWaitingOptions {
   /** The restore page's setter (`createSetupClockSet`), so a step is noted and alerted as there. */
   setBoxClock: SetupClockSetter;
   log?: Logger;
+  setupAppDir?: string;
   /** The box's clocks; the steady one must be the one the series check reads (`performance.now`). */
   clock?: { wall: () => number; monotonic: () => number };
   requestFromBox?: (c: Context) => boolean;
@@ -160,6 +165,19 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
     return c.json(await options.setBoxClock(request, () => Promise.resolve(null)));
   });
 
+  const setupEntry = setupEntryFile(options.setupAppDir);
+  if (setupEntry !== undefined) {
+    mountSpa(
+      app,
+      { root: options.setupAppDir!, basePath: RESTORE_CLOCK_ASSETS },
+      options.log ?? (() => {}),
+    );
+  } else {
+    options.log?.("warn", "server.restore_clock_ui_unavailable", {
+      variable: "WAITRON_SETUP_APP_DIR",
+    });
+  }
+
   app.all("*", (c) => {
     const page =
       (c.req.method === "GET" || c.req.method === "HEAD") &&
@@ -173,6 +191,8 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
         boxMessageLocale(c),
         pageReturnPath(url.pathname + url.search),
         url.searchParams,
+        wall(),
+        setupEntry,
       ),
       503,
       {
@@ -193,158 +213,65 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
   };
 }
 
+function setupEntryFile(root: string | undefined): string | undefined {
+  if (!root) return undefined;
+  try {
+    const manifest = JSON.parse(readFileSync(join(root, ".vite", "manifest.json"), "utf8")) as {
+      "index.html"?: { file?: string };
+    } | null;
+    const file = manifest?.["index.html"]?.file;
+    if (
+      typeof file === "string" &&
+      /^assets\/[\w.-]+\.js$/.test(file) &&
+      existsSync(join(root, file))
+    )
+      return file;
+  } catch {
+    // The box can still finish restoring when its time service synchronises.
+  }
+  return undefined;
+}
+
 function renderWaitingPage(
   locale: WaitingUiLocale,
   destination: string,
   query: URLSearchParams,
+  boxAt: number,
+  setupEntry: string | undefined,
 ): string {
-  const words = START_CLOCK_WAITING_WORDS[locale];
-  const keyLines = { keyRefused: words.keyRefused, wrongKey: words.wrongKey };
-  const say = (id: string, text: string) => `<p id="${id}" data-say hidden>${escapeHtml(text)}</p>`;
-  const setReasons = Object.entries(words.setReasons)
-    .map(([reason, text]) => say(`clock-set-${reason}`, text))
-    .join("");
+  const {
+    title,
+    unavailable,
+    keyLabel,
+    keyContinue,
+    keyRefused,
+    wrongKey,
+    setRefused,
+    setReasons,
+    onBox,
+  } = START_CLOCK_WAITING_WORDS[locale];
+  const mount = escapeHtml(
+    JSON.stringify({
+      destination,
+      boxAt,
+      keyLabel,
+      keyContinue,
+      keyRefused,
+      wrongKey,
+      setRefused,
+      clockLines: { ...setReasons, same_machine: onBox },
+    }),
+  );
   return renderBoxMessage(
     locale,
     {
-      title: words.title,
-      style: BOX_FORM_STYLE,
-      body: `<p>${escapeHtml(words.why)}</p>
-<form id="clock-key" class="box-form">
-<p><label for="clock-key-field">${escapeHtml(words.keyLabel)} *</label></p>
-<p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" aria-invalid="false" required></p>
-<p id="clock-key-error" hidden>${escapeHtml(words.keyRefused)}</p>
-<p id="clock-request-error" role="alert" hidden>${escapeHtml(words.setRefused)}</p>
-<p><button type="submit">${escapeHtml(words.keyContinue)}</button></p>
-</form>
-<div id="clock-step" class="box-form" hidden>
-<p>${escapeHtml(words.waitingForClock)}</p>
-<p>${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong><br>
-${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
-<p><button type="button" id="clock-confirm">${escapeHtml(words.confirm)}</button>
-<button type="button" id="clock-this-device">${escapeHtml(words.thisDevice)}</button></p>
-<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-set-same_machine", words.onBox)}${say("clock-set-unknown", words.setRefused)}${setReasons}</div>
-</div>
-<script>
-(() => {
-  const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
-  const keyLines = ${JSON.stringify(keyLines).replaceAll("<", "\\u003c")};
-  const $ = (id) => document.getElementById(id);
-  const field = $("clock-key-field");
-  const show = (id) => {
-    for (const line of document.querySelectorAll("[data-say]")) line.hidden = line.id !== id;
-  };
-  const when = (ms) =>
-    new Date(ms).toLocaleString(document.documentElement.lang, {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  const post = async (path, body) =>
-    (
-      await fetch("/restore-clock/" + path, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key: field.value, ...body }),
-      })
-    ).json().catch(() => null);
-  const requestError = (refused, error) => {
-    const invalid = error?.code === "promotion.break_glass_invalid";
-    const line = $("clock-key-error");
-    if (invalid) {
-      const keyName = error.params?.keyName;
-      line.textContent =
-        typeof keyName === "string"
-          ? keyLines.wrongKey.replace("{keyName}", keyName)
-          : keyLines.keyRefused;
-      field.setAttribute("aria-describedby", line.id);
-    } else {
-      field.removeAttribute("aria-describedby");
-    }
-    field.setAttribute("aria-invalid", invalid ? "true" : "false");
-    line.hidden = !invalid;
-    $("clock-request-error").hidden = !refused || invalid;
-  };
-  const timed = async (path) => {
-    const challenge = await post("challenge", {});
-    if (typeof challenge?.id !== "string") {
-      requestError(true, challenge?.error);
-      return null;
-    }
-    const answer = await post(path, { challengeId: challenge.id, instantMs: Date.now() });
-    const refused = answer === null || answer.error !== undefined;
-    requestError(refused, answer?.error);
-    return refused ? null : answer;
-  };
-  const compare = async () => {
-    const answer = await timed("compare");
-    if (answer === null) return;
-    $("clock-step").hidden = false;
-    if (answer.result === "same_machine") show("clock-set-same_machine");
-    if (answer.deviceMs === undefined) return;
-    $("clock-device").textContent = when(answer.deviceMs);
-    $("clock-server").textContent = when(answer.serverMs);
-  };
-  const quietly = (run) => () => run().catch(() => {});
-  $("clock-key").addEventListener("submit", (event) => {
-    event.preventDefault();
-    void quietly(compare)();
-  });
-  const confirm = async () => {
-    const answer = await timed("confirm");
-    if (answer?.result === "confirmed") return show("clock-confirmed");
-    show(null);
-    if (answer === null) return;
-    await compare();
-  };
-  $("clock-confirm").addEventListener("click", quietly(confirm));
-  // Choosing this device's time is the confirmation, measured against the clock just set.
-  $("clock-this-device").addEventListener("click", quietly(async () => {
-    const answer = await timed("set");
-    if (answer?.status === "set") return confirm();
-    if (answer === null) return show(null);
-    const refusal = $("clock-set-" + answer.reason);
-    show(refusal?.id ?? "clock-set-unknown");
-    await compare();
-  }));
-  // Any answer but the waiting one means the wait is over. A look that fails, or stalls past its
-  // deadline, is tried again at the next turn. A refused try drops the confirmation, which the
-  // waiting answer says: ask again then.
-  const look = async () => {
-    const stop = new AbortController();
-    const deadline = setTimeout(() => stop.abort(), 5000);
-    try {
-      const response = await fetch(destination, {
-        cache: "no-store",
-        headers: { accept: "application/json" },
-        signal: stop.signal,
-      });
-      const text = await response.text();
-      let answer = null;
-      try {
-        answer = JSON.parse(text);
-      } catch {}
-      if (answer?.error?.code !== "server.waiting_for_clock") {
-        field.value = "";
-        return location.replace(destination);
-      }
-      if (answer.error.params?.confirmed === false && !$("clock-confirmed").hidden) {
-        show(null);
-        void quietly(compare)();
-      }
-    } catch {
-    } finally {
-      clearTimeout(deadline);
-    }
-    setTimeout(look, 5000);
-  };
-  setTimeout(look, 5000);
-})();
-</script>
-`,
+      title,
+      body:
+        setupEntry === undefined
+          ? `<p role="alert">${escapeHtml(unavailable)}</p>${leaveWhenDone(destination)}`
+          : `<div id="restore-clock-waiting" data-restore-clock="${mount}"></div>
+<script>document.getElementById("restore-clock-waiting").dataset.receivedAt = performance.now();</script>
+<script type="module" src="${RESTORE_CLOCK_ASSETS}/${setupEntry}"></script>`,
     },
     query,
   );

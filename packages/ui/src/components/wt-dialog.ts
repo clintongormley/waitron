@@ -843,7 +843,7 @@ export class WtDialog extends LitElement {
   private renderHeading() {
     return html`${
       this.heading
-        ? html`<div class="heading-row">
+        ? html`<div class="heading-row" part="heading-row">
             <slot name="heading-icon"></slot>
             <h2 id=${this.headingId}>${this.heading}</h2>
             <slot name="help" @slotchange=${this.updateHasHelp}></slot>

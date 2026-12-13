@@ -42,7 +42,9 @@ async function settle(el: TillBoxTimeDialog): Promise<void> {
 }
 
 async function press(el: TillBoxTimeDialog, name: string): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-box-time="${name}"]`)!.click();
+  el.shadowRoot!.querySelector("wt-box-time-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>(`[data-box-time="${name}"]`)!
+    .click();
   await settle(el);
 }
 

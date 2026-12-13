@@ -96,7 +96,7 @@ const refused = { error: { code: "promotion.break_glass_invalid", params: {} } }
 
 describe("the restore's waiting app: pages", () => {
   it.each(["/", "/devices", "/pos/anything"])(
-    "answers %s with the waiting page in English, asking for the key",
+    "answers %s with the waiting page even without built Setup assets",
     async (path) => {
       const { app } = await waiting();
       const res = await app.request(path, { headers: { ...html, "accept-language": "en-GB" } });
@@ -110,19 +110,18 @@ describe("the restore's waiting app: pages", () => {
       expect(body).toContain(
         "<h1>The box is restoring your backup and is waiting to confirm its time.</h1>",
       );
-      expect(body).toContain(
-        escapeHtml(
-          "So that no invoice series is ever repeated, it creates its new series only once its time is confirmed. It carries on by itself once it can check its time over the internet, or once its time is confirmed on the page where the restore was started. If that page is closed, type the master key below to confirm the time from this device.",
-        ),
-      );
-      expect(body).toContain(escapeHtml("Master key"));
-      expect(body).toMatch(/<input [^>]*type="password"[^>]*name="master-key"/);
+      expect(body).toContain(escapeHtml(START_CLOCK_WAITING_WORDS["en-GB"].unavailable));
+      expect(body).not.toContain('name="master-key"');
       expect(body).not.toContain('type="file"');
     },
   );
 
   it("answers in Spanish to a Spanish browser", async () => {
-    const { app } = await waiting();
+    const log = vi.fn();
+    const { app } = await waiting({ log });
+    expect(log).toHaveBeenCalledWith("warn", "server.restore_clock_ui_unavailable", {
+      variable: "WAITRON_SETUP_APP_DIR",
+    });
     const res = await app.request("/", { headers: { ...html, "accept-language": "es" } });
     expect(res.status).toBe(503);
     expect(res.headers.get("vary")).toContain("Accept-Language");
@@ -130,9 +129,7 @@ describe("the restore's waiting app: pages", () => {
     expect(body).toContain(`<html lang="es-ES">`);
     const words = START_CLOCK_WAITING_WORDS["es-ES"];
     expect(body).toContain(`<h1>${escapeHtml(words.title)}</h1>`);
-    expect(body).toContain(escapeHtml(words.why));
-    expect(body).toContain(escapeHtml(words.keyLabel));
-    expect(body).toContain(escapeHtml(words.confirm));
+    expect(body).toContain(escapeHtml(words.unavailable));
   });
 
   it.each([

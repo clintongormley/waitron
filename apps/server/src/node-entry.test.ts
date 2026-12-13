@@ -3339,14 +3339,31 @@ describe("a restore's start that waits to confirm its time", () => {
   }
 
   it("waits through three refusals for a second clock, uncounted, then places the copy and starts", async () => {
-    const start = await waitingStart([
-      "second_clock_missing",
-      "second_clock_missing",
-      "second_clock_missing",
-    ]);
-    start.timeService.synchronised = true;
-    await start.advanceTo(180_000);
-    await start.settled;
+    const setupAppDir = await mkdtemp(join(tmpdir(), "wt-entry-wait-setup-"));
+    const setupScript = "export {};";
+    await mkdir(join(setupAppDir, ".vite"));
+    await mkdir(join(setupAppDir, "assets"));
+    await writeFile(
+      join(setupAppDir, ".vite", "manifest.json"),
+      JSON.stringify({
+        "index.html": { file: "assets/index-wait.js" },
+      }),
+    );
+    await writeFile(join(setupAppDir, "assets", "index-wait.js"), setupScript);
+    const start = await waitingStart(
+      ["second_clock_missing", "second_clock_missing", "second_clock_missing"],
+      { baseEnv: { WAITRON_SETUP_APP_DIR: setupAppDir } },
+    );
+    try {
+      await start.advanceTo(0);
+      const asset = await start.app().request("/restore-clock-ui/assets/index-wait.js");
+      expect(await asset.text()).toBe(setupScript);
+    } finally {
+      start.timeService.synchronised = true;
+      await start.advanceTo(180_000);
+      await start.settled;
+      await rm(setupAppDir, { recursive: true, force: true });
+    }
     const unwaited = await unwaitedStart();
 
     expect(start.runStagedRestore).toHaveBeenCalledTimes(4);

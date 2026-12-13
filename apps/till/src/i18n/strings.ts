@@ -1,4 +1,5 @@
 import { DASHBOARD_NAMES, dietName, NEW_TAB_LINK_LABELS } from "@waitron/shared";
+import { enBoxTimeWords, esBoxTimeWords } from "@waitron/ui/src/i18n/box-time.js";
 import {
   hoursViewCatalan,
   hoursViewEnglish,
@@ -31,6 +32,7 @@ import {
 // keys, and `es` is typed `Record<StringKey, string>`, so a key added without its Spanish sibling
 // fails typecheck.
 export const en = {
+  ...enBoxTimeWords,
   ...hoursViewEnglish,
   "problem_report.title": "Report a problem",
   "problem_report.description": "What happened?",
@@ -3037,25 +3039,6 @@ export const en = {
   "payments_paused.title": "Payments are paused",
   "payments_paused.order_open": "The order stays open.",
   "payments_paused.close": "Close",
-  "box_time.title": "Check the time",
-  "box_time.loading": "Reading the box's time…",
-  "box_time.important": "It is very important that the time on the box is correct.",
-  "box_time.server_says": "The box's clock says the current date and time is:",
-  "box_time.device_says": "This device's clock says the current date and time is:",
-  "box_time.which_correct": "Which is correct:",
-  "box_time.server": "The box",
-  "box_time.device": "This device",
-  "box_time.both_wrong": "Both times are wrong",
-  "box_time.is_correct": "Is this time correct:",
-  "box_time.no": "No",
-  "box_time.yes": "Yes",
-  "box_time.correct_device":
-    "Please correct the time on this device and then reconnect to the box.",
-  "box_time.set_to": "The box's clock is set to {after}.",
-  "box_time.confirmed": "The box's time is confirmed.",
-  "box_time.close": "Close",
-  "box_time.check_again": "Check again",
-  "box_time.admin": "Administrator sign-in",
   "box_time.admin_refused.pin_invalid": "Wrong PIN.",
   "box_time.admin_refused.pin_throttled": "Too many wrong PINs.",
   "box_time.admin_refused.not_permitted":
@@ -3124,6 +3107,7 @@ export type StringKey = keyof typeof en;
 
 // Typed `Record<StringKey, string>`, not Partial, so an untranslated key fails typecheck.
 export const es: Record<StringKey, string> = {
+  ...esBoxTimeWords,
   ...hoursViewSpanish,
   "problem_report.title": "Informar de un problema",
   "problem_report.description": "¿Qué ha pasado?",
@@ -6130,25 +6114,6 @@ export const es: Record<StringKey, string> = {
   "payments_paused.title": "Los cobros están en pausa",
   "payments_paused.order_open": "El pedido sigue abierto.",
   "payments_paused.close": "Cerrar",
-  "box_time.title": "Comprobar la hora",
-  "box_time.loading": "Leyendo la hora del servidor…",
-  "box_time.important": "Es muy importante que la hora del servidor sea correcta.",
-  "box_time.server_says": "El reloj del servidor dice que la fecha y la hora actuales son:",
-  "box_time.device_says": "El reloj de este dispositivo dice que la fecha y la hora actuales son:",
-  "box_time.which_correct": "¿Cuál es la correcta?",
-  "box_time.server": "El servidor",
-  "box_time.device": "Este dispositivo",
-  "box_time.both_wrong": "Las dos horas están mal",
-  "box_time.is_correct": "¿Es correcta esta hora?",
-  "box_time.no": "No",
-  "box_time.yes": "Sí",
-  "box_time.correct_device":
-    "Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
-  "box_time.set_to": "El reloj del servidor marca ahora {after}.",
-  "box_time.confirmed": "La hora del servidor está confirmada.",
-  "box_time.close": "Cerrar",
-  "box_time.check_again": "Comprobar otra vez",
-  "box_time.admin": "Acceso de administrador",
   "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
   "box_time.admin_refused.pin_throttled": "Demasiados PIN incorrectos.",
   "box_time.admin_refused.not_permitted":

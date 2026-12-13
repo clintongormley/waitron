@@ -19,15 +19,6 @@ describe("restore's clock-waiting page wording", () => {
     );
   });
 
-  it("ends its explanation asking for the master key", () => {
-    expect(START_CLOCK_WAITING_WORDS["en-GB"].why).toMatch(
-      / If that page is closed, type the master key below to confirm the time from this device\.$/,
-    );
-    expect(START_CLOCK_WAITING_WORDS["es-ES"].why).toMatch(
-      / Si esa página está cerrada, escribe abajo la clave maestra para confirmar la hora desde este dispositivo\.$/,
-    );
-  });
-
   it("never calls the key a node recovery key", () => {
     for (const { setReasons, ...words } of Object.values(START_CLOCK_WAITING_WORDS))
       for (const text of [...Object.values(words), ...Object.values(setReasons)])

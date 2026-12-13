@@ -1486,6 +1486,9 @@ Opt into `fixed-heading` on `wt-dialog` or `wt-modal` to keep the heading, descr
 above the scrolling body. Opt into `sticky` on `wt-tabs` to keep its strip at the top of that
 scroller. Both options default off.
 
+`wt-dialog` exposes `::part(heading-row)` for the flex row that holds the heading and `help` slot.
+The restore time check uses that part to place the language links at the trailing edge.
+
 Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick list. Include
 `baseStyles` in the component for the shared keyboard focus ring and row sizing. **Select all
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row
@@ -1652,6 +1655,10 @@ primitive, follow this pattern.
 A closed pick-several field's accessible name includes every picked name. A combobox option's `icon`
 appears in the open list and its picked field or link trigger; use `iconLabel` when the icon carries
 meaning, otherwise the icon is decorative.
+
+### Check the time
+
+Use `wt-box-time-dialog` with `locale`, `open` and a `view`. An asking view supplies both epoch readings, the host’s decision about whether they differ, and any refusal or pending action. In an asking view, `checkAgain` gives the device-correction step a way to refresh the readings. Listen for `wt-box-time-action` and read `detail.action`. The host checks authority and sends clock requests. Set `required` to remove dismissal and `seconds` to display seconds in both readings. The restore host slots its language links into the window heading so they remain reachable while it is open.
 
 ### Accessible names (`wt-button`, `wt-dialog`, `wt-input`, `wt-combobox`)
 

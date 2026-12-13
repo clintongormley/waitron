@@ -8,6 +8,8 @@ import "./setup-app.js";
 import "./screens/handover-screen.js";
 import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
 import { setLocale } from "./i18n/t.js";
+import { type RestoreClockPage } from "./screens/restore-clock-waiting.js";
+import "./screens/restore-clock-waiting.js";
 
 applyTokens(document.documentElement);
 startThemeChoice(document.documentElement);
@@ -21,6 +23,22 @@ const transport = createInstrumentedFetch(
 installErrorCapture(window, diag);
 startWithPopover(
   () => {
+    const waiting = document.querySelector<HTMLElement>("#restore-clock-waiting");
+    if (waiting?.dataset.restoreClock !== undefined) {
+      setLocale(document.documentElement.lang);
+      const languages = document.querySelector(".box-languages");
+      const page = JSON.parse(waiting.dataset.restoreClock) as RestoreClockPage;
+      const receivedAt = Number(waiting.dataset.receivedAt);
+      // The box's reading predates the bundle, so carry it forward over the wait for the script.
+      if (Number.isFinite(receivedAt)) page.boxAt += Math.max(0, performance.now() - receivedAt);
+      render(
+        html`<setup-restore-clock-waiting .page=${page} .api=${new SetupApi("", transport)}
+          >${languages}</setup-restore-clock-waiting
+        >`,
+        waiting,
+      );
+      return;
+    }
     const emergency = location.pathname === "/handover/emergency";
     const operation = /^\/handover\/([^/]+)$/.exec(location.pathname);
     if (emergency || operation) {

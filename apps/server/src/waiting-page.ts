@@ -49,7 +49,7 @@ export function pageReturnPath(value: unknown): string {
   return url.pathname + url.search;
 }
 
-function leaveWhenDone(destination: string): string {
+export function leaveWhenDone(destination: string): string {
   return `<script>
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
