@@ -753,6 +753,7 @@ async function runAdmittedEntry(
               stateDir: deps.stateDir,
               setBoxClock: setter,
               log: deps.log,
+              setupAppDir: readVariable(deps.baseEnv, "WAITRON_SETUP_APP_DIR"),
               earliestMs: () => chosenMinuteMs,
             });
             const served = await deps.serveStartClockWaiting(page.app, transport);

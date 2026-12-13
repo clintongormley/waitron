@@ -57,7 +57,8 @@ const refusing =
 
 const flat = (node: Element | null | undefined) =>
   (node?.textContent ?? "").replace(/[ \t\n\r]+/g, " ").trim();
-const root = (el: TillBoxTimeDialog) => el.shadowRoot!;
+const root = (el: TillBoxTimeDialog) =>
+  el.shadowRoot!.querySelector("wt-box-time-dialog")!.shadowRoot!;
 const words = (el: TillBoxTimeDialog) => flat(root(el).querySelector("[data-box-time-words]"));
 const shownError = (el: TillBoxTimeDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")?.error ?? "";
@@ -509,7 +510,7 @@ describe("till-box-time-dialog", () => {
 
   describe("an administrator signing in here", () => {
     const pinDialog = (el: TillBoxTimeDialog) =>
-      root(el).querySelector<HTMLElement & { error: string | null }>(
+      el.shadowRoot!.querySelector<HTMLElement & { error: string | null }>(
         "till-supervisor-override-dialog",
       );
 

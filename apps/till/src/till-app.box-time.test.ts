@@ -109,12 +109,18 @@ describe("the till's Check the time", () => {
     expect(opened).not.toBeNull();
     await settle(el);
     const reads = getDeviceEquipment.mock.calls.length;
-    opened.shadowRoot!.querySelector<HTMLElement>('[data-box-time="yes"]')!.click();
+    opened
+      .shadowRoot!.querySelector("wt-box-time-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-box-time="yes"]')!
+      .click();
     await settle(el);
     expect(boxClockConfirm).toHaveBeenCalledTimes(1);
     expect(getDeviceEquipment.mock.calls.length).toBe(reads + 1);
     await vi.waitFor(() => expect(strip(el)!.checkTimeOffered).toBe(false));
-    opened.shadowRoot!.querySelector<HTMLElement>('[data-box-time="close"]')!.click();
+    opened
+      .shadowRoot!.querySelector("wt-box-time-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-box-time="close"]')!
+      .click();
     await settle(el);
     expect(dialog(el)).toBeNull();
   });
@@ -150,11 +156,16 @@ describe("Check the time's buttons, in Spanish", () => {
     await settle(el);
     const opened = dialog(el)!;
     for (const name of presses) {
-      opened.shadowRoot!.querySelector<HTMLElement>(`[data-box-time="${name}"]`)!.click();
+      opened
+        .shadowRoot!.querySelector("wt-box-time-dialog")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-box-time="${name}"]`)!
+        .click();
       await settle(el);
     }
     await pageAt(width, height);
-    return opened.shadowRoot!.querySelector("wt-form-actions")!;
+    return opened
+      .shadowRoot!.querySelector("wt-box-time-dialog")!
+      .shadowRoot!.querySelector("wt-form-actions")!;
   }
 
   it.each([

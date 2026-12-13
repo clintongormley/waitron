@@ -1,7 +1,13 @@
+import {
+  catalanBoxTimeWords,
+  valencianBoxTimeWords,
+  galicianBoxTimeWords,
+} from "@waitron/ui/src/i18n/box-time.js";
 import { offlineCatalan, offlineGalician, offlineValencian } from "../offline-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanRecovery = {
+  ...catalanBoxTimeWords,
   ...offlineCatalan,
   "trust.title": "Connecta aquest dispositiu de manera segura",
   "trust.explanation": "Instal·la el certificat del servidor i torna a obrir la caixa.",
@@ -90,25 +96,6 @@ export const catalanRecovery = {
   "payments_paused.title": "Els cobraments estan en pausa",
   "payments_paused.order_open": "La comanda continua oberta.",
   "payments_paused.close": "Tanca",
-  "box_time.title": "Comprova l’hora",
-  "box_time.loading": "S’està llegint l’hora del servidor…",
-  "box_time.important": "És molt important que l’hora del servidor sigui correcta.",
-  "box_time.server_says": "Data i hora del servidor:",
-  "box_time.device_says": "Data i hora d’aquest dispositiu:",
-  "box_time.which_correct": "Quina hora és la correcta?",
-  "box_time.server": "El servidor",
-  "box_time.device": "Aquest dispositiu",
-  "box_time.both_wrong": "Cap de les dues hores és correcta",
-  "box_time.is_correct": "És correcta aquesta hora?",
-  "box_time.no": "No",
-  "box_time.yes": "Sí",
-  "box_time.correct_device":
-    "Corregeix l’hora d’aquest dispositiu i torna’t a connectar al servidor.",
-  "box_time.set_to": "El rellotge del servidor ara marca {after}.",
-  "box_time.confirmed": "S’ha confirmat l’hora del servidor.",
-  "box_time.close": "Tanca",
-  "box_time.check_again": "Torna a comprovar l’hora",
-  "box_time.admin": "Inicia la sessió com a administrador",
   "box_time.admin_refused.pin_invalid": "El PIN és incorrecte.",
   "box_time.admin_refused.pin_throttled": "Hi ha hagut massa intents amb un PIN incorrecte.",
   "box_time.admin_refused.not_permitted":
@@ -140,6 +127,7 @@ export const catalanRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianRecovery = {
+  ...valencianBoxTimeWords,
   ...offlineValencian,
   "action.open_drawer": "Obri el calaix",
   "trust.title": "Connecta este dispositiu de manera segura",
@@ -174,11 +162,6 @@ export const valencianRecovery = {
   "invoice.office_hold": "En espera en {printer} ({reason}). S’imprimirà quan estiga a punt.",
   "invoice.delivery_hold_output_full": "safata d’eixida plena",
   "invoice.delivery_hold_stopped": "parada",
-  "box_time.important": "És molt important que l’hora del servidor siga correcta.",
-  "box_time.device_says": "Data i hora d’este dispositiu:",
-  "box_time.device": "Este dispositiu",
-  "box_time.is_correct": "És correcta esta hora?",
-  "box_time.correct_device": "Corregix l’hora d’este dispositiu i torna’t a connectar al servidor.",
   "box_time.refused.target_invalid":
     "El rellotge d’este dispositiu marca {till}, una hora que no pot ser correcta.",
   "box_time.refused.host_unavailable":
@@ -198,6 +181,7 @@ export const valencianRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianRecovery = {
+  ...galicianBoxTimeWords,
   ...offlineGalician,
   "trust.title": "Conecta este dispositivo de forma segura",
   "trust.explanation": "Instala o certificado do servidor e volve abrir o punto de venda.",
@@ -289,24 +273,6 @@ export const galicianRecovery = {
   "payments_paused.title": "Os cobramentos están en pausa",
   "payments_paused.order_open": "O pedido segue aberto.",
   "payments_paused.close": "Pecha",
-  "box_time.title": "Comproba a hora",
-  "box_time.loading": "Lendo a hora do servidor…",
-  "box_time.important": "É moi importante que a hora do servidor sexa correcta.",
-  "box_time.server_says": "Data e hora do servidor:",
-  "box_time.device_says": "Data e hora deste dispositivo:",
-  "box_time.which_correct": "Cal é a hora correcta?",
-  "box_time.server": "O servidor",
-  "box_time.device": "Este dispositivo",
-  "box_time.both_wrong": "Ningunha das dúas horas é correcta",
-  "box_time.is_correct": "É correcta esta hora?",
-  "box_time.no": "Non",
-  "box_time.yes": "Si",
-  "box_time.correct_device": "Corrixe a hora deste dispositivo e volve conectarte ao servidor.",
-  "box_time.set_to": "O reloxo do servidor marca agora {after}.",
-  "box_time.confirmed": "Confirmouse a hora do servidor.",
-  "box_time.close": "Pecha",
-  "box_time.check_again": "Volve comprobar a hora",
-  "box_time.admin": "Inicia sesión como administrador",
   "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
   "box_time.admin_refused.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
   "box_time.admin_refused.not_permitted":

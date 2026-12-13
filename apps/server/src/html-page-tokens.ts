@@ -23,7 +23,6 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-color-field-fill": ["#edf5f8", "#24313a"],
   "--wt-color-field-underline": ["#7c9097", "#647c84"],
   "--wt-color-field-value": ["#231f20", "#eceef2"],
-  "--wt-color-spinner-track": "color-mix(in srgb, currentColor 40%, transparent)",
   "--wt-space-1": "4px",
   "--wt-space-2": "8px",
   "--wt-space-3": "12px",

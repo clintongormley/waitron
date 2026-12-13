@@ -1,16 +1,17 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, MediaQueryController } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import {
+  type BoxTimeAction,
+  type BoxTimeChoice,
+  type BoxTimeView,
+} from "@waitron/ui/src/components/wt-box-time-dialog.js";
+import "@waitron/ui/src/components/wt-box-time-dialog.js";
 import type { BoxClockConfirmed, StaffMember } from "../api/device-session-api.js";
 import type { ReadOptions } from "../api/till-request.js";
 import { codeMessage } from "../i18n/codes.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import { clockDateTime, t } from "../i18n/t.js";
+import { clockDateTime, currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { PHONE_WIDTH } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import "./supervisor-override-dialog.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
@@ -40,8 +41,6 @@ const AGREES_MS = 60_000;
  * steady clock: the dialog shows the box's time to the minute. */
 const KEEP_WITHIN_MS = 60_000;
 
-type Choice = "server" | "device" | "yes";
-
 type View =
   | { kind: "loading" }
   | {
@@ -51,7 +50,7 @@ type View =
       /** When `boxAt` arrived, on this till's steady clock. */
       readAt: number;
       keepOffered: boolean;
-      sending: Choice | null;
+      sending: BoxTimeChoice | null;
       /** Asked to correct this device's own time instead of choosing. */
       correcting: boolean;
     }
@@ -101,43 +100,6 @@ function refusalOf(error: unknown): { key: StringKey; checkAgain: boolean } {
  * its own. Emits `box-time-close` when it closes and `box-time-done` once the box took it. */
 @customElement("till-box-time-dialog")
 export class TillBoxTimeDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      .words p {
-        margin: 0 0 var(--wt-space-3);
-      }
-      .clocks {
-        margin: 0 0 var(--wt-space-3);
-      }
-      .clocks div {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        column-gap: var(--wt-space-3);
-        margin-block-end: var(--wt-space-2);
-      }
-      .clocks dd {
-        margin: 0;
-        font-weight: var(--wt-font-weight-medium);
-        white-space: nowrap;
-      }
-      .words p.question {
-        margin: 0 0 var(--wt-space-2);
-      }
-      wt-button[slot="cancel"] {
-        white-space: nowrap;
-      }
-      /* The empty Cancel place leaves one gap before it. */
-      wt-form-actions:not([stacked]) wt-button[data-box-time="close"]:not([slot]) {
-        margin-inline: calc(-1 * var(--wt-space-2)) auto;
-      }
-    `,
-  ];
-
-  // Upright only: on a small phone held sideways a stack covers the times above it.
-  readonly #phone = new MediaQueryController(this, `${PHONE_WIDTH} and (orientation: portrait)`);
-
   @property({ attribute: false }) api!: BoxTimeApi;
 
   @state() private view: View = { kind: "loading" };
@@ -171,7 +133,7 @@ export class TillBoxTimeDialog extends LitElement {
 
   /** A fresh challenge, since one lives only a few seconds, then the confirm with this till's time;
    * for `"server"`, the confirm asks the box to keep its own time whatever this till's says. */
-  async #send(choice: Choice): Promise<void> {
+  async #send(choice: BoxTimeChoice): Promise<void> {
     if (this.view.kind !== "ask" || this.view.sending !== null) return;
     const keep = choice === "server";
     const override = this.#override;
@@ -274,138 +236,40 @@ export class TillBoxTimeDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("box-time-close", { bubbles: true, composed: true }));
   }
 
-  #button(
-    name: string,
-    label: StringKey,
-    onClick: () => void,
-    slot?: string,
-    disabled = false,
-  ): TemplateResult {
-    return html`<wt-button
-      slot=${slot ?? nothing}
-      variant=${slot === "cancel" ? "secondary" : "primary"}
-      data-box-time=${name}
-      .disabled=${disabled}
-      @click=${onClick}
-      >${t(label)}</wt-button
-    >`;
-  }
-
-  #body(): TemplateResult {
-    const view = this.view;
-    const close = () => this.#close();
-    const stacked = this.#phone.matches;
-    switch (view.kind) {
-      case "loading":
-        return html`<div class="words" data-box-time-words><p>${t("box_time.loading")}</p></div>
-          <wt-form-actions ?stacked=${stacked}
-            >${this.#button("close", "box_time.close", close, "cancel")}</wt-form-actions
-          >`;
-      case "done":
-        return html`<div class="words" data-box-time-words><p>${view.text}</p></div>
-          <wt-form-actions ?stacked=${stacked}
-            >${this.#button("close", "box_time.close", close, "cancel")}</wt-form-actions
-          >`;
-      case "refused":
-        // The box floats, so it gives this view no size: the empty part makes it room in height, and
-        // `form-width` in width.
-        return html`<div data-refusal-steps></div>
-          <wt-form-actions ?stacked=${stacked} .error=${view.text}
-            >${this.#button("close", "box_time.close", close, "cancel")}${
-              view.checkAgain
-                ? this.#button("check-again", "box_time.check_again", () => void this.#check())
-                : nothing
-            }${view.admin ? this.#button("admin", "box_time.admin", () => void this.#askAdmin()) : nothing}</wt-form-actions
-          >`;
-      case "ask": {
-        const differs = Math.abs(view.tillAt - view.boxAt) > AGREES_MS;
-        const choice = (
-          name: string,
-          label: StringKey,
-          variant: "primary" | "secondary",
-          onClick: () => void,
-          sends?: Choice,
-        ) =>
-          html`<wt-button
-            variant=${variant}
-            data-box-time=${name}
-            .loading=${sends !== undefined && view.sending === sends}
-            .disabled=${view.sending !== null}
-            @click=${onClick}
-            >${t(label)}</wt-button
-          >`;
-        const correct = () => this.#correctDevice();
-        // The three choices need the whole row to wrap beside Close.
-        const closeButton =
-          differs && !view.correcting
-            ? choice("close", "box_time.close", "secondary", close)
-            : this.#button("close", "box_time.close", close, "cancel", view.sending !== null);
-        return html`<div class="words" data-box-time-words>
-            <p>${t("box_time.important")}</p>
-            <dl class="clocks">
-              <div>
-                <dt>${t("box_time.server_says")}</dt>
-                <dd>${clockDateTime(view.boxAt)}</dd>
-              </div>
-              <div>
-                <dt>${t("box_time.device_says")}</dt>
-                <dd>${clockDateTime(view.tillAt)}</dd>
-              </div>
-            </dl>
-            <p class="question">
-              ${t(
-                view.correcting
-                  ? "box_time.correct_device"
-                  : differs
-                    ? "box_time.which_correct"
-                    : "box_time.is_correct",
-              )}
-            </p>
-          </div>
-          <wt-form-actions ?stacked=${stacked}
-            >${closeButton}${
-              view.correcting
-                ? nothing
-                : differs
-                  ? html`${choice(
-                      "server",
-                      "box_time.server",
-                      "primary",
-                      view.keepOffered ? () => void this.#send("server") : correct,
-                      view.keepOffered ? "server" : undefined,
-                    )}${choice(
-                      "device",
-                      "box_time.device",
-                      "primary",
-                      () => void this.#send("device"),
-                      "device",
-                    )}${choice("both-wrong", "box_time.both_wrong", "secondary", correct)}`
-                  : html`${choice("no", "box_time.no", "secondary", correct)}${choice(
-                      "yes",
-                      "box_time.yes",
-                      "primary",
-                      () => void this.#send("yes"),
-                      "yes",
-                    )}`
-            }</wt-form-actions
-          >`;
-      }
+  #action(event: CustomEvent<{ action: BoxTimeAction }>): void {
+    event.stopPropagation();
+    const { action } = event.detail;
+    switch (action) {
+      case "close":
+        return this.#close();
+      case "correct":
+        return this.#correctDevice();
+      case "check-again":
+        return void this.#check();
+      case "admin":
+        return void this.#askAdmin();
+      default:
+        return void this.#send(action);
     }
   }
 
   override render(): TemplateResult {
-    return html`<wt-dialog
+    const view: BoxTimeView =
+      this.view.kind === "ask"
+        ? {
+            ...this.view,
+            deviceAt: this.view.tillAt,
+            differs: Math.abs(this.view.tillAt - this.view.boxAt) > AGREES_MS,
+            sending: this.view.sending ?? undefined,
+          }
+        : this.view;
+    return html`<wt-box-time-dialog
         ${trackDialog()}
         .open=${this.active}
-        .heading=${t("box_time.title")}
-        ?form-width=${this.view.kind === "refused"}
-        .dismissible=${!(this.view.kind === "ask" && this.view.sending !== null)}
-        ?dismiss-on-backdrop=${this.view.kind === "ask" && !this.view.correcting}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          if (event.target === event.currentTarget) this.#close();
-        }}
-        >${this.#body()}</wt-dialog
+        .view=${view}
+        .locale=${currentLocale()}
+        @wt-box-time-action=${this.#action}
+      ></wt-box-time-dialog
       >${
         this.admins === null
           ? nothing

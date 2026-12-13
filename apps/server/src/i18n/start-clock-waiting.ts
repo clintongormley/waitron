@@ -2,19 +2,10 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
   title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirmi l’hora.",
-  why: "Per evitar que es repeteixi cap sèrie de facturació, el servidor només crea les noves sèries quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes a la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra a sota per confirmar l’hora des d’aquest dispositiu.",
   keyLabel: "Clau mestra",
   keyRefused: "La clau mestra és incorrecta.",
   wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
   keyContinue: "Continua",
-  waitingForClock:
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
-  deviceClockWrong: "Si l’hora d’aquest dispositiu és incorrecta, corregeix-la primer.",
-  deviceTime: "Hora d’aquest dispositiu:",
-  serverTime: "Hora del servidor:",
-  confirm: "Confirma l’hora",
-  thisDevice: "Aquest dispositiu",
-  confirmed: "Hora confirmada. El servidor continua la restauració automàticament.",
   onBox: "Aquesta pantalla és al mateix servidor i la seva hora no compta.",
   setRefused: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   setReasons: {
@@ -39,20 +30,12 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     WaitingUiLocale,
     {
       title: string;
-      why: string;
       keyLabel: string;
       /** A wrong key with no name staged for the backup. */
       keyRefused: string;
       /** `{keyName}` stands for the backup's master key's name. */
       wrongKey: string;
       keyContinue: string;
-      waitingForClock: string;
-      deviceClockWrong: string;
-      deviceTime: string;
-      serverTime: string;
-      confirm: string;
-      thisDevice: string;
-      confirmed: string;
       onBox: string;
       setRefused: string;
       setReasons: Readonly<
@@ -76,19 +59,10 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
 > = {
   "en-GB": {
     title: "The box is restoring your backup and is waiting to confirm its time.",
-    why: "So that no invoice series is ever repeated, it creates its new series only once its time is confirmed. It carries on by itself once it can check its time over the internet, or once its time is confirmed on the page where the restore was started. If that page is closed, type the master key below to confirm the time from this device.",
     keyLabel: "Master key",
     keyRefused: "Wrong master key.",
     wrongKey: "Wrong master key. The expected key is dated {keyName}.",
     keyContinue: "Continue",
-    waitingForClock:
-      "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
-    deviceClockWrong: "If this device's time is wrong, correct it first.",
-    deviceTime: "This device's time:",
-    serverTime: "The box's time:",
-    confirm: "Confirm the time",
-    thisDevice: "This device",
-    confirmed: "Time confirmed. The box carries on with the restore by itself.",
     onBox: "This screen is on the box itself, so its time does not count.",
     setRefused: "Request unsuccessful, please try again.",
     setReasons: {
@@ -108,19 +82,10 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
   },
   "es-ES": {
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
-    why: "Para que ninguna serie de facturas se repita, solo crea sus series nuevas cuando su hora está confirmada. Sigue solo en cuanto pueda comprobar su hora por internet, o cuando se confirme su hora en la página donde se empezó la restauración. Si esa página está cerrada, escribe abajo la clave maestra para confirmar la hora desde este dispositivo.",
     keyLabel: "Clave maestra",
     keyRefused: "Clave maestra incorrecta.",
     wrongKey: "Clave maestra incorrecta. La clave esperada es la del {keyName}.",
     keyContinue: "Continuar",
-    waitingForClock:
-      "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
-    deviceClockWrong: "Si la hora de este dispositivo está mal, corrígela primero.",
-    deviceTime: "Hora de este dispositivo:",
-    serverTime: "Hora del servidor:",
-    confirm: "Confirmar la hora",
-    thisDevice: "Este dispositivo",
-    confirmed: "Hora confirmada. El servidor sigue solo con la restauración.",
     onBox: "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
     setRefused: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     setReasons: {
@@ -143,12 +108,6 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
   "ca-ES-valencia": {
     ...catalan,
     title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirme l’hora.",
-    why: "Per a evitar que es repetisca cap sèrie de facturació, el servidor només crea les noves sèries quan té l’hora confirmada. Continua sol quan pot comprovar l’hora per internet o quan la confirmes en la pàgina on has iniciat la restauració. Si has tancat aquella pàgina, escriu la clau mestra davall per a confirmar l’hora des d’este dispositiu.",
-    waitingForClock:
-      "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
-    deviceClockWrong: "Si l’hora d’este dispositiu és incorrecta, corregix-la primer.",
-    deviceTime: "Hora d’este dispositiu:",
-    thisDevice: "Este dispositiu",
     onBox: "Esta pantalla està en el mateix servidor i la seua hora no compta.",
     setReasons: {
       ...catalan.setReasons,

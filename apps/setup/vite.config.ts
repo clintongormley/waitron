@@ -11,14 +11,13 @@ import { viteNpmNotices } from "../../scripts/npm-bundle-notices.mjs";
 
 export default defineConfig(({ command, mode }) => ({
   plugins: [devCrossAppLinks("setup"), devLoopbackTwin(), viteNpmNotices()],
-  ...(mode === "emergency"
-    ? {
-        build: {
+  build:
+    mode === "emergency"
+      ? {
           outDir: "emergency/dist",
           rollupOptions: { input: fileURLToPath(new URL("emergency.html", import.meta.url)) },
-        },
-      }
-    : {}),
+        }
+      : { manifest: true },
   // Shared brand assets — see the till config for the full rationale.
   publicDir: fileURLToPath(new URL("../../packages/ui/brand/public", import.meta.url)),
   base: command === "serve" ? "/setup/" : "./",
