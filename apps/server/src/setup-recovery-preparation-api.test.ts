@@ -98,6 +98,16 @@ function request(source: unknown = bucket, input: unknown = preparation, headers
   };
 }
 const path = "/setup-api/recovery/preparation";
+const checkPath = "/setup-api/recovery/source-check";
+const stagedId = "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11";
+const stagedCheck = { source: { kind: "staged", stagedId } };
+function checkRequest(body: unknown = stagedCheck, headers = {}) {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  };
+}
 it("prepares a bucket recovery within the existing setup hold without reflecting secrets", async () => {
   const { app, execute, log } = fixture();
   const response = await app.request(path, request(), tls());
@@ -150,7 +160,8 @@ it("forwards a managed Cloud point without accepting client-supplied archive cre
 it.each(["plain", "forwarded", "origin", "site"])(
   "refuses %s transport before consuming recovery secrets",
   async (fault) => {
-    const { app, execute } = fixture();
+    const checkRecoverySource = vi.fn(async () => {});
+    const { app, execute } = fixture({ checkRecoverySource });
     const headers =
       fault === "forwarded"
         ? { "x-forwarded-proto": "https" }
@@ -159,14 +170,22 @@ it.each(["plain", "forwarded", "origin", "site"])(
           : fault === "site"
             ? { "sec-fetch-site": "cross-site" }
             : {};
-    const response = await app.request(
-      path,
-      request(bucket, preparation, headers),
-      fault === "plain" || fault === "forwarded" ? undefined : tls(),
-    );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: { code: "setup.owner_required", params: {} } });
+    for (const [route, init] of [
+      [path, request(bucket, preparation, headers)],
+      [checkPath, checkRequest(stagedCheck, headers)],
+    ] as const) {
+      const response = await app.request(
+        route,
+        init,
+        fault === "plain" || fault === "forwarded" ? undefined : tls(),
+      );
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: { code: "setup.owner_required", params: {} },
+      });
+    }
     expect(execute).not.toHaveBeenCalled();
+    expect(checkRecoverySource).not.toHaveBeenCalled();
   },
 );
 it.each([
@@ -192,7 +211,6 @@ it("keeps the endpoint unavailable when the owned recovery host is absent", asyn
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
 });
 
-const stagedId = "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11";
 function stageFixture() {
   const stageRecovery = vi.fn(async () => ({ stagedId }));
   const discardStagedRecovery = vi.fn(async () => {});
@@ -802,4 +820,88 @@ it("refuses a preparation, and a stage queued behind it, once a restore is stage
   ]);
   expect(stageRecovery).not.toHaveBeenCalled();
   expect(execute).not.toHaveBeenCalled();
+});
+
+it("answers clear for a quiet source, keeping the request's cancellation", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app } = fixture({ checkRecoverySource });
+  const response = await app.request(checkPath, checkRequest(), tls());
+  expect([response.status, await response.json()]).toEqual([200, { status: "clear" }]);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(checkRecoverySource).toHaveBeenCalledWith(stagedCheck.source, expect.any(AbortSignal));
+  const fromCloud = await app.request(checkPath, checkRequest({ source: cloud }), tls());
+  expect([fromCloud.status, await fromCloud.json()]).toEqual([200, { status: "clear" }]);
+  expect(checkRecoverySource).toHaveBeenLastCalledWith(cloud, expect.any(AbortSignal));
+});
+it("never logs a Cloud source's master key, even when the check refuses", async () => {
+  const checkRecoverySource = vi.fn(async () => {
+    throw new AppError("restore.stream_source_live", { lastChangeAt: "2026-10-16T13:38:00.000Z" });
+  });
+  const { app, log } = fixture({ checkRecoverySource });
+  const response = await app.request(checkPath, checkRequest({ source: cloud }), tls());
+  expect(response.status).toBe(409);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(log).toHaveBeenCalled();
+  expect(JSON.stringify(log.mock.calls)).not.toContain(cloud.masterKey);
+});
+it("refuses a body with any other field, or that is not JSON", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app } = fixture({ checkRecoverySource });
+  for (const body of [
+    { ...stagedCheck, preparation },
+    { source: { kind: "staged", stagedId, extra: true } },
+    { source: bucket },
+  ]) {
+    const response = await app.request(checkPath, checkRequest(body), tls());
+    expect([response.status, await response.json()]).toEqual([400, invalidField("body")]);
+  }
+  const notJson = await app.request(
+    checkPath,
+    checkRequest(stagedCheck, { "content-type": "text/plain" }),
+    tls(),
+  );
+  expect([notJson.status, await notJson.json()]).toEqual([400, invalidField("body")]);
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+});
+it("refuses while another setup request runs", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const requestRestart = vi.fn();
+  const { app } = fixture({
+    checkRecoverySource,
+    stageRecovery: vi.fn(async () => ({ stagedId })),
+    stageRestore: async () => {},
+    requestRestart,
+  });
+  expect((await app.request("/setup-api/restore", await restoreRequest())).status).toBe(202);
+  await vi.waitFor(() => expect(requestRestart).toHaveBeenCalledOnce());
+  const response = await app.request(checkPath, checkRequest(), tls());
+  expect([response.status, await response.json()]).toEqual([
+    409,
+    { error: { code: "setup.already_provisioning", params: {} } },
+  ]);
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+});
+it("refuses a Cloud source without its master key, as preparation does", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app, execute } = fixture({ checkRecoverySource });
+  for (const source of [
+    { ...cloud, masterKey: "" },
+    { ...cloud, pointId: "latest" },
+  ]) {
+    const prepared = await app.request(path, request(source), tls());
+    const checked = await app.request(checkPath, checkRequest({ source }), tls());
+    const answer = [checked.status, await checked.json()];
+    expect(answer[0]).toBe(400);
+    expect(answer).toEqual([prepared.status, await prepared.json()]);
+  }
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+  expect(execute).not.toHaveBeenCalled();
+});
+it("keeps the source check unavailable without its host", async () => {
+  const { app } = fixture();
+  const response = await app.request(checkPath, checkRequest(), tls());
+  expect([response.status, await response.json()]).toEqual([
+    503,
+    { error: { code: "setup.not_ready", params: {} } },
+  ]);
 });

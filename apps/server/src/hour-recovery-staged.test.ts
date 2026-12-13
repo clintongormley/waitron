@@ -15,7 +15,7 @@ import { selectPastWaits } from "./testing/hour-test-clock.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { mkdtempSync, rmSync } from "node:fs";
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
@@ -31,12 +31,21 @@ import * as restore from "./restore.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { mountSetup } from "./setup-api.js";
 import { buildManifest } from "./backup-manifest.js";
+import type { ArchiveFileRestoreRequest } from "./restore-request.js";
+import { openingKeyFor } from "./backup-file-key.js";
 
 import { decodeMasterKeyCode } from "@waitron/shared";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { recoveryArchiveSourceId } from "./recovery-source.js";
 import { migrationsRootWith } from "./testing/migrations-ahead.js";
+import { withTransaction } from "@waitron/db";
+import { loadKeyRing } from "@waitron/credentials";
+import { generateNodeKeyPair } from "@waitron/membership";
+import { generationPrefix, signPointer, type ObjectStore } from "@waitron/stream";
+import type { MemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { locationWrittenAt } from "./testing/stream-location.js";
+import { deleteStreamSettings, readStreamSettings, writeStreamSettings } from "./stream-host.js";
 
 const preview = vi.hoisted(() => ({ seen: [] as string[], fail: false }));
 vi.mock("./recovery-backup-preview.js", async (original) => {
@@ -129,7 +138,7 @@ async function olderBackup() {
   return { artifact, dumpSha: createHash("sha256").update(dump).digest("hex") };
 }
 
-async function stagedHost(older = false) {
+async function stagedHost(older = false, openStore?: () => ObjectStore) {
   const f = await archiveHost("archive", "master-key");
   const backup = older ? await olderBackup() : undefined;
   const artifact = backup?.artifact ?? f.restore.artifact;
@@ -138,13 +147,30 @@ async function stagedHost(older = false) {
   vi.setSystemTime(new Date("2026-10-16T13:40:00Z"));
   const stagingDir = join(root, "interactive-validation");
   const coordinator = createFirstSetupCoordinator();
+  const cloudReads: string[] = [];
   const recovery = createSetupRecoveryPreparation({
     ...f.roots,
     stagingDir,
     modules: ALL_MODULES,
     migrationsRoot: older ? codeAhead : null,
     coordinator,
-    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+    cloudRecovery: {
+      preview: async <T>(
+        review: (request: ArchiveFileRestoreRequest) => Promise<T>,
+        pointId: string,
+      ) => {
+        cloudReads.push(pointId);
+        const artifactPath = join(await mkdtemp(join(root, "cloud-download-")), "artifact");
+        await writeFile(artifactPath, artifact);
+        return review({
+          kind: "archive-file",
+          artifactPath,
+          recoveryKey: await openingKeyFor({ artifactPath }, key.secret),
+          environment: "preproduction",
+        });
+      },
+    },
+    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {}, openStore },
   });
   const app = new Hono();
   mountSetup(
@@ -212,13 +238,32 @@ async function stagedHost(older = false) {
     expect(dirs).toHaveLength(1);
     return join(stagingDir, "staged-recovery", dirs[0]!, "venue.db");
   };
-  return { f, recovery, stagingDir, artifact, stage, send, ok, bodies, stagedDatabase, backup };
+  return {
+    f,
+    recovery,
+    stagingDir,
+    artifact,
+    stage,
+    send,
+    ok,
+    bodies,
+    stagedDatabase,
+    backup,
+    cloudReads,
+  };
 }
 
 const sha = async (path: string) =>
   createHash("sha256")
     .update(await readFile(path))
     .digest("hex");
+// A request that wrote would change the database file or leave rows in its write-ahead log.
+const workingBytes = async (working: string) => {
+  const names = (await readdir(working)).filter((name) => /^venue\.db(-wal)?$/.test(name));
+  const hash = createHash("sha256");
+  for (const name of names.sort()) hash.update(name).update(await readFile(join(working, name)));
+  return hash.digest("hex");
+};
 const refusal = { error: { code: "setup.request_invalid", params: { field: "stagedId" } } };
 const missing = {
   status: 409,
@@ -394,15 +439,7 @@ describe("a staged backup for the restore's clock requests", () => {
     recoveryState.reads = 0;
     const { stagedId } = await h.ok(h.stage());
     const working = join(dirname(await h.stagedDatabase()), "working");
-    // A request that wrote would change the database file or leave rows in its write-ahead log.
-    const bytes = async () => {
-      const names = (await readdir(working)).filter((name) => /^venue\.db(-wal)?$/.test(name));
-      const hash = createHash("sha256");
-      for (const name of names.sort())
-        hash.update(name).update(await readFile(join(working, name)));
-      return hash.digest("hex");
-    };
-    const before = await bytes();
+    const before = await workingBytes(working);
     agreeInternet();
     const selected = await selectPastWaits(clock, async () => {
       const challenge = await h.ok(h.send(stagedId, { action: "clock-challenge" }));
@@ -418,7 +455,7 @@ describe("a staged backup for the restore's clock requests", () => {
     expect(h.bodies.length).toBeGreaterThanOrEqual(3);
     expect(preview.seen).toEqual(["working"]);
     expect(recoveryState.reads).toBe(1);
-    expect(await bytes()).toBe(before);
+    expect(await workingBytes(working)).toBe(before);
   });
 
   it("clears a leftover staging folder when the box starts", async () => {
@@ -430,5 +467,142 @@ describe("a staged backup for the restore's clock requests", () => {
     await expect(readdir(join(h.stagingDir, "staged-recovery"))).rejects.toMatchObject({
       code: "ENOENT",
     });
+  });
+});
+
+describe("the old-box check on a staged copy or a Cloud backup", () => {
+  // The vault key archiveHost's backup carries in secrets/secrets.env.
+  const ring = loadKeyRing({
+    WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+    WAITRON_CREDENTIALS_KEY_VERSION: "1",
+  });
+  const signer = generateNodeKeyPair();
+  /** A staged copy whose settings name a backup location last written `minutesAgo` minutes ago. */
+  async function locationHost(minutesAgo: number) {
+    await withTransaction(suite.db, (tx) =>
+      writeStreamSettings(
+        tx,
+        ring,
+        {
+          region: "eu-west-1",
+          bucket: "venue-copy",
+          prefix: "",
+          accessKeyId: "AKIA",
+          secretAccessKey: "secret-0123456789",
+        },
+        null,
+      ),
+    );
+    const { streamId } = (await readStreamSettings(suite.db, ring))!;
+    const location: { store?: MemoryObjectStore } = {};
+    let h;
+    try {
+      h = await stagedHost(false, () => location.store!);
+    } finally {
+      await withTransaction(suite.db, (tx) => deleteStreamSettings(tx, null));
+    }
+    const lastChangeAt = new Date(Date.now() - minutesAgo * 60_000);
+    const generation = `gen-0-${node.nodeId}-20261016T090000Z`;
+    const memory = await locationWrittenAt(
+      signPointer(
+        {
+          streamId,
+          term: 0,
+          nodeId: node.nodeId,
+          generation,
+          writtenAt: lastChangeAt.toISOString(),
+          recovery: {
+            signerPublicKey: signer.publicKey,
+            keyNumber: 2,
+            masterKeyId: "1caa45f2d2fe567b",
+          },
+        },
+        signer.privateKey,
+      ),
+      lastChangeAt,
+    );
+    location.store = memory;
+    return { ...h, lastChangeAt, memory, generation };
+  }
+
+  it("checks a staged copy's backup location without staging it again", async () => {
+    const h = await locationHost(2);
+    const { stagedId } = await h.ok(h.stage());
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }),
+    ).rejects.toMatchObject({
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: h.lastChangeAt.toISOString() },
+    });
+    await h.ok(h.send(stagedId, { action: "clock-challenge" }));
+  });
+
+  it("a staged copy whose location is quiet is clear", async () => {
+    const h = await locationHost(11);
+    const { stagedId } = await h.ok(h.stage());
+    const folder = dirname(await h.stagedDatabase());
+    const files = async () => {
+      const entries = await readdir(folder, { withFileTypes: true });
+      const hashed: Record<string, string> = {};
+      for (const entry of entries)
+        if (entry.isFile()) hashed[entry.name] = await sha(join(folder, entry.name));
+      return hashed;
+    };
+    const before = await files();
+    const workingBefore = await workingBytes(join(folder, "working"));
+    expect(Object.keys(before)).toContain("venue.db");
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }),
+    ).resolves.toBeUndefined();
+    expect(await files()).toEqual(before);
+    expect(await workingBytes(join(folder, "working"))).toBe(workingBefore);
+  });
+
+  const pointId = "047bacd4-df70-4881-a835-c6dd75ae7ecf";
+  it("passes the request's cancellation to the location's listing", async () => {
+    const h = await locationHost(11);
+    const { stagedId } = await h.ok(h.stage());
+    const { signal } = new AbortController();
+    const listings = () =>
+      h.memory.calls.filter(
+        (call) => call.operation === "list" && call.key === generationPrefix(h.generation),
+      );
+    await h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }, signal);
+    await h.recovery.checkSource({ kind: "cloud", pointId, masterKey: key.secret }, signal);
+    expect(listings()).toEqual([
+      expect.objectContaining({ signal }),
+      expect.objectContaining({ signal }),
+    ]);
+  });
+
+  it("checks the location a Cloud backup names", async () => {
+    const h = await locationHost(2);
+    await expect(
+      h.recovery.checkSource({ kind: "cloud", pointId, masterKey: key.secret }),
+    ).rejects.toMatchObject({
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: h.lastChangeAt.toISOString() },
+    });
+    expect(h.cloudReads).toEqual([pointId]);
+  });
+
+  it("a Cloud backup whose location is quiet is clear", async () => {
+    const h = await locationHost(11);
+    await expect(
+      h.recovery.checkSource({ kind: "cloud", pointId, masterKey: key.secret }),
+    ).resolves.toBeUndefined();
+    expect(h.cloudReads).toEqual([pointId]);
+  });
+
+  it("a replaced or missing staged copy is refused as for preparation", async () => {
+    const h = await stagedHost();
+    const first = await h.ok(h.stage("event-a"));
+    await h.ok(h.stage("event-b"));
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: first.stagedId as string }),
+    ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "stagedId" } });
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }),
+    ).rejects.toMatchObject({ code: "restore.staged_copy_missing" });
   });
 });

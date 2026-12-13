@@ -52,6 +52,7 @@ import { runStagedRestore, stageStreamRestore } from "./restore-request.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { writeStreamSettings } from "./stream-host.js";
 import { omitStoredStreamField } from "./testing/old-stream-credential.js";
+import { locationWrittenAt } from "./testing/stream-location.js";
 
 const bulkReadGuard = vi.hoisted(() => ({ stateDir: "" }));
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -200,17 +201,12 @@ async function bucket(
     pointer?: Partial<StreamPointer>;
   } = {},
 ): Promise<MemoryObjectStore> {
-  let clock = opts.lastChangeAt ?? new Date(NOW.getTime() - 60 * 60_000);
-  const store = createMemoryObjectStore({ now: () => clock });
-  const streamId = opts.streamId ?? T.streamId;
-  const body = { ...POINTER, ...opts.pointer, streamId };
-  await writePointer(store, streamId, signPointer(body, opts.signWith ?? signer.privateKey), null);
-  await store.put(
-    `${generationPrefix(body.generation)}ltx/0/0000000000000001.ltx`,
-    Uint8Array.from([1]),
+  const body = { ...POINTER, ...opts.pointer, streamId: opts.streamId ?? T.streamId };
+  return locationWrittenAt(
+    signPointer(body, opts.signWith ?? signer.privateKey),
+    opts.lastChangeAt ?? new Date(NOW.getTime() - 60 * 60_000),
+    () => NOW,
   );
-  clock = NOW;
-  return store;
 }
 
 const copyFixture = vi.fn(async (args: RestoreGenerationArgs) => {
@@ -893,6 +889,22 @@ describe("measureBucketSkew", () => {
     expect(await measureBucketSkew(hidden, () => NOW)).toBeNull();
     expect(store.snapshot().size).toBe(0);
   });
+
+  it("rejects with the cancellation, not null, when its call is cancelled", async () => {
+    const store = createMemoryObjectStore({ now: () => NOW });
+    const cancel = new AbortController();
+    const reason = new Error("request closed");
+    const cancelled: ObjectStore = {
+      ...store,
+      put: async () => {
+        cancel.abort(reason);
+        throw new Error("backup.stream_request_failed");
+      },
+    };
+    await expect(measureBucketSkew(cancelled, () => NOW, { signal: cancel.signal })).rejects.toBe(
+      reason,
+    );
+  });
 });
 
 describe("refuseIfSourceLive", () => {
@@ -928,6 +940,106 @@ describe("refuseIfSourceLive", () => {
       oldBoxGone: false,
     });
     expect(store.calls.some((c) => c.operation === "put")).toBe(false);
+  });
+
+  it("passes the caller's cancellation to its listing and its clock probe", async () => {
+    const store = await bucket();
+    const { signal } = new AbortController();
+    const before = store.calls.length;
+    await refuseIfSourceLive({
+      store,
+      streamId: T.streamId,
+      generation: GENERATION,
+      now: () => NOW,
+      oldBoxGone: false,
+      signal,
+    });
+    expect(store.calls.slice(before).map((call) => [call.operation, call.signal])).toEqual([
+      ["list", signal],
+      ["put", signal],
+      ["list", signal],
+      ["delete", undefined],
+    ]);
+  });
+});
+
+describe("a Review's last write on the backup location", () => {
+  const ELEVEN_MINUTES_AGO = new Date(NOW.getTime() - 11 * 60_000);
+  const generationListings = (store: MemoryObjectStore) =>
+    store.calls.filter(
+      (call) => call.operation === "list" && call.key === generationPrefix(GENERATION),
+    ).length;
+
+  it("a Review reads when the location was last written from the same listing as its live check", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    const prepared = await prepareStreamRestore({
+      ...(await prepareDeps(store)),
+      readLastWrite: true,
+    });
+    try {
+      expect(prepared.lastWrittenAt).toEqual(ELEVEN_MINUTES_AGO);
+      expect(generationListings(store)).toBe(1);
+    } finally {
+      await prepared.discard();
+    }
+  });
+
+  it("a Review whose live check was skipped lists once for the last write", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    const prepared = await prepareStreamRestore({
+      ...(await prepareDeps(store, { oldBoxGone: true })),
+      readLastWrite: true,
+    });
+    try {
+      expect(prepared.lastWrittenAt).toEqual(ELEVEN_MINUTES_AGO);
+      expect(generationListings(store)).toBe(1);
+    } finally {
+      await prepared.discard();
+    }
+  });
+
+  it("a Review cancelled while listing for the last write downloads nothing", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    const cancel = new AbortController();
+    const reason = new Error("request closed");
+    const cancelling: ObjectStore = {
+      ...store,
+      list: async (prefix, call) => {
+        if (prefix !== generationPrefix(GENERATION)) return store.list(prefix, call);
+        await Promise.resolve();
+        cancel.abort(reason);
+        throw reason;
+      },
+    };
+    const download = vi.fn(async (args: RestoreGenerationArgs) => {
+      await copyFile(fixtureDb, args.outPath);
+    });
+    const deps = await prepareDeps(cancelling, {
+      oldBoxGone: true,
+      signal: cancel.signal,
+      restoreGeneration: download,
+    });
+    await expect(prepareStreamRestore({ ...deps, readLastWrite: true })).rejects.toBe(reason);
+    expect(download).not.toHaveBeenCalled();
+    await expectStateUntouched(deps.stateDir);
+  });
+
+  it("a location that cannot be listed for the last write answers none", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    store.failNext({
+      operation: "list",
+      key: generationPrefix(GENERATION),
+      error: new Error("denied"),
+    });
+    const prepared = await prepareStreamRestore({
+      ...(await prepareDeps(store, { oldBoxGone: true })),
+      readLastWrite: true,
+    });
+    try {
+      expect(prepared.lastWrittenAt).toBeNull();
+    } finally {
+      await prepared.discard();
+    }
   });
 });
 
@@ -1046,6 +1158,24 @@ describe("refuseIfArchiveSourceLive", () => {
     });
     expect(seen).toEqual([]);
     await expectStateUntouched(a.stateDir);
+  });
+
+  it("a cancelled check rejects with the cancellation, not as unchecked", async () => {
+    const store = await bucket({ lastChangeAt: new Date(NOW.getTime() - 2 * 60_000) });
+    const cancel = new AbortController();
+    const reason = new Error("request closed");
+    const cancelling: ObjectStore = {
+      ...store,
+      list: async () => {
+        cancel.abort(reason);
+        throw new Error("backup.stream_request_failed");
+      },
+    };
+    const a = await args(await archive(true), () => cancelling);
+    await expect(refuseIfArchiveSourceLive({ ...a, signal: cancel.signal })).rejects.toBe(reason);
+    expect(store.calls.filter((call) => call.operation === "get")).toEqual([
+      expect.objectContaining({ signal: cancel.signal }),
+    ]);
   });
 
   it("goes ahead when the bucket named in the archive's settings is quiet", async () => {

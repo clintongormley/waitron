@@ -40,6 +40,7 @@ import { signPointer, writePointer } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
 import { copyFile } from "node:fs/promises";
 import { mintMasterKey } from "./testing/master-key.js";
+import { locationWrittenAt } from "./testing/stream-location.js";
 import { heldBackupKey } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
@@ -375,6 +376,55 @@ it("reviews the downloaded bucket key before explicitly staging its selected byt
     nodeRecoveryKey: true,
     masterKeyName: oldName,
   });
+});
+
+it("a bucket review says when the location was last written, not when its settings were saved", async () => {
+  const signer = generateNodeKeyPair();
+  const lastWrite = new Date("2026-10-02T08:00:00.000Z");
+  const now = new Date("2026-10-14T12:00:00Z");
+  const store = await locationWrittenAt(
+    signPointer(
+      {
+        streamId: LOCATION,
+        term: 0,
+        nodeId: NODE,
+        generation: `gen-0-${NODE}-20261001T080000Z`,
+        writtenAt: "2026-10-01T08:00:00.000Z",
+        recovery: bucketRecovery(signer.publicKey),
+      },
+      signer.privateKey,
+    ),
+    lastWrite,
+    () => now,
+  );
+  await writeSealedStateRow(
+    suite.db,
+    NODE,
+    sealNodeState(selectedEntries, TEST_SEALING_KEY),
+    new Date("2026-10-01T08:00:00.000Z"),
+  );
+  const database = join(scratch, "bucket-copy.db");
+  await suite.db.archiveTo(database);
+  const stateDir = join(scratch, "bucket-last-write");
+  const result = await previewModule.previewRecoveryStream({
+    bucket: TEST_BUCKET,
+    masterKey: TEST_MASTER_KEY,
+    stateDir,
+    stagingDir: stateDir,
+    migrationsRoot: null,
+    modules,
+    environment: "preproduction",
+    litestreamBin: "/unused",
+    oldBoxGone: false,
+    now: () => now,
+    log: () => {},
+    openStore: () => store,
+    restoreGeneration: async ({ outPath }: { outPath: string }) => {
+      await copyFile(database, outPath);
+    },
+  });
+  expect(result.locationWrittenAt).toBe(lastWrite.toISOString());
+  expect(result.createdAt).toBe("2026-10-01T08:00:00.000Z");
 });
 
 it("the real setup listener reaches both private download previews without staging a restore", async () => {
