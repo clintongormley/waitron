@@ -88,11 +88,9 @@ export const catalanSignInAndShell = {
   "fresh_sign_in.use_passkey": "Fes servir la teva clau d’accés",
   "fresh_sign_in.use_passkey_instead": "Fes servir una clau d’accés en lloc de la contrasenya",
   "fresh_sign_in.heading": "Confirma que ets tu",
-  "fresh_sign_in.explanation":
-    "Torna a iniciar la sessió per continuar. La confirmació és vàlida per a les accions protegides en aquest navegador durant 15 minuts o fins que tanquis la sessió.",
   "fresh_sign_in.confirm": "Continua",
   "fresh_sign_in.no_way_in": "El teu compte no té cap contrasenya ni clau d’accés.",
-  "fresh_sign_in.profile_failed": "No s’han pogut llegir les dades d’inici de sessió.",
+  "fresh_sign_in.profile_failed": "No s’han pogut carregar les dades d’inici de sessió.",
   "fresh_sign_in.retry": "Torna-ho a provar",
   "staff.add_passkey": "Afegeix una clau d’accés",
   "staff.sign_in_as_admin": "Inicia la sessió com a administrador",
@@ -253,8 +251,6 @@ export const valencianSignInAndShell = {
   "fresh_sign_in.code_required": "Introduïx el codi de l’autenticador o un codi de recuperació",
   "fresh_sign_in.use_passkey": "Fes servir la teua clau d’accés",
   "fresh_sign_in.heading": "Confirma que eres tu",
-  "fresh_sign_in.explanation":
-    "Torna a iniciar la sessió per a continuar. La confirmació és vàlida per a les accions protegides en este navegador durant 15 minuts o fins que tanques la sessió.",
   "login.factor_heading": "Confirma la teua identitat",
   "login.heading": "Inicia la sessió per a continuar",
   "login.remember_email": "Recorda el meu correu en este dispositiu",

@@ -69,6 +69,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(
       regionalDashboardCatalogues[locale]["fresh_sign_in.heading"],
     );
+    expect(el.shadowRoot!.querySelector("wt-dialog > p")).toBeNull();
     const root = signIn.shadowRoot!;
     const field = (name: string) =>
       root.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;

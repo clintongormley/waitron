@@ -1935,18 +1935,16 @@ export const en = {
   "fresh_sign_in.authenticator_hint": "6-digit code from your app",
   "fresh_sign_in.authenticator_required":
     "Enter a current code from your authenticator app; recovery codes cannot start a handover.",
-  "fresh_sign_in.code_hint": "6-digit code from your app, or one of your recovery codes",
+  "fresh_sign_in.code_hint": "6-digit code or recovery code",
   "fresh_sign_in.code_required": "Enter a code from your authenticator app or a recovery code",
   "fresh_sign_in.code_no_longer_needed":
     "Your account no longer uses an authenticator app, so no code is needed.",
   "fresh_sign_in.use_passkey": "Use your passkey",
   "fresh_sign_in.use_passkey_instead": "Use a passkey instead of the password",
   "fresh_sign_in.heading": "Confirm it is you",
-  "fresh_sign_in.explanation":
-    "Sign in again to continue. This confirmation covers protected actions in this browser for 15 minutes, or until you sign out.",
   "fresh_sign_in.confirm": "Continue",
   "fresh_sign_in.no_way_in": "Your account has no password or passkey.",
-  "fresh_sign_in.profile_failed": "Your sign-in details could not be read.",
+  "fresh_sign_in.profile_failed": "Your sign-in details could not be loaded.",
   "fresh_sign_in.retry": "Try again",
   "recovery_pack_dialog.heading": "Print the recovery pack",
   "recovery_pack_dialog.intro": "Type your master key to print a new copy of the recovery pack.",
@@ -7366,7 +7364,7 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.authenticator_hint": "Código de 6 cifras de tu app",
   "fresh_sign_in.authenticator_required":
     "Introduce un código actual de tu app de autenticación; un código de recuperación no permite iniciar el traspaso.",
-  "fresh_sign_in.code_hint": "Código de 6 cifras de tu app, o uno de tus códigos de recuperación",
+  "fresh_sign_in.code_hint": "6 cifras o código de recuperación",
   "fresh_sign_in.code_required":
     "Introduce un código de tu app de autenticación o un código de recuperación",
   "fresh_sign_in.code_no_longer_needed":
@@ -7374,11 +7372,9 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.use_passkey": "Usar tu passkey",
   "fresh_sign_in.use_passkey_instead": "Usar una passkey en lugar de la contraseña",
   "fresh_sign_in.heading": "Confirma que eres tú",
-  "fresh_sign_in.explanation":
-    "Vuelve a identificarte para continuar. Esta confirmación cubre las acciones protegidas en este navegador durante 15 minutos o hasta que cierres la sesión.",
   "fresh_sign_in.confirm": "Continuar",
   "fresh_sign_in.no_way_in": "Tu cuenta no tiene contraseña ni passkey.",
-  "fresh_sign_in.profile_failed": "No se han podido leer tus datos de inicio de sesión.",
+  "fresh_sign_in.profile_failed": "No se han podido cargar tus datos de inicio de sesión.",
   "fresh_sign_in.retry": "Volver a intentarlo",
   "recovery_pack_dialog.heading": "Imprimir el paquete de recuperación",
   "recovery_pack_dialog.intro":

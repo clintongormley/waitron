@@ -30,9 +30,6 @@ export class FreshSignInDialog extends LitElement {
       :host {
         display: contents;
       }
-      p {
-        margin: 0 0 var(--wt-space-3);
-      }
     `,
   ];
   @property({ attribute: false }) api!: Pick<
@@ -152,8 +149,7 @@ export class FreshSignInDialog extends LitElement {
     >
       ${
         this.opened
-          ? html`<p>${t("fresh_sign_in.explanation")}</p>
-              <dashboard-fresh-sign-in
+          ? html`<dashboard-fresh-sign-in
                 .api=${this.api}
                 .allowRecoveryCode=${this.allowRecoveryCode}
                 .passwordOnly=${this.passwordOnly}
