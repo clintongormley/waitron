@@ -413,6 +413,49 @@ it("own automatic acknowledgement preserves counted hours and appends worker att
     confirmedByWorker: true,
   });
 });
+it("own I wasn't working closes a till-use question and records no time", async () => {
+  let questionId = "";
+  await withTransaction(suite.db, async (tx) => {
+    const attendanceDayId = await seedAttendanceDay(tx, {
+      businessDay: "2026-01-06",
+      startAt: "2026-01-06T04:00:00Z",
+      endAt: "2026-01-07T04:00:00Z",
+    });
+    questionId = await upsertAttendanceQuestion(
+      tx,
+      {
+        personId: venue.personId,
+        day: {
+          businessDay: "2026-01-06",
+          startAt: "2026-01-06T04:00:00Z",
+          endAt: "2026-01-07T04:00:00Z",
+        },
+        shiftKey: "activity:2026-01-06:after:start",
+        kind: "missing-times",
+        missingKinds: ["in", "out"],
+        openEntryId: null,
+        automaticEntryId: null,
+        evidenceKeys: ["order:staff:r1:first:2026-01-06T15:52:00.000Z"],
+      },
+      now,
+      attendanceDayId,
+    );
+  });
+  const pending = async () =>
+    ((await (await ask(own + path())).json()) as PersonHours).pending.prompts.map((p) => p.id);
+  expect(await pending()).toEqual([questionId]);
+  const entries = await suite.db.select().from(timeEntries);
+  const response = await ask(own + "commands", {
+    commandId: crypto.randomUUID(),
+    expectedRevision: await revision(),
+    action: "not-working",
+    questionId,
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ entryIds: [], replayed: false });
+  expect(await pending()).toEqual([]);
+  expect(await suite.db.select().from(timeEntries)).toEqual(entries);
+});
 it("forbids another subject's target, manager actions, overrides and stale own revisions", async () => {
   const before = snapshot();
   for (const body of [
@@ -554,6 +597,16 @@ it("another worker's actual target, question and proposal confer no own authorit
         commandId: crypto.randomUUID(),
         expectedRevision: await revision(),
         action: "confirm",
+        questionId,
+      },
+      403,
+      "correction.not_permitted",
+    ],
+    [
+      {
+        commandId: crypto.randomUUID(),
+        expectedRevision: await revision(),
+        action: "not-working",
         questionId,
       },
       403,
