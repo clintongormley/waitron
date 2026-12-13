@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import type { RecordSaleLine } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { persons, saleLines, sales, workingOrderLines } from "@waitron/db";
+import { persons, saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { readRestatedInvoice } from "./restated-invoice.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
-import { split as moveToNewBill } from "./testing/party-venue.js";
+import { split as moveToNewBill, seatWithNoAllergies } from "./testing/party-venue.js";
 import {
   reopenBills,
   setupReopenVenue,
@@ -469,6 +469,28 @@ describe("a bill with an advance taken off", () => {
     expect(printed!.rows.filter(({ line: row }) => row.advanceRole === "deduction")).toHaveLength(
       1,
     );
+  });
+
+  it("takes the whole €5.50 off the wine made free, eaten in beside a €3.30 advance", async () => {
+    const { venue } = current.spec;
+    const { tabId: billId } = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
+    const [bill] = await run((tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+    );
+    expect(bill!.dining).toBe("eat_in");
+    await add(billId, "Rice pot", "House wine");
+    await advanceOf(billId, "3.30");
+    const receiptId = await print(billId);
+    await reopen(billId);
+    await discount(billId, "House wine");
+    const closed = await closedRestating(billId, receiptId);
+    expect(closed).toMatchObject({
+      total: "-5.50",
+      lines: [line("House wine", "-1", "10.00", "-5.00", "-5.50", { of: "House wine" })],
+      restated: { total: "7.70", split: [["10.00", "7.00", "0.70"]] },
+    });
+    const [filed] = await run((tx) => tx.select().from(sales).where(eq(sales.id, closed.saleId)));
+    expect(filed!.vatBreakdown).toEqual([{ rate: "10.00", base: "-5.00", tax: "-0.50" }]);
   });
 });
 

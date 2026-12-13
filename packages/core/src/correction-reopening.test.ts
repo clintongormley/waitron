@@ -454,6 +454,29 @@ describe("what closing a reopened bill may file that no other correction may (A1
     expect(await refusedAsReopening(bill, pastWine)).toMatchObject(INVALID);
   });
 
+  it("still refuses taking more off a reopened bill at a rate than it charged there with its advance added back", async () => {
+    const unlinked = (lineNo: number, base: string, gross: string) => ({
+      lineNo,
+      name: "Adjustment",
+      descriptions: { "es-ES": "Adjustment" },
+      quantity: "-1",
+      unitPrice: gross.slice(1),
+      vatRate: "10.00",
+      lineTotal: base,
+      lineGross: gross,
+      correctsLineId: null,
+    });
+    const alone = await billWithAdvance("21.00");
+    const pastRate = draft(alone, [], ["-10.01", "-1.00"]);
+    pastRate.lines = [unlinked(1, "-10.01", "-11.01")];
+    expect(await refusedAsReopening(alone, pastRate)).toMatchObject(INVALID);
+
+    const withRice = await billWithAdvance("21.00");
+    const riceAndACent = draft(withRice, [[0, "Rice", "-10.00", "-11.00"]], ["-10.01", "-1.00"]);
+    riceAndACent.lines = [...riceAndACent.lines, unlinked(2, "-0.01", "-0.01")];
+    expect(await refusedAsReopening(withRice, riceAndACent)).toMatchObject(INVALID);
+  });
+
   it("takes the €11.00 rice off a takeaway bill whose €3.30 advance leaves 10% at -3.00/-0.30", async () => {
     const bill = await billWithAdvance("21.00");
     const riceOff = draft(bill, [[0, "Rice", "-10.00", "-11.00"]], ["-10.00", "-1.00"]);

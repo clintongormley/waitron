@@ -184,12 +184,12 @@ export function checkDeductionReversals(
  * rate. Refused with `sale.correction_history_unusable` instead when what is stored cannot be
  * checked: an invoice line a dish row takes from, a deduction line, or a dish line at a
  * deduction's rate, with no gross; an earlier correction of an invoice line with no gross; an
- * invoice breakdown without exactly one group at a deduction's rate or at a rate where the base is
- * checked; or, at a rate where the base is checked, earlier corrections and the invoice's deduction
- * lines together took more base or VAT than the invoice holds there with its advances added back. Every line naming an invoice line is
- * known to name a line of the invoice. With `closesReopening`, for a correction closing a reopened
- * bill, a deduction line takes nothing from the meal and the dish rows' base is not compared with
- * `correctionBaseAtRate`'s.
+ * invoice breakdown without exactly one group at a deduction's rate or at a rate where every line
+ * names an invoice line; or, at such a rate, earlier corrections and what deduction lines take from
+ * the meal together took more base or VAT than the invoice holds there with its advances added
+ * back. Every line naming an invoice line is known to name a line of the invoice. With
+ * `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing from
+ * the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
@@ -310,7 +310,8 @@ export function checkPartialCorrectionHistory(
 /**
  * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
  * a deduction line takes off at its rate is added back to the invoice's split, and what it
- * takes from the meal, unless it is one of `reversed`, counts as taken already (`deductionsTaken`).
+ * takes from the meal, unless it is one of `reversed` or `advancesTakeNothing` is set, counts as
+ * taken already (`deductionsTaken`).
  */
 function mealOf(
   history: PartialCorrectionHistory,
