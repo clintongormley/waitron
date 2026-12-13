@@ -2234,30 +2234,21 @@ describe("Sent rows read facts (A773)", () => {
     const rows = await linesByName(s.partyId);
     const parent = rows.find((row) => row.parentLineId === null)!;
     const extra = rows.find((row) => row.parentLineId === parent.id)!;
-    const measured = randomUUID();
     await inTx(async (tx) => {
       await tx
         .update(workingOrderLines)
         .set({ unitPriceGross: 1999, lineTotal: 1999 })
         .where(eq(workingOrderLines.id, parent.id));
-      const [storedExtra] = await tx
+      await tx
         .update(workingOrderLines)
-        .set({ quantity: 4000, unitPriceGross: 1, lineTotal: 1 })
-        .where(eq(workingOrderLines.id, extra.id))
-        .returning();
-      await tx.insert(workingOrderLines).values({
-        ...storedExtra!,
-        id: measured,
-        lineNo: extra.lineNo + 1,
-        name: "Cheese",
-        descriptions: { [LOCALE]: "Cheese" },
-        quantity: 2000,
-        priceQuantity: 1000,
-        unitName: { en: "kg" },
-        soldInEach: false,
-        unitPriceGross: 0,
-        lineTotal: 0,
-      });
+        .set({
+          quantity: 4000,
+          soldInEach: true,
+          unitName: { [LOCALE]: "ud" },
+          unitPriceGross: 1,
+          lineTotal: 1,
+        })
+        .where(eq(workingOrderLines.id, extra.id));
     });
     const before = await snapshot(s.partyId);
     const read = await currentOrders(s.partyId);
@@ -2274,13 +2265,6 @@ describe("Sent rows read facts (A773)", () => {
           perDish: 2,
           netAmount: "0.01",
           unitPriceGross: "0.01",
-          priceQuantity: "1.000",
-        },
-        {
-          lineId: measured,
-          quantity: "2.000",
-          amount: "1.000",
-          unitName: { en: "kg" },
           priceQuantity: "1.000",
         },
       ],

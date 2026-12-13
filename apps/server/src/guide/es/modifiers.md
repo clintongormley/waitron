@@ -122,8 +122,8 @@ lista eliminada sigue en un pedido aparcado de caja con su cargo. Para quitarlo,
 guarda un cambio. Si el plato ya no está en la carta y pide una nueva elección, elígela y guarda.
 Vuelve a abrir el plato y guarda un cambio para quitar el extra.
 
-Para comprobar qué lleva cada plato, lee los extras en su fila de platos enviados o en **Más** (⋮).
-Para cambiar el plato, toca su fila, pulsa **Más** y elige **Cambiar…**. Un plato en espera vuelve a
+Para cambiar un plato ya enviado en una mesa, tócalo entre los platos enviados, arriba
+del pedido, pulsa **Más** (⋮) al final de su fila y elige **Cambiar…**. Un plato en espera vuelve a
 **Nuevo pedido**: cámbialo como un plato nuevo y envíalo de nuevo. Se cobra a su precio del momento
 en que se vuelve a enviar. En un plato ya marchado que la estación aún no ha empezado, la caja
 pregunta **¿La cocina ya lo ha empezado?**, y **Aún no se ha empezado** lo devuelve a **Nuevo

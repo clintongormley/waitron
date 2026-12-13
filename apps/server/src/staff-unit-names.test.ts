@@ -31,7 +31,7 @@ import { previewPayForItems } from "./pay-for-items.js";
 import { readStaffUnitNames } from "./staff-unit-names.js";
 import { readTabLines } from "./stored-order-lines.js";
 import { printedLines } from "./testing/decode-ticket.js";
-import { placeGroups } from "./testing/group-submit-fixture.js";
+import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import {
   OPERATOR,
   inTx,
@@ -203,35 +203,25 @@ describe("a sent dish's unit on staff screens", () => {
       await republishMenus(tx);
       return { grill, listId: list.id };
     });
-    const { partyId } = await seatWithNoAllergies(v, await v.table("3"));
-    await inTx(v, (tx) =>
-      placeGroups(tx, v.cfg, partyId, {
-        operatorId: OPERATOR,
-        groups: [
-          {
-            lines: [
-              {
-                menuItemId: v.item("Burger"),
-                quantity: "1",
-                extras: [
-                  {
-                    listId,
-                    picks: [{ productId: v.productId("Water"), quantity: 1 }],
-                  },
-                ],
-              },
-              { menuItemId: v.item("Flan"), quantity: "1.5" },
-            ],
-            release: "fire",
-          },
-        ],
-      }),
-    );
+    const seat = await seatWithNoAllergies(v, await v.table("3"));
+    const round = {
+      release: "fire" as const,
+      lines: [
+        {
+          menuItemId: v.item("Burger"),
+          quantity: "2",
+          extras: [{ listId, picks: [{ productId: v.productId("Water"), quantity: 1 }] }],
+        },
+        { menuItemId: v.item("Flan"), quantity: "1.5" },
+      ],
+    };
+    await inTx(v, (tx) => placeGroupedRound(tx, v.cfg, seat, round, OPERATOR));
     const words = { es: "rac", en: "srv" };
-    const current = await inTx(v, (tx) => readCurrentOrders(tx, partyId));
-    expect(current.groups[0]!.rows.find((row) => row.name === "Burger")!.extras).toMatchObject([
-      { name: "Water", amount: "0.500", unitName: words },
-    ]);
+    const current = await inTx(v, (tx) => readCurrentOrders(tx, seat.partyId));
+    expect(current.groups[0]!.rows.find((row) => row.name === "Burger")).toMatchObject({
+      quantity: "2.000",
+      extras: [{ name: "Water", quantity: "1.000", amount: "0.500", unitName: words }],
+    });
     const [order] = await inTx(v, (tx) => listStationQueue(tx, grill));
     expect(order!.items[0]!.modifiers[0]).toMatchObject({ amount: "0.500", unitName: words });
     expect(order!.elsewhere![0]).toMatchObject({ name: "FLAN", unitName: words });

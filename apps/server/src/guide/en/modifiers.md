@@ -114,8 +114,8 @@ parked counter order with its charge. To remove it, open the dish and save a cha
 is off the menu and asks for a new choice, answer it and save first. Reopen the dish and save a
 change to remove the extra.
 
-To check what goes with one dish, read the extras on its sent row or under **More** (⋮).
-To change the dish, tap its row, press **More** and choose **Change…**. A held dish goes back to
+To change a dish already sent at a table, tap it among the sent dishes at the top of the
+order, press **More** (⋮) at the end of its row and choose **Change…**. A held dish goes back to
 **New order**: change it as you would a new dish and send it again. It is charged at its price when
 it is sent again. For a fired dish the station has not started, the till asks **Has the kitchen started
 it?**, and **Not started yet** takes it back to **New order** the same way. **Started**, or a dish

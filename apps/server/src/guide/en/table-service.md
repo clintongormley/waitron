@@ -741,7 +741,7 @@ burgers, each with its own cheese, rather than one line of two. That way you can
 with it, and the bill and the station agree on which burger is which.
 
 While the dishes are the same you still see one row on the bill and among the sent
-dishes at the top of the order. Read the extras on that row as the amount for each dish.
+dishes at the top of the order. In the sent list, read the extras on a grouped row as the amount for one dish.
 A row parts as soon as one dish differs, for example once one burger
 is discounted. When you serve one of two burgers, the served burger moves to its own grey row with
 a tick. Tap a sent row to open it. **Serve 1** serves one dish and, when more are left, a second button

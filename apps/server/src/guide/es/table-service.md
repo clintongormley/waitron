@@ -781,8 +781,7 @@ dos hamburguesas, cada una con su queso, en lugar de una línea de dos. Así pue
 va con ella, y la cuenta y la estación saben siempre qué hamburguesa es cuál.
 
 Mientras los platos son iguales sigues viendo una sola fila en la cuenta y
-entre los platos enviados, arriba del pedido. Lee las cantidades de extras de esa fila como las de
-cada plato. La fila se separa en cuanto un plato cambia, por
+entre los platos enviados, arriba del pedido. En los platos enviados, lee las cantidades de extras de una fila agrupada como las de un solo plato. La fila se separa en cuanto un plato cambia, por
 ejemplo cuando a una hamburguesa se le aplica un descuento. Cuando sirves una de dos hamburguesas,
 la servida pasa a una fila gris con una marca. Toca una fila enviada para abrirla. **Servir 1** sirve
 un plato y, cuando quedan más, un segundo botón como **Servir 3**
