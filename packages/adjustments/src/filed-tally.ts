@@ -1,0 +1,115 @@
+import { filedRowKey } from "./filed-rows.js";
+
+export interface TallyMember<R> {
+  row: R;
+  quantity: number;
+}
+
+/** A dish as the tally counts it: the dish and the extras it files with. */
+export interface TalliedDish<R> {
+  dish: TallyMember<R>;
+  extras: readonly TallyMember<R>[];
+}
+
+/** The keys {@link groupFiledRows} is given, and what a filed row costs. */
+export interface TallyParts<R> {
+  dishKey: (dish: TallyMember<R>) => string | null;
+  extraKey: (extra: TallyMember<R>) => string;
+  /** What a filed row of `quantity` at `row`'s price costs. */
+  cost: (row: R, quantity: number) => number;
+}
+
+/** A filed row: how many dishes it stands for, their quantity, and its prices. Every dish with
+ * one key has the same prices and the same extras, so the first dish's stand for them all. */
+interface TallyRow<R> {
+  count: number;
+  quantity: number;
+  dish: R;
+  extras: readonly TallyMember<R>[];
+}
+
+/**
+ * The rows dishes and their extras file as, counted by key, so moving a few dishes re-costs only
+ * their rows. Its total is what {@link groupFiledRows} rows of the same dishes cost.
+ */
+export class FiledTally<R extends object> {
+  readonly #parts: TallyParts<R>;
+  readonly #rows = new Map<string, TallyRow<R>>();
+  readonly #held = new Map<R, { key: string; quantity: number }>();
+  #alone = 0;
+  total = 0;
+
+  constructor(parts: TallyParts<R>) {
+    this.#parts = parts;
+  }
+
+  /** The total once `leaving`, dishes counted here, leave their rows and `joining` join theirs. */
+  totalAfter(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): number {
+    return this.#change(leaving, joining).total;
+  }
+
+  /** Makes that change, the joining dishes' rows read as they are now. */
+  move(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): void {
+    const { rows, keys, total } = this.#change(leaving, joining);
+    for (const dish of leaving) this.#held.delete(dish);
+    joining.forEach(({ dish }, at) =>
+      this.#held.set(dish.row, { key: keys[at]!, quantity: dish.quantity }),
+    );
+    rows.forEach((row, key) =>
+      row.count === 0 ? this.#rows.delete(key) : this.#rows.set(key, row),
+    );
+    this.total = total;
+  }
+
+  #cost({ count, quantity, dish, extras }: TallyRow<R>): number {
+    const { cost } = this.#parts;
+    return extras.reduce(
+      (sum, extra) => sum + cost(extra.row, count * extra.quantity),
+      cost(dish, quantity),
+    );
+  }
+
+  #change(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]) {
+    const rows = new Map<string, TallyRow<R>>();
+    const rowAt = (key: string, { dish, extras }: TalliedDish<R>) => {
+      let row = rows.get(key);
+      if (row === undefined) {
+        const had = this.#rows.get(key);
+        row = had
+          ? { ...had }
+          : {
+              count: 0,
+              quantity: 0,
+              dish: { ...dish.row },
+              extras: extras.map(({ row, quantity }) => ({ row: { ...row }, quantity })),
+            };
+        rows.set(key, row);
+      }
+      return row;
+    };
+    for (const dish of leaving) {
+      const { key, quantity } = this.#held.get(dish)!;
+      const row = rowAt(key, { dish: { row: dish, quantity }, extras: [] });
+      row.count -= 1;
+      row.quantity -= quantity;
+    }
+    const { dishKey, extraKey } = this.#parts;
+    const keys = joining.map((joined) => {
+      const own = dishKey(joined.dish);
+      const key =
+        own === null
+          ? `alone:${(this.#alone += 1)}`
+          : filedRowKey(own, joined.extras.map(extraKey));
+      const row = rowAt(key, joined);
+      row.count += 1;
+      row.quantity += joined.dish.quantity;
+      return key;
+    });
+    let { total } = this;
+    rows.forEach((row, key) => {
+      const had = this.#rows.get(key);
+      total += this.#cost(row) - (had ? this.#cost(had) : 0);
+    });
+    return { rows, keys, total };
+  }
+}
