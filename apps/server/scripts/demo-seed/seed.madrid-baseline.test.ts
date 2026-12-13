@@ -1950,12 +1950,35 @@ for (const locale of ["en", "es"] as const) {
         const table = expected[phase].tables[name!]!;
         table.foreignKeys.push(personKey(column!, table.foreignKeys.length));
       }
-      for (const key of expected[phase].tables.party_allergy_guests!.foreignKeys) {
+      const guests = expected[phase].tables.party_allergy_guests!;
+      const guestParty = guests.columns.find((column) => column.name === "party_id")!;
+      guestParty.notnull = 0;
+      guests.columns.splice(2, 0, { ...guestParty, name: "working_order_id" });
+      for (const row of Object.values(guests.rows)) row.working_order_id = null;
+      for (const key of guests.foreignKeys) {
         if (key.from === "party_id") {
           key.table = "parties";
           key.to = "id";
         }
       }
+      guests.foreignKeys[0]!.id = 1;
+      guests.foreignKeys.unshift({
+        ...guests.foreignKeys[0]!,
+        id: 0,
+        from: "working_order_id",
+        table: "working_orders",
+      });
+      const allergyOrders = expected[phase].tables.working_orders!;
+      const orderAnswers = ["allergy_answer", "allergy_answered_by", "allergy_answered_at"];
+      allergyOrders.columns.splice(
+        allergyOrders.columns.findIndex((column) => column.name === "party_id") + 1,
+        0,
+        ...orderAnswers.map((name) => parties.columns.find((column) => column.name === name)!),
+      );
+      for (const row of Object.values(allergyOrders.rows))
+        for (const name of orderAnswers) row[name] = null;
+      for (const key of allergyOrders.foreignKeys) if (key.id >= 2) key.id++;
+      allergyOrders.foreignKeys.splice(2, 0, personKey("allergy_answered_by", 2));
       const ticketItems = expected[phase].tables.ticket_items!;
       ticketItems.columns = ticketItems.columns.filter((column) => column.name !== "away_at");
       for (const name of ["time_entries", "pay_period_closures"]) {
