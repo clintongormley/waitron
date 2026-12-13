@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "13a8d69a-ac57-4982-8f89-8e1359c852bf",
+  "id": "7e8c8776-26e8-4dd1-a20c-3ee265e19296",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1375,6 +1375,27 @@
           "notNull": false,
           "autoincrement": false
         },
+        "allergy_answer": {
+          "name": "allergy_answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allergy_answered_by": {
+          "name": "allergy_answered_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allergy_answered_at": {
+          "name": "allergy_answered_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "bill_number": {
           "name": "bill_number",
           "type": "integer",
@@ -1624,6 +1645,19 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
+        "working_orders_allergy_answered_by_fk": {
+          "name": "working_orders_allergy_answered_by_fk",
+          "tableFrom": "working_orders",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "allergy_answered_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "working_orders_zone_fk": {
           "name": "working_orders_zone_fk",
           "tableFrom": "working_orders",
@@ -1669,6 +1703,14 @@
         "working_orders_editor_version_ck": {
           "name": "working_orders_editor_version_ck",
           "value": "\"working_orders\".\"editor_version\" >= 0"
+        },
+        "working_orders_allergy_answer_ck": {
+          "name": "working_orders_allergy_answer_ck",
+          "value": "\"working_orders\".\"allergy_answer\" in ('none', 'allergies')"
+        },
+        "working_orders_allergy_answered_ck": {
+          "name": "working_orders_allergy_answered_ck",
+          "value": "(\"working_orders\".\"allergy_answer\" is null and \"working_orders\".\"allergy_answered_by\" is null and \"working_orders\".\"allergy_answered_at\" is null) or (\"working_orders\".\"allergy_answer\" is not null and \"working_orders\".\"allergy_answered_by\" is not null and \"working_orders\".\"allergy_answered_at\" is not null)"
         },
         "working_orders_status_ck": {
           "name": "working_orders_status_ck",
@@ -19379,7 +19421,14 @@
           "name": "party_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "working_order_id": {
+          "name": "working_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "position": {
@@ -19425,11 +19474,28 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "party_allergy_guests_order_fk": {
+          "name": "party_allergy_guests_order_fk",
+          "tableFrom": "party_allergy_guests",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "working_order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "party_allergy_guests_owner_ck": {
+          "name": "party_allergy_guests_owner_ck",
+          "value": "(\"party_allergy_guests\".\"party_id\" is null) <> (\"party_allergy_guests\".\"working_order_id\" is null)"
+        },
         "party_allergy_guests_position_ck": {
           "name": "party_allergy_guests_position_ck",
           "value": "typeof(\"party_allergy_guests\".\"position\") = 'integer' and \"party_allergy_guests\".\"position\" >= 0"

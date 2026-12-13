@@ -886,3 +886,13 @@ describe("A803 no merge question", () => {
     expect(api.moveBill!.mock.calls[0]![3]).toMatchObject({ submissionId: expect.any(String) });
   });
 });
+
+it("accepts the Counter answer revision when moving to a free table", async () => {
+  const { el, move } = await counter({
+    previewBillMoveAllergy: vi.fn().mockResolvedValue({ ...preview("none"), partyId: null }),
+  });
+  move();
+  await vi.waitFor(() => expect(api.moveBill).toHaveBeenCalledOnce());
+  expect(dialog(el)).toBeNull();
+  expect(api.moveBill!.mock.calls[0]![2]).toMatchObject({ otherPartyId: null });
+});

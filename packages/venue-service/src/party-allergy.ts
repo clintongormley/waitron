@@ -14,7 +14,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { validateAllergens } from "@waitron/menu";
-import type { PartyAllergySnapshot } from "@waitron/module";
+import type { AllergyMoveTarget, PartyAllergySnapshot } from "@waitron/module";
 import { AppError, isUuid } from "@waitron/shared";
 import "./errors.js";
 
@@ -42,27 +42,34 @@ export async function partiesWithAllergicGuests(
     .selectDistinct({ partyId: partyAllergyGuests.partyId })
     .from(partyAllergyGuests)
     .where(inArray(partyAllergyGuests.partyId, partyIds));
-  return new Set(rows.map((row) => row.partyId));
+  return new Set(rows.map((row) => row.partyId!));
 }
 
 export async function readPartyAllergy(
   tx: Transaction,
-  partyId: string,
+  owner: string | { orderId: string },
 ): Promise<PartyAllergySnapshot> {
+  const table = typeof owner === "string" ? parties : workingOrders;
+  const id = typeof owner === "string" ? owner : owner.orderId;
   const [party] = await tx
     .select({
-      revision: parties.revision,
-      answer: parties.allergyAnswer,
-      changedBy: parties.allergyAnsweredBy,
-      changedAt: parties.allergyAnsweredAt,
+      revision: table.revision,
+      answer: table.allergyAnswer,
+      changedBy: table.allergyAnsweredBy,
+      changedAt: table.allergyAnsweredAt,
     })
-    .from(parties)
-    .where(eq(parties.id, partyId));
+    .from(table)
+    .where(eq(table.id, id));
   if (party === undefined) invalid("partyId");
   const guests = await tx
     .select()
     .from(partyAllergyGuests)
-    .where(eq(partyAllergyGuests.partyId, partyId))
+    .where(
+      eq(
+        typeof owner === "string" ? partyAllergyGuests.partyId : partyAllergyGuests.workingOrderId,
+        id,
+      ),
+    )
     .orderBy(asc(partyAllergyGuests.position), asc(partyAllergyGuests.id));
   const ticks =
     guests.length === 0
@@ -182,19 +189,25 @@ export async function writePartyAllergy(
 
 export async function setAllergyLineTicks(
   tx: Transaction,
-  partyId: string,
+  owner: string | { orderId: string },
   input: unknown,
 ): Promise<void> {
   if (!Array.isArray(input)) invalid("ticks");
-  const [party] = await tx
-    .select({ state: parties.state })
-    .from(parties)
-    .where(eq(parties.id, partyId));
-  if (party === undefined || party.state !== "open") invalid("partyId");
+  if (typeof owner === "string") {
+    const [party] = await tx
+      .select({ state: parties.state })
+      .from(parties)
+      .where(eq(parties.id, owner));
+    if (party?.state !== "open") invalid("partyId");
+  }
   const guests = await tx
     .select({ id: partyAllergyGuests.id })
     .from(partyAllergyGuests)
-    .where(eq(partyAllergyGuests.partyId, partyId));
+    .where(
+      typeof owner === "string"
+        ? eq(partyAllergyGuests.partyId, owner)
+        : eq(partyAllergyGuests.workingOrderId, owner.orderId),
+    );
   const known = new Set(guests.map((g) => g.id));
   const seen = new Set<string>();
   const checked: {
@@ -244,7 +257,7 @@ export async function setAllergyLineTicks(
   const draftLineIds = checked.flatMap((tick) => tick.draftLineId ?? []);
   const workingLineIds = checked.flatMap((tick) => tick.workingLineId ?? []);
   const found = new Set<string>();
-  if (draftLineIds.length > 0)
+  if (draftLineIds.length > 0 && typeof owner === "string")
     for (const { id } of await tx
       .select({ id: orderDraftLines.id })
       .from(orderDraftLines)
@@ -252,7 +265,7 @@ export async function setAllergyLineTicks(
       .where(
         and(
           inArray(orderDraftLines.id, draftLineIds),
-          eq(orderDrafts.partyId, partyId),
+          eq(orderDrafts.partyId, owner),
           eq(orderDrafts.state, "open"),
         ),
       ))
@@ -265,15 +278,17 @@ export async function setAllergyLineTicks(
       .where(
         and(
           inArray(workingOrderLines.id, workingLineIds),
-          inArray(
-            workingOrders.partyId,
-            sql`(
+          typeof owner !== "string"
+            ? and(eq(workingOrders.id, owner.orderId), isNull(workingOrders.partyId))
+            : inArray(
+                workingOrders.partyId,
+                sql`(
               with recursive family(id) as (
-                select ${partyId}
+                select ${owner}
                 union select p.id from parties p join family f on p.merged_into_party_id = f.id
               ) select id from family
             )`,
-          ),
+              ),
           isNull(workingOrderLines.parentLineId),
         ),
       ))
@@ -320,20 +335,30 @@ export async function moveAllergyDraftTicks(
 
 export async function mergePartyAllergies(
   tx: Transaction,
-  from: string,
+  from: string | { orderId: string; newParty: boolean },
   into: string,
   operatorId: string,
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
+  const clear = { allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null };
+  if (typeof from !== "string") {
+    if (source.answer === null) return;
+    if (source.answer === "none" && !from.newParty) {
+      await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
+      return;
+    }
+  }
   const target = await readPartyAllergy(tx, into);
   const answer =
     source.answer === "allergies" || target.answer === "allergies"
       ? "allergies"
-      : source.answer === null || target.answer === null
-        ? null
-        : "none";
-  if (answer === null) {
+      : typeof from !== "string"
+        ? "none"
+        : source.answer === null || target.answer === null
+          ? null
+          : "none";
+  if (answer === null && typeof from === "string") {
     await tx.delete(partyAllergyGuests).where(inArray(partyAllergyGuests.partyId, [from, into]));
     await tx
       .update(parties)
@@ -348,12 +373,10 @@ export async function mergePartyAllergies(
   for (const [i, guest] of source.guests.entries())
     await tx
       .update(partyAllergyGuests)
-      .set({ partyId: into, position: target.guests.length + i })
+      .set({ partyId: into, workingOrderId: null, position: target.guests.length + i })
       .where(eq(partyAllergyGuests.id, guest.id));
-  await tx
-    .update(parties)
-    .set({ allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null })
-    .where(eq(parties.id, from));
+  if (typeof from === "string") await tx.update(parties).set(clear).where(eq(parties.id, from));
+  else await tx.update(workingOrders).set(clear).where(eq(workingOrders.id, from.orderId));
 }
 
 export async function splitPartyAllergies(
@@ -373,13 +396,13 @@ export async function splitPartyAllergies(
       allergyAnsweredAt: nowIso(),
     })
     .where(eq(parties.id, into));
-  await copyGuestsAndBillTicks(tx, source.guests, into, billIds, 0);
+  await copyGuestsAndBillTicks(tx, source, into, billIds, 0);
 }
 
 async function copyGuestsAndBillTicks(
   tx: Transaction,
-  guests: PartyAllergySnapshot["guests"],
-  into: string,
+  source: PartyAllergySnapshot,
+  into: AllergyMoveTarget,
   billIds: readonly string[],
   offset: number,
 ): Promise<void> {
@@ -392,12 +415,38 @@ async function copyGuestsAndBillTicks(
     .from(orderDraftLines)
     .innerJoin(orderDrafts, eq(orderDrafts.id, orderDraftLines.draftId))
     .where(and(inArray(orderDrafts.billId, billIds), eq(orderDrafts.state, "open")));
+  const lines = moving.map((line) => line.id);
+  const draftLines = drafts.map((line) => line.id);
+  let guests = source.guests;
+  if (typeof into !== "string") {
+    const assigned = new Set(
+      source.ticks
+        .filter(
+          (tick) =>
+            (tick.workingLineId !== null && lines.includes(tick.workingLineId)) ||
+            (tick.draftLineId !== null && draftLines.includes(tick.draftLineId)),
+        )
+        .map((tick) => tick.guestId),
+    );
+    guests = guests.filter((guest) => assigned.has(guest.id));
+    const answer = guests.length || source.answer === "none" ? source.answer : null;
+    // A paid bill must take its answer in the same update that removes its party.
+    await into.counter({
+      allergyAnswer: answer,
+      allergyAnsweredBy: answer === null ? null : source.changedBy,
+      allergyAnsweredAt: answer === null ? null : source.changedAt,
+    });
+  }
   for (const [position, guest] of guests.entries()) {
     const id = newId();
-    await tx
-      .insert(partyAllergyGuests)
-      .values({ ...guest, id, partyId: into, position: offset + position });
-    if (moving.length > 0 || drafts.length > 0)
+    await tx.insert(partyAllergyGuests).values({
+      ...guest,
+      id,
+      position: offset + position,
+      partyId: typeof into === "string" ? into : null,
+      workingOrderId: typeof into === "string" ? null : billIds[0]!,
+    });
+    if (lines.length > 0 || draftLines.length > 0)
       await tx
         .update(allergyLineTicks)
         .set({ guestId: id })
@@ -405,14 +454,8 @@ async function copyGuestsAndBillTicks(
           and(
             eq(allergyLineTicks.guestId, guest.id),
             or(
-              inArray(
-                allergyLineTicks.workingLineId,
-                moving.map((line) => line.id),
-              ),
-              inArray(
-                allergyLineTicks.draftLineId,
-                drafts.map((line) => line.id),
-              ),
+              inArray(allergyLineTicks.workingLineId, lines),
+              inArray(allergyLineTicks.draftLineId, draftLines),
             ),
           ),
         );
@@ -422,12 +465,13 @@ async function copyGuestsAndBillTicks(
 export async function moveBillAllergies(
   tx: Transaction,
   from: string,
-  into: string,
+  into: AllergyMoveTarget,
   billId: string,
   operatorId: string,
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
+  if (typeof into !== "string") return copyGuestsAndBillTicks(tx, source, into, [billId], 0);
   if (source.answer !== "allergies") return;
   const target = await readPartyAllergy(tx, into);
   await tx
@@ -437,7 +481,7 @@ export async function moveBillAllergies(
   // The source keeps its guests; both tick kinds follow only the bill that leaves.
   await copyGuestsAndBillTicks(
     tx,
-    source.guests,
+    source,
     into,
     [billId],
     (target.guests.at(-1)?.position ?? -1) + 1,

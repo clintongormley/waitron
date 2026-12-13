@@ -10,6 +10,7 @@ import {
   ticketItemMoves,
   withTransaction,
   workingOrderLines,
+  workingOrders,
 } from "@waitron/db";
 import {
   seedKitchenStation,
@@ -34,6 +35,7 @@ const empty = {
   dishMoves: [],
   amendments: [],
   cancellations: [],
+  counterAllergyAnswers: [],
   lateConfirmations: [],
 };
 
@@ -65,6 +67,10 @@ it("exports the subject’s recorded service actions and only their roles", asyn
     await seedVenue(tx, { invoiceLocales: ["en"] });
     const nodeId = await seedNode(tx);
     const order = await seedWorkingOrder(tx, { orderNumber: 42, label: "Private bill name" });
+    await tx
+      .update(workingOrders)
+      .set({ allergyAnswer: "none", allergyAnsweredAt: AT, allergyAnsweredBy: "ana" })
+      .where(eq(workingOrders.id, order.id));
     const fromStation = await seedKitchenStation(tx, { name: "Private station A" });
     const toStation = await seedKitchenStation(tx, { name: "Private station B", isDefault: false });
     await tx.insert(parties).values({
@@ -208,6 +214,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       { ...draft, yourPart: ["from"] },
     ],
     groups: [{ groupId: "group", action: "submitted", at: AT }],
+    counterAllergyAnswers: [{ order: 42, at: AT }],
     parties: [{ partyId: "party", action: "answeredAllergyQuestion", at: LATER }],
     dishMoves: [
       {

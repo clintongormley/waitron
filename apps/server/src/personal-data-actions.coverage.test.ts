@@ -51,6 +51,7 @@ const READ = [
   "parties.opened_by",
   "ticket_item_moves.moved_by_person_id",
   "working_order_lines.late_confirmed_by",
+  "working_orders.allergy_answered_by",
   "working_orders.editor_id",
   "incidents.acknowledged_by",
   // The workforce part reads attendance reminders.

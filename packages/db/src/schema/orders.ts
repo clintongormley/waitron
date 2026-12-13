@@ -61,10 +61,11 @@ export type StagedInvoiceDelivery =
  * all. Two tables, one transition between them: conflating them means chaining
  * drafts and rectifying records that were never sales.
  *
- * The transition trigger pins every column except party, bill number, bill name and editor
- * on a settled bill. The remaining exceptions record the first handover stamp or update the
- * derived kitchen-ticket flag without changing the bill.
- * Each exception names the columns it holds unchanged, including newly added columns.
+ * The transition trigger allows party, bill number, bill name and editor changes
+ * on a settled bill. Its allergy answer can travel with a change of party. Other exceptions
+ * record the first handover stamp or update the derived kitchen-ticket flag.
+ * A placed order can change its answer while it stays at the Counter.
+ * Check new columns against every exception in working_orders_enforce_transition.
  *
  * `dining` is fixed earlier still, while the order is open: once a line has been
  * sent or has a kitchen ticket item, a payment attempt has started, a payment is
@@ -120,6 +121,9 @@ export const workingOrders = table(
     receiptLocale: label("receipt_locale"),
     // The seated party this bill belongs to; a counter order has none.
     partyId: id("party_id"),
+    allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
+    allergyAnsweredBy: id("allergy_answered_by"),
+    allergyAnsweredAt: tsString("allergy_answered_at"),
     billNumber: count("bill_number"),
     billName: label("bill_name"),
     editorId: id("editor_id").references(() => persons.id),
@@ -192,6 +196,16 @@ export const workingOrders = table(
     uniqueIndex("working_orders_reopened_from_key")
       .on(t.reopenedFrom)
       .where(sql`${t.reopenedFrom} is not null`),
+    foreignKey({
+      columns: [t.allergyAnsweredBy],
+      foreignColumns: [persons.id],
+      name: "working_orders_allergy_answered_by_fk",
+    }).onDelete("restrict"),
+    check("working_orders_allergy_answer_ck", enumCheck(t.allergyAnswer)),
+    check(
+      "working_orders_allergy_answered_ck",
+      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null) or (${t.allergyAnswer} is not null and ${t.allergyAnsweredBy} is not null and ${t.allergyAnsweredAt} is not null)`,
+    ),
     check("working_orders_status_ck", enumCheck(t.status)),
     check("working_orders_dining_ck", enumCheck(t.dining)),
     foreignKey({

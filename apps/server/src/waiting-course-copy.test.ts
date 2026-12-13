@@ -2963,6 +2963,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           t.bill2,
           { partyId: t.partyId },
           await readBillEditState(tx, t.bill2),
+          OPERATOR,
         ),
       );
 

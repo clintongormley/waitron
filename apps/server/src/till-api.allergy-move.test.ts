@@ -5,7 +5,14 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
-import { devices, deviceProfiles, lineServiceCancellations, workingOrderLines } from "@waitron/db";
+import {
+  workingOrders,
+  devices,
+  deviceProfiles,
+  lineServiceCancellations,
+  workingOrderLines,
+} from "@waitron/db";
+import { partyAllergyGuests, allergyLineTicks } from "@waitron/db/schema/venue-service.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { deviceProfileAdmissionRoles, hashSessionToken, tillSessions } from "@waitron/identity";
@@ -51,10 +58,10 @@ async function publishBurger(allergens: ProductAllergens) {
   });
 }
 
-async function fixture(existing = false, extras: ExtraSelection[] = []) {
+async function fixture(existing: boolean | "unasked" = false, extras: ExtraSelection[] = []) {
   const tableId = await v.table(`Allergy move ${randomUUID().slice(0, 8)}`);
   const destination = existing ? await seat(v, tableId) : null;
-  if (destination !== null)
+  if (destination !== null && existing !== "unasked")
     await inTx(v, (tx) =>
       writePartyAllergy(
         tx,
@@ -580,5 +587,93 @@ it.each(["merge", "separate"] as const)(
       { guestId: before.guests[0]!.id, draftLineId: null, workingLineId: f.line.id },
     ]);
     expect(after.revision).toBe(before.revision + 1);
+  },
+);
+
+it.each([
+  [false, "open"],
+  [true, "open"],
+  [true, "placed"],
+] as const)(
+  "keeps Counter assignments on preview and arrival, occupied %s, %s",
+  async (existing, orderStatus) => {
+    const f = await fixture(existing);
+    const guestId = randomUUID();
+    await inTx(v, async (tx) => {
+      await tx
+        .update(workingOrders)
+        .set({
+          status: orderStatus,
+          allergyAnswer: "allergies",
+          allergyAnsweredBy: OPERATOR,
+          allergyAnsweredAt: new Date().toISOString(),
+        })
+        .where(eq(workingOrders.id, f.billId));
+      await tx.insert(partyAllergyGuests).values({
+        id: guestId,
+        workingOrderId: f.billId,
+        position: 0,
+        who: "Counter guest",
+        allergens: { milk: {} },
+      });
+      await tx.insert(allergyLineTicks).values({ guestId, workingLineId: f.line.id });
+    });
+    const expected = {
+      answer: "allergies",
+      guests: [
+        ...(existing ? [{ who: "Seated guest" }] : []),
+        { id: guestId, who: "Counter guest" },
+      ],
+      ticks: [{ guestId, workingLineId: f.line.id }],
+    };
+    const view = (await (await f.request()).json()) as AllergyMoveRead;
+    expect(view.snapshot).toMatchObject(expected);
+    const response = await f.request("", {
+      ...f.body,
+      submissionId: randomUUID(),
+      allergy: {
+        ticks: [{ line: { kind: "working", id: f.line.id }, guestIndex: existing ? 1 : 0 }],
+      },
+    });
+    expect(response.status).toBe(200);
+    const { partyId } = (await response.json()) as { partyId: string };
+    expect(await inTx(v, (tx) => readPartyAllergy(tx, partyId))).toMatchObject(expected);
+    expect(
+      await v.db.select().from(workingOrders).where(eq(workingOrders.id, f.billId)),
+    ).toMatchObject([{ allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null }]);
+  },
+);
+
+it.each([false, "unasked"] as const)(
+  "moves a placed Counter answer of None without answering for other diners, seated %s",
+  async (existing) => {
+    const f = await fixture(existing);
+    await v.db
+      .update(workingOrders)
+      .set({
+        status: "placed",
+        allergyAnswer: "none",
+        allergyAnsweredBy: OPERATOR,
+        allergyAnsweredAt: new Date().toISOString(),
+      })
+      .where(eq(workingOrders.id, f.billId));
+    const view = (await (await f.request()).json()) as AllergyMoveRead;
+    const answer = existing ? null : "none";
+    expect(view.snapshot?.answer).toBe(answer);
+    const response = await f.request("", {
+      ...f.body,
+      submissionId: randomUUID(),
+      allergy: { ticks: [] },
+    });
+    if (existing) await refused(response, 409, "allergy.unanswered");
+    const moved = existing ? await f.request("", adoption(f)) : response;
+    expect(moved.status).toBe(200);
+    const { partyId } = (await moved.json()) as { partyId: string };
+    expect((await inTx(v, (tx) => readPartyAllergy(tx, partyId))).answer).toBe(
+      existing ? "allergies" : "none",
+    );
+    expect(
+      await v.db.select().from(workingOrders).where(eq(workingOrders.id, f.billId)),
+    ).toMatchObject([{ partyId, allergyAnswer: null }]);
   },
 );

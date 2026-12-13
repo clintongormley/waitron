@@ -24,7 +24,11 @@ import type {
   HomeOrder,
   NextServicePeriod,
 } from "@waitron/shared";
-import type { PartyAllergySnapshot, TicketAllergyCopy } from "./party-allergy.js";
+import type {
+  AllergyMoveTarget,
+  PartyAllergySnapshot,
+  TicketAllergyCopy,
+} from "./party-allergy.js";
 import type { BillIdentity } from "./bill-identity.js";
 import type { ReplacementDelivery } from "./replacement-delivery.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
@@ -1284,7 +1288,10 @@ export interface VenueServiceContribution {
     tx: Transaction,
     tableIds: readonly string[],
   ): Promise<ReadonlySet<string>>;
-  readPartyAllergy(tx: Transaction, partyId: string): Promise<PartyAllergySnapshot>;
+  readPartyAllergy(
+    tx: Transaction,
+    owner: string | { orderId: string },
+  ): Promise<PartyAllergySnapshot>;
   copyTicketAllergy(
     tx: Transaction,
     fromTicketItemId: string,
@@ -1320,7 +1327,11 @@ export interface VenueServiceContribution {
     input: unknown,
     operatorId: string,
   ): Promise<void>;
-  setAllergyLineTicks(tx: Transaction, partyId: string, input: unknown): Promise<void>;
+  setAllergyLineTicks(
+    tx: Transaction,
+    owner: string | { orderId: string },
+    input: unknown,
+  ): Promise<void>;
   moveAllergyDraftTicks(
     tx: Transaction,
     partyId: string,
@@ -1328,14 +1339,14 @@ export interface VenueServiceContribution {
   ): Promise<void>;
   mergePartyAllergies(
     tx: Transaction,
-    from: string,
+    from: string | { orderId: string; newParty: boolean },
     into: string,
     operatorId: string,
   ): Promise<void>;
   moveBillAllergies(
     tx: Transaction,
     from: string,
-    into: string,
+    into: AllergyMoveTarget,
     billId: string,
     operatorId: string,
   ): Promise<void>;

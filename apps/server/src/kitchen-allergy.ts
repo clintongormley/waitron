@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, isNull } from "drizzle-orm";
 import {
   ticketItems,
   orderGroups,
@@ -81,6 +81,21 @@ async function readAsServedAllergens(
   return new Map([...byParent].map(([id, maps]) => [id, canonicalAllergens(maps)]));
 }
 
+async function allergyOwners(
+  tx: Transaction,
+  rows: readonly { partyId: string | null; orderId: string }[],
+) {
+  const parties = new Set<string>();
+  const orders = new Set<string>();
+  for (const row of rows) {
+    if (row.partyId === null) orders.add(row.orderId);
+    else parties.add(row.partyId);
+  }
+  const survivors = new Set<string>();
+  for (const id of parties) survivors.add(await survivingParty(tx, id));
+  return [...survivors, ...Array.from(orders, (orderId) => ({ orderId }))];
+}
+
 export async function resolveKitchenAllergyBlocks(
   tx: Transaction,
   ticketItemIds: readonly string[],
@@ -92,6 +107,7 @@ export async function resolveKitchenAllergyBlocks(
       parentId: workingOrderLines.parentLineId,
       lineId: workingOrderLines.id,
       partyId: workingOrders.partyId,
+      orderId: workingOrders.id,
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
@@ -99,7 +115,7 @@ export async function resolveKitchenAllergyBlocks(
     .where(
       and(
         inArray(ticketItems.id, [...ticketItemIds]),
-        isNotNull(workingOrders.partyId),
+        or(isNotNull(workingOrders.partyId), eq(workingOrders.allergyAnswer, "allergies")),
         eq(ticketItems.madeHere, false),
       ),
     );
@@ -107,10 +123,7 @@ export async function resolveKitchenAllergyBlocks(
   const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
   const byParent = await readAsServedAllergens(tx, parents);
   const guestsByLine = new Map<string, PartyAllergyGuest>();
-  const survivors = new Map<string, string>();
-  for (const partyId of new Set(tickets.map((ticket) => ticket.partyId!)))
-    survivors.set(partyId, await survivingParty(tx, partyId));
-  for (const partyId of new Set(survivors.values())) {
+  for (const partyId of await allergyOwners(tx, tickets)) {
     const snapshot = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
     const guests = new Map(snapshot.guests.map((guest) => [guest.id, guest]));
     for (const tick of snapshot.ticks) {
@@ -236,12 +249,14 @@ export async function refreshKitchenAllergyClashes(
     .select({ partyId: workingOrders.partyId })
     .from(workingOrders)
     .where(eq(workingOrders.id, orderId));
-  if (order?.partyId == null) return;
+  if (!order) return;
   await enqueueKitchenAllergyUpdates(
     tx,
     cfg,
     {
-      partyId: await survivingParty(tx, order.partyId),
+      ...(order.partyId === null
+        ? { orderId }
+        : { partyId: await survivingParty(tx, order.partyId) }),
       workingLineIds: [...workingLineIds],
     },
     "ingredients",
@@ -285,11 +300,17 @@ const allergyKey = (item: { allergyBlock: KitchenAllergyBlock | null }) =>
 async function enqueueKitchenAllergyUpdates(
   tx: Transaction,
   cfg: TradingContext,
-  changes: Pick<AllergyChangeSet, "partyId" | "workingLineIds">,
+  changes:
+    | Pick<AllergyChangeSet, "partyId" | "workingLineIds">
+    | { orderId: string; workingLineIds: string[] },
   source: "guest" | "ingredients",
 ): Promise<void> {
   if (changes.workingLineIds.length === 0) return;
-  const family = await partyFamily(tx, changes.partyId);
+  const partyId = "partyId" in changes ? changes.partyId : null;
+  const scope =
+    "orderId" in changes
+      ? and(eq(workingOrders.id, changes.orderId), isNull(workingOrders.partyId))
+      : inArray(workingOrders.partyId, await partyFamily(tx, changes.partyId));
   const rows = await tx
     .select({
       id: ticketItems.id,
@@ -313,11 +334,14 @@ async function enqueueKitchenAllergyUpdates(
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
-    .innerJoin(parties, eq(parties.id, changes.partyId))
+    .leftJoin(
+      parties,
+      partyId === null ? eq(parties.id, workingOrders.partyId) : eq(parties.id, partyId),
+    )
     .leftJoin(orderGroups, eq(orderGroups.id, workingOrderLines.groupId))
     .where(
       and(
-        inArray(workingOrders.partyId, family),
+        scope,
         or(
           inArray(workingOrderLines.id, changes.workingLineIds),
           inArray(workingOrderLines.parentLineId, changes.workingLineIds),
@@ -362,7 +386,7 @@ async function enqueueKitchenAllergyUpdates(
       row.madeHere ||
       row.collectedAt !== null ||
       row.orderStatus === "abandoned" ||
-      row.partyState !== "open"
+      (partyId !== null && row.partyState !== "open")
     )
       continue;
     const items = byOrder.get(row.orderId) ?? [];
@@ -404,7 +428,7 @@ export async function copyAllergyWorkingTicks(
 ): Promise<void> {
   if (pairs.length === 0) return;
   const lines = await tx
-    .selectDistinct({ partyId: workingOrders.partyId })
+    .selectDistinct({ partyId: workingOrders.partyId, orderId: workingOrders.id })
     .from(workingOrderLines)
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
     .where(
@@ -413,9 +437,7 @@ export async function copyAllergyWorkingTicks(
         pairs.map(({ from }) => from),
       ),
     );
-  for (const line of lines) {
-    if (line.partyId === null) continue;
-    const partyId = await survivingParty(tx, line.partyId);
+  for (const partyId of await allergyOwners(tx, lines)) {
     const snapshot = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
     const guestOf = new Map(snapshot.ticks.map((tick) => [tick.workingLineId, tick.guestId]));
     const ticks = pairs.flatMap(({ from, to }) => {

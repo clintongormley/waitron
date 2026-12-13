@@ -336,6 +336,7 @@ async function collectAtCounter(
       billId,
       { partyId: args.partyId },
       args.expectedEdits.find((edit) => edit.billId === billId)!,
+      args.operatorId,
     );
   return moving;
 }

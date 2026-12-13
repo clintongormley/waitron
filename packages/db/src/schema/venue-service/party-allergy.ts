@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { count, id, json, label, newId, table } from "../columns.js";
 import { orderDraftLines } from "../order-drafts.js";
-import { workingOrderLines } from "../orders.js";
+import { workingOrderLines, workingOrders } from "../orders.js";
 import { parties } from "../parties.js";
 import type { AllergenMap } from "@waitron/shared";
 
@@ -10,7 +10,8 @@ export const partyAllergyGuests = table(
   "party_allergy_guests",
   {
     id: id("id").primaryKey().$defaultFn(newId),
-    partyId: id("party_id").notNull(),
+    partyId: id("party_id"),
+    workingOrderId: id("working_order_id"),
     position: count("position").notNull(),
     who: label("who").notNull(),
     allergens: json<AllergenMap>("allergens").notNull(),
@@ -22,6 +23,15 @@ export const partyAllergyGuests = table(
       foreignColumns: [parties.id],
       name: "party_allergy_guests_party_fk",
     }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.workingOrderId],
+      foreignColumns: [workingOrders.id],
+      name: "party_allergy_guests_order_fk",
+    }).onDelete("cascade"),
+    check(
+      "party_allergy_guests_owner_ck",
+      sql`(${t.partyId} is null) <> (${t.workingOrderId} is null)`,
+    ),
     check(
       "party_allergy_guests_position_ck",
       sql`typeof(${t.position}) = 'integer' and ${t.position} >= 0`,
