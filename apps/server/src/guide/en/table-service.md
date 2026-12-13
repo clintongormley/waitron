@@ -742,8 +742,8 @@ is discounted. Among the sent dishes a served burger stays in its row, which the
 served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
 such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, opens the dish's details and its other actions.
 
-On an open bill, choose **Undo served** under **More** (⋮) to take back a served mark. When the
-quantity window opens, use **−** and **+** to choose how many to undo.
+If you mark a dish served by mistake on an open bill, open **More** (⋮) on its row and choose
+**Undo served**.
 
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
 its own extras. **Discount** and **Cancel** work on the row and let you choose how many of its dishes.

@@ -59,6 +59,9 @@ export const tableOrderDetailStyles = css`
     gap: var(--wt-space-3);
     --wt-count-row-inset: 0;
   }
+  .serve-dialog {
+    --wt-count-row-inset: 0;
+  }
   .allergy-heading {
     display: flex;
     align-items: center;

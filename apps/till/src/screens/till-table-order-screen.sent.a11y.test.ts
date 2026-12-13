@@ -209,9 +209,14 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         const partial = el.shadowRoot!.querySelector<WtDialog>("[data-serve-dialog]")!;
         await partial.updateComplete;
         expect(partial.open).toBe(true);
+        const count = undoServedCount(el);
+        await count.updateComplete;
+        const label = count.shadowRoot!.querySelector('[part="label"]')!;
+        const served = partial.querySelector(".serve-so-far")!;
+        expect(label.getBoundingClientRect().left).toBeCloseTo(served.getBoundingClientRect().left);
         const calls: unknown[] = [];
         el.addEventListener("unserve-lines", (event) => calls.push((event as CustomEvent).detail));
-        await userEvent.click(countButton(undoServedCount(el), -1));
+        await userEvent.click(countButton(count, -1));
         await el.updateComplete;
         await expectNoA11yViolations(host);
         await page.screenshot({
