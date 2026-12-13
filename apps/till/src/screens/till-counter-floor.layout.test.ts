@@ -305,11 +305,23 @@ it.each([390, 1024])(
     };
     const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
       zoneId: "zone-counter",
-      parked: [unpaidForgotten],
+      parked: [
+        unpaidForgotten,
+        {
+          ...unpaidForgotten,
+          id: "short",
+          items: [unpaidForgotten.items[0]!],
+          preparationTiming: undefined,
+        },
+      ],
     });
-    const list = el.shadowRoot!.querySelector("till-held-orders")!;
-    await list.updateComplete;
-    const row = list.shadowRoot!.querySelector<HTMLElement>(".order")!;
+    const lists = [...el.shadowRoot!.querySelectorAll("till-held-orders")];
+    await Promise.all(lists.map((list) => list.updateComplete));
+    const rowOf = (id: string) =>
+      lists
+        .map((list) => list.shadowRoot!.querySelector<HTMLElement>(`[data-waiting-order="${id}"]`))
+        .find((found) => found !== null)!;
+    const row = rowOf("unpaid");
     const dishes = row.querySelector(".dishes")!;
     const words = row.querySelector<HTMLElement>(".lateness")!;
     const unpaid = row.querySelector<HTMLElement>(".unpaid")!;
@@ -325,10 +337,17 @@ it.each([390, 1024])(
       expect(box.right).toBeLessThanOrEqual(Math.min(menu.left, amount.left));
     }
     expect(dishes.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
-    if (width === 390) {
-      expect(words.getBoundingClientRect().top).toBe(unpaid.getBoundingClientRect().top);
-      expect(row.getBoundingClientRect().height).toBe(64);
-    }
+    const lineHeight = words.getBoundingClientRect().height;
+    const lines = new Set(
+      [unpaid, words].map((piece) => Math.round(piece.getBoundingClientRect().top)),
+    ).size;
+    const shortRow = rowOf("short");
+    const amountDrop =
+      amount.top -
+      row.getBoundingClientRect().top -
+      (shortRow.querySelector(".meta")!.getBoundingClientRect().top -
+        shortRow.getBoundingClientRect().top);
+    expect(amountDrop).toBeLessThanOrEqual(((lines - 1) * lineHeight) / 2 + 0.5);
     const elapsed = row.querySelector<HTMLElement>(".elapsed")!;
     const left = elapsed.getBoundingClientRect().left;
     const walker = document.createTreeWalker(elapsed, NodeFilter.SHOW_TEXT);

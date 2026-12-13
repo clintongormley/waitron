@@ -185,7 +185,7 @@ export const counterListRowStyles = css`
     white-space: pre-wrap;
   }
   .counter-list-row .dishes + .elapsed {
-    max-inline-size: calc(100% - 2em);
+    max-inline-size: calc(100% - var(--wt-space-5) - var(--wt-space-1));
   }
   .counter-list-row .separator {
     white-space: pre;
