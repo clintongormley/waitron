@@ -82,7 +82,6 @@ export const catalanOrderEntry = {
   "custom_item.rates_title": "IVA per emportar",
   "custom_item.send_to": "Envia a",
   "custom_item.title": "Article fora de carta",
-  "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o treu-lo.",
   "dead_end.choose_station": "Tria una estació",
   "dead_end.closed": "{station} està tancada i cap altra estació la pot substituir.",
   "dead_end.continue": "Continua",
@@ -656,7 +655,6 @@ export const valencianOrderEntry = {
   "custom_item.rates_prompt":
     "La comanda és per a emportar. Tria l’IVA de cada article fora de carta.",
   "custom_item.rates_title": "IVA per a emportar",
-  "dead_end.choose_or_remove": "Tria on s’ha de preparar cada plat o trau-lo.",
   "dead_end.title": "On s’han de preparar estos plats?",
   "dining.eat_in": "Per a menjar ací",
   "dining.label": "Per a menjar ací o per a emportar",

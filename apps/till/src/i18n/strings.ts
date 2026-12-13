@@ -2097,7 +2097,6 @@ export const en = {
     "An item in this order has not been sent yet, so nothing was moved",
   "move_station.order_refused.ticket.made_here":
     "An item in this order is made here at the till, so nothing was moved",
-  "dead_end.choose_or_remove": "Choose where to make each dish, or remove it.",
   "table.preview_confirm": "Confirm",
   "table.submitted_close": "Close",
   "table.flash_ready": "{n} ready",
@@ -5169,7 +5168,6 @@ export const es: Record<StringKey, string> = {
     "Un artículo de este pedido aún no se ha enviado, así que no se ha pasado nada",
   "move_station.order_refused.ticket.made_here":
     "Un artículo de este pedido se prepara aquí en la caja, así que no se ha pasado nada",
-  "dead_end.choose_or_remove": "Elige dónde preparar cada plato o quítalo.",
   "table.preview_confirm": "Confirmar",
   "table.submitted_close": "Cerrar",
   "table.flash_ready": "{n} listos",
