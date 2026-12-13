@@ -134,9 +134,9 @@ describe.each([false, true])("the running server with Payments Off (installed=%s
       };
       if (installed) {
         await withTransaction(suite.db, async (tx) => {
-          const { revision } = await readPaymentsSettings(tx);
+          const { doc, revision } = await readPaymentsSettings(tx);
           await saveSettings(tx, PAYMENTS_SETTINGS, {
-            doc: { ...PAYMENTS_SETTINGS.defaults(), providers: { stripe: false, sumup: false } },
+            doc: { ...doc, providers: { ...doc.providers, stripe: false, sumup: false } },
             expectedRevision: revision,
             personId: null,
           });
