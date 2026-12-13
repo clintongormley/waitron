@@ -767,7 +767,8 @@ export function workOutBillDiscounts(
         const dishes = new Set(
           own.map(({ row }) => (row.parentLineId === null ? row : partsOf(row.parentLineId)[0]!)),
         );
-        // Costing a cluster whole is cheaper than building its tally to move every dish in it.
+        // Costing a cluster whole is cheaper than building its tally to move every dish in it;
+        // once a cluster has a tally, every move goes through it to keep it in step.
         if (!tallies.has(cluster) && dishes.size === dishesIn(members).length) {
           drop += filedTotal(written(members, [])) - filedTotal(written(members, own));
           return;
