@@ -223,7 +223,9 @@ describe("a bill reopened in a party Finish table closed", () => {
     const tarta = await dish(party.reopened, "Tarta");
     ok(await discountBill(party.reopened, tarta.id));
     const held = () => inTx(venue, (tx) => readPendingDiscounts(tx, [party.reopened]));
-    expect((await held()).map(({ lineId }) => lineId)).toEqual([tarta.id]);
+    expect((await held()).map(({ lineId, origin }) => [lineId, origin])).toEqual([
+      [tarta.id, "given"],
+    ]);
     ok(await cancelOne(party.reopened, "Tarta"));
     expect(await held()).toEqual([]);
     expect(await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened))).toBe(

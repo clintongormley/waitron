@@ -5,6 +5,7 @@ import { menuItems } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
+import { addDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
 import { readLineCancellations } from "./line-service-state.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
@@ -18,6 +19,7 @@ import {
   revisionOf,
   serve,
 } from "./testing/split-after-print-fixture.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -41,7 +43,7 @@ useVenueDb({
   },
 });
 
-it("refuses cancelling all of a dish its receipt lists on a reopened bill holding set menus, changing nothing", async () => {
+it("refuses cancelling all of a dish inside a set menu on a reopened bill, changing nothing", async () => {
   const { partyId, tabId } = await seatedWith(venue, "Tarta", "Octopus");
   expect((await dishesOf(venue, tabId)).map(({ name }) => name)).toContain("Daily menu");
   await serve(venue, { partyId }, tabId);
@@ -102,6 +104,75 @@ function basketLineIds(billId: string) {
   );
 }
 
+/** Orders one of the named dish for the party, sent to the kitchen. */
+async function order(party: { partyId: string; tabId: string }, name: string): Promise<Answer> {
+  return send(venue.app, venue.supervisorTill, "POST", `/api/parties/${party.partyId}/groups`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: revisionOf(venue, party.partyId),
+    groups: [{ lines: [{ menuItemId: venue.offerFor(name), quantity: "1" }], release: "fire" }],
+  });
+}
+
+it("cancels all of an a la carte dish on a reopened bill holding set menus, keeping the menu's charge", async () => {
+  const { tabId } = await reopenedServed("Tarta", "Octopus");
+  const menu = await line(tabId, "Daily menu");
+  const octopus = await line(tabId, "Octopus");
+  expect(octopus).toMatchObject({ setMenuRole: null });
+  const total = await inTx(venue, (tx) => storedOrderTotal(tx, tabId));
+
+  ok(
+    await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, tabId, octopus.lineNo, "1", {
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    }),
+  );
+
+  expect(await line(tabId, "Octopus")).toMatchObject({ id: octopus.id, lineTotal: 0 });
+  expect(await line(tabId, "Daily menu")).toMatchObject({ id: menu.id, lineTotal: menu.lineTotal });
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, tabId))).toBe(
+    subtractDecimal(total, centsToDecimal(octopus.lineTotal)),
+  );
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, tabId))).toBe(
+    centsToDecimal(menu.lineTotal),
+  );
+});
+
+it("lets a reopened bill holding a set menu take an order after a free dish is wholly cancelled, keeping its charge", async () => {
+  await inTx(venue, async (tx) => {
+    const [croquettes] = await tx
+      .select({ menuId: menuItems.menuId })
+      .from(menuItems)
+      .where(eq(menuItems.id, venue.offerFor("Croquettes")));
+    await tx
+      .update(menuItems)
+      .set({ grossPrice: 0 })
+      .where(eq(menuItems.id, venue.offerFor("Croquettes")));
+    await publishWorkingMenu(tx, croquettes!.menuId);
+  });
+  const party = await reopenedServed("Tarta", "Croquettes");
+  const free = await line(party.tabId, "Croquettes");
+  expect(free).toMatchObject({ setMenuRole: null, lineTotal: 0 });
+  ok(
+    await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, party.tabId, free.lineNo, "1", {
+      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      outcome: "keep_charge",
+      preparationStarted: true,
+    }),
+  );
+  const total = await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId));
+
+  ok(await order(party, "Octopus"));
+
+  const octopus = await line(party.tabId, "Octopus");
+  expect(await line(party.tabId, "Croquettes")).toMatchObject({ id: free.id, lineTotal: 0 });
+  expect(await inTx(venue, (tx) => readLineCancellations(tx, [free.id]))).toEqual(
+    new Map([[free.id, free.quantity]]),
+  );
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId))).toBe(
+    addDecimal(total, centsToDecimal(octopus.lineTotal)),
+  );
+});
+
 it("keeps a set-menu dish whose service was wholly cancelled, its charge kept, in the basket", async () => {
   const { tabId } = await reopenedServed("Tarta", "Octopus");
   const tarta = await line(tabId, "Tarta");
@@ -125,7 +196,7 @@ it("keeps a set-menu dish whose service was wholly cancelled, its charge kept, i
   expect(await basketLineIds(tabId)).toContain(tarta.id);
 });
 
-it("refuses a set menu on a reopened bill holding a kept dish, changing nothing", async () => {
+it("groups a dish ordered after a kept dish into a new set menu, leaving the kept dish as it is", async () => {
   const party = await reopenedServed("Octopus", "Croquettes");
   expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
     "Octopus",
@@ -144,6 +215,7 @@ it("refuses a set menu on a reopened bill holding a kept dish, changing nothing"
   );
   const kept = await line(party.tabId, "Octopus");
   expect(kept).toMatchObject({ lineTotal: 0, setMenuRole: null });
+  const croquettes = await line(party.tabId, "Croquettes");
   await inTx(venue, async (tx) => {
     const [octopus] = await tx
       .select({ menuId: menuItems.menuId, productId: menuItems.productId })
@@ -152,29 +224,28 @@ it("refuses a set menu on a reopened bill holding a kept dish, changing nothing"
     await setMenuOnFullMenu(tx, octopus!.menuId, octopus!.productId!, "Octopus menu", "14.00");
   });
 
-  const before = await dishesOf(venue, party.tabId);
-  const ordered = await send(
-    venue.app,
-    venue.supervisorTill,
-    "POST",
-    `/api/parties/${party.partyId}/groups`,
-    {
-      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
-      submissionId: randomUUID(),
-      expectedPartyRevision: revisionOf(venue, party.partyId),
-      groups: [
-        {
-          lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }],
-          release: "fire",
-        },
-      ],
-    },
-  );
+  ok(await order(party, "Octopus"));
 
-  expect({ status: ordered.status, code: ordered.json.code, params: ordered.json.params }).toEqual({
-    status: 409,
-    code: "set_menu.reopened_bill_change",
-    params: {},
-  });
-  expect(await dishesOf(venue, party.tabId)).toEqual(before);
+  const lines = await dishesOf(venue, party.tabId);
+  const menu = lines.find(({ name }) => name === "Octopus menu")!;
+  expect(menu).toMatchObject({ setMenuRole: "set_menu", lineTotal: 1400 });
+  expect(lines.find(({ id }) => id === kept.id)).toEqual(kept);
+  expect(
+    lines
+      .filter(({ name }) => name === "Octopus")
+      .map(({ id, setMenuLineId }) => [id, setMenuLineId]),
+  ).toEqual([
+    [kept.id, null],
+    [expect.any(String), menu.id],
+  ]);
+  expect(await inTx(venue, (tx) => readLineCancellations(tx, [kept.id]))).toEqual(
+    new Map([[kept.id, kept.quantity]]),
+  );
+  const [links] = venue.db.all<{ count: number }>(
+    sql`select count(*) as count from sale_line_dishes where dish_line_id = ${kept.id}`,
+  );
+  expect(links!.count).toBe(1);
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, party.tabId))).toBe(
+    centsToDecimal(menu.lineTotal + croquettes.lineTotal),
+  );
 });

@@ -25,7 +25,7 @@ import {
   addDecimal,
   perDishExtraPicks,
 } from "@waitron/shared";
-import { and, eq, or, inArray, sql } from "drizzle-orm";
+import { and, eq, or, inArray, isNotNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { type DishKitchenItem, dishKitchenItems } from "./dish-kitchen.js";
@@ -55,8 +55,7 @@ import {
 } from "./order-line-quantities.js";
 import { cancelPortions, refuseTooManyPortions } from "./order-portions.js";
 import { partyOfOrder, bumpPartyRevision, canonicalJson } from "./parties.js";
-import { hasBillSetMenuLines } from "./set-menu-bill.js";
-import { regroupBills, regroupDropAfter, takesSetMenus } from "./set-menu-regroup.js";
+import { regroupBills, regroupDropAfter } from "./set-menu-regroup.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 import {
@@ -261,13 +260,17 @@ export async function deleteDishes(
         )
     ).map(({ id }) => id),
   );
-  // Grouping reads a dish cancelled at no charge as a dish still sold, so it would stay in its set
-  // menu and keep the menu's charge.
-  if (
-    filed.size > 0 &&
-    ((await takesSetMenus(tx, tabId)) || (await hasBillSetMenuLines(tx, tabId)))
-  )
-    throw new AppError("set_menu.reopened_bill_change", {});
+  // Grouping leaves a kept dish where it is, so one inside a set menu would keep the menu's charge.
+  if (filed.size > 0) {
+    const [inSetMenu] = await tx
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(
+        and(inArray(workingOrderLines.id, [...filed]), isNotNull(workingOrderLines.setMenuRole)),
+      )
+      .limit(1);
+    if (inSetMenu !== undefined) throw new AppError("set_menu.reopened_bill_change", {});
+  }
   const gone = dishes.flatMap(({ id }) => (filed.has(id) ? [] : [id]));
   if (gone.length > 0) await tx.delete(workingOrderLines).where(familyOf(tabId, gone));
   if (filed.size === 0) return;

@@ -1,4 +1,4 @@
-import { and, eq, exists, gte, isNull } from "drizzle-orm";
+import { and, eq, exists, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import {
   lineServiceCancellations,
   saleLineDishes,
@@ -14,14 +14,29 @@ import {
  * lists is: it then differs from a kept dish in nothing stored, and holds no money and no service.
  * A dish in a set menu is not one: the menu's row charges for it.
  */
-export async function keptCancelledDishIds(tx: Transaction, billId: string): Promise<Set<string>> {
+export function keptCancelledDishIds(tx: Transaction, billId: string): Promise<Set<string>> {
+  return keptCancelled(tx, eq(workingOrderLines.workingOrderId, billId));
+}
+
+/** {@link keptCancelledDishIds} among the lines `lineIds`. */
+export function keptCancelledAmong(
+  tx: Transaction,
+  lineIds: readonly string[],
+): Promise<Set<string>> {
+  return keptCancelled(
+    tx,
+    inArray(workingOrderLines.id, sql`(select value from json_each(${JSON.stringify(lineIds)}))`),
+  );
+}
+
+async function keptCancelled(tx: Transaction, scope: SQL): Promise<Set<string>> {
   const rows = await tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
     .innerJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
     .where(
       and(
-        eq(workingOrderLines.workingOrderId, billId),
+        scope,
         isNull(workingOrderLines.parentLineId),
         isNull(workingOrderLines.setMenuRole),
         eq(workingOrderLines.lineTotal, 0),

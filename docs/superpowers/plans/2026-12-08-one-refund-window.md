@@ -858,11 +858,10 @@ the latest version, and the receipt's payment lines.
   quantity zero, so `deleteDishes` (`apps/server/src/working-order-removal.ts`) keeps it at its
   quantity, wholly cancelled in `line_service_cancellations`, it and its extras charging nothing;
   `keptCancelledDishIds` (`apps/server/src/kept-cancelled-dishes.ts`) leaves it out of the editable
-  basket, moves and Pay for items. A bill holding set menus is refused
-  `set_menu.reopened_bill_change` (`apps/server/src/reopened-set-menu-cancel.test.ts`), as is
-  an order that would bring a set menu onto a bill already holding a kept dish, because
-  regrouping reads a dish cancelled at no charge as still sold; this task's "a set menu's course
-  removed" case needs that settled first.
+  basket, moves and Pay for items, and grouping leaves it as it is. Taking all of a dish that sits
+  inside a set menu is refused `set_menu.reopened_bill_change`
+  (`apps/server/src/reopened-set-menu-cancel.test.ts`); this task's "a set menu's course removed"
+  case lifts that refusal.
 - **A dish moved off a reopened bill in a closed party** (2026-12-12, measured by the review of PR
   2a-ii-a) lands on a new open bill in that party, where cancelling a dish, moving it back and Print
   the bill all answer `party.not_open`. This task makes the guard

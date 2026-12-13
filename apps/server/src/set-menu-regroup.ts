@@ -1,4 +1,3 @@
-import "./errors.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   billDiscounts,
@@ -27,12 +26,7 @@ import {
   type GroupingLine,
   type GroupingPlan,
 } from "@waitron/orders-sales/set-menu-grouping-plan.js";
-import {
-  AppError,
-  type MenuDocument,
-  type SetMenuGrouping,
-  type SetMenuGroupingInput,
-} from "@waitron/shared";
+import type { MenuDocument, SetMenuGrouping, SetMenuGroupingInput } from "@waitron/shared";
 import { serveRecordedSetMenus } from "@waitron/venue-service";
 import {
   hasBillSetMenuLines,
@@ -40,7 +34,7 @@ import {
   setMenuLineDescriptions,
   type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
-import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
+import { keptCancelledAmong } from "./kept-cancelled-dishes.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
@@ -172,13 +166,13 @@ export async function planGrouping(
   calculate?: Calculate,
   { discounted = true }: { discounted?: boolean } = {},
 ): Promise<GroupingPlan> {
-  const sources = await readGivenDiscountDishIds(
-    tx,
-    lines.map(({ id }) => id),
-  );
+  const ids = lines.map(({ id }) => id);
+  const sources = await readGivenDiscountDishIds(tx, ids);
+  // Left as they are: neither grouped nor priced again, and still numbered.
+  const kept = await keptCancelledAmong(tx, ids);
   return planBillGrouping(
     lines,
-    frozenLinesOf(lines, sources),
+    new Set([...frozenLinesOf(lines, sources), ...kept]),
     copies,
     newId,
     calculate,
@@ -389,8 +383,7 @@ async function writeBillGrouping(
 
 /**
  * Regroups each open bill among `billIds`, in turn, and answers the bills whose lines or `exact`
- * changed. A bill holding a dish kept wholly cancelled ({@link keptCancelledDishIds}) and a set menu
- * is refused `set_menu.reopened_bill_change`.
+ * changed.
  */
 export async function regroupBills(
   tx: Transaction,
@@ -401,9 +394,6 @@ export async function regroupBills(
     const bill = await readOpenBill(tx, billId);
     if (bill === null) continue;
     if (bill.copies.length === 0 && !(await hasBillSetMenuLines(tx, billId))) continue;
-    // Grouping would price a kept dish again, as a dish still sold.
-    if ((await keptCancelledDishIds(tx, billId)).size > 0)
-      throw new AppError("set_menu.reopened_bill_change", {});
     if ((await writeBillGrouping(tx, billId, bill.setMenusExact, bill.copies)).changed) {
       changed.add(billId);
     }
