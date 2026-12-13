@@ -72,6 +72,7 @@ function steakRow(id: string, lineNo: number, kind: Kind): CurrentOrderRow {
         lineId: `${id}-lime`,
         name: "Lime",
         quantity: "2.000",
+        perDish: 2,
         netAmount: "1.00",
         unitPriceGross: "0.50",
         priceQuantity: "1.000",
@@ -150,7 +151,7 @@ async function openGrouped(kind: Kind, over: Partial<TillTableOrderScreen> = {},
   const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${kind}-line="s-1"]`)!;
   expect(shown.querySelector(".row-qty")!.textContent!.trim()).toBe(String(count));
   expect(shown.querySelector(".row-name")!.textContent!.trim()).toBe("Steak");
-  expect(shown.querySelector(".row-more")!.textContent!.trim()).toMatch(/^Lime ×2/);
+  expect(shown.querySelector(".row-more")!.textContent!.trim()).toMatch(/^2 × Lime/);
   await openSentDetails(panel, "s-1");
   await el.updateComplete;
   return el;
@@ -190,8 +191,47 @@ it("A803 portion grouping: the sheet of a grouped row shows the group's count an
   const el = await openGrouped("held");
   const sheet = facts(el);
   expect(sheet.getAttribute("heading")).toBe("2 Steak");
-  expect(text(sheet)).toContain("Lime ×2");
+  expect(text(sheet)).toContain("2 × Lime");
   expect(sheet.getAttribute("price")).toBe("€21.00");
+});
+
+it("shows extras per dish when two sent portions share one stored line", async () => {
+  const steak = steakRow("s-1", 1, "held");
+  const [dish, lime] = steakLines("s-1", 1, "held");
+  const { el } = await mount({
+    currentOrders: current({
+      groups: [
+        currentGroup("g3", 3, "held", [
+          {
+            ...steak,
+            quantity: "2.000",
+            netAmount: "21.00",
+            extras: [{ ...steak.extras[0]!, quantity: "4.000", netAmount: "2.00" }],
+          },
+        ]),
+      ],
+      ungrouped: [],
+    }),
+    lines: [
+      { ...dish!, quantity: "2.000" },
+      { ...lime!, quantity: "4.000" },
+    ],
+    groups,
+    now,
+    bills: [bill],
+  });
+  const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  await panel.updateComplete;
+  expect(text(s(el, '[data-held-line="s-1"] .row-more'))).toContain("2 × Lime");
+  await openSentDetails(panel, "s-1", "held");
+  const sheet = facts(el);
+  expect(text(sheet)).toContain("2 × Lime");
+  expect(sheet.getAttribute("price")).toBe("€21.00");
+  const portions = [...panel.shadowRoot!.querySelectorAll("[data-sent-portion] .row-more")];
+  expect(portions.map((portion) => text(portion).split(" · ")[0])).toEqual([
+    "2 × Lime",
+    "2 × Lime",
+  ]);
 });
 
 it("A803 portion grouping: Move station on a grouped row moves every member", async () => {
@@ -423,7 +463,7 @@ it("A803 portion grouping: a part-served row's window is headed with the row's c
   const rowPrice = text(panel.shadowRoot!.querySelector('[data-fired-line="s-2"] .row-price')!);
   const sheet = facts(el);
   expect(sheet.getAttribute("heading")).toBe("2 Steak");
-  expect(text(sheet)).toContain("Lime ×2");
+  expect(text(sheet)).toContain("2 × Lime");
   expect(sheet.getAttribute("price")).toBe(rowPrice);
   expect(rowPrice).toBe("€21.00");
   expect(text(sheet)).toContain("1 of 3 served");

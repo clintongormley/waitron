@@ -1751,6 +1751,7 @@ describe("readCurrentOrders (spec §4)", () => {
                   lineId: sauce.id,
                   name: "sauce",
                   quantity: "1.000",
+                  perDish: 1,
                   netAmount: "1.50",
                   unitPriceGross: "1.50",
                   priceQuantity: "1.000",
@@ -2224,7 +2225,7 @@ describe("Sent rows read facts (A773)", () => {
   it("reads stored family amounts and bill status without changing any bill rows", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await group(v, s.partyId, "fire", [
+    await groupedGroup(v, s, "fire", [
       {
         ...line(v, "steak", "2"),
         extras: [{ listId: v.extrasListId, picks: [{ productId: v.sauceId, quantity: 1 }] }],
@@ -2233,28 +2234,53 @@ describe("Sent rows read facts (A773)", () => {
     const rows = await linesByName(s.partyId);
     const parent = rows.find((row) => row.parentLineId === null)!;
     const extra = rows.find((row) => row.parentLineId === parent.id)!;
+    const measured = randomUUID();
     await inTx(async (tx) => {
       await tx
         .update(workingOrderLines)
         .set({ unitPriceGross: 1999, lineTotal: 1999 })
         .where(eq(workingOrderLines.id, parent.id));
-      await tx
+      const [storedExtra] = await tx
         .update(workingOrderLines)
-        .set({ unitPriceGross: 1, lineTotal: 1 })
-        .where(eq(workingOrderLines.id, extra.id));
+        .set({ quantity: 4000, unitPriceGross: 1, lineTotal: 1 })
+        .where(eq(workingOrderLines.id, extra.id))
+        .returning();
+      await tx.insert(workingOrderLines).values({
+        ...storedExtra!,
+        id: measured,
+        lineNo: extra.lineNo + 1,
+        name: "Cheese",
+        descriptions: { [LOCALE]: "Cheese" },
+        quantity: 2000,
+        priceQuantity: 1000,
+        unitName: { en: "kg" },
+        soldInEach: false,
+        unitPriceGross: 0,
+        lineTotal: 0,
+      });
     });
     const before = await snapshot(s.partyId);
     const read = await currentOrders(s.partyId);
+    expect(read.groups[0]!.rows).toHaveLength(1);
     expect(read.groups[0]!.rows[0]).toMatchObject({
       billStatus: "open",
       lineId: parent.id,
+      quantity: "2.000",
       netAmount: "20.00",
       extras: [
         {
           lineId: extra.id,
-          quantity: "1.000",
+          quantity: "4.000",
+          perDish: 2,
           netAmount: "0.01",
           unitPriceGross: "0.01",
+          priceQuantity: "1.000",
+        },
+        {
+          lineId: measured,
+          quantity: "2.000",
+          amount: "1.000",
+          unitName: { en: "kg" },
           priceQuantity: "1.000",
         },
       ],

@@ -741,7 +741,8 @@ burgers, each with its own cheese, rather than one line of two. That way you can
 with it, and the bill and the station agree on which burger is which.
 
 While the dishes are the same you still see one row on the bill and among the sent
-dishes at the top of the order. A row parts as soon as one dish differs, for example once one burger
+dishes at the top of the order. Read the extras on that row as the amount for each dish.
+A row parts as soon as one dish differs, for example once one burger
 is discounted. When you serve one of two burgers, the served burger moves to its own grey row with
 a tick. Tap a sent row to open it. **Serve 1** serves one dish and, when more are left, a second button
 such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, opens the dish's details and its other actions.

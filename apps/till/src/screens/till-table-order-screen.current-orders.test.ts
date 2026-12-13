@@ -295,7 +295,7 @@ describe("Current orders and Sent service", () => {
     const flanRow = sq(el, '[data-held-line="l-flan"]')!;
     expect(text(flanRow.querySelector(".row-qty")!)).toBe("2");
     expect(text(flanRow.querySelector(".row-name")!)).toBe("Flan");
-    expect(text(flanRow)).toContain("Cream ×2");
+    expect(text(flanRow.querySelector(".row-more")!)).toBe("Cream");
     expect(text(flanRow)).toContain("no sugar");
     expect(await openSentRow(flanPanel, "l-flan", "held")).toBe(flanRow);
     expect(flanRow.querySelector("[data-sent-serve]")).toBeNull();
@@ -314,6 +314,7 @@ describe("Current orders and Sent service", () => {
           lineId: "l-bacon",
           name: "Bacon",
           quantity: "2.000",
+          perDish: 2,
           netAmount: "2.00",
           unitPriceGross: "1.00",
           priceQuantity: "1.000",
@@ -330,7 +331,7 @@ describe("Current orders and Sent service", () => {
       ),
     ).toEqual(["l-burger"]);
     expect(sq(el, '[data-fired-line="l-bacon"]')).toBeNull();
-    expect(text(sq(el, '[data-fired-line="l-burger"]')!)).toContain("Bacon ×2");
+    expect(text(sq(el, '[data-fired-line="l-burger"]')!)).toContain("2 × Bacon");
     const serves = capture(el, "serve-lines");
     await serveSentRow(panel, "l-burger", "one");
     expect(serves.map((event) => event.detail)).toEqual([
@@ -967,7 +968,7 @@ describe("A773 at the pass", () => {
     expect(await state("l-burger")).toBe(
       `${es["table.at_the_pass"]} · ${es["table.row_served_of"].replace("{served}", "0").replace("{quantity}", "1")}`,
     );
-    expect(await state("l-flan", "held")).toBe(`Cream ×2${es["table.group_held"]}`);
+    expect(await state("l-flan", "held")).toBe(`Cream${es["table.group_held"]}`);
     expect(await state("l-croq")).toBe(
       `Marchado\u00a0hace\u00a025\u00a0min · ${es["table.row_served_of"].replace("{served}", "2").replace("{quantity}", "4")}`,
     );

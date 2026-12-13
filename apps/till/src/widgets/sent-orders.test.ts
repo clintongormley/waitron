@@ -626,12 +626,29 @@ it("labels companions by bill without a price or line action, and fires the whol
     [
       group("g", [
         row("own", { released: false, billStatus: "settled", netAmount: "9.50" }),
-        row("guest", { workingOrderId: "b2", released: false, netAmount: "888.88" }),
+        row("guest", {
+          workingOrderId: "b2",
+          released: false,
+          netAmount: "888.88",
+          quantity: "2.000",
+          extras: [
+            {
+              lineId: "guest-lime",
+              name: "Lime",
+              quantity: "4.000",
+              perDish: 2,
+              netAmount: "2.00",
+              unitPriceGross: "0.50",
+              priceQuantity: "1.000",
+            },
+          ],
+        }),
       ]),
     ],
   );
   const el = await mount(data);
   const companion = find(el, "[data-held-group=g] [data-companion=guest]");
+  expect(companion.textContent).toContain("2 × Lime");
   expect(companion.textContent).toContain("Patio guests");
   expect(companion.textContent).not.toContain("888.88");
   expect(companion.querySelector("wt-button")).toBeNull();
@@ -1217,18 +1234,24 @@ it.each([
             quantity: "0.125",
             unitPrecision: 3,
             readyAt: at(59),
+          }),
+          row("firing", { quantity: "0.250", unitPrecision: 3 }),
+          row("with-extra", {
+            quantity: "2.000",
+            unitPrecision: 0,
             extras: [
               {
                 lineId: "extra",
                 name: "Salsa 0.5, × suave",
-                quantity: "0.250",
+                quantity: "0.500",
+                amount: "0.250",
+                unitName: { en: "kg", es: "kg" },
                 netAmount: "0.50",
-                unitPriceGross: "2.00",
+                unitPriceGross: "1.00",
                 priceQuantity: "1.000",
               },
             ],
           }),
-          row("firing", { quantity: "0.250", unitPrecision: 3 }),
           row("served", { quantity: "0.500", unitPrecision: 3, servedQuantity: "0.500" }),
           row("charged", { quantity: "0.125", unitPrecision: 3, cancelledQuantity: "0.125" }),
         ],
@@ -1248,7 +1271,7 @@ it.each([
     const qty = (selector: string) => text(find(el, `${selector} .row-qty`));
     expect(qty("[data-fired-line=ready]")).toBe(ready);
     expect(text(find(el, "[data-fired-line=ready] .row-name"))).toBe("Queso 1.5, × maduro");
-    expect(second(el, "[data-fired-line=ready]")).toContain(`Salsa 0.5, × suave ×${firing}`);
+    expect(second(el, "[data-fired-line=with-extra]")).toContain(`${firing} kg Salsa 0.5, × suave`);
     expect(qty("[data-fired-line=firing]")).toBe(firing);
     expect(qty("[data-served-line=served]")).toBe(served);
     expect(qty("[data-served-line=charged]")).toBe(ready);

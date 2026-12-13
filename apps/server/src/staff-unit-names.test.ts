@@ -228,6 +228,10 @@ describe("a sent dish's unit on staff screens", () => {
       }),
     );
     const words = { es: "rac", en: "srv" };
+    const current = await inTx(v, (tx) => readCurrentOrders(tx, partyId));
+    expect(current.groups[0]!.rows.find((row) => row.name === "Burger")!.extras).toMatchObject([
+      { name: "Water", amount: "0.500", unitName: words },
+    ]);
     const [order] = await inTx(v, (tx) => listStationQueue(tx, grill));
     expect(order!.items[0]!.modifiers[0]).toMatchObject({ amount: "0.500", unitName: words });
     expect(order!.elsewhere![0]).toMatchObject({ name: "FLAN", unitName: words });

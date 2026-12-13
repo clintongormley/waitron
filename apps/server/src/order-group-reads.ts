@@ -20,6 +20,9 @@ import {
   toScale,
   sumDecimals,
   MONEY_SCALE,
+  QUANTITY_SCALE,
+  divideDecimal,
+  perDishOptionQuantity,
 } from "@waitron/shared";
 import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL, notInArray } from "drizzle-orm";
 import { initiatedItem, type KitchenPhase, initiatedAt, kitchenPhase } from "./kitchen-phase.js";
@@ -421,7 +424,7 @@ export interface CurrentOrderKitchen {
   firedAt: string | null;
 }
 /** An extra picked with a dish; it is served with its dish, never on its own. */
-export interface CurrentOrderExtra {
+export type CurrentOrderExtra = {
   lineId: string;
   /** The staff name. */
   name: string;
@@ -431,7 +434,7 @@ export interface CurrentOrderExtra {
   priceQuantity: string;
   /** Present only for food cancelled while its charge remains on the bill. */
   cancelledQuantity?: string;
-}
+} & ({ perDish: number } | { amount: string; unitName: Record<string, string> });
 /** A dish line of the party, on whichever of its bills, a paid one included. */
 export interface CurrentOrderRow {
   billStatus: (typeof workingOrders.$inferSelect)["status"];
@@ -572,6 +575,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
       quantity: workingOrderLines.quantity,
       unitPrecision: workingOrderLines.unitPrecision,
       unitName: workingOrderLines.unitName,
+      soldInEach: workingOrderLines.soldInEach,
       servedQuantity: workingOrderLines.servedQuantity,
       countAsPortions: workingOrderLines.countAsPortions,
       servedAt: workingOrderLines.servedAt,
@@ -605,31 +609,19 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
   const nutrition = await readDisplayLineNutrition(tx, lines);
   const unitNames = await readStaffUnitNames(
     tx,
-    lines.flatMap((line) => (line.parentLineId === null && !line.countAsPortions ? [line.id] : [])),
+    lines
+      .filter((line) =>
+        line.parentLineId === null
+          ? !line.countAsPortions
+          : line.unitName !== null && !line.soldInEach,
+      )
+      .map((line) => line.id),
   );
-  const extras = new Map<string, CurrentOrderExtra[]>();
   const cancellations = await readLineCancellations(
     tx,
     lines.map((line) => line.id),
   );
   const heldExtras = dishesWithHeldExtra(lines);
-  for (const line of lines) {
-    if (line.parentLineId === null) continue;
-    extras.set(line.parentLineId, [
-      ...(extras.get(line.parentLineId) ?? []),
-      {
-        lineId: line.id,
-        name: staffPresentationName({ name: line.name, variantName: line.variantName }),
-        quantity: thousandthsToDecimal(line.quantity),
-        netAmount: centsToDecimal(line.lineTotal),
-        unitPriceGross: centsToDecimal(line.unitPriceGross),
-        priceQuantity: thousandthsToDecimal(line.priceQuantity),
-        ...((cancellations.get(line.id) ?? 0) > 0
-          ? { cancelledQuantity: thousandthsToDecimal(cancellations.get(line.id)!) }
-          : {}),
-      },
-    ]);
-  }
   const families = new Map<string, (typeof lines)[number][]>();
   for (const line of lines) {
     const parentId = line.parentLineId ?? line.id;
@@ -693,6 +685,29 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
         ? [component.ticketReadyAt]
         : [],
     );
+    const quantity = thousandthsToDecimal(line.quantity);
+    const extras = familyLines.flatMap((extra): CurrentOrderExtra[] => {
+      if (extra.parentLineId === null) return [];
+      const extraQuantity = thousandthsToDecimal(extra.quantity);
+      const cancelled = cancellations.get(extra.id) ?? 0;
+      return [
+        {
+          lineId: extra.id,
+          name: staffPresentationName(extra),
+          quantity: extraQuantity,
+          ...(extra.unitName === null || extra.soldInEach
+            ? { perDish: perDishOptionQuantity(extraQuantity, quantity) }
+            : {
+                amount: divideDecimal(extraQuantity, quantity, QUANTITY_SCALE),
+                unitName: unitNames.get(extra.id) ?? extra.unitName,
+              }),
+          netAmount: centsToDecimal(extra.lineTotal),
+          unitPriceGross: centsToDecimal(extra.unitPriceGross),
+          priceQuantity: thousandthsToDecimal(extra.priceQuantity),
+          ...(cancelled > 0 ? { cancelledQuantity: thousandthsToDecimal(cancelled) } : {}),
+        },
+      ];
+    });
     const row: CurrentOrderRow = {
       billStatus: line.billStatus,
       netAmount: toScale(
@@ -712,7 +727,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
       lineNo: line.lineNo,
       courseId: line.courseId,
       name: staffPresentationName({ name: line.name, variantName: line.variantName }),
-      quantity: thousandthsToDecimal(line.quantity),
+      quantity,
       ...(line.cancelledQuantity > 0
         ? { cancelledQuantity: thousandthsToDecimal(line.cancelledQuantity) }
         : {}),
@@ -743,7 +758,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
               ),
             },
       note: line.note,
-      extras: extras.get(line.id) ?? [],
+      extras,
     };
     (group?.rows ?? ungrouped).push(row);
   }
