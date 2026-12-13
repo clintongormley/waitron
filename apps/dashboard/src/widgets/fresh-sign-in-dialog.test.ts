@@ -3,7 +3,8 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
-import { t } from "../i18n/t.js";
+import { regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
+import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { FreshSignIn } from "./fresh-sign-in.js";
 import type { FreshSignInDialog } from "./fresh-sign-in-dialog.js";
@@ -11,6 +12,7 @@ import "./fresh-sign-in-dialog.js";
 
 afterEach(cleanupWidgets);
 afterEach(() => vi.restoreAllMocks());
+afterEach(() => setLocale("en-GB"));
 const profile: OwnProfile = {
   displayName: "Marta",
   firstNames: "Marta",
@@ -54,6 +56,28 @@ async function open(ownProfile = profile, context?: Parameters<FreshSignInDialog
   await vi.waitFor(() => expect(signIn.ways).not.toBeNull());
   return { el, api, stop, result, signIn };
 }
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "draws the confirmation and its fields in %s",
+  async (locale) => {
+    setLocale(locale);
+    const words: Partial<Record<StringKey, string>> = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    const { el, signIn, stop, result } = await open({ ...profile, hasTotp: true });
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(
+      words["fresh_sign_in.heading"],
+    );
+    const root = signIn.shadowRoot!;
+    const field = (name: string) =>
+      root.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
+    expect(field("current-password").label).toBe(words["fresh_sign_in.password"]);
+    expect(field("totp").label).toBe(words["fresh_sign_in.code"]);
+    stop.abort();
+    expect(await result).toBe(false);
+  },
+);
 
 it.each([true, false])(
   "offers only password proof for shutdown when hasPassword is %s",

@@ -227,10 +227,7 @@ export class FreshSignIn extends LitElement {
       if (stale) this.#readProfile();
       return "";
     }
-    if (code === "passkey.not_registered")
-      return this.ways?.password
-        ? t("fresh_sign_in.passkey_not_registered")
-        : `${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`;
+    if (code === "passkey.not_registered") this.#readProfile();
     return linkedCodeMessage(code, error);
   }
 

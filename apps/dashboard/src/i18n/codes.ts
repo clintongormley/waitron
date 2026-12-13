@@ -2908,6 +2908,8 @@ export const CODE_MESSAGES: Readonly<
   "storage.disk_full": {
     en: "Not saved: the box is out of disk space.",
     es: "No se ha guardado: el servidor no tiene espacio en disco.",
+    "ca-ES": "No s’ha desat: el disc del servidor és ple.",
+    "ca-ES-valencia": "No s’ha guardat: el disc del servidor està ple.",
   },
   "clock.unusable": {
     en: "Not recorded: the box's clock is wrong.",
