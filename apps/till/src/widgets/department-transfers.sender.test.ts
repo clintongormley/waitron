@@ -4,6 +4,7 @@ import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import { t } from "../i18n/t.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 const sent: DepartmentTransfer = {
   id: "sent-one",
@@ -116,6 +117,15 @@ it("requests the selected tab only after an explicit permitted destination choic
   expect(calls.filter((c) => c.method === "GET").map((c) => c.url)).toEqual([
     "/api/department-transfers/destinations",
   ]);
+});
+it("a heading takes focus neither when the window opens nor when Request transfer is pressed without taking focus", async () => {
+  const { el } = await mount();
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true));
+  expect(deepActiveElement()?.localName).not.toBe("h3");
+  await begin(el);
+  expect(deepActiveElement()?.localName).not.toBe("h3");
 });
 it("a refused request retains the destination and marks the field with a valid retry enabled", async () => {
   const { el, calls } = await mount([], true);

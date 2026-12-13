@@ -6,6 +6,7 @@ import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 const request = {
   id: "incoming-1",
@@ -1186,6 +1187,45 @@ it("a list that recovers while its Try again has focus moves focus to the list's
   expect(notice(el)).toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-dialog > h3"));
   expect(el.shadowRoot!.activeElement?.textContent).toBe(t("department_transfer.incoming"));
+});
+
+it("a heading that took focus after Try again stops being focusable once focus leaves it", async () => {
+  const snapshot = {
+    incoming: [request],
+    receivingAllowed: true,
+    sent: [],
+    notifications: [],
+    error: { code: "server.internal" } as unknown,
+  };
+  const { el } = await listFailing(new TillApi("", async () => json(detail)), snapshot.error);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  el.snapshot = { ...snapshot, error: undefined };
+  await el.updateComplete;
+  const heading = el.shadowRoot!.querySelector("wt-dialog > h3")!;
+  expect(el.shadowRoot!.activeElement).toBe(heading);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-close-transfers]")!.focus();
+  expect(heading.hasAttribute("tabindex")).toBe(false);
+});
+
+it("opening the window never puts focus on a heading", async () => {
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api: new TillApi("", async () => json(detail)),
+    open: true,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true));
+  const focused = deepActiveElement();
+  expect(composedContains(dialog, focused)).toBe(true);
+  expect(focused?.localName).not.toBe("h3");
 });
 
 it("an acceptance keeps Save enabled after its tables failed to load, since the table is optional", async () => {

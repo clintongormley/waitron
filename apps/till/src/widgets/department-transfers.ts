@@ -473,6 +473,11 @@ export class TillDepartmentTransfers extends LitElement {
     const element =
       this.renderRoot.querySelector<HTMLElement>(target) ??
       this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]");
+    // A heading is focusable only while it holds this focus, so the dialog never opens on one.
+    if (element instanceof HTMLHeadingElement) {
+      element.tabIndex = -1;
+      element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
+    }
     // A field this render enabled enables its inner control only in its own next update.
     void Promise.resolve((element as Partial<LitElement> | null)?.updateComplete).then(() =>
       element?.focus(),
@@ -633,7 +638,7 @@ export class TillDepartmentTransfers extends LitElement {
         detail === undefined
           ? nothing
           : html`
-              <h3 data-current-tab tabindex="-1">
+              <h3 data-current-tab>
                 ${t("department_transfer.tab").replace("{number}", String(detail.tab.orderNumber))}${label === null ? "" : ` — ${label}`}
               </h3>
               <h3>${t("department_transfer.lines")}</h3>
@@ -849,7 +854,7 @@ export class TillDepartmentTransfers extends LitElement {
               ${
                 snapshot.receivingAllowed !== true
                   ? nothing
-                  : html`<h3 tabindex="-1">${t("department_transfer.incoming")}</h3>
+                  : html`<h3>${t("department_transfer.incoming")}</h3>
                       <ul>
                         ${snapshot.incoming.map((row) => html`<li data-incoming=${row.id}>${this.#summary(row, true)}<wt-button data-view variant="secondary" @click=${() => void this.#view(row.id)}>${t("department_transfer.view")}</wt-button></li>`)}
                       </ul>
@@ -869,7 +874,7 @@ export class TillDepartmentTransfers extends LitElement {
                         >`
                     : nothing
               }
-              <h3 tabindex="-1">${t("department_transfer.sent")}</h3>
+              <h3>${t("department_transfer.sent")}</h3>
               <ul>
                 ${this.#senderRows().map((row) => html`<li data-sent=${row.id}>${this.#summary(row, false)}${row.status === "pending" ? html`<wt-button data-withdraw-transfer variant="secondary" ?disabled=${this.busy || this.action !== undefined} @click=${() => void this.#withdraw(row)}>${t("department_transfer.withdraw")}</wt-button>` : nothing}</li>`)}
               </ul>
