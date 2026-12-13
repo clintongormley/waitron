@@ -31,6 +31,7 @@ function card(id: string) {
 test("an item that moved up counts as moved until the guard time is over", () =>
   withClock(() => {
     const moved = new MovedItems();
+    vi.advanceTimersByTime(MOVED_PRESS_GUARD_MS * 2);
     moved.reorder(["a", "b", "c"], ["b", "c"]);
     expect(moved.movedWithin("b")).toBe(true);
     expect(moved.movedWithin("c")).toBe(true);

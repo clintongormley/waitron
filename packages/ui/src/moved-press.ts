@@ -5,24 +5,22 @@ import { MOVED_PRESS_GUARD_MS, holdPressesWhileBusy } from "./busy-press.js";
  * the finger ignores a press that begins within {@link MOVED_PRESS_GUARD_MS} of the move.
  */
 export class MovedItems {
-  #movedAt = new Map<string, number>();
+  #movedAt = new Map<string | undefined, number>();
   #held = new WeakSet<HTMLElement>();
 
   /** Marks each id that sits earlier in `after` than in `before`, and forgets ids `after` lacks. */
   reorder(before: readonly string[], after: readonly string[]): void {
     const now = performance.now();
     const was = new Map(before.map((id, index) => [id, index]));
-    const kept = new Set(after);
+    const kept = new Set<string | undefined>(after);
     for (const id of this.#movedAt.keys()) if (!kept.has(id)) this.#movedAt.delete(id);
     after.forEach((id, index) => {
-      const old = was.get(id);
-      if (old !== undefined && old > index) this.#movedAt.set(id, now);
+      if ((was.get(id) ?? -1) > index) this.#movedAt.set(id, now);
     });
   }
 
   movedWithin(id: string | undefined): boolean {
-    const at = id === undefined ? undefined : this.#movedAt.get(id);
-    return at !== undefined && performance.now() - at < MOVED_PRESS_GUARD_MS;
+    return performance.now() - (this.#movedAt.get(id) ?? -Infinity) < MOVED_PRESS_GUARD_MS;
   }
 
   /**
