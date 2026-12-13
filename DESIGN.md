@@ -950,7 +950,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### The till's ☰ menu and bottom bar
 
-- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, Set someone's PIN (below), This device, Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons.
+- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, Set someone's PIN (below), This device, Dashboard (below), Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons.
 - **You:** the person's row ends in an arrow and opens You: their name and email, then My hours and
   My schedule, then Change PIN, Language and Phone. There is no Your time row, and Language is in You,
   not This device. In the sheet, You's two groups are plain edge-to-edge rows 16 px apart, each
@@ -963,6 +963,12 @@ file alone is in `docs/superpowers/specs/`.
   device to the person to type their PIN." It lists the active colleagues whose PIN this person may
   set, never the person's own name: their own PIN is in You. What a name opens: "PIN and approval
   steps".
+- **Dashboard** / "Panel" (`DASHBOARD_NAMES`) shows only for a signed-in person who has a Dashboard sign-in method,
+  and has no second line. It opens the serving box's Dashboard in a new tab; the till stays where it
+  was. The row ends in the shared new-tab icon (`wt-icon` `open-in-new`) in the same muted grey and
+  at the same size as Help's question mark, in line with the other rows' arrows, and its spoken name
+  says it opens in a new tab. Owner decision: placement and icon, 13 Dec 2026, 16:02 (lane D's
+  questions, A2038, #5952).
 - **This device's second line** reads "Theme, settings, report a problem" / "Tema, ajustes, informar
   de un problema".
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
