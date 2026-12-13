@@ -1,3 +1,4 @@
+import type { CorrectionItem } from "@waitron/dashboard-modules";
 import type { AttendanceExportDialog } from "./widgets/attendance-export-dialog.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -23,6 +24,9 @@ afterEach(() => {
 });
 const finishedDayAddress = "/time-corrections/person/worker/day/2026-01-05";
 const hoursDayAddress = "/hours/person/worker/day/2026-01-05";
+const hoursRequestAddress = `${hoursDayAddress}/request/request`;
+const approvalRequestAddress = `${finishedDayAddress}/request/request`;
+const requestItem = managerHours().people[0]!.hours.pending.items[0]!;
 const finishedDay = {
   personId: "worker",
   date: "2026-01-05",
@@ -41,6 +45,7 @@ async function mount(
   initialPath = "/",
   finishedDays: (typeof finishedDay)[] = [],
   dayRead?: Promise<void> | (() => Response | undefined),
+  queueItem?: CorrectionItem,
 ) {
   await page.viewport(1280, 900);
   history.replaceState(null, "", initialPath);
@@ -129,13 +134,15 @@ async function mount(
             personId === "worker"
               ? hoursView({ personId }).record
               : { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
-          items:
-            initialPath.startsWith("/hours") && personId === "worker"
+          items: queueItem
+            ? [{ ...queueItem, id: "earlier-request", status: "waiting-manager" }, queueItem]
+            : initialPath.startsWith("/hours") && personId === "worker"
               ? managerHours().people[0]!.hours.pending.items
               : [],
         });
       }
-      if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays });
+      if (path.endsWith("/queue"))
+        return Response.json({ items: queueItem ? [queueItem] : [], finishedDays });
       throw new Error(path);
     },
   });
@@ -363,15 +370,129 @@ it("retries a saved Hours day and opens correction Details in place", async () =
   offline = false;
   await userEvent.click(retry()!);
   await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
-  await userEvent.click(root.querySelector("[data-detail]")!);
+  const details = page.elementLocator(root.querySelector("[data-detail]")!).getByRole("link");
+  await expect.element(details, { timeout: 2000 }).toHaveAttribute("href", hoursRequestAddress);
+  const leaveClickToBrowser = (event: Event) => event.preventDefault();
+  window.addEventListener("click", leaveClickToBrowser, { once: true });
+  const modified = new MouseEvent("click", {
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    ctrlKey: true,
+  });
+  let availableToBrowser = false;
+  el.addEventListener(
+    "click",
+    (event) => {
+      availableToBrowser = !event.defaultPrevented;
+    },
+    { once: true },
+  );
+  details.element().dispatchEvent(modified);
+  expect(availableToBrowser).toBe(true);
+  expect(location.pathname).toBe(hoursDayAddress);
+  await details.click();
   await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
-  expect(location.pathname).toBe("/hours");
-  await userEvent.click(root.querySelector("[data-open-day]")!);
-  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  expect(location.pathname).toBe(hoursRequestAddress);
+  history.back();
+  await expect.poll(() => root.querySelector("[data-approve]")).toBeNull();
+  expect(root.querySelector("[data-day]")).not.toBeNull();
+  expect(location.pathname).toBe(hoursDayAddress);
+  await details.click();
+  await expect.poll(() => location.pathname).toBe(hoursRequestAddress);
   await userEvent.click(root.querySelector('[data-step="next"]')!);
   await expect.poll(() => root.querySelector("[data-day]")).toBeNull();
   expect(location.pathname).toBe("/hours");
 });
+
+it.each([
+  { screen: "Hours", address: hoursRequestAddress },
+  { screen: "To approve", address: approvalRequestAddress },
+])("opens a saved request in $screen", async ({ screen, address }) => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    address,
+    [],
+    undefined,
+    requestItem,
+  );
+  if (screen === "Hours") {
+    const root = hoursScreen(el);
+    await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+    await userEvent.click(root.querySelector("[data-edit-day]")!);
+    await expect.poll(() => approvalEditor(root).managerDay?.item?.id).toBe("request");
+  } else {
+    const editor = approvalEditor(approvalScreen(el));
+    await expect.poll(() => editor.managerDay?.item?.id).toBe("request");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
+    await page.elementLocator(editor).getByRole("button", { name: "To approve" }).click();
+    await expect.poll(() => location.pathname).toBe("/time-corrections");
+    expect(
+      replace.mock.calls.map(
+        ([, , destination]) => new URL(String(destination), location.origin).pathname,
+      ),
+    ).not.toContain("/time-corrections/request/request");
+    expect(editor.open).toBe(false);
+  }
+});
+
+it.each([
+  { screen: "Hours", address: `${hoursDayAddress}/request/missing`, remaining: hoursDayAddress },
+  { screen: "To approve", address: approvalRequestAddress, remaining: "/time-corrections" },
+])("shows a saved request refusal on $screen", async ({ screen, address, remaining }) => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    address,
+    [],
+    undefined,
+    { ...requestItem, status: "approved" },
+  );
+  const hours = screen === "Hours";
+  const root = hours ? hoursScreen(el) : approvalScreen(el);
+  await expect.poll(() => location.pathname).toBe(remaining);
+  await expect
+    .element(
+      page.elementLocator(el).getByRole("alert").filter({ hasText: "This request has changed." }),
+    )
+    .toBeVisible();
+  if (hours) expect(root.querySelector("[data-day]")).not.toBeNull();
+  else expect(approvalEditor(root).open).toBe(false);
+});
+
+it.each([
+  { source: "day", address: hoursDayAddress },
+  { source: "request", address: hoursRequestAddress },
+])(
+  "opens the To approve list when leaving an Hours $source through Team",
+  async ({ address, source }) => {
+    const open = source === "request" ? "[data-approve]" : "[data-day]";
+    const { el } = await mount(
+      ["workforce"],
+      ["workforce.correct"],
+      "supervisor",
+      address,
+      [],
+      undefined,
+      requestItem,
+    );
+    await expect.poll(() => hoursScreen(el).querySelector(open)).not.toBeNull();
+    const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
+    if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-time-corrections]")!,
+    );
+    await expect.poll(() => location.pathname).toBe("/time-corrections");
+    expect(approvalEditor(approvalScreen(el)).open).toBe(false);
+    history.back();
+    await expect.poll(() => hoursScreen(el).querySelector(open)).not.toBeNull();
+    expect(location.pathname).toBe(address);
+  },
+);
 
 function approvalEditor(root: ShadowRoot) {
   return root.querySelector("workforce-attendance-correction-dialog")!;
@@ -513,14 +634,16 @@ it("keeps the editor closed when Back leaves a Finished day before its read retu
   expect(approvalEditor(root).open).toBe(false);
 });
 
-it.each(["row", "picker"])("keeps a %s draft until Back is confirmed", async (source) => {
+it.each(["row", "picker", "request"])("guards the %s draft on Back", async (source) => {
   const picker = source === "picker";
   const { el } = await mount(
     ["workforce"],
     ["workforce.correct"],
     "supervisor",
     "/time-corrections",
-    picker ? [] : [finishedDay],
+    source === "row" ? [finishedDay] : [],
+    undefined,
+    source === "request" ? requestItem : undefined,
   );
   const root = approvalScreen(el);
   if (picker) {
@@ -536,15 +659,22 @@ it.each(["row", "picker"])("keeps a %s draft until Back is confirmed", async (so
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   const openDay = root.querySelector("[data-open-day]")!;
-  const link = picker ? page.elementLocator(openDay).getByRole("link") : await finishedLink(root);
-  await expect.element(link).toBeVisible();
+  const link = picker
+    ? page.elementLocator(openDay).getByRole("link")
+    : source === "request"
+      ? page
+          .elementLocator(root.querySelector("workforce-hours-approval-queue")!)
+          .getByRole("link", { name: "Edit", exact: true })
+      : await finishedLink(root);
+  const address = source === "request" ? approvalRequestAddress : finishedDayAddress;
+  await expect.element(link, { timeout: 2000 }).toHaveAttribute("href", address);
   (link.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
-  await expect.poll(() => location.pathname).toBe(finishedDayAddress);
+  await expect.poll(() => location.pathname).toBe(address);
   const editor = approvalEditor(root);
   expect(editor.managerDay?.view).toMatchObject({ personId: "worker", date: "2026-01-05" });
-  expect(push.mock.calls.map(([, , address]) => address)).toEqual([
-    new URL(finishedDayAddress, location.origin).href,
+  expect(push.mock.calls.map(([, , destination]) => destination)).toEqual([
+    new URL(address, location.origin).href,
   ]);
   const reason = page.elementLocator(editor).getByRole("textbox", { name: "Why" });
   await expect.element(reason, { timeout: 2000 }).toBeVisible();
@@ -562,7 +692,7 @@ it.each(["row", "picker"])("keeps a %s draft until Back is confirmed", async (so
   await expect.poll(() => question()?.open).toBe(true);
   choose("keep");
   await expect.poll(() => question()?.open).toBe(false);
-  expect(location.pathname).toBe(finishedDayAddress);
+  expect(location.pathname).toBe(address);
   expect(editor.open).toBe(true);
   await expect.element(reason).toHaveValue("Worked later");
   history.back();

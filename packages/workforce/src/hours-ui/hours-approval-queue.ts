@@ -82,7 +82,7 @@ export function canSettle(
     : item.personId !== viewerId;
 }
 
-function canEdit(viewerId: string, item: CorrectionItem): boolean {
+export function canEdit(viewerId: string, item: CorrectionItem): boolean {
   return (
     item.personId !== viewerId && (item.status === "waiting-manager" || item.status === "disputed")
   );
@@ -469,6 +469,7 @@ export class HoursApprovalQueue extends LitElement {
   @property() readError = "";
   @property({ type: Boolean }) readUnreachable = false;
   @property() actionError = "";
+  @property({ attribute: false }) requestEditHref?: (item: CorrectionItem, date: string) => string;
   @property({ attribute: false }) finishedDayHref?: (day: FinishedAttendanceDay) => string;
   #names = new Map<string, string>();
 
@@ -548,6 +549,7 @@ export class HoursApprovalQueue extends LitElement {
     const quoted = (reason: string) => this.#t("hours.quoted_reason", { reason });
     const settle = (action: ApprovalDecision) =>
       canSettle(this.personId, this.lookups, item, action);
+    const editHref = this.requestEditHref?.(item, date);
     return html`<article ?data-disputed=${disputed}>
       <header>
         <strong>${name}</strong><time datetime=${date}>${this.#shortDate(date)}</time>
@@ -574,7 +576,26 @@ export class HoursApprovalQueue extends LitElement {
       }
       <div class="actions">
         ${settle("approve") ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: worker }) : this.#t("hours.approve")}</wt-button>` : nothing}
-        ${canEdit(this.personId, item) ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-edit", { personId: item.personId, date, item } satisfies ApprovalEdit)}>${this.#t("hours.edit")}</wt-button>` : nothing}
+        ${
+          canEdit(this.personId, item)
+            ? html`<wt-button
+                variant="secondary"
+                .disabled=${blocked}
+                .href=${editHref}
+                ?data-own-click=${!!editHref}
+                @click=${(event: MouseEvent) => {
+                  if (editHref && leftToBrowser(event)) return;
+                  if (editHref) event.preventDefault();
+                  this.#emit(event, "hours-approval-edit", {
+                    personId: item.personId,
+                    date,
+                    item,
+                  } satisfies ApprovalEdit);
+                }}
+                >${this.#t("hours.edit")}</wt-button
+              >`
+            : nothing
+        }
         ${settle("decline") ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
       </div>
     </article>`;

@@ -14,7 +14,6 @@ import {
   baseStyles,
   ChangeObserver,
   DialogEntryHistory,
-  encodePathSegment,
   ListRefusalActions,
   pageTitleStyles,
   UrlStateController,
@@ -24,8 +23,17 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ManagerDayEditor } from "../state/manager-day-editor.js";
-import { dayAddressRefusal, dayReadRefusal } from "../state/manager-day-address.js";
-import { dashboardPath } from "../navigation.js";
+import {
+  dayAddressRefusal,
+  dayAddressRequest,
+  dayReadRefusal,
+} from "../state/manager-day-address.js";
+import {
+  clearedDayAddress,
+  dashboardPath,
+  dayAddressFields,
+  hoursDayAddress,
+} from "../navigation.js";
 import "@waitron/dashboard-modules/hours-ui";
 import {
   canSettle,
@@ -40,8 +48,7 @@ import {
   type ApprovalDecision,
 } from "@waitron/dashboard-modules/hours-ui";
 
-const dayHref = (personId: string, date: string) =>
-  `/time-corrections/person/${encodePathSegment(personId)}/day/${encodePathSegment(date)}`;
+type DayAddress = { personId: string | null; date: string | null; requestId: string | null };
 
 @customElement("dashboard-hours-approval-screen")
 export class HoursApprovalScreen extends LitElement {
@@ -131,7 +138,7 @@ export class HoursApprovalScreen extends LitElement {
   #generation = 0;
   #opening = 0;
   #initialized = false;
-  #linkedDay?: Pick<AttendanceDayView, "personId" | "date">;
+  #linkedDay?: DayAddress & { personId: string };
   readonly #url = new UrlStateController(this, () => void this.#restoreDay(), dashboardPath);
   readonly #dayEntry = new DialogEntryHistory(this.#url, "dayPerson");
   readonly #editor = new ManagerDayEditor(this, {
@@ -151,8 +158,7 @@ export class HoursApprovalScreen extends LitElement {
       this.#dayQueries.release("day");
       const day = this.#linkedDay;
       this.#linkedDay = undefined;
-      if (day && this.#atDay(day.personId, day.date))
-        void this.#dayEntry.close(day.personId, ["day"]);
+      if (day && this.#atDay(day)) void this.#dayEntry.close(day.personId, dayAddressFields);
     },
   });
   readonly #commands = this.#editor.commands;
@@ -233,42 +239,45 @@ export class HoursApprovalScreen extends LitElement {
         : active
     ) as HTMLElement | undefined;
   }
-  #atDay(personId: string | null, date: string | null): boolean {
+  #atDay({ personId, date, requestId }: DayAddress): boolean {
     return (
       this.isConnected &&
       this.#url.read("dashboard") === "time-corrections" &&
       this.#url.read("dayPerson") === personId &&
-      this.#url.read("day") === date
+      this.#url.read("day") === date &&
+      this.#url.read("request") === requestId
     );
   }
-  #clearDay(personId: string | null, date: string | null): void {
-    if (this.#atDay(personId, date)) void this.#url.write({ dayPerson: null, day: null }, true);
+  #clearDay(day: DayAddress): void {
+    if (this.#atDay(day)) void this.#url.write(clearedDayAddress, true);
   }
-  #refuseAddress(personId: string | null, date: string | null, message: string): void {
+  #refuseAddress(day: DayAddress, message: string): void {
     this.#commands.actionError = "";
     this.addressRefusal = message;
-    this.#clearDay(personId, date);
+    this.#clearDay(day);
   }
   async #restoreDay(): Promise<void> {
     if (!this.lookups || this.#url.read("dashboard") !== "time-corrections") return;
     const personId = this.#url.read("dayPerson");
     const date = this.#url.read("day");
+    const requestId = this.#url.read("request");
+    const day = { personId, date, requestId };
     if (this.#linkedDay) {
-      if (this.#linkedDay.personId === personId && this.#linkedDay.date === date) return;
+      if (this.#atDay(this.#linkedDay)) return;
       this.#linkedDay = undefined;
       this.#editor.close();
       await this.updateComplete;
-      if (!this.#atDay(personId, date) || !this.lookups) return;
+      if (!this.#atDay(day) || !this.lookups) return;
     }
-    if (personId === null && date === null) return;
+    if (personId === null && date === null && requestId === null) return;
     if (this.#blocked || this.#editor.open) {
-      this.#clearDay(personId, date);
-    } else if (personId === this.lookups?.viewer.personId) {
-      this.#refuseAddress(personId, date, hoursText(currentLocale(), "hours.cannot_approve_own"));
+      this.#clearDay(day);
+    } else if (personId === this.lookups.viewer.personId) {
+      this.#refuseAddress(day, hoursText(currentLocale(), "hours.cannot_approve_own"));
     } else {
       const refusal = dayAddressRefusal(personId, date, this.lookups.people);
-      if (refusal) this.#refuseAddress(personId, date, refusal);
-      else if (personId && date) await this.#edit(personId, date, "address");
+      if (refusal) this.#refuseAddress(day, refusal);
+      else if (personId && date) await this.#edit(personId, date, "address", undefined, requestId);
     }
   }
   /** Watches the chosen day so a change while its editor is open marks the editor stale.
@@ -278,6 +287,7 @@ export class HoursApprovalScreen extends LitElement {
     date: string,
     source: "picker" | "finished" | "address" | "request",
     item?: CorrectionItem,
+    requestId = item?.id ?? null,
   ): Promise<void> {
     if (
       !this.isConnected ||
@@ -317,23 +327,29 @@ export class HoursApprovalScreen extends LitElement {
       }
     if (generation === this.#generation) this.#commands.busy = false;
     if (generation !== this.#generation || opening !== this.#opening || !this.isConnected) return;
-    if (source === "address" && !this.#atDay(personId, date)) {
+    const day = { personId, date, requestId };
+    if (source === "address" && !this.#atDay(day)) {
       this.#dayQueries.release("day");
       return;
     }
-    const current = item
+    let current = item
       ? read?.items.find(({ id, status }) => id === item.id && status === item.status)
       : undefined;
     if (read && item && !current) refusal = "attendance.state_changed";
+    if (read && source === "address" && requestId !== null) {
+      const result = dayAddressRequest(read.items, requestId, viewerId);
+      if ("refusal" in result) refusal = result.refusal;
+      else current = result.item;
+    }
     if (refusal !== null) {
       this.#dayQueries.release("day");
-      if (source === "address") this.#refuseAddress(personId, date, dayReadRefusal(refusal)!);
+      if (source === "address") this.#refuseAddress(day, dayReadRefusal(refusal)!);
       else this.#commands.actionError = codeMessage(refusal);
       if (finished) await this.#refresh();
       return;
     }
     if (!read) return;
-    if (source === "address") this.#linkedDay = { personId, date };
+    if (source === "address") this.#linkedDay = day;
     this.#editor.show(
       {
         view: structuredClone(read),
@@ -342,11 +358,10 @@ export class HoursApprovalScreen extends LitElement {
       },
       opener,
     );
-    if ((finished || source === "picker") && this.#atDay(null, null)) {
-      const day = { personId, date };
+    if (source !== "address" && this.#atDay({ personId: null, date: null, requestId: null })) {
       this.#linkedDay = day;
-      await this.#dayEntry.writeStep(personId, { day: date }, { start: true });
-      if (this.#linkedDay === day && !this.#atDay(personId, date)) this.#linkedDay = undefined;
+      await this.#dayEntry.writeStep(personId, { day: date, request: requestId }, { start: true });
+      if (this.#linkedDay === day && !this.#atDay(day)) this.#linkedDay = undefined;
     }
   }
   async #settle(item: CorrectionItem, action: ApprovalDecision): Promise<void> {
@@ -421,7 +436,7 @@ export class HoursApprovalScreen extends LitElement {
           disabled,
           openDayHref:
             this.personId && isCalendarDate(this.date)
-              ? dayHref(this.personId, this.date)
+              ? hoursDayAddress("time-corrections", this.personId, this.date)
               : undefined,
           ownChoice: !!this.personId && this.personId === this.lookups?.viewer.personId,
           select: (field, value) => {
@@ -435,7 +450,8 @@ export class HoursApprovalScreen extends LitElement {
       ${editor.staleNotice()}
       <workforce-hours-approval-queue
         dashboard
-        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => dayHref(personId, date)}
+        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("time-corrections", personId, date)}
+        .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("time-corrections", item.personId, date, item.id)}
         .locale=${currentLocale()}
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}

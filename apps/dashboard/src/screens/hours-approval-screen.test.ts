@@ -558,7 +558,9 @@ it("Edit on a request answers it from the day's current times and names To appro
     entry: { ...out.entry, entryId: "in-1", entryKind: "in", eventAt: "2026-10-14T08:00:00.000Z" },
   });
   const editor = await openEditor(m);
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe(
+    "/time-corrections/person/worker/day/2026-10-14/request/request-1",
+  );
   const form = editor.shadowRoot!;
   expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
   expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");

@@ -529,7 +529,8 @@ event. Set the notice's `retrying` argument
 when the caller owns the pending state. Workforce questions and the correction dialog take a
 localized message and `unreachable` flag. The approval queue takes `readError` and
 `readUnreachable`. Their retry events ask the app to read again. Pass `finishedDayHref(day)` to draw
-an editable Finished days row as a link. A plain click still emits `hours-approval-edit`. The app
+an editable Finished days row as a link. Pass `requestEditHref(item, date)` to draw **Edit** on
+an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows.

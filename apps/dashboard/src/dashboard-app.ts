@@ -8,7 +8,13 @@ import {
   navigationGuardFor,
   type LeaveReason,
 } from "@waitron/ui";
-import { dashboardPath, movedDashboardPage, pathScreen, translationsNav } from "./navigation.js";
+import {
+  clearedDayAddress,
+  dashboardPath,
+  movedDashboardPage,
+  pathScreen,
+  translationsNav,
+} from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
 import { mayOpenRule, type AccessRule } from "./access-rule.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
@@ -3026,10 +3032,12 @@ export class DashboardApp extends LitElement {
   }
 
   #writeScreenUrl(screen: ScreenId, replace = false, removeQuery: readonly string[] = []) {
-    const view: Record<string, null> = this.#url.read("dashboard") === screen ? {} : { view: null };
+    const changesScreen = this.#url.read("dashboard") !== screen;
+    const view: Record<string, null> = changesScreen ? { view: null } : {};
+    const day = changesScreen ? clearedDayAddress : {};
     const dailyReport = screen === "sales" ? this.#requestedSalesReportDay() : null;
     return this.#url.write(
-      { dashboard: screen, "daily-report": dailyReport, ...view },
+      { dashboard: screen, "daily-report": dailyReport, ...view, ...day },
       replace,
       removeQuery,
     );
