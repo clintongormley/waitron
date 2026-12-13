@@ -19,7 +19,7 @@ import {
   NO_ALERT_BUTTONS,
   renderAlertMessage,
   severityLabel,
-  sourceLabel,
+  sourceBesideArea,
   wholeTimesStyles,
 } from "./alert-format.js";
 
@@ -99,10 +99,9 @@ export class AlertRow extends LitElement {
 
   #details(): TemplateResult {
     const alert = this.alert;
-    const area = areaLabel(alert.area);
-    const from = sourceLabel(alert);
+    const from = sourceBesideArea(alert);
     const when = formatAlertTime(alert.since);
-    const shown = [severityLabel(alert.severity), area, from === area ? "" : from];
+    const shown = [severityLabel(alert.severity), areaLabel(alert.area), from];
     return html`<span class="meta" data-test="alert-details"
       >${shown.filter((item) => item !== "").join(DOT)}${
         when ? html`${DOT}<span class="time">${when}</span>` : nothing

@@ -172,6 +172,21 @@ export function sourceLabel(alert: Pick<AlertView, "source" | "deviceId" | "devi
   return label === key ? alert.source : label;
 }
 
+/** The job sources that are an area's own place, so naming them after that area would repeat it. */
+const SOURCE_AREAS: Readonly<Record<string, string>> = {
+  fiscal_filing: "fiscal",
+  backup: "backup",
+};
+
+/** Where an alert came from, left empty when that is its area itself. */
+export function sourceBesideArea(
+  alert: Pick<AlertView, "area" | "source" | "deviceId" | "deviceName">,
+): string {
+  return alert.source !== undefined && SOURCE_AREAS[alert.source] === alert.area
+    ? ""
+    : sourceLabel(alert);
+}
+
 export function areaLabel(area: string): string {
   const key = `alerts.area.${area}`;
   const label = tKit(key);

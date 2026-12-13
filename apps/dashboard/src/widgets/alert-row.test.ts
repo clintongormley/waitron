@@ -95,8 +95,30 @@ describe("dashboard-alert-row", () => {
     expect(lines(english.el)).toEqual(["Problem · Tax filing · Today 12:00"]);
     setLocale("es-ES");
     await english.el.updateComplete;
-    expect(lines(english.el)).toEqual(["Problema · Facturación AEAT · Envío fiscal · Hoy 12:00"]);
+    expect(lines(english.el)).toEqual(["Problema · Facturación AEAT · Hoy 12:00"]);
   });
+
+  it.each([
+    ["en-GB", "Problem · Backups · Today 12:00", "Problem · Tax filing · Backups · Today 12:00"],
+    [
+      "es-ES",
+      "Problema · Copias de seguridad · Hoy 12:00",
+      "Problema · Facturación AEAT · Copias de seguridad · Hoy 12:00",
+    ],
+  ])(
+    "leaves out a source by what it is, not by its words, and keeps it in another area (%s)",
+    async (locale, sameArea, otherArea) => {
+      vi.setSystemTime(new Date("2026-09-14T15:00:00Z"));
+      const fromBackup: AlertView = { ...event, area: "backup", source: "backup" };
+      const { el } = await mountRow({ alert: fromBackup });
+      setLocale(locale);
+      await el.updateComplete;
+      expect(lines(el)).toEqual([sameArea]);
+      el.alert = { ...fromBackup, area: "fiscal" };
+      await el.updateComplete;
+      expect(lines(el)).toEqual([otherArea]);
+    },
+  );
 
   it("asks to mark an event handled, keeps a menu open, and shows it working while busy", async () => {
     const { el } = await mountRow({ alert: event });
