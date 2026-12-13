@@ -281,10 +281,8 @@ export class TillSentOrders extends LitElement {
     if (this.#headingPress && !this.#canReorder(this.#headingPress.expected))
       this.#releaseHeading();
     const model = this.#model();
-    this.courseCompletion.update(
-      opening,
-      model === null ? null : (this.#pressedModel ?? model).sections,
-    );
+    const sections = model === null ? null : (this.#pressedModel ?? model).sections;
+    this.courseCompletion.update(opening, sections);
     const rows = this.#rowsOfModel();
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
@@ -333,10 +331,8 @@ export class TillSentOrders extends LitElement {
     if (this.now !== undefined) return;
     const sections = this.#model()?.sections ?? [];
     const ready = sections.some((section) => section.rows.some((row) => row.state === "ready"));
-    const delay = Math.min(
-      this.courseCompletion.next - performance.now(),
-      ready ? 20_000 : Infinity,
-    );
+    const untilDone = this.courseCompletion.next - performance.now();
+    const delay = Math.min(untilDone, ready ? 20_000 : Infinity);
     if (Number.isFinite(delay)) this.#ageTimer = setTimeout(() => this.requestUpdate(), delay);
     const dueAt = reminderDueAt(this.#current()?.reminder);
     if (Number.isFinite(dueAt)) {
