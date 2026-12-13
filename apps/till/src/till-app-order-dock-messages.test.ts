@@ -1,6 +1,7 @@
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expandSentCourse } from "../test/open-sent-row.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { asPage } from "../test/page-layout.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
@@ -567,6 +568,10 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
       expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+      const course = root
+        .querySelector("till-sent-orders")!
+        .shadowRoot!.querySelector("wt-course-heading")!;
+      await expandSentCourse(course);
       expectWholeRowAboveDock(el, root, dock);
     },
   );
@@ -865,6 +870,10 @@ describe("the order's dock reaches the window's edges", () => {
       const outer = order.assignedSlot!.parentElement!;
       // Side by side the order scrolls in its own pane, and the shell's box does not scroll.
       const scroller = orderScroller(order, outer);
+      const course = order
+        .shadowRoot!.querySelector("till-sent-orders")!
+        .shadowRoot!.querySelector("wt-course-heading")!;
+      await expandSentCourse(course);
       expect(scroller === outer).toBe(width < 800);
       if (width >= 800) expect(outer.scrollHeight).toBeLessThanOrEqual(outer.clientHeight + 1);
       for (const top of [0, scroller.scrollHeight]) {
@@ -1127,16 +1136,12 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       expect(box.top).toBeGreaterThanOrEqual(
         Math.max(header.getBoundingClientRect().bottom, scroller.getBoundingClientRect().top) - 0.5,
       );
-      // Reading higher up, the list moves only far enough to show the dish, not to its top: in the
-      // order's own column, to `--wt-space-2` above the dock, as the column's other reveals do.
       if (start === "reading") {
-        const entryBottom = row.closest(".entry")!.getBoundingClientRect().bottom;
-        if (width < 800) expect(entryBottom).toBeGreaterThanOrEqual(dockTop - 1);
-        else
-          expect(dockTop - entryBottom).toBeCloseTo(
-            parseFloat(getComputedStyle(order).getPropertyValue("--wt-space-2")),
-            0,
-          );
+        const course = root
+          .querySelector("till-sent-orders")!
+          .shadowRoot!.querySelector("wt-course-heading")!;
+        expect(course.expanded).toBe(false);
+        expect(scroller.scrollTop).toBe(0);
       }
     },
   );

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expandSentCourse } from "../../test/open-sent-row.js";
 import type { WtSelectingHeader } from "@waitron/ui";
 import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -165,6 +166,9 @@ it.each([390, 1280])(
     const sent = q(el, "till-sent-orders").shadowRoot!.querySelector<HTMLElement>(
       "li:not([data-sent-portion]) > [data-sent-row]",
     )!;
+    await expandSentCourse(
+      sent.closest("section[data-sent-section]")!.querySelector("wt-course-heading")!,
+    );
     const sentRow = sent.closest("li")!.getBoundingClientRect();
     const newRow = rowOpen(el, 1).closest(".entry")!.getBoundingClientRect();
     expect(sentRow.left).toBeCloseTo(newRow.left, 0);

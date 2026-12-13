@@ -601,16 +601,21 @@ describe("till-table-order-screen", () => {
     expect(el.shadowRoot!.querySelector(".head-actions .badge, .drawer-handle")).toBeNull();
     expect(await sentRowsShown(el)).toEqual([
       { fired: "line-1", served: null, words: "1 Café €1.50" },
-      { fired: null, served: "line-2", words: "1 Café Served €1.50" },
+      { fired: null, served: "line-2", words: "1 Café €1.50" },
     ]);
+
+    const sentRoot = el.shadowRoot!.querySelector("till-sent-orders")!.shadowRoot!;
+    const servedButton = sentRoot.querySelector('[data-served-line="line-2"] [data-sent-row]');
+    expect(servedButton).toHaveAccessibleName(/Served/);
+    expect(servedButton!.querySelector(".served-mark")).not.toBeNull();
 
     const servedNow = { ...unserved, servedAt: servedLine.servedAt };
     el.lines = [servedNow, servedLine];
     el.currentOrders = sentRows([servedNow, servedLine]);
     await el.updateComplete;
     expect(await sentRowsShown(el)).toEqual([
-      { fired: null, served: "line-1", words: "1 Café Served €1.50" },
-      { fired: null, served: "line-2", words: "1 Café Served €1.50" },
+      { fired: null, served: "line-1", words: "1 Café €1.50" },
+      { fired: null, served: "line-2", words: "1 Café €1.50" },
     ]);
   });
 

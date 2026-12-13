@@ -4,6 +4,7 @@ import { t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { portionLineFacts } from "../state/portion-groups.js";
 import type { SentSlice } from "../state/sent-panel.js";
+import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
 import { quantityText, sentQuantityText, trimQuantity } from "./dish-format.js";
 import {
@@ -132,6 +133,7 @@ interface Opened extends RowPortions {
   /** An unfolded row's portion: it stays on its own portion, or moves to the one its serve marked
    * served, and never follows its line into a folded row. */
   portion?: string;
+  servedPortion?: string;
   /** The portion a serve sent from an unfolded portion marks served, which the box moves to once
    * it reads served: a line's portions are told apart only by their place. */
   lands?: string;
@@ -142,6 +144,8 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
   id: row.id,
   ...rowPortions(row),
   portion: unfolded ? row.id : undefined,
+  servedPortion:
+    row.state === "served" && row.quantity === "1" ? sentPortions(row)[0]?.id : undefined,
   lands,
 });
 
@@ -187,7 +191,11 @@ export class OpenSentRow {
 
   /** Follows the open row into `rows`, drawn under `opening`, or closes it. An open portion stays
    * open while `portions` holds it, or moves to the portion its serve marked served. */
-  keep(opening: string, rows: readonly SentRow[], portions: ReadonlyMap<string, SentRow>): void {
+  keep(
+    opening: string,
+    rows: readonly SentRow[],
+    portions: ReadonlyMap<string, SentRow>,
+  ): SentRow | undefined {
     const open = this.#open;
     if (open === undefined) return;
     if (open.portion !== undefined) {
@@ -203,6 +211,11 @@ export class OpenSentRow {
       return;
     }
     const row = open.opening !== opening ? undefined : followRow(rows, open);
+    // Undo can return an opened served dish to a family of waiting portions.
+    if (row && open.servedPortion !== undefined && unfolds(row)) {
+      this.#open = { ...open, id: open.servedPortion, portion: open.servedPortion };
+      return row;
+    }
     this.#open = row && { ...open, id: row.id };
   }
 }

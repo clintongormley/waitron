@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expandSentCourse } from "../../test/open-sent-row.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -85,6 +86,10 @@ it.each([390, 700, 1024])(
       await settled(el);
     }
     for (const n of [0, 1]) {
+      const heading = sentEntry(el, n)
+        .closest("section[data-sent-section]")!
+        .querySelector("wt-course-heading")!;
+      await expandSentCourse(heading);
       const closed = priceEnd(sentEntry(el, n));
       await userEvent.click(panel(el).shadowRoot!.querySelector(`[data-sent-row="l-${n}"]`)!);
       await settled(el);

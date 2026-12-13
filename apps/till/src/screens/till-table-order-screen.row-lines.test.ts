@@ -65,12 +65,11 @@ it.each([
     await showView(el, "order", { ifShown: true });
     const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
     await sent.updateComplete;
-    const dockTop = el
-      .shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!
-      .getBoundingClientRect().top;
+    const reminder = sent.shadowRoot!.querySelector<HTMLElement>(".reminder")!;
+    if (!clear(el, reminder)) await centred(reminder);
     const lined = [
       ...sent.shadowRoot!.querySelectorAll<HTMLElement>(".sent-row:not(.sent-portion), .reminder"),
-    ].filter((row) => row.getBoundingClientRect().bottom < dockTop);
+    ].filter((row) => clear(el, row));
     expect(lined.filter((row) => row.matches(".sent-row")).length).toBeGreaterThanOrEqual(2);
     expect(lined.some((row) => row.matches(".reminder"))).toBe(true);
     const area = orderArea(el, width === 1024);
@@ -337,6 +336,8 @@ it.each([
       const { el, host, ended } = await withMenuEndedRow(width, handheld, async ({ el, host }) => {
         const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
         await sent.updateComplete;
+        const reminder = sent.shadowRoot!.querySelector<HTMLElement>(".reminder")!;
+        if (!clear(el, reminder)) await centred(reminder);
         const lined = [
           ...sent.shadowRoot!.querySelectorAll<HTMLElement>(
             ".sent-row:not(.sent-portion), .reminder",

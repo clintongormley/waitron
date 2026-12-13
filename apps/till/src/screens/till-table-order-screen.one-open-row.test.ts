@@ -69,9 +69,7 @@ it("opening a second sent dish still closes the first, and closing one opens not
 
 it("opening a new dish folds an unfolded sent row, as opening another sent dish does", async () => {
   const { el } = await openAt(1280);
-  const flans = sentRowButton(panel(el), "l-flan");
-  await userEvent.click(flans);
-  await panel(el).updateComplete;
+  await openSentRow(panel(el), "l-flan");
   expect(panel(el).shadowRoot!.querySelectorAll("[data-sent-portion]")).toHaveLength(2);
   await openRowControls(el, 2);
   expect(await framed(el)).toEqual(["Pie"]);

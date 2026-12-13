@@ -26,11 +26,14 @@ test.each([
     x: frame.left + (rect.left + rect.width / 2) * scale,
     y: frame.top + (rect.top + rect.height / 2) * scale,
   };
-  expect(matchMedia("(hover: none)").matches).toBe(true);
   const session = cdp();
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => button.getAttribute("aria-expanded")).toBe("true");
-  expect(button.matches(":hover")).toBe(true);
+  await expect.poll(() => button.matches(":active")).toBe(false);
+  // Keep the touch context hovered even when Chromium clears hover after opening the section.
+  await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+  expect(matchMedia("(hover: none)").matches).toBe(true);
+  await expect.poll(() => button.matches(":hover")).toBe(true);
   expect(getComputedStyle(button).backgroundColor).toBe(resting);
 });

@@ -295,8 +295,8 @@ export class TillSentOrders extends LitElement {
       oldBox?.contains(oldFocus)
     )
       this.#focusAfterServe = { opening, kind: "one", drawn: "", portions: [] };
-    this.#open.keep(opening, rows, this.#visiblePortions(rows, unfolded));
-    // A row of several dishes stays open only if its portions are visible.
+    const returned = this.#open.keep(opening, rows, this.#visiblePortions(rows, unfolded));
+    if (returned) this.#unfolded = rowPortions(returned);
     const open = rows.find((row) => this.#open.is(opening, row.id));
     if (open !== undefined && unfolds(open) && !unfolded.includes(open)) this.#open.close();
   }
@@ -626,7 +626,6 @@ export class TillSentOrders extends LitElement {
   #rowsOfModel(): SentRow[] {
     return (this.#model()?.sections ?? []).flatMap((section) => section.rows);
   }
-  /** Every drawn row, and the portions of the one unfolded. */
   #rows(): SentRow[] {
     return [
       ...this.#rowsOfModel(),
