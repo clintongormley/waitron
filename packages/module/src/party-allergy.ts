@@ -69,6 +69,16 @@ export interface PartyAllergyRead {
   dishes: AllergyDish[];
 }
 
+export type AllergyMoveTarget =
+  | string
+  | {
+      counter: (fields: {
+        allergyAnswer: PartyAllergySnapshot["answer"];
+        allergyAnsweredBy: string | null;
+        allergyAnsweredAt: string | null;
+      }) => Promise<void>;
+    };
+
 export interface AllergyMoveRead {
   billId: string;
   tableId: string;

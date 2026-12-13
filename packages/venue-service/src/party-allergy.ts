@@ -14,7 +14,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { validateAllergens } from "@waitron/menu";
-import type { PartyAllergySnapshot } from "@waitron/module";
+import type { AllergyMoveTarget, PartyAllergySnapshot } from "@waitron/module";
 import { AppError, isUuid } from "@waitron/shared";
 import "./errors.js";
 
@@ -373,13 +373,13 @@ export async function splitPartyAllergies(
       allergyAnsweredAt: nowIso(),
     })
     .where(eq(parties.id, into));
-  await copyGuestsAndBillTicks(tx, source.guests, into, billIds, 0);
+  await copyGuestsAndBillTicks(tx, source, into, billIds, 0);
 }
 
 async function copyGuestsAndBillTicks(
   tx: Transaction,
-  guests: PartyAllergySnapshot["guests"],
-  into: string,
+  source: PartyAllergySnapshot,
+  into: AllergyMoveTarget,
   billIds: readonly string[],
   offset: number,
 ): Promise<void> {
@@ -392,12 +392,38 @@ async function copyGuestsAndBillTicks(
     .from(orderDraftLines)
     .innerJoin(orderDrafts, eq(orderDrafts.id, orderDraftLines.draftId))
     .where(and(inArray(orderDrafts.billId, billIds), eq(orderDrafts.state, "open")));
+  const lines = moving.map((line) => line.id);
+  const draftLines = drafts.map((line) => line.id);
+  let guests = source.guests;
+  if (typeof into !== "string") {
+    const assigned = new Set(
+      source.ticks
+        .filter(
+          (tick) =>
+            (tick.workingLineId !== null && lines.includes(tick.workingLineId)) ||
+            (tick.draftLineId !== null && draftLines.includes(tick.draftLineId)),
+        )
+        .map((tick) => tick.guestId),
+    );
+    guests = guests.filter((guest) => assigned.has(guest.id));
+    const answer = guests.length || source.answer === "none" ? source.answer : null;
+    // A paid bill must take its answer in the same update that removes its party.
+    await into.counter({
+      allergyAnswer: answer,
+      allergyAnsweredBy: answer === null ? null : source.changedBy,
+      allergyAnsweredAt: answer === null ? null : source.changedAt,
+    });
+  }
   for (const [position, guest] of guests.entries()) {
     const id = newId();
-    await tx
-      .insert(partyAllergyGuests)
-      .values({ ...guest, id, partyId: into, position: offset + position });
-    if (moving.length > 0 || drafts.length > 0)
+    await tx.insert(partyAllergyGuests).values({
+      ...guest,
+      id,
+      position: offset + position,
+      partyId: typeof into === "string" ? into : null,
+      workingOrderId: typeof into === "string" ? null : billIds[0]!,
+    });
+    if (lines.length > 0 || draftLines.length > 0)
       await tx
         .update(allergyLineTicks)
         .set({ guestId: id })
@@ -405,14 +431,8 @@ async function copyGuestsAndBillTicks(
           and(
             eq(allergyLineTicks.guestId, guest.id),
             or(
-              inArray(
-                allergyLineTicks.workingLineId,
-                moving.map((line) => line.id),
-              ),
-              inArray(
-                allergyLineTicks.draftLineId,
-                drafts.map((line) => line.id),
-              ),
+              inArray(allergyLineTicks.workingLineId, lines),
+              inArray(allergyLineTicks.draftLineId, draftLines),
             ),
           ),
         );
@@ -422,12 +442,13 @@ async function copyGuestsAndBillTicks(
 export async function moveBillAllergies(
   tx: Transaction,
   from: string,
-  into: string,
+  into: AllergyMoveTarget,
   billId: string,
   operatorId: string,
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
+  if (typeof into !== "string") return copyGuestsAndBillTicks(tx, source, into, [billId], 0);
   if (source.answer !== "allergies") return;
   const target = await readPartyAllergy(tx, into);
   await tx
@@ -437,7 +458,7 @@ export async function moveBillAllergies(
   // The source keeps its guests; both tick kinds follow only the bill that leaves.
   await copyGuestsAndBillTicks(
     tx,
-    source.guests,
+    source,
     into,
     [billId],
     (target.guests.at(-1)?.position ?? -1) + 1,

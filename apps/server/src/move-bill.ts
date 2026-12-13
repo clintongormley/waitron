@@ -282,6 +282,18 @@ async function moveBillOnce(
         ...(open ? { label: await counterLabel(tx, source) } : {}),
       })
       .where(eq(workingOrders.id, billId));
+    await VENUE_SERVICE.moveBillAllergies(
+      tx,
+      source.id,
+      {
+        counter: async (answer) => {
+          if (answer.allergyAnswer !== null)
+            await tx.update(workingOrders).set(answer).where(eq(workingOrders.id, billId));
+        },
+      },
+      billId,
+      options.operatorId,
+    );
     // A bill left unpaid has nobody at the Counter to hand anything to (see `leaveUnpaid`).
     await tx
       .update(workingOrders)
@@ -383,6 +395,7 @@ export async function moveSettledBillToCounter(
   billId: string,
   from: { partyId: string },
   expectedEdit: BillEditExpected,
+  operatorId: string,
 ): Promise<void> {
   const [bill] = await tx
     .select({
@@ -398,14 +411,25 @@ export async function moveSettledBillToCounter(
   await inheritKitchenNote(tx, cfg, from, { workingOrderId: billId }, "copy");
   await leaveParty(tx, billId, "refuse");
   const source = await readSourceParty(tx, from.partyId);
-  await tx
-    .update(workingOrders)
-    .set({
-      partyId: null,
-      billNumber: null,
-      billName: sql`coalesce(${workingOrders.billName}, ${source.name})`,
-    })
-    .where(eq(workingOrders.id, billId));
+  await VENUE_SERVICE.moveBillAllergies(
+    tx,
+    from.partyId,
+    {
+      counter: async (answer) => {
+        await tx
+          .update(workingOrders)
+          .set({
+            ...answer,
+            partyId: null,
+            billNumber: null,
+            billName: sql`coalesce(${workingOrders.billName}, ${source.name})`,
+          })
+          .where(eq(workingOrders.id, billId));
+      },
+    },
+    billId,
+    operatorId,
+  );
   await relocateBillEditor(tx, billId, expectedEdit);
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
   await enqueueMovedSlips(tx, cfg, before, billId);

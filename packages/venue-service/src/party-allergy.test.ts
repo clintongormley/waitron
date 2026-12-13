@@ -8,6 +8,7 @@ import {
   orderDrafts,
   orderDraftLines,
   workingOrderLines,
+  workingOrders,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
@@ -850,3 +851,80 @@ it("records the guest assignment for every dish in a 12,000-dish bill", async ()
     snapshot.ticks.every((tick) => tick.guestId === guestId && tick.draftLineId === null),
   ).toBe(true);
 });
+
+async function toCounter(billId: string) {
+  await tx((t) =>
+    allergy.VENUE_SERVICE.moveBillAllergies(
+      t,
+      partyId,
+      {
+        counter: async (answer) => {
+          await t
+            .update(workingOrders)
+            .set({ partyId: null, ...answer })
+            .where(eq(workingOrders.id, billId));
+        },
+      },
+      billId,
+      actor,
+    ),
+  );
+  const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
+  return bill;
+}
+
+it("copies only the guests assigned to the Counter bill's saved and draft dishes", async () => {
+  const source = await save({
+    answer: "allergies",
+    guests: [guest, { ...guest, who: "Other bill" }, { ...guest, who: "Draft" }],
+  });
+  const leaving = await workingLine();
+  const staying = await workingLine();
+  const [line] = await suite.db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.id, leaving));
+  const draft = await draftLine();
+  await suite.db.update(orderDrafts).set({ billId: line!.workingOrderId });
+  await tx((t) =>
+    allergy.setAllergyLineTicks(t, partyId, [
+      { guestId: source.guests[0]!.id, workingLineId: leaving },
+      { guestId: source.guests[1]!.id, workingLineId: staying },
+      { guestId: source.guests[2]!.id, draftLineId: draft },
+    ]),
+  );
+  expect(await toCounter(line!.workingOrderId)).toMatchObject({
+    allergyAnswer: "allergies",
+    allergyAnsweredBy: actor,
+  });
+  const copies = await suite.db
+    .select()
+    .from(allergy.partyAllergyGuests)
+    .where(eq(allergy.partyAllergyGuests.workingOrderId, line!.workingOrderId))
+    .orderBy(allergy.partyAllergyGuests.position);
+  expect(copies.map((g) => g.who)).toEqual(["Seat three", "Draft"]);
+  expect(copies[0]).toMatchObject({ ...guest, partyId: null });
+  const after = await read();
+  expect(after.guests).toEqual(source.guests);
+  expect(after.ticks).toEqual([
+    { guestId: source.guests[1]!.id, workingLineId: staying, draftLineId: null },
+  ]);
+  expect(await suite.db.select().from(allergy.allergyLineTicks)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ workingLineId: leaving, guestId: copies[0]!.id }),
+      expect.objectContaining({ draftLineId: draft, guestId: copies[1]!.id }),
+    ]),
+  );
+});
+
+it.each(["none", "allergies"] as const)(
+  "moves an unassigned bill from a table that answered %s",
+  async (answer) => {
+    await save({ answer, guests: answer === "none" ? [] : [guest] });
+    const bill = await seedWorkingOrder(suite.db, { partyId, source: "dashboard" });
+    expect(await toCounter(bill.id)).toMatchObject({
+      partyId: null,
+      allergyAnswer: answer === "none" ? "none" : null,
+    });
+  },
+);

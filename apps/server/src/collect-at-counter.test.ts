@@ -17,7 +17,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPrinter } from "@waitron/printing";
-import { kitchenNotices, setRoutingCell } from "@waitron/venue-service";
+import { kitchenNotices, setRoutingCell, writePartyAllergy } from "@waitron/venue-service";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
 import { recordAttendanceFact } from "./attendance-capture.js";
@@ -356,6 +356,7 @@ const toCounter = (p: { partyId: string; billId: string }) =>
       p.billId,
       { partyId: p.partyId },
       await readBillEditState(tx, p.billId),
+      venue.staffId,
     ),
   );
 
@@ -369,6 +370,8 @@ describe("moveSettledBillToCounter", () => {
   it("clears a paid bill's party number and advances its editor version at the counter", async () => {
     const p = await paidFired([{ name: "Burger" }], "12.00");
     const before = await orderRow(p.billId);
+    const answer = await inTx(venue, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId));
+    expect(answer.answer).toBe("none");
     const zone = await zoneOf(p.billId);
     expect(zone).toBe(venue.tables.zoneId);
 
@@ -376,7 +379,15 @@ describe("moveSettledBillToCounter", () => {
 
     const after = await orderRow(p.billId);
     const editorVersion = before.editorVersion + 1;
-    expect(after).toEqual({ ...before, partyId: null, billNumber: null, editorVersion });
+    expect(after).toEqual({
+      ...before,
+      partyId: null,
+      billNumber: null,
+      editorVersion,
+      allergyAnswer: "none",
+      allergyAnsweredAt: answer.changedAt,
+      allergyAnsweredBy: answer.changedBy,
+    });
     expect(await zoneOf(p.billId)).toBe(zone);
   });
 
@@ -551,5 +562,31 @@ describe("moveSettledBillToCounter", () => {
       ),
     ).rejects.toMatchObject({ code: "bill.paid", params: { workingOrderId: p.billId } });
     expect(await orderRow(p.billId)).toEqual(order);
+  });
+});
+
+it("keeps the table's explicit None when moving an open bill to the Counter", async () => {
+  const p = await billWith(venue, [{ name: "Burger" }], { release: "fire" });
+  await inTx(venue, (tx) =>
+    writePartyAllergy(tx, p.partyId, { answer: "none", guests: [] }, venue.staffId),
+  );
+  await inTx(venue, async (tx) =>
+    moveBill(
+      tx,
+      venue.cfg,
+      p.billId,
+      { counter: { zoneId: null } },
+      {
+        expectedEdits: [await readBillEditState(tx, p.billId)],
+        expectedPartyRevision: await partyRevision(p.partyId),
+        partyId: p.partyId,
+        operatorId: venue.staffId,
+      },
+    ),
+  );
+  expect(await orderRow(p.billId)).toMatchObject({
+    partyId: null,
+    allergyAnswer: "none",
+    allergyAnsweredBy: venue.staffId,
   });
 });

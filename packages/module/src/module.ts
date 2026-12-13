@@ -24,7 +24,11 @@ import type {
   HomeOrder,
   NextServicePeriod,
 } from "@waitron/shared";
-import type { PartyAllergySnapshot, TicketAllergyCopy } from "./party-allergy.js";
+import type {
+  AllergyMoveTarget,
+  PartyAllergySnapshot,
+  TicketAllergyCopy,
+} from "./party-allergy.js";
 import type { BillIdentity } from "./bill-identity.js";
 import type { ReplacementDelivery } from "./replacement-delivery.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
@@ -1335,7 +1339,7 @@ export interface VenueServiceContribution {
   moveBillAllergies(
     tx: Transaction,
     from: string,
-    into: string,
+    into: AllergyMoveTarget,
     billId: string,
     operatorId: string,
   ): Promise<void>;
