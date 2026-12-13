@@ -483,12 +483,10 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
         workingOrderLineId: line.id,
         optionSnapshots: line.optionSnapshots,
         menuItemId: context.menuItemId,
-        ...(line.setMenuId === null
-          ? {}
-          : {
-              setMenuId: line.setMenuId,
-              ...(context.menuVersionId === null ? {} : { menuVersionId: context.menuVersionId }),
-            }),
+        ...(line.setMenuId === null ? {} : { setMenuId: line.setMenuId }),
+        ...(context.menuVersionId !== null && (line.sentAt === null || line.setMenuId !== null)
+          ? { menuVersionId: context.menuVersionId }
+          : {}),
         productId: line.productId,
         quantity: line.quantity,
         makeAt: line.makeAt,

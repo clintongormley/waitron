@@ -951,6 +951,49 @@ describe("till-counter-screen", () => {
     expect(el.store.lines.map((line) => line.quantity)).toEqual(["2"]);
   });
 
+  it("raises only matching unsent portions on a reopened Counter order", async () => {
+    const product = {
+      ...coffee,
+      productId: coffee.id,
+      menuItemId: "mi-coffee",
+      menuVersionId: "v1",
+    };
+    const store = new WorkingOrderStore();
+    const cup = { product, quantity: "1" };
+    store.loadFrom("parked", [
+      { ...cup, workingOrderLineId: "sent" },
+      { ...cup, workingOrderLineId: "unread" },
+      { ...cup, product: { ...product, menuVersionId: "older" }, workingOrderLineId: "old" },
+      { ...cup, workingOrderLineId: "noted", note: "Cold" },
+      { product, quantity: "2", workingOrderLineId: "first", portionLineIds: ["first", "second"] },
+    ]);
+    const { el } = await mount({
+      store,
+      products: [product],
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Drinks", isDefault: true, versionId: "v1" }],
+        [{ id: product.menuItemId, menuId: "cat-default", productId: product.id }],
+        { shortcuts: true },
+      ),
+      storedLines: {
+        orderId: "parked",
+        revision: 0,
+        lines: [
+          tabLine({ id: "sent" }),
+          ...["old", "noted", "first", "second"].map((id, i) =>
+            tabLine({ id, lineNo: i + 2, sentAt: null, firedAt: null, state: null }),
+          ),
+        ],
+      },
+    });
+    await showCounterMenu(el);
+    const browser = menuBrowser(el);
+    await browser.updateComplete;
+    await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
+    expect(store.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1", "3"]);
+    expect(store.lines[4]!.portionLineIds).toEqual(["first", "second"]);
+  });
+
   it("opens a dish for quantity, Options and Note and removes it with the bin", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");

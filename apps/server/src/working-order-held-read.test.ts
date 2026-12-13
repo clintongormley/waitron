@@ -269,6 +269,22 @@ describe("listHeldOrders", () => {
     expect(listed).toContain(foreign);
   });
 });
+it("returns the saved menu version for matching another tap on a parked dish", async () => {
+  const { cfg, zoneId, coffeeOfferId } = await setupVenue();
+  const id = randomUUID();
+  await parkOrder({ db }, cfg, {
+    id,
+    zoneId,
+    lines: [{ menuItemId: coffeeOfferId, quantity: "1" }],
+  });
+  const [saved] = await db
+    .select({ version: workingOrderLines.menuVersionId })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect(saved!.version).toEqual(expect.any(String));
+  expect((await getHeldOrder({ db }, id)).lines[0]!.menuVersionId).toBe(saved!.version);
+});
+
 it("retrieves a held variant's published declarations, never an unpublished product edit", async () => {
   const { cfg, zoneId, menuId } = await setupVenue();
   const id = randomUUID();

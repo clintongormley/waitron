@@ -20,7 +20,12 @@ import {
 } from "../test/bill-pay-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 import { deferred } from "../test/clock-app.js";
-import { meal, readerTill } from "../test/invoice-choice-requests-app.js";
+import {
+  meal,
+  readerTill,
+  openCounterPay,
+  retrievedCounterOrder,
+} from "../test/invoice-choice-requests-app.js";
 import { counter as counterScreen, tenderPay } from "../test/till-app-fixture.js";
 import {
   drawn,
@@ -45,6 +50,7 @@ import {
   resetPage,
   servedMenus,
   startCounterBasket,
+  showCounterMenu,
 } from "./widgets/test-helpers.js";
 
 const locale = currentLocale();
@@ -446,6 +452,55 @@ describe("till-app: Forward around a payment being collected", () => {
       await backFromReceipt(el, before);
     },
   );
+});
+
+it("adds another lunch to the saved dish after Back from Pay", async () => {
+  const lunch = {
+    ...offer("offer-meal", "Lunch"),
+    menuId: "cat-default",
+    productId: "meal",
+    unitPrice: "30.00",
+  };
+  const served = {
+    ...menu,
+    menus: servedMenus(menu.menus, [lunch], { shortcuts: true }),
+    offers: [lunch],
+  };
+  const { el } = await retrievedCounterOrder(null, {
+    listDefaultZoneOffers: vi.fn().mockResolvedValue(served),
+    listZoneOffers: vi.fn().mockResolvedValue(served),
+    retrieveWorkingOrder: vi.fn().mockResolvedValue({
+      ...placed,
+      id: "wo-1",
+      lines: [{ ...placed.lines[0], menuVersionId: "v1" }],
+      serviceMode: "ticket_then_pay",
+    }),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 0,
+      lines: [
+        line({
+          id: "dish-1",
+          name: "Lunch",
+          unitPriceGross: "30.00",
+          sentAt: null,
+          firedAt: null,
+          state: null,
+        }),
+      ],
+    }),
+  });
+  await openCounterPay(el);
+  await pageEntry(/\/payment\/pay$/);
+  await pressBack(el);
+  await expect.poll(() => dialog(el)).toBeNull();
+  await showCounterMenu(counter(el));
+  await press(el, '[data-kind="product"]');
+  expect(
+    counter(el).store.lines.map(({ workingOrderLineId, quantity }) => [
+      workingOrderLineId,
+      Number(quantity),
+    ]),
+  ).toEqual([["dish-1", 2]]);
 });
 
 it("Back from the floor basket asks before losing dishes and Discard returns to the list", async () => {

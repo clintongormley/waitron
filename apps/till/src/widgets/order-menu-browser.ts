@@ -43,6 +43,7 @@ interface OrderMenuBrowserOptions {
   countWords: CountWords;
   customItem?: boolean;
   mergeUnitDishes: boolean;
+  mergeableIds?: ReadonlySet<string>;
   wrapDishNames: boolean;
   besideOrder: boolean;
 }
@@ -85,6 +86,7 @@ export class OrderMenuBrowser {
       .weighs=${options.weighs}
       .countWords=${options.countWords}
       .customItem=${options.customItem ?? false}
+      .mergeableIds=${options.mergeableIds}
       ?mergeUnitDishes=${options.mergeUnitDishes}
       ?wrap-dish-names=${options.wrapDishNames}
       ?beside-order=${options.besideOrder}
