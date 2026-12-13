@@ -132,7 +132,9 @@ export class HoursDayDialog extends LitElement {
       }
       .time-row > .question {
         grid-column: 1 / -1;
-        margin-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        display: grid;
+        gap: var(--wt-space-2);
+        margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2) calc(var(--wt-space-1) / 2);
       }
       .time-row > .question:only-child {
         margin-block-start: 0;

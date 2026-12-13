@@ -136,6 +136,9 @@ describe("My hours' day with open questions (h4f)", () => {
       button.getBoundingClientRect(),
     );
     expect(actions[1]!.top).toBeGreaterThan(actions[0]!.bottom);
+    const sentence = question.querySelector(".sentence")!.getBoundingClientRect();
+    expect(Math.round(actions[0]!.top - sentence.bottom)).toBe(14);
+    expect(Math.round(used.getBoundingClientRect().bottom - actions.at(-1)!.bottom)).toBe(16);
     for (const action of actions) {
       expect(Math.round(action.width)).toBe(Math.round(box.width));
       expect(Math.round(action.height)).toBe(52);
