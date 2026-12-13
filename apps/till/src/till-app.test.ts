@@ -2118,9 +2118,8 @@ describe("till-app", () => {
     expect(s).not.toBeNull();
     expect(s!.deviceMode).toBe(true);
     expect(currentLocale()).toBe("en-GB");
-    const shell = el.shadowRoot!.querySelector("till-shell")!;
-    await shell.updateComplete;
-    expect(shell.shadowRoot!.querySelector("[data-switch-device]")).not.toBeNull();
+    await page.getByRole("button", { name: t("shell.more"), exact: true }).click();
+    await expect.element(page.getByRole("button", { name: t("device.switch") })).toBeVisible();
   });
 
   it("never starts the equipment poll or reads equipment on an enrolled kds_station device, and for a till starts the PIN-screen poll, then a separate signed-in poll", async () => {

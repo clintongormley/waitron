@@ -528,6 +528,7 @@ describe("A773 pass screen: app", () => {
     expect(menu.querySelector("[data-kitchen-language]")).toBeVisible();
     expect(menu.querySelector("[data-kitchen-theme]")).toBeVisible();
     expect(menu.querySelector("[data-kitchen-about]")).toBeVisible();
+    expect(menu.querySelector("[data-switch-device]")).toBeNull();
   });
 
   it("keeps settings reachable on a station display with no stations", async () => {
