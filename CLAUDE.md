@@ -216,9 +216,9 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   `packages/recovery-pack/src/i18n/box-word.test.ts`, their bucket cases weaker than their names.
   [Limits](docs/developers/conventions-ui.md#backup-location-and-point-of-sale).
 - **The device app opens at `/app/` and uses "Waitron" as its installed name, page title, and name
-  on the offline page** (owner, 2026-12-12, A2024). Setup and guide links that name it beside
-  Dashboard keep "Point of Sale" ("Punto de venta", "Punt de venda"), and guide prose uses "till"
-  (A1796).
+  on the offline page** (owner, 2026-12-12, A2024). Keep the existing "Point of Sale" ("Punto de
+  venta", "Punt de venda") wording in setup and guides, including links beside Dashboard. Guide
+  prose uses "till" (A1796).
 - **Each surface shows ONE of a product's three names — staff, customer-facing or kitchen — and a fixture gives the three DIFFERENT text**. Which surface reads which: [products.md](docs/developers/products.md).
 - **Every staff-notice code a source sends is worded by the till's `staffNoticeText`**; a code it
   does not name is drawn as "The box needs attention". Guard:

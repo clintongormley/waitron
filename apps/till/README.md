@@ -89,7 +89,8 @@ itself:
 
 Open the box’s address with `/app/` at the end, such as `https://waitron.local/app/`.
 The bare box address opens the dashboard. Replace older till bookmarks and home-screen shortcuts
-with this address. An enrolled browser keeps its device sign-in.
+with this address. An enrolled browser keeps its device sign-in. If the reconnect page is still
+open at `/pos/`, open `/app/` yourself.
 
 ### Retire the reconnect page
 
@@ -97,7 +98,7 @@ In the release that removes the page, remove the call to `registerOfflineWorker(
 `buildRetiredOfflineWorker()` from the Vite plugin at the same `/app/offline-worker.js` URL.
 Keep serving that replacement so devices that skip releases can fetch it. It activates and
 unregisters itself without reloading an open till.
-Chromium can keep the old worker registered under `/till/` after its script there returns 404.
+Chromium can keep an old worker registered under `/pos/` or `/till/` after its script returns 404.
 
 ## Running it in dev
 
