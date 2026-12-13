@@ -46,11 +46,20 @@ import {
   canSendFix,
   changedTimes,
   clockOutsPastNextShift,
+  countedRows,
   fixMyHoursRows,
   isSkipped,
+  openedRows,
   withShiftDates,
   type FixRow,
 } from "./fix-my-hours-rows.js";
+import {
+  rotaButtons,
+  rotaPillStyles,
+  rotaPills,
+  rotaPressed,
+  type RotaButton,
+} from "./fix-my-hours-rota.js";
 import { nextDate } from "../record-dates.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -76,6 +85,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     correctionDialogStyles,
     firstReadNoticeStyles,
     fixMyHoursStyles,
+    rotaPillStyles,
   ];
   @property({ type: Boolean }) open = false;
   @property() locale = "en-GB";
@@ -101,6 +111,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: Draft;
   #opened = false;
+  #addedBreaks = 0;
   #zone = "UTC";
   #fixView?: { source: AttendanceDayView; view: AttendanceDayView };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -164,7 +175,11 @@ export class AttendanceCorrectionDialog extends LitElement {
         equal: (a, b) => {
           const values = (draft: Draft) =>
             JSON.stringify(draft, (key, value: unknown) =>
-              key === "inferDate" ? undefined : value,
+              key === "inferDate"
+                ? undefined
+                : key === "rows"
+                  ? (value as TimeDraft[]).filter(({ added, time }) => !added || time !== "")
+                  : value,
             );
           return values(a) === values(b);
         },
@@ -209,8 +224,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
   #changes(): AttendanceChange[] | null {
     const result: AttendanceChange[] = [];
-    for (const row of this.draft.rows) {
-      if (isSkipped(row)) continue;
+    for (const row of countedRows(this.draft.rows)) {
       const choice = this.#choices(row).find((choice) => String(choice.offset) === row.offset);
       if (!choice) return null;
       result.push({
@@ -247,8 +261,9 @@ export class AttendanceCorrectionDialog extends LitElement {
     const { date } = view;
     const tomorrow = nextDate(date);
     const { rows } = this.draft;
+    const counted = countedRows(rows);
     rows.forEach((row, index) => {
-      if (isSkipped(row)) return;
+      if (!counted.includes(row)) return;
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
       if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
         return;
@@ -260,16 +275,27 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
     if (!changes) return;
     const remaining = [...changes];
-    const instants = rows.map((row) => (isSkipped(row) ? NaN : Date.parse(remaining.shift()!.at)));
-    const asRecorded = (row: TimeDraft) => {
-      const wall = wallTime(row.original);
-      return wall !== "" && wall.slice(0, 16) === `${row.date}T${row.time}`;
-    };
+    const resolved = rows.map((row) => (counted.includes(row) ? remaining.shift() : undefined));
+    const instants = resolved.map((change) => (change ? Date.parse(change.at) : NaN));
+    const sent = this.managerDay
+      ? managerDayEdits(this.managerDay, changes)
+      : changedTimes(rows, changes);
+    const isSent = (index: number) => sent.includes(resolved[index]!);
+    /** The server can put two times at the same instant in the wrong order, and then refuses the
+     * request or its approval, when only one is changed or an added one comes first. */
+    const touches = (first: number, second: number) =>
+      instants[first] === instants[second] &&
+      (isSent(first) !== isSent(second) ||
+        ("missingKind" in resolved[first]!.target && "entryId" in resolved[second]!.target));
+    const asRecorded = ({ original, date, time, offset }: TimeDraft) =>
+      wallTime(original).slice(0, 16) === `${date}T${time}` &&
+      offset === String(original.offsetMinutes);
     /** Of two times in the wrong order, the one the person moved; the later one when both or
      * neither moved. */
     const moved = (later: number, earlier: number) =>
       asRecorded(rows[later]!) && !asRecorded(rows[earlier]!) ? earlier : later;
-    const spans: { start: number; end: number; index: number }[] = [];
+    const typed = (index: number) => !isSkipped(rows[index]!) && !asRecorded(rows[index]!);
+    const spans: { start: number; end: number; inIndex: number; outIndex: number }[] = [];
     for (const indices of this.#shifts().values()) {
       const inIndex = indices.find((index) => rows[index]!.kind === "in");
       const outIndex = indices.find((index) => rows[index]!.kind === "out");
@@ -280,28 +306,54 @@ export class AttendanceCorrectionDialog extends LitElement {
         errors[moved(outIndex, inIndex)]!.time = this.#t(shiftOrder);
         continue;
       }
-      spans.push({ start, end, index: inIndex });
-      let breakEnd: number | undefined;
+      spans.push({ start, end, inIndex, outIndex });
+      const breaks: { start: number; end?: number; from: number; until: number }[] = [];
       for (const index of indices) {
-        const kind = rows[index]!.kind;
-        if (kind !== "break_start" && kind !== "break_end") continue;
+        const { kind, added, optional } = rows[index]!;
+        if ((kind !== "break_start" && kind !== "break_end") || !counted.includes(rows[index]!))
+          continue;
         const at = instants[index]!;
-        if (at < start || at > end) errors[index]!.time = this.#t("hours.break_outside_shift");
+        const touchesShiftEnd =
+          added || optional
+            ? at === start || at === end
+            : touches(inIndex, index) || touches(index, outIndex);
+        if (at < start || at > end || touchesShiftEnd)
+          errors[index]!.time = this.#t("hours.break_outside_shift");
         else if (
           kind === "break_end" &&
           rows[index - 1]?.kind === "break_start" &&
           at <= instants[index - 1]!
         )
           errors[index]!.time = this.#t("hours.break_time_order");
-        else if (kind === "break_start" && breakEnd !== undefined && at <= instants[breakEnd]!)
-          errors[moved(index, breakEnd)]!.time = this.#t("hours.break_overlap");
-        if (kind === "break_end") breakEnd = index;
+        const next = rows[index + 1];
+        if (kind === "break_start")
+          breaks.push(
+            next?.kind === "break_end" && !isSkipped(next)
+              ? { start: index, end: index + 1, from: at, until: instants[index + 1]! }
+              : { start: index, from: at, until: end },
+          );
+      }
+      let latest: (typeof breaks)[number] | undefined;
+      for (const next of breaks.sort((a, b) => a.from - b.from)) {
+        if (latest && next.from <= latest.until) {
+          const index = [next.start, latest.end, latest.start].find(
+            (candidate) => candidate !== undefined && !asRecorded(rows[candidate]!),
+          );
+          errors[index ?? next.start]!.time ||= this.#t("hours.break_overlap");
+        }
+        latest = next;
       }
     }
-    let latestEnd = -Infinity;
-    for (const { start, end, index } of spans.sort((a, b) => a.start - b.start)) {
-      if (start < latestEnd) errors[index]!.time = this.#t("hours.shift_overlap");
-      latestEnd = Math.max(latestEnd, end);
+    let latest: (typeof spans)[number] | undefined;
+    for (const next of spans.sort((a, b) => a.start - b.start)) {
+      if (latest && (next.start < latest.end || touches(latest.outIndex, next.inIndex))) {
+        const atFault = [next.inIndex, latest.outIndex, latest.inIndex].find(typed);
+        const index = (this.managerDay ? undefined : atFault) ?? next.inIndex;
+        errors[index]!.time = this.#t(
+          index === latest.outIndex ? "hours.before_next_shift" : "hours.shift_overlap",
+        );
+      }
+      if (!latest || next.end > latest.end) latest = next;
     }
   }
   #errors(): { rows: { date: string; time: string; offset: string }[]; reason: string } {
@@ -400,6 +452,23 @@ export class AttendanceCorrectionDialog extends LitElement {
     this.#scope?.changed();
   }
 
+  /** Fills the pair with the rota's times or, when it already holds them, puts back the opened ones. */
+  #rota(button: RotaButton): void {
+    const opened = rotaPressed(this.draft.rows, button) ? this.#baseline?.rows : undefined;
+    for (const [index, rota] of [
+      [button.in, button.starts],
+      [button.out, button.ends],
+    ] as const) {
+      const { time, offset } = opened?.[index] ?? rota;
+      const row = this.draft.rows.indexOf(openedRows(this.draft.rows)[index]!);
+      const fill = (key: "time" | "offset", value: string) =>
+        this.#edit(new CustomEvent("wt-change", { detail: { value } }), row, key);
+      fill("time", time);
+      if (this.#choices(this.draft.rows[row]!).some((choice) => String(choice.offset) === offset))
+        fill("offset", offset);
+    }
+  }
+
   #selectOffset(row: TimeDraft, previous?: TimeDraft): void {
     const choices = this.#choices(row);
     const originalWall = wallTime(row.original);
@@ -474,21 +543,24 @@ export class AttendanceCorrectionDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("correction-cancel", { bubbles: true, composed: true }));
   }
   #addPair(shift: number, start: ClockKind, end: ClockKind): void {
-    if (!this.managerDay || this.busy || this.blocked) return;
+    const date = this.managerDay?.view.date ?? this.#fixDay()?.date;
+    if (!date || this.busy || this.blocked) return;
     const rows = [...this.draft.rows];
     const clockIn = rows.find((row) => row.shift === shift && row.kind === "in");
     const out = rows.findIndex((row) => row.shift === shift && row.kind === "out");
     const afterShift = rows.findIndex((row) => row.shift! > shift);
+    const added = ++this.#addedBreaks;
     rows.splice(
       out >= 0 ? out : afterShift >= 0 ? afterShift : rows.length,
       0,
       ...[start, end].map((kind) => ({
         ...timeDraft(
           { target: { missingKind: kind }, at: "", offsetMinutes: 0 },
-          clockIn?.date ?? this.managerDay!.view.date,
+          clockIn?.date ?? date,
         ),
         kind,
         shift,
+        ...(!this.managerDay && { added }),
       })),
     );
     this.draft = { ...this.draft, rows };
@@ -502,6 +574,21 @@ export class AttendanceCorrectionDialog extends LitElement {
       rows: this.draft.rows.filter((_, index) => !indices.includes(index)),
     };
     this.#scope?.changed();
+  }
+
+  async #addBreak(shift: number): Promise<void> {
+    this.#addPair(shift, "break_start", "break_end");
+    const end = this.draft.rows.findIndex((row) => row.shift === shift && row.kind === "out");
+    await this.#focus(`[name="attendanceTime${end - 2}"]`);
+  }
+  async #removeBreak(index: number): Promise<void> {
+    const { shift } = this.draft.rows[index]!;
+    this.#removeRows([index, index + 1]);
+    await this.#focus(`[data-add-break="${shift}"]`);
+  }
+  async #focus(selector: string): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(selector)?.focus();
   }
 
   #dateField(row: TimeDraft, index: number, label: string, error: string, showLabel = true) {
@@ -537,13 +624,15 @@ export class AttendanceCorrectionDialog extends LitElement {
     const worker = this.#fixDay();
     const fullScreen = !!manager;
     const all = manager || worker ? this.#changes() : null;
+    // With a recovery showing, busy means reading, not sending.
+    const sending = this.busy && !this.recovery;
     const blocked =
-      this.busy ||
-      this.blocked ||
-      action.unchanged ||
-      invalid ||
-      (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
-      (!!manager && all !== null && !managerDayEdits(manager, all).length);
+      !sending &&
+      (this.blocked ||
+        action.unchanged ||
+        invalid ||
+        (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
+        (!!manager && all !== null && !managerDayEdits(manager, all).length));
     const shiftDate = (row: TimeDraft) =>
       this.draft.rows.find(({ shift, kind }) => shift === row.shift && kind === "in")?.date ||
       manager?.view.date ||
@@ -565,7 +654,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       );
     const lastNote =
       dayFields?.reduce((last, { notes }, index) => (notes ? index : last), -1) ?? -1;
-    const timesInvalid = errors.rows.some(({ date, time, offset }) => date || time || offset);
+    const counted = countedRows(this.draft.rows);
+    const timesInvalid = errors.rows.some(
+      ({ date, time, offset }, index) =>
+        counted.includes(this.draft.rows[index]!) && (date || time || offset),
+    );
     const workerMinutes =
       worker && all?.length && !timesInvalid
         ? previewDayMinutes(worker, dayEditorRows(worker, all))
@@ -638,7 +731,11 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
     const shifts = this.#shifts();
     const fields = worker
-      ? fixMyHoursFields({
+      ? html`${rotaPills(rotaButtons(worker, this.#baseline?.rows ?? []), this.draft.rows, {
+          locale: this.locale,
+          disabled: this.busy || this.blocked,
+          press: (button) => this.#rota(button),
+        })}${fixMyHoursFields({
           rows: this.draft.rows,
           workDate: worker.date,
           locale: this.locale,
@@ -650,7 +747,9 @@ export class AttendanceCorrectionDialog extends LitElement {
           reason: this.draft.reason,
           reasonError: this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal,
           edit: (event, index, key) => this.#edit(event, index, key),
-        })
+          addBreak: (shift) => void this.#addBreak(shift),
+          removeBreak: (index) => void this.#removeBreak(index),
+        })}`
       : html` ${
             manager
               ? html`
@@ -717,7 +816,8 @@ export class AttendanceCorrectionDialog extends LitElement {
         : nothing;
     const save = html`<wt-button
       data-save
-      variant=${worker ? "primary" : blocked && !this.busy ? "secondary" : action.variant}
+      variant=${worker ? "primary" : blocked ? "secondary" : action.variant}
+      .loading=${sending}
       .disabled=${blocked}
       @click=${(event: Event) => void this.#save(event)}
       >${manager ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.send_for_approval" : "attendance.save")}</wt-button

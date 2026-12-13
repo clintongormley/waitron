@@ -461,6 +461,36 @@ it("keeps an unfinished clock-in with the requested clock-out and reports a refu
   await expect.element(send).toBeEnabled();
 });
 
+it("spins Save alone while a manager's change is sent, and offers Try again only once no answer came", async () => {
+  const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
+  let fail!: (error: Error) => void;
+  f.sendAttendanceManagerCommand.mockImplementation(
+    () => new Promise((_, reject) => (fail = reject)),
+  );
+  await open(f.el);
+  await page.getByRole("button", { name: /Edit.*Javier/ }).click();
+  await expect.element(page.getByRole("heading", { name: /Javier/ })).toBeVisible();
+  const root = screen(f.el)!.shadowRoot!.querySelector(
+    "till-attendance-correction-dialog",
+  )!.shadowRoot!;
+  for (const [control, value] of [
+    [root.querySelectorAll('wt-input[type="time"]')[1]!, "18:00"],
+    [root.querySelector("wt-textarea")!, "Manual clock-out"],
+  ] as const) {
+    control.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
+  }
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
+  const retry = () => root.querySelector<HTMLElement>("[data-retry-command]");
+  const state = () => [save.loading, save.disabled, retry() !== null];
+  await page.getByRole("button", { name: "Save and send to Javier" }).click();
+  await expect.poll(state).toEqual([true, false, false]);
+  fail(new TypeError("Failed to fetch"));
+  await expect.poll(state).toEqual([false, true, true]);
+  await userEvent.click(retry()!);
+  await expect.poll(state).toEqual([true, false, false]);
+  expect(f.sendAttendanceManagerCommand).toHaveBeenCalledTimes(2);
+});
+
 it("marks the reason when the real client relays the server's refusal of it", async () => {
   const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
   const api = new TillApi("", async () =>

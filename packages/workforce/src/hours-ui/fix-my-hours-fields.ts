@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import { formatBusinessDate } from "@waitron/shared";
 import type { FixRow } from "./fix-my-hours-rows.js";
@@ -19,6 +20,9 @@ export interface FixFieldsContext {
   reason: string;
   reasonError: string;
   edit(event: CustomEvent<{ value: string }>, index: number | null, key: EditKey): void;
+  addBreak(shift: number): void;
+  /** Takes away the added break whose start is the row at `index`. */
+  removeBreak(index: number): void;
 }
 
 const labels = {
@@ -86,14 +90,49 @@ export function fixMyHoursFields(context: FixFieldsContext) {
       })}
     </div>`;
   };
+  const takesBreak = (shift: number | undefined) => {
+    const own = rows.filter((row) => row.shift === shift);
+    return (
+      own.some(({ added }) => added) ||
+      (["in", "out"] as const).every((end) =>
+        own.some(({ kind, time }) => kind === end && validTime(time)),
+      )
+    );
+  };
   const times = [];
   for (let index = 0; index < rows.length; index++) {
-    const paired = rows[index]!.kind === "break_start" && rows[index + 1]?.kind === "break_end";
-    times.push(
-      paired
-        ? html`<div class="fix-break-pair">${field(index)}${field(++index)}</div>`
-        : field(index),
-    );
+    const { kind, shift, added } = rows[index]!;
+    if (kind === "break_start" && rows[index + 1]?.kind === "break_end") {
+      const start = index++;
+      times.push(
+        keyed(
+          added,
+          html`<div class="fix-break-pair">${field(start)}${field(index)}</div>
+            ${
+              added
+                ? html`<wt-button
+                    class="shift-action remove"
+                    variant="ghost"
+                    .disabled=${disabled}
+                    @click=${() => context.removeBreak(start)}
+                    >${hoursText(locale, "hours.remove_break")}</wt-button
+                  >`
+                : nothing
+            }`,
+        ),
+      );
+    } else times.push(field(index));
+    if (kind === "out" && takesBreak(shift))
+      times.push(
+        html`<wt-button
+          class="shift-action"
+          data-add-break=${shift!}
+          variant="ghost"
+          .disabled=${disabled}
+          @click=${() => context.addBreak(shift!)}
+          >${hoursText(locale, "hours.add_break")}</wt-button
+        >`,
+      );
   }
   return html`${times}
     ${context.worked ? html`<p class="preview" role="status">${context.worked}</p>` : nothing}
@@ -133,5 +172,15 @@ export const fixMyHoursStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
     text-wrap: pretty;
+  }
+  .fields:not(.manager-fields) > .shift-action {
+    margin-block: calc(var(--wt-space-3) / -2);
+  }
+  .fields:not(.manager-fields) > .shift-action.remove {
+    justify-self: end;
+    margin-block: calc(-1 * var(--wt-space-2));
+  }
+  .fields:not(.manager-fields) > .shift-action + .preview {
+    margin-block-start: calc(-1 * var(--wt-space-1));
   }
 `;

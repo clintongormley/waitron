@@ -323,6 +323,24 @@ it("offers My hours only in the name menu and opens the server's current week wi
   expect(f.api.clockIn).not.toHaveBeenCalled();
   expect(f.api.clockOut).not.toHaveBeenCalled();
 });
+it("keeps My hours' Back at the window's top when the list is scrolled", async () => {
+  await page.viewport(390, 300);
+  try {
+    const f = await clockApp({ state: clockState("working", "in") });
+    await signIn(f.el);
+    await working(f.el);
+    asPage(f.el.parentElement!, f.el);
+    await open(f.el);
+    await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    const list = shell.shadowRoot!.querySelector(".drill")!;
+    list.scrollTop = list.scrollHeight;
+    expect(list.scrollTop).toBeGreaterThan(100);
+    await expectAtEdges(screen(f.el)!.shadowRoot!.querySelector("wt-top-bar")!, "My hours' bar");
+  } finally {
+    await resetPage();
+  }
+});
 it("a selected hours day reuses the existing calendar-day editor with authoritative revision", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);

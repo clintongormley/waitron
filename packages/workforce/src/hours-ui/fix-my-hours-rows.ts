@@ -12,6 +12,8 @@ export interface FixRow extends TimeDraft {
   kind?: ClockKind;
   shift?: number;
   optional?: boolean;
+  /** The number of the break the worker added in the window that this time is part of. */
+  added?: number;
 }
 
 const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
@@ -23,7 +25,8 @@ const empty = (kind: ClockKind, shift: number, optional: boolean): FixRow => ({
 
 /** Every time of the worker's day in time order, leaving out a shift clocked in on an earlier day;
  * a shift with no clock-out gets an empty one, which only the question's missing kinds make
- * required. A day with no times offers a shift. */
+ * required, and a break with no end before its clock-out gets an empty optional one. A day with no
+ * times offers a shift. */
 export function fixMyHoursRows(
   day: AttendanceDayView,
   missingKinds: readonly ClockKind[],
@@ -42,7 +45,10 @@ export function fixMyHoursRows(
       close();
       if (rows.length) shift++;
       open = true;
-    } else if (kind === "out") open = false;
+    } else if (kind === "out") {
+      if (rows.at(-1)!.kind === "break_start") rows.push(empty("break_end", shift, true));
+      open = false;
+    }
     rows.push({ ...timeDraft(change), kind, shift });
   }
   close();
@@ -87,9 +93,25 @@ export function isSkipped(row: FixRow): boolean {
   return !!row.optional && row.time === "";
 }
 
-/** `resolved` holds one change for each row that is not skipped, in row order. */
+/** The rows whose times count: every row but an empty optional one. An added break counts only once
+ * both its times are typed: where Waitron clocked the person out, its start alone would count as a
+ * break until then. */
+export function countedRows<Row extends FixRow>(rows: Row[]): Row[] {
+  return rows.filter((row, index) => {
+    if (!row.added) return !isSkipped(row);
+    const other = rows[row.kind === "break_start" ? index + 1 : index - 1]!;
+    return row.offset !== "" && other.offset !== "";
+  });
+}
+
+/** The rows the window opened with, in the order it opened them. */
+export function openedRows(rows: FixRow[]): FixRow[] {
+  return rows.filter(({ added }) => !added);
+}
+
+/** `resolved` holds one change for each counted row, in row order. */
 export function changedTimes(rows: FixRow[], resolved: AttendanceChange[]): AttendanceChange[] {
-  const kept = rows.filter((row) => !isSkipped(row));
+  const kept = countedRows(rows);
   return resolved.filter(({ target, at, offsetMinutes }, index) => {
     const { original } = kept[index]!;
     return (
@@ -99,7 +121,7 @@ export function changedTimes(rows: FixRow[], resolved: AttendanceChange[]): Atte
 }
 
 /** The indices of the clock-outs at or after the next shift's clock-in. `changes` holds one
- * change for each row that is not skipped, in row order. */
+ * change for each counted row, in row order. */
 export function clockOutsPastNextShift(
   day: AttendanceDayView,
   rows: FixRow[],
@@ -108,8 +130,9 @@ export function clockOutsPastNextShift(
   if (!day.nextClockIn) return [];
   const next = Date.parse(day.nextClockIn.at);
   const remaining = [...changes];
+  const counted = countedRows(rows);
   return rows.flatMap((row, index) => {
-    if (isSkipped(row)) return [];
+    if (!counted.includes(row)) return [];
     const { at } = remaining.shift()!;
     return row.kind === "out" && Date.parse(at) >= next ? [index] : [];
   });
@@ -118,12 +141,13 @@ export function clockOutsPastNextShift(
 export function canSendFix(rows: FixRow[], opened: FixRow[], reason: string): boolean {
   return (
     reason.trim() !== "" &&
-    rows.some(
-      ({ time, date, offset }, index) =>
-        time !== opened[index]?.time ||
-        date !== opened[index]?.date ||
-        offset !== opened[index]?.offset,
-    )
+    (rows.some(({ added, time }) => added && time !== "") ||
+      openedRows(rows).some(
+        ({ time, date, offset }, index) =>
+          time !== opened[index]?.time ||
+          date !== opened[index]?.date ||
+          offset !== opened[index]?.offset,
+      ))
   );
 }
 

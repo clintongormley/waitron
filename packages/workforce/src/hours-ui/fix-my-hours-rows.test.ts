@@ -45,6 +45,27 @@ describe("Fix my hours rows", () => {
     expect(fixMyHoursRows(day, ["out"])[1]!.target).toEqual({ missingKind: "out" });
   });
 
+  it("adds an empty, optional break end after a break that was never ended, but not while its shift is open", () => {
+    const day = fixDay([
+      ["in", "2026-11-26T12:00"],
+      ["break_start", "2026-11-26T14:00"],
+      ["out", "2026-11-26T16:00", true],
+      ["in", "2026-11-26T19:00"],
+      ["break_start", "2026-11-26T20:00"],
+    ]);
+    const rows = fixMyHoursRows(day, []);
+    expect(shown(rows)).toEqual([
+      ["in", "2026-11-26", "12:00", false],
+      ["break_start", "2026-11-26", "14:00", false],
+      ["break_end", "2026-11-26", "", true],
+      ["out", "2026-11-26", "16:00", false],
+      ["in", "2026-11-26", "19:00", false],
+      ["break_start", "2026-11-26", "20:00", false],
+      ["out", "2026-11-26", "", true],
+    ]);
+    expect(rows[2]).toMatchObject({ target: { missingKind: "break_end" }, shift: 0 });
+  });
+
   it("gives an empty day the question's clock-in and clock-out, both to fill", () => {
     expect(shown(fixMyHoursRows(fixDay([]), ["in", "out"]))).toEqual([
       ["in", "2026-11-26", "", false],

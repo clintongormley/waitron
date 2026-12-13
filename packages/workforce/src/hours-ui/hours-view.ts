@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  cardFrameStyles,
   periodStepper,
   periodStepperStyles,
   periodTitlePlaceholder,
@@ -127,10 +128,13 @@ export class HoursView extends LitElement {
       }
       :host([dashboard]) .row:first-child {
         border-block-start: 0;
+      }
+      /* The focus ring follows these corners, so it stays inside the box's. */
+      .row:first-child {
         border-start-start-radius: inherit;
         border-start-end-radius: inherit;
       }
-      :host([dashboard]) .row:last-child {
+      .row:last-child {
         border-end-start-radius: inherit;
         border-end-end-radius: inherit;
       }
@@ -180,6 +184,7 @@ export class HoursView extends LitElement {
       small,
       .payroll,
       .adjustment,
+      .payroll wt-icon,
       .row wt-icon {
         color: var(--wt-color-text-muted);
       }
@@ -222,6 +227,22 @@ export class HoursView extends LitElement {
       }
       .note {
         padding: var(--wt-space-2) var(--wt-space-4);
+      }
+      @media (min-width: 800px) {
+        :host(:not([dashboard])) .content {
+          padding-block-end: calc(2 * var(--wt-space-3));
+        }
+        :host(:not([dashboard])) .controls {
+          padding: calc(2 * var(--wt-space-3)) 0 var(--wt-space-4);
+        }
+        :host(:not([dashboard])) .days {
+          ${cardFrameStyles}
+          padding: 0;
+          border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
+        }
+        :host(:not([dashboard])) .row:first-child {
+          border-block-start: 0;
+        }
       }
     `,
   ];

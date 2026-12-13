@@ -145,12 +145,13 @@ screens were approved on 11 December. Check your times now shows one plain line 
 hours is one window holding the whole day, and Answer later is counted on Your time and My hours.
 Still to build:
 
-- **Rota button** in Fix my hours, one per rota shift, filling the clock-in and clock-out.
 - **Till use outside the clocked times:** I wasn't working, the day's questions in the order they
   happened, each question inside its row on My hours, and Fix my hours from a till use (change the
   clock-in or clock-out, or add a separate shift). The rota-shift card opens the whole-day window then.
 - **I'm not working** at sign-in for a person who is clocked out, recording no till use.
-- **Adding a forgotten break** on a day that already has times: with the owner (12 December).
+- **A manager can't end a break that was never ended.** Fix my hours shows the worker an empty Break
+  end; the managers' Edit window shows none, and refuses an added break over the same time. The
+  watcher cleared the field for Fix my hours only (12 December), so ask first.
 
 ## Decisions and deliberate limits
 

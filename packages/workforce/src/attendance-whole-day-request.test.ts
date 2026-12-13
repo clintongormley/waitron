@@ -193,6 +193,44 @@ it("an automatic-out question stays answered once its whole-day request is appro
   expect((await sessions())[0]).toMatchObject({ startedAt: at("08:30") });
 });
 
+it("a whole-day request of only a break before the recorded one answers an automatic-out question and cuts the worked time when approved", async () => {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
+  await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));
+  await f.run((tx) => f.backend.breakEnd(tx, f.event("2026-01-05T12:30:00Z")));
+  const openEntryId = (await f.entries())[0]!.id;
+  const automaticEntryId = await f.run((tx) =>
+    f.backend.recordAutomaticClose(tx, { ...f.event("2026-01-05T17:00:00Z"), openEntryId }),
+  );
+  const questionId = await question("automatic-out", { openEntryId, automaticEntryId });
+  const { commandId } = await send(
+    wholeDay([missing("break_start", "10:00"), missing("break_end", "10:20")], questionId),
+  );
+  expect(await queue()).toEqual([{ id: commandId, status: "waiting-manager", changes: 2 }]);
+  await send({ action: "approve", itemId: commandId }, f.manager);
+  expect(await pendingQuestions()).toEqual([]);
+  expect(await sessions()).toEqual([
+    { startedAt: at("09:00"), endedAt: at("17:00"), breakMinutes: 50 },
+  ]);
+});
+
+it("a whole-day request of only the end of a break Waitron's clock-out ended answers its question and shortens the break when approved", async () => {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
+  await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));
+  const openEntryId = (await f.entries())[0]!.id;
+  const automaticEntryId = await f.run((tx) =>
+    f.backend.recordAutomaticClose(tx, { ...f.event("2026-01-05T17:00:00Z"), openEntryId }),
+  );
+  const questionId = await question("automatic-out", { openEntryId, automaticEntryId });
+  const worked = { startedAt: at("09:00"), endedAt: at("17:00") };
+  expect(await sessions()).toEqual([{ ...worked, breakMinutes: 300 }]);
+  const { commandId } = await send(wholeDay([missing("break_end", "12:30")], questionId));
+  expect(await queue()).toEqual([{ id: commandId, status: "waiting-manager", changes: 1 }]);
+  expect(await pendingQuestions()).toEqual([]);
+  await send({ action: "approve", itemId: commandId }, f.manager);
+  expect(await pendingQuestions()).toEqual([]);
+  expect(await sessions()).toEqual([{ ...worked, breakMinutes: 30 }]);
+});
+
 it("a missing-times question is answered by a whole-day request that fills its missing clock-out and adds a break, and a refusal reopens it", async () => {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
   const openEntryId = (await f.entries())[0]!.id;
@@ -210,6 +248,27 @@ it("a missing-times question is answered by a whole-day request that fills its m
   await send({ action: "decline", itemId: item!.id }, f.manager);
   expect(await pendingQuestions()).toEqual([questionId]);
 });
+
+it.each<[string, Record<number, string>, boolean]>([
+  ["the earlier clock-out, beside another time", { 0: "08:50", 3: "19:10" }, false],
+  ["both times", { 3: "16:00", 4: "16:00" }, true],
+])(
+  "two shifts made to touch by moving %s are approved only when both moved",
+  async (_, moves, approved) => {
+    await recordedDay();
+    await f.run((tx) => f.backend.clockIn(tx, f.event(at("19:10"))));
+    await f.run((tx) => f.backend.clockOut(tx, f.event(at("21:20"))));
+    const entries = await f.entries();
+    const { commandId } = await send(
+      wholeDay(
+        Object.entries(moves).map(([index, time]) => retime(entries[Number(index)]!.id, time)),
+      ),
+    );
+    const approval = send({ action: "approve", itemId: commandId }, f.manager);
+    if (approved) await approval;
+    else await expect(approval).rejects.toMatchObject({ params: { reason: "invalid_group" } });
+  },
+);
 
 it("a whole-day request refuses a change dated outside its day", async () => {
   await recordedDay();

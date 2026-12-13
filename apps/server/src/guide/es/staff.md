@@ -345,8 +345,12 @@ el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerra
 Si el panel no puede cargar tus horas, pulsa **Reintentar**.
 
 En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. La
-ventana muestra las horas de ese día: cambia las que no estén bien, rellena las que estén vacías,
-indica el motivo y pulsa **Enviar para aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
+ventana muestra las horas de ese día: cambia las que no estén bien y rellena las que falten. Si
+olvidaste terminar un descanso, rellena su **Fin del descanso**. Si olvidaste fichar un descanso
+entero, pulsa **Añadir un descanso** debajo de la salida de ese turno e indica cuándo empezó y terminó.
+Si ese día tienes un turno en el cuadrante, **Cuadrante** rellena sus horas; vuelve a pulsarlo para
+recuperar las horas que mostraba la ventana al abrirse. Indica el motivo y pulsa **Enviar para
+aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** en el TPV o en **Mis horas** en el panel.
 

@@ -14,7 +14,7 @@ export class TillHoursScreen extends HoursView {
     ...firstReadNoticeStyles,
     css`
       wt-top-bar {
-        position: var(--wt-visit-top-bar-position, static);
+        position: sticky;
         inset-block-start: 0;
         z-index: 1;
       }
