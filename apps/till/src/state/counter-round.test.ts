@@ -174,7 +174,7 @@ it.each([
     ).toBe(false);
     expect(check).toHaveBeenCalledExactlyOnceWith({
       askName,
-      numbered,
+      numberedSend: false,
       needsPreparation,
       marked: [],
     });
@@ -202,7 +202,7 @@ it("still asks about marked dishes without asking for a name when the preview ti
     expect(await result).toBe(false);
     expect(check).toHaveBeenCalledExactlyOnceWith({
       askName: false,
-      numbered: false,
+      numberedSend: false,
       needsPreparation: false,
       marked: [lateSoup],
     });

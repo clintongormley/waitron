@@ -244,6 +244,7 @@ export class TillLateSendDialog extends LitElement {
           check.askName
             ? html`<wt-input
                   name="label"
+                  required
                   .label=${t("counter_check.name")}
                   .value=${live(check.label ?? "")}
                   .error=${tooLong ? t("table.name_too_long") : ""}

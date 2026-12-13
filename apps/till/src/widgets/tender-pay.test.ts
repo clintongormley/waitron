@@ -254,6 +254,22 @@ describe("till-tender-pay", () => {
     await vi.waitFor(() => expect(query(el, "till-numeric-pad")).not.toBeNull());
   });
 
+  it("does not give a new basket the late agreement from the previous basket", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+    el.addEventListener("check-before-tender", (event) => {
+      event.preventDefault();
+      (
+        event as CustomEvent<{ resolve(proceed: boolean, agreement: { menuIds: string[] }): void }>
+      ).detail.resolve(true, { menuIds: ["lunch"] });
+    });
+    click(el, ".pay");
+    store.clear();
+    store.addProduct(coffee, "1");
+    expect(el.takeAgreement()).toBeUndefined();
+  });
+
   it("waits for the question before integrated card collection", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");

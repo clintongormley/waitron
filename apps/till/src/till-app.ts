@@ -4022,7 +4022,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A custom line keeps its station, as in TillCounterPlacement.askCounterDeadEnds. */
   #clearUnlistedCounterStations(): void {
     if (!this.#stationsLoaded) return;
     const available = new Set(this.stations.map((station) => station.id));
@@ -4462,6 +4461,12 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
+      if (
+        !this.#store.persisted &&
+        this.#store.label &&
+        !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
+      )
+        return;
       const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;

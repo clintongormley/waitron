@@ -454,6 +454,7 @@ describe("Counter check", () => {
     const { el } = await mount({ dishes, check });
     const root = el.shadowRoot!;
     expect(root.querySelector("wt-step-sheet")?.open).toBe(true);
+    expect(root.querySelector("wt-input")?.required).toBe(true);
     const title = document.createRange();
     title.selectNodeContents(root.querySelector("h2")!);
     expect(title.getBoundingClientRect().left).toBeCloseTo(

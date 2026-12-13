@@ -29,7 +29,7 @@ export async function checkCounterOrder(
       proceedWithoutAnswer: !retry,
       clearInactiveChoices: clearInactive,
       open: options.openDeadEnds,
-      check: async ({ askName, numbered, needsPreparation, marked }) => {
+      check: async ({ askName, numberedSend, needsPreparation, marked }) => {
         if (!current()) return false;
         let late: LateSendPrompt | undefined;
         if (options.counterService()?.zoneOpen !== false)
@@ -67,7 +67,7 @@ export async function checkCounterOrder(
             askName,
             label: askName ? previous?.label : undefined,
             dining: dining ? (previous?.dining ?? store.dining) : undefined,
-            numberedSend: numbered && !pay,
+            numberedSend,
             insets: options.insets(),
           };
           previous = check;

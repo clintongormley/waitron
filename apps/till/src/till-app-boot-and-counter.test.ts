@@ -2942,9 +2942,19 @@ describe("till-app counter: what Pay sends", () => {
     await flush(el);
   }
 
-  async function counterWithCoffee() {
+  async function counterWithCoffee(reader = false) {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(cashTill),
+      getTill: vi
+        .fn()
+        .mockResolvedValue(
+          reader
+            ? {
+                ...cashTill,
+                cardProvider: "stripe_terminal",
+                capabilities: [...cashTill.capabilities, "integrated-card-payment"],
+              }
+            : cashTill,
+        ),
       collectOrder: vi.fn().mockResolvedValue(saleResult),
     });
     const c = await toCounter(el);
@@ -2953,35 +2963,45 @@ describe("till-app counter: what Pay sends", () => {
     return { el, c };
   }
 
-  it("saves a collection name before completing a free order", async () => {
-    const { el, c } = await counterWithCoffee();
-    api.askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      needsPreparation: true,
-      numbered: false,
-      stations: [],
-      deadEnds: [],
-    });
-    const park = vi.fn().mockResolvedValue({ id: c.store.id, orderNumber: 1 });
-    api.parkOrder = park;
-    pane(el).shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
-    await flush(el);
-    const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
-    expect(sheet?.querySelector("wt-input")).toBeTruthy();
-    emit(sheet!.querySelector("wt-input")!, "wt-change", { value: "Sam" });
-    await flush(el);
-    sheet!.querySelector<HTMLElement>("[data-confirm]")!.click();
-    await vi.waitFor(() => expect(pane(el).shadowRoot!.querySelector(".confirm")).not.toBeNull());
-    pane(el).shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
-    await flush(el);
-    expect(park).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: c.store.id, label: "Sam" }),
-    );
-    expect(api.recordSale).toHaveBeenCalledOnce();
-    expect(park.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(api.recordSale).mock.invocationCallOrder[0]!,
-    );
-  });
+  it.each([false, true])(
+    "saves a collection name before completing a free order (reader %s)",
+    async (reader) => {
+      const { el, c } = await counterWithCoffee(reader);
+      api.askSaleDeadEnds = vi.fn().mockResolvedValue({
+        sends: true,
+        needsPreparation: true,
+        numbered: false,
+        stations: [],
+        deadEnds: [],
+      });
+      const park = vi.fn().mockResolvedValue({ id: c.store.id, orderNumber: 1 });
+      api.parkOrder = park;
+      pane(el)
+        .shadowRoot!.querySelector<HTMLElement>(reader ? ".pay-card" : ".pay")!
+        .click();
+      await flush(el);
+      const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
+      expect(sheet?.querySelector("wt-input")).toBeTruthy();
+      emit(sheet!.querySelector("wt-input")!, "wt-change", { value: "Sam" });
+      await flush(el);
+      sheet!.querySelector<HTMLElement>("[data-confirm]")!.click();
+      if (!reader) {
+        await vi.waitFor(() =>
+          expect(pane(el).shadowRoot!.querySelector(".confirm")).not.toBeNull(),
+        );
+        pane(el).shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+      }
+      await flush(el);
+      const payment = reader ? api.pay : api.recordSale;
+      expect(park).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: c.store.id, label: "Sam" }),
+      );
+      expect(payment).toHaveBeenCalledOnce();
+      expect(park.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(payment).mock.invocationCallOrder[0]!,
+      );
+    },
+  );
 
   it("a zero-total completion draws no guests field and sends no guests beside a bare tender", async () => {
     const { el, c } = await counterWithCoffee();

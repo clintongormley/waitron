@@ -129,7 +129,7 @@ export class CounterRound {
 
 export interface CounterCheck {
   askName: boolean;
-  numbered: boolean;
+  numberedSend: boolean;
   needsPreparation: boolean;
   marked: readonly OrderLine[];
 }
@@ -187,7 +187,16 @@ export async function askCounterDeadEnds(
     const { needsPreparation = false, numbered = false } = answer ?? {};
     const askName = needsPreparation && !numbered && !store.label?.trim();
     const marked = store.lines.filter((line) => line.endedPeriod !== undefined);
-    if (!(await check({ askName, numbered, needsPreparation, marked })) || !current()) return false;
+    if (
+      !(await check({
+        askName,
+        numberedSend: numbered && step === "place",
+        needsPreparation,
+        marked,
+      })) ||
+      !current()
+    )
+      return false;
   }
   if (answer === undefined) return proceedWithoutAnswer;
   if (clearInactiveChoices) {
