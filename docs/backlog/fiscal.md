@@ -1132,16 +1132,6 @@ review of #5763):
   (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`),
   the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
 
-## Taking the whole charge of a dish off a reopened bill whose receipt lists it fails
-
-On a bill reopened in place, cancelling all of a dish line its issued receipt lists, with the charge
-taken off, answers `500 server.internal` and cancels nothing. Cancelling one of a line's two portions
-works. The single-dish route does it at main `d62ffc7919` as well, and the route for several dishes
-does the same (run 12 December on the fixture of `reopened-party-guard.test.ts`, its Tarta). The cause
-is the foreign key from `sale_line_dishes`, the append-only link from a receipt's line to its dishes:
-with that dish's link removed by hand, the same request took the dish off. Reported to the watcher for
-lane L (A1950).
-
 ## Decisions and deliberate limits
 
 **A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the

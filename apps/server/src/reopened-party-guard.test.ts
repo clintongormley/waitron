@@ -5,7 +5,7 @@ import { billDiscounts, parties, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPendingDiscounts } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { centsToDecimal } from "@waitron/shared";
+import { centsToDecimal, subtractDecimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import type { CancelItemAsk } from "./line-cancel.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -192,8 +192,6 @@ describe("a bill reopened in a party Finish table closed", () => {
   it("cancels its dishes together in one request", async () => {
     const ids = (await dishesOf(venue, party.reopened)).map(({ id }) => id);
     expect(ids).toHaveLength(2);
-    // Taking the Tarta's whole charge off fails: docs/backlog/fiscal.md, "Taking the whole charge of
-    // a dish off a reopened bill whose receipt lists it fails".
     const { path, body } = await cancelItemsRequest(venue.db, party.reopened, ids, {
       outcome: "keep_charge",
     });
@@ -205,7 +203,24 @@ describe("a bill reopened in a party Finish table closed", () => {
       ),
     ).toMatchObject([[{ cancelledQuantity: "1.000" }], [{ cancelledQuantity: "2.000" }]]);
     expect(await partyState(party.partyId)).toBe("closed");
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
+  });
+
+  it("cancels its dishes together taking their charge off, keeping the dish its receipt lists", async () => {
+    const [tarta, croquettes] = await dishesOf(venue, party.reopened);
+    const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
+    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
+    const { path, body } = await cancelItemsRequest(
+      venue.db,
+      party.reopened,
+      [tarta!.id, croquettes!.id],
+      { reasonId },
+    );
+    ok(await act("POST", path, body));
+    expect(await dishNames(party.reopened)).toEqual(["Tarta"]);
+    const withoutCroquettes = subtractDecimal(totalBefore, centsToDecimal(croquettes!.lineTotal));
+    await expectKeptCancelled(venue, party.reopened, tarta!, withoutCroquettes, filed);
+    expect(await partyState(party.partyId)).toBe("closed");
   });
 
   it("cancels all of a served dish its receipt lists, keeping the dish the receipt names", async () => {
