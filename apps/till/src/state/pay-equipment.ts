@@ -33,6 +33,15 @@ export function stickerName(code: EquipmentCode, equipment: DeviceEquipment | nu
   return null;
 }
 
+export function stickerRefusal(code: EquipmentCode, equipment: DeviceEquipment | null) {
+  const known = equipment?.roles.some(
+    ({ role, choices, chosen, default: inherited, resolved }) =>
+      (role === "card_terminal") === (code.kind === "reader") &&
+      [...choices, chosen, inherited, resolved].some((item) => item?.id === code.id),
+  );
+  return known ? "equipment.scan_not_available" : "equipment.nfc_unrecognised";
+}
+
 /** The printer roles `stored` holds the printer a printer change picked under; none for any other
  * change. */
 export function printerRolesSet(change: EquipmentChange, stored: DeviceEquipment): EquipmentRole[] {

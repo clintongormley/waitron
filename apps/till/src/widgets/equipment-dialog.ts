@@ -4,6 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { parseEquipmentCode } from "@waitron/shared";
 import { baseStyles, canFilm, draftScopeFor, saveActionState } from "@waitron/ui";
+import { alternativeDividerStyles } from "@waitron/ui/src/alternative-divider.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -27,7 +28,7 @@ import type {
 } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { roleChoices } from "../state/printer-order.js";
-import { printerRolesSet } from "../state/pay-equipment.js";
+import { printerRolesSet, stickerRefusal } from "../state/pay-equipment.js";
 
 type ListPick = Extract<EquipmentChange, { role: EquipmentRole }>;
 type EquipmentAnswer = DeviceEquipment | { error: string } | undefined;
@@ -127,10 +128,11 @@ export function equipmentTakeover(
 export class TillEquipmentDialog extends LitElement {
   static override styles = [
     baseStyles,
+    alternativeDividerStyles,
     css`
       .equipment-window::part(dialog) {
         box-sizing: border-box;
-        min-inline-size: min(var(--wt-till-form-column-width), var(--wt-dialog-max-width));
+        inline-size: min(var(--wt-till-form-column-width), var(--wt-dialog-max-width));
       }
 
       .fields {
@@ -173,6 +175,16 @@ export class TillEquipmentDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
+        --wt-alternative-divider-margin: 0;
+      }
+
+      [data-equipment-nfc-message] {
+        margin: 0;
+      }
+
+      [data-equipment-qr] {
+        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
       }
     `,
   ];
@@ -201,7 +213,7 @@ export class TillEquipmentDialog extends LitElement {
     | "equipment.nfc_not_ours"
     | "equipment.scan_not_printer"
     | "equipment.scan_not_reader"
-    | "equipment.nfc_unrecognised"
+    | ReturnType<typeof stickerRefusal>
     | "equipment.nfc_read_error"
     | "equipment.nfc_unavailable"
     | { pickedUp: string }
@@ -210,6 +222,7 @@ export class TillEquipmentDialog extends LitElement {
   #tapped: {
     change: EquipmentChange;
     picks: ReadonlyMap<EquipmentRole, ListPick>;
+    equipment: DeviceEquipment | null;
     item?: string;
   } | null = null;
   #nfcAbort?: AbortController;
@@ -322,6 +335,7 @@ export class TillEquipmentDialog extends LitElement {
   }
 
   #readNfc(event: NfcReading): void {
+    this.qrRefusal = "";
     this.#tapped = null;
     const codes = event.message.records.flatMap((record) => {
       if (record.recordType !== "text") return [];
@@ -354,7 +368,7 @@ export class TillEquipmentDialog extends LitElement {
           : role.role === row.role) && role.choices.some((item) => item.id === code.id),
     );
     if (!permitted) {
-      this.nfcMessage = "equipment.nfc_unrecognised";
+      this.nfcMessage = stickerRefusal(code, this.equipment);
       return;
     }
     this.nfcMessage = null;
@@ -381,7 +395,11 @@ export class TillEquipmentDialog extends LitElement {
         ? [change.role]
         : change.kind === "reader"
           ? (["card_terminal"] as const)
-          : printerRolesSet(change, answer);
+          : printerRolesSet(change, answer).filter((role) => {
+              const old = tapped.equipment?.roles.find((row) => row.role === role)?.chosenId;
+              const saved = answer.roles.find((row) => row.role === role)?.chosenId;
+              return saved === change.selection.id && saved !== old;
+            });
     for (const role of roles) {
       if (this.picks.get(role) === tapped.picks.get(role)) this.#forgetPick(role);
     }
@@ -526,6 +544,13 @@ export class TillEquipmentDialog extends LitElement {
       this.#trackPicks();
       void this.#discoverNfc();
     }
+    if (changed.has("equipment") && this.equipment !== null) {
+      for (const [role, { selection }] of this.picks) {
+        const choices = this.#role(role)?.choices;
+        if (!choices || (selection !== "default" && !choices.some(({ id }) => id === selection.id)))
+          this.#forgetPick(role);
+      }
+    }
   }
 
   #emit<T>(type: string, detail?: T): void {
@@ -534,7 +559,7 @@ export class TillEquipmentDialog extends LitElement {
 
   #scanChoice(change: EquipmentChange, item?: string): void {
     if (this.nfcMessage !== "equipment.nfc_unavailable") this.nfcMessage = null;
-    this.#tapped = { change, picks: this.picks, item };
+    this.#tapped = { change, picks: this.picks, equipment: this.equipment, item };
     this.#emit<EquipmentChange>("equipment-change", change);
   }
 
@@ -707,10 +732,17 @@ export class TillEquipmentDialog extends LitElement {
               }}
               @equipment-scanned=${(event: CustomEvent<{ id: string }>) => {
                 event.stopPropagation();
+                const { id } = event.detail;
+                if (!this.#role(row.role)?.choices.some((item) => item.id === id)) {
+                  this.qrScanning = false;
+                  if (this.nfcPermission === "granted") void this.#startNfc();
+                  this.qrRefusal = t(stickerRefusal({ kind: row.scan!, id }, this.equipment));
+                  return;
+                }
                 this.#backToList();
                 this.#scanChoice({
                   role: row.role,
-                  selection: { id: event.detail.id },
+                  selection: { id },
                   via: "scan",
                   takeOver: false,
                 });
@@ -727,7 +759,7 @@ export class TillEquipmentDialog extends LitElement {
                           this.#stopNfc();
                         }}
                         >${t("equipment.scan_qr")}</wt-button
-                      >${this.nfcListening ? html`<span>${t("equipment.scan_or")}</span>` : nothing}`
+                      >${this.nfcListening ? html`<p class="alternative-divider">${t("equipment.scan_or")}</p>` : nothing}`
                   : nothing
               }
               ${this.#renderNfc()}

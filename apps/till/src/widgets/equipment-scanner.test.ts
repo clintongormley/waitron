@@ -100,16 +100,19 @@ describe("till-equipment-scanner", () => {
   });
 
   it.each([
-    ["en", "That is not a Waitron hardware label."],
+    ["en", "That is not a Waitron hardware sticker."],
     ["es", es["equipment.scan_not_ours"]],
-  ] as const)("a foreign QR is called a label, not a sticker (%s)", async (locale, words) => {
-    setLocale(locale);
-    film("https://example.com");
-    const { el } = await mountScanner("any");
+  ] as const)(
+    "a foreign QR says the sticker could not be read as Waitron hardware (%s)",
+    async (locale, words) => {
+      setLocale(locale);
+      film("https://example.com");
+      const { el } = await mountScanner("any");
 
-    await expect.poll(() => message(el), { timeout: 10_000 }).toBe(words);
-    expect(message(el)).toContain("hardware");
-  });
+      await expect.poll(() => message(el), { timeout: 10_000 }).toBe(words);
+      expect(message(el)).toContain("hardware");
+    },
+  );
 
   it("a foreign QR emits nothing, says so, and keeps the camera on", async () => {
     const stream = film("https://example.com");
@@ -154,7 +157,7 @@ describe("till-equipment-scanner", () => {
     await expect.poll(() => video.videoWidth, { timeout: 10_000 }).toBeGreaterThan(0);
     await new Promise((resolve) => setTimeout(resolve, 600));
 
-    expect(message(el)).toBe("Point the camera at the label on the hardware.");
+    expect(message(el)).toBe("Point the camera at the sticker on the hardware.");
     expect(scanned).toEqual([]);
   });
 

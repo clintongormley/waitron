@@ -107,6 +107,11 @@ class TillCounterSections extends LitElement {
 
 @customElement("till-counter-floor")
 export class TillCounterFloor extends LitElement {
+  constructor() {
+    super();
+    new RefusalFoot(this, "[data-nfc-refusal-foot]", ".new-order");
+  }
+
   static override styles = [
     baseStyles,
     firstReadNoticeBaseStyles,
@@ -155,7 +160,6 @@ export class TillCounterFloor extends LitElement {
   ];
 
   @property({ type: Boolean }) nfcRefusal = false;
-  readonly #refusals = new RefusalFoot(this, "[data-nfc-refusal-foot]", ".new-order");
 
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refresh?: () => void;

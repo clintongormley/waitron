@@ -729,7 +729,7 @@ describe("till-equipment-dialog", () => {
     expect(refreshed.options.map((option) => option.value)).not.toContain("P2");
     expect(optionLabels(refreshed).join(" ")).not.toContain("Bar printer");
     expect(resolvedText(el, "receipt")).toBeUndefined();
-    await chooseOption(refreshed, "P1");
+    expect(refreshed.value).toBe("P1");
     await expect.element(save()).toBeDisabled();
   });
 
@@ -784,7 +784,7 @@ describe("till-equipment-dialog", () => {
         expect(refreshed.options.map((option) => option.value)).toEqual(["", "R1"]);
         expect(optionLabels(refreshed).join(" ")).not.toContain("Reader two");
         expect(contextText(el, "card_terminal")).toBeUndefined();
-        await chooseOption(refreshed, "");
+        expect(refreshed.value).toBe("");
         await expect.element(action).toBeDisabled();
       } finally {
         setLocale("en");

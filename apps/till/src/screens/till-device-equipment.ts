@@ -20,6 +20,7 @@ import {
   readerLoss,
   readerReasonOf,
   stickerName,
+  stickerRefusal,
   takenFrom,
   withRoleError,
   type FixedReader,
@@ -238,9 +239,11 @@ export class TillDeviceEquipment {
   async pickUpSticker(code: EquipmentCode): Promise<void> {
     const name = stickerName(code, this.callbacks.deviceEquipment());
     if (name === null) {
+      const tagRefusal = stickerRefusal(code, this.callbacks.deviceEquipment());
       this.callbacks.setNfcNotice({
-        message: t("equipment.scan_not_available"),
+        message: t(tagRefusal),
         tone: "error",
+        tagRefusal,
         toList: true,
       });
       return;
@@ -267,6 +270,7 @@ export class TillDeviceEquipment {
     await this.readEquipment();
     if (session !== this.callbacks.operatorSession()) return;
     this.callbacks.setEquipmentError(null);
+    this.callbacks.setNfcNotice(null);
     this.callbacks.setEquipmentOpen(true);
   }
   /** Notices can apply even when a later choice has overtaken the equipment answer. */

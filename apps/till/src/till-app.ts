@@ -2529,8 +2529,11 @@ export class TillApp extends LitElement {
   }
   #errorKey?: CounterError;
   readonly #refusals = new RefusalBox(this, () => {
-    if (this.errorKey === undefined && this.nfcNotice?.toList) this.nfcNotice = null;
-    else this.errorKey = undefined;
+    const closedTag = this.nfcNotice?.tagRefusal !== undefined && !this.#paySheetOpen();
+    const remembered = this.errorKey !== undefined;
+    if (closedTag) this.nfcNotice = null;
+    if (closedTag && !remembered) return false;
+    this.errorKey = undefined;
   });
   /** What a complete submission of a draft did, said once the till is back on the floor. */
   @state() private submittedNotice: string | null = null;
@@ -12828,6 +12831,9 @@ export class TillApp extends LitElement {
       ${this.#renderPaymentsPaused()} ${this.#renderDiskStop(coveringSignIn)}
       <div
         class="app"
+        @click=${() => {
+          if (this.nfcNotice?.toList && !this.#paySheetOpen()) this.nfcNotice = null;
+        }}
         @open-problem-report=${(event: CustomEvent<{ opener: HTMLElement }>) => {
           event.stopPropagation();
           this.shadowRoot!.querySelector<TillProblemReport>("till-problem-report")!.show(

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import {
   FakeNdefReader,
   installNfc,
@@ -551,7 +552,7 @@ describe("NFC throughout the till", () => {
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await signIn(el);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("This Waitron NFC tag is not recognised."),
+      expect(el.shadowRoot!.textContent).toContain("This Waitron sticker is not recognised."),
     );
     expect(requests).toEqual([]);
   });
@@ -640,7 +641,7 @@ describe("NFC throughout the till", () => {
       "waitron-equipment:reader:c45f83b1-3333-4333-8333-333333333333",
       "text",
       "utf-8",
-      "equipment.scan_not_available",
+      "equipment.nfc_unrecognised",
     ],
   ] as const)(
     "refuses %s/%s without a request and accepts a later valid label",
@@ -679,9 +680,18 @@ describe("NFC throughout the till", () => {
     nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
     await expect
       .poll(() => box()?.textContent ?? "", { timeout: 1_000 })
-      .toContain("This Waitron NFC tag is not recognised.");
+      .toContain("This Waitron sticker is not recognised.");
     expect(notice(el)?.open).toBe(false);
     expect(requests).toEqual([]);
+    await page.getByRole("button", { name: t("refusal.close_message"), exact: true }).click();
+    await expect.poll(box).toBeNull();
+
+    nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
+    await expect.poll(box).not.toBeNull();
+    await page.getByRole("button", { name: "New order", exact: true }).click();
+    await expect
+      .element(page.getByText("This Waitron sticker is not recognised.", { exact: true }))
+      .not.toBeInTheDocument();
   });
   it("a reading error changes no assignment and keeps listening", async () => {
     const { el, requests } = await mountEquipmentApp();

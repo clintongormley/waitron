@@ -21,6 +21,7 @@ import {
   payReaderOf,
   printerChoices,
   readerChoices,
+  type stickerRefusal,
 } from "../state/pay-equipment.js";
 
 /** What the row and the device sheet say under the receipt printer field when the receipt cannot
@@ -41,6 +42,7 @@ export interface PayEquipmentPick {
 export interface PayNotice {
   message: string;
   tone: "info" | "error";
+  tagRefusal?: ReturnType<typeof stickerRefusal>;
   /** The refusal sends staff to the equipment list. */
   toList?: true;
 }

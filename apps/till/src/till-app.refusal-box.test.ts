@@ -819,6 +819,47 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       expect([error, await through(error)]).toEqual([error, stays.includes(error)]);
   });
 
+  it("closing an order refusal does not bring back an earlier NFC refusal", async () => {
+    const { el } = await atOrder(WIDE);
+    Object.assign(el, {
+      nfcNotice: {
+        message: "Old tag",
+        tone: "error",
+        toList: true,
+        tagRefusal: "equipment.nfc_unrecognised",
+      },
+    });
+    await flush(el);
+    expect(words(boxes(el)[0])).toBe(t("equipment.nfc_unrecognised"));
+    await refuse(el, "held.stale");
+    await userEvent.click(close(boxes(el)[0]!)!);
+    await flush(el);
+    expect(boxes(el)).toEqual([]);
+  });
+
+  it("closing an NFC refusal preserves the last closed payment outcome", async () => {
+    const { el } = await atOrder(WIDE);
+    await refuse(el, "sale.charged_disk_full");
+    await userEvent.click(close(boxes(el)[0]!)!);
+    Object.assign(el, {
+      nfcNotice: {
+        message: "Old tag",
+        tone: "error",
+        toList: true,
+        tagRefusal: "equipment.nfc_unrecognised",
+      },
+    });
+    await flush(el);
+    expect(words(boxes(el)[0])).toBe(t("equipment.nfc_unrecognised"));
+    await userEvent.click(close(boxes(el)[0]!)!);
+
+    Object.assign(el, { staffNotices: [diskFullNotice] });
+    await flush(el);
+    expect(words(el.shadowRoot!.querySelector("wt-stop-screen > p"))).toBe(
+      t("sale.charged_disk_full"),
+    );
+  });
+
   it("the disk-full screen keeps the payment words of one closed before a dish", async () => {
     const { el, order } = await atMenu(WIDE);
     await refuse(el, "sale.charged_disk_full");

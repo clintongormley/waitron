@@ -756,13 +756,17 @@ What each element sends, and what its code does not show at a glance:
   A touch tap leaves the heading at its resting background. Mouse hover adds a tint, and keyboard
   focus still draws the shared ring. Set `--wt-disclosure-header-bg` on the disclosure when its
   resting heading needs a fill, as on Till’s set-menu bill and floor table list.
+- Add `alternativeDividerStyles` from `@waitron/ui/src/alternative-divider.js` to draw a translated
+  “or” in a paragraph with `class="alternative-divider"`. The styles draw the rules beside the word.
+  Set `--wt-alternative-divider-margin` when the parent already provides vertical spacing.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
   the toolbar, where it floats over the rows. On the till, `RefusalBox` places it, and
   `till-foot-refusal` over a buttons row's or window's foot. Close uses a thin
-  16 px mark and a 44 px target.
+  16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback
+  returns `false` so it preserves the last closed app error.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many
   sentences, with or without a link: the warning sign and Close are centred on the box, and the words
   keep at least 4 px clear above and below. `parts` is for a button, or a second, separate message under a

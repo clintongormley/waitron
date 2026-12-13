@@ -123,10 +123,10 @@ export class RefusalBox implements ReactiveController {
   /** The stack's height and words when its foot's next step was last scrolled clear of it. */
   #revealed = "";
 
-  readonly #clear: () => void;
+  readonly #clear: () => void | false;
 
-  /** `clear` clears the app's own error. */
-  constructor(host: ReactiveElement, clear: () => void) {
+  /** A transient refusal clears without replacing the last closed app error. */
+  constructor(host: ReactiveElement, clear: () => void | false) {
     this.#host = host;
     this.#clear = clear;
     host.addController(this);
@@ -250,8 +250,7 @@ export class RefusalBox implements ReactiveController {
     const endUnsent = () => this.#from?.sayUnsent(false);
     const said = error && wordsOf(error);
     const closeError = () => {
-      this.#clear();
-      this.closed = error;
+      if (this.#clear() !== false) this.closed = error;
       if (said === unsent) endUnsent();
     };
     const printError = printBill?.errorShown();

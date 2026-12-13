@@ -98,13 +98,13 @@ describe("equipment dialog NFC", () => {
       const alert = () => dialog.shadowRoot!.querySelector('[data-error][role="alert"]');
       await expect
         .poll(() => alert()?.textContent?.trim(), { timeout: 1_000 })
-        .toBe("This Waitron NFC tag is not recognised.");
+        .toBe("This Waitron sticker is not recognised.");
       const cancel = page.getByRole("button", { name: "Cancel", exact: true });
       expect(cancel.element().getBoundingClientRect().top).toBeGreaterThan(
         alert()!.getBoundingClientRect().bottom,
       );
       expect(line(el)).toBe(t("equipment.nfc_hint"));
-      expect(page.getByText("This Waitron NFC tag is not recognised.").all()).toHaveLength(1);
+      expect(page.getByText("This Waitron sticker is not recognised.").all()).toHaveLength(1);
     },
   );
   it("shows a newer held-hardware refusal after an unavailable NFC label", async () => {
@@ -139,11 +139,36 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     nfc.read(code("printer", PRINTER_ID));
     expect(seen).toEqual([]);
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(t("equipment.scan_not_available"));
     nfc.read(code("printer", OTHER));
     expect(seen).toEqual([
       { role: "payment_slip", selection: { id: OTHER }, via: "scan", takeOver: false },
     ]);
   });
+  it("an unknown QR sticker gets the same refusal as NFC without sending a choice", async () => {
+    installNfc();
+    vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
+      new DOMException("refused", "NotAllowedError"),
+    );
+    const el = await mount();
+    const seen = changes(el);
+    scanRow(el, "card_terminal");
+    await el.updateComplete;
+    useQr(el);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector("till-equipment-scanner")!.dispatchEvent(
+      new CustomEvent("equipment-scanned", {
+        detail: { id: "c45f83b1-3333-4333-8333-333333333333", kind: "reader" },
+      }),
+    );
+    expect(seen).toEqual([]);
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("This Waitron sticker is not recognised.");
+  });
+
   it("a scanned printer label never chooses the invoice printer", async () => {
     installNfc();
     const INVOICE_ONLY = "c45f83b1-4444-4444-8444-444444444444";
@@ -167,7 +192,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(t("equipment.nfc_unrecognised"));
+      .toHaveTextContent(t("equipment.scan_not_available"));
   });
   it("invalid UTF-8 bytes in a text label make no selection", async () => {
     installNfc();
@@ -597,6 +622,7 @@ describe("equipment dialog NFC", () => {
     const qr = el.shadowRoot!.querySelector("[data-equipment-qr]")!;
     expect(qr.getAttribute("variant")).toBe("primary");
     expect(qr.nextElementSibling?.textContent?.trim()).toBe("or");
+    expect(getComputedStyle(qr.nextElementSibling!).display).toBe("flex");
     expect(line(el)).toBe(t("equipment.nfc_hint"));
     expect(el.shadowRoot!.querySelector("[data-equipment-nfc-allow]")).toBeNull();
 
@@ -780,6 +806,47 @@ describe("equipment dialog NFC", () => {
     });
     await el.updateComplete;
     expect(line(el)).toBe("Picked up Portable printer for payment slips");
+  });
+  it("an unarmed printer tap replaces only the draft for the role it set", async () => {
+    installNfc();
+    const other = { ...NFC_EQUIPMENT.roles[0]!.choices[0]!, id: "bar", name: "Bar printer" };
+    const equipment = {
+      roles: NFC_EQUIPMENT.roles.map((role) =>
+        role.role === "receipt" || role.role === "payment_slip"
+          ? {
+              ...role,
+              choices: [...role.choices, other],
+              resolved: role.role === "receipt" ? role.choices[0]! : null,
+            }
+          : role,
+      ),
+    };
+    const el = await mount({ equipment });
+    const seen = changes(el);
+    const picker = (name: string) =>
+      el.shadowRoot!.querySelector<WtCombobox>(`wt-combobox[name="${name}"]`)!;
+    await chooseOption(picker("receiptPrinterId"), "bar");
+    await chooseOption(picker("paymentSlipPrinterId"), "bar");
+
+    (await reader()).read(code("printer", PRINTER_ID));
+    const stored = {
+      roles: equipment.roles.map((role) =>
+        role.role === "payment_slip"
+          ? { ...role, selection: "item" as const, chosenId: PRINTER_ID, chosen: role.choices[0]! }
+          : role,
+      ),
+    };
+    el.equipment = stored;
+    el.answered(seen[0]!, stored);
+    await el.updateComplete;
+
+    expect(picker("receiptPrinterId").value).toBe("bar");
+    expect(picker("paymentSlipPrinterId").value).toBe(PRINTER_ID);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    expect(seen).toEqual([
+      { kind: "printer", selection: { id: PRINTER_ID }, via: "scan" },
+      { role: "receipt", selection: { id: "bar" }, via: "list", takeOver: false },
+    ]);
   });
   it("a printer with no pick-up role says so in Spanish", async () => {
     installNfc();
