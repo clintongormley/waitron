@@ -101,6 +101,14 @@ describe("till-late-send-dialog", () => {
     expect(words(button(el, "agreed"))).toBe("A estación acepta — enviar");
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("renders the ended period list in %s", async (locale) => {
+    const { el } = await mount(
+      { dishes, periodNames: ["Breakfast", "Lunch"], purpose: "send" },
+      locale,
+    );
+    expect(dialog(el).heading).toBe("Han acabat Breakfast i Lunch");
+  });
+
   it.each([
     ["en-GB", "Don't send them", "Station agreed — send"],
     ["es-ES", "No enviarlos", "La estación acepta — enviar"],
@@ -346,6 +354,61 @@ describe("till-late-send-dialog", () => {
       const { el } = await mount({ dishes, stations, purpose: "save" });
       expect(words(button(el, "agreed"))).toBe(agreed);
     });
+
+    it.each([
+      ["ca-ES", "Kitchen d’acord — desa"],
+      ["ca-ES-valencia", "Kitchen d’acord — guarda"],
+    ])("names the station and offers to save in %s", async (locale, agreed) => {
+      const { el } = await mount(
+        {
+          dishes,
+          stations: [
+            {
+              ...kitchen,
+              dishes,
+              stopped: { ...kitchen.stopped, at: Date.parse("2026-12-05T16:05:00Z") },
+            },
+          ],
+          purpose: "save",
+        },
+        locale,
+      );
+      expect(words(button(el, "agreed"))).toBe(agreed);
+      expect(dialog(el).heading).toBe(
+        "Kitchen ja no admet més comandes (hora\u00a0límit:\u00a001:05)",
+      );
+    });
+
+    it("keeps the zone's closing time together in Catalan", async () => {
+      const { el } = await mount(
+        {
+          dishes,
+          periodNames: ["Lunch"],
+          closedZone: { zoneId: "z-terrace", closedZoneName: "Terrace", closesAt: "22:00" },
+        },
+        "ca-ES",
+      );
+      expect(dialog(el).heading).toBe(
+        "Terrace ja no admet més comandes (hora\u00a0límit:\u00a022:00)",
+      );
+    });
+
+    it.each(["ca-ES", "ca-ES-valencia"])(
+      "offers to send all to closed stations in %s",
+      async (locale) => {
+        const { el } = await mount(
+          {
+            dishes,
+            stations: [
+              { ...kitchen, dishes: omelette },
+              { ...bar, dishes: steak },
+            ],
+          },
+          locale,
+        );
+        expect(words(button(el, "agreed"))).toBe("Estacions d’acord — envia-ho tot");
+      },
+    );
 
     it.each([
       ["extras", "Don't add them"],

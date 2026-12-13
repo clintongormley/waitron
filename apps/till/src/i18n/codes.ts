@@ -1030,14 +1030,17 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.not_closed": {
     en: "This bill is not closed",
     es: "Esta cuenta no está cerrada",
+    "ca-ES": "El compte no està tancat.",
   },
   "bill.reopened": {
     en: "This bill has been reopened",
     es: "Esta cuenta se ha reabierto",
+    "ca-ES": "El compte s’ha reobert.",
   },
   "bill.closed_at_zero": {
     en: "This bill was corrected to zero",
     es: "Esta cuenta se corrigió a cero",
+    "ca-ES": "El compte s’ha corregit a zero.",
   },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",

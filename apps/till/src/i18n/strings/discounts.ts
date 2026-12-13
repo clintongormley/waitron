@@ -17,8 +17,18 @@ export const catalanDiscounts = {
   "discount.take_off_bill": "Descompta {off} del compte",
   "discount.make_bill_free": "Deixa el compte de franc",
   "discount.reason_back": "{reason} · {dish}",
+  "cancel.heading": "Cancel·la {dish}",
+  "cancel.off_bill": "Treu-lo del compte",
+  "cancel.started_charge": "Ja començat, es cobra",
+  "cancel.started_charge_says": "Es manté al compte i la cuina deixa de preparar-lo",
+  "cancel.started_no_charge": "Ja començat, no es cobra",
+  "cancel.paid_still_charge": "Cancel·la, es cobra",
+  "cancel.why": "Per què?",
+  "cancel.why_optional": "Per què? (opcional)",
+  "cancel.no_reason": "Sense motiu",
   "cancel.few_words": "Afegeix unes paraules",
   "cancel.answer_back": "{answer} · {n} {dish}",
+  "cancel.confirm": "Cancel·la {n} {dish}",
 
   "adjust.whole_bill": "Tot el compte",
   "adjust.quantity": "Quants",
@@ -150,6 +160,8 @@ export const catalanDiscounts = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiscounts = {
+  "cancel.off_bill": "Trau-lo del compte",
+  "cancel.started_charge_says": "Es manté en el compte i la cuina deixa de preparar-lo",
   "cancel.few_words": "Afig unes paraules",
   "adjust.percent_invalid": "Introduïx un percentatge entre 0,01 i 100",
   "adjust.amount_invalid": "Introduïx un import, com ara 2,50",
