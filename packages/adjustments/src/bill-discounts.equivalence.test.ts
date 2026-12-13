@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decimalToCents } from "@waitron/shared";
 import { referenceWorkOutBillDiscounts } from "../test/bill-discounts.reference.js";
+import { groupFiledRows } from "./filed-rows.js";
 import {
   lineGross,
   workOutBillDiscounts,
@@ -43,8 +44,8 @@ interface Draft {
 
 const GROUPS = ["croquettes", "steak", "wine", "bread"];
 
-/** A bill: bound dish groups, some of their dishes at no price, lone dishes, extras weighed and
- * not, set menus holding both kinds. */
+/** A bill: bound dish groups, some of their dishes at no price, some with the same extras at the
+ * same prices on every dish, lone dishes, extras weighed and not, set menus holding both kinds. */
 function generateBill(random: Random): BillDiscountLine[] {
   const { int, chance, pick } = random;
   const drafts: Draft[] = [];
@@ -66,25 +67,32 @@ function generateBill(random: Random): BillDiscountLine[] {
     }),
   );
   const menu = () => (menus.length > 0 && chance(0.3) ? pick(menus).id : null);
-  const extraOn = (dish: Draft, group: string | null) => {
+  const extraLike = (group: string | null, above = 0): Omit<Draft, "id" | "parentLineId"> => {
     const weighedExtra = chance(0.5);
-    add({
-      parentLineId: dish.id,
+    return {
       setMenuLineId: null,
       quantity: weighedExtra ? int(50, 400) : 1000 * int(1, 2),
       priceQuantity: 1000,
-      unit: weighedExtra ? int(500, 2500) : int(0, 450),
+      unit: above + (weighedExtra ? int(500, 2500) : int(0, 450)),
       unitPrecision: weighedExtra ? 3 : chance(0.5) ? 0 : null,
       portion: group === null ? null : { group, ordinal: int(0, 2) },
-    });
+    };
   };
+  const extraOn = (dish: Draft, group: string | null) =>
+    add({ ...extraLike(group), parentLineId: dish.id });
 
   const groupNames = GROUPS.slice(0, chance(0.15) ? 0 : int(1, 3));
   for (const group of groupNames) {
     const unit = int(100, 2200);
     const sauce = chance(0.5) ? `${group}-sauce` : null;
     const extras = chance(0.6);
-    const size = int(1, 4);
+    const size = chance(0.3) ? int(5, 14) : int(1, 4);
+    const shared =
+      sauce !== null && chance(0.5)
+        ? Array.from({ length: chance(0.5) ? 1 : int(2, 3) }, (_, at) =>
+            extraLike(sauce, 2500 * at),
+          )
+        : [];
     for (let ordinal = 0; ordinal < size; ordinal += 1) {
       const dish = add({
         parentLineId: null,
@@ -95,7 +103,10 @@ function generateBill(random: Random): BillDiscountLine[] {
         unitPrecision: chance(0.5) ? 0 : null,
         portion: { group, ordinal },
       });
-      if (extras && chance(0.8)) extraOn(dish, chance(0.8) ? sauce : null);
+      if (extras && chance(0.8)) {
+        if (shared.length > 0) shared.forEach((like) => add({ ...like, parentLineId: dish.id }));
+        else extraOn(dish, chance(0.8) ? sauce : null);
+      }
     }
   }
   for (let lone = int(groupNames.length === 0 ? 1 : 0, 4); lone > 0; lone -= 1) {
@@ -138,7 +149,7 @@ function generateDiscounts(
   const { int, chance, pick } = random;
   const menus = lines.filter(({ id }) => lines.some(({ setMenuLineId }) => setMenuLineId === id));
   const zeroDishes = lines.filter(zeroBoundDish);
-  const count = int(0, 9);
+  const count = int(0, chance(0.2) ? 30 : 9);
   return Array.from({ length: count }, (_, index): PendingBillDiscount => {
     const roll = int(1, 100);
     let target: BillDiscountTarget;
@@ -171,6 +182,32 @@ function generateDiscounts(
 const zeroBoundDish = (line: BillDiscountLine) =>
   line.portion !== null && line.parentLineId === null && line.unit === 0;
 
+/** The rows the bill files that stand for two or more dishes and their extras: their extras rows,
+ * and whether those dishes list their extras in different orders. */
+function sharedExtrasRows(lines: readonly BillDiscountLine[]) {
+  const sorted = [...lines].sort((a, b) => a.lineNo - b.lineNo);
+  const extrasOf = (dish: BillDiscountLine) =>
+    sorted.filter((line) => line.parentLineId === dish.id);
+  const priced = (line: BillDiscountLine) => [line.unit, line.priceQuantity, line.unitPrecision];
+  const extraKey = (extra: BillDiscountLine) =>
+    JSON.stringify([extra.portion?.group ?? extra.id, ...priced(extra), extra.quantity]);
+  const rows = groupFiledRows(
+    sorted.filter(({ parentLineId }) => parentLineId === null),
+    {
+      extrasOf,
+      dishKey: (dish) =>
+        dish.portion === null ? null : JSON.stringify([dish.portion.group, ...priced(dish)]),
+      extraKey,
+    },
+  );
+  return rows
+    .filter(({ dishes, extras }) => dishes.length > 1 && extras.length > 0)
+    .map(({ dishes, extras }) => ({
+      extras: extras.length,
+      reordered: new Set(dishes.map((dish) => extrasOf(dish).map(extraKey).join())).size > 1,
+    }));
+}
+
 function outcome(work: () => WorkedBill): WorkedBill | { error: string } {
   try {
     return work();
@@ -190,6 +227,8 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
       setMenuGone: 0,
       shares: 0,
       zeroBoundDishDiscounted: 0,
+      extrasRowOfTwoOrMore: 0,
+      twoExtrasListedInOtherOrders: 0,
       errors: 0,
     };
     for (let seed = 1; seed <= CASES; seed += 1) {
@@ -221,6 +260,11 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
         discounts.some(({ target }) => target.kind === "bill")
       ) {
         seen.zeroBoundDishDiscounted += 1;
+      }
+      const shared = sharedExtrasRows(lines);
+      if (shared.length > 0) seen.extrasRowOfTwoOrMore += 1;
+      if (shared.some(({ extras, reordered }) => extras > 1 && reordered)) {
+        seen.twoExtrasListedInOtherOrders += 1;
       }
     }
     expect(
