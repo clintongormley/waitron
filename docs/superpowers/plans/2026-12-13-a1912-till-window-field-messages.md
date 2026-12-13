@@ -1,0 +1,16 @@
+# A1912 shared field feedback in two Till windows
+
+Staff see the standard field message beside the unanswered preparation question in Finish table and the unchecked terminal confirmation in Give money back. Both messages keep their wording, location, alert role and clearing behaviour. Finishing a table or recording a refund still requires the same answer. Estimate 15–25 product lines and 15–30 test lines changed. Open the PR within three working hours of clearance.
+
+## Current design and pieces
+
+- **Finish table:** DESIGN.md’s “Taking dishes off a bill”, frames `c7`, `c7b` and `c11`, approved 8 December 2026. A1976’s approved `r5` (9 December) governs its footer. The [A1976 plan’s PR 2b](2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line) keeps the unanswered question in its fieldset.
+- **Give money back:** DESIGN.md’s “Refunds”, `2026-12-08-one-refund-window` frames 1–8 and [refund window spec §4](../specs/2026-12-08-one-refund-window-design.md), approved 8 December. The separate terminal’s confirmation has no separate frame in Current drawings. Use its built arrangement and the Refusal line field pattern approved 5–6 December. A1976 PR 2b also records its position beside the switch.
+- **Pieces used:** keep the windows, headings, footers, reason, note and switch from `packages/ui/src/components/` (`wt-dialog`, `wt-full-screen-panel`, `wt-top-bar`, `wt-form-actions`, `wt-combobox`, `wt-input`, `wt-switch`), and the native preparation radios. Use the existing `.error` field styling in `packages/ui-core/src/field-styles.ts` through `@waitron/ui`, as in the Till allergy window. Footer request refusals already use `wt-form-actions` with the Till’s `refusal-box.ts` drawing.
+
+## Build and verification
+
+- [ ] In `apps/till/src/widgets/finish-table-dialog.a11y.test.ts` check the message stays inside the unanswered dish’s fieldset, takes the standard field message spacing and goes away when answered. In `give-back-dialog.test.ts` extend the separate-terminal case to check that same spacing and clearing beside the switch. Run both files against the old renderer and expect the spacing assertions to fail. Keep the existing action and submission checks.
+- [ ] Include `fieldStyles` in `finish-table-dialog.ts` and `give-back-styles.ts`, remove the local `.error` selectors and retain the field message markup. Remove those two allowances in `scripts/shared-refusal-lines.test.ts`. With the old selectors still present in a disposable copy, removing the allowances must name both paths. Run the clean guard and the focused Finish table, Give back and under-way Chromium files.
+- [ ] Compare both windows before and after at phone and desktop widths in English and Spanish, light and dark. Confirm the standard message lies by its own control. Send both comparisons to Lane P. Record `Design rule change: none`.
+- [ ] In `docs/backlog.md`, remove the Finish table and station-choice examples. The latter is guidance per the watcher on 12 December at 20:26. Leave the allergy window’s full-screen foot, Split joined, Department transfers, boards and Counter list to their queued work. Keep Cash’s separate tile message with the remaining Pay work and the app-level red band with A1976 PR 2c. List those placements in the PR.
