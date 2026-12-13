@@ -45,7 +45,6 @@ export function loginRecoveryForm(input: {
     ></wt-input>
   `;
   return html`
-    <h1>${t("login.check_email")}</h1>
     <p data-test="reset-sent" role="status">${fill("login.reset_sent", { email: input.email })}</p>
     ${autofillUsername(input.email, "login")} ${field("reset-code", t("login.reset_code"))}
     ${field("new-password", t("account.new_password"), {

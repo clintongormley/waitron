@@ -1599,28 +1599,30 @@ export class LoginScreen extends LitElement {
                           </wt-form-actions>
                         `
                       : this.step === "reset-sent"
-                        ? loginRecoveryForm({
-                            email: this.email,
-                            values: {
-                              "reset-code": this.resetCode,
-                              "new-password": this.password,
-                              "repeat-password": this.repeatPassword,
-                            },
-                            errors: form.fields,
-                            error: form.bottom,
-                            busy: this.busy,
-                            blocked: form.blocked,
-                            resendSeconds: resetSeconds,
-                            change: (field, value) => {
-                              if (field === "reset-code") this.resetCode = value.replace(/\s/g, "");
-                              else if (field === "new-password") this.password = value;
-                              else this.repeatPassword = value;
-                              this.#dismissRefusal(field);
-                            },
-                            submit: () => void this.#completeAccount(),
-                            resend: () => void this.#requestPasswordReset(),
-                            changeAccount: () => this.#cancelLogin(),
-                          })
+                        ? html`<h1>${t("login.check_email")}</h1>
+                            ${loginRecoveryForm({
+                              email: this.email,
+                              values: {
+                                "reset-code": this.resetCode,
+                                "new-password": this.password,
+                                "repeat-password": this.repeatPassword,
+                              },
+                              errors: form.fields,
+                              error: form.bottom,
+                              busy: this.busy,
+                              blocked: form.blocked,
+                              resendSeconds: resetSeconds,
+                              change: (field, value) => {
+                                if (field === "reset-code")
+                                  this.resetCode = value.replace(/\s/g, "");
+                                else if (field === "new-password") this.password = value;
+                                else this.repeatPassword = value;
+                                this.#dismissRefusal(field);
+                              },
+                              submit: () => void this.#completeAccount(),
+                              resend: () => void this.#requestPasswordReset(),
+                              changeAccount: () => this.#cancelLogin(),
+                            })}`
                         : nothing
         }
         ${this.#privacyLink()}
