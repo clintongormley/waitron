@@ -1047,6 +1047,9 @@ for (const locale of ["en", "es"] as const) {
       });
       for (const name of ["sale_id", "tender_id"])
         refundRows.columns.find((column) => column.name === name)!.notnull = 0;
+      expected[phase].tables.unpaid_departures!.columns.find(
+        (column) => column.name === "party_id",
+      )!.notnull = 0;
       refundRows.columns.push({
         name: "drawer_opened_at",
         type: "TEXT",

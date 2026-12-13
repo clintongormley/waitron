@@ -137,6 +137,17 @@ describe("unpaid_departures", () => {
     });
   });
 
+  it("keeps a departure with no party", async () => {
+    const bill = await invoicedBill();
+    const [row] = await inTx((tx) =>
+      tx
+        .insert(unpaidDepartures)
+        .values(departure(bill, { partyId: null }))
+        .returning(),
+    );
+    expect(row).toMatchObject({ partyId: null, workingOrderId: bill.billId, saleId: bill.saleId });
+  });
+
   it("refuses a second departure of the same bill", async () => {
     const bill = await invoicedBill();
     await inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill)));

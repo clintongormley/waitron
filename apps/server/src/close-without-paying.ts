@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   BILL_CANCELLED_REASON,
   LEFT_WITHOUT_PAYING_REASON,
@@ -12,7 +12,14 @@ import {
   readCorrectionAdmission,
   type CorrectionPreview,
 } from "@waitron/core";
-import { menuItems, products, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  menuItems,
+  orderDrafts,
+  products,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   holds,
@@ -58,6 +65,13 @@ import {
 import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { cancelBill } from "./close-without-paying-cancel.js";
+import {
+  dishesStaying,
+  readCounterBill,
+  refuseOtherKindOfRevision,
+  refuseStaleRevision,
+  type ClosingBill,
+} from "./close-without-paying-counter.js";
 import { readShownCorrectiveDelivery, type CorrectiveDelivery } from "./corrective-delivery.js";
 import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
@@ -75,7 +89,6 @@ import {
   readBillsOfParties,
   requireOpenParty,
   runServiceCommand,
-  type FamilyBill,
 } from "./parties.js";
 import {
   correctiveReceiptPrints,
@@ -108,7 +121,7 @@ export interface DishComingOff extends UnservedBillDish {
   amount: Decimal;
   /** It comes off service only: its set menu had a dish served, so the menu stays whole. */
   chargeKept: boolean;
-  /** The set menu whose own price is in `amount`. */
+  /** On a bill with a receipt, the set menu whose own price is in `amount`. */
   menuLineId: string | null;
 }
 
@@ -253,12 +266,15 @@ export interface CloseWithoutPayingView {
 
 export type PreparedClose = {
   view: CloseWithoutPayingView;
-  partyId: string;
-  /** The party's revision before any dish came off, which moves it. */
+  /** Null for a bill with no table. */
+  partyId: string | null;
+  /** The party's revision before any dish came off, which moves it; the bill's own with no party. */
   revision: number;
-  bill: FamilyBill;
-  /** The party's bills. */
-  bills: FamilyBill[];
+  /** The bill's own revision, read before any dish came off. */
+  billRevision: number;
+  bill: ClosingBill;
+  /** The party's bills; the bill alone with no party. */
+  bills: ClosingBill[];
   reading: TrustedReading;
   /** Every right closing needs; a cancel needs exactly one. */
   rights: CloseRight[];
@@ -273,10 +289,11 @@ interface CloseOnReceipt {
   corrective: { preview: CorrectionPreview; delivery: CorrectiveDelivery | null } | null;
 }
 
-/** The unserved dishes are already off the bill, and its discounts written when one was served. */
+/** The unserved dishes are already off an open bill, and its discounts written when one was served;
+ * a placed one keeps them. */
 interface CloseWithNoReceipt {
   saleId: null;
-  dishes: (DishComingOff & DishTakenOff)[];
+  dishes: (CancelledDish & DishTakenOff)[];
 }
 
 /** One kind of bill's part of {@link prepareCloseWithoutPaying}. */
@@ -308,9 +325,9 @@ type Paid = Awaited<ReturnType<typeof readPaid>>;
 
 /**
  * The figures of closing the bill `billId` without payment, and the checks the read and the close
- * share after the caller's `requireEconomicWrite`. On a bill with no receipt it takes the unserved
- * dishes off to find them, so a read undoes its transaction. `expectedEdits` is the bill's edit
- * state as the till holds it, left out by a read.
+ * share after the caller's `requireEconomicWrite`. On an open bill with no receipt it takes the
+ * unserved dishes off to find them, so a read undoes its transaction. `sent` is what a close was sent
+ * with, the bill's edit state as the till holds it among it; a read leaves it out.
  */
 export async function prepareCloseWithoutPaying(
   tx: Transaction,
@@ -318,36 +335,44 @@ export async function prepareCloseWithoutPaying(
   cfg: DeviceRequestConfig,
   billId: string,
   operatorId: string,
-  expectedEdits?: BillEditExpected[],
+  sent?: Pick<
+    CloseWithoutPayingRequest,
+    "expectedEdits" | "expectedPartyRevision" | "expectedRevision"
+  >,
 ): Promise<PreparedClose> {
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   const [order] = await tx
-    .select({ partyId: workingOrders.partyId })
+    .select({ partyId: workingOrders.partyId, billRevision: workingOrders.revision })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   if (order === undefined) throw new AppError("tab.not_open", { tabId: billId });
-  const { partyId } = order;
-  if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
+  const { partyId, billRevision } = order;
+  if (sent !== undefined) refuseOtherKindOfRevision(billId, { partyId, billRevision }, sent);
   if (await isReopenedIn(tx, partyId, billId))
     throw new AppError("bill.reopened", { workingOrderId: billId });
-  const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
+  const bills =
+    partyId === null
+      ? [await readCounterBill(tx, billId)]
+      : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
   if (!billOwes(bill) || (await isCancelled(tx, billId)))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
-  await requireOpenParty(tx, partyId);
-  const revision = await partyRevision(tx, partyId);
+  if (partyId !== null) await requireOpenParty(tx, partyId);
+  const revision = partyId === null ? billRevision : await partyRevision(tx, partyId);
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   await requireBillEditors(
     tx,
     [billId],
     operatorId,
-    expectedEdits ?? [await readBillEditState(tx, billId)],
+    sent?.expectedEdits.filter((edit) => edit.billId === billId) ?? [
+      await readBillEditState(tx, billId),
+    ],
   );
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   const money = await readPaid(tx, billId);
-  const saved = await savedDishes(tx, partyId, billId);
+  const saved = await savedDishes(tx, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
       ? await workOutWithNoReceipt(tx, cfg, bill, operatorId, money)
@@ -379,6 +404,7 @@ export async function prepareCloseWithoutPaying(
     },
     partyId,
     revision,
+    billRevision,
     bill,
     bills,
     reading,
@@ -476,16 +502,18 @@ async function workOutOnReceipt(
   };
 }
 
-/** Takes the unserved dishes off the bill and, when a dish was served, writes its discounts. */
+/** Takes the unserved dishes off the bill and, when a dish was served, writes its discounts. A
+ * placed bill keeps them ({@link dishesStaying}), so only when nothing on it was served. */
 async function workOutWithNoReceipt(
   tx: Transaction,
   cfg: DeviceRequestConfig,
-  { workingOrderId: billId, status }: FamilyBill,
+  { workingOrderId: billId, status }: ClosingBill,
   operatorId: string,
   { onAccount, paid }: Paid,
 ): Promise<Worked<CloseWithNoReceipt>> {
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
-  if (status !== "open" && unserved.length > 0)
+  const stays = status !== "open" && unserved.length > 0;
+  if (stays && (await servedOrCharged(tx, billId)).length > 0)
     throw new AppError("working_order.not_open", { workingOrderId: billId });
   const rows = await readRows(tx, billId);
   const before = new Set(rows.map(({ id }) => id));
@@ -494,12 +522,25 @@ async function workOutWithNoReceipt(
     unserved.map(({ lineId }) => lineId),
   );
   const slips = await cancelSlips(tx, billId, unserved, rows, work);
-  const taken = await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work });
-  const dishes = taken.map((dish) => ({ ...dish, chargeKept: false, menuLineId: null }));
-  const ending = (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
+  const taken = stays
+    ? []
+    : await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work });
+  const ending = stays || (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
+  const menusCounted = new Set<string>();
+  const dishes = stays
+    ? dishesStaying(rows, work, unserved)
+    : taken.map((dish) => {
+        const menuId = dish.family[0]!.setMenuLineId;
+        // The report leaves a cancelled bill's lines out of sales, so a set menu's list value
+        // counts on its first dish's Cancellations row.
+        const first = ending === "cancel" && menuId !== null && !menusCounted.has(menuId);
+        if (first) menusCounted.add(menuId);
+        const menu = first ? rows.find(({ id }) => id === menuId) : undefined;
+        return { ...dish, chargeKept: false, menuLineId: null, menu };
+      });
   if (ending === "unpaid") await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
   // Not the lines' sum: a receipt row of several portions is rounded once.
-  const total = decimalToCents(await storedOrderTotal(tx, billId));
+  const total = stays ? 0 : decimalToCents(await storedOrderTotal(tx, billId));
   const unpaid = total - paid;
   const covered = ending === "unpaid" && paid > 0 && unpaid <= 0;
   const left =
@@ -569,9 +610,15 @@ const comingOffGroups = (
   held: { ...comingOffGroup(dishes.filter(({ released }) => !released)), cancelSlip: slips.held },
 });
 
-/** The dishes saved on the bill and not sent, which closing it discards without billing. */
-async function savedDishes(tx: Transaction, partyId: string, billId: string): Promise<CloseDish[]> {
-  const draft = await readDraftRound(tx, partyId, billId);
+/** The dishes saved on the bill and not sent, which closing it discards without billing. A bill
+ * moved to the Counter keeps its saved order under the party it left, so the order names its party. */
+async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]> {
+  const [open] = await tx
+    .select({ partyId: orderDrafts.partyId })
+    .from(orderDrafts)
+    .where(and(eq(orderDrafts.billId, billId), eq(orderDrafts.state, "open")));
+  if (open === undefined) return [];
+  const draft = await readDraftRound(tx, open.partyId, billId);
   const lines = (draft?.lines ?? []).map(({ pricing }) => pricing);
   if (lines.length === 0) return [];
   const dishNames = new Map(
@@ -668,8 +715,11 @@ export interface CloseWithoutPayingRequest {
   ending: CloseWithoutPayingView["ending"];
   /** {@link CloseWithoutPayingView.shown} as the till read it. */
   shown: string;
-  expectedPartyRevision: number;
-  /** The edit state of every bill of the party, as {@link leaveUnpaid} takes it. */
+  /** Sent for a bill at a table; `expectedRevision`, the bill's own, for one with none. */
+  expectedPartyRevision?: number;
+  expectedRevision?: number;
+  /** The edit state of every bill of the party, or of the bill with none, as {@link leaveUnpaid}
+   * takes it. */
   expectedEdits: BillEditExpected[];
   /** The one approver of every right the operator lacks. */
   override?: Override;
@@ -683,7 +733,8 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
  * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
  * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
  * cancels the whole bill instead ({@link cancelBill}).
- * `fallbackLocale` names the reason for an operator with no language of their own.
+ * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
+ * `state` is the party's; a bill with no party answers `closed`, even one still waiting for a refund.
  */
 export async function closeWithoutPaying(
   tx: Transaction,
@@ -708,25 +759,17 @@ export async function closeWithoutPaying(
         approverOf(tx, { sessionId, permission, override }, attempts);
       const cancels = ending === "cancel";
       let approvedBy = cancels ? null : await approved("sale.void");
-      const prepared = await prepareCloseWithoutPaying(
-        tx,
-        deps,
-        cfg,
-        billId,
-        operatorId,
-        req.expectedEdits.filter((edit) => edit.billId === billId),
-      );
-      const { view, partyId, revision, bill, bills, reading } = prepared;
+      const prepared = await prepareCloseWithoutPaying(tx, deps, cfg, billId, operatorId, req);
+      const { view, partyId, bill, bills, reading } = prepared;
       if (view.ending !== ending || view.shown !== shown)
         throw new AppError("bill.changed", { workingOrderId: billId });
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
-      if (revision !== req.expectedPartyRevision)
-        throw new AppError("party.out_of_date", { partyId, revision });
+      refuseStaleRevision(billId, prepared, req);
       if (cancels) {
         if (prepared.saleId === null) await refuseBillHoldingMoney(tx, [billId]);
         approvedBy = await approved(prepared.rights[0]!);
       }
-      await bumpPartyRevision(tx, partyId);
+      if (partyId !== null) await bumpPartyRevision(tx, partyId);
       const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
       if (prepared.saleId !== null && prepared.corrective !== null) {
         const { saleId, corrective } = prepared;
@@ -745,7 +788,7 @@ export async function closeWithoutPaying(
         await discardBillDraft(tx, billId, operatorId, deps.attendance);
         const authz = { sessionId, override };
         await cancelBill(tx, at, cfg, prepared, authz, operatorId, reason);
-        return { state: "open", departures: [] };
+        return { state: partyId === null ? "closed" : "open", departures: [] };
       }
       const { saleId, amountDue: due } =
         prepared.saleId === null
@@ -804,7 +847,7 @@ async function fileDishesOff(
 /** A dish coming off, with what its Cancellations row needs as it stood before. */
 type CancelledDish = DishComingOff &
   Pick<DishTakenOff, "family" | "work"> & {
-    /** The row of {@link DishComingOff.menuLineId}. */
+    /** The set menu whose list value its Cancellations row counts. */
     menu?: Row;
   };
 

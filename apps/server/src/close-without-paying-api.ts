@@ -34,10 +34,24 @@ function parseClose(body: Record<string, unknown>): CloseWithoutPayingRequest {
     submissionId: submissionIdOf(body),
     ending: body.ending,
     shown: body.shown,
-    expectedPartyRevision: requireRevision(body.expectedPartyRevision, "expectedPartyRevision"),
+    ...revisionOf(body),
     expectedEdits: parseBillEditExpecteds(body.expectedEdits),
     override: parseOverrideField(body.override),
   };
+}
+
+/** Exactly one of the party's revision, for a bill at a table, and the bill's own, for one with
+ * none. */
+function revisionOf(
+  body: Record<string, unknown>,
+): { expectedPartyRevision: number } | { expectedRevision: number } {
+  if ((body.expectedPartyRevision === undefined) === (body.expectedRevision === undefined))
+    throw invalid("expectedRevision");
+  return body.expectedRevision === undefined
+    ? {
+        expectedPartyRevision: requireRevision(body.expectedPartyRevision, "expectedPartyRevision"),
+      }
+    : { expectedRevision: requireRevision(body.expectedRevision, "expectedRevision") };
 }
 
 export function mountCloseWithoutPayingApi(

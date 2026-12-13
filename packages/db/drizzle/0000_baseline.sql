@@ -1710,7 +1710,7 @@ CREATE INDEX `sale_voids_voided_at_idx` ON `sale_voids` (`voided_at`);--> statem
 CREATE UNIQUE INDEX `sale_voids_sale_id_key` ON `sale_voids` (`sale_id`);--> statement-breakpoint
 CREATE TABLE `unpaid_departures` (
 	`id` text PRIMARY KEY NOT NULL,
-	`party_id` text NOT NULL,
+	`party_id` text,
 	`working_order_id` text NOT NULL,
 	`sale_id` text NOT NULL,
 	`amount` integer NOT NULL,

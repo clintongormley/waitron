@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
+import { BILL_CANCELLED_REASON, computeAdjustmentReport } from "@waitron/adjustments";
 import { adjustments, orderAmendments, printJobs, saleSettlements, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { reopenBill } from "./bill-reopen.js";
 import { requestBill } from "./bill-request.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
@@ -43,7 +44,12 @@ import {
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { personHolding } from "./testing/session-holding.js";
-import { specDeps, specRows } from "./testing/set-menu-spec-fixture.js";
+import {
+  sendSpecDishes,
+  specDeps,
+  specGrouping,
+  specRows,
+} from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { mountTillApi } from "./till-api.js";
@@ -304,6 +310,16 @@ describe("cancelling it", () => {
     };
   }
 
+  /** Sales credited and cancellations counted today, over every bill. */
+  const reported = () =>
+    inTx(venue, async (tx) => {
+      const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
+      const day = currentBusinessDay(clock);
+      const range = { ...clock, fromBusinessDay: day, toBusinessDay: day };
+      const { sales, count } = (await computeAdjustmentReport(tx, range)).overall;
+      return { sales, count };
+    });
+
   async function refuses(bill: CloseBill, body: object, refusal: object, as = holder) {
     const before = bookRows();
     const answer = await post(bill, body, as);
@@ -382,6 +398,69 @@ describe("cancelling it", () => {
     expect(await cancellationsOf(bill)).toEqual([
       cancellation("Soup", 600),
       cancellation("Burger", 1200),
+    ]);
+  });
+
+  it("no receipt, with a set menu: the menu's price stays in the report's sales", async () => {
+    const bill = await nothingServed();
+    await sendSpecDishes(
+      at.spec,
+      bill,
+      [
+        { dish: "Soup", from: at.spec.daily, extras: [at.spec.bread] },
+        { dish: "Hake", from: at.spec.daily },
+      ],
+      "fire",
+    );
+    const before = await reported();
+    expect((await cancelled(bill)).filed).toEqual([]);
+    expect(
+      await venue.db
+        .select({
+          name: adjustments.lineName,
+          reduction: adjustments.reduction,
+          nominal: adjustments.nominalValue,
+        })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, bill.tabId))
+        .orderBy(sql`${adjustments}.rowid`),
+    ).toEqual([
+      { name: "Soup", reduction: 1400, nominal: 1400 },
+      { name: "Burger", reduction: 1200, nominal: 1200 },
+      { name: "Soup", reduction: 750, nominal: 750 },
+      { name: "Hake", reduction: 0, nominal: 0 },
+    ]);
+    expect(await reported()).toEqual({ ...before, count: before.count + 4 });
+  });
+
+  it("no receipt, with two set menus sent together: each menu's price on a dish of its own", async () => {
+    const bill = await seated();
+    const daily = { from: at.spec.daily };
+    await sendSpecDishes(
+      at.spec,
+      bill,
+      [
+        { dish: "Soup", ...daily },
+        { dish: "Hake", ...daily },
+        { dish: "Soup", ...daily },
+        { dish: "Hake", ...daily },
+      ],
+      "fire",
+    );
+    expect((await specGrouping(at.spec, bill.tabId)).rows.map((row) => row.what)).toEqual([
+      ...["Soup", "Hake", "Soup", "Hake"],
+      ...["Lunch menu 1", "Lunch menu 2"],
+    ]);
+    expect((await read(bill, holder)).sent).toMatchObject({
+      total: "28.00",
+      dishes: [{ amount: "14.00" }, { amount: "0.00" }, { amount: "14.00" }, { amount: "0.00" }],
+    });
+    await cancelled(bill);
+    expect((await cancellationsOf(bill)).map(({ name, reduction }) => [name, reduction])).toEqual([
+      ["Soup", 1400],
+      ["Hake", 0],
+      ["Soup", 1400],
+      ["Hake", 0],
     ]);
   });
 
