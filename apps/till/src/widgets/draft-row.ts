@@ -474,7 +474,7 @@ export const draftRowStyles = css`
     ${openPortionRowStyles}
   }
   :host .order-lines > .entry.draft-row[data-plain][data-draft-portion]:not([data-open]) {
-    padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-5));
+    padding-inline-start: calc(var(--till-row-start, var(--wt-space-3)) + var(--wt-space-5));
   }
   :host .draft-row[data-draft-portion][data-single]:not([data-selecting]) .row-qty {
     color: var(--wt-color-text-muted);

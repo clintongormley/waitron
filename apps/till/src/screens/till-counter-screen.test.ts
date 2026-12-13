@@ -1105,9 +1105,12 @@ describe("till-counter-screen", () => {
       const heading = basket.querySelector("[data-fold-draft-family]")!;
       expect(details(heading)).toBe("2 × Shot · No sugar");
       expect(starts(heading)).toEqual(closedPosition);
-      expect(basket.shadowRoot!.querySelector("[data-draft-portion] .row-note")).toHaveTextContent(
-        "No sugar",
-      );
+      const portions = basket.shadowRoot!.querySelectorAll("[data-draft-portion]");
+      expect(portions).toHaveLength(2);
+      for (const portion of portions) {
+        expect(starts(portion)).toEqual(closedPosition.map((start) => start + 24));
+      }
+      expect(portions[0]!.querySelector(".row-note")).toHaveTextContent("No sugar");
     },
   );
 
