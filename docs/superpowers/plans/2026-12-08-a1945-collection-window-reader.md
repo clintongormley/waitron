@@ -32,8 +32,9 @@ device that cannot press **Check again** adds "Ask a manager to finalise the pay
 dashboard." A2023 builds the till's own step.
 Opening Pay on such a bill also asks the box whether the payment has ended, and
 brings Pay to what the bill owes now before every way to pay comes back.
-When that, or a declined card or an unreachable card network on Pay, brings another amount, the red
-line also says "The bill changed while you were paying."; Find a bill closes Pay and says it in its window.
+When that, or a declined card or an unreachable card network on Pay, brings another amount, Pay's red
+line also says "The bill changed while you were paying."; when opening Find a bill's Pay finds another
+amount, Pay closes and the bill's window says it instead.
 
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built
@@ -114,6 +115,9 @@ No new shared piece, string or format. (Watcher, 10 Dec 03:57: one new string,
 - **D3. Pay opens over the window on the window's own browser step**, as the window's Cash
   screen does today (it opens in place, `find-bill-dialog.ts:337-345`, with no navigation call).
   Pay's Back closes Pay and shows the window again.
+  (12 Dec 2026, A1945: Pay now takes a window step of its own above the window's entry, as decision 7
+  of `docs/superpowers/specs/2026-12-01-till-browser-back-design.md` gives every dialog; the browser's
+  Back closes Pay first and keeps the window.)
 - **D4. A reader payment with no answer is handled as Pay handles it, not as the window's
   payments are.** Pay marks the bill (`#unknownCardOutcome`, `till-app.ts:11685`, `:11690`), and
   the client keeps the submission so the next Charge resends it (`client.ts:609-619`, `:684-685`).
