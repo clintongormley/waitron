@@ -1310,6 +1310,7 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(asked).toEqual([{ workingOrderIds: ["wo-4"] }]);
 
     await showView(el, "order");
+    await ended(el);
     const back = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-print-problem]");
     expect(back).toHaveLength(1);
     expect(sheet(el)!.contains(back[0]!)).toBe(false);
@@ -1364,10 +1365,37 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(covers(notices[0]!, hitAt(notices[0]!))).toBe(true);
 
     await showView(el, "order");
+    await ended(el);
     const back = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-bill-gone]");
     expect(back).toHaveLength(1);
     expect(sheet(el)!.contains(back[0]!)).toBe(false);
     expect(shown(back[0]!)).toBe(true);
+  });
+
+  it("closing over a bill gone notice, the sheet slides away as it was, the notice already on the order", async () => {
+    const { el } = await inShell();
+    el.billGone = "Bill 3 was paid on another device";
+    await el.updateComplete;
+    el.style.setProperty("--wt-duration-move", "9s");
+    const panel = sheet(el)!;
+    const body = panel.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const bodyOffset = () => body.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    const before = bodyOffset();
+
+    await showView(el, "order");
+    await frames(1);
+    expect(panel.checkVisibility()).toBe(true);
+    expect(bodyOffset()).toBeCloseTo(before, 0);
+    const onOrder = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-bill-gone]")].filter(
+      (notice) => !panel.contains(notice),
+    );
+    expect(onOrder).toHaveLength(1);
+    expect(shown(onOrder[0]!)).toBe(true);
+    expect(onOrder[0]!.closest("[inert]")).toBeNull();
+
+    await ended(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll("[data-bill-gone]")).toHaveLength(1);
   });
 
   it("a kitchen printing problem moves to the order column when the screen widens", async () => {

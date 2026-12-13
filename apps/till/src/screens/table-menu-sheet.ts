@@ -1,5 +1,5 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { Directive, directive } from "lit/async-directive.js";
+import { type ChildPart, Directive, directive } from "lit/async-directive.js";
 import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
 import { sheetVeilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import {
@@ -10,6 +10,7 @@ import {
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
+import { HeldAsItGoes } from "../widgets/leaving-sheet.js";
 import { menuClearLayer, menuCover, menuCoverStyles } from "../widgets/menu-cover.js";
 import { undoBarStyles } from "./draft-undo.js";
 
@@ -209,6 +210,24 @@ export function menuSheetFoot(
     >
   </wt-foot-button-bar>`;
 }
+
+class HeldAsMenuSlides extends HeldAsItGoes {
+  protected override leave(part: ChildPart) {
+    const at = part.parentNode;
+    const room = at instanceof Element ? at.closest(".menu-sheet-room") : null;
+    const slide = room
+      ?.getAnimations()
+      .find((run) => (run as CSSTransition).transitionProperty === "display");
+    return slide?.finished.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+}
+
+/** What the sheet draws above the menu, for an owner that gives it `nothing` as soon as
+ * the sheet closes: kept until the sheet has slid down, so the menu does not move as it goes. */
+export const heldAsMenuSlides = directive(HeldAsMenuSlides);
 
 /** `risen` while the menu last shown was a sheet: only that slides away. A column whose screen
  * narrows to Order goes at once. */

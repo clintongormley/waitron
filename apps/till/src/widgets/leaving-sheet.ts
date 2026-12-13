@@ -6,7 +6,7 @@ import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js"
 import { layerGone } from "@waitron/ui/src/leaving-layer.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
-abstract class HeldAsItGoes extends AsyncDirective {
+export abstract class HeldAsItGoes extends AsyncDirective {
   /** What settles once the sheet `part` concerns has slid away; nothing if it has gone. */
   protected abstract leave(part: ChildPart): Promise<void> | undefined;
   #gone: Promise<void> | undefined;

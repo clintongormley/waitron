@@ -13,7 +13,12 @@ import type { MenuPick } from "../widgets/menu-browser.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { servicePeriod, zoneClosed } from "../widgets/service-period.js";
-import { menuSheetFoot, menuSheetNotices, tableMenuSheet } from "./table-menu-sheet.js";
+import {
+  heldAsMenuSlides,
+  menuSheetFoot,
+  menuSheetNotices,
+  tableMenuSheet,
+} from "./table-menu-sheet.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
@@ -59,7 +64,7 @@ export class TableOrderMenuPane {
       hidden: onOrder,
       embedded: screen.embedded,
       header: separate
-        ? html`${onOrder ? nothing : menuSheetNotices(options.notices())}
+        ? html`${heldAsMenuSlides(onOrder ? nothing : menuSheetNotices(options.notices()))}
             <div class="menu-sheet-service">${zoneClosed(screen.service, screen.zoneName)}</div>`
         : this.#servicePeriod(),
       body: this.#gridBody(draft),
