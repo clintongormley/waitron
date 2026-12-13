@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commands, page } from "vitest/browser";
-import { html, nothing, render } from "lit";
+import { LitElement, html, nothing, render } from "lit";
 import type { WtDialog, WtStepSheet } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -9,6 +9,15 @@ import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { leavingSheet } from "./leaving-sheet.js";
 
 let owner: HTMLElement;
+
+class LeavingSheetHost extends LitElement {
+  static override properties = { view: { attribute: false } };
+  view: unknown = nothing;
+  override render() {
+    return html`${leavingSheet(this.view)}`;
+  }
+}
+customElements.define("test-leaving-sheet-host", LeavingSheetHost);
 
 beforeEach(async () => {
   await page.viewport(390, 844);
@@ -102,4 +111,71 @@ it("leaves nothing behind when the page goes halfway", async () => {
   await frames(2);
   owner.remove();
   await expect.poll(sheetIn).toBeNull();
+});
+
+it("redrawn as something else halfway, lets the sheet go without an error", async () => {
+  const errors: unknown[] = [];
+  const caught = (event: PromiseRejectionEvent) => {
+    errors.push(event.reason);
+    event.preventDefault();
+  };
+  window.addEventListener("unhandledrejection", caught);
+  try {
+    const sheet = await shown();
+    drawNothing();
+    await frames(2);
+    render(html`<p>Order</p>`, owner);
+    expect(sheet.isConnected).toBe(false);
+    await frames(2);
+    expect(errors).toEqual([]);
+  } finally {
+    window.removeEventListener("unhandledrejection", caught);
+  }
+});
+
+const sheetTemplate = html`<wt-step-sheet open heading="Why?"
+  ><button>Dropped</button></wt-step-sheet
+>`;
+const hostSheet = (host: LeavingSheetHost) =>
+  host.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet");
+
+/** A host whose sheet was closed, then taken out of the page with it before it had slid away. */
+async function hostTakenOutHalfway(): Promise<{ host: LeavingSheetHost; sheet: WtStepSheet }> {
+  const host = document.createElement("test-leaving-sheet-host") as LeavingSheetHost;
+  owner.append(host);
+  host.view = sheetTemplate;
+  await host.updateComplete;
+  const sheet = hostSheet(host)!;
+  await sheet.updateComplete;
+  await endSlideOf(sheet);
+  host.view = nothing;
+  await host.updateComplete;
+  expect(sheet.open).toBe(false);
+  host.remove();
+  await frames(2);
+  return { host, sheet };
+}
+
+it("taken out of the page halfway, holds nothing stale when put back", async () => {
+  const { host } = await hostTakenOutHalfway();
+  owner.append(host);
+  await expect.poll(() => hostSheet(host)).toBeNull();
+});
+
+it("taken out of the page halfway and given a sheet while out, draws that one afresh", async () => {
+  const { host, sheet: old } = await hostTakenOutHalfway();
+  host.view = sheetTemplate;
+  await host.updateComplete;
+  owner.append(host);
+  const sheet = hostSheet(host)!;
+  expect(sheet).not.toBe(old);
+  expect(sheet.open).toBe(true);
+});
+
+it("taken out of the page halfway and given nothing again while out, holds nothing stale", async () => {
+  const { host } = await hostTakenOutHalfway();
+  host.requestUpdate();
+  await host.updateComplete;
+  owner.append(host);
+  await expect.poll(() => hostSheet(host)).toBeNull();
 });

@@ -10,15 +10,18 @@ export abstract class HeldAsItGoes extends AsyncDirective {
   /** What settles once the sheet `part` concerns has slid away; nothing if it has gone. */
   protected abstract leave(part: ChildPart): Promise<void> | undefined;
   #gone: Promise<void> | undefined;
+  #goneWhileDisconnected = false;
 
   render(content: unknown): unknown {
     return content;
   }
 
   override update(part: ChildPart, [content]: [unknown]): unknown {
+    const stale = this.#goneWhileDisconnected;
+    this.#goneWhileDisconnected = false;
     if (content !== nothing) {
       // Shown again before the last one had gone: drawn afresh, as it is once that has.
-      if (this.#gone) setCommittedValue(part);
+      if (this.#gone || stale) setCommittedValue(part);
       this.#gone = undefined;
       return content;
     }
@@ -28,9 +31,17 @@ export abstract class HeldAsItGoes extends AsyncDirective {
     void gone.then(() => {
       if (this.#gone !== gone) return;
       this.#gone = undefined;
-      this.setValue(nothing);
+      // A part taken out of the page by a redraw has no place left to clear, and throws if asked.
+      if (this.isConnected) this.setValue(nothing);
+      else this.#goneWhileDisconnected = true;
     });
     return noChange;
+  }
+
+  protected override reconnected(): void {
+    if (!this.#goneWhileDisconnected) return;
+    this.#goneWhileDisconnected = false;
+    this.setValue(nothing);
   }
 }
 
