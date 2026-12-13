@@ -175,6 +175,10 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d` (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`). Which rows, now that Your time has gone: 12 Dec 2026, "Name and My hours (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0906-d-a2010-amber-count.md`).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
+## Lateness on the till's floor (till)
+
+- The rule lines of #5888 (A1974 PR 2), read by lane P in three rounds (`~/waitron-campaign-b/receipts/a1974-2/impeccable-finish-review-1.md` to `-3.md`; read 3 at 8d86b946d9, "ready for the owner"), on the drawings `mockups/2026-12-09-one-alert-per-table/` `a1`–`a7`, approved 9 to 12 Dec 2026; "Grey", 9 Dec; "accept, but make the dots bigger", 9 Dec; "It goes", 9 Dec; "Yes, the line goes (Recommended)", 12 Dec 12:07 (desk `done/20261212-0150-b-a1974-pr2-drawings.md`). The owner landed #5888 on 13 Dec 2026.
+
 ## The floor map's Key (till)
 
 - **Owner decision:** 1 Dec 2026, "looks good" and "should we call them borders instead of marks?" (`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026, "we're missing a key as to what the colours etc mean on each floor map screen". The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built in #5688, none recorded from the owner.
@@ -200,7 +204,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Every till sheet's surface, how it comes in, and the screen behind it: Approved 10 Dec, built in #5841.
 - Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 10 Dec 13:49, desk `answered/20261210-0011-o-a1987-all-zones-phone.md`; the build, 11 Dec 15:51, "Yes (Recommended)", #5682)
 - Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 11 Dec 16:26 and 17:38, #5767)
-- One alert per table, in its own zone (only Checked is built, #5792): for food on its way (desk `done/20261209-2128-09-…` to `-12-…`), and the last drawings, 12 Dec 12:07, "Yes, the line goes (Recommended)" (desk `done/20261212-0150-b-a1974-pr2-drawings.md`):
+- One alert per table, in its own zone (built: Checked, #5792; lateness words and colours, #5888): for food on its way (desk `done/20261209-2128-09-…` to `-12-…`), and the last drawings, 12 Dec 12:07, "Yes, the line goes (Recommended)" (desk `done/20261212-0150-b-a1974-pr2-drawings.md`):
 - Floor, wide, and the till's bar: `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`); opening look 7 Dec (desk `done/20261207-0043-h-a1761-3-startup.md`).
 - Floor ☰ menu: Approved 10 Dec ("Build it as drawn").
 - Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot, the Send check): Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the same at every width, 9 Dec, the owner's words "things should be consistent between the two layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws).
