@@ -1341,22 +1341,29 @@ describe("every form of the prompt draws alike", () => {
       },
     );
 
-    it.each(allForms)("the first digit clears the red and the words, in the %s", async (form) => {
-      const el = await settled(form);
-      await refusedAfter(el, "123");
-      expect(dots(el)).toBe(3);
-      await typePin(el, "5");
-      expect(line(el).textContent!.trim()).toBe("");
-      expect(await shownError(el)).toBeNull();
-      const text = token(el, "color", "var(--wt-color-text)");
-      expect(dotColours(el)).toEqual([text]);
-    });
+    it.each(allForms)(
+      "the first digit clears the red, the words and the shake, in the %s",
+      async (form) => {
+        const el = await settled(form, undefined, false);
+        await refusedAfter(el, "123");
+        expect(dots(el)).toBe(3);
+        expect(dotsRow(el).getAnimations()).toHaveLength(1);
+        await typePin(el, "5");
+        expect(dotsRow(el).getAnimations()).toEqual([]);
+        expect(line(el).textContent!.trim()).toBe("");
+        expect(await shownError(el)).toBeNull();
+        const text = token(el, "color", "var(--wt-color-text)");
+        expect(dotColours(el)).toEqual([text]);
+      },
+    );
 
     it.each(allForms)("choosing another approver clears them, in the %s", async (form) => {
-      const el = await settled(form);
+      const el = await settled(form, undefined, false);
       await refusedAfter(el, "1234");
       expect(dots(el)).toBe(4);
+      expect(dotsRow(el).getAnimations()).toHaveLength(1);
       await chooseApprover(el, "adm-1");
+      expect(dotsRow(el).getAnimations()).toEqual([]);
       expect(await shownError(el)).toBeNull();
       expect(dots(el)).toBe(0);
     });

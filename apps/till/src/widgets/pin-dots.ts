@@ -70,11 +70,12 @@ export function pinCircles(count: number, status: string, countdown?: string) {
 }
 
 /** Shakes `pinCircles`' dots in `root` sideways once, unless motion is reduced; `reducedMotion`
- * overrides the `prefers-reduced-motion` query. */
-export function shakePinCircles(root: ParentNode, reducedMotion?: boolean): void {
+ * overrides the `prefers-reduced-motion` query. Returns the shake, to cancel when the refusal
+ * clears. */
+export function shakePinCircles(root: ParentNode, reducedMotion?: boolean): Animation | undefined {
   const reduce = reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;
-  root.querySelector(".pin-dots")?.animate(
+  if (reduce) return undefined;
+  return root.querySelector(".pin-dots")?.animate(
     [0, -8, 8, -6, 6, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
     { duration: 300, easing: "ease-in-out" },
   );

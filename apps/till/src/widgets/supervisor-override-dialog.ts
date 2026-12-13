@@ -293,9 +293,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
     super.disconnectedCallback();
   }
 
+  #shake?: Animation;
+
   override updated(changed: PropertyValues): void {
     this.coverUnderlay?.(this.active);
     this.#watchListClosing();
+    if (this.#pinLine() === "") this.#shake?.cancel();
     if (changed.has("error") && this.error !== null) void this.#afterRefusal();
   }
 
@@ -341,7 +344,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     )
       this.#focusEntry();
     if (this.#refusalFor(this.selected) === null) return;
-    if (this.#pinLine() !== "") shakePinCircles(this.renderRoot, this.reducedMotion);
+    if (this.#pinLine() !== "") this.#shake = shakePinCircles(this.renderRoot, this.reducedMotion);
     if (this.#wait.remaining === 0) this.#showDots();
     this.#uncutKeys();
     this.#showWhoApproves();
