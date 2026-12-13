@@ -145,6 +145,7 @@ describe("draft portion groups", () => {
     { place: { kind: "new", slot: 1 } },
     { makeAt: "grill" },
     { quantity: "1.5" },
+    { quantity: "2" },
     { product: { ...burger, variantId: "large" } },
     { product: { ...burger, unitPrice: "12.00" } },
   ])("separates a split member when its dish, price or place changes by %j", (change) => {

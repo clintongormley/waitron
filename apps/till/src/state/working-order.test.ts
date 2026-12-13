@@ -136,8 +136,37 @@ describe("WorkingOrderStore", () => {
       [ids[1], undefined],
       [ids[3], undefined],
     ]);
+    expect(store.portionsOf(second!)).toEqual([second, fourth]);
     expect(store.splitFamily(second!)).toEqual([second, fourth]);
     expect(store.splitFamily(first!)).toBeUndefined();
+    expect(store.total).toBe("6.00");
+  });
+
+  it("keeps an edited quantity on its saved portion when the other two fold", () => {
+    const store = new WorkingOrderStore();
+    const product = { ...coffee, menuItemId: "offer-cafe" };
+    store.loadFrom("parked", [
+      {
+        product,
+        quantity: "3",
+        workingOrderLineId: "cup-one",
+        portionLineIds: ["cup-one", "cup-two", "cup-three"],
+      },
+    ]);
+    store.splitLine(0);
+    const [first, second] = store.lines;
+    store.setLineQuantity(1, "2");
+    store.foldSplitFamily(second!);
+    expect(store.lines).toHaveLength(3);
+    store.foldSplitFamily(first!);
+    expect(store.lines).toEqual([
+      expect.objectContaining({
+        workingOrderLineId: "cup-one",
+        quantity: "2",
+        portionLineIds: ["cup-one", "cup-three"],
+      }),
+      expect.objectContaining({ workingOrderLineId: "cup-two", quantity: "2", noMerge: true }),
+    ]);
     expect(store.total).toBe("6.00");
   });
 

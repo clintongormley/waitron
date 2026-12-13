@@ -112,6 +112,9 @@ amounts, rising from the bottom, and "+ New bill" (owner chose the dropdown over
   just be a chevron to expand from 1 row into 3 rows". Sent rows carry the arrow too.
   Owner, 2026-11-29: tapping a sent group opens it and unfolds it at once; the arrow only marks a
   row of several dishes. (This changes frame g 1's caption for sent groups only.)
+  The owner's 13 December 2026 decisions supersede the mixed-fold example above. Only matching
+  portions fold, and the details on the folded row use middle dots.
+  [Identical dish rows](../plans/2026-12-13-e-a1913-identical-dish-rows.md#change-to-5910)
 - **Tapping a row opens it in place**, with what can be done to that line right under it; tapping
   again closes it (owner, 2026-11-26: "I like the order rows opening up").
   - A new row: − quantity +, Options, Note.
