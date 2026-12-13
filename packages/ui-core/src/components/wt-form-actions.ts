@@ -310,9 +310,6 @@ export class WtFormActions extends LitElement {
    * screen where a pair would wrap their words. */
   @property({ type: Boolean, reflect: true }) stacked = false;
 
-  /** `error` is the red line even where an app has set a drawing for foot messages. */
-  @property({ type: Boolean, attribute: "error-as-line" }) errorAsLine = false;
-
   /** Off while a container shows `error` instead — `wt-dialog` does, above its footer's content. */
   @property({ attribute: false }) showError = true;
 
@@ -422,7 +419,7 @@ export class WtFormActions extends LitElement {
   /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
     const said = this.showError && this.error !== "";
-    const drawn = said && footMessageDrawn() && !this.errorAsLine;
+    const drawn = said && footMessageDrawn();
     const filled =
       (said && !drawn) ||
       [...this.renderRoot.querySelectorAll("slot")].some(
@@ -445,7 +442,7 @@ export class WtFormActions extends LitElement {
   }
 
   override render() {
-    const drawn = this.showError && footMessageDrawn() && !this.errorAsLine;
+    const drawn = this.showError && footMessageDrawn();
     return html`
       ${drawn ? footMessage(this.error) : nothing}
       <div class="bar" data-bar>

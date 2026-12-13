@@ -519,6 +519,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.sheet) return this.#renderSheet(this.sheet);
     return html`<wt-dialog
       ${trackDialog()}
+      footer-message-as-line
       .panelInset=${this.inOrderColumn ? this.#column.insets.start : undefined}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
@@ -607,7 +608,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       <p class="prompt">${this.#text("enter_pin")}</p>
       <div class="pin-display" aria-hidden="true">${"●".repeat(this.pin.length)}</div>
       ${this.#renderPad(waiting)}
-      <wt-form-actions slot="footer" .error=${this.#errorText()} error-as-line>
+      <wt-form-actions slot="footer" .error=${this.#errorText()}>
         <wt-button slot="cancel" class="back" variant="secondary" @click=${() => this.#back()}>
           ${t("action.back")}
         </wt-button>

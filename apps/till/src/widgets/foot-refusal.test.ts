@@ -515,7 +515,8 @@ async function mountApproval() {
   return el;
 }
 
-/** Until `layout` reads the same a few frames running. */
+/** Waits until `layout` gives the same reading on four frames running, or 90 frames pass, and
+ * does not fail when it never settles. */
 async function settled(layout: () => string) {
   let last = "";
   let same = 0;

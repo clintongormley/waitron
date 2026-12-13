@@ -1057,17 +1057,6 @@ test("with a drawing set, a row shows its message once, drawn, 8 px above its li
   expect(places()).toEqual(before);
 });
 
-test("with a drawing set, a row marked error-as-line keeps its red line and draws no box", async () => {
-  drawFootMessages();
-  const el = (await mount(
-    '<wt-form-actions error-as-line error="Wrong PIN."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
-  )) as WtFormActions;
-  const line = el.shadowRoot!.querySelector(".bar > .form-message[role=alert]")!;
-  expect(line.textContent).toBe("Wrong PIN.");
-  expect(drawnBoxes(el)).toHaveLength(0);
-  expect(el.hasAttribute("data-actions-empty")).toBe(false);
-});
-
 test("a row holding only a drawn message counts as empty, takes no room, and still shows it", async () => {
   drawFootMessages();
   const el = (await mount(
