@@ -443,19 +443,40 @@ describe("a rota shift that joined a till use's card and then left the rota", ()
     expect(await pendingMail()).toEqual([asked!.id]);
   });
 
-  it("is not asked when the week was published again without it", async () => {
-    const versionId = await joinedCard();
-    await f.run(async (tx) => {
-      const copy = await f.backend.copyPublishedToDraft(tx, { versionId });
-      const [shiftId] = copy.shiftIds.values();
-      await f.backend.removeShift(tx, { shiftId: shiftId! });
-      await f.backend.publishRoster(tx, { versionId: copy.versionId });
-    });
-    await f.process({ facts: use(at), planned: await planned() });
-    await answerCard();
-    expect(await open()).toEqual([]);
-    expect(await pendingMail()).toEqual([]);
-  });
+  it.each([
+    ["not working", answerCard],
+    [
+      "by a request",
+      async () => {
+        const [question] = await f.questions();
+        await send({
+          action: "request",
+          questionId: question!.id,
+          date: "2026-01-05",
+          reason: "Forgot",
+          changes: [
+            { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 },
+            { target: { missingKind: "out" }, at: "2026-01-05T10:00:00Z", offsetMinutes: 0 },
+          ],
+        });
+      },
+    ],
+  ])(
+    "is not asked when the week was published again without it and the card is answered %s",
+    async (_, answer) => {
+      const versionId = await joinedCard();
+      await f.run(async (tx) => {
+        const copy = await f.backend.copyPublishedToDraft(tx, { versionId });
+        const [shiftId] = copy.shiftIds.values();
+        await f.backend.removeShift(tx, { shiftId: shiftId! });
+        await f.backend.publishRoster(tx, { versionId: copy.versionId });
+      });
+      await f.process({ facts: use(at), planned: await planned() });
+      await answer();
+      expect(await open()).toEqual([]);
+      expect(await pendingMail()).toEqual([]);
+    },
+  );
 });
 
 describe("a till use answered by a worker's whole-day request", () => {
