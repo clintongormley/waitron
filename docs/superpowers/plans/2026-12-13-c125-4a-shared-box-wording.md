@@ -1,0 +1,22 @@
+# C125-4a · Shared Dashboard sign-in and full-disk wording
+
+## Reuse search
+
+- `rg -n 'fresh_sign_in\.|profile.password_recovery' apps/dashboard/src` found one sign-in confirmation widget and dialog used by Box status and other Dashboard screens. Keep both. Extend `i18n/strings/sign-in-shell.ts` with the existing sign-in terms for password, authenticator, recovery code and passkey. Move the already staged Retry label there from `i18n/strings/servers.ts`. Reuse the staged password reset help in the account's no-method state and the shared `passkey.not_registered` message after a passkey refusal.
+- `rg -n 'storage.disk_full' apps/dashboard/src` found the shared request refusal in `i18n/codes.ts`, separate from the box-state alert and notice. Extend that refusal with the same regional words for a full disk and an unsaved request. Keep the existing Box status and automatic upgrade controls and their error handling.
+
+## Current design
+
+- This is one PR in [C125 stage 4, Staff screens and surrounding flows](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan), group 3 of the [rollout](2026-12-01-c125-4a-regional-staff.md#pull-requests). The owner chose Catalan and Valencian first on 30 November (19:28, Lane K questions). Use the existing Box status and confirmation layouts on main under [the 7 December rule for screens with no drawing](../../../DESIGN.md#screens-with-no-approved-drawing). For the refusal above a form's actions, use frame e3 (approved 13 December) and [Refusal line](../../../DESIGN.md#refusal-line). Keep the existing placement on the Retry now row until its A2037 cut. No date, time or size format changes.
+
+## Pieces used
+
+- `widgets/fresh-sign-in-dialog.ts` supplies the confirmation window, heading, explanation and `wt-form-actions` with `wt-button`. `widgets/fresh-sign-in.ts` supplies the `wt-input` fields, retry and passkey actions, and the same profile-read refusal. Box status uses its existing row words and Retry now button in `screens/box-status-screen.ts`. The automatic upgrade dialog keeps its fields, Save and refusal from `screens/upgrade-settings-dialog.ts`.
+
+## Build and verification
+
+- [ ] Add `fresh_sign_in.*` to the sign-in shell topic in `scripts/staff-catalogues.test.ts`, move its Retry key out of the Servers topic and include `storage.disk_full` in the Box status code topic. In `widgets/fresh-sign-in-dialog.test.ts`, use the existing profile fixture in both staged locales to check the window's heading and password or code labels. In `widgets/fresh-sign-in.test.ts`, pin the factual shared response for an unregistered passkey even when the profile has no password. In `screens/upgrade-settings-dialog.test.ts`, extend the existing HTTP refusal case to check both localized sentences and keep Save available. First run the affected tests before changing the words and confirm the missing entries, English fallback and old passkey refusal.
+- [ ] Add Catalan and sparse Valencian wording in the sign-in shell maps and full-disk entries in `i18n/codes.ts`. Use “No s’ha desat. El disc del servidor és ple.” and “No s’ha guardat. El disc del servidor està ple.” Simplify `widgets/fresh-sign-in.ts` to use the existing code message after an unregistered passkey, and remove the duplicate confirmation-specific text in `i18n/strings.ts`. Put the factual no-method sentence and shorter profile-read refusal in all four languages. The no-method help shown before a request still uses the existing password reset words. Keep permissions, sign-in choices, the 15-minute window and shutdown's password-only rule. Other alert families, guide translation and language activation stay in later cuts.
+- [ ] Rerun `pnpm exec vitest run scripts/staff-catalogues.test.ts scripts/english-only.test.ts`, Dashboard's `fresh-sign-in.test.ts`, `fresh-sign-in-dialog.test.ts`, `box-status-screen.retry.test.ts` and `upgrade-settings-dialog.test.ts`, and its typecheck. Inspect the sign-in confirmation and refused save at 390 and 1280 px in both themes and both regional previews, with English and Spanish controls. Send the pictures to Lane P. Record the staged words and remaining release work in `docs/backlog.md` and `docs/backlog/languages.md`.
+
+In either regional preview, a staff member can read the sign-in confirmation and understand why a full disk stopped the request. Estimate 50–80 product lines and 35–60 test lines, plus the plan and backlog notes. One PR within three hours.
