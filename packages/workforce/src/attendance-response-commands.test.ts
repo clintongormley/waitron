@@ -1676,7 +1676,7 @@ it("a till-use question stays answered once its whole-day request is approved, e
   expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
   expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
 });
-it("regression guard: a separate-shift pair with a date answers a till-use question", async () => {
+it("a whole-day request adding a separate shift answers a till-use question", async () => {
   const { questionId } = await tillUseDay();
   const result = await send(
     await tillUseRequest(questionId, [

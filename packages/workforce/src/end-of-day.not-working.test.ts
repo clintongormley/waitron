@@ -26,6 +26,25 @@ async function closed(questionId: string) {
 const open = async () =>
   (await f.questions()).map((q) => ({ key: q.shiftKey, evidence: q.evidenceKeys }));
 
+async function send(payload: api.AttendanceCommandPayload, by = f.personId) {
+  const commandId = newId();
+  await f.run(async (tx) =>
+    api.executeAttendanceCommand(tx, {
+      nodeId: f.nodeId,
+      requestedByPersonId: by,
+      authorizedByPersonId: by,
+      origin: jobOrigin("dashboard"),
+      command: {
+        ...payload,
+        commandId,
+        expectedRevision: await readAttendanceRevision(tx, f.personId),
+      },
+      now: new Date("2026-01-06T09:00:00.000Z"),
+    } as Parameters<typeof api.executeAttendanceCommand>[1]),
+  );
+  return commandId;
+}
+
 it("a till use answered not working is not asked again when an earlier shift moves its gap", async () => {
   const facts = use("2026-01-05T16:52:00.000Z");
   await f.process({ facts });
@@ -183,32 +202,14 @@ it("a till use answered not working never becomes the end Waitron writes for a c
   await f.process({ facts: use(at) });
   const [question] = await f.questions();
   await answerNotWorking(question!.id);
-  const send = async (payload: api.AttendanceCommandPayload, by: string) =>
-    f.run(async (tx) =>
-      api.executeAttendanceCommand(tx, {
-        nodeId: f.nodeId,
-        requestedByPersonId: by,
-        authorizedByPersonId: by,
-        origin: jobOrigin("dashboard"),
-        command: {
-          ...payload,
-          commandId: newId(),
-          expectedRevision: await readAttendanceRevision(tx, f.personId),
-        },
-        now: new Date("2026-01-06T10:00:00.000Z"),
-      } as Parameters<typeof api.executeAttendanceCommand>[1]),
-    );
-  const request = await send(
-    {
-      action: "request",
-      questionId: null,
-      date: "2026-01-05",
-      changes: [{ target: { missingKind: "in" }, at: "2026-01-05T16:52:00Z", offsetMinutes: 0 }],
-      reason: "I forgot to clock in",
-    },
-    f.personId,
-  );
-  await send({ action: "approve", itemId: request.commandId }, f.manager);
+  const request = await send({
+    action: "request",
+    questionId: null,
+    date: "2026-01-05",
+    changes: [{ target: { missingKind: "in" }, at: "2026-01-05T16:52:00Z", offsetMinutes: 0 }],
+    reason: "I forgot to clock in",
+  });
+  await send({ action: "approve", itemId: request }, f.manager);
   const before = await f.entries();
   await f.process({ facts: use(at) });
   expect(await f.entries()).toEqual(before);
@@ -469,24 +470,6 @@ describe("a till use answered by a worker's whole-day request", () => {
     time({ missingKind: "in" }, from),
     time({ missingKind: "out" }, to),
   ];
-  async function send(payload: api.AttendanceCommandPayload, by = f.personId) {
-    const commandId = newId();
-    await f.run(async (tx) =>
-      api.executeAttendanceCommand(tx, {
-        nodeId: f.nodeId,
-        requestedByPersonId: by,
-        authorizedByPersonId: by,
-        origin: jobOrigin("dashboard"),
-        command: {
-          ...payload,
-          commandId,
-          expectedRevision: await readAttendanceRevision(tx, f.personId),
-        },
-        now: new Date("2026-01-06T09:00:00.000Z"),
-      } as Parameters<typeof api.executeAttendanceCommand>[1]),
-    );
-    return commandId;
-  }
   async function answer(changes: api.AttendanceChange[], dayFacts = facts()) {
     await f.process({ facts: dayFacts });
     const [question] = await f.questions();
