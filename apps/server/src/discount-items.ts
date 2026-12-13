@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Transaction } from "@waitron/db";
 import { AppError, subtractDecimal } from "@waitron/shared";
 import type { Approval } from "@waitron/adjustments";
@@ -21,6 +20,12 @@ import { giveHeldDiscount } from "./bill-discounts-give.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import { refuseOtherPartysBill, requireReopenedBillParty } from "./reopened-party-guard.js";
+import {
+  dishSubmissionId,
+  fingerprintDishes,
+  type DishLines,
+  type SeveralDishesAnswer,
+} from "./several-dishes.js";
 import { assertTabOpen, storedOrderTotal, totalBeforeEdit } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
@@ -28,12 +33,6 @@ import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
 import { readOrderRevision, type OrderAttendance } from "./working-order-context.js";
 import "./errors.js";
-
-export interface DiscountDish {
-  lineId: string;
-  /** Every portion line of one till row, `lineId` among them. */
-  lineIds?: string[];
-}
 
 export interface DiscountItemsAsk {
   submissionId: string;
@@ -46,7 +45,7 @@ export interface DiscountItemsAsk {
   percentBp?: number;
   note?: string;
   approver?: ApproverPin;
-  dishes: DiscountDish[];
+  dishes: DishLines[];
 }
 
 /** What a preview is asked: the save's terms, without its replay key or approver. */
@@ -65,17 +64,11 @@ export interface DiscountItemsPreview {
   needsApproval: WireApproval | null;
 }
 
-export interface DiscountItemsAnswer {
-  revision: number;
-  billRevision: number;
-  invoice?: TillSaleResult;
-}
-
 /** Refuses, as `management.request_invalid` on `lineIds`, portions that are not one till row. */
 async function requireOneRow(
   tx: Transaction,
   billId: string,
-  { lineId, lineIds }: Required<DiscountDish>,
+  { lineId, lineIds }: Required<DishLines>,
   rows?: readonly Row[],
 ): Promise<void> {
   await standInRow(
@@ -93,7 +86,7 @@ async function requireDiscountable(
   tx: Transaction,
   partyId: string,
   ask: DiscountItemsTerms,
-): Promise<DiscountDish[]> {
+): Promise<DishLines[]> {
   const { billId } = ask.expectedEdit;
   await refuseOtherPartysBill(tx, partyId, billId);
   const billRevision = await assertTabOpen(tx, billId);
@@ -106,7 +99,7 @@ async function requireDiscountable(
   const rows = await readRows(tx, billId);
   const rowOf = new Map(rows.map((row) => [row.id, row]));
   const lineNo = (id: string) => rowOf.get(id)!.lineNo;
-  const dishes: DiscountDish[] = [];
+  const dishes: DishLines[] = [];
   for (const { lineId, lineIds } of ask.dishes) {
     for (const id of lineIds ?? [lineId]) {
       const row = rowOf.get(id);
@@ -131,7 +124,7 @@ async function requireDiscountable(
 async function stillOneRow(
   tx: Transaction,
   billId: string,
-  dish: Required<DiscountDish>,
+  dish: Required<DishLines>,
 ): Promise<boolean> {
   try {
     await requireOneRow(tx, billId, dish);
@@ -153,7 +146,7 @@ async function eachDish(
   tx: Transaction,
   partyId: string,
   ask: DiscountItemsTerms,
-  give: (dish: DiscountDish) => Promise<void>,
+  give: (dish: DishLines) => Promise<void>,
 ): Promise<void> {
   const { billId } = ask.expectedEdit;
   for (const { lineId, lineIds } of await requireDiscountable(tx, partyId, ask)) {
@@ -179,7 +172,7 @@ export async function discountItems(
     fallbackLocale: string;
     complete: (billId: string) => Promise<TillSaleResult | null>;
   },
-): Promise<DiscountItemsAnswer> {
+): Promise<SeveralDishesAnswer> {
   const { billId } = ask.expectedEdit;
   return runServiceCommand(
     tx,
@@ -188,14 +181,7 @@ export async function discountItems(
     "adjustment.discount-items",
     {
       partyId,
-      // A row is the same row whichever of its portions the request goes by.
-      dishes: ask.dishes
-        .map(({ lineId, lineIds }) => {
-          if (lineIds === undefined) return { lineId };
-          const portions = [...lineIds].sort();
-          return { lineId: portions[0]!, lineIds: portions };
-        })
-        .sort((a, b) => (a.lineId < b.lineId ? -1 : 1)),
+      dishes: fingerprintDishes(ask.dishes),
       action: ask.action,
       percentBp: ask.percentBp,
       expectedEdit: ask.expectedEdit,
@@ -205,7 +191,7 @@ export async function discountItems(
       approverId: ask.approver?.personId,
     },
     async () => {
-      const give = async ({ lineId, lineIds }: DiscountDish) => {
+      const give = async ({ lineId, lineIds }: DishLines) => {
         await applyAdjustment(
           tx,
           cfg,
@@ -221,9 +207,7 @@ export async function discountItems(
             ...(ask.percentBp === undefined ? {} : { percentBp: ask.percentBp }),
             note: ask.note ?? null,
             operatorId,
-            submissionId: createHash("sha256")
-              .update(JSON.stringify([ask.submissionId, lineId]))
-              .digest("hex"),
+            submissionId: dishSubmissionId(ask.submissionId, lineId),
             ...(ask.approver === undefined ? {} : { approver: ask.approver }),
           },
           policy.fallbackLocale,
