@@ -247,10 +247,12 @@ columnas una al lado de otra en esa pantalla, oculta columnas en **Columnas** ha
 pestaña cuya columna tiene una tarjeta con retraso lleva una barra roja debajo; una columna plegada
 con una tarjeta con retraso la lleva en su parte superior.
 
-Encima de las columnas puedes ver cuántos platos quedan por hacer.
+Encima de las columnas puedes ver cuántos platos quedan por hacer. En la caja también ves cuántas
+tarjetas van con retraso.
 En una pantalla de cocina, la cabecera muestra el nombre de la estación o **Estaciones** si hay
-varias. Si solo hay una, también puedes ver si está abierta hoy. Toca **Columnas** para ordenar las
-columnas. En **Por estación**, cada estación tiene su botón **Columnas**. Lista **Resumen**, **En cola + En
+varias. Si la pantalla es de una sola estación, usa **Cerrar por hoy** o **Abrir por hoy**. Toca
+**Columnas** para ordenar las columnas. En **Por estación**, cada estación tiene su botón
+**Columnas**. Lista **Resumen**, **En cola + En
 espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra En cola + En espera (con la cabecera **En cola**),
@@ -310,7 +312,8 @@ junto a su mesa o nombre. Una tarjeta pendiente de marchar tiene el borde discon
 camarero la ha pedido, fíjate en **Pedido hace 1 min** en la cabecera. **Listo 3 min**
 cuenta desde que el último plato quedó listo. Fíjate en el borde y en la etiqueta de minutos, que pasan de ámbar
 a rojo mientras esperan los platos. Una tarjeta **Listo** con retraso también pasa a rojo. Un plato enviado
-hace demasiado tiempo dice **Olvidado**. Cada plato muestra su estado y su estación, como **Preparando ·
+hace demasiado tiempo dice **Olvidado**. En la caja, la fila encima de las columnas cuenta las
+tarjetas en rojo (**2 con retraso**). Cada plato muestra su estado y su estación, como **Preparando ·
 Parrilla**. Un plato pendiente de marchar dice **En espera** cuando otro plato de la tarjeta ya se
 ha enviado a preparar o está esperando al pase.
 

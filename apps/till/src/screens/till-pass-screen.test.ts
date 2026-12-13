@@ -1869,6 +1869,17 @@ describe("A773 pass screen: a till's configured Pass", () => {
     expect(inBoard(calm).querySelector("[data-overdue-count]")).toBeNull();
   });
 
+  it("the dedicated Pass shows the overdue cards without a header count", async () => {
+    const el = await mount({
+      deviceMode: true,
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+      initialBoard: deviceBoard(passBoard({ inProgress: [aged("late", 16)] })),
+    });
+    expect(cardOf(el, "late").classList).toContain("age-forgotten");
+    const header = inBoard(el).querySelector("till-kitchen-device-header")!.shadowRoot!;
+    expect(header.textContent).not.toContain(t("station.overdue_count"));
+  });
+
   it("flashes a forgotten card at the fast pulse token unless reduced motion is asked for, and never an overdue one", async () => {
     const board = passBoard({ inProgress: [aged("forgotten", 16), aged("overdue", 12)] });
     const { el } = await mountAll(board);

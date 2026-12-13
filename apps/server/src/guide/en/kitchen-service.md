@@ -222,9 +222,10 @@ To see the columns side by side again on that screen, hide columns in **Columns*
 tab whose column holds a late card has a red bar under it; a collapsed column holding a late card
 has one across its top.
 
-Read how many dishes are still to make above the columns. On a dedicated station screen,
-the header shows the station's name or **Stations** for several. On a single station, the controls
-also show whether it's open today. Tap **Columns** to arrange the columns. In Stacked, each station
+Read how many dishes are still to make above the columns. On a till you also see how many cards are
+late. On a dedicated station screen, the header shows the station's name or **Stations** for several.
+On a dedicated screen for one station, use **Close for today** or **Open for today**. Tap **Columns**
+to arrange the columns. In Stacked, each station
 has its own **Columns** button.
 It lists **Overview**, **Waiting + Held**, **Waiting**, **Held**, **Preparing** and **Ready**: the
 arrows move a column up or down the list, which is the order the screen shows them in, and **Show**
@@ -281,7 +282,7 @@ has asked for it, look for **Asked 1 min ago** in the heading. **Ready 3 min** c
 last dish’s ready time.
 Watch the whole border and the minutes label for amber and red as dishes wait. A late Ready card
 also turns red. A dish sent too long ago says
-**Forgotten**. Each dish shows
+**Forgotten**. On a till the row above the columns counts the red cards (**2 overdue**). Each dish shows
 its state and station, such as **Preparing · Grill**. A dish still on hold says **Held**
 when another dish on the card has been sent to prepare or is waiting for the pass.
 

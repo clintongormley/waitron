@@ -75,7 +75,7 @@ export class TillKitchenDeviceHeader extends LitElement {
         align-items: center;
         column-gap: var(--wt-space-4);
       }
-      header[data-count-below] {
+      header:where([data-count-below]) {
         grid-template-areas: "logo title . station columns menu" "info info info info info info";
       }
       header[data-title-below] {

@@ -1618,11 +1618,9 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     await page.viewport(390, 844);
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
       api: {
-        getDeviceStationScreen: vi
-          .fn()
-          .mockResolvedValue({
-            stations: [available("st-2", "Long courtyard kitchen station", kitchenQueue)],
-          }),
+        getDeviceStationScreen: vi.fn().mockResolvedValue({
+          stations: [available("st-2", "Long courtyard kitchen station", kitchenQueue)],
+        }),
         deviceStationToday: vi.fn().mockRejectedValue({ code: "network.error" }),
       } as unknown as TillApi,
       deviceMode: true,
@@ -1636,6 +1634,13 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     await expect
       .poll(() => title.getBoundingClientRect().top)
       .toBeGreaterThanOrEqual(menu.getBoundingClientRect().bottom);
+    await page.viewport(1512, 844);
+    await expect
+      .poll(() => title.getBoundingClientRect().top)
+      .toBeLessThan(menu.getBoundingClientRect().bottom);
+    const count = header.querySelector<HTMLElement>(".info")!;
+    expect(count.textContent).not.toContain("late");
+    expect(count.scrollWidth).toBeLessThanOrEqual(count.clientWidth);
     const today = queue.querySelector("till-station-today")!.shadowRoot!;
     expect(today.querySelector("[data-status]")).toBeNull();
     const action = today.querySelector<HTMLElement>("[data-action]")!;
