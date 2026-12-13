@@ -44,6 +44,7 @@ import {
   refuseBillHoldingMoney,
   stillOwedOf,
   stillOwedOnIssuedBill,
+  tipsHeld,
 } from "./bill-payment-rows.js";
 import { latestHeldAcceptance } from "./bill-payment-settlement.js";
 import { cancelPermission } from "./cancel-credit.js";
@@ -237,6 +238,8 @@ export interface CloseWithoutPayingView {
   /** What each payment has kept, tips aside, payments on account included. */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
+  /** What the payments still hold in tips, which a cancel gives back too. */
+  tips: Decimal;
   /** Served less paid: below zero when more was paid than the served dishes cost. */
   unpaid: Decimal;
   correctedReceiptPrints: boolean;
@@ -279,7 +282,7 @@ interface CloseWithNoReceipt {
 /** One kind of bill's part of {@link prepareCloseWithoutPaying}. */
 interface Worked<Close> {
   close: Close;
-  figures: Omit<CloseWithoutPayingView, "payments" | "paid" | "needs" | "shown">;
+  figures: Omit<CloseWithoutPayingView, "payments" | "paid" | "tips" | "needs" | "shown">;
   customer: object | null;
   rights: CloseRight[];
 }
@@ -291,7 +294,13 @@ async function readPaid(tx: Transaction, billId: string) {
     ({ row, netApplied }) => row.state === "received" && decimalToCents(netApplied) > 0,
   );
   const onAccount = kept.some(({ row }) => money.advances.payments.has(row.id));
-  return { money, kept, onAccount, paid: centsOf(kept.map(({ netApplied }) => netApplied)) };
+  return {
+    money,
+    kept,
+    onAccount,
+    paid: centsOf(kept.map(({ netApplied }) => netApplied)),
+    tips: centsOf(tipsHeld(money.held)),
+  };
 }
 
 type Paid = Awaited<ReturnType<typeof readPaid>>;
@@ -348,6 +357,7 @@ export async function prepareCloseWithoutPaying(
     held: { ...held, dishes: [...held.dishes, ...saved] },
     payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     paid: centsToDecimal(money.paid),
+    tips: centsToDecimal(money.tips),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
   const authority = await readPersonAuthority(tx, operatorId);
   const unnamed = <Group extends CloseGroup>(group: Group) => ({

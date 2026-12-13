@@ -184,6 +184,9 @@ export async function readBillExcess(
     total,
   };
 }
+/** The tips the received payments still hold, one for each payment. */
+export const tipsHeld = (held: readonly PaymentMoney[]): Decimal[] =>
+  held.filter(({ row }) => row.state === "received").map(({ netTip }) => netTip);
 export function receivedHoldsMoney({ row, netApplied, netTip }: PaymentMoney): boolean {
   return row.state === "received" && compareDecimal(addDecimal(netApplied, netTip), ZERO) > 0;
 }

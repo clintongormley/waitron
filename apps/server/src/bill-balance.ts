@@ -41,6 +41,7 @@ import {
   moneyOf,
   fundsOf,
   readBillFigures,
+  tipsHeld,
 } from "./bill-payment-rows.js";
 import { type OutsideCardDetails, outsideCardDetails } from "./outside-card.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
@@ -356,9 +357,7 @@ export async function readBillBalance(
       order.status === "open" || order.status === "placed"
         ? (overpaidBy(outstanding) ?? ZERO)
         : ZERO,
-    tips: money(
-      sumDecimals(held.filter(({ row }) => row.state === "received").map(({ netTip }) => netTip)),
-    ),
+    tips: money(sumDecimals(tipsHeld(held))),
     payments: held.map((payment) =>
       toView(
         payment.row,
