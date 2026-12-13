@@ -16,8 +16,9 @@ import {
 import { languageDisplayName } from "@waitron/shared";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import type { GuideLink } from "../help-guide.js";
 import { helpText } from "../i18n/help-strings.js";
@@ -57,6 +58,7 @@ export function kitchenDeviceHeader(
 export class TillKitchenDeviceHeader extends LitElement {
   static override styles = [
     baseStyles,
+    actionChoiceStyles,
     kitchenHelpStyles,
     choiceGroupStyles,
     css`
@@ -99,11 +101,6 @@ export class TillKitchenDeviceHeader extends LitElement {
       .view-only {
         grid-area: columns;
         justify-self: end;
-        padding: var(--wt-space-1) var(--wt-space-2);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-badge-neutral-tint);
-        color: var(--wt-color-text-muted);
-        font-weight: var(--wt-font-weight-bold);
       }
       .columns wt-button::part(button),
       wt-row-actions::part(trigger) {
@@ -236,13 +233,15 @@ export class TillKitchenDeviceHeader extends LitElement {
           : nothing
       }
       <hr />
-      <wt-menu-row
-        action
+      <button
+        type="button"
+        data-row-choice
         data-kitchen-help
-        label=${helpText("help.label")}
-        .check=${currentHelpMode()}
+        aria-pressed=${String(currentHelpMode())}
         @click=${() => setHelpMode(!currentHelpMode())}
-      ></wt-menu-row>
+      >
+        <wt-menu-row label=${helpText("help.label")} .check=${currentHelpMode()}></wt-menu-row>
+      </button>
       <wt-menu-row
         action
         data-kitchen-about
@@ -269,7 +268,7 @@ export class TillKitchenDeviceHeader extends LitElement {
       <h1>${heading}</h1>
       ${this.counts ? html`<p class="info">${this.counts}</p>` : nothing}
       <div class="station"><slot></slot></div>
-      ${viewOnly ? html`<span class="view-only">${t("expo.view_only")}</span>` : nothing}
+      ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
       ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
     </header>`;
   }

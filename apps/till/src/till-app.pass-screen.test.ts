@@ -589,8 +589,12 @@ describe("A773 pass screen: app", () => {
     const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    menu.querySelector("[data-kitchen-help]")!.shadowRoot!.querySelector("button")!.click();
+    const helpButton = menu.querySelector<HTMLButtonElement>("[data-kitchen-help]")!;
+    expect(helpButton.getAttribute("aria-pressed")).toBe("false");
+    helpButton.click();
     expect(currentHelpMode()).toBe(true);
+    await deviceHeader(el)!.updateComplete;
+    expect(helpButton.getAttribute("aria-pressed")).toBe("true");
     vi.advanceTimersByTime(KITCHEN_HELP_IDLE_MS - 1);
     expect(currentHelpMode()).toBe(true);
     vi.advanceTimersByTime(1);
