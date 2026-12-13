@@ -5,7 +5,6 @@ import {
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { PrintJobRow, PrintQueueMoveOffer } from "../api/printing-api.js";
-import { relativeTime } from "../widgets/relative-time.js";
 import { printJobLabel } from "../widgets/print-job-label.js";
 import { guideHref } from "../help-guide.js";
 import { jobStatusName } from "../i18n/domain.js";
@@ -134,8 +133,9 @@ export function movePrintoutColumn(open: (job: PrintJobRow) => void): DataTableC
   };
 }
 
-export function queueJobDate(at: string | null) {
-  return html`<span part="job-date">${printerTime(at)}</span>`;
+export function queueJobDate(at: string | null, label?: string) {
+  const time = printerTime(at);
+  return html`<span part="job-date">${label ? phoneRowLabelled(label, time) : time}</span>`;
 }
 
 export function printJobPhoneRow(
@@ -151,20 +151,13 @@ export function printJobPhoneRow(
     ${phoneRowJoined(
       [
         phoneRowLabelled(t("printers.job_printer"), printer),
-        phoneJobTime("printers.preview_queued_at", job.createdAt),
-        job.deliveredAt ? phoneJobTime("printers.preview_delivered_at", job.deliveredAt) : nothing,
+        queueJobDate(job.createdAt, t("printers.queued_label")),
+        job.deliveredAt ? queueJobDate(job.deliveredAt, t("printers.delivered_label")) : nothing,
       ],
       " · ",
     )}
     ${move === nothing ? nothing : html`<span part="job-phone-move">${move}</span>`}`,
   };
-}
-
-function phoneJobTime(
-  key: "printers.preview_queued_at" | "printers.preview_delivered_at",
-  at: string,
-) {
-  return html`<span part="job-date">${relativeTime(t(key), at)}</span>`;
 }
 
 export function renderQueueMoves(

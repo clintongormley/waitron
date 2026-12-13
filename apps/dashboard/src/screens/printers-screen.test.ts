@@ -1927,12 +1927,18 @@ describe("the Print queue tab at phone width", () => {
           '[data-row-key="j2"] [part="phone-row-detail"] wt-relative-time[datetime="2026-08-25T13:00:05.000Z"]',
         );
         expect(delivered).not.toBeNull();
-        const deliveryDetail = delivered?.closest('[part="phone-row-detail"]')?.textContent;
         expect
-          .soft(deliveryDetail)
-          .toContain(t("printers.preview_delivered_at").split("·")[0]!.trim());
-        expect.soft(deliveryDetail).not.toContain(t("printers.delivered_at"));
-        expect.soft(deliveryDetail).not.toContain(t("printers.queued_at"));
+          .soft(delivered?.closest('[part="job-date"]')?.textContent)
+          .toContain(`${t("printers.delivered_label").replaceAll(" ", "\u00a0")}:`);
+        const deliveryDetail = delivered
+          ?.closest('[part="phone-row-detail"]')
+          ?.textContent?.replaceAll("\u00a0", " ");
+        for (const key of [
+          "printers.preview_queued_at",
+          "printers.preview_delivered_at",
+        ] as const) {
+          expect.soft(deliveryDetail).toContain(`${t(key).split("·")[0]!.trim()}:`);
+        }
         expect(row.querySelector('[data-test="job-attempts-j1"]')).toBeNull();
         const date = document.createRange();
         date.selectNodeContents(
@@ -2024,10 +2030,18 @@ it.each(["es-ES", "ca-ES"])(
       await page.viewport(innerWidth, innerHeight);
     });
     const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      canManage: true,
       api: stubApi({
-        listRecentJobs: vi
-          .fn()
-          .mockResolvedValue([{ ...jobs[0]!, lastError: "print_job.could_not_connect" }, jobs[1]!]),
+        listRecentJobs: vi.fn().mockResolvedValue([
+          {
+            ...jobs[0]!,
+            lastError: "print_job.connection_refused",
+            canResend: true,
+            reprintPrinterIds: ["p2"],
+            printout: { kind: "kitchen_ticket", detail: "Table 12" },
+          },
+          jobs[1]!,
+        ]),
       }),
     });
     const font = await loadPhoneFont();
@@ -2042,6 +2056,10 @@ it.each(["es-ES", "ca-ES"])(
 
     const table = q(el, "[data-test=jobs-table]")!;
     expect(table.hasAttribute("phone-rows")).toBe(false);
+    const move = q(el, "[data-test=move-printout-j1]")!;
+    expect(move.getBoundingClientRect().right).toBeLessThanOrEqual(
+      move.closest("tr")!.cells[move.closest("tr")!.cells.length - 1]!.getBoundingClientRect().left,
+    );
     const menuSelector = "[data-test=print-job-actions-j2]";
     expectRowMenusOnScreen(table, 1, menuSelector, false);
     await userEvent.click(q(el, menuSelector)!.shadowRoot!.querySelector("button")!);
@@ -2109,6 +2127,22 @@ describe("the Agents tab at phone width", () => {
         const tagText = document.createRange();
         tagText.selectNodeContents(boxTag);
         expect(tagText.getClientRects()).toHaveLength(1);
+        const mainRow = boxTag.closest("tr")!;
+        const menu = mainRow
+          .querySelector("dashboard-row-actions")!
+          .shadowRoot!.querySelector("button")!;
+        await userEvent.click(menu);
+        expect
+          .soft(getComputedStyle(boxTag.shadowRoot!.querySelector("span")!).backgroundColor)
+          .not.toBe(getComputedStyle(boxTag.closest("td")!).backgroundColor);
+
+        const address = detail.querySelector('[part="agent-host"]');
+        expect.soft(address?.textContent).toBe("waitron-spare.local");
+        if (address) {
+          const addressText = document.createRange();
+          addressText.selectNodeContents(address);
+          expect(addressText.getClientRects()).toHaveLength(1);
+        }
       } finally {
         document.fonts.delete(font);
         setLocale(before);

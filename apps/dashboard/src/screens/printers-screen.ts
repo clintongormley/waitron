@@ -4080,6 +4080,7 @@ export class PrintersScreen extends LitElement {
                 filterSearchPlaceholder=${t("categories.combobox_search")}
                 filterNoResultsLabel=${t("categories.combobox_no_results")}
                 data-test="jobs-table"
+                wrap-to-fit
                 aria-busy=${this.readingCompletedJobs}
                 searchable
                 searchLabel=${t("printers.jobs_search")}

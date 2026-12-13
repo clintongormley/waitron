@@ -42,6 +42,14 @@ export const printAgentsStyles = css`
     margin: 0;
     line-height: var(--wt-space-5);
   }
+  #agents-table[phone-rows]::part(agent-host) {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  #agents-table[phone-rows]::part(agent-main) {
+    --wt-color-surface-lifted: var(--wt-color-badge-neutral-tint);
+  }
   #agents-table:not([phone-rows])::part(agent-bluetooth-reason) {
     display: block;
     max-inline-size: calc(7 * var(--wt-space-6));
@@ -149,10 +157,14 @@ function agentNameCell(a: PrintAgentTableRow) {
 }
 
 function agentLocationCell(a: PrintAgentTableRow) {
+  const location =
+    !a.onThisBox && a.spare?.address
+      ? html`${t("printers.agent_spare_box")} · <span part="agent-host">${a.spare.address}</span>`
+      : (agentLocation(a) ?? t("printers.not_reported"));
   return html`<span part="agent-location" data-test=${`agent-location-${a.id}`}
-    >${agentLocation(a) ?? t("printers.not_reported")}${
+    >${location}${
       a.onThisBox
-        ? html` <wt-lozenge tone="current" data-test=${`agent-main-${a.id}`}
+        ? html` <wt-lozenge part="agent-main" tone="current" data-test=${`agent-main-${a.id}`}
             >${t("printers.agent_main")}</wt-lozenge
           >`
         : nothing
