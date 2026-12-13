@@ -21,7 +21,9 @@ import { createPinThrottle } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, subtractDecimal } from "@waitron/shared";
 import { listDepartments, setProfileServiceAccess } from "@waitron/venue-service";
+import { readBillEditState } from "./bill-editing.js";
 import { storePrepayMadeHere } from "./made-here.js";
+import { saveDraft } from "./order-drafts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import {
   billWith,
@@ -114,6 +116,19 @@ const setCapabilities = (capabilities: (typeof deviceProfiles.$inferSelect)["cap
     const { id } = await deviceProfile();
     await tx.update(deviceProfiles).set({ capabilities }).where(eq(deviceProfiles.id, id));
   });
+
+/** Saves a draft on the bill as `personId`, who then holds its editing. */
+async function draftBy(personId: string, { partyId, billId }: { partyId: string; billId: string }) {
+  return inTx(venue, async (tx) =>
+    saveDraft(tx, partyId, personId, {
+      billId,
+      expectedEdit: await readBillEditState(tx, billId),
+      draftId: null,
+      revision: 0,
+      lines: [{ menuItemId: venue.item("Bread"), quantity: "1" }],
+    }),
+  );
+}
 
 type Ask = Awaited<ReturnType<typeof discountItemsRequest>>;
 const ask = (
@@ -566,6 +581,23 @@ describe("the approver's PIN", () => {
     expect(refused.json).toMatchObject({ code: "pin.throttled" });
     expect(await everything()).toEqual(before);
   });
+
+  it("does not outlast the device's permission to take orders", async () => {
+    const { request } = await secondNeedsApproval({ approver: manager() });
+    const { capabilities } = await deviceProfile();
+    const before = await everything();
+    watchDerivationsAndLock(venue.db, PINS.manager, () => setCapabilities([]));
+    try {
+      expect(await post(request)).toEqual({
+        status: 403,
+        json: { code: "device.forbidden_action", params: { action: "take-orders" } },
+      });
+      expect(await watchedOrder()).toEqual(["writer", "derived"]);
+      expect(await everything()).toEqual(before);
+    } finally {
+      await setCapabilities(capabilities);
+    }
+  });
 });
 
 describe("a request refused whole", () => {
@@ -715,6 +747,38 @@ describe("a request refused whole", () => {
     expect(await post({ ...request, body: { ...request.body, dishes } })).toEqual(
       badRequest("lineIds"),
     );
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses while a colleague is editing the bill, saving or previewing", async () => {
+    const bill = await sent(["Steak", "Burger"]);
+    const { edit } = await draftBy(venue.managerId, bill);
+    const request = await ask(bill.billId, bill.ids);
+    const before = await everything();
+    for (const sent of [request, previewOf(request)]) {
+      expect(await post(sent)).toMatchObject({
+        status: 409,
+        json: {
+          code: "draft.taken_over",
+          params: { billId: bill.billId, ownerId: venue.managerId, edit },
+        },
+      });
+    }
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses an observation of who is editing the bill that is out of date, saving or previewing", async () => {
+    const bill = await sent(["Steak", "Burger"]);
+    const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, bill.billId));
+    const { edit } = await draftBy(venue.staffId, bill);
+    const request = await ask(bill.billId, bill.ids, { expectedEdit });
+    const before = await everything();
+    for (const sent of [request, previewOf(request)]) {
+      expect(await post(sent)).toMatchObject({
+        status: 409,
+        json: { code: "draft.out_of_date", params: { billId: bill.billId, edit } },
+      });
+    }
     expect(await everything()).toEqual(before);
   });
 
