@@ -198,7 +198,7 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
       requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
       await withTransaction(deps.db, async (tx) => {
-        // The relay carries account-reset links as well as invoice mail.
+        // Changing the relay can redirect account recovery mail.
         const { authorizedBy } = await authorize(tx, c, "node.manage");
         if (!editable) throw new AppError("email.settings_not_allowed", {});
         await requireFreshManagementSignIn(tx, requireManagementSession(c));

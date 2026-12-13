@@ -17,6 +17,7 @@ import {
   UNIQUE_VIOLATION,
   type Transaction,
   accountActions,
+  passwordResetAttempts,
   dashboardSessions,
   recordActivity,
   loginEmailKey,
@@ -56,6 +57,20 @@ function hashCode(key: Buffer, email: string, purpose: string, code: string): st
   return createHmac("sha256", key)
     .update(`${normalizeEmail(email)}\0${purpose}\0${code}`, "utf8")
     .digest("hex");
+}
+
+function matchesCode(
+  keyRing: KeyRing,
+  email: string,
+  purpose: AccountActionPurpose,
+  code: string,
+  codeHash: string,
+): boolean {
+  const stored = Buffer.from(codeHash, "hex");
+  return purposeKeys(keyRing, "account-action-code").some((key) => {
+    const supplied = Buffer.from(hashCode(key, email, purpose, code), "hex");
+    return stored.length === supplied.length && timingSafeEqual(stored, supplied);
+  });
 }
 
 export interface IssuedAccountAction {
@@ -112,6 +127,8 @@ export async function issueAccountAction(
     input.purpose === "email_change" ? normalizeEmail(person.pendingEmail ?? "") : person.email;
   if (!isValidEmail(deliveryEmail)) throw new AppError("person.email_invalid", {});
 
+  if (input.purpose === "password_reset" && input.keyRing !== undefined)
+    await assertPasswordResetAttemptAvailable(tx, deliveryEmail, now);
   await deleteDeadActions(tx, input.personId, input.purpose, nowIso);
   await tx
     .update(accountActions)
@@ -126,10 +143,10 @@ export async function issueAccountAction(
 
   const token = randomBytes(32).toString("base64url");
   const code =
-    input.purpose !== "email_change" || input.keyRing === undefined
+    input.purpose === "invitation" || input.keyRing === undefined
       ? undefined
       : String(randomInt(1_000_000)).padStart(6, "0");
-  const expiresAt = new Date(now.getTime() + ACCOUNT_ACTION_TTL_MS[input.purpose]).toISOString();
+  const expiresAt = latestLiveExpiry(nowIso, input.purpose);
   const codeExpiresAt =
     code === undefined
       ? undefined
@@ -223,15 +240,9 @@ export async function confirmEmailChangeByCode(
     .limit(1);
   if (action?.codeHash === null || action?.pendingEmail === null || action === undefined)
     return null;
-  const stored = Buffer.from(action.codeHash, "hex");
-  const matches = purposeKeys(input.keyRing, "account-action-code").some((key) => {
-    const supplied = Buffer.from(
-      hashCode(key, action.pendingEmail!, "email_change", input.code),
-      "hex",
-    );
-    return stored.length === supplied.length && timingSafeEqual(stored, supplied);
-  });
-  if (!matches) {
+  if (
+    !matchesCode(input.keyRing, action.pendingEmail, "email_change", input.code, action.codeHash)
+  ) {
     await tx
       .update(accountActions)
       .set({ codeAttempts: sql`${accountActions.codeAttempts} + 1` })
@@ -306,6 +317,7 @@ export async function inspectAccountAction(
       and(
         eq(accountActions.tokenHash, hashToken(input.token)),
         eq(accountActions.purpose, input.purpose),
+        isNull(accountActions.codeHash),
         isNull(accountActions.usedAt),
         gt(accountActions.expiresAt, nowIso),
         lte(accountActions.expiresAt, latestLiveExpiry(nowIso, input.purpose)),
@@ -392,6 +404,7 @@ export async function completeAccountAction(
       and(
         eq(accountActions.tokenHash, hashToken(input.token)),
         eq(accountActions.purpose, input.purpose),
+        isNull(accountActions.codeHash),
         isNull(accountActions.usedAt),
         gt(accountActions.expiresAt, nowIso),
         lte(accountActions.expiresAt, latestLiveExpiry(nowIso, input.purpose)),
@@ -401,6 +414,106 @@ export async function completeAccountAction(
   if (claimed.length !== 1) throw new AppError("account_action.invalid", {});
   const personId = claimed[0]!.personId;
   return finishClaimedAction(tx, input, personId, nowIso);
+}
+
+function passwordResetEmailDigest(email: string): string {
+  return createHash("sha256").update(foldForUniqueness(email), "utf8").digest("hex");
+}
+
+async function readAvailableResetAttempts(tx: Transaction, emailDigest: string, nowIso: string) {
+  const [attempts] = await tx
+    .select({ count: passwordResetAttempts.count })
+    .from(passwordResetAttempts)
+    .where(
+      and(
+        eq(passwordResetAttempts.emailDigest, emailDigest),
+        gt(passwordResetAttempts.expiresAt, nowIso),
+        lte(passwordResetAttempts.expiresAt, latestLiveExpiry(nowIso, "password_reset")),
+      ),
+    );
+  if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
+    throw new AppError("account_action.rate_limited", {});
+  return attempts;
+}
+
+export async function assertPasswordResetAttemptAvailable(
+  db: Transaction,
+  email: string,
+  now = new Date(),
+): Promise<void> {
+  if (isValidEmail(email))
+    await readAvailableResetAttempts(db, passwordResetEmailDigest(email), now.toISOString());
+}
+
+const MISSING_RESET_CODE_HASH = "0".repeat(64);
+
+export async function completePasswordResetByCode(
+  tx: Transaction,
+  input: { email: string; code: string; password: string; keyRing: KeyRing; now?: Date },
+): Promise<AccountActionCompletion | null> {
+  const email = normalizeEmail(input.email);
+  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(input.code)) return null;
+  assertPasswordLength(input.password);
+  const nowIso = (input.now ?? new Date()).toISOString();
+  const emailDigest = passwordResetEmailDigest(email);
+  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso);
+  const expiresAt = latestLiveExpiry(nowIso, "password_reset");
+  await tx
+    .delete(passwordResetAttempts)
+    .where(
+      or(
+        lte(passwordResetAttempts.expiresAt, nowIso),
+        gt(passwordResetAttempts.expiresAt, expiresAt),
+      ),
+    );
+  const [action] = await tx
+    .select({
+      id: accountActions.id,
+      personId: accountActions.personId,
+      codeHash: accountActions.codeHash,
+      email: persons.email,
+    })
+    .from(accountActions)
+    .innerJoin(persons, eq(persons.id, accountActions.personId))
+    .where(
+      and(
+        eq(loginEmailKey(), foldForUniqueness(email)),
+        eq(persons.status, "active"),
+        eq(accountActions.purpose, "password_reset"),
+        isNull(accountActions.usedAt),
+        lte(accountActions.createdAt, nowIso),
+        gt(accountActions.codeExpiresAt, nowIso),
+      ),
+    )
+    .limit(1);
+  const valid = matchesCode(
+    input.keyRing,
+    action?.email ?? email,
+    "password_reset",
+    input.code,
+    action?.codeHash ?? MISSING_RESET_CODE_HASH,
+  );
+  if (action?.codeHash == null || !valid) {
+    // Count a refused code even when there is no usable proof.
+    const count = (attempts?.count ?? 0) + 1;
+    // A resend near the old deadline must not give a live code a fresh count.
+    await tx
+      .insert(passwordResetAttempts)
+      .values({ emailDigest, count, expiresAt })
+      .onConflictDoUpdate({ target: passwordResetAttempts.emailDigest, set: { count, expiresAt } });
+    return null;
+  }
+  await tx.update(accountActions).set({ usedAt: nowIso }).where(eq(accountActions.id, action.id));
+  if (attempts !== undefined)
+    await tx
+      .delete(passwordResetAttempts)
+      .where(eq(passwordResetAttempts.emailDigest, emailDigest));
+  return finishClaimedAction(
+    tx,
+    { purpose: "password_reset", password: input.password },
+    action.personId,
+    nowIso,
+  );
 }
 
 export type AccountMailParams = { purpose: AccountActionPurpose; origin?: string };
@@ -487,6 +600,7 @@ export async function issueQueuedAccountAction(
     if (
       isAppError(error) &&
       [
+        "account_action.rate_limited",
         "person.not_found",
         "person.suspended",
         "person.transition_invalid",

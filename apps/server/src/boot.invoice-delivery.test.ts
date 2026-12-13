@@ -42,6 +42,7 @@ import {
   loginWithPin,
   queueAccountMail,
   completeAccountAction,
+  completePasswordResetByCode,
 } from "@waitron/identity";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -1232,6 +1233,7 @@ describe("queued account mail at a fresh server start", () => {
         email: "reset-restart@example.test",
         role: "admin",
         status: "active",
+        locale: "en-GB",
       },
       { displayName: "Restart invited", email: "invite-restart@example.test", status: "pending" },
     ]);
@@ -1279,20 +1281,36 @@ describe("queued account mail at a fresh server start", () => {
       server = undefined;
       for (const message of smtp.messages) {
         const text = message.replace(/=\r?\n/g, "").replace(/=3D/g, "=");
+        if (text.includes("To: reset-restart@example.test")) {
+          expect(text).not.toContain("/account?");
+          const code = /^Code: ([0-9]{6})\r?$/m.exec(text)?.[1];
+          expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+          expect(
+            await withTransaction(suite.db, (tx) =>
+              completePasswordResetByCode(tx, {
+                email: "reset-restart@example.test",
+                code: code!,
+                password: "a replacement password",
+                keyRing: loadKeyRing(ctx.env),
+              }),
+            ),
+          ).toMatchObject({ personId: admin!.id });
+          continue;
+        }
         const link = new URL(
           text.split(/\r?\n/).find((line) => line.startsWith("https://entry.test/account"))!,
         );
-        const purpose = link.searchParams.get("purpose") as "invitation" | "password_reset";
+        expect(link.searchParams.get("purpose")).toBe("invitation");
         expect(
           await withTransaction(suite.db, (tx) =>
             completeAccountAction(tx, {
               token: link.searchParams.get("token")!,
-              purpose,
+              purpose: "invitation",
               password: "a replacement password",
               pin: "1357",
             }),
           ),
-        ).toMatchObject({ personId: purpose === "invitation" ? invited!.id : admin!.id });
+        ).toMatchObject({ personId: invited!.id });
       }
     } finally {
       await server?.close();

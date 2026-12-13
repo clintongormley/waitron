@@ -675,6 +675,8 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "account_actions_expiry_ck",
   "account_actions_purpose_ck",
   "account_actions_token_hash_ck",
+  "password_reset_attempts_email_digest_ck",
+  "password_reset_attempts_count_ck",
   "dashboard_sessions_token_hash_ck",
   "media_images_filename_ck",
   "media_images_names_ck",

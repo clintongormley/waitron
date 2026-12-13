@@ -107,8 +107,8 @@ export class AccountApi extends VenueApi {
   }
   inspectAccountAction(
     token: string,
-    purpose: "invitation" | "password_reset",
-  ): Promise<{ email: string; purpose: "invitation" | "password_reset" }> {
+    purpose: "invitation",
+  ): Promise<{ email: string; purpose: "invitation" }> {
     return this.#request("/management-api/account-actions/inspect", "POST", { token, purpose });
   }
   getProfile(): Promise<OwnProfile> {
@@ -182,9 +182,9 @@ export class AccountApi extends VenueApi {
   }
   completeAccountAction(
     token: string,
-    purpose: "invitation" | "password_reset",
+    purpose: "invitation",
     password: string,
-    pin?: string,
+    pin: string,
   ): Promise<{ personId: string; authenticated: boolean }> {
     return this.#request<{ personId: string; authenticated: boolean }>(
       "/management-api/account-actions/complete",
@@ -193,9 +193,19 @@ export class AccountApi extends VenueApi {
         token,
         purpose,
         password,
-        ...(pin === undefined ? {} : { pin }),
+        pin,
       },
     );
+  }
+  completePasswordResetByCode(input: {
+    email: string;
+    code: string;
+    password: string;
+  }): Promise<{ personId: string; authenticated: false }> {
+    return this.#request("/management-api/account-actions/complete", "POST", {
+      ...input,
+      purpose: "password_reset",
+    });
   }
   logout(): Promise<void> {
     return this.#request<void>("/management-api/session", "DELETE");

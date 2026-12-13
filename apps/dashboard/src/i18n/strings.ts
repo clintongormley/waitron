@@ -1750,9 +1750,9 @@ export const en = {
   "email.local_capture":
     "Messages are captured on this box. No email is sent to the public internet.",
   "email.smtp": "Account email is sent to real inboxes through your configured mail server.",
-  "email.cloud": "Waitron Cloud sends invitations and password-reset links.",
+  "email.cloud": "Waitron Cloud sends invitations and password reset codes.",
   "email.unconfigured":
-    "Email is not configured. Invitations and password-reset links cannot be delivered.",
+    "Email is not configured. Invitations and password reset codes cannot be delivered.",
   "email.empty": "No captured messages yet.",
   "email.pause.notice":
     "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
@@ -1825,7 +1825,7 @@ export const en = {
   "email.settings.remove_question": "Remove the mail server?",
   "email.settings.remove_confirm": "Remove",
   "email.settings.prepare_save":
-    "Saving a mail server sends invitations and password-reset links to real inboxes.",
+    "Saving a mail server sends invitations and password reset codes to real inboxes.",
   "email.settings.remove_capture": "Email will be kept in this box's test inbox again.",
   "email.settings.remove_live":
     "Account email cannot be sent and invoices cannot be emailed until you set up another mail server. Trading continues.",
@@ -2083,16 +2083,18 @@ export const en = {
   "login.passkey_forgotten":
     "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
   "login.reset_by_email": "I’ve forgotten my password",
-  "login.reset_by_email_hint": "Get an email with a link to choose a new password.",
+  "login.reset_by_email_hint": "Get a code by email to choose a new password.",
   "login.check_email": "Check your email",
   "login.reset_sent":
-    "If there is an account for {email}, you’ll receive a link to choose a new password.",
-  "login.reset_delivery_hint":
-    "Open the link in the email to continue. If it hasn’t arrived, check your spam folder.",
-  "login.resend_link": "Resend link",
-  "login.resend_countdown": "Resend link in {seconds}s",
+    "If there is an account for {email}, you’ll receive an email. Type the code from it, then choose a password. If it is an invitation, open its link.",
+  "login.reset_code": "Code",
+  "login.reset_code_required": "Enter the six-digit code",
+  "login.reset_code_invalid": "This code is incorrect or no longer valid.",
+  "login.repeat_password": "Type it again",
+  "login.save_password": "Save password",
+  "login.resend_code": "Send a new code",
+  "login.resend_countdown": "Send a new code in {seconds}s",
   "account.setup_title": "Set up your account",
-  "account.reset_title": "Reset your password",
   "account.new_password": "New password",
   "account.confirm_password": "Confirm password",
   "account.password_mismatch": "The passwords do not match.",
@@ -2112,8 +2114,7 @@ export const en = {
   "account.hide_password_confirmation": "Hide password confirmation",
   "account.pin_mismatch": "The PINs do not match.",
   "account.validating_link": "Checking your link…",
-  "account.resend_link": "Send a new link",
-  "account.link_resent": "If this account is available, a new setup or reset link has been sent.",
+  "account.resend_email": "Send a new email",
   "staff.address_unavailable": "This person is no longer available.",
   "staff.title": "Users",
   "staff.add_passkey": "Add passkey",
@@ -3154,7 +3155,7 @@ export const en = {
   "person.reload_access_roles": "Reload",
   "person.pin": "PIN",
   "person.email": "Email",
-  "person.email_help": "This address receives the account invitation and password-reset links.",
+  "person.email_help": "This address receives the account invitation and password reset codes.",
   "person.email_help_label": "About the email address",
   "person.edit": "Edit user",
   "person.save_role": "Save role",
@@ -7169,9 +7170,9 @@ export const es: Record<StringKey, string> = {
     "Los mensajes se guardan en este servidor. No se envía ningún correo a Internet.",
   "email.smtp":
     "El correo de cuentas llega a buzones reales mediante el servidor de correo configurado.",
-  "email.cloud": "Waitron Cloud envía invitaciones y enlaces para restablecer contraseñas.",
+  "email.cloud": "Waitron Cloud envía invitaciones y códigos para restablecer contraseñas.",
   "email.unconfigured":
-    "El correo no está configurado. No se pueden enviar invitaciones ni enlaces para restablecer contraseñas.",
+    "El correo no está configurado. No se pueden enviar invitaciones ni códigos para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
   "email.pause.notice":
     "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
@@ -7247,7 +7248,7 @@ export const es: Record<StringKey, string> = {
   "email.settings.remove_question": "¿Quitar el servidor de correo?",
   "email.settings.remove_confirm": "Quitar",
   "email.settings.prepare_save":
-    "Al guardar un servidor de correo, las invitaciones y los enlaces para restablecer contraseñas llegan a buzones reales.",
+    "Al guardar un servidor de correo, las invitaciones y los códigos para restablecer contraseñas llegan a buzones reales.",
   "email.settings.remove_capture":
     "El correo volverá a quedarse en el buzón de prueba de este servidor.",
   "email.settings.remove_live":
@@ -7516,16 +7517,18 @@ export const es: Record<StringKey, string> = {
   "login.passkey_forgotten":
     "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine.",
   "login.reset_by_email": "¿Has olvidado tu contraseña?",
-  "login.reset_by_email_hint": "Recibe un correo con un enlace para elegir una contraseña nueva.",
+  "login.reset_by_email_hint": "Recibe un código por correo para elegir una contraseña nueva.",
   "login.check_email": "Revisa tu correo",
   "login.reset_sent":
-    "Si hay una cuenta para {email}, recibirás un enlace para elegir una contraseña nueva.",
-  "login.reset_delivery_hint":
-    "Abre el enlace del correo para continuar. Si no ha llegado, revisa la carpeta de spam.",
-  "login.resend_link": "Reenviar enlace",
-  "login.resend_countdown": "Reenviar enlace en {seconds}s",
+    "Si hay una cuenta para {email}, recibirás un correo. Escribe el código que contiene y elige una contraseña. Si es una invitación, abre su enlace.",
+  "login.reset_code": "Código",
+  "login.reset_code_required": "Introduce el código de seis dígitos",
+  "login.reset_code_invalid": "Este código no es correcto o ya no es válido.",
+  "login.repeat_password": "Repítela",
+  "login.save_password": "Guardar contraseña",
+  "login.resend_code": "Enviar un código nuevo",
+  "login.resend_countdown": "Enviar un código nuevo en {seconds} s",
   "account.setup_title": "Configura tu cuenta",
-  "account.reset_title": "Restablece tu contraseña",
   "account.new_password": "Nueva contraseña",
   "account.confirm_password": "Confirmar contraseña",
   "account.password_mismatch": "Las contraseñas no coinciden.",
@@ -7545,9 +7548,7 @@ export const es: Record<StringKey, string> = {
   "account.hide_password_confirmation": "Ocultar confirmación de la contraseña",
   "account.pin_mismatch": "Los PIN no coinciden.",
   "account.validating_link": "Comprobando tu enlace…",
-  "account.resend_link": "Enviar un nuevo enlace",
-  "account.link_resent":
-    "Si esta cuenta está disponible, se ha enviado un nuevo enlace para configurarla o restablecer la contraseña.",
+  "account.resend_email": "Enviar un correo nuevo",
   "staff.address_unavailable": "Esta persona ya no está disponible.",
   "staff.title": "Usuarios",
   "staff.add_passkey": "Añadir passkey",
@@ -8624,7 +8625,7 @@ export const es: Record<StringKey, string> = {
   "person.pin": "PIN",
   "person.email": "Correo electrónico",
   "person.email_help":
-    "Esta dirección recibe la invitación de la cuenta y los enlaces para restablecer la contraseña.",
+    "Esta dirección recibe la invitación de la cuenta y los códigos para restablecer la contraseña.",
   "person.email_help_label": "Acerca de la dirección de correo",
   "person.edit": "Editar usuario",
   "person.save_role": "Guardar rol",

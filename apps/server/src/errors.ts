@@ -199,8 +199,6 @@ declare module "@waitron/shared" {
      * address, or an edit through PATCH is accepted.
      */
     "printer.office_printer": Record<string, never>;
-    /** Too many public invitation/reset attempts reached this process in the current window. */
-    "account_action.rate_limited": Record<string, never>;
     /** A captured message was asked for while email uses SMTP or is not configured. */
     "email.test_inbox_unavailable": Record<string, never>;
     /** The local capture inbox holds no message with the requested id. */

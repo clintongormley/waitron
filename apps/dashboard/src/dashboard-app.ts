@@ -852,7 +852,7 @@ export class DashboardApp extends LitElement {
       }
 
       .body {
-        padding: var(--wt-table-body-gutter);
+        padding: var(--wt-table-body-gutter, var(--wt-space-4));
       }
 
       /* Narrow screens (a phone or a split view): the sidebar becomes an off-canvas DRAWER inside the
@@ -1437,7 +1437,7 @@ export class DashboardApp extends LitElement {
       if (guard) await guard.write(url, true);
       else history.replaceState(history.state, "", url);
     }
-    if (url.searchParams.has("token")) {
+    if (url.searchParams.get("purpose") === "invitation" && url.searchParams.has("token")) {
       diag.record("info", "nav", { screen: "login" });
       this.checkingSession = false;
       await this.#seedLocale();

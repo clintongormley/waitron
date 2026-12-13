@@ -20,13 +20,13 @@ export function messageSender(
 export async function flushAccountMail(
   db: MailSenderDeps["db"],
   options: {
-    keyRing?: KeyRing;
+    keyRing: KeyRing;
     timeZone?: string;
     log?: MailSenderDeps["log"];
     smtp?: SmtpConnection;
     send?: MailTransport;
     onMessage?: (message: AccountEmail) => Promise<"sent" | "captured">;
-  } = {},
+  },
 ) {
   const owner = accountActionMail({
     keyRing: options.keyRing,

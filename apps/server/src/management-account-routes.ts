@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
@@ -10,6 +11,8 @@ import {
   queueAccountRecovery,
   inspectAccountAction,
   completeAccountAction,
+  completePasswordResetByCode,
+  assertPasswordResetAttemptAvailable,
   endManagementSession,
 } from "@waitron/identity";
 import type { PasswordThrottle } from "@waitron/provisioning";
@@ -113,10 +116,9 @@ export function mountManagementAccountRoutes(
       passwordResetRateLimiter.check(
         typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
       );
-      if (typeof body.email === "string" && !acceptPasswordReset(body.email)) {
-        return c.body(null, 202);
-      }
       if (typeof body.email === "string") {
+        await assertPasswordResetAttemptAvailable(deps.db, body.email);
+        if (!acceptPasswordReset(body.email)) return c.body(null, 202);
         // Answered before the lookup, so a known address answers as fast as an unknown one.
         // Shutdown waits for the write through `settle`, not for the email.
         const email = body.email;
@@ -150,17 +152,13 @@ export function mountManagementAccountRoutes(
         purpose?: unknown;
       }>(c);
       completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
-      if (
-        typeof body.token !== "string" ||
-        (body.purpose !== "invitation" && body.purpose !== "password_reset")
-      ) {
+      if (typeof body.token !== "string" || body.purpose !== "invitation") {
         throw new AppError("account_action.invalid", {});
       }
-      const purpose = body.purpose;
       const inspection = await withTransaction(deps.db, async (tx) => {
         return inspectAccountAction(tx, {
           token: body.token as string,
-          purpose,
+          purpose: "invitation",
         });
       });
       return c.json(inspection);
@@ -175,26 +173,43 @@ export function mountManagementAccountRoutes(
         purpose?: unknown;
         password?: unknown;
         pin?: unknown;
+        email?: unknown;
+        code?: unknown;
       }>(c);
+      if (
+        body.purpose === "password_reset" &&
+        body.token === undefined &&
+        typeof body.email === "string" &&
+        typeof body.code === "string" &&
+        typeof body.password === "string"
+      ) {
+        const { email, code, password } = body;
+        completionRateLimiter.check(email.trim().toLowerCase());
+        // The refusal deadline runs outside the database write lock.
+        const refusalReady = delay(20);
+        const reset = await withTransaction(deps.db, (tx) =>
+          completePasswordResetByCode(tx, { email, code, password, keyRing: credentialKeyRing }),
+        );
+        if (reset === null) {
+          await refusalReady;
+          throw new AppError("account_action.invalid", {});
+        }
+        clearManagementCookie(c);
+        return c.json({ personId: reset.personId, authenticated: false });
+      }
       completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
       if (
         typeof body.token !== "string" ||
-        (body.purpose !== "invitation" && body.purpose !== "password_reset") ||
+        body.purpose !== "invitation" ||
         typeof body.password !== "string" ||
-        (body.purpose === "invitation" && typeof body.pin !== "string")
+        typeof body.pin !== "string"
       ) {
         throw new AppError("account_action.invalid", {});
       }
-      const purpose: "invitation" | "password_reset" = body.purpose;
-      const password = body.password;
-      const completion = await withTransaction(deps.db, async (tx) => {
-        const common = {
-          purpose,
-          password,
-          ...(purpose === "invitation" ? { pin: body.pin as string } : {}),
-        };
-        return completeAccountAction(tx, { ...common, token: body.token as string });
-      });
+      const { token, password, pin } = body;
+      const completion = await withTransaction(deps.db, (tx) =>
+        completeAccountAction(tx, { purpose: "invitation", token, password, pin }),
+      );
       if (completion.session === null) clearManagementCookie(c);
       else setManagementCookie(c, completion.session.token, secureCookie(c));
       return c.json({ personId: completion.personId, authenticated: completion.session !== null });

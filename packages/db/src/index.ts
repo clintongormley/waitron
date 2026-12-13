@@ -392,6 +392,7 @@ export {
   signInChallenges,
   signInChallengeKind,
   accountActions,
+  passwordResetAttempts,
   dashboardSessions,
   roles,
   personRoles,

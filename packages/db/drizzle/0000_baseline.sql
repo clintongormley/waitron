@@ -2054,6 +2054,15 @@ CREATE TABLE `device_profile_admission_roles` (
 	FOREIGN KEY (`staff_role_id`) REFERENCES `staff_roles`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE TABLE `password_reset_attempts` (
+	`email_digest` text PRIMARY KEY NOT NULL,
+	`count` integer NOT NULL,
+	`expires_at` text NOT NULL,
+	CONSTRAINT "password_reset_attempts_email_digest_ck" CHECK(length("password_reset_attempts"."email_digest") = 64),
+	CONSTRAINT "password_reset_attempts_count_ck" CHECK("password_reset_attempts"."count" > 0)
+);
+--> statement-breakpoint
+CREATE INDEX `password_reset_attempts_expiry_idx` ON `password_reset_attempts` (`expires_at`);--> statement-breakpoint
 CREATE TABLE `person_roles` (
 	`person_id` text NOT NULL,
 	`role_id` text NOT NULL,

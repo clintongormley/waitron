@@ -8,6 +8,7 @@ export const IDENTITY_TABLES = [
   "staff_roles",
   "person_staff_roles",
   "account_actions",
+  "password_reset_attempts",
   "webauthn_credentials",
   "recovery_codes",
   "till_sessions",

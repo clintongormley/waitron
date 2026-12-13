@@ -10,7 +10,7 @@ import { cloudEmailLocale } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
 export function accountActionMail(deps: {
-  keyRing?: KeyRing;
+  keyRing: KeyRing;
   emailChangeUrl: string;
   venueLocale: string;
   readTimeZone: () => Promise<string>;
@@ -41,7 +41,7 @@ export function accountActionMail(deps: {
     },
     async compose({ issued, origin, roles }) {
       let actionUrl = deps.emailChangeUrl;
-      if (issued.purpose !== "email_change") {
+      if (issued.purpose === "invitation") {
         const url = new URL("/account", origin ?? deps.emailChangeUrl);
         url.searchParams.set("token", issued.token);
         url.searchParams.set("purpose", issued.purpose);
@@ -62,10 +62,12 @@ export function accountActionMail(deps: {
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          expiresAt: issued.expiresAt,
+          expiresAt: issued.purpose === "password_reset" ? issued.codeExpiresAt! : issued.expiresAt,
           ...(issued.purpose === "email_change"
             ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
-            : { token: issued.token }),
+            : issued.purpose === "invitation"
+              ? { token: issued.token }
+              : { code: issued.code! }),
         },
       };
     },

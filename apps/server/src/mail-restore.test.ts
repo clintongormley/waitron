@@ -115,6 +115,7 @@ describe("queued account mail after a real backup and restore", () => {
           db: restored.venue,
           owners: [
             accountActionMail({
+              keyRing: { current: { version: 1, key: Buffer.alloc(32, 17) } },
               emailChangeUrl: "https://entry.test",
               venueLocale: "en-GB",
               readTimeZone: async () => "UTC",

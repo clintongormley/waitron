@@ -81,8 +81,8 @@ La última línea remite a tu aviso completo, que va en tu propia página web. C
 Waitron muestra tu página de privacidad, la que indicas en la tarjeta **Privacidad** (consulta
 [Tu página y tu correo de privacidad en Waitron](data-protection.md#privacy-settings)), en los
 correos que envía al personal para crear una cuenta, restablecer una contraseña o confirmar un
-correo nuevo, en la página de inicio de sesión del panel y en las páginas que abre el enlace de un
-correo para configurar una cuenta o restablecer una contraseña, en **Configuración de la cuenta** y
+correo nuevo, en la página de inicio de sesión del panel y en la página de configuración que
+abre la invitación, en **Configuración de la cuenta** y
 en el `README.txt` de una descarga de datos. También la muestra, con el correo de privacidad, en
 el correo que envía una factura completa (consulta
 [Un aviso de privacidad para los clientes con factura](data-protection.md#invoice-notice)). Waitron guarda una sola página, así que usa la de tu
@@ -223,8 +223,8 @@ un servidor nuevo preparado a partir de ella los muestra. Si lo preparas con **N
 aquí: siguen siendo los del negocio anterior hasta que los cambies.
 
 Waitron muestra la página en los correos que envía al personal para crear una cuenta, restablecer
-una contraseña o confirmar un correo nuevo, en la página de inicio de sesión del panel y en las
-páginas que abre el enlace de un correo para configurar una cuenta o restablecer una contraseña, en
+una contraseña o confirmar un correo nuevo, en la página de inicio de sesión del panel y en la
+página de configuración que abre la invitación, en
 **Configuración de la cuenta** y en el `README.txt` de una descarga de datos. Un cambio aparece en
 el siguiente correo o la siguiente descarga; una página ya abierta lo muestra al volver a cargarla,
 salvo **Configuración de la cuenta**, que lo sigue al momento. El correo que

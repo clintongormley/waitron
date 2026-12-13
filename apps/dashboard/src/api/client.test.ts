@@ -427,7 +427,11 @@ describe("DashboardApi", () => {
       .mockResolvedValueOnce(jsonResponse({ personId: "p1" }));
     const api = new DashboardApi("", fetchImpl);
     await api.requestPasswordReset("bea@x.com");
-    await api.completeAccountAction("token-1", "password_reset", "a replacement password");
+    await api.completePasswordResetByCode({
+      email: "bea@x.com",
+      code: "012345",
+      password: "a replacement password",
+    });
     expect(fetchImpl).toHaveBeenNthCalledWith(1, "/management-api/password-reset", {
       method: "POST",
       credentials: "include",
@@ -439,9 +443,10 @@ describe("DashboardApi", () => {
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        token: "token-1",
-        purpose: "password_reset",
+        email: "bea@x.com",
+        code: "012345",
         password: "a replacement password",
+        purpose: "password_reset",
       }),
     });
   });

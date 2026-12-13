@@ -201,22 +201,19 @@ it("successful login reports the authenticated result with no unload warning", a
   await expect.poll(() => dirtiness).toEqual([false]);
   expect(logins).toEqual([{ email: "ada@example.test", password: "synthetic password" }]);
 });
-it.each(["invitation", "password_reset"])(
-  "%s Cancel with typed credentials removes only the action without asking",
-  async (purpose) => {
-    const { app, screen } = await mount(`/account?token=synthetic&purpose=${purpose}`);
-    await change(screen, "new-password", "synthetic new password");
-    if (purpose === "invitation") await change(screen, "new-pin", "4321");
-    expect(unload()).toBe(false);
-    await click(screen, "cancel-account-action");
-    await expect.poll(() => screen.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
-    expect(asked(app)).toBe(false);
-    expect(location.pathname).toBe("/");
-    expect(location.search).toBe("");
-    expect(history.state).toMatchObject({ external: "retained" });
-    expect(unload()).toBe(false);
-  },
-);
+it("Cancel with typed invitation credentials removes only the action without asking", async () => {
+  const { app, screen } = await mount("/account?token=synthetic&purpose=invitation");
+  await change(screen, "new-password", "synthetic new password");
+  await change(screen, "new-pin", "4321");
+  expect(unload()).toBe(false);
+  await click(screen, "cancel-account-action");
+  await expect.poll(() => screen.shadowRoot!.querySelector("[name=email]")).not.toBeNull();
+  expect(asked(app)).toBe(false);
+  expect(location.pathname).toBe("/");
+  expect(location.search).toBe("");
+  expect(history.state).toMatchObject({ external: "retained" });
+  expect(unload()).toBe(false);
+});
 it("accepted account credentials leave the action URL with no question or warning", async () => {
   const { app, screen, completions } = await mount("/account?token=synthetic&purpose=invitation");
   await change(screen, "new-password", "synthetic new password");

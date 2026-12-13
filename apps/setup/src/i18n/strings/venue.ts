@@ -298,7 +298,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":
-    "Para usar Cloud para las invitaciones al personal, los enlaces para restablecer contraseñas, los códigos de cambio de correo y algunos avisos, deja en blanco el servidor, el correo del remitente, el nombre de usuario y la contraseña. Si configuras tu propio servidor de correo, Waitron lo usa para esos mensajes.",
+    "Para usar Cloud para las invitaciones al personal, los códigos para restablecer contraseñas, los códigos de cambio de correo y algunos avisos, deja en blanco el servidor, el correo del remitente, el nombre de usuario y la contraseña. Si configuras tu propio servidor de correo, Waitron lo usa para esos mensajes.",
   "email.intro":
     "Envía un mensaje de prueba a {recipient} antes de continuar. Usa los ajustes de tu proveedor de correo.",
   "email.intro_optional":

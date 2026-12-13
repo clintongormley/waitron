@@ -104,13 +104,31 @@ describe("account email", () => {
       purpose: "password_reset",
       email: "bea@example.test",
       displayName: "Bea",
-      actionUrl: "https://dashboard.example.test/account?token=secret-token",
+      actionUrl: "https://dashboard.example.test/",
+      code: "123456",
+      codeExpiresAt: "2026-09-08T12:10:00.000Z",
       expiresAt: "2026-09-08T12:30:00.000Z",
       locale: "en-GB",
     });
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: "Reset your Waitron password" }),
     );
+  });
+
+  it("refuses to compose a password reset email without a code", () => {
+    expect(() =>
+      composeAccountEmail(
+        {
+          purpose: "password_reset",
+          email: "bea@example.test",
+          displayName: "Bea",
+          actionUrl: "https://dashboard.example.test/account",
+          expiresAt: "2026-09-08T12:30:00.000Z",
+          locale: "en-GB",
+        },
+        { timeZone: "UTC" },
+      ),
+    ).toThrow("Missing password reset code");
   });
 
   it.each(["en-GB", "es-ES"])(

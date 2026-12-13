@@ -2118,6 +2118,7 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "disk_stop.open_box_status",
     "disk_stop.sign_in_as_manager",
     "extras.title",
+    "form.confirm_password_required",
     "form.email_required",
     "form.factor_required",
     "form.fix_fields",

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b492e9d5-9cac-497b-8025-3f5a49736ca4",
+  "id": "8b371af5-ec0b-4f50-96df-d1fb8c9dba21",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13586,6 +13586,54 @@
       },
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "password_reset_attempts": {
+      "name": "password_reset_attempts",
+      "columns": {
+        "email_digest": {
+          "name": "email_digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "password_reset_attempts_expiry_idx": {
+          "name": "password_reset_attempts_expiry_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "password_reset_attempts_email_digest_ck": {
+          "name": "password_reset_attempts_email_digest_ck",
+          "value": "length(\"password_reset_attempts\".\"email_digest\") = 64"
+        },
+        "password_reset_attempts_count_ck": {
+          "name": "password_reset_attempts_count_ck",
+          "value": "\"password_reset_attempts\".\"count\" > 0"
+        }
+      }
     },
     "person_roles": {
       "name": "person_roles",

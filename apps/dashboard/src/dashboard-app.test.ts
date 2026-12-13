@@ -905,6 +905,7 @@ describe("dashboard-app", () => {
     await flush(el);
 
     expect(brandBanner(el)).toBeTruthy();
+    expect(getComputedStyle(login(el)!.closest(".body")!).paddingBlockStart).toBe("16px");
     const lockup = brandBanner(el)!.querySelector<WtWaitronLockup>("wt-waitron-lockup")!;
     await lockup.updateComplete;
     expect(lockup.shadowRoot!.querySelector("svg")!.getAttribute("aria-label")).toBe("Waitron");

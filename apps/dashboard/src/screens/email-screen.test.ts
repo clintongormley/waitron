@@ -92,7 +92,7 @@ describe("email-screen", () => {
   it("shows when Waitron Cloud sends account email", async () => {
     const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
     expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(
-      "Waitron Cloud sends invitations and password-reset links.",
+      "Waitron Cloud sends invitations and password reset codes.",
     );
   });
   it("shows managers the delivery mode without captured headers, snippets, links or a misleading empty inbox", async () => {

@@ -39,3 +39,17 @@ export const accountActions = table(
     check("account_actions_expiry_ck", sql`${t.expiresAt} > ${t.createdAt}`),
   ],
 );
+
+export const passwordResetAttempts = table(
+  "password_reset_attempts",
+  {
+    emailDigest: label("email_digest").primaryKey().notNull(),
+    count: count("count").notNull(),
+    expiresAt: tsString("expires_at").notNull(),
+  },
+  (t) => [
+    index("password_reset_attempts_expiry_idx").on(t.expiresAt),
+    check("password_reset_attempts_email_digest_ck", sql`length(${t.emailDigest}) = 64`),
+    check("password_reset_attempts_count_ck", sql`${t.count} > 0`),
+  ],
+);

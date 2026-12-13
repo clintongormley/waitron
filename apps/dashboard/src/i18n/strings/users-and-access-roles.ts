@@ -182,7 +182,7 @@ export const catalanUsersAndAccessRoles = {
   "person.reload_access_roles": "Torna a carregar",
   "person.pin": "PIN",
   "person.email_help":
-    "A aquesta adreça arriben la invitació al compte i els enllaços per restablir la contrasenya.",
+    "A aquesta adreça arriben la invitació al compte i els codis per restablir la contrasenya.",
   "person.email_help_label": "Per a què es fa servir el correu electrònic?",
   "person.edit": "Edita l’usuari",
   "person.save_role": "Desa el rol",
@@ -297,7 +297,7 @@ export const valencianUsersAndAccessRoles = {
   "person.save_job_roles": "Guarda els rols de personal",
   "person.save_access_roles": "Guarda els rols d’accés",
   "person.email_help":
-    "A esta adreça arriben la invitació al compte i els enllaços per a restablir la contrasenya.",
+    "A esta adreça arriben la invitació al compte i els codis per a restablir la contrasenya.",
   "person.email_help_label": "Per a què s’usa el correu electrònic?",
   "person.save_role": "Guarda el rol",
   "person.reset_pin": "Restablix el PIN",
