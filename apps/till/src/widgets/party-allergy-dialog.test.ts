@@ -318,6 +318,39 @@ describe("A669 refreshed editor recovery", () => {
 });
 
 describe("A669 allergy dialog", () => {
+  it("opens Add allergies from the Counter check directly and returns a fresh dish assignment", async () => {
+    const line = { kind: "submitted", groupIndex: 0, lineIndex: 1 } as const;
+    const { el } = await mountWidget<TillPartyAllergyDialog>("till-party-allergy-dialog", {
+      mode: "check",
+      scopeKey: "counter",
+      view: { partyId: null, snapshot: null, dishes: [{ ...view().dishes[0]!, line }] },
+    });
+    const results = confirmations(el);
+    await fill(el, "guest-0-who", "Red hat");
+    await click(el, '[data-guest="0"] [data-code="eggs"]');
+    await click(el, "[data-primary]");
+    expect(results).toHaveLength(0);
+    expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain("Continue");
+    await click(el, '[data-tick="0:0"]');
+    expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain(
+      "Continue anyway",
+    );
+    await click(el, "[data-primary]");
+    expect(results).toEqual([
+      {
+        scopeKey: "counter",
+        expectedPartyRevision: null,
+        patch: {
+          party: {
+            answer: "allergies",
+            guests: [{ who: "Red hat", allergens: { eggs: {} }, note: null }],
+          },
+          ticks: [{ line, guestIndex: 0 }],
+        },
+      },
+    ]);
+  });
+
   it("asks before sending and returns an explicit No allergies without mutating the view", async () => {
     const el = await mount();
     const results = confirmations(el);

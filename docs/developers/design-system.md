@@ -2983,6 +2983,16 @@ states, not the foot); `till-table-order-screen.split-table.test.ts` and
 `till-app-split-table.snapshot.test.ts` and `till-app-split-table.reads.test.ts`. Nothing checks
 another screen that might draw its own dish list instead of these widgets.
 
+### Guest allergies and dish assignments (till)
+
+Use `till-party-allergy-dialog` in `check` mode after **Add allergies**. Pass a stable
+`scopeKey` for this opening and a `view` with `partyId`, `snapshot` and `dishes`. A new
+Counter order has a null party ID and snapshot. The editor starts with the first guest.
+If a dish or extra contains an allergen that guest avoids, the assignment step changes
+**Continue** to **Continue anyway**. Take the proposed changes from `allergy-confirm`’s
+`detail.patch` and keep them with the check until the person confirms the order.
+See `apps/till/src/widgets/party-allergy-dialog.test.ts`.
+
 ### The table picker (till)
 
 `tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter? })`

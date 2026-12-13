@@ -177,8 +177,9 @@ export class TillPartyAllergyDialog extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) view!: PartyAllergyRead | AllergyMoveRead;
-  @property() mode: "send" | "edit" = "send";
+  @property({ attribute: false }) view!:
+    AllergyMoveRead | Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
+  @property() mode: "send" | "edit" | "check" = "send";
   @property() backLabel = "";
   @property({ attribute: false }) panelInset = 0;
   @property() scopeKey = "";
@@ -270,6 +271,10 @@ export class TillPartyAllergyDialog extends LitElement {
     this.confirmation = null;
     this.editingGuest = null;
     this.#load();
+    if (this.mode === "check" && this.page === "question") {
+      this.#add();
+      this.page = "guests";
+    }
     const { scope, coordinator } = draftScopeFor<Draft>(this, {
       id: this,
       parent: this.draftParent,
@@ -500,7 +505,7 @@ export class TillPartyAllergyDialog extends LitElement {
       d.guests = [];
       for (const k of Object.keys(d.ticks)) d.ticks[k] = null;
     });
-    if (this.mode === "send") void this.#submit();
+    if (this.mode !== "edit") void this.#submit();
   }
   #delete(index: number, opener: HTMLElement): void {
     if (this.busy || this.retryOnly || this.confirmation) return;
@@ -524,7 +529,10 @@ export class TillPartyAllergyDialog extends LitElement {
   }
   #deleteQuestion(index: number, opener: HTMLElement) {
     const name = this.draft.guests[index]?.who?.trim() ?? "";
-    const staged = t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
+    const staged =
+      this.mode === "check"
+        ? ""
+        : t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
     const assigned = Object.values(this.draft.ticks).includes(index);
     return html`<wt-delete-dialog
       ${trackDialog()}
@@ -597,7 +605,7 @@ export class TillPartyAllergyDialog extends LitElement {
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
-    if (this.page === "guests" && this.mode === "send") {
+    if (this.page === "guests" && this.mode !== "edit") {
       this.page = "ticks";
       this.attempted = false;
       return;
@@ -799,7 +807,14 @@ export class TillPartyAllergyDialog extends LitElement {
     const disabled = this.busy || this.retryOnly || this.confirmation !== null;
     const editing = this.mode === "edit";
     const title = this.page === "question" ? t("allergy.question") : t("allergy.title");
-    const primary = html`${this.page !== "question" ? html`<wt-button data-primary variant=${this.mode === "edit" ? save.variant : "primary"} ?disabled=${this.busy || this.confirmation !== null || (this.mode === "edit" && save.unchanged) || (this.attempted && this.#invalid())} @click=${() => void this.#submit()}>${this.mode === "edit" ? t("allergy.save") : this.page === "guests" ? t("allergy.next") : clash ? t("allergy.anyway") : t("allergy.send")}</wt-button>` : nothing}`;
+    const primaryLabel = editing
+      ? t("allergy.save")
+      : this.page === "guests"
+        ? t("allergy.next")
+        : this.mode === "check"
+          ? t(clash ? "allergy.continue_anyway" : "bill_pay.continue")
+          : t(clash ? "allergy.anyway" : "allergy.send");
+    const primary = html`${this.page !== "question" ? html`<wt-button data-primary variant=${this.mode === "edit" ? save.variant : "primary"} ?disabled=${this.busy || this.confirmation !== null || (this.mode === "edit" && save.unchanged) || (this.attempted && this.#invalid())} @click=${() => void this.#submit()}>${primaryLabel}</wt-button>` : nothing}`;
     const content = html`<div
       class="content"
       tabindex=${editing ? "-1" : nothing}
