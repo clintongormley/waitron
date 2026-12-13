@@ -90,6 +90,7 @@ export class TillBasket extends LitElement {
   /** Each unsent line as one compact row (`draft-row.ts`); sent lines keep the full row. */
   @property({ type: Boolean }) compactRows = false;
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
+  @property({ type: Boolean }) canTransfer = false;
   @property() counterName = "";
   @property({ attribute: false }) counterBack?: () => void;
   @property({ attribute: false }) counterInvoice?: { disabled: boolean };
@@ -594,6 +595,7 @@ export class TillBasket extends LitElement {
             this.placeOrderPanels,
             () => this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
             this.counterInvoice,
+            this.canTransfer,
           )
         : nothing;
     const beforeLines = this.counterTicket

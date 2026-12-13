@@ -28,6 +28,7 @@ import {
   blurAll,
   cleanupWidgets,
   counterInvoiceAction,
+  counterTicketMenu,
   expectNoA11yViolations,
   mountWidget,
   openTillMore,
@@ -5028,6 +5029,17 @@ describe("department transfers across operator lifetimes", () => {
       },
     ],
   };
+  const transferAction = (c: TillCounterScreen) =>
+    counterTicketMenu(c).querySelector<HTMLButtonElement>('[data-action="transfers"]');
+
+  async function openBillTransfers(c: TillCounterScreen) {
+    const menu = counterTicketMenu(c);
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
+    expect(transferAction(c)).toBeVisible();
+    await userEvent.click(transferAction(c)!);
+  }
+
   async function openTransfers(el: TillApp) {
     const menu = await openTillMore(shell(el)!);
     const button = menu.querySelector<HTMLElement>("[data-open-transfers]");
@@ -5215,6 +5227,24 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferRoot(el)?.querySelector("[data-current-tab]")).toBeNull();
   });
 
+  it.each([
+    ["without payment permission", []],
+    ["for a pending request", ["payment.take"]],
+  ] as const)("hides Transfers %s", async (_, permissions) => {
+    const desk = transfers();
+    const { el } = await mountApp({
+      ...desk.calls,
+      listDepartmentSentTransfers: vi.fn(async () => ({
+        requests: [{ ...request, tabId: "counter-tab", status: "pending" }],
+      })),
+      retrieveWorkingOrder: namedCounterTab("Lunch"),
+    });
+    await signIn(el, [...permissions]);
+    const c = await openNamedCounter(el);
+    await flush(el);
+    expect(transferAction(c)).toBeNull();
+  });
+
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {
     const desk = transfers();
     let requested = false;
@@ -5237,7 +5267,8 @@ describe("department transfers across operator lifetimes", () => {
     c.store.loadFrom("selected-tab", [{ product: c.products[0]!, quantity: "1" }], "Lunch", 1);
     el.requestUpdate();
     await flush(el);
-    await openTransfers(el);
+    await openBillTransfers(c);
+    await flush(el);
     const requestButton = transferRoot(el)!.querySelector<HTMLElement>("[data-request-transfer]");
     expect(requestButton).not.toBeNull();
     requestButton!.click();
@@ -5265,8 +5296,8 @@ describe("department transfers across operator lifetimes", () => {
       const desk = transfers();
       const { el } = await mountApp(desk.calls);
       await signIn(el);
+      await openTransfers(el);
       if (source === "table-order") {
-        await openTransfers(el);
         Object.assign(el, {
           activeTabId: "party-tab",
           drill: { kind: "table-order" },
@@ -5306,7 +5337,7 @@ describe("department transfers across operator lifetimes", () => {
           source === "table-order" ? "till-table-order-screen" : "till-counter-screen",
         ),
       ).not.toBeNull();
-      if (source === "Counter") await openTransfers(el);
+      if (source === "Counter") expect(transferAction(counter(el)!)).toBeNull();
       else expect(shell(el)!.shadowRoot!.querySelector('[data-test="more-menu"]')).toBeNull();
       expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
       expect(
@@ -5857,8 +5888,8 @@ describe("department transfers across operator lifetimes", () => {
     });
     await signIn(el);
     const c = counter(el)!;
-    c.store.addProduct(c.products[0]!, "2");
     await openTransfers(el);
+    c.store.addProduct(c.products[0]!, "2");
     Object.assign(el, { activeTabId: "tab-1", drill: { kind: "table-order" } });
     el.requestUpdate();
     await flush(el);
@@ -5900,7 +5931,8 @@ describe("department transfers across operator lifetimes", () => {
     });
     await signIn(el);
     const c = await openNamedCounter(el);
-    await openTransfers(el);
+    await openBillTransfers(c);
+    await flush(el);
     expect(transferRoot(el)?.textContent).toContain("Pablo's lunch");
     const button = transferRoot(el)?.querySelector<HTMLElement>("[data-request-transfer]");
     expect(button).not.toBeNull();

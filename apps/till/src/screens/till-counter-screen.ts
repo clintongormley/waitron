@@ -165,6 +165,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) menuSelectionRequired = false;
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property() selectedServiceZoneId = "";
+  @property({ type: Boolean }) canTransfer = false;
   @property({ type: Boolean }) counterFloor = false;
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) live?: TillLiveConnection;
@@ -802,6 +803,7 @@ export class TillCounterScreen extends LitElement {
           <till-basket
             stacked
             counter-ticket
+            .canTransfer=${this.canTransfer}
             .counterName=${this.zoneName}
             .counterBack=${this.counterFloor ? this.backToCounter : undefined}
             .counterInvoice=${

@@ -1327,7 +1327,7 @@ ningún plato de la otra mesa.
 
 ## Traspasar una cuenta de Mostrador a otro departamento {#department-transfers}
 
-Abre una cuenta guardada en **Mostrador** y elige **Más → Traspasos → Solicitar traspaso**.
+Abre una cuenta guardada en **Mostrador** y elige **⋮ → Traspasos → Solicitar traspaso**.
 Selecciona el **Departamento de destino** y pulsa **Guardar**. Tu departamento sigue siendo
 responsable hasta que el mostrador receptor acepte. Mientras la solicitud esté pendiente,
 puedes elegir **Retirar solicitud**.

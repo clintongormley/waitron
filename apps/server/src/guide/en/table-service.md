@@ -1254,7 +1254,7 @@ other table's dishes.
 
 ## Transfer a Counter bill to another department {#department-transfers}
 
-Open a saved bill on **Counter**, then choose **More → Transfers → Request transfer**. Select the
+Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request transfer**. Select the
 **Destination department** and choose **Save**. Your department remains responsible until the
 receiving desk accepts. While the request is pending, you can choose
 **Withdraw request**.

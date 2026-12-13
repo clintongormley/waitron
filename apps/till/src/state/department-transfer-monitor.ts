@@ -4,6 +4,17 @@ import type { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { limited } from "./draft-sync.js";
 
+export function canRequestTransfer(
+  tabId: string | undefined,
+  sent: readonly DepartmentTransfer[] | undefined,
+) {
+  return (
+    tabId !== undefined &&
+    sent !== undefined &&
+    !sent.some((row) => row.tabId === tabId && row.status === "pending")
+  );
+}
+
 export interface TransferSnapshot {
   incoming: DepartmentTransfer[];
   receivingAllowed: boolean | undefined;
