@@ -132,6 +132,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
       .refusal-strip[data-floating-refusal] {
         box-shadow: none;
+        /* At one line, the floating box's larger corners would draw a pill. */
+        border-radius: var(--wt-radius-md);
         /* Room for the Spanish countdown on two lines in a 390 px wide window. */
         padding-inline: var(--wt-space-2) calc(var(--wt-space-1) / 2);
       }
@@ -366,6 +368,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (this.#refusalFor(this.selected) === null) return;
     if (this.#wait.remaining === 0) this.#showDots();
     this.#uncutKeys();
+    this.#showWhoApproves();
     const pad = this.renderRoot.querySelector("till-numeric-pad");
     const rows = pad && scrollersOf(pad).find((scroller) => scroller !== null);
     if (rows) this.#refit.observe(rows);
@@ -373,7 +376,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   // Turning the device resizes the rows, which moves the buttons' top edge across the pad.
   readonly #refit = new ResizeObserver(() => {
-    if (this.#errorText() !== "") this.#uncutKeys();
+    if (this.#errorText() === "") return;
+    this.#uncutKeys();
+    this.#showWhoApproves();
   });
 
   /** Where the edge above the buttons cuts a key row, scrolls the rows just far enough that the row
@@ -384,17 +389,55 @@ export class TillSupervisorOverrideDialog extends LitElement {
     const pad = this.renderRoot.querySelector("till-numeric-pad");
     const rows = pad === null ? undefined : scrollersOf(pad).at(-1);
     if (pad === null || rows == null) return;
-    // The step's buttons stick over the foot of the rows; the others' stand below them.
-    const line =
-      this.renderRoot.querySelector(".step-actions")?.getBoundingClientRect().top ??
-      rows.getBoundingClientRect().bottom;
-    const cut = [...(pad.shadowRoot?.querySelectorAll("[data-key]") ?? [])]
-      .map((key) => key.getBoundingClientRect())
-      .find(({ top, bottom }) => top < line && bottom > line);
+    const line = this.#rowsEdge(rows);
+    const cut = this.#keyBoxes(pad).find(({ top, bottom }) => top < line && bottom > line);
     if (cut === undefined) return;
     if (this.#wait.remaining === 0 && rows.scrollTop >= line - cut.top)
       rows.scrollTop -= line - cut.top;
     else rows.scrollTop += cut.bottom - line;
+  }
+
+  /** While the approver waits, the pad is locked and choosing someone else is what is left, so
+   * where Who approves is not whole, scrolls the rows to the nearest place that shows it whole and
+   * cuts no key row, where there is one. */
+  #showWhoApproves(): void {
+    const pad = this.renderRoot.querySelector("till-numeric-pad");
+    const field = this.renderRoot.querySelector("wt-combobox");
+    const rows = pad === null ? undefined : scrollersOf(pad).at(-1);
+    if (this.#wait.remaining === 0 || pad === null || field === null || rows == null) return;
+    const top = rows.getBoundingClientRect().top;
+    const line = this.#rowsEdge(rows);
+    const box = field.getBoundingClientRect();
+    if (box.top >= top - 0.5 && box.bottom <= line + 0.5) return;
+    const keys = this.#keyBoxes(pad);
+    const cutAt = (by: number) =>
+      keys.find((key) => key.top - by < line - 0.5 && key.bottom - by > line + 0.5);
+    const nearest = box.top < top ? box.top - top : box.bottom - line;
+    const cut = cutAt(nearest);
+    const tries = cut === undefined ? [nearest] : [cut.top - line, cut.bottom - line];
+    const by = tries.find(
+      (by) =>
+        rows.scrollTop + by >= -0.5 &&
+        rows.scrollTop + by <= rows.scrollHeight - rows.clientHeight + 0.5 &&
+        box.top - by >= top - 0.5 &&
+        box.bottom - by <= line + 0.5 &&
+        cutAt(by) === undefined,
+    );
+    if (by !== undefined) rows.scrollTop += by;
+  }
+
+  /** The step's buttons stick over the foot of the rows; the others' stand below them. */
+  #rowsEdge(rows: HTMLElement): number {
+    return (
+      this.renderRoot.querySelector(".step-actions")?.getBoundingClientRect().top ??
+      rows.getBoundingClientRect().bottom
+    );
+  }
+
+  #keyBoxes(pad: Element): DOMRect[] {
+    return [...(pad.shadowRoot?.querySelectorAll("[data-key]") ?? [])].map((key) =>
+      key.getBoundingClientRect(),
+    );
   }
 
   /** Where the rows scroll, scrolls them so the empty dots row starts them, as far as they scroll. */

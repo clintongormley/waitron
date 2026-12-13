@@ -1203,7 +1203,7 @@ describe("every form of the prompt draws alike", () => {
     };
 
     it.each(allForms)(
-      "takes the floating refusal box's colours, borders, corners and sign, with 16 px words and no shadow or close button, in the %s",
+      "takes the floating refusal box's colours, borders and sign, with 8 px corners, 16 px words and no shadow or close button, in the %s",
       async (form) => {
         const el = await settled(form);
         el.error = wrongPin;
@@ -1216,15 +1216,8 @@ describe("every form of the prompt draws alike", () => {
         const drawn = strip(el);
         const model = box.shadowRoot!.querySelector<HTMLElement>("[data-floating-refusal]")!;
         const look = (panel: HTMLElement) => {
-          const {
-            backgroundColor,
-            color,
-            borderTop,
-            borderRight,
-            borderBottom,
-            borderLeft,
-            borderRadius,
-          } = getComputedStyle(panel);
+          const { backgroundColor, color, borderTop, borderRight, borderBottom, borderLeft } =
+            getComputedStyle(panel);
           const icon = panel.querySelector("[data-danger-icon]")!;
           const { width, height } = icon.getBoundingClientRect();
           return {
@@ -1234,13 +1227,13 @@ describe("every form of the prompt draws alike", () => {
             borderRight,
             borderBottom,
             borderLeft,
-            borderRadius,
             icon: icon.querySelector("path")!.getAttribute("d"),
             iconColour: getComputedStyle(icon).color,
             iconSize: [width, height],
           };
         };
         expect(look(drawn)).toEqual(look(model));
+        expect(getComputedStyle(drawn).borderRadius).toBe("8px");
         expect(drawn.querySelector("wt-icon-button, button")).toBeNull();
         expect(getComputedStyle(drawn).boxShadow).toBe("none");
         expect(getComputedStyle(drawn.querySelector("p")!).fontSize).toBe("16px");
@@ -1448,6 +1441,23 @@ describe("every form of the prompt draws alike", () => {
               await resetPage();
             }
           });
+
+    for (const [name, props] of drawings.filter(([name]) => name !== "sheet"))
+      for (const scrolled of [false, true])
+        it(`${name}, 844 x 390, ${scrolled ? "scrolled to the end" : "unscrolled"}, shows Who approves whole while the approver waits`, async () => {
+          await pageAt(844, 390);
+          try {
+            const el = await refused(props, scrolled, 30);
+            const view = rowsOf(el).getBoundingClientRect();
+            const field = whoApproves(el).getBoundingClientRect();
+            const at = JSON.stringify({ view, field, scrollTop: rowsOf(el).scrollTop });
+            expect(field.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
+            expect(field.bottom, at).toBeLessThanOrEqual(view.bottom + 0.5);
+            expect(cutKeys(el)).toEqual([]);
+          } finally {
+            await resetPage();
+          }
+        });
 
     it.each(drawings)("%s, when the phone is turned sideways", async (_name, props) => {
       await pageAt(390, 844);
