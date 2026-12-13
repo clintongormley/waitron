@@ -830,7 +830,7 @@ describe("till-guest-bill's tip", () => {
       expect(text(el, "h2")).toBe(english.heading);
     });
 
-    it(`keeps focus on No tip's button, now Hand back, when ${change}`, async () => {
+    it(`keeps focus on No tip's button, now Done, when ${change}`, async () => {
       const el = await mount(view(), true);
       root(el).querySelector<HTMLElement>("[data-guest-done]")!.focus();
       expect(root(el).activeElement?.hasAttribute("data-guest-done")).toBe(true);
@@ -954,7 +954,7 @@ describe("till-guest-bill on a sideways phone", () => {
     await usePhoneFont();
     const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" }, 130);
     footBar(el).style.setProperty("--wt-foot-action-font-size", "24px");
-    await narrowFoot(el, 120);
+    await narrowFoot(el, 75);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
       button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
@@ -963,7 +963,7 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(leaveTipBox!.height).toBe(noTipBox!.height);
     expect(noTipBox!.height).toBeGreaterThan(52);
     expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
-    expect(Math.max(lineCount(noTip!), lineCount(leaveTip!))).toBeGreaterThan(1);
+    expect([lineCount(noTip!), lineCount(leaveTip!)]).toEqual([1, 2]);
   });
 
   it("keeps the foot's two buttons side by side and every key of the custom amount above the foot at 600×400 in English", async () => {
@@ -998,7 +998,7 @@ describe("till-guest-bill on a sideways phone", () => {
     await usePhoneFont();
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
     footBar(el).style.setProperty("--wt-foot-action-font-size", "24px");
-    await narrowFoot(el);
+    await narrowFoot(el, 115);
     expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
@@ -1009,7 +1009,7 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(leaveTipBox!.height).toBe(noTipBox!.height);
     expect(noTipBox!.height).toBeGreaterThan(52);
     expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
-    expect(Math.max(lineCount(noTip!), lineCount(leaveTip!))).toBeGreaterThan(1);
+    expect([lineCount(noTip!), lineCount(leaveTip!)]).toEqual([1, 2]);
   });
 
   /** The foot as each frame lays it out while `act` runs and two frames after: whether it is a row,
