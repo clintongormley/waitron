@@ -16,8 +16,9 @@ Elige **Todas las categorías** para ver todos los módulos opcionales.
 
 ## Ofrecer propinas {#payment-settings}
 
-Las propinas están activadas al configurar un local nuevo. Para cambiar el ajuste, abre
-**Ajustes del local → Local** y busca **Pagos**. Cambia **Ofrecer propina en la caja** y pulsa **Guardar**.
+Si configuras el local desde cero con Pagos activado, las propinas están activadas. Para cambiar
+el ajuste, abre **Ajustes del local → Local** y busca **Pagos**. Cambia **Ofrecer propina en la caja**
+y pulsa **Guardar**.
 
 ## Desconectar un proveedor de tarjetas {#disconnect-provider}
 

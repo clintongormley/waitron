@@ -582,7 +582,7 @@ describe("applyVenue", () => {
       },
       {
         module: "payments",
-        report: "Enabled tips for the new venue",
+        report: "tips enabled",
       },
       {
         module: "fiscal-verifactu",

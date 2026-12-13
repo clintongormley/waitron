@@ -12,7 +12,12 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
-import { cardReaders, PAYMENTS_SETTINGS, setProfileReaderList } from "@waitron/payments";
+import {
+  cardReaders,
+  PAYMENTS_SETTINGS,
+  setProfileReaderList,
+  type OtherCardMachine,
+} from "@waitron/payments";
 import { Hono } from "hono";
 import { readCurrentImage, renderRendition, saveImage, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
@@ -33,6 +38,7 @@ import {
   venueThemeAnswer,
 } from "./venue-theme.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import {
   createBareDepartment,
@@ -204,10 +210,10 @@ it("refreshes whether the venue is connected to SumUp without a reader", async (
   expect(await menuStateRevision(till)).toBe(connected.body.setupRevision);
   const setSumUp = (sumup: boolean) =>
     withTransaction(suite.db, async (tx) => {
-      const { revision } = await readSettings(tx, PAYMENTS_SETTINGS);
+      const { doc, revision } = await readSettings(tx, PAYMENTS_SETTINGS);
       await saveSettings(tx, PAYMENTS_SETTINGS, {
         expectedRevision: revision,
-        doc: { ...PAYMENTS_SETTINGS.defaults(), providers: { sumup } },
+        doc: { ...doc, providers: { ...doc.providers, sumup } },
         personId: null,
       });
     });
@@ -227,15 +233,10 @@ it("refreshes whether the venue is connected to SumUp without a reader", async (
 describe("the till's setup revision", () => {
   it("refreshes an open till when tips are switched on", async () => {
     const till = await setupTill();
+    await setTipsForTest(suite.db, false);
     const before = await sendAsTill(till, "GET", "/api/till");
     expect(before.body.tipsEnabled).toBe(false);
-    await withTransaction(suite.db, (tx) =>
-      saveSettings(tx, PAYMENTS_SETTINGS, {
-        doc: { providers: {}, tipsEnabled: true, otherCardMachines: [] },
-        expectedRevision: 0,
-        personId: null,
-      }),
-    );
+    await setTipsForTest(suite.db, true);
 
     const after = await sendAsTill(till, "GET", "/api/till");
     expect(after.body.tipsEnabled).toBe(true);
@@ -246,25 +247,22 @@ describe("the till's setup revision", () => {
   it("refreshes the configured card machine names on an open till", async () => {
     const till = await setupTill();
     const machine = { id: "counter-bank", name: "Counter terminal", paysInto: "other" } as const;
-    await withTransaction(suite.db, (tx) =>
-      saveSettings(tx, PAYMENTS_SETTINGS, {
-        doc: { ...PAYMENTS_SETTINGS.defaults(), otherCardMachines: [machine] },
-        expectedRevision: 0,
-        personId: null,
-      }),
-    );
+    const saveMachine = (otherCardMachine: OtherCardMachine) =>
+      withTransaction(suite.db, async (tx) => {
+        const { doc, revision } = await readSettings(tx, PAYMENTS_SETTINGS);
+        await saveSettings(tx, PAYMENTS_SETTINGS, {
+          doc: { ...doc, otherCardMachines: [otherCardMachine] },
+          expectedRevision: revision,
+          personId: null,
+        });
+      });
+    await saveMachine(machine);
     const before = await sendAsTill(till, "GET", "/api/till");
     expect(before.status).toBe(200);
     expect(before.body.otherCardMachines).toEqual([machine]);
 
     const renamed = { ...machine, name: "Terrace terminal" };
-    await withTransaction(suite.db, (tx) =>
-      saveSettings(tx, PAYMENTS_SETTINGS, {
-        doc: { ...PAYMENTS_SETTINGS.defaults(), otherCardMachines: [renamed] },
-        expectedRevision: 1,
-        personId: null,
-      }),
-    );
+    await saveMachine(renamed);
     const after = await sendAsTill(till, "GET", "/api/till");
     expect(after.status).toBe(200);
     expect(after.body.otherCardMachines).toEqual([renamed]);

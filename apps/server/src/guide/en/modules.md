@@ -16,8 +16,8 @@ to see all optional modules.
 
 ## Offer tips {#payment-settings}
 
-Tips start on when you set up a new venue. To change the setting, open **Venue settings → Venue**
-and find **Payments**. Set **Offer tips at the till** and choose **Save**.
+If you set up from scratch with Payments on, tips are on. To change the setting, open
+**Venue settings → Venue** and find **Payments**. Set **Offer tips at the till** and choose **Save**.
 
 ## Disconnect a card provider {#disconnect-provider}
 

@@ -12,7 +12,7 @@ import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { workTimeRulesConfig, WORK_TIME_RULES_NOT_FOUND } from "@waitron/workforce-es";
 import { mountTillApi } from "./till-api.js";
 import { resolveCardCollector } from "./till-card-collector.js";
-import { failAttempting, PAYMENTS_SETTINGS } from "@waitron/payments";
+import { failAttempting, PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -134,9 +134,10 @@ describe.each([false, true])("the running server with Payments Off (installed=%s
       };
       if (installed) {
         await withTransaction(suite.db, async (tx) => {
+          const { revision } = await readPaymentsSettings(tx);
           await saveSettings(tx, PAYMENTS_SETTINGS, {
             doc: { ...PAYMENTS_SETTINGS.defaults(), providers: { stripe: false, sumup: false } },
-            expectedRevision: 0,
+            expectedRevision: revision,
             personId: null,
           });
           await putCredential(tx, loadKeyRing(env), {
