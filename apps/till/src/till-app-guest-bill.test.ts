@@ -14,6 +14,7 @@ import {
   emit,
   floor,
   flush,
+  handBackGuestBill as handBack,
   inDialog,
   openTable,
   paymentOf,
@@ -94,14 +95,6 @@ async function openPay(el: TillApp): Promise<void> {
 
 const guestBill = (el: TillApp) => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
 const quietPay = (el: TillApp) => dialog(el)?.shadowRoot?.querySelector("[data-quiet-pay]") ?? null;
-
-async function handBack(el: TillApp, control: "skip" | "done"): Promise<void> {
-  await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
-  const shown = guestBill(el)!;
-  await shown.updateComplete;
-  shown.shadowRoot!.querySelector<HTMLElement>(`[data-guest-${control}]`)!.click();
-  await flush(el);
-}
 
 describe("the guest's bill in the till", () => {
   it("opens first on Pay from the order screen", async () => {

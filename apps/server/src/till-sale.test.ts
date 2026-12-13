@@ -418,6 +418,7 @@ describe("counter basket payment", () => {
 
   it("refuses a manual tip when tips are off without filing a sale", async () => {
     const { cfg, zoneId, waterOfferId } = await setupVenue();
+    await setTipsForTest(suite.db, false);
     const id = randomUUID();
     const operator = await counterFixtureOperator(suite.db, cfg.origin.deviceId);
     await expect(

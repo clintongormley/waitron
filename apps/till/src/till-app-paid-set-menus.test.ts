@@ -14,7 +14,7 @@ import {
   tableOrder,
   till,
 } from "../test/allergy-app-fixture.js";
-import { balanceOf, cash, invoiceOf, takenOf } from "../test/bill-pay-app.js";
+import { balanceOf, cash, handBackGuestBill, invoiceOf, takenOf } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
 import { openSentDetails } from "../test/open-sent-row.js";
 import { at, burgerLine, sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
@@ -147,6 +147,7 @@ async function open() {
 async function payInFull(el: TillApp) {
   await userEvent.click(find(el, "[data-pay-sheet]")!);
   await flush(el, 6);
+  await handBackGuestBill(el);
   await takeCash(el, { tendered: "24.00" });
   await flush(el, 10);
   expect(api.takeBillPayment).toHaveBeenCalledOnce();

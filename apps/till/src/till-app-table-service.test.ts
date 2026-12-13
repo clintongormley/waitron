@@ -5,6 +5,7 @@ import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import {
   balanceOf,
   cash,
+  handBackGuestBill,
   takenOf,
   dialog as payingDialog,
   type as typePay,
@@ -3404,7 +3405,10 @@ describe("till-app table ordering: what Pay sends", () => {
     await toTableOrder(el);
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
-    if (pay(el).localName === "till-bill-pay-dialog") await typePay(el, "tendered", "5");
+    if (pay(el).localName === "till-bill-pay-dialog") {
+      await handBackGuestBill(el);
+      await typePay(el, "tendered", "5");
+    }
     return el;
   }
 
