@@ -300,7 +300,7 @@ export class TillDeviceSheet extends LitElement {
     this.open = event.detail.open;
     this.#emit("device-sheet-toggle", { open: this.open });
     if (this.open) return;
-    this.shadowRoot!.querySelector("till-equipment-scanner")?.stop();
+    this.shadowRoot!.querySelector("till-equipment-scanner")?.freeze();
     this.asking = null;
     this.highlighted = new Set();
     this.cameraRefused = false;

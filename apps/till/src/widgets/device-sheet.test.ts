@@ -170,7 +170,7 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("keeps the camera's space, its camera stopped, until the sheet has slid away", async () => {
+  it("keeps the camera's last picture, its camera stopped, until the sheet has slid away", async () => {
     const stream = film();
     const { el } = await mountSheet();
     await open(el);
@@ -193,6 +193,7 @@ describe("till-device-sheet", () => {
     expect(isOpen(el)).toBe(false);
     expect(stream.getTracks().every((track) => track.readyState === "ended")).toBe(true);
     expect(scanner(el)).toBe(camera);
+    expect(camera.shadowRoot!.querySelector("video")!.paused).toBe(true);
     expect(place()).toEqual(before);
     await endSlideOf(el);
     expect(scanner(el)).toBeNull();
