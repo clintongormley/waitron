@@ -691,7 +691,7 @@ a band until the window closes. In a window with the shared buttons row, Pay and
 the same box above those buttons; the approval window's refusals stay the red line above its buttons, as on main. Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
-- **Paid, the sheets and the windows that draw their own red line,** and the screens outside the shell (the PIN screen, clocking in). **Show the list**
+- **Paid, the sheets and the windows that draw their own red line** (not the approver's PIN step or the Refund's approval sheet, which take lane N's strip, #5885), and the screens outside the shell (the PIN screen, clocking in). **Show the list**
   goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint. In an

@@ -815,10 +815,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-dialog`: set `.dismissible=${false}` so Escape cannot close it. `opener` is where focus goes on
   close when it would otherwise be left on the body or inside the dialog. A `wt-form-actions` placed
   directly in `footer` shows its message once in the footer instead; with an app's foot-message
-  drawing (see `wt-form-actions`) it floats 8 px above the footer's line and 12 px in from the
-  window's sides, over the body, and a message taller than the window above the footer scrolls
-  there and is a tab stop, unless the dialog sets `footer-message-as-line`, which keeps the red
-  line. Mark an icon in `heading-icon`
+  drawing (see `wt-form-actions`), unless the dialog sets `footer-message-as-line`, which keeps the
+  red line, it floats 8 px above the footer's line and 12 px in from the window's sides, over the
+  body, and a message taller than the window above the footer scrolls there and is a tab stop. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
