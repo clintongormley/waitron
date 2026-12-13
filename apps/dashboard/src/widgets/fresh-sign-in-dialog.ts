@@ -158,7 +158,7 @@ export class FreshSignInDialog extends LitElement {
                 .allowRecoveryCode=${this.allowRecoveryCode}
                 .passwordOnly=${this.passwordOnly}
                 ?disabled=${this.busy}
-                @sign-in-ways=${(event: CustomEvent<SignInWays>) => {
+                @sign-in-ways=${(event: CustomEvent<SignInWays | null>) => {
                   this.ways = event.detail;
                 }}
                 @sign-in-change=${() => {

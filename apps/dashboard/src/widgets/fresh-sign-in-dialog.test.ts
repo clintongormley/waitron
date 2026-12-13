@@ -67,7 +67,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     };
     const { el, signIn, stop, result } = await open({ ...profile, hasTotp: true });
     expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(
-      words["fresh_sign_in.heading"],
+      regionalDashboardCatalogues[locale]["fresh_sign_in.heading"],
     );
     const root = signIn.shadowRoot!;
     const field = (name: string) =>
@@ -205,6 +205,30 @@ it("keeps a wrong answer beside the password and Cancel clears it without retryi
   expect(api.confirmFreshSignIn).toHaveBeenCalledTimes(1);
   expect(signIn.typed).toBe(false);
 });
+
+it("keeps Continue disabled when the profile cannot be read after a passkey refusal", async () => {
+  const { el, api, signIn, stop, result } = await open({
+    ...profileWithPasskey,
+    hasPassword: false,
+  });
+  api.freshSignInPasskeyOptions.mockRejectedValueOnce({
+    code: "passkey.not_registered",
+    status: 409,
+  });
+  api.getProfile.mockRejectedValueOnce({ code: "connection.failed" });
+  const root = signIn.shadowRoot!;
+  await userEvent.click(root.querySelector<HTMLElement>("[data-test=use-passkey]")!);
+  await expect.poll(() => root.querySelector("[data-test=profile-failed]")).not.toBeNull();
+  const proceed = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-proof]");
+  expect(proceed()?.disabled).toBe(true);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-test=profile-retry]")!);
+  await expect.poll(() => proceed()?.disabled).toBe(false);
+  expect(api.freshSignInPasskeyOptions).toHaveBeenCalledOnce();
+  stop.abort();
+  expect(await result).toBe(false);
+});
+
 it("Enter on the passkey button confirms through the shared endpoint using the real browser library", async () => {
   vi.spyOn(navigator.credentials, "get").mockResolvedValue({
     id: "cred-mine",

@@ -81,7 +81,7 @@ export const catalanSignInAndShell = {
   "fresh_sign_in.authenticator_hint": "Codi de sis dígits de l’aplicació",
   "fresh_sign_in.authenticator_required":
     "Introdueix el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
-  "fresh_sign_in.code_hint": "Codi de sis dígits de l’aplicació o un codi de recuperació",
+  "fresh_sign_in.code_hint": "6 dígits o codi de recuperació",
   "fresh_sign_in.code_required": "Introdueix el codi de l’autenticador o un codi de recuperació",
   "fresh_sign_in.code_no_longer_needed":
     "El teu compte ja no fa servir cap autenticador i no cal cap codi.",

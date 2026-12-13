@@ -27,8 +27,9 @@ type Field = "password" | "code";
  * Asks the signed-in person to prove again who they are, by their password or a passkey, plus their
  * authenticator or a recovery code when they have one. The screen holding it owns the action: it
  * calls `signIn()` for the body to send, hands any failure to `refuse()`, shows `notice` in its own
- * bottom message, and calls `clear()` on close. Fires `sign-in-ways` once the profile is read, `sign-in-passkey` when the passkey button is
- * pressed, and `sign-in-change` on every edit.
+ * bottom message, and calls `clear()` on close. A failed profile read sends `sign-in-ways` with
+ * null so the dialog has no stale method to submit. Emits `sign-in-passkey` on a passkey choice
+ * and `sign-in-change` on every edit.
  */
 @customElement("dashboard-fresh-sign-in")
 export class FreshSignIn extends LitElement {
@@ -72,7 +73,9 @@ export class FreshSignIn extends LitElement {
     this,
     () => this.api,
     () => {
+      this.profile = null;
       this.profileFailed = true;
+      this.#announceWays();
     },
   );
   /** The way the last press checked, so later edits re-check the fields that way needs. */
@@ -83,7 +86,7 @@ export class FreshSignIn extends LitElement {
     new LocaleChangeController(this);
   }
 
-  /** Which ways in the person has; null until the profile is read. */
+  /** Which ways in the person has, or null when their profile is unavailable. */
   get ways(): SignInWays | null {
     const own = this.profile;
     return own === null
@@ -144,6 +147,16 @@ export class FreshSignIn extends LitElement {
     this.api.liveData.invalidate([{ type: "persons" }]);
   }
 
+  #announceWays(): void {
+    this.dispatchEvent(
+      new CustomEvent<SignInWays | null>("sign-in-ways", {
+        detail: this.ways,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   #watchProfile(): void {
     this.#queries
       .watch("getProfile", [], (own) => {
@@ -153,13 +166,7 @@ export class FreshSignIn extends LitElement {
           this.errors = {};
           this.message = t("fresh_sign_in.code_no_longer_needed");
         }
-        this.dispatchEvent(
-          new CustomEvent<SignInWays>("sign-in-ways", {
-            detail: this.ways!,
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        this.#announceWays();
       })
       .catch(() => {});
   }
