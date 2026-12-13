@@ -194,13 +194,37 @@ test("a list opened from the keyboard draws no ring of its own inside the panel'
     { value: "bar", label: "Bar printer" },
     { value: "office", label: "Office printer" },
   ]);
-  el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.focus();
+  const { field, trigger } = fieldParts(el);
+  const previous = document.createElement("button");
+  host.prepend(previous);
+  previous.focus();
+  await userEvent.tab();
+  expect(el.shadowRoot!.activeElement).toBe(trigger);
+  expect(getComputedStyle(field).outlineStyle).toBe("solid");
   await userEvent.keyboard("{ArrowDown}");
   const list = listbox(el);
   expect(list.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(field).outlineStyle).toBe("none");
   expect(getComputedStyle(list).outlineStyle).toBe("none");
   const active = el.shadowRoot!.querySelector<HTMLElement>(".option.active")!;
   expect(getComputedStyle(active).outlineStyle).not.toBe("none");
+  await userEvent.keyboard("{Escape}");
+  expect(el.shadowRoot!.activeElement).toBe(trigger);
+  expect(getComputedStyle(field).outlineStyle).toBe("solid");
+});
+
+test("a boxed dropdown takes keyboard focus with its border alone", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Paper" variant="boxed" search="never"></wt-combobox>',
+  );
+  const previous = document.createElement("button");
+  host.prepend(previous);
+  previous.focus();
+  await userEvent.tab();
+  const { field, trigger } = fieldParts(el);
+  expect(el.shadowRoot!.activeElement).toBe(trigger);
+  expect(getComputedStyle(field).borderBottomWidth).toBe("2px");
+  expect(getComputedStyle(field).outlineStyle).toBe("none");
 });
 
 test("a list opened from the keyboard keeps its ring in a contrast theme", async () => {

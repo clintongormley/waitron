@@ -2146,12 +2146,14 @@ The box carries data attributes its primitive sets, and `fieldStyles` draws each
   and parses, and `wt-input.test.ts` forces Chromium's autofill pseudo-class but does not exercise
   the browser's saved-password flow. The label's ellipsis is on `.field-label-text`, so a required
   field's `*` is never the part cut.
-- **Focus** (`:focus-within`). A dropdown whose list is open (`data-open`) with a search box
-  (`data-search`) drops the focus marking; `wt-combobox` owns both open-list rules.
-- **Invalid** (`data-invalid`, from `invalid` or a non-empty `error`). When the control matches
-  `:focus-visible` after keyboard input, the box draws `--wt-focus-ring` at `--wt-focus-offset`.
-  A tap or click leaves the danger line visible. The message is a
-  paragraph under the box, read after the hint in the control's `aria-describedby`.
+- **Focus** (`:focus-within`). The underline thickens while you edit. When the inner control has
+  keyboard focus, the underlined box also draws `--wt-focus-ring` at `--wt-focus-offset`. Clicking
+  or tapping clears the ring. Typing after a click keeps it hidden. Navigation keys such as Tab,
+  the arrows, Home and End bring it back. Opening a dropdown moves focus into the popup and clears
+  the field's ring. A dropdown with a search box also drops its thick underline while open.
+- **Invalid** (`data-invalid`, from `invalid` or a non-empty `error`). The danger line stays visible
+  while you edit. The message is a paragraph under the box, read after the hint in the control's
+  `aria-describedby`.
 - **Disabled** (`data-disabled`): the dashed bottom line is drawn by the box's `::after`, so a
   disabled field is as tall as an enabled one. A disabled field box is not dimmed by
   `--wt-opacity-disabled`.
@@ -2171,6 +2173,8 @@ control's own click area.
 choices on a sheet. Add `label-above` to show the muted label and its required mark above a 48px
 dropdown; the visible label still names and opens the same control. `highlight` marks a choice that
 has just changed. A thicker border moves neither the label nor the value.
+The thicker border marks focus on a valid boxed field. An invalid boxed field can also show the
+keyboard ring.
 
 The border, its focus, invalid and disabled forms, and the missing bottom line come from
 `boxedFieldStyles` in `packages/ui-core/src/field-styles.ts`, which `wt-input`'s

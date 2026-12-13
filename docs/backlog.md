@@ -498,8 +498,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
   [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
 
-- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Finish the
-  keyboard focus ring for underlined fields and retire the unused `act-as-kds` profile flag. Lane D;
+- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Retire the
+  unused `act-as-kds` profile flag. Lane D;
   [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment

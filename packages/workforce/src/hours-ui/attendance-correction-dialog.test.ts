@@ -57,6 +57,22 @@ function dayWithShifts() {
   return day;
 }
 
+it("thickens the manager's reason border on keyboard focus without moving the field", async () => {
+  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  const root = field(el, "attendanceReason").shadowRoot!;
+  const box = root.querySelector('[part="field"]')!;
+  const height = box.getBoundingClientRect().height;
+  expect(getComputedStyle(box).borderBottomWidth).toBe("1px");
+  await userEvent.click(page.elementLocator(root.querySelector("textarea")!));
+  await userEvent.keyboard("{Home}");
+  const style = getComputedStyle(box);
+  expect(style.borderBottomColor).toBe("rgb(1, 2, 3)");
+  expect(getComputedStyle(box, "::after").borderBottomWidth).toBe("2px");
+  expect(style.outlineStyle).toBe("none");
+  expect(box.getBoundingClientRect().height).toBe(height);
+});
+
 it("keeps an added break inside its shift and dates a new overnight shift before sending", async () => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   const sent = watch(el);
@@ -285,6 +301,12 @@ it("marks a blank added shift's empty fields and sends nothing when Save is pres
   expect([error("attendanceDate4"), error("attendanceDate5")]).toEqual(["", ""]);
   expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
   expect(sent).toEqual([]);
+  const reason = field(el, "attendanceReason").shadowRoot!;
+  const control = reason.querySelector("textarea")!;
+  await userEvent.click(page.elementLocator(control));
+  await userEvent.keyboard("{Home}");
+  expect(control.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(reason.querySelector('[part="field"]')!).outlineStyle).toBe("solid");
 });
 
 it.each([
@@ -803,6 +825,22 @@ describe("attendance correction time and reason", () => {
     await page.getByRole("option", { name: "02:30 +01:00" }).click();
     await fill(el, "attendanceTime1", "02:45");
     expect(choice().value).toBe("60");
+
+    host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+    const root = choice().shadowRoot!;
+    const trigger = root.querySelector<HTMLButtonElement>("button.trigger")!;
+    const box = root.querySelector('[part="field"]')!;
+    const height = box.getBoundingClientRect().height;
+    expect(getComputedStyle(box).borderBottomWidth).toBe("1px");
+    trigger.focus();
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    expect(trigger.matches(":focus-visible")).toBe(true);
+    const style = getComputedStyle(box);
+    expect(style.borderBottomColor).toBe("rgb(1, 2, 3)");
+    expect(getComputedStyle(box, "::after").borderBottomWidth).toBe("2px");
+    expect(style.outlineStyle).toBe("none");
+    expect(box.getBoundingClientRect().height).toBe(height);
   });
 
   it("a skipped spring minute is refused without rolling it forward", async () => {

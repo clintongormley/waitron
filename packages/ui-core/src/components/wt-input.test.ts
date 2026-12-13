@@ -1008,11 +1008,42 @@ test("a field at rest draws its bottom line from the field-underline token at th
   expect(getComputedStyle(field).backgroundColor).toBe("rgb(8, 8, 8)");
 });
 
-test("the focused control draws no focus ring of its own: the field's line is its focus indicator", async () => {
+test("the focused native control leaves the focus indicator to the field box", async () => {
   const el = await mount('<wt-input label="Name"></wt-input>');
   const { input } = parts(el);
   input.focus();
   expect(input.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(input).outlineStyle).toBe("none");
+});
+
+test("a filled field adds one ring beside its editing line on keyboard navigation", async () => {
+  const el = await mount('<wt-input label="Name" value="Coffee"></wt-input><button>Next</button>');
+  const { field, input } = parts(el);
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  const style = getComputedStyle(field);
+  const editingLine = "rgb(1, 2, 3) 0px -2px 0px 0px inset";
+
+  await userEvent.click(page.elementLocator(input));
+  expect(style.boxShadow).toBe(editingLine);
+  expect(style.outlineStyle).toBe("none");
+  await userEvent.keyboard("x");
+  expect(input.value).toContain("x");
+  expect(style.boxShadow).toBe(editingLine);
+  expect(style.outlineStyle).toBe("none");
+
+  for (const key of ["ArrowLeft", "Home", "End"]) {
+    await userEvent.click(page.elementLocator(input));
+    expect(style.outlineStyle).toBe("none");
+    await userEvent.keyboard(`{${key}}`);
+    expect(style.outlineStyle, key).toBe("solid");
+  }
+
+  await userEvent.tab();
+  expect(document.activeElement).toBe(host.querySelector("button"));
+  await userEvent.tab({ shift: true });
+  expect(el.shadowRoot!.activeElement).toBe(input);
+  expect(style.boxShadow).toBe(editingLine);
+  expect(style.outlineStyle).toBe("solid");
   expect(getComputedStyle(input).outlineStyle).toBe("none");
 });
 
@@ -1571,12 +1602,15 @@ test("a focused outlined field draws a thicker primary border without moving its
   const restLeft = input.getBoundingClientRect().left;
   const restIcon = el.querySelector("wt-icon")!.getBoundingClientRect().left;
   el.focus();
+  await userEvent.keyboard("{Home}");
+  expect(input.matches(":focus-visible")).toBe(true);
   const style = getComputedStyle(field);
   for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
     expect(style[`border${side}Width`]).toBe("3px");
     expect(style[`border${side}Color`]).toBe("rgb(37, 38, 39)");
   }
   expect(style.boxShadow).toBe("none");
+  expect(style.outlineStyle).toBe("none");
   expect(input.getBoundingClientRect().left).toBe(restLeft);
   expect(el.querySelector("wt-icon")!.getBoundingClientRect().left).toBe(restIcon);
   expect(field.getBoundingClientRect().height).toBe(47);

@@ -115,6 +115,7 @@ export class TillOrderKitchenNote extends LitElement {
         background: var(--wt-color-surface);
       }
       .table-fields wt-textarea:not([invalid]):focus-within::part(field) {
+        --wt-focus-ring: none;
         border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
         box-shadow: none;
       }

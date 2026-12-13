@@ -139,6 +139,29 @@ async function save(el: SpecialDayPainter, writes: Write[]) {
 }
 
 describe("a stored special day", () => {
+  it("keeps the Name focus ring inside the wide editor's scrolling panel", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    await page.viewport(1440, 900);
+    try {
+      const { painter } = await mount();
+      const name = painter.shadowRoot!.querySelector("wt-input[name=name]")!;
+      name.shadowRoot!.querySelector("input")!.focus();
+      await userEvent.tab();
+      await userEvent.tab({ shift: true });
+      const field = name.shadowRoot!.querySelector('[part="field"]')!;
+      const bounds = field.getBoundingClientRect();
+      const panel = part(painter, "panel")!.getBoundingClientRect();
+      const style = getComputedStyle(field);
+      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      expect(style.outlineStyle).toBe("solid");
+      expect(
+        Math.min(bounds.left - panel.left, panel.right - bounds.right, bounds.top - panel.top),
+      ).toBeGreaterThanOrEqual(reach);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("opens on its stored facts: name, a chip and a column per date, and each date's Closed tick", async () => {
     const { painter } = await mount();
     expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");

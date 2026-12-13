@@ -368,11 +368,17 @@ export class FloorPlanEditor extends LitElement {
         overflow-y: auto;
         overscroll-behavior: contain;
       }
+      .side floor-plan-tables-panel {
+        padding-inline: var(--wt-space-1);
+      }
       .table-slot {
         /* Beside the plan, keep the list still across plain, joined and empty selections; errors scroll inside. */
         block-size: calc(4 * var(--wt-field-height) + 5 * var(--wt-space-3));
         overflow-y: auto;
         flex: none;
+        /* Leave room for the outer focus ring while keeping the fields aligned with the list. */
+        margin-inline: calc(-1 * var(--wt-space-1));
+        padding: var(--wt-space-1);
       }
       /* In the sheet the slot gives way to the list. */
       .layout.narrow .table-slot:empty {

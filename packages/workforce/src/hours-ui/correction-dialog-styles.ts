@@ -41,6 +41,19 @@ export const correctionDialogStyles = css`
   .manager-fields :is(wt-textarea, wt-combobox):focus-within::part(field) {
     border-color: var(--wt-color-primary);
   }
+  .manager-fields :is(wt-textarea, wt-combobox)[error=""]:not([invalid])::part(field) {
+    --wt-focus-ring: none;
+  }
+  /* Paint the thicker border over the resting border so focus does not resize the field. */
+  .manager-fields
+    :is(wt-textarea, wt-combobox)[error=""]:not([invalid]):focus-within::part(field)::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--wt-field-line-width));
+    border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+    border-radius: inherit;
+    pointer-events: none;
+  }
   .manager-fields wt-textarea::part(control) {
     box-sizing: border-box;
     color: var(--wt-color-text);
