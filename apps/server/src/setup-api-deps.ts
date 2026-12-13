@@ -28,6 +28,7 @@ import type {
   PrepareRecovery,
   StageRecovery,
   DiscardStagedRecovery,
+  CheckRecoverySource,
 } from "./setup-recovery-preparation-api.js";
 import type { sendSmtpTestMessage } from "./smtp-test-message.js";
 import type { TradingConfig } from "./trading-config.js";
@@ -117,6 +118,7 @@ export interface SetupDeps {
   prepareRecovery?: PrepareRecovery;
   stageRecovery?: StageRecovery;
   discardStagedRecovery?: DiscardStagedRecovery;
+  checkRecoverySource?: CheckRecoverySource;
   clearStagedRecovery?: () => Promise<void>;
   /** Whether a request came from a browser on the box itself; tests replace it. */
   requestFromBox?: (c: Context) => boolean;

@@ -37,6 +37,12 @@ import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-a
 import { WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { recoveryArchiveSourceId } from "./recovery-source.js";
 import { migrationsRootWith } from "./testing/migrations-ahead.js";
+import { withTransaction } from "@waitron/db";
+import { loadKeyRing } from "@waitron/credentials";
+import { generateNodeKeyPair } from "@waitron/membership";
+import { generationPrefix, signPointer, writePointer, type ObjectStore } from "@waitron/stream";
+import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { deleteStreamSettings, readStreamSettings, writeStreamSettings } from "./stream-host.js";
 
 const preview = vi.hoisted(() => ({ seen: [] as string[], fail: false }));
 vi.mock("./recovery-backup-preview.js", async (original) => {
@@ -129,7 +135,7 @@ async function olderBackup() {
   return { artifact, dumpSha: createHash("sha256").update(dump).digest("hex") };
 }
 
-async function stagedHost(older = false) {
+async function stagedHost(older = false, openStore?: () => ObjectStore) {
   const f = await archiveHost("archive", "master-key");
   const backup = older ? await olderBackup() : undefined;
   const artifact = backup?.artifact ?? f.restore.artifact;
@@ -144,7 +150,7 @@ async function stagedHost(older = false) {
     modules: ALL_MODULES,
     migrationsRoot: older ? codeAhead : null,
     coordinator,
-    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {}, openStore },
   });
   const app = new Hono();
   mountSetup(
@@ -430,5 +436,101 @@ describe("a staged backup for the restore's clock requests", () => {
     await expect(readdir(join(h.stagingDir, "staged-recovery"))).rejects.toMatchObject({
       code: "ENOENT",
     });
+  });
+});
+
+describe("the old-box check on a staged copy", () => {
+  // The vault key archiveHost's backup carries in secrets/secrets.env.
+  const ring = loadKeyRing({
+    WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+    WAITRON_CREDENTIALS_KEY_VERSION: "1",
+  });
+  const signer = generateNodeKeyPair();
+  /** A staged copy whose settings name a backup location last written `minutesAgo` minutes ago. */
+  async function locationHost(minutesAgo: number) {
+    await withTransaction(suite.db, (tx) =>
+      writeStreamSettings(
+        tx,
+        ring,
+        {
+          region: "eu-west-1",
+          bucket: "venue-copy",
+          prefix: "",
+          accessKeyId: "AKIA",
+          secretAccessKey: "secret-0123456789",
+        },
+        null,
+      ),
+    );
+    const { streamId } = (await readStreamSettings(suite.db, ring))!;
+    let clock: Date | undefined;
+    const memory = createMemoryObjectStore({ now: () => clock ?? new Date() });
+    let h;
+    try {
+      h = await stagedHost(false, () => memory);
+    } finally {
+      await withTransaction(suite.db, (tx) => deleteStreamSettings(tx, null));
+    }
+    const lastChangeAt = new Date(Date.now() - minutesAgo * 60_000);
+    clock = lastChangeAt;
+    const generation = `gen-0-${node.nodeId}-20261016T090000Z`;
+    await writePointer(
+      memory,
+      streamId,
+      signPointer(
+        {
+          streamId,
+          term: 0,
+          nodeId: node.nodeId,
+          generation,
+          writtenAt: lastChangeAt.toISOString(),
+          recovery: {
+            signerPublicKey: signer.publicKey,
+            keyNumber: 2,
+            masterKeyId: "1caa45f2d2fe567b",
+          },
+        },
+        signer.privateKey,
+      ),
+      null,
+    );
+    await memory.put(
+      `${generationPrefix(generation)}ltx/0/0000000000000001.ltx`,
+      Uint8Array.from([1]),
+    );
+    clock = undefined;
+    return { ...h, lastChangeAt };
+  }
+
+  it("checks a staged copy's backup location without staging it again", async () => {
+    const h = await locationHost(2);
+    const { stagedId } = await h.ok(h.stage());
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }),
+    ).rejects.toMatchObject({
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: h.lastChangeAt.toISOString() },
+    });
+    await h.ok(h.send(stagedId, { action: "clock-challenge" }));
+  });
+
+  it("a staged copy whose location is quiet is clear", async () => {
+    const h = await locationHost(11);
+    const { stagedId } = await h.ok(h.stage());
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("a replaced or missing staged copy is refused as for preparation", async () => {
+    const h = await stagedHost();
+    const first = await h.ok(h.stage("event-a"));
+    await h.ok(h.stage("event-b"));
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: first.stagedId as string }),
+    ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "stagedId" } });
+    await expect(
+      h.recovery.checkSource({ kind: "staged", stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }),
+    ).rejects.toMatchObject({ code: "restore.staged_copy_missing" });
   });
 });

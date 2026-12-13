@@ -803,3 +803,105 @@ it("refuses a preparation, and a stage queued behind it, once a restore is stage
   expect(stageRecovery).not.toHaveBeenCalled();
   expect(execute).not.toHaveBeenCalled();
 });
+
+const checkPath = "/setup-api/recovery/source-check";
+function checkRequest(body: unknown, headers = {}) {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  };
+}
+it("answers clear for a quiet source", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app } = fixture({ checkRecoverySource });
+  const response = await app.request(
+    checkPath,
+    checkRequest({ source: { kind: "staged", stagedId } }),
+    tls(),
+  );
+  expect([response.status, await response.json()]).toEqual([200, { status: "clear" }]);
+  expect(checkRecoverySource).toHaveBeenCalledWith(
+    { kind: "staged", stagedId },
+    expect.any(AbortSignal),
+  );
+  const fromCloud = await app.request(checkPath, checkRequest({ source: cloud }), tls());
+  expect([fromCloud.status, await fromCloud.json()]).toEqual([200, { status: "clear" }]);
+  expect(checkRecoverySource).toHaveBeenLastCalledWith(cloud, expect.any(AbortSignal));
+});
+it("refuses a body with any other field", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app } = fixture({ checkRecoverySource });
+  for (const body of [
+    { source: { kind: "staged", stagedId }, preparation },
+    { source: { kind: "staged", stagedId, extra: true } },
+    { source: bucket },
+  ]) {
+    const response = await app.request(checkPath, checkRequest(body), tls());
+    expect([response.status, await response.json()]).toEqual([400, invalidField("body")]);
+  }
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+});
+it("refuses plain http as the preparation route does", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app } = fixture({ checkRecoverySource });
+  const response = await app.request(
+    checkPath,
+    checkRequest({ source: { kind: "staged", stagedId } }),
+  );
+  expect([response.status, await response.json()]).toEqual([
+    403,
+    { error: { code: "setup.owner_required", params: {} } },
+  ]);
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+});
+it("refuses while another setup request runs", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const requestRestart = vi.fn();
+  const { app } = fixture({
+    checkRecoverySource,
+    stageRecovery: vi.fn(async () => ({ stagedId })),
+    stageRestore: async () => {},
+    requestRestart,
+  });
+  expect((await app.request("/setup-api/restore", await restoreRequest())).status).toBe(202);
+  await vi.waitFor(() => expect(requestRestart).toHaveBeenCalledOnce());
+  const response = await app.request(
+    checkPath,
+    checkRequest({ source: { kind: "staged", stagedId } }),
+    tls(),
+  );
+  expect([response.status, await response.json()]).toEqual([
+    409,
+    { error: { code: "setup.already_provisioning", params: {} } },
+  ]);
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+});
+it("refuses a Cloud source without its master key, as preparation does", async () => {
+  const checkRecoverySource = vi.fn(async () => {});
+  const { app, execute } = fixture({ checkRecoverySource });
+  for (const source of [
+    { ...cloud, masterKey: "" },
+    { ...cloud, pointId: "latest" },
+  ]) {
+    const prepared = await app.request(path, request(source), tls());
+    const checked = await app.request(checkPath, checkRequest({ source }), tls());
+    const answer = [checked.status, await checked.json()];
+    expect(answer[0]).toBe(400);
+    expect(answer).toEqual([prepared.status, await prepared.json()]);
+  }
+  expect(checkRecoverySource).not.toHaveBeenCalled();
+  expect(execute).not.toHaveBeenCalled();
+});
+it("keeps the source check unavailable without its host", async () => {
+  const { app } = fixture();
+  const response = await app.request(
+    checkPath,
+    checkRequest({ source: { kind: "staged", stagedId } }),
+    tls(),
+  );
+  expect([response.status, await response.json()]).toEqual([
+    503,
+    { error: { code: "setup.not_ready", params: {} } },
+  ]);
+});

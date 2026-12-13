@@ -45,6 +45,11 @@ export type PrepareRecovery = (
   client: OperationClient,
   signal?: AbortSignal,
 ) => Promise<unknown>;
+export type CheckRecoverySource = (
+  source:
+    { kind: "staged"; stagedId: string } | { kind: "cloud"; pointId: string; masterKey: string },
+  signal?: AbortSignal,
+) => Promise<void>;
 function invalid(field: string): never {
   throw new AppError("setup.request_invalid", { field });
 }
@@ -82,6 +87,20 @@ export function assertOwnerTransport(c: Context): void {
 function stagedId(value: unknown): string {
   if (typeof value !== "string" || !isUuid(value)) invalid("stagedId");
   return value;
+}
+function stagedSource(value: unknown): { kind: "staged"; stagedId: string } {
+  const raw = exact(value, ["kind", "stagedId"]);
+  return { kind: "staged", stagedId: stagedId(raw.stagedId) };
+}
+function cloudSource(value: unknown): { kind: "cloud"; pointId: string; masterKey: string } {
+  const raw = exact(value, ["kind", "pointId", "masterKey"]);
+  if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))
+    invalid("pointId");
+  return {
+    kind: "cloud",
+    pointId: raw.pointId,
+    masterKey: asMasterKey(raw.masterKey, "masterKey"),
+  };
 }
 function contentType(c: Context): string | undefined {
   return c.req.header("Content-Type")?.split(";")[0]?.trim().toLowerCase();
@@ -175,20 +194,12 @@ export function mountRecoveryPreparationApi(
       const rawSource = body.source as Record<string, unknown> | undefined;
       let source: RecoveryPreparationSource;
       if (rawSource?.kind === "staged") {
-        const raw = exact(rawSource, ["kind", "stagedId"]);
-        source = { kind: "staged", stagedId: stagedId(raw.stagedId) };
+        source = stagedSource(rawSource);
       } else if (rawSource?.kind === "bucket") {
         const raw = exact(rawSource, ["kind", "bucket", "masterKey"]);
         source = { kind: "bucket", ...bucketRestoreSource(raw), environment: "copy" };
       } else {
-        const raw = exact(rawSource, ["kind", "pointId", "masterKey"]);
-        if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))
-          invalid("pointId");
-        source = {
-          kind: "cloud",
-          pointId: raw.pointId,
-          masterKey: asMasterKey(raw.masterKey, "masterKey"),
-        };
+        source = cloudSource(rawSource);
       }
       const onBox = (deps.requestFromBox ?? requestFromBox)(c);
       return c.json(
@@ -200,6 +211,22 @@ export function mountRecoveryPreparationApi(
           c.req.raw.signal,
         ),
       );
+    }),
+  );
+  app.post("/setup-api/recovery/source-check", (c) =>
+    options.run(c, log, async () => {
+      c.header("Cache-Control", "no-store");
+      assertOwnerTransport(c);
+      if (deps.checkRecoverySource === undefined || deps.firstSetup === undefined)
+        throw new AppError("setup.not_ready", {});
+      if (options.busy()) throw new AppError("setup.already_provisioning", {});
+      if (contentType(c) !== "application/json") invalid("body");
+      const body = exact(await readFirstFiscalBody(c), ["source"]);
+      const rawSource = body.source as Record<string, unknown> | undefined;
+      const source =
+        rawSource?.kind === "staged" ? stagedSource(rawSource) : cloudSource(rawSource);
+      await deps.checkRecoverySource(source, c.req.raw.signal);
+      return c.json({ status: "clear" });
     }),
   );
 }

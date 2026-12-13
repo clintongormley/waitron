@@ -1463,6 +1463,7 @@ async function bootServer(
         drives: setupDrives,
         stageRecovery: recoveryPreparation.stage,
         discardStagedRecovery: recoveryPreparation.discard,
+        checkRecoverySource: recoveryPreparation.checkSource,
         clearStagedRecovery: recoveryPreparation.clearStaged,
         previewRestore: (request) =>
           previewRecoveryArchive({

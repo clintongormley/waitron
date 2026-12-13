@@ -43,8 +43,13 @@ import type {
   PrepareRecovery,
   StageRecovery,
   DiscardStagedRecovery,
+  CheckRecoverySource,
 } from "./setup-recovery-preparation-api.js";
-import { prepareStreamRestore, type PrepareStreamDeps } from "./restore-stream.js";
+import {
+  prepareStreamRestore,
+  refuseIfArchiveSourceLive,
+  type PrepareStreamDeps,
+} from "./restore-stream.js";
 import type { createCloudRecoveryClient } from "./cloud-recovery.js";
 import type { ArchiveRequest } from "./restore-request.js";
 import type { RestoreTarget } from "./restore-gate.js";
@@ -456,6 +461,7 @@ export function createSetupRecoveryPreparation(
 ): PrepareRecovery & {
   stage: StageRecovery;
   discard: DiscardStagedRecovery;
+  checkSource: CheckRecoverySource;
   clearStaged(): Promise<void>;
 } {
   const interactive = createInteractiveRecoveryPreparation(options);
@@ -495,45 +501,65 @@ export function createSetupRecoveryPreparation(
   const missingStaged = (): never => {
     throw new AppError("restore.staged_copy_missing", {});
   };
+  const useStaged = async <T>(
+    stagedId: string,
+    eventId: string | undefined,
+    use: (entry: StagedCopy) => Promise<T>,
+  ): Promise<T> => {
+    const entry = await live();
+    if (replaced.has(stagedId)) return refuseStaged();
+    if (entry?.id !== stagedId) return missingStaged();
+    if (eventId !== undefined && entry.eventId !== eventId) return refuseStaged();
+    entry.users += 1;
+    touch(entry);
+    try {
+      return await use(entry);
+    } finally {
+      entry.users -= 1;
+      if (entry.retired) await release(entry);
+      else touch(entry);
+    }
+  };
+  const fromArchive = async <T>(
+    input: ArchiveRequest<RestoreTarget>,
+    use: (copy: ValidatedArtifact) => Promise<T>,
+  ): Promise<T> => {
+    const copy =
+      input.kind === "archive-file"
+        ? await validateArtifactFile({ ...options, ...input })
+        : await validateArtifact({ ...options, ...input });
+    try {
+      return await use(copy);
+    } finally {
+      await copy.discard();
+    }
+  };
+  const fromCloud = <T>(
+    source: { pointId: string; masterKey: string },
+    use: (copy: ValidatedArtifact) => Promise<T>,
+  ): Promise<T> => {
+    if (options.cloudRecovery === undefined) throw new AppError("setup.not_ready", {});
+    return options.cloudRecovery.preview(
+      (input) => fromArchive({ ...input, masterKey: source.masterKey }, use),
+      source.pointId,
+    );
+  };
   const prepare: PrepareRecovery = async (source, request, hold, client, signal) => {
-    const archive = async (input: ArchiveRequest<RestoreTarget>) => {
-      const copy =
-        input.kind === "archive-file"
-          ? await validateArtifactFile({ ...options, ...input })
-          : await validateArtifact({ ...options, ...input });
-      try {
-        return await interactive.prepare(copy, copy.sourceId!, request, hold, client);
-      } finally {
-        await copy.discard();
-      }
-    };
     if (source.kind === "staged") {
-      const entry = await live();
-      if (replaced.has(source.stagedId)) return refuseStaged();
-      if (entry?.id !== source.stagedId) return missingStaged();
-      if (entry.eventId !== request.binding.eventId) return refuseStaged();
-      entry.users += 1;
-      touch(entry);
-      try {
-        return await interactive.prepare(
+      return useStaged(source.stagedId, request.binding.eventId, (entry) =>
+        interactive.prepare(
           { ...entry.copy, databasePath: entry.working, discard: async () => {} },
           entry.copy.sourceId,
           request,
           hold,
           client,
           entry,
-        );
-      } finally {
-        entry.users -= 1;
-        if (entry.retired) await release(entry);
-        else touch(entry);
-      }
+        ),
+      );
     }
     if (source.kind === "cloud") {
-      if (options.cloudRecovery === undefined) throw new AppError("setup.not_ready", {});
-      return options.cloudRecovery.preview(
-        (input) => archive({ ...input, masterKey: source.masterKey }),
-        source.pointId,
+      return fromCloud(source, (copy) =>
+        interactive.prepare(copy, copy.sourceId!, request, hold, client),
       );
     }
     const prepared = await prepareStreamRestore({
@@ -598,10 +624,23 @@ export function createSetupRecoveryPreparation(
     const entry = staged;
     if (entry !== undefined && entry.id === stagedId) await drop(entry);
   };
+  const checkLive = (validated: ValidatedArtifact) =>
+    refuseIfArchiveSourceLive({
+      validated,
+      stateDir: options.stateDir,
+      oldBoxGone: false,
+      now: options.bucket.now,
+      openStore: options.bucket.openStore,
+    });
+  const checkSource: CheckRecoverySource = async (source) => {
+    if (source.kind === "staged")
+      return useStaged(source.stagedId, undefined, (entry) => checkLive(entry.copy));
+    return fromCloud(source, checkLive);
+  };
   const clearStaged = async () => {
     const entry = staged;
     if (entry !== undefined) await drop(entry);
     await clearStagedRecoveries(options.stagingDir);
   };
-  return Object.assign(prepare, { stage, discard, clearStaged });
+  return Object.assign(prepare, { stage, discard, checkSource, clearStaged });
 }
