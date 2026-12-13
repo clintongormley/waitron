@@ -387,6 +387,10 @@ export function byQuantityWithin(
 
 type Member = { row: Part; quantity: number };
 
+/** A cluster of at most this many parts is re-costed whole, cheaper than building its tally. A
+ * cluster's parts only grow, so one with a tally never comes back under it. */
+const UNTALLIED_PARTS = 4;
+
 const priced = ({ row }: Member) => [row.unit, row.priceQuantity, row.unitPrecision];
 
 /** What a filed row of `quantity` at `row`'s price costs. */
@@ -756,23 +760,29 @@ export function workOutBillDiscounts(
     let takes = shares.reduce((sum, { reduction }) => sum + decimalToCents(reduction), 0);
     const spreadTakes = (filed: number) =>
       discount.action === "discount_amount" && took !== filed ? { spreadTakes: took } : {};
-    // The dishes whose filed rows the discount moves, by cluster: an extra moves its dish's.
+    // The dishes whose filed rows the discount moves, by tallied cluster: an extra moves its dish's.
     const touched = new Map<string, Set<Part>>();
     if (bound) {
-      for (const { row } of shares) {
-        const dish = row.parentLineId === null ? row : partsOf(row.parentLineId)[0]!;
-        const cluster = clusterOf(dish);
-        touched.set(cluster, (touched.get(cluster) ?? new Set()).add(dish));
-      }
+      const sharesByCluster = new Map<string, PricedShare<Subject>[]>();
+      shares.forEach((share) => listUnder(sharesByCluster, clusterOf(share.row), share));
       const piecesOf = piecesWith(shares);
       let drop = 0;
-      touched.forEach((dishes, cluster) => {
-        const tally = tallyOf(cluster);
+      sharesByCluster.forEach((own, cluster) => {
+        const members = partsByCluster.get(cluster)!;
+        if (members.length <= UNTALLIED_PARTS) {
+          drop += filedTotal(written(members, [])) - filedTotal(written(members, own));
+          return;
+        }
+        const dishes = new Set(
+          own.map(({ row }) => (row.parentLineId === null ? row : partsOf(row.parentLineId)[0]!)),
+        );
+        touched.set(cluster, dishes);
         const joining = [...dishes].flatMap((dish) => {
           const [first, ...rest] = piecesOf(dish);
           const extras = extrasOfDish(dish).flatMap(piecesOf);
           return [{ dish: first!, extras }, ...rest.map((piece) => ({ dish: piece, extras: [] }))];
         });
+        const tally = tallyOf(cluster);
         drop += tally.total - tally.totalAfter(dishes, joining);
       });
       if (drop < 0 || (drop === 0 && takes > 0)) {
@@ -782,10 +792,10 @@ export function workOutBillDiscounts(
     }
     const firstNew = parts.length;
     const moved = apply(shares);
-    if (bound) {
+    if (touched.size > 0) {
       const now = new Map([...touched].map(([cluster, dishes]) => [cluster, [...dishes]]));
       for (const piece of parts.slice(firstNew)) {
-        if (piece.parentLineId === null) now.get(clusterOf(piece))!.push(piece);
+        if (piece.parentLineId === null) now.get(clusterOf(piece))?.push(piece);
       }
       now.forEach((dishes, cluster) =>
         tallies.get(cluster)!.move(touched.get(cluster)!, dishes.map(tallied)),
