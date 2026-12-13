@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -336,6 +336,33 @@ describe("Current orders and Sent service", () => {
     expect(serves.map((event) => event.detail)).toEqual([
       { items: [{ lineId: "l-burger", quantity: "1" }] },
     ]);
+  });
+
+  it("keeps the original Done deadline when a member of staff starts a draft", async () => {
+    const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+    onTestFinished(() => {
+      steady.mockRestore();
+    });
+    const snapshot = (dish: typeof steak) =>
+      current({ groups: [currentGroup("g1", 1, "fired", [dish])], ungrouped: [] });
+    const { el } = await mountSent({ draftStore: null, currentOrders: snapshot(steak) });
+    const served = { ...steak, servedQuantity: "1.000", servedAt: new Date(now).toISOString() };
+    el.currentOrders = snapshot(served);
+    await el.updateComplete;
+    await sentPanelFor(el);
+    const done = '[data-done] [data-sent-section="g1"]';
+    expect(sq(el, done)).toBeNull();
+
+    steady.mockReturnValue(9999);
+    el.draftStore = new DraftStore();
+    await el.updateComplete;
+    const panel = await sentPanelFor(el);
+    expect(sq(el, done)).toBeNull();
+
+    steady.mockReturnValue(10000);
+    panel.requestUpdate();
+    await panel.updateComplete;
+    expect(sq(el, done)).not.toBeNull();
   });
 
   it("takes back what was marked served: a row of one at once, more than one asking how many", async () => {

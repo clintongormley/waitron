@@ -1032,6 +1032,7 @@ it("draws the arrow level with the price on a row with a second line, and centre
     expect(row.querySelector(".row-more")).toBeNull();
     expect(icon(line)).toBeCloseTo(row.getBoundingClientRect().top + row.clientHeight / 2, 0);
     level(line);
+    expect(find(el, arrow(line))!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
   await tap(el, `li:not([data-sent-portion]) [data-sent-row="bravas"]`);
   expect(find(el, "li[data-open] [data-sent-serve]")).not.toBeNull();

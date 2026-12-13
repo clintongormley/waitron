@@ -122,9 +122,9 @@ export class TillSentOrders extends LitElement {
     row: SentRow,
     price: string,
   ) => TemplateResult | typeof nothing;
+  @property({ attribute: false }) courseCompletion = new CourseCompletion();
   #opening = "";
   #doneOpen = false;
-  readonly #courses = new CourseCompletion();
   readonly #courseOpen = new Map<string, boolean>();
   readonly #open = new OpenSentRow();
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
@@ -281,7 +281,10 @@ export class TillSentOrders extends LitElement {
     if (this.#headingPress && !this.#canReorder(this.#headingPress.expected))
       this.#releaseHeading();
     const model = this.#model();
-    this.#courses.update(opening, model === null ? null : (this.#pressedModel ?? model).sections);
+    this.courseCompletion.update(
+      opening,
+      model === null ? null : (this.#pressedModel ?? model).sections,
+    );
     const rows = this.#rowsOfModel();
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
@@ -302,7 +305,7 @@ export class TillSentOrders extends LitElement {
   #closeFoldedRow(row: Element, focused: Element | null): void {
     const id = row.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
     if (id === undefined) return;
-    const completed = this.#courses.done.some(({ section }) => courseKey(section) === id);
+    const completed = this.courseCompletion.done.some(({ section }) => courseKey(section) === id);
     if (completed ? this.#doneOpen : (this.#courseOpen.get(id) ?? !this.hasDraft)) return;
     this.#open.close();
     this.#unfolded = undefined;
@@ -330,7 +333,10 @@ export class TillSentOrders extends LitElement {
     if (this.now !== undefined) return;
     const sections = this.#model()?.sections ?? [];
     const ready = sections.some((section) => section.rows.some((row) => row.state === "ready"));
-    const delay = Math.min(this.#courses.next - performance.now(), ready ? 20_000 : Infinity);
+    const delay = Math.min(
+      this.courseCompletion.next - performance.now(),
+      ready ? 20_000 : Infinity,
+    );
     if (Number.isFinite(delay)) this.#ageTimer = setTimeout(() => this.requestUpdate(), delay);
     const dueAt = reminderDueAt(this.#current()?.reminder);
     if (Number.isFinite(dueAt)) {
@@ -965,7 +971,7 @@ export class TillSentOrders extends LitElement {
     if (!model || !this.#drawn) return nothing;
     const expected = this.#heldOrder()!;
     const now = this.#displayNow();
-    const courses = this.#courses;
+    const courses = this.courseCompletion;
     const saved =
       this.tablePayFirst &&
       model.sections.some(({ group, rows }) => group === null && rows.some(rowAwaitsPayment));

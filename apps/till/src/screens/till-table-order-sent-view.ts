@@ -21,6 +21,7 @@ import { optionAnswers } from "../widgets/option-snapshot.js";
 import { allergyMark } from "../widgets/party-allergy-mark.js";
 import { lineTotal } from "../widgets/price-was.js";
 import { sentFallbackRows } from "../widgets/sent-row-prices.js";
+import { CourseCompletion } from "../widgets/sent-course-sections.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
 import type { DishSources } from "./table-order-sources.js";
@@ -49,6 +50,9 @@ interface SentViewOptions {
 }
 
 export class TableOrderSentView {
+  // Switching between service and drafting replaces the sent list within the same bill visit.
+  readonly #courseCompletion = new CourseCompletion();
+
   constructor(private readonly options: SentViewOptions) {}
 
   render(hasDraft = false): TemplateResult {
@@ -66,6 +70,7 @@ export class TableOrderSentView {
       }
       ${host.currentOrders === null ? this.#sentFallback() : nothing}
       <till-sent-orders
+        .courseCompletion=${this.#courseCompletion}
         .hasDraft=${hasDraft}
         .tablePayFirst=${host.tablePayFirst}
         .allergy=${this.options.allergy}
