@@ -1005,6 +1005,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line).
 
+### A code from an email
+
+- **Dashboard:** one ordinary filled field (`wt-input`), never separate boxes. A wrong or out-of-date code says "This code is incorrect or no longer valid." and never which of the two. On the sign-in card that line sits above the button and marks no field; in Account settings it sits under the code field.
+- **Till:** six boxes over the till's one keypad (frame `s4-till-code` for the boxes; the keys are the square ones with Clear, as in PIN and approval steps).
+- **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` §6); as built on the Dashboard, 13 Dec 2026 13:43, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-2248-d-a2010-cut2-reset-code.md`, #5902).
+
 ### Focus ring
 
 - **Use:** one ring on every screen, `--wt-focus-ring`: 2px of Waitron Teal, Sky on dark screens. It shows where the keyboard is: after Tab, an arrow or another navigation key, or when Enter or Space presses a control. A tap or click clears it, and typing in a field afterwards does not bring it back.
@@ -1430,7 +1436,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   buttons in the window's footer; no dashboard frame draws it.
 - **Account menu, Account settings, password codes:** `mockups/2026-12-11-a2010-account-section/png/`
   `d1`, `d2`, `d2b`, `d3`, `d4`. Spec: `2026-12-11-a2010-account-section-design.md` §5–6. Approved
-  11 Dec. Later words win over `shots/nav-a1606-…` for the account menu's rows.
+  11 Dec. Later words win over `shots/nav-a1606-…` for the account menu's rows. As built, `d4` opens
+  "If there is an account for …" for every address, counts down in the resend link, and has Change
+  email address under it.
 - **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
   `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec. Later words win
   over the number step's picture: the grey note is gone, leaving "Tap the number {name} is showing."
