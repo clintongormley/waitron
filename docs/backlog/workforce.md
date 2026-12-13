@@ -145,8 +145,7 @@ screens were approved on 11 December. Check your times now shows one plain line 
 hours is one window holding the whole day, and Answer later is counted on the person's name and
 My hours. Still to build:
 
-- **Till use outside the clocked times:** Fix my hours from a till use (change the clock-in or
-  clock-out, or add a separate shift). The rota-shift card opens the whole-day window then.
+- **The rota-shift card's Fix my hours** opens the whole-day window.
 - **I'm not working** at sign-in for a person who is clocked out, recording no till use.
 
 ## Decisions and deliberate limits
