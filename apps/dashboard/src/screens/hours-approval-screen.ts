@@ -258,7 +258,7 @@ export class HoursApprovalScreen extends LitElement {
       this.#linkedDay = undefined;
       this.#editor.close();
       await this.updateComplete;
-      if (!this.#atDay(personId, date)) return;
+      if (!this.#atDay(personId, date) || !this.lookups) return;
     }
     if (personId === null && date === null) return;
     if (this.#blocked || this.#editor.open) {

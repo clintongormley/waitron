@@ -219,19 +219,57 @@ it("uses the saved Hours day to choose the pay period on first load", async () =
   expect(requests).toContain("/management-api/attendance/hours?kind=pay-period&date=2025-11-17");
 });
 
-it("gives a dismissible Hours refusal for a missing worker without reading the day", async () => {
+it("clears a saved Hours address when its day read is refused", async () => {
   const { el, requests } = await mount(
     ["workforce"],
     ["workforce.correct"],
     "supervisor",
-    "/hours/person/gone/day/2026-01-05",
+    hoursDayAddress,
+    [],
+    () => Response.json({ error: { code: "authorization.not_permitted" } }, { status: 403 }),
   );
   const root = hoursScreen(el);
   await expect
     .poll(() => root.querySelector("wt-banner")?.getAttribute("variant"))
     .toBe("floating-dismissible");
   expect(location.pathname).toBe("/hours");
-  expect(requests.filter((path) => path.includes("/attendance/day?"))).toEqual([]);
+  expect(requests).toContain("/management-api/attendance/day?personId=worker&date=2026-01-05");
+  expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+});
+
+it("protects the export draft when an Hours link changes the selected worker", async () => {
+  const { el } = await mount(
+    ["workforce", "workforce-es"],
+    ["workforce.correct", "report.export"],
+    "manager",
+    "/hours",
+  );
+  const root = hoursScreen(el);
+  await expect.poll(() => root.querySelector("[data-export]")).not.toBeNull();
+  await userEvent.click(root.querySelector("[data-export]")!);
+  const dialog = root.querySelector("dashboard-attendance-export-dialog")!;
+  await expect.poll(() => dialog.shadowRoot!.querySelector('[name="exportFrom"]')).not.toBeNull();
+  await change(dialog.shadowRoot!, "exportFrom", "2020-01-01");
+  await dialog.updateComplete;
+  const destination = "/hours/person/retained/day/2026-01-05";
+  const navigation = navigationGuardFor(window)!.write(new URL(destination, location.origin));
+  const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question.open).toBe(true);
+  expect(location.pathname).toBe("/hours");
+  expect(dialog.shadowRoot!.querySelector('[name="exportFrom"]')).toHaveProperty(
+    "value",
+    "2020-01-01",
+  );
+  question.dispatchEvent(
+    new CustomEvent("wt-unsaved-choice", {
+      detail: { decision: "discard" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await navigation;
+  expect(location.pathname).toBe(destination);
+  expect(root.querySelector('[name="attendancePerson"]')).toHaveProperty("value", "retained");
 });
 
 it("keeps a month-close draft when opening an Hours day and protects an Edit draft on Back", async () => {

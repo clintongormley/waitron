@@ -46,8 +46,8 @@ refusal below Hours, with the localized date and worker refusals already used on
    same address rereads its day. Back to the plain list closes the linked day and keeps the picker
    choice. Period or picker changes, Details and a lost worker release the old read and clear the
    address through the guard’s `rewrite`. Forget the linked day before `rewrite` notifies the
-   screen, so the callback leaves the new Details read alone. If `rewrite` reports busy, leave
-   the active navigation alone and recheck the stale address on the next accepted navigation.
+   screen, so the callback leaves the new Details read alone. A busy navigation keeps control
+   of its address. Check the next accepted address against the current list as usual.
 3. Follow To approve’s separate day `QueryController` so clearing its error leaves other reads’
    errors intact. Keep the separate day read in the editor’s wait after a save. Clear a bad saved
    address on invalid date, missing worker or a definitive day refusal (`attendance.invalid` or

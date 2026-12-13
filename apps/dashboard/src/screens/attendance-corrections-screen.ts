@@ -121,7 +121,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private dayError: { error: unknown } | null = null;
   @state() private addressRefusal = "";
   #openedDay?: { personId: string; date: string; linked: boolean };
-  #retiredAddress?: string;
   #scrollToDay = false;
   readonly #url = new UrlStateController(this, () => this.#restoreDay(), dashboardPath);
   readonly #listRefusals = new ListRefusalActions(
@@ -238,7 +237,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
     for (const slot of ["lookups", "hours"]) this.#queries.release(slot);
     this.#forgetDay();
     this.#listRefusals.clear();
-    this.#retiredAddress = undefined;
     this.hours = null;
     const addressedDate = this.#url.read("dashboard") === "hours" ? this.#url.read("day") : null;
     this.periodDate = addressedDate && isCalendarDate(addressedDate) ? addressedDate : "";
@@ -557,7 +555,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
       void this.#url.write({ dayPerson: null, day: null }, true);
       return;
     }
-    this.#retiredAddress = guard.href;
     const url = new URL(guard.href);
     url.pathname = "/hours";
     guard.rewrite(url);
@@ -569,12 +566,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   #restoreDay(): void {
     if (this.#url.read("dashboard") !== "hours") return;
-    const address = navigationGuardFor(window)?.href;
-    if (this.#retiredAddress && this.#retiredAddress === address) {
-      this.#clearAddress();
-      return;
-    }
-    this.#retiredAddress = undefined;
     const personId = this.#url.read("dayPerson");
     const date = this.#url.read("day");
     if (this.#openedDay?.linked) {

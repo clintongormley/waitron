@@ -537,8 +537,8 @@ On Dashboard **To approve**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
 picker’s `openDay` callback. The browser handles opening the link in another tab.
 On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline
-day link as the picker. A plain click still emits `hours-day`. The Hours screen keeps the
-displayed period on an in-place open and reads the linked day’s period on a fresh visit.
+day link as the picker. A plain click still emits `hours-day`. Opening in place or using browser
+history within Hours keeps the displayed period. A fresh visit reads the linked day’s period.
 `scripts/read-error-retry.test.ts` checks for direct retry controls in Till and Dashboard markup and
 Dashboard modules, including common retry translation keys. Its opening comment lists the forms
 it misses.
