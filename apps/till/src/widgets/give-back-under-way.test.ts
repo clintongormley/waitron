@@ -962,7 +962,11 @@ describe("a card", () => {
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     root(el).querySelector<HTMLElement>("[data-record]")!.click();
     await el.updateComplete;
-    expect(root(el).querySelector("[data-terminal-error]")).not.toBeNull();
+    const terminalError = root(el).querySelector("[data-terminal-error]")!;
+    const confirmation = root(el).querySelector("wt-switch[name=terminal-done]")!;
+    expect
+      .soft(terminalError.getBoundingClientRect().top - confirmation.getBoundingClientRect().bottom)
+      .toBe(4);
     expect(root(el).querySelector("[data-record]")!.closest("wt-form-actions")!.error).toBe("");
     expect(api.listApprovers).not.toHaveBeenCalled();
 

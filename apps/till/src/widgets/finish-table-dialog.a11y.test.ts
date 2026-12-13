@@ -92,6 +92,19 @@ for (const locale of ["en-GB", "es-ES"]) {
         confirm.click();
         await el.updateComplete;
         expect(root.querySelector("wt-form-actions")!.error).not.toBe("");
+        const message = root.querySelector("fieldset [role=alert]")!;
+        const lastAnswer = message.previousElementSibling!;
+        expect
+          .soft(message.getBoundingClientRect().top - lastAnswer.getBoundingClientRect().bottom)
+          .toBe(4);
+        expect
+          .soft(parseFloat(getComputedStyle(message).fontSize))
+          .toBe(0.75 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+        expect
+          .soft(
+            getComputedStyle(root.querySelector("legend [aria-hidden=true]")!).marginInlineStart,
+          )
+          .toBe("4px");
         await expectNoA11yViolations(host);
         await userEvent.click(
           page.elementLocator(root.querySelector<HTMLElement>('input[value="no"]')!),

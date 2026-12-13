@@ -55,7 +55,7 @@ export const itemsPayStyles = css`
     margin-inline: calc(-1 * var(--wt-space-3));
   }
 
-  .choice[data-items-quiet] :is(legend, .field-error) {
+  .choice[data-items-quiet] :is(legend, [data-error-for="lines"]) {
     margin-inline: var(--wt-space-4);
   }
 
@@ -272,7 +272,7 @@ export function itemsField(field: ItemsField): TemplateResult {
     ${
       error === undefined
         ? nothing
-        : html`<p class="field-error" id="lines-error" data-error-for="lines">${error}</p>`
+        : html`<p class="error" id="lines-error" data-error-for="lines">${error}</p>`
     }
   </fieldset>`;
 }

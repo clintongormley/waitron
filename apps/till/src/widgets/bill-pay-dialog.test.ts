@@ -1678,6 +1678,7 @@ describe("till-bill-pay-dialog: its own checks", () => {
     const items = root(el).querySelector("[data-pay-lines]")!;
     const itemsError = root(el).querySelector('[data-error-for="lines"]')!;
     expect(text(itemsError)).toBe(t("bill_pay.items_required"));
+    expect.soft(getComputedStyle(itemsError).contain).toBe("inline-size");
     expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
     await expect.poll(() => root(el).activeElement).toBe(items);
@@ -1880,11 +1881,13 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       if (method === "card") await pick(el, "method", "card");
       el.refusal = { code: "management.request_invalid", field: refused };
       await el.updateComplete;
-      expect(
-        name === "people"
-          ? text(root(el).querySelector('[name="people"] + .field-error'))
-          : field(el, name)!.error,
-      ).toBe(codeMessage("management.request_invalid"));
+      if (name === "people") {
+        const message = root(el).querySelector('[name="people"] + p')!;
+        expect(text(message)).toBe(codeMessage("management.request_invalid"));
+        expect.soft(getComputedStyle(message).contain).toBe("inline-size");
+      } else {
+        expect(field(el, name)!.error).toBe(codeMessage("management.request_invalid"));
+      }
     },
   );
 

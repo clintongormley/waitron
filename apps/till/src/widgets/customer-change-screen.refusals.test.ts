@@ -164,6 +164,11 @@ describe("Change customer's refusals", () => {
     await press(screen, api);
     const line = screen.shadowRoot!.querySelector("till-corrective-choice")!;
     expect(line.error).toBe(t("give_back.corrective_printer_invalid"));
+    const message = line.shadowRoot!.querySelector("[data-corrective-error]")!;
+    const change = line.shadowRoot!.querySelector("[data-corrective-change]")!;
+    expect
+      .soft(message.getBoundingClientRect().top - change.getBoundingClientRect().bottom)
+      .toBe(4);
     expect(invoiceMessage(screen)).toBe("");
   });
 

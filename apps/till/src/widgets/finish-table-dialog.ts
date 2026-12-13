@@ -5,6 +5,7 @@ import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/share
 import {
   baseStyles,
   draftScopeFor,
+  fieldStyles,
   focusFirstInvalid,
   submitOnEnter,
   type DraftScope,
@@ -37,6 +38,7 @@ export class TillFinishTableDialog extends LitElement {
   static override styles = [
     baseStyles,
     tickStyles,
+    fieldStyles,
     css`
       .body,
       .dish {
@@ -77,10 +79,6 @@ export class TillFinishTableDialog extends LitElement {
       }
       .finish-footer wt-form-actions {
         padding-inline: var(--wt-space-4);
-      }
-      .required,
-      .error {
-        color: var(--wt-color-danger);
       }
     `,
   ];

@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { fieldStyles } from "@waitron/ui";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { compactPadWidth } from "./numeric-pad.js";
@@ -10,6 +11,8 @@ export { typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** The Give money back window's look, shared by its steps and the under-way view. */
 export const giveBackStyles = css`
+  ${fieldStyles}
+
   wt-dialog[data-approval-covered] {
     --wt-dialog-scrim: transparent;
   }
@@ -39,9 +42,8 @@ export const giveBackStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .error {
-    color: var(--wt-color-danger);
-    font-size: var(--wt-font-size-sm);
+  .terminal-confirmation {
+    display: grid;
   }
   .payout-method {
     padding-inline-start: var(--wt-space-4);

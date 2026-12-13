@@ -2603,9 +2603,11 @@ describe("sending", () => {
     const record = root(el).querySelector<HTMLElement>("[data-record]")!;
     record.click();
     await el.updateComplete;
-    expect(text(root(el).querySelector("[data-terminal-error]"))).toBe(
-      t("give_back.terminal_required"),
-    );
+    const terminalError = root(el).querySelector("[data-terminal-error]")!;
+    expect(text(terminalError)).toBe(t("give_back.terminal_required"));
+    expect
+      .soft(terminalError.getBoundingClientRect().top - done.getBoundingClientRect().bottom)
+      .toBe(4);
     expect(record.closest("wt-form-actions")!.error).toBe("");
     expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(t("form.fix_fields"));
     expect(api.listApprovers).not.toHaveBeenCalled();

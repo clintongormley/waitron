@@ -618,9 +618,9 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     el.shadowRoot!.querySelectorAll<HTMLElement>("[data-cash-tile]")[0]!.click();
     await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20.80" });
     await answer({ cash: shareOf3, refusal: short });
-    expect(el.shadowRoot!.querySelector("#cash-error")!.textContent!.trim()).toBe(
-      t("bill_pay.tendered_short"),
-    );
+    const tileError = el.shadowRoot!.querySelector("#cash-error")!;
+    expect(tileError.textContent!.trim()).toBe(t("bill_pay.tendered_short"));
+    expect.soft(getComputedStyle(tileError).marginBlockStart).toBe("4px");
     expect(status.textContent!.trim()).toBe(t("bill_pay.tendered_short"));
     await expectNoA11yViolations(host);
 

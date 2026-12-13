@@ -288,6 +288,12 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await vi.waitFor(() =>
       expect(choiceOf(el).shadowRoot!.querySelector("[data-corrective-error]")).not.toBeNull(),
     );
+    const choice = choiceOf(el).shadowRoot!;
+    const message = choice.querySelector("[data-corrective-error]")!;
+    const change = choice.querySelector("[data-corrective-change]")!;
+    expect
+      .soft(message.getBoundingClientRect().top - change.getBoundingClientRect().bottom)
+      .toBe(4);
     await expectNoA11yViolations(host);
   });
 

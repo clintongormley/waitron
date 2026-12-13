@@ -5,6 +5,7 @@ import { isValidEmail } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
+  fieldStyles,
   focusFirstInvalid,
   saveActionState,
   submitOnEnter,
@@ -204,12 +205,13 @@ export function correctiveLine(
 export class TillCorrectiveChoice extends LitElement {
   static override styles = [
     baseStyles,
+    fieldStyles,
     css`
       :host {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
+        column-gap: var(--wt-space-3);
       }
       p {
         margin: 0;
@@ -223,10 +225,8 @@ export class TillCorrectiveChoice extends LitElement {
         display: inline-block;
         max-width: 100%;
       }
-      .error {
+      [data-corrective-error] {
         flex-basis: 100%;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
     `,
   ];
