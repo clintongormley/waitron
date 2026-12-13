@@ -487,6 +487,7 @@ export async function applyCounterAllergyPatch(
   patch: AllergyPatch,
   operatorId: string,
   portions: readonly string[][],
+  refs?: readonly AllergyLineRef[],
 ): Promise<void> {
   await writeAllergyPatch(
     tx,
@@ -494,7 +495,7 @@ export async function applyCounterAllergyPatch(
     patch,
     operatorId,
     portions.map(([first], lineIndex) => ({
-      ref: { kind: "submitted", groupIndex: 0, lineIndex },
+      ref: refs?.[lineIndex] ?? { kind: "submitted", groupIndex: 0, lineIndex },
       workingLineId: first!,
       draftLineId: null,
     })),

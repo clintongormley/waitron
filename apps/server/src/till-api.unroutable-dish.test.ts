@@ -1217,6 +1217,77 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     );
   });
 
+  it("assigns the saved dish and both new portions when paying a retrieved order", async () => {
+    const made = await strandedDish("Retrieved meal");
+    const id = randomUUID();
+    await park(id, [made]);
+    const url = `/api/working-orders/${id}`;
+    const headers = { "content-type": "application/json", cookie: session };
+    const order = await (await app.request(url, { headers })).json();
+    const stored = order.lines[0].workingOrderLineId;
+    const saved = await app.request(url, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        dining: "eat_in",
+        revision: order.revision,
+        lines: [
+          { menuItemId: made.counterOffer, quantity: "1", workingOrderLineId: stored },
+          { menuItemId: made.counterOffer, quantity: "2" },
+        ],
+        allergy: {
+          party: {
+            answer: "allergies",
+            guests: [{ who: "Guest", allergens: { milk: {} }, note: "" }],
+          },
+          ticks: [
+            { line: { kind: "working", id: stored }, guestIndex: 0 },
+            { line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 },
+          ],
+        },
+      }),
+    });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    const lines = await inTx(v, (tx) =>
+      tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, id)),
+    );
+    expect(lines).toHaveLength(3);
+    const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }));
+    expect(snapshot.ticks.map((tick) => tick.workingLineId).sort()).toEqual(
+      lines.map((line) => line.id).sort(),
+    );
+  });
+
+  it("saves None on an unchanged retrieved basket as a new revision", async () => {
+    const made = await strandedDish("Unchanged meal");
+    const id = randomUUID();
+    await park(id, [made], "Window");
+    const url = `/api/working-orders/${id}`;
+    const headers = { "content-type": "application/json", cookie: session };
+    const order = await (await app.request(url, { headers })).json();
+    const saved = await app.request(url, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        dining: "eat_in",
+        label: "Window",
+        revision: order.revision,
+        lines: [
+          {
+            menuItemId: made.counterOffer,
+            quantity: "1",
+            workingOrderLineId: order.lines[0].workingOrderLineId,
+          },
+        ],
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      }),
+    });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    expect(await saved.json()).toMatchObject({ revision: order.revision + 1 });
+    const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }));
+    expect(snapshot.answer).toBe("none");
+  });
+
   it("keeps a saved Counter answer and identifies the unsent dish on reload", async () => {
     const made = await strandedDish("Saved meal");
     const id = randomUUID();

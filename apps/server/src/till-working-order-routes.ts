@@ -200,6 +200,7 @@ export function mountTillWorkingOrderRoutes(
       const id = requireUuidId(c.req.param("id"), "working_order.not_open");
       await gateZones(deps, session, [{ orderId: id }]);
       const body = await readJsonBody<{
+        allergy?: AllergyPatch;
         lines: (
           | ({
               menuItemId: string;
@@ -250,6 +251,7 @@ export function mountTillWorkingOrderRoutes(
             revision: expected,
             operatorId: personId,
             expectedEdit: body.expectedEdit,
+            allergy: body.allergy,
             zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
             lateSend: late,
             changedDishDiscounts,

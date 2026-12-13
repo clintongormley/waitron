@@ -138,13 +138,15 @@ export async function saveHeldOrderIn(
   });
   const order = await readEditableOrder(tx, id);
   if (req.lines.length === 0) throw new AppError("sale.empty_basket", {});
+  if (req.allergy !== undefined && partyId !== null) throw invalid("allergy");
   const byId = new Map(order.parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
   const edits: { parent: EditableParent; intent: LineIntent }[] = [];
   const fresh: (RequestedLine | CustomOrderLine)[] = [];
   const swaps: VariantSwap[] = [];
   const swapped = new Set<string>();
-  for (const line of req.lines) {
+  const freshIndexes: number[] = [];
+  for (const [lineIndex, line] of req.lines.entries()) {
     if (isStoredCustomLine(line)) {
       // Matched by id alone, and only to a stored custom line: its name, price and rate stay.
       assertStoredCustomShape(line);
@@ -167,6 +169,7 @@ export async function saveHeldOrderIn(
       // This shape is always a new line: naming a stored line beside it would re-price that line
       // from the request.
       if (Object.hasOwn(line, "workingOrderLineId")) throw invalid("lines");
+      freshIndexes.push(lineIndex);
       fresh.push(line);
       continue;
     }
@@ -174,6 +177,7 @@ export async function saveHeldOrderIn(
       line.workingOrderLineId === undefined ? undefined : byId.get(line.workingOrderLineId);
     if (parent?.custom === true) throw invalid("lines");
     if (parent === undefined || claimed.has(parent.id) || parent.productId === null) {
+      freshIndexes.push(lineIndex);
       fresh.push(line);
       continue;
     }
@@ -196,6 +200,7 @@ export async function saveHeldOrderIn(
         if (parent.adjusted && compareDecimal(decimal(line.quantity), parent.quantity) > 0) {
           const { workingOrderLineId, ...added } = line;
           void workingOrderLineId;
+          freshIndexes.push(lineIndex, lineIndex);
           fresh.push({ ...line, quantity: parent.quantity });
           fresh.push({
             ...added,
@@ -204,6 +209,7 @@ export async function saveHeldOrderIn(
           continue;
         }
       }
+      freshIndexes.push(lineIndex);
       fresh.push(line);
       continue;
     }
@@ -227,6 +233,13 @@ export async function saveHeldOrderIn(
       edits,
       removed: order.parents.filter((parent) => !claimed.has(parent.id)),
       fresh,
+      allergy:
+        req.allergy === undefined
+          ? undefined
+          : {
+              patch: req.allergy,
+              freshIndexes,
+            },
       // A stored line another basket line then claimed is not removed, so not swapped.
       swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
       changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
@@ -249,14 +262,9 @@ export async function saveHeldOrderIn(
       })
       .where(eq(workingOrders.id, id));
   }
-  const revision = await countEdit(
-    tx,
-    id,
-    req.revision,
-    changed || relabelled,
-    !changed || chargesUnchanged,
-  );
-  return { revision, changed: changed || relabelled, at };
+  const edited = changed || relabelled || req.allergy !== undefined;
+  const revision = await countEdit(tx, id, req.revision, edited, !changed || chargesUnchanged);
+  return { revision, changed: edited, at };
 }
 /**
  * Edit ONE dish line of an OPEN order made from the copy at `revision`, by the rules
