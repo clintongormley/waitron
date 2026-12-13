@@ -147,7 +147,7 @@ export function projectAttendanceInboxWork(
   for (const item of items) {
     if (item.status !== "waiting-worker") continue;
     prompts.push({
-      at: item.history.map((e) => e.eventAt).sort()[0]!,
+      at: item.history.map((e) => e.eventAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0]!,
       prompt: {
         id: item.id,
         questionId: null,

@@ -18,6 +18,7 @@ import { readAttendanceRevision } from "./attendance-responses.js";
 import { upsertAttendanceQuestion, mergeAttendanceQuestions } from "./attendance-questions.js";
 import { attendanceQuestions } from "./schema/attendance.js";
 import * as api from "./index.js";
+import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import type { AttendanceCommandPayload } from "./attendance-contract.js";
 
 const suite = useVenueDb({
@@ -979,4 +980,47 @@ it("lists questions by when their event happened and says what each till use or 
     undefined,
   ]);
   expect(prompts[0]).not.toHaveProperty("subject");
+});
+
+it("lists a manager's proposal by the time of its earliest entry, not that time's spelling", async () => {
+  const attendanceDayId = await seedAttendanceDay(suite.db, {
+    businessDay: "2026-01-05",
+    startAt: "2026-01-05T04:00:00Z",
+    endAt: "2026-01-06T04:00:00Z",
+  });
+  const { end } = await shift();
+  const proposed = await send(
+    {
+      action: "propose",
+      personId,
+      changes: [{ target: { entryId: end }, at: "2026-01-05T17:00:00.500Z", offsetMinutes: 0 }],
+      reason: "Check finish",
+    },
+    manager,
+  );
+  const [question] = await suite.db
+    .insert(attendanceQuestions)
+    .values({
+      personId,
+      attendanceDayId,
+      shiftKey: "activity:2026-01-05:after:start",
+      kind: "missing-times",
+      missingKinds: ["in", "out"],
+      evidenceKeys: ["order:staff:r1:first:2026-01-05T17:00:00.200Z"],
+      createdAt: now.toISOString(),
+    })
+    .returning({ id: attendanceQuestions.id });
+  const inputs = await run((tx) => readAttendanceInboxInputs(tx, personId));
+  // The proposal's earliest entry, the 17:00 finish, spelled without milliseconds sorts as text
+  // after its correction's 17:00:00.500Z and the till use's 17:00:00.200Z.
+  const spelled: Record<string, string> = {
+    [end]: "2026-01-05T17:00:00Z",
+    [proposed.entryIds[0]!]: "2026-01-05T17:00:00.500Z",
+  };
+  const recorded = (await readRecordedEntries(suite.db, { personId })).map((e) => ({
+    ...e,
+    eventAt: spelled[e.entryId] ?? e.eventAt,
+  }));
+  const { prompts } = projectAttendanceInboxWork(personId, recorded, inputs);
+  expect(prompts.map((p) => p.id)).toEqual([proposed.entryIds[0], question!.id]);
 });
