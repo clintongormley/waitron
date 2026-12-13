@@ -83,7 +83,7 @@ it("closes through the shared dialog", async () => {
 });
 
 it.each([390, 1024])(
-  "puts Cerrar at the window's left and Abrir aquí at its right on the shared row, at %i px",
+  "puts Close at the window's left and Open here at its right on the shared row, in Spanish, at %i px",
   async (width) => {
     onTestFinished(resetPage);
     await usePhoneFont();

@@ -27,7 +27,7 @@ const product: TillProduct = {
 };
 
 it.each([390, 1024])(
-  "puts Cerrar at the window's left and Añadir at its right on the shared row, at %i px",
+  "puts Close at the window's left and Add at its right on the shared row, in Spanish, at %i px",
   async (width) => {
     onTestFinished(resetPage);
     onTestFinished(() => setLocale("en"));
