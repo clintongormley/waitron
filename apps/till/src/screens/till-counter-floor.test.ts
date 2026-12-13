@@ -7,7 +7,13 @@ import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
 import type { TillHeldOrders } from "../widgets/held-orders.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "../widgets/test-helpers.js";
 import type { TillCounterFloor } from "./till-counter-floor.js";
 import "./till-counter-floor.js";
 
@@ -140,12 +146,14 @@ it("marks only this Counter's Preparing orders as they cross their kitchen deadl
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await elapsed(open.id))?.getAttribute("data-preparation-alert")).toBe("overdue");
     expect((await elapsed(open.id))?.textContent).toContain("15 min");
+    expect((await elapsed(open.id))?.textContent).toContain("· Late");
     expect((await elapsed(movedReady.id))?.getAttribute("data-preparation-alert")).toBe("overdue");
     expect((await elapsed(ready.id))?.hasAttribute("data-preparation-alert")).toBe(false);
     expect(await elapsed("parked")).toBeNull();
     expect([...lists].map(({ slot }) => slot)).not.toContain("elsewhere");
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await elapsed(open.id))?.getAttribute("data-preparation-alert")).toBe("forgotten");
+    expect((await elapsed(open.id))?.textContent).toContain("· Forgotten");
   } finally {
     vi.useRealTimers();
   }
@@ -378,3 +386,70 @@ it("draws the loaded orders, and no list shapes, while no box answers after they
   expect(shapes(el)).toHaveLength(0);
   expect(el.shadowRoot!.querySelector("till-counter-waiting")).not.toBeNull();
 });
+
+it.each([
+  ["en-GB", "Late 12 min", "Forgotten 23 min"],
+  ["es-ES", "Retraso 12 min", "Olvidado 23 min"],
+  ["ca-ES", "Retard 12 min", "Oblidat 23 min"],
+  ["ca-ES-valencia", "Retard 12 min", "Oblidat 23 min"],
+])(
+  "in %s, a late Preparing order writes its word and minutes in bold amber, a forgotten one in bold red",
+  async (locale, late, forgotten) => {
+    setLocale(locale);
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const now = Date.parse("2026-12-05T10:30:00Z");
+    vi.setSystemTime(now);
+    try {
+      const sentAgo = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+      const timing = {
+        overdueAt: now - 60_000,
+        forgottenAt: now + 60_000,
+        forgottenStationName: "Bar",
+      };
+      const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+        zoneId: "zone-counter",
+        waiting: [
+          { ...open, sentAt: sentAgo(12), preparationTiming: timing },
+          {
+            ...open,
+            id: "forgotten",
+            orderNumber: 441,
+            sentAt: sentAgo(23),
+            preparationTiming: { ...timing, forgottenAt: now - 60_000 },
+          },
+          { ...open, id: "on-time", orderNumber: 445, sentAt: sentAgo(3) },
+        ],
+      });
+      const lists = [
+        ...el.shadowRoot!.querySelectorAll<TillCounterWaiting>("till-counter-waiting"),
+      ];
+      await Promise.all(lists.map((list) => list.updateComplete));
+      const row = (id: string) =>
+        lists
+          .map((list) => list.shadowRoot!.querySelector(`[data-waiting-order="${id}"]`))
+          .find((found) => found !== null)!;
+      const check = (id: string, words: string, token: string) => {
+        const state = row(id).querySelector<HTMLElement>(".state")!;
+        const word = state.querySelector<HTMLElement>(".lateness")!;
+        expect(state.textContent!.replace(/\s+/g, " ").trim()).toBe(`2 × Croquetas · ${words}`);
+        expect(word.textContent).toBe(words);
+        expect(getComputedStyle(word).fontWeight).toBe(
+          getComputedStyle(row(id).querySelector(".number")!).fontWeight,
+        );
+        expect(getComputedStyle(word).color).toBe(tokenColour(word, token));
+        expect(getComputedStyle(state.querySelector(".dishes")!).fontWeight).toBe("400");
+        expect(getComputedStyle(state.querySelector(".elapsed")!).color).toBe(
+          tokenColour(state, "--wt-color-text-muted"),
+        );
+        expect(state.querySelector(".preparation-alert-text")).toBeNull();
+      };
+      check(open.id, late, "--wt-color-warning");
+      check("forgotten", forgotten, "--wt-color-danger");
+      const plain = row("on-time").querySelector(".state")!;
+      expect(plain.querySelector(".lateness")).toBeNull();
+      expect(plain.textContent!.replace(/\s+/g, " ").trim()).toBe("2 × Croquetas · 3 min");
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

@@ -1293,9 +1293,9 @@ can name a bill only at a table. The name is not printed on station tickets or r
 
 ## See which tables have food ready {#ready-bar}
 
-On **Tables**, check which tables have food ready. Tap the notice for another zone to open it. Look
-for the notice at the top of the jobs column, or above the bar on a narrow screen. The zone menu
-also shows the notice for each zone.
+On **Tables**, check which tables have food ready. A room shows only its own
+jobs, so open the zone menu to check the others: a green dot beside a room's name means food is
+ready there. Tap the room to open it.
 
 To see ready dishes across rooms, choose **All zones** and look under **To collect**. Each row names
 the table and shows how long its food has waited. The wait turns amber at the station's
@@ -1339,8 +1339,8 @@ showing, Back closes the window and keeps you on the same screen.
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
 dot in either place means an order is late. Look under **Other jobs** for the order number and
-how long it has been preparing. A red job names the station to chase. Tap the job or the card to
-open that counter’s list, where amber and red minutes mark late orders under **Preparing**.
+how long it has been preparing, **Late** in amber or **Forgotten** in red. Tap the job or the card to
+open that counter’s list, where a late order under **Preparing** says **Late** in amber or **Forgotten** in red, with its minutes.
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
@@ -1384,9 +1384,7 @@ If you cover several rooms, choose **All zones** in the zone menu. Collect jobs 
 prep station across rooms, starting with the station whose food has waited longest. On a wide
 screen, you can tap a room's map to open that room. Tap a table's job to open the table, then return
 to **Tables** to pick up where you left off.
-On a till that serves Counter, tap a ready Counter row to open its queue. When you’re looking at one
-room, tap the job at the top of the jobs column, or above the bottom bar on a narrow screen, to go
-to the zone that needs you next.
+On a till that serves Counter, tap a ready Counter row to open its queue.
 
 On a narrow screen, tap **List** or **Map** at the bottom to change the view. The device keeps
 your choice for each zone. A zone you have not switched opens as a map when tables are placed on

@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+  tokenLength,
+  usePhoneFont,
+} from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -221,6 +229,7 @@ describe("till-floor-screen: the map's Key", () => {
     const dot = bar!.querySelector("[data-floor-alert-dot]");
     expect(dot?.getAttribute("data-mark")).toBe("forgotten");
     expect(dot?.textContent?.trim()).toBe("Forgotten");
+    expect(getComputedStyle(dot!)).toMatchObject({ width: "12px", height: "12px" });
     expect(shop!.querySelector("[data-floor-alert-dot]")).toBeNull();
     const counts = (card: Element) =>
       [...card.querySelectorAll("dl > div > dd:first-of-type")].map((count) => count.textContent);
@@ -297,18 +306,17 @@ describe("till-floor-screen: the map's Key", () => {
     const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["overdue"]);
     await expect
-      .element(
-        page.getByRole("button", { name: /Running late.*8 min.*No\. 43 · Anna · Downstairs bar/ }),
-        { timeout: 2_000 },
-      )
+      .element(page.getByRole("button", { name: /Late 8 min.*No\. 43 · Anna · Downstairs bar/ }), {
+        timeout: 2_000,
+      })
       .toBeVisible();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(jobs()[0]?.querySelector(".floor-job-time")?.textContent).toBe("9 min ago");
+    expect(jobs()[0]?.querySelector(".floor-job-time")?.textContent).toBe("9 min");
     await vi.advanceTimersByTimeAsync(forgottenAt - overdueAt - 60_000);
     expect(mark()).toBe("forgotten");
     expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten"]);
     const button = page.getByRole("button", {
-      name: /Chase the Cold bar.*12 min.*No\. 43 · Anna · Downstairs bar/,
+      name: /Forgotten 12 min.*No\. 43 · Anna · Downstairs bar/,
     });
     await expect.element(button, { timeout: 2_000 }).toBeVisible();
     const selected: unknown[] = [];
@@ -372,6 +380,7 @@ describe("till-floor-screen: the map's Key", () => {
     async (locale) => {
       setLocale(locale);
       await pageAt(1024, 768);
+      await usePhoneFont();
       const barTables = [3, 10, 17].map((x, index) =>
         table(String(7 + index), "z3", x, true, {
           x,
@@ -391,6 +400,7 @@ describe("till-floor-screen: the map's Key", () => {
         counterCards: [
           {
             ...counters[0]!,
+            name: locale === "es" ? "Barra de abajo" : "Downstairs bar",
             timedPreparing: [
               {
                 id: "waiting-43",
@@ -399,7 +409,7 @@ describe("till-floor-screen: the map's Key", () => {
                 since: 0,
                 preparationTiming: {
                   overdueAt: 500,
-                  forgottenAt: 1_500,
+                  forgottenAt: 5_000,
                   forgottenStationName: "Bar",
                 },
               },
@@ -426,13 +436,28 @@ describe("till-floor-screen: the map's Key", () => {
         range.selectNodeContents(title);
         return range.getBoundingClientRect().top;
       };
-      const [busy, quiet] = root.querySelectorAll(".floor-counter-card");
-      expect(busy!.querySelector('[data-floor-alert-dot][data-mark="forgotten"]')).not.toBeNull();
+      const [busy, quiet] = root.querySelectorAll<HTMLElement>(".floor-counter-card");
+      const dot = busy!.querySelector<HTMLElement>('[data-floor-alert-dot][data-mark="overdue"]')!;
+      expect(getComputedStyle(dot)).toMatchObject({ width: "12px", height: "12px" });
+      expect(getComputedStyle(dot).backgroundColor).toBe(tokenColour(busy!, "--wt-color-warning"));
+      expect
+        .soft(
+          dot.getBoundingClientRect().left -
+            busy!.querySelector(".floor-counter-title")!.getBoundingClientRect().right,
+          "the dot keeps a room card's gap from the name",
+        )
+        .toBeCloseTo(tokenLength(busy!, "--wt-space-2"), 0);
+      expect(busy!.querySelector(".floor-counter-title")!.textContent!.trim()).toBe(
+        locale === "es" ? "Barra de abajo" : "Downstairs bar",
+      );
       for (const card of [busy!, quiet!]) {
         const title = card.querySelector<HTMLElement>(".floor-counter-title")!;
         expect
           .soft(card.querySelector("wt-icon")!.getBoundingClientRect().right)
           .toBeLessThan(card.getBoundingClientRect().right);
+        const arrow = card.querySelector("wt-icon")!.getBoundingClientRect();
+        const count = card.querySelector("dd")!.getBoundingClientRect();
+        expect.soft(arrow.right - count.right).toBeLessThanOrEqual(8.5);
         expect.soft(getComputedStyle(title).fontSize).toBe(roomTitleStyle.fontSize);
         expect.soft(getComputedStyle(title).fontWeight).toBe(roomTitleStyle.fontWeight);
         expect.soft(Math.abs(firstLineTop(title) - firstLineTop(roomTitle))).toBeLessThanOrEqual(2);
@@ -454,6 +479,19 @@ describe("till-floor-screen: the map's Key", () => {
       const rowTops = (card: Element) =>
         [...card.querySelectorAll("dt")].map((row) => row.getBoundingClientRect().top);
       expect.soft(rowTops(busy!)).toEqual(rowTops(quiet!));
+      const busyTitle = busy!.querySelector(".floor-counter-title")!;
+      busyTitle.append(" by the terrace doors");
+      expect(busyTitle.scrollWidth).toBeGreaterThan(busyTitle.clientWidth);
+      const button = busy!.querySelector("button")!;
+      expect(
+        busy!.querySelector(".floor-counter-heading")!.getBoundingClientRect().right,
+        "a name too long to fit may use the chevron's empty start",
+      ).toBeCloseTo(
+        busy!.querySelector("wt-icon")!.getBoundingClientRect().left -
+          parseFloat(getComputedStyle(button).columnGap) +
+          tokenLength(busy!, "--wt-space-1"),
+        0,
+      );
       const names = busy!.querySelector(".floor-counter-names")!;
       const number = t("find_page.order_number").replace("{number}", "40");
       const walker = document.createTreeWalker(names, NodeFilter.SHOW_TEXT);
@@ -484,7 +522,8 @@ describe("till-floor-screen: the map's Key", () => {
     });
     const cards = () => [...el.shadowRoot!.querySelectorAll(".overview-room")];
     await expect.poll(() => cards().length).toBe(2);
-    expect(cards()[1]!.querySelector('[data-floor-alert-dot][data-mark="bill"]')).not.toBeNull();
+    const dot = cards()[1]!.querySelector('[data-floor-alert-dot][data-mark="bill"]')!;
+    expect(getComputedStyle(dot)).toMatchObject({ width: "12px", height: "12px" });
     const button = keyButton(keys(el)[0]!).getBoundingClientRect();
     expect(button.width).toBeGreaterThan(0);
     for (const card of cards())

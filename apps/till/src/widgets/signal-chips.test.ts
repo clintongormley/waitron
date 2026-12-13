@@ -60,8 +60,23 @@ describe("signalChips", () => {
     expect(signalChips([signal]).map((chip) => chip.icon)).toEqual([icon]);
   });
 
-  it("draws the overdue wait and the order warning with a timer", () => {
-    expect(signalChips([{ kind: "long_wait", band: "overdue" }])[0]?.icon).toBe("floor-timer");
+  it("says an overdue wait is late, in amber", () => {
+    expect(signalChips([{ kind: "long_wait", band: "overdue" }])).toEqual([
+      { key: "long-wait", text: "Late", tone: "warning", icon: "floor-timer" },
+    ]);
+  });
+
+  it.each([
+    ["en", "Food on its way"],
+    ["es", "Platos en camino"],
+  ])("says a short wait is food on its way, in grey (%s)", (locale, text) => {
+    setLocale(locale);
+    expect(signalChips([{ kind: "long_wait", band: "warm" }])).toEqual([
+      { key: "long-wait", text, tone: "muted", icon: "floor-timer" },
+    ]);
+  });
+
+  it("draws the order warning with a timer", () => {
     expect(signalChips([noOrderWarning(new Date(now - 300_000).toISOString())], { now })).toEqual([
       {
         key: "table-warning",

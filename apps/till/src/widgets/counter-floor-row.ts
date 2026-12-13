@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatDayLength, formatMoney, formatQuantityName } from "@waitron/shared";
-import { visuallyHiddenStyles } from "@waitron/ui";
-import { counterPreparationAlert, counterPreparationAlertText } from "../state/counter-ready.js";
+import { counterPreparationAlert } from "../state/counter-ready.js";
+import { latenessJob } from "../state/floor-look.js";
 import type { CounterPreparationTiming } from "../api/orders-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
@@ -28,6 +28,10 @@ interface CounterFloorRowOptions {
   unpaid?: boolean;
 }
 
+/** A dot closes the piece before it, and the dishes' minimum leaves it room beside them, so no line
+ * starts with one. */
+const SEPARATOR = html`<span class="separator"> · </span>`;
+
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
   const { label, open, amount, amountDue, action, menu, preview, minutesSince, unpaid } = options;
   const dishes = preview?.expanded
@@ -44,6 +48,8 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       : formatDayLength(Math.max(0, Math.floor((now - Date.parse(minutesSince)) / 60_000)));
   const alert =
     minutes === null ? undefined : counterPreparationAlert(options.preparationTiming, now);
+  const lateness =
+    alert === undefined ? undefined : latenessJob(alert, Date.parse(minutesSince!), now);
   const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
   const hasMeta = unpaidText !== null || minutes !== null;
   const previewId = `preview-${order.id}`;
@@ -79,7 +85,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
               ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
                 hasMeta
                   ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
-                      >${dishes ? " · " : ""}${unpaidText ?? nothing}${unpaidText && minutes ? " · " : ""}${minutes === null ? nothing : html`<span class="elapsed-minutes">${minutes}</span>`}${alert === undefined ? nothing : html`<span class="preparation-alert-text"> · ${counterPreparationAlertText(alert)}</span>`}</span
+                      >${dishes ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
                     >`
                   : nothing
               }
@@ -173,13 +179,30 @@ export const counterListRowStyles = css`
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
   }
-  .preparation-alert-text {
-    ${visuallyHiddenStyles}
+  /* The dishes shrink to their minimum before a piece of the words moves, whole, to the next line;
+   * the words' pieces are the line's own flex items, so a moved piece has the line's full width. */
+  .counter-list-row .state {
+    flex-wrap: wrap;
   }
-  [data-preparation-alert="overdue"] .elapsed-minutes {
+  .counter-list-row .state .dishes {
+    flex: 1 1 calc(var(--wt-space-5) + var(--wt-space-1));
+    max-inline-size: max-content;
+  }
+  .counter-list-row .elapsed {
+    display: contents;
+  }
+  /* Only where the words are wider than a whole line does the time go below the word. */
+  .counter-list-row .lateness {
+    font-weight: var(--wt-font-weight-bold);
+    white-space: normal;
+  }
+  .counter-list-row .minutes {
+    white-space: pre;
+  }
+  [data-preparation-alert="overdue"] .lateness {
     color: var(--wt-color-warning);
   }
-  [data-preparation-alert="forgotten"] .elapsed-minutes {
+  [data-preparation-alert="forgotten"] .lateness {
     color: var(--wt-color-danger);
   }
   .counter-list-row .meta {

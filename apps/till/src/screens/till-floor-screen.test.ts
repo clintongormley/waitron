@@ -485,7 +485,7 @@ describe("till-floor-screen", () => {
       expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')).toBeNull();
     });
 
-    it("rings a warm table in steady amber, no pulse, no badge", async () => {
+    it("rings a warm table in steady grey, no pulse, no badge", async () => {
       const { el } = await mount({
         tables: [table({ id: "t1", timingBand: "warm" })],
         reducedMotion: false,
@@ -497,7 +497,7 @@ describe("till-floor-screen", () => {
       expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')).toBeNull();
     });
 
-    it("pulses slowly in red for an overdue table, no badge", async () => {
+    it("pulses slowly in amber for an overdue table, no badge", async () => {
       const { el } = await mount({
         tables: [table({ id: "t1", timingBand: "overdue" })],
         reducedMotion: false,

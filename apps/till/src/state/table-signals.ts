@@ -1,5 +1,5 @@
+import { formatDayLength, type TableSignal } from "@waitron/shared";
 import { elapsedAgo, t } from "../i18n/t.js";
-import type { TableSignal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { joinMembersById, tablesTitle, tightName } from "./floor-today.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -23,12 +23,19 @@ export function warningLabel(warning: TableWarning): string {
   return t(warning.kind === "no_order_yet" ? "floor.take_order" : "floor.check_table");
 }
 
-export function warningElapsed(dueAt: number, now: number): string {
-  return elapsedAgo(dueAt, now);
+export function elapsedMinutes(since: number, now: number): number {
+  return Math.max(0, Math.floor((now - since) / 60_000));
+}
+
+export function warningElapsed({ kind, dueAt }: TableWarning, now: number): string {
+  const since = Date.parse(dueAt);
+  return kind === "quiet_table"
+    ? formatDayLength(elapsedMinutes(since, now))
+    : elapsedAgo(since, now);
 }
 
 export function warningWords(warning: TableWarning, now: number): string {
-  return `${warningLabel(warning)} · ${warningElapsed(Date.parse(warning.dueAt), now)}`;
+  return `${warningLabel(warning)} · ${warningElapsed(warning, now)}`;
 }
 
 /** The party's bill request as the floor last read it. */

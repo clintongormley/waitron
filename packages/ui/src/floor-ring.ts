@@ -21,19 +21,19 @@ export const floorRingStyles = css`
     box-shadow: inset 0 0 0 var(--wt-space-1) currentColor;
   }
 
-  .ring-forgotten,
-  .ring-overdue {
+  .ring-forgotten {
     color: var(--wt-color-danger);
     --ring-dim: var(--wt-color-danger-pulse-dim);
   }
 
-  .ring-fire,
-  .ring-waiting {
+  .ring-overdue,
+  .ring-fire {
     color: var(--wt-color-warning);
     --ring-dim: var(--wt-color-warning-pulse-dim);
   }
 
   .ring-waiting {
+    color: var(--wt-color-field-line);
     box-shadow: inset 0 0 0 calc(var(--wt-space-1) / 2) currentColor;
   }
 

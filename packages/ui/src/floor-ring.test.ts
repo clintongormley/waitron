@@ -145,17 +145,18 @@ test("moves nothing when motion is off", async () => {
   }
 });
 
-test("paints the ring from the danger and warning tokens", async () => {
+test("paints the ring from the danger, warning and field-line tokens", async () => {
   const tokens = {
     "--wt-color-danger": "rgb(1, 2, 3)",
     "--wt-color-warning": "rgb(4, 5, 6)",
+    "--wt-color-field-line": "rgb(7, 8, 9)",
     "--wt-space-1": "7px",
   };
   for (const [name, colour] of [
     ["forgotten", "rgb(1, 2, 3)"],
-    ["overdue", "rgb(1, 2, 3)"],
+    ["overdue", "rgb(4, 5, 6)"],
     ["fire", "rgb(4, 5, 6)"],
-    ["waiting", "rgb(4, 5, 6)"],
+    ["waiting", "rgb(7, 8, 9)"],
   ] as const) {
     const shadow = getComputedStyle(ringOf(await probe(name, false, tokens))).boxShadow;
     expect(shadow, name).toContain(colour);
@@ -164,7 +165,7 @@ test("paints the ring from the danger and warning tokens", async () => {
   }
 });
 
-test("draws Waiting's outline half as thick as the others", async () => {
+test("draws the outline for food on its way half as thick as the others", async () => {
   const tokens = { "--wt-space-1": "8px" };
   for (const name of RINGS) {
     const shadow = getComputedStyle(ringOf(await probe(name, false, tokens))).boxShadow;
@@ -182,7 +183,7 @@ test("dims each colour to its own theme token, at full opacity", async () => {
   };
   for (const [name, dim] of [
     ["forgotten", "rgb(9, 8, 7)"],
-    ["overdue", "rgb(9, 8, 7)"],
+    ["overdue", "rgb(6, 5, 4)"],
     ["fire", "rgb(6, 5, 4)"],
   ] as const) {
     const ring = ringOf(await probe(name, true, tokens));
@@ -230,8 +231,8 @@ test("pulses at each speed's token", async () => {
 test("dims to the dim token half-way and is whole at the ends", async () => {
   const ring = ringOf(
     await probe("overdue", true, {
-      "--wt-color-danger": "rgb(1, 2, 3)",
-      "--wt-color-danger-pulse-dim": "rgb(9, 8, 7)",
+      "--wt-color-warning": "rgb(1, 2, 3)",
+      "--wt-color-warning-pulse-dim": "rgb(9, 8, 7)",
       "--wt-duration-pulse-slow": "2000ms",
     }),
   );

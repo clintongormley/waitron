@@ -348,7 +348,7 @@ it("shows one pulse ring in its pulse's colour", async () => {
   host.style.setProperty("--wt-color-warning", "rgb(4, 4, 4)");
   expect(pulseOf(el, "f")!.dataset["pulse"]).toBe("forgotten");
   expect(atStart(pulseOf(el, "f")!).color).toBe("rgb(2, 2, 2)");
-  expect(atStart(pulseOf(el, "o")!).color).toBe("rgb(2, 2, 2)");
+  expect(atStart(pulseOf(el, "o")!).color).toBe("rgb(4, 4, 4)");
   expect(atStart(pulseOf(el, "h")!).color).toBe("rgb(4, 4, 4)");
   expect(button(el, "n").querySelector("[data-pulse]")).toBeNull();
   expect(button(el, "f").querySelectorAll("[data-pulse]")).toHaveLength(1);
@@ -696,7 +696,7 @@ describe("the whole table shows its state", () => {
     });
   });
 
-  it("draws Overdue's outline thick and Waiting's thin, each over a surface line", async () => {
+  it("draws Late's outline thick and Food on its way's thin, each over a surface line", async () => {
     const el = await map(
       [
         t("o", "O", {}, { fill: "bill", outline: "overdue" }),
