@@ -28,6 +28,7 @@ import { reopenBill } from "./bill-reopen.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
 import { moveBill } from "./move-bill.js";
+import { createPartyBill } from "./parties.js";
 import {
   attachKitchenPrinter,
   closeBillHelpers,
@@ -43,6 +44,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import {
   billsOfParty,
+  commandFor,
   counterOrder,
   inTx,
   paymentsOf,
@@ -207,7 +209,7 @@ async function moveToCounter(bill: CloseBill): Promise<string> {
         expectedPartyRevision,
         partyId: bill.partyId,
         operatorId: closer,
-        expectedEdits: await closingEditsForTest(tx, bill.partyId),
+        expectedEdits: [await readBillEditState(tx, bill.tabId)],
       },
     ),
   );
@@ -413,6 +415,33 @@ it("left unpaid for 6.00 with only counter-made dishes, then paid: not on the wa
   expect(await read(bill.tabId)).toMatchObject({ ending: "unpaid", unpaid: "6.00" });
   await closed(bill.tabId, await counterRequest(bill.tabId));
   expect(await departureOf(bill.tabId)).toMatchObject([{ partyId: null, amount: 600 }]);
+  await payCash({ partyId: "", tabId: bill.tabId }, "6.00");
+  expect(await statusOf(venue, bill.tabId)).toBe("settled");
+  expect(await waitingIds()).not.toContain(bill.tabId);
+});
+
+it("a table's bill with only counter-made dishes, left unpaid while its table stays open, moved to the Counter, then paid: not on the waiting list", async () => {
+  const bill = await seated();
+  await sendDishes(bill, [{ name: "Soup" }]);
+  const { id } = await rowNamed(bill, "Soup");
+  await venue.db
+    .update(ticketItems)
+    .set({ madeHere: true })
+    .where(eq(ticketItems.workingOrderLineId, id));
+  await serve(bill, "Soup");
+  const command = await commandFor(venue, bill.partyId);
+  const other = await inTx(venue, (tx) => createPartyBill(tx, venue.cfg, bill.partyId, command));
+  await sendDishes({ partyId: bill.partyId, tabId: other.billId }, [{ name: "Burger" }]);
+  const { body } = await closed(bill.tabId, {
+    submissionId: crypto.randomUUID(),
+    ending: "unpaid",
+    shown: (await read(bill.tabId)).shown,
+    expectedPartyRevision: await revisionOf(venue, bill.partyId),
+    expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
+  });
+  expect(body).toMatchObject({ state: "open", departures: [{ amount: "6.00" }] });
+  await moveToCounter(bill);
+  expect(await waitingIds()).not.toContain(bill.tabId);
   await payCash({ partyId: "", tabId: bill.tabId }, "6.00");
   expect(await statusOf(venue, bill.tabId)).toBe("settled");
   expect(await waitingIds()).not.toContain(bill.tabId);

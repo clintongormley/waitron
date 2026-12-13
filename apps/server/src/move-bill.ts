@@ -1,11 +1,13 @@
 import { needsMoving, tableInService } from "@waitron/db";
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
   diningTables,
+  nowIso,
   orderGroups,
   parties,
   partyTableLabels,
   ticketItems,
+  unpaidDepartures,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -281,6 +283,22 @@ async function moveBillOnce(
         ...(open ? { label: await counterLabel(tx, source) } : {}),
       })
       .where(eq(workingOrders.id, billId));
+    // A bill left unpaid has nobody at the Counter to hand anything to (see `leaveUnpaid`).
+    await tx
+      .update(workingOrders)
+      .set({ collectedAt: nowIso() })
+      .where(
+        and(
+          eq(workingOrders.id, billId),
+          isNull(workingOrders.collectedAt),
+          exists(
+            tx
+              .select({ id: unpaidDepartures.id })
+              .from(unpaidDepartures)
+              .where(eq(unpaidDepartures.workingOrderId, billId)),
+          ),
+        ),
+      );
     // Payment still needs the table's service mode to send dishes waiting on a printed bill.
     if (destination.zoneId !== null && (open || (await unsentDishLines(tx, billId)).length === 0))
       await adoptZone(tx, cfg, billId, destination.zoneId, {
