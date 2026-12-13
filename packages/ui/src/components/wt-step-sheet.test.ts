@@ -3325,7 +3325,7 @@ describe("how a sheet goes", () => {
     return { el, opener };
   }
 
-  it("is closed at once for all who ask, while it slides down and the veil fades", async () => {
+  it("is closed at once to its button, events and openWindows, while it slides down and the veil fades", async () => {
     const { el, opener } = await shown();
     const { top } = sheet(el).getBoundingClientRect();
     el.open = false;

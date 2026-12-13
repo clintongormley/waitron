@@ -1033,8 +1033,9 @@ What each element sends, and what its code does not show at a glance:
   lockup's width from the height it wants.
 - `wt-sheet`: `heading` names the toggle, so it must be set; the app registers `chevron-down`.
   `wt-sheet-toggle` — `{ expanded }`.
-- `wt-step-sheet`: the sheet changes `open` itself only in `hide()`, which closes it now; `leavingSheet`
-  and its menu call it. Otherwise the page closes it. `requestClose(reason)` on an open sheet
+- `wt-step-sheet`: the sheet sets `open` itself only in `hide()`, which closes it now and which
+  `leavingSheet` calls, and in `showInMenu()`/`hideInMenu()`, which its row menu calls. Otherwise the
+  page sets it. `requestClose(reason)` on an open sheet
   sends `wt-step-sheet-dismiss` with that reason, as Escape does, and answers whether the page had
   closed it by the time that was drawn. A line marked `data-sheet-message` takes
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
@@ -1122,7 +1123,8 @@ A sheet goes at once when:
 - it is a dialog: a `modal` step sheet or a `rising` panel in a `wt-dialog`. A dialog kept open for
   its slide would hold back taps on the page;
 - the browser closes the menu itself, as for a tap on the bar kept clear below it or a window opened
-  over it. A tap on the page or a window opened while a menu slides away also ends its slide;
+  over it. A tap on the page or a window opened while a menu slides away also ends its slide, and so
+  does Escape unless a keypad on the screen takes it first;
 - its owner takes it out of the page without `leavingSheet`
   (`apps/till/src/widgets/leaving-sheet.ts`), or a step takes its place.
 

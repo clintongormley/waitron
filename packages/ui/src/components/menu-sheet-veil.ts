@@ -23,14 +23,17 @@ export function carryVeilOn(from: Element, to: Element): void {
  * layer closes. Turns that fade into the fade out, from the strength the veil has and timed as
  * `sheet`'s slide away, until the layer has gone; ends it at once where nothing slides. */
 export function fadeCarriedVeilOut(layer: HTMLElement, sheet: Element): void {
-  const carried = layer
-    .getAnimations({ subtree: true })
-    .find(
-      (run) => !(run instanceof CSSTransition) && (run.effect as KeyframeEffect).target === layer,
+  const carried = layer.getAnimations({ subtree: true }).find((run) => {
+    const effect = run.effect as KeyframeEffect;
+    return (
+      !(run instanceof CSSTransition) &&
+      effect.target === layer &&
+      effect.pseudoElement === "::before"
     );
+  });
+  if (!carried) return;
   const slide = sheet.getAnimations()[0]?.effect?.getTiming();
   const gone = layerGone(layer);
-  if (!carried) return;
   if (!slide || !gone) return carried.cancel();
   const { opacity } = getComputedStyle(layer, "::before");
   (carried.effect as KeyframeEffect).setKeyframes({ opacity: [opacity, "0"] });

@@ -3449,7 +3449,7 @@ describe("how a menu sheet goes", () => {
     return { ...menu, el, behind, toggles, sheet: actionSheetPart(menu.popup) };
   }
 
-  it("is closed at once for all who ask, while the sheet slides down behind the bar and takes no tap", async () => {
+  it("is closed at once to its button, events and openWindows, while the sheet slides down behind the bar and takes no tap", async () => {
     const { el, popup, trigger, behind, toggles, sheet } = await shown();
     const box = sheet.getBoundingClientRect();
     el.hide();

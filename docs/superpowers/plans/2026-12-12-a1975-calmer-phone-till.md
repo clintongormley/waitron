@@ -185,7 +185,7 @@ column is frosted; the menu beside it stays clear.
 | The frost | the till's menu box veil: `--wt-color-veil`, `--wt-blur-veil`, `--wt-color-veil-solid` (`packages/ui-core/src/tokens/structure.css:177-181`), as `apps/till/src/widgets/menu-cover.ts` uses them |
 | The frost behind a sheet that is a dialog | `wt-dialog`'s `::backdrop`, given a blur and side insets by the sheet |
 | The slide | `--wt-duration-move` (150 ms), already the sheet's duration |
-| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that both `wt-row-actions` and `wt-step-sheet` call. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up. Two pieces already finish only after their own movement: `wt-notice.ts:105` fades, then goes on `animationend` or `animationcancel`, and `wt-disclosure.ts:336-347` waits for its own height `transitionend`, ignoring events from anything inside it. `leaving-layer.ts` takes their rule (only the sheet's own movement counts, and one cut short still finishes) and differs because two components need it on a layer they do not draw alone, and because a sheet with nothing moving (reduced motion) sends no event and must close at once. PR 1b's Task 4 tries their event first |
+| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that `wt-step-sheet` calls, and `wt-row-actions` through its sheet. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up. Two pieces already finish only after their own movement: `wt-notice.ts:105` fades, then goes on `animationend` or `animationcancel`, and `wt-disclosure.ts:336-347` waits for its own height `transitionend`, ignoring events from anything inside it. `leaving-layer.ts` takes their rule (only the sheet's own movement counts, and one cut short still finishes) and differs because two components need it on a layer they do not draw alone, and because a sheet with nothing moving (reduced motion) sends no event and must close at once. PR 1b's Task 4 tries their event first |
 | Keeping a sheet its owner takes out until it has slid away | **New**, a small Lit directive, `leavingSheet`, at four places. Search: `rg -n "extends AsyncDirective" apps packages`; `track-dialog.ts` records open dialogs and keeps nothing in the page |
 
 **How it is built.** Probed on a test page, not the till, in Playwright's Chromium 159 and WebKit 27.2 (12 Dec):
@@ -222,7 +222,8 @@ content at `z-index: 999`; halfway, focus was already back on its button and a t
 - Closes the browser does itself, in both browsers probed: a tap on the bar below an open menu, and a window opening
   over it. Android's Back is the same kind of close, not probed. A menu whose own row or screen leaves the page
   goes with it.
-- In both browsers, a tap on the page or a window opening while a menu is sliding away cuts the slide short.
+- In both browsers, a tap on the page, Escape or a window opening while a menu is sliding away cuts the slide short.
+  On the till, a number pad in front takes Escape first (`pad-keys.ts` `routeKey`) and the slide goes on.
   The tap still lands. A plain step sheet is not cut short: it finishes sliding, under a window opened meanwhile.
 - The sheets and rising windows that are dialogs (task 5 in the table above, the phone's Menu excepted). Probed: a
   dialog held open for its slide swallows a tap on the page, so these close at once and the page answers.

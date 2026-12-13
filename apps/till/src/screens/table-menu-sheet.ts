@@ -217,7 +217,7 @@ class HeldAsMenuSlides extends HeldAsItGoes {
     const room = at instanceof Element ? at.closest(".menu-sheet-room") : null;
     const slide = room
       ?.getAnimations()
-      .find((run) => (run as CSSTransition).transitionProperty === "display");
+      .find((run) => run instanceof CSSTransition && run.transitionProperty === "display");
     return slide?.finished.then(
       () => undefined,
       () => undefined,
