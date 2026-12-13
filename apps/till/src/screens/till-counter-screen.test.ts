@@ -1034,6 +1034,12 @@ describe("till-counter-screen", () => {
     const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]");
     expect(fold).toBeVisible();
     expect(fold?.dataset.draftFamilyMembers).toBe("0,2");
+    await basket.updateComplete;
+    expect(
+      [...basket.shadowRoot!.querySelectorAll("[data-draft-row]")].map((row) =>
+        row.getAttribute("data-draft-row"),
+      ),
+    ).toEqual(["0", "2", "1"]);
     await userEvent.click(fold!);
     expect(store.lines.map(({ quantity, note }) => [quantity, note])).toEqual([
       ["2", undefined],

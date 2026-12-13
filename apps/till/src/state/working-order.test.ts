@@ -115,7 +115,16 @@ describe("WorkingOrderStore", () => {
     ]);
     store.splitLine(0);
     const [first, second, , fourth] = store.lines;
-    second!.note = fourth!.note = "With milk";
+    second!.optionSnapshots = fourth!.optionSnapshots = [
+      {
+        listName: { en: "Milk" },
+        listCustomerName: null,
+        listKitchenName: null,
+        labelName: { en: "Oat milk" },
+        labelCustomerName: null,
+        labelKitchenName: null,
+      },
+    ];
     store.foldSplitFamily(first!);
     expect(
       store.lines.map(({ workingOrderLineId, portionLineIds }) => [

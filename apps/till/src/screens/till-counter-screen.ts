@@ -31,6 +31,7 @@ import {
   type OwnSetMenuOffers,
 } from "../state/set-menus.js";
 import { newOrderItems } from "../state/new-order-count.js";
+import { portionGroups } from "../state/portion-groups.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
@@ -599,7 +600,7 @@ export class TillCounterScreen extends LitElement {
     line: OrderLine,
     index: number,
     sentIds: ReadonlySet<string>,
-    portions: Map<number, "portion" | "folded">,
+    portionKeys: Map<number, string>,
   ) {
     if (
       !this.#editsDraft ||
@@ -633,7 +634,7 @@ export class TillCounterScreen extends LitElement {
       (member) => member === this.#openRow.line(store) || portionNeedsOwnRow(member),
     );
     const indexes = family.map((member) => store.lines.indexOf(member));
-    for (const index of indexes) portions.set(index, "portion");
+    for (const memberIndex of indexes) portionKeys.set(memberIndex, String(index));
     return draftFamilyHeader({
       family,
       indexes,
@@ -704,10 +705,19 @@ export class TillCounterScreen extends LitElement {
         line.workingOrderLineId === undefined ||
         (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
     );
-    const portions = new Map<number, "portion" | "folded">();
+    const portionKeys = new Map<number, string>();
     const portionControls = this.store.lines.map((line, index) =>
-      this.#portionControls(line, index, sentIds, portions),
+      this.#portionControls(line, index, sentIds, portionKeys),
     );
+    const portions = new Map([...portionKeys.keys()].map((index) => [index, "portion"] as const));
+    const lineIndexes =
+      portionKeys.size === 0
+        ? undefined
+        : portionGroups(
+            this.store.lines.map((_, index) => index),
+            (index) => portionKeys.get(index) ?? null,
+            (index) => index,
+          ).flat();
     const draftItems = newOrderItems(draftLines);
     const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
     const sendCount =
@@ -797,6 +807,7 @@ export class TillCounterScreen extends LitElement {
             .lineDetails=${true}
             .compactRows=${this.#editsDraft}
             .draftPortionRows=${portions}
+            .lineIndexes=${lineIndexes}
             .openedLine=${this.#openRow.line(this.store)}
             .revealAdded=${true}
             .allowPickRemoval=${true}
