@@ -855,7 +855,8 @@ the latest version, and the receipt's payment lines.
 - Removing a dish that a sale line points at deletes its line row today
   (`apps/server/src/working-order-removal.ts:194, 305`), which the receipt-link foreign key refuses
   (`sale-line-dishes.test.ts`, "refuses deleting a dish line a sale line points at"). On a reopened
-  bill such a dish is kept as cancelled (quantity zero) and leaves the pricing; find the existing
+  bill such a dish is kept at its quantity, wholly cancelled and charging nothing (quantity zero is
+  refused by `working_order_lines_quantity_ck`), and leaves the pricing; find the existing
   cancelled-dish state first (`rg -n 'line_service_cancellations|cancelled' apps/server/src/working-order-removal.ts`).
 - **A dish moved off a reopened bill in a closed party** (2026-12-12, measured by the review of PR
   2a-ii-a) lands on a new open bill in that party, where cancelling a dish, moving it back and Print

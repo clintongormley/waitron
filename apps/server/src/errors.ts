@@ -30,6 +30,11 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     "set_menu.moves_with_set_menu": { dishName: string };
     "set_menu.worked_out_by_bill": Record<string, never>;
+    /**
+     * All of a dish its receipt lists was taken off a reopened bill holding set menus: working the
+     * set menus out again would read the dish, kept wholly cancelled, as still sold.
+     */
+    "set_menu.cancel_on_reopened_bill": Record<string, never>;
     "module.not_prepared": { module: string };
     "module.providers_enabled": Record<string, never>;
     "module.disabled": { module: string };

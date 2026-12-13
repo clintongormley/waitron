@@ -31,6 +31,7 @@ import type {
   StoredCustomOrderLine,
   StoredCustomRise,
 } from "./custom-item.js";
+import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import type { LateSendConfirmation } from "./late-send.js";
@@ -381,54 +382,57 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
     .where(eq(workingOrderLines.workingOrderId, orderId))
     .orderBy(workingOrderLines.lineNo);
-  const lines: EditableLine[] = rows.map((row) => ({
-    id: row.id,
-    lineNo: row.lineNo,
-    parentLineId: row.parentLineId,
-    productId: row.productId,
-    name: row.name,
-    parentProductId: row.parentProductId,
-    setMenuRole: row.setMenuRole,
-    setMenuId: row.setMenuId,
-    menuVersionId: row.menuVersionId,
-    quantity: thousandthsToDecimal(row.quantity),
-    cancelledQuantity: row.cancelledQuantity ?? 0,
-    priceQuantity: thousandthsToDecimal(row.priceQuantity),
-    unitPriceGross: centsToDecimal(row.unitPriceGross),
-    listUnitPriceGross:
-      row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
-    unitPrecision: row.unitPrecision,
-    note: row.note,
-    optionSnapshots: row.optionSnapshots,
-    extraListId: row.extraListId,
-    courseId: row.courseId,
-    makeAtStationId: row.makeAtStationId,
-    sentAt: row.sentAt,
-    groupId: row.groupId,
-    groupState: row.groupState,
-    creditedTo: row.creditedTo,
-    adjusted: row.listUnitPriceGross !== null || row.holdsDiscount === 1,
-    holdsDiscount: row.holdsDiscount === 1,
-    ticket:
-      row.ticketId === null
-        ? null
-        : {
-            id: row.ticketId,
-            requestedAt: row.requestedAt,
-            holdPaperQueued: row.holdPaperQueued!,
-            firedAt: row.firedAt,
-            state: row.state!,
-            preparingAt: row.preparingAt,
-            stationId: row.stationId!,
-            stationChosenAt: row.stationChosenAt,
-            courseId: row.ticketCourseId,
-            madeHere: row.madeHere!,
-            sentOrderNumber: row.sentOrderNumber,
-            firedQuantity: row.firedQuantity,
-          },
-    servedQuantity: row.servedQuantity,
-    custom: row.customItemKey !== null,
-  }));
+  const kept = await keptCancelledDishIds(tx, orderId);
+  const lines: EditableLine[] = rows
+    .filter((row) => !kept.has(row.parentLineId ?? row.id))
+    .map((row) => ({
+      id: row.id,
+      lineNo: row.lineNo,
+      parentLineId: row.parentLineId,
+      productId: row.productId,
+      name: row.name,
+      parentProductId: row.parentProductId,
+      setMenuRole: row.setMenuRole,
+      setMenuId: row.setMenuId,
+      menuVersionId: row.menuVersionId,
+      quantity: thousandthsToDecimal(row.quantity),
+      cancelledQuantity: row.cancelledQuantity ?? 0,
+      priceQuantity: thousandthsToDecimal(row.priceQuantity),
+      unitPriceGross: centsToDecimal(row.unitPriceGross),
+      listUnitPriceGross:
+        row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
+      unitPrecision: row.unitPrecision,
+      note: row.note,
+      optionSnapshots: row.optionSnapshots,
+      extraListId: row.extraListId,
+      courseId: row.courseId,
+      makeAtStationId: row.makeAtStationId,
+      sentAt: row.sentAt,
+      groupId: row.groupId,
+      groupState: row.groupState,
+      creditedTo: row.creditedTo,
+      adjusted: row.listUnitPriceGross !== null || row.holdsDiscount === 1,
+      holdsDiscount: row.holdsDiscount === 1,
+      ticket:
+        row.ticketId === null
+          ? null
+          : {
+              id: row.ticketId,
+              requestedAt: row.requestedAt,
+              holdPaperQueued: row.holdPaperQueued!,
+              firedAt: row.firedAt,
+              state: row.state!,
+              preparingAt: row.preparingAt,
+              stationId: row.stationId!,
+              stationChosenAt: row.stationChosenAt,
+              courseId: row.ticketCourseId,
+              madeHere: row.madeHere!,
+              sentOrderNumber: row.sentOrderNumber,
+              firedQuantity: row.firedQuantity,
+            },
+      servedQuantity: row.servedQuantity,
+      custom: row.customItemKey !== null,
+    }));
   const contextByLine = new Map(
     (await VENUE_SERVICE.listLineContexts(tx, orderId)).map((line) => [
       line.workingOrderLineId,
@@ -448,7 +452,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     partyId,
     lines,
     parents,
-    maxLineNo: Math.max(0, ...lines.map((line) => line.lineNo)),
+    maxLineNo: Math.max(0, ...rows.map((line) => line.lineNo)),
     newWork: rows.some(
       (line) =>
         line.setMenuRole !== "set_menu" &&

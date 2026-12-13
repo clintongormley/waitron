@@ -798,12 +798,15 @@ export async function applyLineEdits(
     const removedIds = plan.removed.map((parent) => parent.id);
     // Held edits can replace a dish without voiding work already sent to the kitchen.
     await cancelPortions(tx, orderId, removedIds, operatorId ?? null, null);
-    const started = new Set(
-      plan.removed.flatMap((parent) =>
-        isStarted(parent.ticket?.state ?? null) ? [parent.id] : [],
-      ),
+    await deleteDishes(
+      tx,
+      orderId,
+      plan.removed.map((parent) => ({
+        id: parent.id,
+        started: isStarted(parent.ticket?.state ?? null),
+      })),
+      operatorId,
     );
-    await deleteDishes(tx, orderId, removedIds, operatorId, (id) => started.has(id));
   }
   if (changed && (await regroupBills(tx, [orderId])).has(orderId)) chargesUnchanged = false;
   await refuseChangedDishRemovalsPastLimits(tx, orderId, kept, operatorId, approvedBy);

@@ -1718,6 +1718,11 @@ it.each([
     "This is a set menu the bill works out by itself.",
     "Este es un menú que la cuenta calcula sola.",
   ],
+  [
+    "set_menu.cancel_on_reopened_bill",
+    "This dish could not be taken off a reopened bill with set menus.",
+    "No se pudo quitar este plato de una cuenta reabierta con menús.",
+  ],
 ] as const)(
   "states just the set-menu refusal for %s in English and Spanish",
   (code, english, spanish) => {

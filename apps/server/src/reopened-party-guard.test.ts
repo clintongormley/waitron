@@ -5,22 +5,13 @@ import { billDiscounts, parties, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPendingDiscounts } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { centsToDecimal, subtractDecimal, type Decimal } from "@waitron/shared";
+import { centsToDecimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import type { CancelItemAsk } from "./line-cancel.js";
-import { readLineCancellations } from "./line-service-state.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { placeGrouped } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import {
-  fiscalRecordCount,
-  inTx,
-  seatedHeldWith,
-  seatedWith,
-  send,
-  statusOf,
-  type Answer,
-} from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import {
   CANCEL_REASON,
   COMP_BILL_REASON,
@@ -29,6 +20,7 @@ import {
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
+import { expectKeptCancelled, filedNow } from "./testing/kept-cancelled-dish.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
@@ -64,11 +56,6 @@ useVenueDb({
     db.run(sql`update departments set receipt_text = json_object('email', 'sala@example.test')`);
   },
 });
-
-function filedNow() {
-  const [row] = venue.db.all<{ sales: number }>(sql`select count(*) as sales from sales`);
-  return { sales: row!.sales, records: fiscalRecordCount(venue) };
-}
 
 async function dish(billId: string, name: string) {
   return (await dishesOf(venue, billId)).find((line) => line.name === name)!;
@@ -157,29 +144,6 @@ async function partyState(partyId: string) {
   return row!.state;
 }
 
-/** The dish `before`, which the bill's receipt lists, kept on `billId` wholly cancelled and
- * charging nothing, the bill's total down by its charge and nothing filed. */
-async function expectKeptCancelled(
-  billId: string,
-  before: { id: string; quantity: number; lineTotal: number },
-  totalBefore: Decimal,
-  filedBefore: ReturnType<typeof filedNow>,
-) {
-  const kept = (await dishesOf(venue, billId)).find((line) => line.id === before.id);
-  expect(kept).toMatchObject({ quantity: before.quantity, lineTotal: 0 });
-  expect(await inTx(venue, (tx) => readLineCancellations(tx, [before.id]))).toEqual(
-    new Map([[before.id, before.quantity]]),
-  );
-  expect(await inTx(venue, (tx) => storedOrderTotal(tx, billId))).toBe(
-    subtractDecimal(totalBefore, centsToDecimal(before.lineTotal)),
-  );
-  const [links] = venue.db.all<{ count: number }>(
-    sql`select count(*) as count from sale_line_dishes where dish_line_id = ${before.id}`,
-  );
-  expect(links!.count).toBe(1);
-  expect(filedNow()).toEqual(filedBefore);
-}
-
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
 const notOpen = (partyId: string) => ({
@@ -211,7 +175,7 @@ beforeEach(async () => {
   await finishTable(venue, party);
   ok(await reopenInPlace(venue, party.reopened));
   expect(await partyState(partyId)).toBe("closed");
-  filed = filedNow();
+  filed = filedNow(venue);
 });
 
 describe("a bill reopened in a party Finish table closed", () => {
@@ -222,7 +186,7 @@ describe("a bill reopened in a party Finish table closed", () => {
     expect((await dish(party.reopened, "Croquettes")).quantity).toBe(1000);
     expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
     expect(await partyState(party.partyId)).toBe("closed");
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("cancels its dishes together in one request", async () => {
@@ -250,7 +214,7 @@ describe("a bill reopened in a party Finish table closed", () => {
     const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
     ok(await cancelOne(party.reopened, "Tarta"));
     expect(await dishNames(party.reopened)).toEqual(["Tarta", "Croquettes"]);
-    await expectKeptCancelled(party.reopened, tarta, totalBefore, filed);
+    await expectKeptCancelled(venue, party.reopened, tarta, totalBefore, filed);
     expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
     expect(await partyState(party.partyId)).toBe("closed");
   });
@@ -270,7 +234,7 @@ describe("a bill reopened in a party Finish table closed", () => {
   it("takes a discount", async () => {
     ok(await discountBill(party.reopened));
     expect(await heldDiscounts(party.reopened)).toHaveLength(1);
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("splits a dish off to a new bill, which lands in the same closed party", async () => {
@@ -289,7 +253,7 @@ describe("a bill reopened in a party Finish table closed", () => {
     expect(await dishNames(party.reopened)).toEqual(["Croquettes"]);
     expect(revisionOf(venue, party.partyId)).toBe(before + 1);
     expect(await partyState(party.partyId)).toBe("closed");
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("moves a dish to that party's other bill once it is reopened too", async () => {
@@ -299,7 +263,7 @@ describe("a bill reopened in a party Finish table closed", () => {
     });
     ok(moved);
     expect(await dishNames(party.other)).toEqual(["Octopus", "Croquettes"]);
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("prints its receipt again and emails it", async () => {
@@ -314,7 +278,7 @@ describe("a bill reopened in a party Finish table closed", () => {
       ),
     );
     expect(await statusOf(venue, party.reopened)).toBe("open");
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("refuses an edit made from a stale read of the party, moving nothing", async () => {
@@ -373,7 +337,7 @@ describe("a bill reopened in a party Finish table closed", () => {
       ),
     ).toEqual(refused);
     expect(await dishNames(party.reopened)).toEqual(["Tarta", "Croquettes"]);
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 });
 
@@ -390,7 +354,7 @@ describe("a bill of a closed party that is not reopened", () => {
       params: { tabId: party.other },
     });
     expect(await dishNames(party.other)).toEqual(["Octopus"]);
-    expect(filedNow()).toEqual(filed);
+    expect(filedNow(venue)).toEqual(filed);
   });
 
   it("is refused again once its reopening has closed", async () => {
@@ -412,29 +376,5 @@ describe("a bill of a closed party that is not reopened", () => {
       params: { field: "expectedEdit.billId" },
     });
     expect(await dishNames(party.other)).toEqual(["Octopus"]);
-  });
-});
-
-describe("a bill reopened while its party is still open", () => {
-  it("saves its lines without a dish its receipt lists that was held back, keeping that dish", async () => {
-    const { tabId } = await seatedHeldWith(venue, "Tarta", "Octopus");
-    await payInCash(venue, tabId, await inTx(venue, (tx) => storedOrderTotal(tx, tabId)));
-    // As the shared setup's: paid other than what the receipt says, so the save settles nothing.
-    await credit(venue, tabId, "2.73", "-3.00");
-    ok(await reopenInPlace(venue, tabId));
-    const tarta = await dish(tabId, "Tarta");
-    const octopus = await dish(tabId, "Octopus");
-    const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, tabId));
-    const filedBefore = filedNow();
-    ok(
-      await act("PUT", `/api/working-orders/${tabId}`, {
-        dining: "eat_in",
-        revision: await billRevisionOf(venue, tabId),
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
-        lines: [{ workingOrderLineId: octopus.id, menuItemId: octopus.menuItemId, quantity: "1" }],
-      }),
-    );
-    expect(await dishNames(tabId)).toEqual(["Tarta", "Octopus"]);
-    await expectKeptCancelled(tabId, tarta, totalBefore, filedBefore);
   });
 });

@@ -46,6 +46,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "El compte calcula automàticament este menú tancat.",
     "gl-ES": "A conta calcula este menú automaticamente.",
   },
+  "set_menu.cancel_on_reopened_bill": {
+    en: "This dish could not be taken off a reopened bill with set menus.",
+    es: "No se pudo quitar este plato de una cuenta reabierta con menús.",
+    "ca-ES": "No s’ha pogut treure aquest plat d’un compte reobert amb menús.",
+    "ca-ES-valencia": "No s’ha pogut llevar este plat d’un compte reobert amb menús.",
+  },
   "sale.empty_basket": {
     en: "This order has no items.",
     es: "Este pedido no tiene artículos.",

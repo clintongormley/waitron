@@ -53,9 +53,10 @@ it("refuses cancelling all of a dish its receipt lists on a reopened bill holdin
     { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
   );
 
-  expect({ status: answer.status, code: answer.json.code }).toEqual({
-    status: 500,
-    code: "server.internal",
+  expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
+    status: 409,
+    code: "set_menu.cancel_on_reopened_bill",
+    params: {},
   });
   expect(await dishesOf(venue, tabId)).toEqual(before);
   expect(await inTx(venue, (tx) => storedOrderTotal(tx, tabId))).toBe(total);
