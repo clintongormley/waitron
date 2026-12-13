@@ -199,6 +199,12 @@ async function change(root: ParentNode, name: string, value: string) {
 function alerts(m: Mounted) {
   return [...m.view.querySelectorAll("[role=alert]")].map((alert) => alert.textContent).join();
 }
+function atApprovalList() {
+  const { href } = location;
+  const state = history.state;
+  history.replaceState(null, "", "/time-corrections");
+  onTestFinished(() => history.replaceState(state, "", href));
+}
 async function openEditor(m: Mounted, label = "Edit") {
   await press(m.view, label);
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
@@ -403,20 +409,21 @@ it("starts with no worker chosen and opens a day only once a worker and a date a
   const picker = m.root.querySelector<HTMLElement & { value: string; placeholder: string }>(
     "[name=attendancePerson]",
   )!;
-  const openDay = () =>
-    m.root.querySelector("[data-open-day]")!.shadowRoot!.querySelector("button")!.disabled;
+  const openDay = () => m.root.querySelector("[data-open-day]")!.shadowRoot!;
   expect(picker.value).toBe("");
   expect(picker.placeholder).toBe("Choose a worker");
   expect(picker.shadowRoot!.querySelector("[part=value]")!.textContent!.trim()).toBe(
     "Choose a worker",
   );
-  expect(openDay()).toBe(true);
+  expect(openDay().querySelector("button")?.disabled).toBe(true);
   await change(m.root, "attendanceDay", "2026-10-14");
-  expect(openDay()).toBe(true);
+  expect(openDay().querySelector("button")?.disabled).toBe(true);
   await change(m.root, "attendancePerson", "worker");
-  expect(openDay()).toBe(false);
+  expect(openDay().querySelector("a")?.getAttribute("href")).toBe(
+    "/time-corrections/person/worker/day/2026-10-14",
+  );
   await change(m.root, "attendanceDay", "");
-  expect(openDay()).toBe(true);
+  expect(openDay().querySelector("button")?.disabled).toBe(true);
 });
 
 it.each([
@@ -529,6 +536,7 @@ it("draws the My hours link in the link colour, not the browser's default blue",
 });
 
 it("a day for the wrong person is refused without opening its editor", async () => {
+  atApprovalList();
   const m = await mount();
   m.hold("/day?", Promise.resolve({ ...day, personId: "foreign" }));
   await change(m.root, "attendancePerson", "worker");
@@ -537,9 +545,11 @@ it("a day for the wrong person is refused without opening its editor", async () 
   await expect.poll(() => m.queue.actionError).not.toBe("");
   expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
+  expect(location.pathname).toBe("/time-corrections");
 });
 
 it("Edit on a request answers it from the day's current times and names To approve on its back control", async () => {
+  atApprovalList();
   const m = await mount();
   const out = m.data.day.record.entries[0]!;
   m.data.day.record.entries.unshift({
@@ -548,6 +558,7 @@ it("Edit on a request answers it from the day's current times and names To appro
     entry: { ...out.entry, entryId: "in-1", entryKind: "in", eventAt: "2026-10-14T08:00:00.000Z" },
   });
   const editor = await openEditor(m);
+  expect(location.pathname).toBe("/time-corrections");
   const form = editor.shadowRoot!;
   expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
   expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");

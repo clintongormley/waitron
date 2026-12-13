@@ -8,6 +8,7 @@ import {
 } from "lit";
 import type { AttendanceChange, AttendanceDayView } from "@waitron/dashboard-modules";
 import { proposalCommand, type ManagerDay } from "@waitron/dashboard-modules/hours-ui";
+import { leftToBrowser } from "@waitron/ui";
 import type { AttendanceApi } from "../api/attendance.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { AttendanceCommands } from "./attendance-commands.js";
@@ -44,6 +45,7 @@ export interface DayPicker {
   date: string;
   people: readonly { personId: string; displayName: string }[] | undefined;
   disabled: boolean;
+  openDayHref?: string;
   /** Offers the link to the viewer's own hours in place of Open day. */
   ownChoice?: boolean;
   select(field: Selection, value: string): void;
@@ -150,7 +152,8 @@ export class ManagerDayEditor implements ReactiveController {
   }
 
   picker(picker: DayPicker) {
-    const { personId, date, disabled } = picker;
+    const { personId, date, disabled, openDayHref } = picker;
+    const openDisabled = disabled || !personId || !date;
     const select = (event: CustomEvent<{ value: string }>, field: Selection) => {
       event.stopPropagation();
       if (this.idle) picker.select(field, event.detail.value);
@@ -180,10 +183,17 @@ export class ManagerDayEditor implements ReactiveController {
           : html`<div class="actions">
               <wt-button
                 data-open-day
+                ?data-own-click=${!!openDayHref}
                 variant=${personId && date ? "primary" : "secondary"}
-                .disabled=${disabled || !personId || !date}
-                @click=${() => {
-                  if (!disabled) picker.openDay();
+                .disabled=${openDisabled}
+                .href=${openDayHref}
+                @click=${(event: MouseEvent) => {
+                  if (openDisabled) return;
+                  if (openDayHref) {
+                    if (leftToBrowser(event)) return;
+                    event.preventDefault();
+                  }
+                  picker.openDay();
                 }}
                 >${t("attendance.open_day")}</wt-button
               >

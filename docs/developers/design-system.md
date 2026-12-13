@@ -533,6 +533,9 @@ an editable Finished days row as a link. A plain click still emits `hours-approv
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows.
+On Dashboard **To approve**, pass the same day address as `openDayHref` to
+`ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
+picker’s `openDay` callback. The browser handles opening the link in another tab.
 `scripts/read-error-retry.test.ts` checks for direct retry controls in Till and Dashboard markup and
 Dashboard modules, including common retry translation keys. Its opening comment lists the forms
 it misses.

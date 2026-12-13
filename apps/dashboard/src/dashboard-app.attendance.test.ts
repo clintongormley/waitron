@@ -1,5 +1,5 @@
 import type { AttendanceExportDialog } from "./widgets/attendance-export-dialog.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
 import { createRequest } from "@waitron/dashboard-kit";
@@ -294,20 +294,42 @@ it("keeps the editor closed when Back leaves a Finished day before its read retu
   expect(approvalEditor(root).open).toBe(false);
 });
 
-it("keeps a Finished day draft and its address until Back is confirmed", async () => {
+it.each(["row", "picker"])("keeps a %s draft until Back is confirmed", async (source) => {
+  const picker = source === "picker";
   const { el } = await mount(
     ["workforce"],
     ["workforce.correct"],
     "supervisor",
     "/time-corrections",
-    [finishedDay],
+    picker ? [] : [finishedDay],
   );
   const root = approvalScreen(el);
-  const link = await finishedLink(root);
-  (link.element() as HTMLElement).focus();
-  await userEvent.keyboard("{Enter}");
+  if (picker) {
+    for (const [name, value] of [
+      ["attendancePerson", "worker"],
+      ["attendanceDay", "2026-01-05"],
+    ]) {
+      const field = page.elementLocator(root.querySelector(`[name=${name}]`)!);
+      await expect.element(field).toBeEnabled();
+      field.element().dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    }
+  }
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  const openDay = root.querySelector("[data-open-day]")!;
+  if (picker) {
+    await page.elementLocator(openDay).click();
+  } else {
+    const link = await finishedLink(root);
+    (link.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+  }
   await expect.poll(() => location.pathname).toBe(finishedDayAddress);
   const editor = approvalEditor(root);
+  expect(editor.managerDay?.view).toMatchObject({ personId: "worker", date: "2026-01-05" });
+  expect(push.mock.calls.map(([, , address]) => address)).toEqual([
+    new URL(finishedDayAddress, location.origin).href,
+  ]);
   const reason = page.elementLocator(editor).getByRole("textbox", { name: "Why" });
   await expect.element(reason, { timeout: 2000 }).toBeVisible();
   await reason.fill("Worked later");
@@ -332,6 +354,7 @@ it("keeps a Finished day draft and its address until Back is confirmed", async (
   choose("discard");
   await expect.poll(() => editor.open).toBe(false);
   expect(location.pathname).toBe("/time-corrections");
+  if (picker) await expect.poll(() => root.activeElement).toBe(openDay);
 });
 
 it("lets a manager open their own hours as a separate page from Team", async () => {

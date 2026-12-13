@@ -9,6 +9,7 @@ import { ManagerDayEditor } from "./manager-day-editor.js";
 @customElement("manager-day-editor-probe")
 class ManagerDayEditorProbe extends LitElement {
   disabled = false;
+  openDayHref?: string;
   readonly restart = vi.fn(async () => undefined);
   readonly reread = vi.fn(async () => undefined);
   readonly openDay = vi.fn();
@@ -29,6 +30,7 @@ class ManagerDayEditorProbe extends LitElement {
       date: "2026-01-05",
       people: [],
       disabled: this.disabled,
+      openDayHref: this.openDayHref,
       select: () => undefined,
       openDay: this.openDay,
     });
@@ -44,8 +46,8 @@ function opener() {
   return { element: { updateComplete, focus } as unknown as HTMLElement, render, focus };
 }
 
-async function mount() {
-  const { el } = await mountWidget<ManagerDayEditorProbe>("manager-day-editor-probe", {});
+async function mount(props: Partial<ManagerDayEditorProbe> = {}) {
+  const { el } = await mountWidget<ManagerDayEditorProbe>("manager-day-editor-probe", props);
   return el;
 }
 
@@ -93,6 +95,8 @@ describe("ManagerDayEditor", () => {
   it("does not open a day from a disabled Open day button", async () => {
     const el = await mount();
     const button = el.renderRoot.querySelector<HTMLElement>("[data-open-day]")!;
+    expect(button.shadowRoot!.querySelector("button")).not.toBeNull();
+    expect(button.hasAttribute("data-own-click")).toBe(false);
     el.disabled = true;
     el.requestUpdate();
     await el.updateComplete;
@@ -102,6 +106,32 @@ describe("ManagerDayEditor", () => {
     el.requestUpdate();
     await el.updateComplete;
     button.dispatchEvent(new MouseEvent("click"));
+    expect(el.openDay).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a modified day link click to the browser and handles a plain click in place", async () => {
+    const address = "/time-corrections/person/person/day/2026-01-05";
+    const el = await mount({ openDayHref: address });
+    const button = el.renderRoot.querySelector<HTMLElement>("[data-open-day]")!;
+    const anchor = button.shadowRoot!.querySelector("a");
+    expect(anchor?.getAttribute("href")).toBe(address);
+    expect(button.hasAttribute("data-own-click")).toBe(true);
+
+    // Cancel the test tab's navigation after observing whether the picker cancelled it.
+    const prevented: boolean[] = [];
+    el.addEventListener("click", (event) => {
+      prevented.push(event.defaultPrevented);
+      event.preventDefault();
+    });
+    anchor!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+    );
+    expect(prevented).toEqual([false]);
+    expect(el.openDay).not.toHaveBeenCalled();
+    anchor!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(prevented).toEqual([false, true]);
     expect(el.openDay).toHaveBeenCalledTimes(1);
   });
 });
