@@ -16,7 +16,9 @@ sent rows on 12 Dec at 00:20 and said to start if independent on 13 Dec at 11:59
 The watcher cleared this plan on 13 Dec at 14:11 and confirmed that the folded row and More sheet
 show extras per dish. At 14:15 the watcher relayed the owner’s rule to fold only identical dishes,
 including extras and options. The sent rows use their existing `sentRowPortionKey`, which compares
-the saved dish and extra lines and their option answers. Items Pay, recorded details, the bill-lines fallback, the unsent More sheet
+the saved dish and extra lines and their option answers. The watcher’s 14:42 approval adds the
+per-dish amount and saved unit to that key. Test that equal numeric extras in kg and lb stay on
+separate rows, and matching units still fold. Items Pay, recorded details, the bill-lines fallback, the unsent More sheet
 and paper stay in A1913’s remaining work. #5910 handles the pending draft-row wording separately.
 
 **Current design**

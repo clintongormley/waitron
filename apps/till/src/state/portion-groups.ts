@@ -162,6 +162,11 @@ export function sentRowPortionKey(
   return {
     dish: JSON.stringify([
       unservedFacts(dish, lines, shown),
+      row.extras
+        .map(({ name, perDish, amount, unitName }) =>
+          JSON.stringify([name, perDish, amount, unitName && Object.entries(unitName).sort()]),
+        )
+        .sort(),
       slice.kind === "cancelled_charged",
       row.workingOrderId,
       row.netAmount,

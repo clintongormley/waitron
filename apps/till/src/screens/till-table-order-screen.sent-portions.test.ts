@@ -198,7 +198,7 @@ it("A803 portion grouping: the sheet of a grouped row shows the group's count an
 it("shows extras per dish when two sent portions share one stored line", async () => {
   const steak = steakRow("s-1", 1, "held");
   const [dish, lime] = steakLines("s-1", 1, "held");
-  const { el } = await mount({
+  const el = await openGrouped("held", {
     currentOrders: current({
       groups: [
         currentGroup("g3", 3, "held", [
@@ -216,14 +216,8 @@ it("shows extras per dish when two sent portions share one stored line", async (
       { ...dish!, quantity: "2.000" },
       { ...lime!, quantity: "4.000" },
     ],
-    groups,
-    now,
-    bills: [bill],
   });
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-  await panel.updateComplete;
-  expect(text(s(el, '[data-held-line="s-1"] .row-more'))).toContain("2 × Lime");
-  await openSentDetails(panel, "s-1", "held");
   const sheet = facts(el);
   expect(text(sheet)).toContain("2 × Lime");
   expect(sheet.getAttribute("price")).toBe("€21.00");

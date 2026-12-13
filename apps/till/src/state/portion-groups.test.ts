@@ -253,6 +253,40 @@ describe("A803 portion grouping: sent rows", () => {
     expect(group([slice(row("b2", 2)), slice(row("b1", 1))])).toEqual([["b1", "b2"]]);
   });
 
+  it.each([
+    ["kg", [["b1", "b2"]]],
+    ["lb", [["b1"], ["b2"]]],
+  ] as const)(
+    "folds a kg extra with a %s extra only if their units match",
+    (secondUnit, expected) => {
+      const withExtra = (dish: string, lineNo: number, extra: string, unit: string) =>
+        slice(
+          row(dish, lineNo, {
+            extras: [
+              {
+                lineId: extra,
+                name: "Cheese",
+                quantity: "0.250",
+                amount: "0.250",
+                unitName: { en: unit },
+                netAmount: "0.25",
+                unitPriceGross: "1.00",
+                priceQuantity: "1.000",
+              },
+            ],
+          }),
+        );
+      const bill = [
+        ...lines,
+        cheese("c1", 1, { quantity: "0.250" }),
+        cheese("c2", 2, { quantity: "0.250" }),
+      ];
+      expect(
+        group([withExtra("b1", 1, "c1", "kg"), withExtra("b2", 2, "c2", secondUnit)], bill),
+      ).toEqual(expected);
+    },
+  );
+
   it("keeps two sent custom items rung apart as two rows, and one item's portions together", () => {
     const cake = (id: string, lineNo: number, portionGroup: string) =>
       line(id, lineNo, { custom: true, name: "Cake", menuItemId: null, portionGroup });
