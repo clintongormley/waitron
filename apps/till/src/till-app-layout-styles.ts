@@ -1,6 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { signInClockLayout } from "./screens/till-clock-in-screen.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
+import { WINDOW_BUTTON_FONT_SIZE, WINDOW_BUTTON_HEIGHT } from "./window-button-size.js";
 
 export const tillAppLayoutStyles = css`
   :host {
@@ -8,8 +9,8 @@ export const tillAppLayoutStyles = css`
     height: 100%;
     /* The page behind the app paints this (index.html). */
     --wt-form-actions-surface: var(--wt-color-bg);
-    --wt-form-actions-button-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-    --wt-form-actions-button-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --wt-form-actions-button-height: ${unsafeCSS(WINDOW_BUTTON_HEIGHT)};
+    --wt-form-actions-button-font-size: ${unsafeCSS(WINDOW_BUTTON_FONT_SIZE)};
   }
 
   /* A notice above the shell takes its height from the shell, never adds it to the page. */

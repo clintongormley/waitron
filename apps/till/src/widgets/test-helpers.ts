@@ -7,6 +7,7 @@ import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { SESSION_PERSON_REFUSAL, TillApi } from "../api/client.js";
+import { WINDOW_BUTTON_FONT_SIZE, WINDOW_BUTTON_HEIGHT } from "../window-button-size.js";
 import type { SessionPerson } from "../api/client.js";
 import type { PartyBill, TableState } from "../api/floor-api.js";
 import type {
@@ -547,14 +548,8 @@ export async function actionButtons(row: Element) {
 /** Sizes the form-action buttons under `host` as the till app does for every window
  * (`till-app-layout-styles.ts`), for a window mounted without the app. */
 export function sizeActionsAsTheTill(host: HTMLElement): void {
-  host.style.setProperty(
-    "--wt-form-actions-button-height",
-    "calc(var(--wt-tap-min) + var(--wt-space-2))",
-  );
-  host.style.setProperty(
-    "--wt-form-actions-button-font-size",
-    "calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2)",
-  );
+  host.style.setProperty("--wt-form-actions-button-height", WINDOW_BUTTON_HEIGHT);
+  host.style.setProperty("--wt-form-actions-button-font-size", WINDOW_BUTTON_FONT_SIZE);
 }
 
 /** Holds that `row` draws `labels` one above the next, each 52 px tall, its words on one line, as

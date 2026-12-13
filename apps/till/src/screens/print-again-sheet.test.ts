@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LitElement, css, nothing } from "lit";
+import { LitElement, nothing } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { languageDisplayName } from "@waitron/shared";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
-import { cleanupWidgets, mountWidget, shownGroups } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  shownGroups,
+  sizeActionsAsTheTill,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -38,22 +43,13 @@ const held = equipmentItem("belt", "Belt", {
 const off = equipmentItem("off", "Kitchen", { kind: "receipt", available: false });
 
 class SheetHost extends LitElement {
-  static override styles = [
-    baseStyles,
-    firstReadNoticeStyles,
-    printAgainSheetStyles,
-    // The till app sets these for every row of form actions.
-    css`
-      :host {
-        --wt-form-actions-button-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        --wt-form-actions-button-font-size: calc(
-          (var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2
-        );
-      }
-    `,
-  ];
+  static override styles = [baseStyles, firstReadNoticeStyles, printAgainSheetStyles];
   readonly sheet = new PrintAgainSheet(this);
   view!: PrintAgainView;
+  override connectedCallback() {
+    super.connectedCallback();
+    sizeActionsAsTheTill(this);
+  }
   override render() {
     return this.sheet.render(this.view);
   }
