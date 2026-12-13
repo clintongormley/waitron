@@ -1342,7 +1342,7 @@ showing, Back closes the window and keeps you on the same screen.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
-dot in either place means an order is late. Look under **Other jobs** for the order number and
+dot in either place means an order is late. Look under **Jobs** for the order number and
 how long it has been preparing, **Late** in amber or **Forgotten** in red. Tap the job or the card to
 open that counter’s list, where a late order under **Preparing** says **Late** in amber or **Forgotten** in red, with its minutes.
 
@@ -1357,7 +1357,7 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
-If the table is still taken when the booking is due, **Other jobs** shows the guest's name, party
+If the table is still taken when the booking is due, **Jobs** shows the guest's name, party
 size, time and table for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name
 and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.
@@ -1375,17 +1375,17 @@ have been ready. The rows are grouped by prep station, with the longest wait fir
 served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-In **Other jobs**, check the course and dish count on the row, then tap **Fire** to send those
+In **Jobs**, check the course and dish count on the row, then tap **Fire** to send those
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
 Tap an **Accept transfer** row to review the request. The time beside its title shows how
-long the request has been waiting. Find the row under **Other jobs** or above the map if you are
+long the request has been waiting. Find the row under **Jobs** or above the map if you are
 using **Map** on a narrow screen.
 
-If you cover several rooms, choose **All zones** in the zone menu. Collect jobs are grouped by
-prep station across rooms, starting with the station whose food has waited longest. On a wide
+If you cover several rooms, choose **All zones** in the zone menu. Under **To collect**, the rows are
+grouped by prep station across rooms, starting with the station whose food has waited longest. On a wide
 screen, you can tap a room's map to open that room. Tap a table's job to open the table, then return
 to **Tables** to pick up where you left off.
 On a till that serves Counter, tap a ready Counter row to open its queue.

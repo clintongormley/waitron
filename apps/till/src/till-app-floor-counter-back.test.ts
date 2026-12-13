@@ -390,7 +390,7 @@ describe("till-app: the till's own moves from a phone's floor with a window", ()
 });
 
 describe("till-app: the room picker on a phone's floor", () => {
-  async function twoRooms(): Promise<TillApp> {
+  async function twoRooms(overrides: Record<string, unknown> = {}): Promise<TillApp> {
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const { el } = await mountApp(
@@ -406,6 +406,7 @@ describe("till-app: the room picker on a phone's floor", () => {
           },
           { id: "z2", name: "Terrace", displayOrder: 1, active: true, serviceMode: "table_tab" },
         ]),
+        ...overrides,
       },
       undefined,
       "light",
@@ -439,6 +440,88 @@ describe("till-app: the room picker on a phone's floor", () => {
     await pressBack(el);
     expect(await settled()).toEqual(roomA);
     await expect.poll(() => [checked("z1"), checked("z2")]).toEqual(["true", "false"]);
+  });
+
+  /** A second counter picked from the room's chooser, whose menu has not answered by the time the
+   * chooser has closed and the room's address is back. */
+  async function counterPickedAwaitingMenu(): Promise<{
+    el: TillApp;
+    room: HistoryEntry;
+    reply: () => void;
+  }> {
+    let hold = false;
+    let reply: (() => void) | undefined;
+    const offers = (zoneId: string) => ({
+      ...menu("v1"),
+      context: { ...menu("v1").context, zoneId },
+    });
+    const el = await twoRooms({
+      getDeviceZones: vi
+        .fn()
+        .mockResolvedValue(deviceZonesFixture(["zone-counter", "zone-bar"], ["z1", "z2"])),
+      listZoneOffers: vi.fn(async (zoneId: string) => {
+        if (hold) await new Promise<void>((resolve) => (reply = resolve));
+        return offers(zoneId);
+      }),
+    });
+    const room = await settled();
+    expect(room.pathname).toBe("/pos/tabs/floor");
+    const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
+    await expect.poll(() => location.pathname).toBe(`${room.pathname}/window/1`);
+    hold = true;
+
+    await userEvent.click(
+      picker.querySelector<HTMLElement>('[data-floor-counter-zone="zone-bar"]')!,
+    );
+    await expect.poll(openPopovers).toEqual([]);
+    await settledAt(room.index, room.pathname);
+    expect(reply).toBeDefined();
+    return { el, room, reply: reply! };
+  }
+
+  it("a second counter picked on a seating area's floor opens once its menu arrives after the chooser closed", async () => {
+    const { el, reply } = await counterPickedAwaitingMenu();
+
+    reply();
+
+    await expect.poll(() => counter(el)).not.toBeNull();
+    expect((await settled()).pathname).toBe("/pos/tabs/counter/zone/zone-bar");
+    expect(floor(el)).toBeNull();
+    expect(openPopovers()).toEqual([]);
+  });
+
+  it("a counter's menu arriving after All zones was picked leaves All zones showing", async () => {
+    const { el, reply } = await counterPickedAwaitingMenu();
+    const picker = await openBarMenu(el, "[data-floor-zone-chooser]");
+    await userEvent.click(picker.querySelector<HTMLElement>("[data-floor-all-zones]")!);
+    await expect.poll(openPopovers).toEqual([]);
+    await expect
+      .poll(() => picker.querySelector("[data-floor-all-zones]")!.getAttribute("aria-checked"))
+      .toBe("true");
+    const allZones = await settled();
+
+    reply();
+
+    await flush(el, 6);
+    expect(counter(el)).toBeNull();
+    expect(floor(el)).not.toBeNull();
+    expect(await settled()).toEqual(allZones);
+  });
+
+  it("a counter's menu arriving after the person signed out and back in opens nothing", async () => {
+    const { el, reply } = await counterPickedAwaitingMenu();
+    shell(el).dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }));
+    await expect.poll(() => el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull();
+    await signIn(el);
+    await show(el, "floor");
+    const back = await settled();
+
+    reply();
+
+    await flush(el, 6);
+    expect(counter(el)).toBeNull();
+    expect(floor(el)).not.toBeNull();
+    expect(await settled()).toEqual(back);
   });
 
   it("picking the room already showing removes the chooser step", async () => {

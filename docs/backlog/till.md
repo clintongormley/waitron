@@ -648,7 +648,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   but not while somebody has that order open"). A forgotten table with unsent dishes shows both
   marks; today the red hides the pencil. The band also carries the way back to a bill left part-way through
   (`apps/till/src/state/bar-tables.ts`): keep that working.
-- **Floor list:** drop the "OTHER JOBS" heading when nothing is above it
+- **Floor list:** drop the "JOBS" heading when nothing is above it
   (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
   1 item" to a few words. An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
   21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
@@ -780,15 +780,12 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 - **Counters join the swipe loop:** All zones, the seating areas, then the counters, with the dots and
   arrows on a counter's page too. The owner's "yes" reverses the 9 December line "counters are not in
   it" (DESIGN.md, Zone list and All zones); change that line in the PR that builds it.
-- **Fault:** on Comedor, choosing a counter in the zone chooser closes the chooser and stays on
-  Comedor. It opens that counter.
 - **All zones on a phone gets Map and List.** List is today's page. Map shows the counter cards, then
   each seating area's map, one under another; where there is no room, an area becomes one tile with
   its name, in its most urgent status's colour. Owner: "maybe on a phone we retain the map/list choice
   for the All Zones page"; to the stacked maps: "yes, depending on space. it could reduce to a single
   blob representing that floor plan with the highest status". Drawings go to the owner before it is
   built.
-- **"Other jobs" becomes "Jobs"** on All zones. Owner: "Jobs".
 
 ## Decisions and deliberate limits
 
@@ -2328,7 +2325,7 @@ is filled when cash is the only permitted tender.
 Refund on a phone separates the details from the choice of payment. The result shows what went
 back and returns to the receipt or Find a bill. Find a bill’s waiting strip still needs card
 refunds that have no open correction (PAY-3).
-The seating screen opens the order with its menu for a walk-in or a booking. **Other jobs** offers
+The seating screen opens the order with its menu for a walk-in or a booking. **Jobs** offers
 **Move the booking** when its table is still taken at the booking time. **Take off** offers the
 same picker when a booking today keeps a table on the plan (§9.6).
 [Spec](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md)

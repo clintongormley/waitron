@@ -1,6 +1,13 @@
 export const foundDocumentKey = "till-found-document";
 /** How many windows are open over the page shown, each with its own history step. */
 export const windowKey = "till-window";
+export const windowStep = /\/window\/\d+$/;
+/** The address of the page shown, without the steps of any windows open over it. */
+export function pageAddress(): string {
+  const url = new URL(location.href);
+  url.pathname = url.pathname.replace(windowStep, "");
+  return url.href;
+}
 export const foundDocumentChanges = { [foundDocumentKey]: "open" };
 export const printAgainKey = "till-print-again";
 export const printAgainSegment = "print-again";

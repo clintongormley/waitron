@@ -1425,7 +1425,7 @@ muestra **Pagado**, Atrás la cierra y te deja en la misma pantalla.
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
 selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
 preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En
-**Otras tareas** verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
+**Tareas** verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
 u **Olvidado** en rojo. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
 En **En preparación**, un pedido con retraso indica **Retraso** en ámbar u **Olvidado** en rojo, con sus minutos.
 
@@ -1441,7 +1441,7 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
-Si la mesa sigue ocupada a la hora de la reserva, **Otras tareas** muestra el nombre, el número de
+Si la mesa sigue ocupada a la hora de la reserva, **Tareas** muestra el nombre, el número de
 comensales, la hora y la mesa durante 30 minutos como máximo. Toca **Mover la reserva**. Busca la
 hora de la reserva junto a las mesas con una reserva pendiente o para más tarde ese día. La fila
 puede mostrar también el nombre y el número de comensales. Elige una mesa y confirma. Una mesa
@@ -1459,19 +1459,19 @@ de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por
 preparación, con la espera más larga primero. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
-**Deshacer**. En **Otras tareas**, comprueba el pase y el número de platos en la fila y toca
+**Deshacer**. En **Tareas**, comprueba el pase y el número de platos en la fila y toca
 **Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
 el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
 Toca una fila de **Aceptar traspaso** para revisar la solicitud. El tiempo junto al título
-indica cuánto lleva esperando. Busca la fila en **Otras tareas** o encima de las mesas si usas
+indica cuánto lleva esperando. Busca la fila en **Tareas** o encima de las mesas si usas
 **Mapa** en una pantalla estrecha.
 
-Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Las tareas de recogida se
-agrupan por estación de preparación en todas las salas, empezando por la estación cuyos platos más
-llevan esperando. En una pantalla ancha, toca el mapa de una sala para abrirla. Toca una tarea de
+Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. En **Para recoger**, las
+filas se agrupan por estación de preparación en todas las salas, empezando por la estación cuyos
+platos más llevan esperando. En una pantalla ancha, toca el mapa de una sala para abrirla. Toca una tarea de
 una mesa para abrir la mesa y vuelve a **Mesas** para seguir donde lo dejaste.
 Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
 su cola.
