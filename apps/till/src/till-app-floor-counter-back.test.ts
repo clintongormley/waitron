@@ -625,3 +625,21 @@ it("a reload at the Counter Menu with a window returns to the list in that zone"
     .toBeTruthy();
   await expect.poll(() => location.pathname).toBe(pathname);
 });
+
+it("Back from the floor to the Counter basket restores the order before the list", async () => {
+  const { el } = await onPhone("counter");
+  const list = await settled();
+  await startCounterBasket(el);
+  const basket = list.pathname + "/pane/basket";
+  await settledAt(list.index + 1, basket);
+  await show(el, "floor");
+  await settledAt(list.index + 2, "/pos/tabs/floor");
+  await pressBack(el);
+  await settledAt(list.index + 1, basket);
+  await expect.poll(() => counter(el)?.shadowRoot?.querySelector("till-basket")).toBeTruthy();
+  await pressBack(el);
+  await settledAt(list.index, list.pathname);
+  await expect
+    .poll(() => counter(el)?.shadowRoot?.querySelector("till-counter-floor"))
+    .toBeTruthy();
+});

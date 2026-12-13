@@ -74,7 +74,7 @@ export interface TillNavigationScreen {
   allowsDestination(destination: TillDestination): boolean;
   dismissStationChoices(): void;
   canOpenCounterZone(zone: string): boolean;
-  restoreCounterZone(zone: string): void;
+  restoreCounterZone(zone: string): Promise<void>;
   restoreTab(tab: BuiltInScreen, counterFloor: boolean): void;
   restoreTable(address: TableAddress): void;
   replaceInvalidTable(): void;
@@ -917,7 +917,7 @@ export class TillNavigation {
     } else {
       // A phone's Counter restore gives up if the address changes while its zone loads.
       this.#windowSteps.traversed(true);
-      tabs.restoreTabPage(this.screen, this.host, this);
+      void tabs.restoreTabPage(this.screen, this.host, (key) => this.read(key));
     }
   }
 

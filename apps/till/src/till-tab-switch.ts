@@ -1,3 +1,4 @@
+import type { LitElement } from "lit";
 import { navigationGuardFor, type NavigationLeave } from "@waitron/ui";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { isTillDestination } from "./navigation.js";
@@ -44,23 +45,25 @@ export function switchTab(
 
 /** Shows the tab, and the Counter's zone, that a history entry's address names; on a phone, the
  * floor when that zone cannot open. */
-export function restoreTabPage(
+export async function restoreTabPage(
   screen: TillNavigationScreen,
-  host: HTMLElement,
-  navigation: TillNavigation,
-): void {
-  const read = (key: string) => navigation.read(key);
-  if (read("till-tab") === "counter") {
-    const counter = host.shadowRoot?.querySelector("till-counter-screen");
-    const pane = read("till-pane");
-    counter?.restorePane(pane);
-    if (pane && !counter) navigation.writeUrl({ "till-pane": null }, true);
-    const zone = read("till-zone");
-    if (zone !== null && screen.canOpenCounterZone(zone)) return screen.restoreCounterZone(zone);
-    if (screen.handheld()) return screen.restoreTab("floor", false);
+  host: LitElement,
+  read: (key: string) => string | null,
+): Promise<void> {
+  const tab = read("till-tab");
+  const zone = read("till-zone");
+  if (tab === "counter" && zone !== null && screen.canOpenCounterZone(zone))
+    await screen.restoreCounterZone(zone);
+  else {
+    if (tab === "counter" && screen.handheld()) return screen.restoreTab("floor", false);
+    const key = screen.resolveScreen(tab);
+    if (key === undefined) return;
+    screen.restoreTab(key, key === "counter");
   }
-  const key = screen.resolveScreen(read("till-tab"));
-  if (key !== undefined) screen.restoreTab(key, key === "counter");
+  if (tab !== "counter") return;
+  await host.updateComplete;
+  if (read("till-tab") === tab && read("till-zone") === zone && !read("till-table"))
+    host.renderRoot.querySelector("till-counter-screen")?.restorePane(read("till-pane"));
 }
 
 /** Whether the floor or the Counter, an order being collected there included, is the page shown,
