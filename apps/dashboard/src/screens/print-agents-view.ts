@@ -156,9 +156,9 @@ function agentNameCell(a: PrintAgentTableRow) {
   </span>`;
 }
 
-function agentLocationCell(a: PrintAgentTableRow) {
+function agentLocationCell(a: PrintAgentTableRow, phone = false) {
   const location =
-    !a.onThisBox && a.spare?.address
+    phone && !a.onThisBox && a.spare?.address
       ? html`${t("printers.agent_spare_box")} · <span part="agent-host">${a.spare.address}</span>`
       : (agentLocation(a) ?? t("printers.not_reported"));
   return html`<span part="agent-location" data-test=${`agent-location-${a.id}`}
@@ -189,7 +189,7 @@ function printAgentPhoneRow(agent: PrintAgentTableRow) {
     title: agentNameCell(agent),
     detail: phoneRowJoined(
       [
-        phoneRowLabelled(t("printers.agent_runs_on"), agentLocationCell(agent)),
+        phoneRowLabelled(t("printers.agent_runs_on"), agentLocationCell(agent, true)),
         agent.printerNames.length
           ? phoneRowLabelled(t("printers.agent_printers"), agentPrintersCell(agent))
           : nothing,
@@ -219,7 +219,7 @@ export function printAgentColumns(
       choosable: "shown",
       label: t("printers.agent_runs_on"),
       searchValue: (a) => [...new Set([agentLocation(a), a.host])].join(" ").trim(),
-      cell: agentLocationCell,
+      cell: (a) => agentLocationCell(a),
     },
     {
       key: "printers",
