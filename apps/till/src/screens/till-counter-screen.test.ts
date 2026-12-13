@@ -1054,6 +1054,47 @@ describe("till-counter-screen", () => {
     ]);
   });
 
+  it.each([
+    [390, undefined],
+    [1280, undefined],
+    [390, 41],
+  ])(
+    "keeps a Counter fold's details and alignment at %i px (round %s)",
+    async (width, roundNumber) => {
+      await pageAt(width, 844);
+      const product = { ...coffee, menuItemId: "offer-coffee" };
+      const store = new WorkingOrderStore();
+      store.addProduct(product, "2");
+      store.setLineDetails(0, {
+        quantity: "2",
+        note: "No sugar",
+        selection: {
+          extras: [
+            { listId: "extras", productId: "shot", name: "Shot", price: "0.50", quantity: 2 },
+          ],
+        },
+      });
+      const { el } = await mount({ store, roundNumber });
+      const basket = el.shadowRoot!.querySelector("till-basket")!;
+      const row = basket.shadowRoot!.querySelector("[data-draft-row]")!;
+      const starts = (header: Element) =>
+        [".row-qty", ".row-name"].map(
+          (selector) => header.querySelector(selector)!.getBoundingClientRect().left,
+        );
+      const details = (header: Element) => header.querySelector(".row-more")!.textContent!.trim();
+      const closedPosition = starts(row);
+      expect.soft(details(row)).toBe("2 × Shot · No sugar");
+
+      await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
+      const heading = basket.querySelector("[data-fold-draft-family]")!;
+      expect(details(heading)).toBe("2 × Shot · No sugar");
+      expect(starts(heading)).toEqual(closedPosition);
+      expect(basket.shadowRoot!.querySelector("[data-draft-portion] .row-note")).toHaveTextContent(
+        "No sugar",
+      );
+    },
+  );
+
   it("keeps a saved group with just one id together", async () => {
     const product = { ...coffee, menuItemId: "offer-coffee" };
     const store = new WorkingOrderStore();

@@ -601,6 +601,7 @@ export class TillCounterScreen extends LitElement {
     index: number,
     sentIds: ReadonlySet<string>,
     portionKeys: Map<number, string>,
+    portions: Map<number, "portion" | "splittable">,
   ) {
     if (
       !this.#editsDraft ||
@@ -628,13 +629,17 @@ export class TillCounterScreen extends LitElement {
     const controls = canSplit
       ? draftSplitArrow(line, index, current, () => splitDraftLine(store, line))
       : nothing;
+    if (controls !== nothing) portions.set(index, "splittable");
     const family = store.splitFamily(line);
     if (family?.[0] !== line) return controls;
     const keepsOpen = family.some(
       (member) => member === this.#openRow.line(store) || portionNeedsOwnRow(member),
     );
     const indexes = family.map((member) => store.lines.indexOf(member));
-    for (const memberIndex of indexes) portionKeys.set(memberIndex, String(index));
+    for (const memberIndex of indexes) {
+      portionKeys.set(memberIndex, String(index));
+      portions.set(memberIndex, "portion");
+    }
     return draftFamilyHeader({
       family,
       indexes,
@@ -706,10 +711,10 @@ export class TillCounterScreen extends LitElement {
         (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
     );
     const portionKeys = new Map<number, string>();
+    const portions = new Map<number, "portion" | "splittable">();
     const portionControls = this.store.lines.map((line, index) =>
-      this.#portionControls(line, index, sentIds, portionKeys),
+      this.#portionControls(line, index, sentIds, portionKeys, portions),
     );
-    const portions = new Map([...portionKeys.keys()].map((index) => [index, "portion"] as const));
     const lineIndexes =
       portionKeys.size === 0
         ? undefined

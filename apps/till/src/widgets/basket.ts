@@ -36,7 +36,7 @@ import type {
   SelectedExtra,
   WorkingOrderStore,
 } from "../state/working-order.js";
-import { draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
+import { type DraftPortionRow, draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { RowQuantities } from "./row-quantities.js";
 import { revealAddedRow } from "./row-text.js";
@@ -81,7 +81,7 @@ export class TillBasket extends LitElement {
    * line's row; `end-<n>` spans the row and its details at the trailing edge.
    */
   @property({ attribute: false }) lineIndexes?: readonly number[];
-  @property({ attribute: false }) draftPortionRows?: ReadonlyMap<number, "portion" | "folded">;
+  @property({ attribute: false }) draftPortionRows?: ReadonlyMap<number, DraftPortionRow>;
 
   @property({ type: Boolean, reflect: true }) stacked = false;
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
@@ -681,7 +681,7 @@ export class TillBasket extends LitElement {
                       product: { ...line.product, unitPrice: previousUnit },
                     }),
               sent: compactSent,
-              portion: portion === "portion",
+              portion,
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),

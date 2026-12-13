@@ -121,13 +121,15 @@ export function lineMarks(line: OrderLine, { withEnded = true }: { withEnded?: b
   }`;
 }
 
+export type DraftPortionRow = "portion" | "folded" | "splittable";
+
 export interface DraftRowView {
   line: OrderLine;
   index: number;
   price: Decimal;
   priceBefore?: Decimal;
   sent?: boolean;
-  portion?: boolean;
+  portion?: Exclude<DraftPortionRow, "folded">;
   coursePrice?: CoursePrice;
   /** The dish's own allergen and diet icons. */
   nutrition: TemplateResult | typeof nothing;
@@ -197,6 +199,7 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
  */
 export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
+  const folded = view.portion === "splittable";
   const name = lineProductName(line.product);
   const quantity = isCounted(line) ? quantityText(line.quantity) : quantityLabel(line);
   const price =
@@ -223,6 +226,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
     ...(line.optionSnapshots ?? []).map(
       (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
     ),
+    ...(folded && line.note ? [line.note] : []),
   ];
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
   return html`<slot name=${`before-${index}`}></slot>
@@ -231,7 +235,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       part=${view.opened ? "entry opened-entry" : "entry"}
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened}
-      ?data-draft-portion=${view.portion}
+      ?data-draft-portion=${view.portion === "portion"}
       ?data-draft-dragging=${view.dragging}
       ?data-selecting=${view.selecting}
       ?data-grip-box=${view.selecting === true || view.gripBox === true}
@@ -259,7 +263,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
             >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
               withEnded: false,
             })}</span
-          >${rowMore(more)}${rowNote(line.note)}</span
+          >${rowMore(more)}${folded ? nothing : rowNote(line.note)}</span
         >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
         ${
           view.priceBefore === undefined
@@ -877,7 +881,7 @@ export const draftRowSlotStyles = css`
     visibility: hidden;
   }
   .draft-family-controls[data-plain] {
-    grid-template-columns: var(--wt-space-3) minmax(0, 1fr);
+    grid-template-columns: var(--till-row-start) minmax(0, 1fr);
   }
   .draft-family-controls > .draft-family-row {
     grid-column: 2;
@@ -938,6 +942,10 @@ export const draftRowSlotStyles = css`
   .draft-family-row .row-qty {
     ${quantityCell}
     font-weight: var(--wt-font-weight-bold);
+  }
+  till-basket[counter-round] .draft-family-controls[data-plain] .row-qty {
+    min-width: calc(var(--wt-space-6) + var(--wt-space-4));
+    padding-inline-end: var(--wt-space-4);
   }
   .draft-family-row .row-name {
     min-width: 0;
