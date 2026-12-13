@@ -1021,10 +1021,10 @@ describe("till-counter-screen", () => {
     },
   );
 
-  it("folds a mixed Counter family on screen and retains both cups", async () => {
+  it("folds two matching Counter portions and keeps the edited cup separate", async () => {
     const product = { ...coffee, menuItemId: "offer-coffee" };
     const store = new WorkingOrderStore();
-    store.addProduct(product, "2");
+    store.addProduct(product, "3");
     const { el } = await mount({ store });
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
@@ -1033,14 +1033,19 @@ describe("till-counter-screen", () => {
     await el.updateComplete;
     const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]");
     expect(fold).toBeVisible();
+    expect(fold?.dataset.draftFamilyMembers).toBe("0,2");
     await userEvent.click(fold!);
-    expect(fold?.getAttribute("aria-expanded")).toBe("false");
     expect(store.lines.map(({ quantity, note }) => [quantity, note])).toEqual([
-      ["1", undefined],
+      ["2", undefined],
       ["1", "With milk"],
     ]);
-    await userEvent.click(fold!);
-    expect(fold?.getAttribute("aria-expanded")).toBe("true");
+    expect(store.setLineDetails(1, { quantity: "1", note: "", selection: {} })).toBe(true);
+    await el.updateComplete;
+    expect(basket.querySelector("[data-fold-draft-family]")).toBeNull();
+    expect(store.lines.map(({ quantity, note }) => [quantity, note])).toEqual([
+      ["2", undefined],
+      ["1", undefined],
+    ]);
   });
 
   it("keeps a saved group with just one id together", async () => {

@@ -13,7 +13,7 @@ import type { Decimal, Dining } from "@waitron/shared";
 import { moveDraftCourse, type LayoutGroup } from "./draft-layout.js";
 import { lineGross, takesExtras } from "./order-line.js";
 import { editedOrderTotal, savedOrderTotal } from "./bill-total.js";
-import { orderLineMergeKey } from "./draft-lines.js";
+import { draftPortionKey } from "./draft-lines.js";
 import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
 import { refreshProductDeclarations, type BlockReason } from "./menu-refresh.js";
 import { setMenuLineOf, type OwnSetMenuOffers } from "./set-menus.js";
@@ -605,26 +605,16 @@ export class WorkingOrderStore {
 
   splitFamily(line: OrderLine): readonly OrderLine[] | undefined {
     const family = this.portionsOf(line);
-    if (family === undefined) return undefined;
-    const mergeable = { ...line };
-    delete mergeable.noMerge;
-    const key = orderLineMergeKey(mergeable);
+    if (family === undefined || Number(line.quantity) !== 1) return undefined;
+    const key = draftPortionKey(line);
     if (key === null) return undefined;
-    const unitGross = lineGross({ ...line, quantity: "1" });
-    for (const member of family) {
-      if (!this.#lines.includes(member) || !takesExtras(member.product)) return undefined;
-      // A folded saved row means one unit per id. A changed count must stay on the id edited.
-      if (member.workingOrderLineId !== undefined && Number(member.quantity) !== 1)
-        return undefined;
-      const candidate = { ...member };
-      delete candidate.noMerge;
-      if (
-        orderLineMergeKey(candidate) !== key ||
-        lineGross({ ...member, quantity: "1" }) !== unitGross
-      )
-        return undefined;
-    }
-    return family;
+    const matching = family.filter(
+      (member) =>
+        this.#lines.includes(member) &&
+        Number(member.quantity) === 1 &&
+        draftPortionKey(member) === key,
+    );
+    return matching.length > 1 ? matching : undefined;
   }
 
   foldSplitFamily(line: OrderLine): void {
@@ -638,6 +628,7 @@ export class WorkingOrderStore {
     if (first.workingOrderLineId !== undefined)
       first.portionLineIds = family.map((member) => member.workingOrderLineId!);
     delete first.noMerge;
+    this.#leaveFamilies(family);
     for (const member of family) {
       this.#splitFamilies.delete(member);
       if (member !== first) this.#lines.splice(this.#lines.indexOf(member), 1);

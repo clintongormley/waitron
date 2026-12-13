@@ -153,9 +153,13 @@ describe("draft portion groups", () => {
     expect(groups(store)).toEqual([[0, 1], [2]]);
   });
 
-  it("keeps differing members of an explicit split together", () => {
+  it.each<Partial<OrderLine>>([
+    { note: "No ice" },
+    { options: [{ listId: "side", labelId: "salad" }] },
+    { extras: [{ listId: "side", productId: "chips", name: "Chips", price: "1.00", quantity: 1 }] },
+  ])("folds only the matching members of an explicit split when one has %j", (change) => {
     const { store, family } = splitStore();
-    family[1]!.note = "No ice";
-    expect(groups(store)).toEqual([[0, 1, 2]]);
+    Object.assign(family[1]!, change);
+    expect(groups(store)).toEqual([[0, 2], [1]]);
   });
 });

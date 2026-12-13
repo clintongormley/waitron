@@ -106,6 +106,32 @@ describe("WorkingOrderStore", () => {
     },
   );
 
+  it("folds matching saved portions and keeps a second matching pair available", () => {
+    const store = new WorkingOrderStore();
+    const product = { ...coffee, menuItemId: "offer-cafe" };
+    const ids = ["cup-one", "cup-two", "cup-three", "cup-four"];
+    store.loadFrom("parked", [
+      { product, quantity: "4", workingOrderLineId: ids[0], portionLineIds: ids },
+    ]);
+    store.splitLine(0);
+    const [first, second, , fourth] = store.lines;
+    second!.note = fourth!.note = "With milk";
+    store.foldSplitFamily(first!);
+    expect(
+      store.lines.map(({ workingOrderLineId, portionLineIds }) => [
+        workingOrderLineId,
+        portionLineIds,
+      ]),
+    ).toEqual([
+      [ids[0], [ids[0], ids[2]]],
+      [ids[1], undefined],
+      [ids[3], undefined],
+    ]);
+    expect(store.splitFamily(second!)).toEqual([second, fourth]);
+    expect(store.splitFamily(first!)).toBeUndefined();
+    expect(store.total).toBe("6.00");
+  });
+
   it("does not fold an ordinary row with no split family", () => {
     const store = new WorkingOrderStore();
     store.loadFrom("draft", [{ product: coffee, quantity: "2" }]);

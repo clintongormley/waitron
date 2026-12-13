@@ -595,14 +595,11 @@ export class TillCounterScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("#counter-title")?.focus({ preventScroll: true });
   }
 
-  readonly #foldedPortions = new WeakSet<OrderLine>();
-
   #portionControls(
     line: OrderLine,
     index: number,
     sentIds: ReadonlySet<string>,
     portions: Map<number, "portion" | "folded">,
-    hidden: Set<number>,
   ) {
     if (
       !this.#editsDraft ||
@@ -630,37 +627,20 @@ export class TillCounterScreen extends LitElement {
     const controls = canSplit
       ? draftSplitArrow(line, index, current, () => splitDraftLine(store, line))
       : nothing;
-    const family = store.portionsOf(line);
-    if (family?.[0] !== line || family.some((member) => Number(member.quantity) !== 1))
-      return controls;
-    const alike = store.splitFamily(line) !== undefined;
+    const family = store.splitFamily(line);
+    if (family?.[0] !== line) return controls;
     const keepsOpen = family.some(
       (member) => member === this.#openRow.line(store) || portionNeedsOwnRow(member),
     );
-    const expanded =
-      keepsOpen || alike || family.some((member) => !this.#foldedPortions.has(member));
     const indexes = family.map((member) => store.lines.indexOf(member));
-    if (expanded) for (const index of indexes) portions.set(index, "portion");
-    else {
-      portions.set(index, "folded");
-      for (const hiddenIndex of indexes.slice(1)) hidden.add(hiddenIndex);
-    }
+    for (const index of indexes) portions.set(index, "portion");
     return draftFamilyHeader({
       family,
       indexes,
-      expanded,
+      expanded: true,
       keepsOpen,
       canToggle: current,
-      toggle: () => {
-        if (alike) store.foldSplitFamily(line);
-        else {
-          for (const member of family) {
-            if (expanded) this.#foldedPortions.add(member);
-            else this.#foldedPortions.delete(member);
-          }
-          this.requestUpdate();
-        }
-      },
+      toggle: () => store.foldSplitFamily(line),
       plain: true,
     });
   }
@@ -725,9 +705,8 @@ export class TillCounterScreen extends LitElement {
         (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
     );
     const portions = new Map<number, "portion" | "folded">();
-    const hidden = new Set<number>();
     const portionControls = this.store.lines.map((line, index) =>
-      this.#portionControls(line, index, sentIds, portions, hidden),
+      this.#portionControls(line, index, sentIds, portions),
     );
     const draftItems = newOrderItems(draftLines);
     const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
@@ -818,7 +797,6 @@ export class TillCounterScreen extends LitElement {
             .lineDetails=${true}
             .compactRows=${this.#editsDraft}
             .draftPortionRows=${portions}
-            .lineIndexes=${hidden.size === 0 ? undefined : this.store.lines.flatMap((_, index) => (hidden.has(index) ? [] : [index]))}
             .openedLine=${this.#openRow.line(this.store)}
             .revealAdded=${true}
             .allowPickRemoval=${true}

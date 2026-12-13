@@ -1,4 +1,10 @@
-import { compareDecimal, decimal, draftLineMergeKey, QUANTITY_SCALE } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  draftLineMergeKey,
+  optionAnswersKey,
+  QUANTITY_SCALE,
+} from "@waitron/shared";
 import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
 import type {
   DraftLine,
@@ -12,6 +18,7 @@ import { notReviewed, setMenuDish } from "./menu-refresh.js";
 import { optionSnapshotOf } from "./held-options.js";
 import {
   displayQuantity,
+  lineGross,
   productAsVariant,
   quantityPlaces,
   takesExtras,
@@ -97,6 +104,17 @@ export function orderLineMergeKey(line: OrderLine): string | null {
   if (line.product.menuItemId === undefined) return null;
   const input = toDraftLineInput(line);
   return draftLineMergeKey({ ...input, measured: !takesExtras(line.product) });
+}
+
+export function draftPortionKey(line: OrderLine): string | null {
+  const key = orderLineMergeKey({ ...line, noMerge: undefined });
+  return key === null
+    ? null
+    : JSON.stringify([
+        key,
+        lineGross({ ...line, quantity: "1" }),
+        optionAnswersKey(line.optionSnapshots),
+      ]);
 }
 
 /**

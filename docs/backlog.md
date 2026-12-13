@@ -666,7 +666,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **A1913. Shared quantity labels on recorded dishes.** Apply the shared format to sent rows, the
-  sent dish sheet, Items Pay and recorded details. A weighed extra shows its unit.
+  sent dish sheet, Items Pay, recorded details, the bill-lines fallback list and paper. It also
+  remains for the unsent dish’s More sheet.
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this
   is designed. For now, orders remain at table/tab level and staff select items manually when

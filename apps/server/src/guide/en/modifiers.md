@@ -173,10 +173,9 @@ what the receipt prints, and the station's is what the ticket prints.
 
 Each extra picked becomes its own indented line under the dish in the basket, with its own price
 and its own allergens and dietary labels — never folded into the dish's. On a new dish, you see
-**2 × Olives** when each serving has two picks, and **Olives** when it has one. When you fold portions
-with different choices into one row, you can read **2 × Burger (2 × Olives, Medium) · 1 × Burger
-(Salad)**.
-An options answer costs nothing and rides along as wording on the dish's line.
+**2 × Olives** when each serving has two picks, and **Olives** when it has one. Matching portions can fold into one row. Read their extras, options and note
+under the dish, as in **2 × Olives · Medium · No salt**. A portion with different choices has its
+own row. An options answer costs nothing and appears as wording on the dish’s line.
 
 An order stores the answers it was given. An extra keeps the product and the list it was picked
 from, so another list offering the same product cannot silently take its place.

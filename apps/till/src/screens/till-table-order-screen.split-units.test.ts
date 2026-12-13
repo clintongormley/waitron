@@ -156,7 +156,7 @@ it("A803: offers no split for a 200 ml line in a measure unit with no decimals",
 it("folds the displayed portions without changing their saved lines", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.draftLineId = "saved-first";
-  draft.lines[0]!.note = "No salt";
+  for (const line of draft.lines) line.note = "No salt";
   draft.markPersisted();
   const lines = [...draft.lines];
   const changed = vi.fn();
@@ -166,7 +166,7 @@ it("folds the displayed portions without changing their saved lines", async () =
   await userEvent.click(header);
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  expect(fold(el)?.querySelector(".row-more")?.textContent?.trim()).toBe("1 × Beer (No salt)");
+  expect(fold(el)?.querySelector(".row-more")?.textContent?.trim()).toBe("No salt");
   expect(draft.lines).toEqual(lines);
   expect(draft.lines[0]).toBe(lines[0]);
   expect(draft.total).toBe("9.00");
@@ -186,7 +186,7 @@ it("adds a matching menu tap to an already open family", async () => {
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
 });
 
-it("folds a mixed family with the individual picks and the sum of their prices", async () => {
+it("folds the matching pair and keeps the third portion separate", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.extras = [
     { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
@@ -211,21 +211,40 @@ it("folds a mixed family with the individual picks and the sum of their prices",
   await userEvent.click(fold(el)!);
   const control = fold(el)!;
   expect(control.getAttribute("aria-expanded")).toBe("false");
-  expect(control.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+  expect(control.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
   expect(control.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-    "2 × Beer (2 × Chips, Medium, No salt) · 1 × Beer (Salad)",
+    "2 × Chips · Medium · No salt",
   );
-  expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€13.00");
+  expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€8.00");
   const basket = control.closest("till-basket")!;
   await basket.updateComplete;
-  expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(0);
+  expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(1);
+  expect(basket.shadowRoot!.querySelector('[data-draft-row="2"]')?.textContent).toContain("Salad");
+  const tick = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!;
+  await pressTick(tick);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-remove]")?.getAttribute("aria-label")).toBe(
+    "Remove 2",
+  );
+  await userEvent.keyboard("{Escape}");
+  const first = draft.lines[0]!;
+  expect(
+    draft.setLineDetails(2, {
+      quantity: "1",
+      note: first.note!,
+      selection: { extras: first.extras, optionSnapshots: first.optionSnapshots },
+    }),
+  ).toBe(true);
+  await el.updateComplete;
+  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
 });
 
 it("keeps space above and below a folded summary that wraps on a phone", async () => {
   await pageAt(390, 844);
   const { el, draft } = await expandedUnits();
   await resized(el);
-  draft.lines[0]!.note = "No salt, please. Serve with ice and two separate glasses.";
+  for (const line of draft.lines)
+    line.note = "No salt, please. Serve with ice and two separate glasses.";
   el.requestUpdate();
   await el.updateComplete;
   await userEvent.click(fold(el)!);
@@ -234,7 +253,7 @@ it("keeps space above and below a folded summary that wraps on a phone", async (
   const words = row.querySelector(".row-text")!.getBoundingClientRect();
   const summary = row.querySelector(".row-more")!;
   const text = document.createRange();
-  text.selectNodeContents(summary.querySelector(".dot-part > span")!);
+  text.selectNodeContents(summary.querySelector(".dot-part")!);
   expect(new Set([...text.getClientRects()].map(({ top }) => top)).size).toBeGreaterThan(1);
   const bounds = row.getBoundingClientRect();
   expect(words.top - bounds.top).toBeGreaterThanOrEqual(7);
@@ -265,31 +284,34 @@ it("draws the selected portion with a different fill from its neighbours", async
 
 it("keeps a short kitchen note together when the folded line wraps", async () => {
   const { el, draft } = await expandedUnits();
-  draft.lines[0]!.note = "No salt";
+  for (const line of draft.lines) {
+    line.note = "No salt";
+    line.extras = [
+      { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
+    ];
+  }
   el.requestUpdate();
   await el.updateComplete;
   await userEvent.click(fold(el)!);
 
   const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
   summary.style.inlineSize = "88px";
-  const words = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
-  for (let node = words.nextNode(); node !== null; node = words.nextNode()) {
-    const offset = node.textContent!.indexOf("No salt");
-    if (offset >= 0) {
-      const note = document.createRange();
-      note.setStart(node, offset);
-      note.setEnd(node, offset + "No salt".length);
-      expect(note.getClientRects()).toHaveLength(1);
-      return;
-    }
-  }
-  expect.fail("The folded summary should show the kitchen note");
+  const parts = summary.querySelectorAll(":scope > .dot-part");
+  expect(parts[1]?.textContent?.trim()).toBe("No salt");
+  const note = document.createRange();
+  note.selectNodeContents(parts[1]!);
+  expect(note.getClientRects()).toHaveLength(1);
+  expect(note.getBoundingClientRect().top).toBeGreaterThan(parts[0]!.getBoundingClientRect().top);
 });
 
-it("keeps the separator beside the portion it follows when the folded line wraps", async () => {
+it("keeps the separator beside the detail it follows when the folded line wraps", async () => {
   const { el, draft } = await expandedUnits();
-  draft.lines[0]!.note = "No salt, please";
-  draft.lines[1]!.note = "Serve with ice";
+  for (const line of draft.lines) {
+    line.note = "Serve with ice";
+    line.extras = [
+      { listId: "side", productId: "chips", name: "Chips", price: "0.50", quantity: 2 },
+    ];
+  }
   el.requestUpdate();
   await el.updateComplete;
   await userEvent.click(fold(el)!);
@@ -299,7 +321,7 @@ it("keeps the separator beside the portion it follows when the folded line wraps
   const words = first.querySelector(":scope > span:first-child")!;
   const dot = first.querySelector(":scope > .dot")!;
   summary.style.inlineSize = "max-content";
-  summary.style.inlineSize = `${Math.ceil(words.getBoundingClientRect().width)}px`;
+  summary.style.inlineSize = `${Math.ceil(first.getBoundingClientRect().width)}px`;
   const lastWord = [...words.getClientRects()].at(-1)!;
   const separator = dot.getBoundingClientRect();
   expect(lastWord.bottom).toBeGreaterThan(separator.top);

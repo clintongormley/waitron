@@ -4,43 +4,16 @@ import { type TemplateResult, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
-import { orderLineMergeKey } from "../state/draft-lines.js";
-import { lineCourseId } from "../state/draft-place.js";
-import { lineGross, takesExtras } from "../state/order-line.js";
+import { draftPortionKey } from "../state/draft-lines.js";
+import { takesExtras } from "../state/order-line.js";
+import { portionGroups } from "../state/portion-groups.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { dishQuantityText, kitchenExtraLabel, quantityText } from "./dish-format.js";
-import { commaParts } from "./dot-parts.js";
+import { kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { draftSelectBox, draftSplitChevron, offeredExtraNutrition } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { optionAnswers, optionNames } from "./option-snapshot.js";
+import { optionNames } from "./option-snapshot.js";
 import { rowMore, rowQuantity } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
-
-function portionKey(line: OrderLine, marked: boolean): string | null {
-  if (
-    line.workingOrderLineId !== undefined ||
-    marked ||
-    (line.noMerge && Number(line.quantity) !== 1)
-  )
-    return null;
-  const mergeable = { ...line };
-  delete mergeable.noMerge;
-  const key = orderLineMergeKey(mergeable);
-  return key === null ? null : JSON.stringify([key, lineGross({ ...line, quantity: "1" })]);
-}
-
-function familyDishKey(line: OrderLine): string | null {
-  const { product } = line;
-  if (Number(line.quantity) !== 1 || line.workingOrderLineId !== undefined) return null;
-  const key = orderLineMergeKey({
-    ...line,
-    extras: undefined,
-    options: undefined,
-    note: undefined,
-    noMerge: undefined,
-  });
-  return key === null ? null : JSON.stringify([key, product.unitPrice, lineCourseId(line)]);
-}
 
 /** A group's indexes are display-only. The first member gives the group its place in the section. */
 export function groupDraftPortions(
@@ -48,45 +21,23 @@ export function groupDraftPortions(
   indexes: readonly number[],
   marked: (line: OrderLine) => boolean,
 ): number[][] {
-  const dishKeys = new Map(
-    indexes.map((index) => {
-      const line = store.lines[index]!;
-      return [line, familyDishKey(line)] as const;
-    }),
-  );
-  const candidates = indexes.map((index) => {
+  const candidates = indexes.map((index, position) => {
     const line = store.lines[index]!;
-    const family = store.portionsOf(line);
-    const dish = dishKeys.get(line)!;
-    return {
-      index,
-      split: line.noMerge === true,
-      key: portionKey(line, marked(line)),
-      family:
-        dish !== null &&
-        family?.every((member) => dishKeys.get(member) === dish) &&
-        (store.splitFamily(line) === undefined || family.some(marked))
-          ? family
-          : undefined,
-    };
+    const split = line.noMerge === true;
+    const key =
+      line.workingOrderLineId !== undefined ||
+      marked(line) ||
+      (split && Number(line.quantity) !== 1)
+        ? null
+        : draftPortionKey(line);
+    return { index, position, split, key };
   });
-  const splitKeys = new Map<string, string | readonly OrderLine[]>();
-  for (const { key, family, split } of candidates) {
-    if (
-      split &&
-      key !== null &&
-      (!splitKeys.has(key) || (family !== undefined && splitKeys.get(key) === key))
-    )
-      splitKeys.set(key, family ?? key);
-  }
-  const groups = new Map<number | string | readonly OrderLine[], number[]>();
-  for (const { index, key, family } of candidates) {
-    const group = family ?? (key === null ? index : (splitKeys.get(key) ?? index));
-    const members = groups.get(group) ?? [];
-    members.push(index);
-    groups.set(group, members);
-  }
-  return [...groups.values()];
+  const splitKeys = new Set(candidates.filter(({ split }) => split).map(({ key }) => key));
+  return portionGroups(
+    candidates,
+    ({ key }) => (splitKeys.has(key) ? key : null),
+    ({ position }) => position,
+  ).map((group) => group.map(({ index }) => index));
 }
 
 /** A dish taking extras, in a whole count above one, can be split into portions of one. */
@@ -131,51 +82,19 @@ export function familyLines(store: WorkingOrderStore, control: HTMLElement): Ord
   });
 }
 
-function portionSummary(family: readonly OrderLine[], index: number) {
-  const summaries = new Map<string, { line: OrderLine; count: number }>();
-  for (const line of family) {
-    const answers = optionAnswers(line.optionSnapshots, { reads: "staff" });
-    const picks = line.extras ?? [];
-    if (picks.length === 0 && answers.length === 0 && line.note === undefined) continue;
-    const key = JSON.stringify([
-      picks.map(({ listId, productId, quantity }) => [listId, productId, quantity]).sort(),
-      answers,
-      line.note,
-    ]);
-    const entry = summaries.get(key) ?? { line, count: 0 };
-    entry.count += Number(line.quantity);
-    summaries.set(key, entry);
-  }
-  const total = family.reduce((sum, line) => sum + Number(line.quantity), 0);
-  return rowMore(
-    [...summaries.values()].map(({ line, count }, part) => {
-      const picks = (line.extras ?? []).map((extra, i) => {
-        const own = offeredExtraNutrition(line, extra);
-        const id = `family-${index}-${part}-${i}`;
-        return html`<span
-          >${kitchenExtraLabel({ name: extra.name, perDish: extra.quantity })}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
-        >`;
-      });
-      const details = [
-        ...picks,
-        ...optionNames(line.optionSnapshots),
-        ...(line.note === undefined ? [] : [line.note]),
-      ];
-      const mixed = count !== total;
-      const dish = mixed
-        ? html`<span class="dot-part"
-              >${dishQuantityText(lineProductName(line.product), String(count))}</span
-            >${" "}`
-        : nothing;
-      const choices = mixed
-        ? details.map(
-            (detail, i) =>
-              html`${i === 0 ? "(" : nothing}${detail}${i === details.length - 1 ? ")" : nothing}`,
-          )
-        : details;
-      return html`<span>${dish}${commaParts(choices)}</span>`;
-    }),
-  );
+function portionSummary(line: OrderLine, index: number) {
+  const extras = (line.extras ?? []).map((extra, i) => {
+    const own = offeredExtraNutrition(line, extra);
+    const id = `family-${index}-${i}`;
+    return html`<span
+      >${kitchenExtraLabel({ name: extra.name, perDish: extra.quantity })}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
+    >`;
+  });
+  return rowMore([
+    ...extras,
+    ...optionNames(line.optionSnapshots),
+    ...(line.note === undefined ? [] : [line.note]),
+  ]);
 }
 
 export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
@@ -208,7 +127,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
           ? html`<span class="draft-family-unfolded" data-draft-family-unfolded
               >${t("table.family_unfolded")}</span
             >`
-          : portionSummary(family, index)
+          : portionSummary(family[0]!, index)
       }
     </span>
     <span class="row-price"
