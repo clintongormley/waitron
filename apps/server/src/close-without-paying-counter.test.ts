@@ -46,12 +46,18 @@ import {
   counterOrder,
   inTx,
   paymentsOf,
+  placeByHand,
   revisionOf,
   statusOf,
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { personHolding } from "./testing/session-holding.js";
-import { specDeps, specRows, type SpecVenue } from "./testing/set-menu-spec-fixture.js";
+import {
+  sendSpecDishes,
+  specDeps,
+  specRows,
+  type SpecVenue,
+} from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -584,6 +590,45 @@ describe("the cancel ending on a Counter order", () => {
     expect(await post(billId, request)).toEqual(refusal);
     expect(await filedSaleIds()).toHaveLength(filedBefore);
     expect(await statusOf(venue, billId)).toBe("open");
+  });
+  it("placed with no receipt, with an extra and a set menu: each dish at the bill's own prices, and sales unchanged", async () => {
+    const billId = await movedToCounter(
+      false,
+      (bill) =>
+        sendSpecDishes(
+          spec,
+          bill,
+          [
+            { dish: "Soup", from: spec.daily, extras: [spec.bread] },
+            { dish: "Hake", from: spec.daily },
+          ],
+          "fire",
+        ),
+      false,
+    );
+    await placeByHand(venue, billId);
+    const [before, slipsBefore] = [await reported(), (await kitchenSlips()).length];
+    const { filed } = await closed(billId, await cancelRequest(billId));
+    expect(filed).toEqual([]);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+    expect(
+      await venue.db
+        .select({
+          name: adjustments.lineName,
+          reduction: adjustments.reduction,
+          nominal: adjustments.nominalValue,
+        })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId))
+        .orderBy(sql`${adjustments}.rowid`),
+    ).toEqual([
+      { name: "Soup", reduction: 1400, nominal: 1400 },
+      { name: "Burger", reduction: 1200, nominal: 1200 },
+      { name: "Soup", reduction: 750, nominal: 750 },
+      { name: "Hake", reduction: 0, nominal: 0 },
+    ]);
+    expect(await reported()).toEqual({ ...before, count: before.count + 4 });
+    expect((await kitchenSlips()).slice(slipsBefore)).toHaveLength(4);
   });
   it("a pay-later order sent with no receipt: files nothing, tells the kitchen, keeps its lines, and counts the dish once", async () => {
     const billId = await payLaterOrder();
