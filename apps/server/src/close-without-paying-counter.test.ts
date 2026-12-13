@@ -349,6 +349,38 @@ it("left unpaid at 0.00 with only counter-made dishes: not on the waiting list a
   expect(await waitingIds()).not.toContain(bill.tabId);
 });
 
+it("left unpaid for 6.00 with only counter-made dishes, then paid: not on the waiting list as ready to hand over", async () => {
+  const bill = await seated();
+  await sendDishes(bill, [{ name: "Soup" }]);
+  const { id } = await rowNamed(bill, "Soup");
+  await venue.db
+    .update(ticketItems)
+    .set({ madeHere: true })
+    .where(eq(ticketItems.workingOrderLineId, id));
+  await serve(bill, "Soup");
+  const expectedPartyRevision = await revisionOf(venue, bill.partyId);
+  await inTx(venue, async (tx) =>
+    moveBill(
+      tx,
+      venue.cfg,
+      bill.tabId,
+      { counter: { zoneId: null } },
+      {
+        expectedPartyRevision,
+        partyId: bill.partyId,
+        operatorId: closer,
+        expectedEdits: await closingEditsForTest(tx, bill.partyId),
+      },
+    ),
+  );
+  expect(await read(bill.tabId)).toMatchObject({ ending: "unpaid", unpaid: "6.00" });
+  await closed(bill.tabId, await counterRequest(bill.tabId));
+  expect(await departureOf(bill.tabId)).toMatchObject([{ partyId: null, amount: 600 }]);
+  await payCash({ partyId: "", tabId: bill.tabId }, "6.00");
+  expect(await statusOf(venue, bill.tabId)).toBe("settled");
+  expect(await waitingIds()).not.toContain(bill.tabId);
+});
+
 it("refuses a table's bill sent with the bill's own revision", async () => {
   const bill: CloseBill = await seated();
   await sendDishes(bill, [{ name: "Soup" }]);

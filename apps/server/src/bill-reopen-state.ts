@@ -49,7 +49,6 @@ async function leftUnpaidPartyClosed(
   return departure !== undefined && departure.partyState !== "open";
 }
 
-/** Refuses the bill `billId` once it is recorded as left unpaid. */
 export async function refuseLeftUnpaid(tx: Transaction, billId: string): Promise<void> {
   const [departure] = await tx
     .select({ id: unpaidDepartures.id })

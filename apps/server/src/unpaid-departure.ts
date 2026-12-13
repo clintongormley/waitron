@@ -232,7 +232,8 @@ export async function leaveUnpaid(
     left.activityKey,
   );
   // Service stops when the bill departs, even while other guests keep the table. A Counter order
-  // has nobody left to hand anything to, so it never waits as ready to hand over.
+  // left unpaid here has nobody left to hand anything to, so it is stamped collected whatever its
+  // dishes and amount.
   await tx
     .update(workingOrders)
     .set({ collectedAt: nowIso() })
