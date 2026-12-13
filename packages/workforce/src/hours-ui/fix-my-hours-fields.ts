@@ -23,6 +23,8 @@ export interface FixFieldsContext {
   addBreak(shift: number): void;
   /** Takes away the added break whose start is the row at `index`. */
   removeBreak(index: number): void;
+  /** Draws only the times at these indices, with no break buttons. */
+  only?: readonly number[];
 }
 
 const labels = {
@@ -99,8 +101,8 @@ export function fixMyHoursFields(context: FixFieldsContext) {
       )
     );
   };
-  const times = [];
-  for (let index = 0; index < rows.length; index++) {
+  const times: unknown[] = context.only?.map(field) ?? [];
+  for (let index = 0; !context.only && index < rows.length; index++) {
     const { kind, shift, added } = rows[index]!;
     if (kind === "break_start" && rows[index + 1]?.kind === "break_end") {
       const start = index++;

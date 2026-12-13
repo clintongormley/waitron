@@ -170,11 +170,13 @@ export function dayHoldsQuestion(
 }
 
 /** The day a question's Fix my hours reads to open the whole-day window, or null when the question
- * opens a single time: a question missing a clock-in keeps the single-time window. */
+ * opens a single time: a question missing a clock-in keeps the single-time window, unless it asks
+ * about a till use. */
 export function fixMyHoursDayToRead(
-  prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds">,
+  prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds" | "subject">,
 ): string | null {
   const wholeDay =
+    prompt.subject?.kind === "till-use" ||
     prompt.kind === "automatic-out" ||
     (prompt.kind === "missing-times" && !prompt.missingKinds.includes("in"));
   return wholeDay ? prompt.businessDay : null;
@@ -184,6 +186,8 @@ export interface FixMyHoursOpening {
   day?: AttendanceDayView;
   missingKinds: AttendancePrompt["missingKinds"];
   initialChanges: AttendanceChange[];
+  /** The till use the question asks about, for the window to offer the choices that fit it. */
+  tillUse?: { at: string; offsetMinutes: number };
 }
 
 /** How Fix my hours opens on a card, given the day read for it: the whole day when the read
@@ -191,11 +195,16 @@ export interface FixMyHoursOpening {
 export function fixMyHoursOpening(
   prompt: Pick<
     AttendancePrompt,
-    "kind" | "businessDay" | "missingKinds" | "automaticEntryId" | "history"
+    "kind" | "businessDay" | "missingKinds" | "automaticEntryId" | "history" | "subject"
   >,
   day: AttendanceDayView | null | undefined,
 ): FixMyHoursOpening | null {
   const date = fixMyHoursDayToRead(prompt);
+  const { subject } = prompt;
+  if (day && subject?.kind === "till-use" && day.date === date) {
+    const tillUse = { at: subject.at, offsetMinutes: subject.offsetMinutes };
+    return { day, missingKinds: [], initialChanges: [], tillUse };
+  }
   if (day && date !== null && day.date === date && dayHoldsQuestion(day, prompt))
     return { day, missingKinds: prompt.missingKinds, initialChanges: [] };
   if (prompt.kind === "automatic-out") {

@@ -351,6 +351,23 @@ describe("Fix my hours rows", () => {
       expect(fixMyHoursOpening(card("automatic-out", [], "out-1"), otherDate)?.day).toBeUndefined();
     });
 
+    it("opens the whole day read for a till-use card, keeping the till use and asking for nothing", () => {
+      const subject = {
+        kind: "till-use" as const,
+        at: "2026-11-26T15:52:00.000Z",
+        offsetMinutes: 60,
+      };
+      const tillUse = { ...card("missing-times", ["in", "out"], null, []), subject };
+      expect(fixMyHoursDayToRead(tillUse)).toBe("2026-11-26");
+      expect(fixMyHoursOpening(tillUse, evening)).toEqual({
+        day: evening,
+        missingKinds: [],
+        initialChanges: [],
+        tillUse: { at: subject.at, offsetMinutes: 60 },
+      });
+      expect(fixMyHoursOpening(tillUse, { ...evening, date: "2026-11-27" })?.day).toBeUndefined();
+    });
+
     it("opens nothing for a proposal or a clock-out card without its clock-out", () => {
       expect(fixMyHoursDayToRead(card("proposal", [], null))).toBeNull();
       expect(fixMyHoursOpening(card("proposal", [], null), evening)).toBeNull();
