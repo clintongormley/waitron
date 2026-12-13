@@ -9,10 +9,14 @@ afterEach(async () => {
   await commands.parkPointer();
 });
 
-test("tapping a leading disclosure triangle leaves the header at its resting colour", async () => {
-  const el = await mount(
+test.each([
+  [
+    "a leading triangle",
     '<wt-disclosure heading="Done" leading-marker><p>body</p></wt-disclosure>',
-  );
+  ],
+  ["a trailing chevron", '<wt-disclosure heading="Dishes"><p>body</p></wt-disclosure>'],
+])("tapping a disclosure with %s leaves the header at its resting colour", async (_, markup) => {
+  const el = await mount(markup);
   const button = el.shadowRoot!.querySelector("button")!;
   const resting = getComputedStyle(button).backgroundColor;
   const frame = window.frameElement!.getBoundingClientRect();

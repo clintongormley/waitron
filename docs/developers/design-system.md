@@ -742,6 +742,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-disclosure`: `summaryFields` is drawn in place of `summary`, and `summaryRows` in place of
   both; `has-error` forces the section open and makes the header inert. `wt-toggle` — `{ open }`.
   Use `leading-marker` for a heading whose far end holds a count, as on Till Order’s Done section.
+  A touch tap leaves the heading at its resting background. Mouse hover adds a tint, and keyboard
+  focus still draws the shared ring.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a

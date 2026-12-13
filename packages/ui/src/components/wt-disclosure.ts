@@ -106,7 +106,7 @@ export class WtDisclosure extends LitElement {
       }
 
       @media (hover: none) {
-        :host([leading-marker]:not([has-error])) .header:hover:not(:focus-visible) {
+        :host(:not([has-error])) .header:hover:not(:focus-visible) {
           background: transparent;
         }
       }
