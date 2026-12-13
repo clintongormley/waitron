@@ -413,7 +413,8 @@ be found is solid teal from the start.
   field has no bottom line: its border thickens to 2px of Waitron Teal instead, with no ring
   unless it is invalid.
 - **Error:** a red bottom line and a message under each invalid field. In a long form, also show
-  one line above the buttons saying what failed, such as “2 fields are not valid.”
+  one line above the buttons saying what failed, such as “2 fields are not valid.”: that line is
+  the red line (Patterns, "Refusal line").
 - **Placeholder and hints:** muted ink, upright.
 
 ### Navigation
@@ -747,7 +748,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Page banner and notices
 
-- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message, and the Undo bar, with a thin border all round and no coloured stripe (an error pop-up keeps its red edge until A1976 moves it to the floating box). On a table's order it sits in the order's column, above any floating refusal. A successful Send on the till shows no notice (owner, 11 Dec 2026, "Remove all three", A2007, #5757). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
+- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line). On a table's order it sits in the order's column, above any refusal. A successful Send on the till shows no notice (owner, 11 Dec 2026, "Remove all three", A2007, #5757). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
 - **Owner decision:** notice strip: 12 Oct 2026, "notices are a strip, never a dialog or a step" (`docs/superpowers/specs/2026-10-19-a798-degraded-trading-design.md` §6 item 4). Undo bar: 2 Dec 2026, one-of-each spec, Round 11. `wt-banner` itself: none recorded.
 
 ### "Can't reach the box"
@@ -757,48 +758,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Refusal line
 
-- **Use:** `formMessage`, or `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`): the form's one red line above the buttons; a field's error under the field. It says what failed and never what to do next; the choices left stay on screen. Unknown cause: "Request unsuccessful, please try again."
-- **Owner decision:** 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); short and long forms, 6 Dec 2026 (`.claude/rules/ui.md`, Forms line).
-- **A Dashboard list's refusal:** a refused row action, and an item whose saved address can no longer
-  open, show one floating pale red panel with the warning icon, one factual sentence and a thin Close
-  mark: "This [item] is no longer available.", or the specific reason. It always floats, never sits
-  in the page: in a list just below the headings, where it may cover the first row; in an open
-  editor at the top of its scrolling body. Close, or the list's next action, clears it. Drawn by
-  `wt-banner variant="floating-dismissible"` with `ListRefusalActions`
-  (`packages/ui/src/list-refusal-actions.ts`).
-- **Owner decision:** 8 Dec 2026 10:05, "No to the banner: use the floating pale red panel"
-  (`~/waitron-campaign-shared/desk/done/20261208-0148-i-a1912-page-refusal-banner.md`); saved
-  addresses, 8 Dec 2026 10:41, "use the same answer"
-  (`~/waitron-campaign-shared/desk/done/20261208-0607-p-gone-item-notice.md`); always floating,
-  10 Dec 2026 12:44, "Always float it, as on Orders"
-  (`~/waitron-campaign-shared/desk/done/20261210-0418-i-a1912-in-page-panel.md`).
-
-- **A refusal on a table's order (till)** floats in the same pale red panel, 8 px above the foot
-  buttons of the order's column, and no foot button moves when it comes or goes. It stays until ✕, the
-  person's next change to a dish, or its cause going away; one that says what became of a payment
-  stays through changes to dishes. It never covers the button that is the next step: the order makes
-  room and scrolls that button 16 px clear of it. Its words are 16 px on the till and 14 px on the
-  Dashboard, with at least 4 px above and below. It may hold one button, a link, or a second message
-  under a dividing line; with a button or a second message it has 10 px above and below. Drawn by
-  `RefusalBox` and `RefusalFoot` (`apps/till/src/widgets/refusal-box.ts`).
-- **A refusal in a till window:** in the till's windows, sheets and page forms with the shared
-  buttons row or a window's own foot, Pay included, the same box floats 8 px above the line over
-  the buttons (`till-foot-refusal`, `apps/till/src/widgets/foot-refusal.ts`). Where the next step
-  stands above those buttons, the window makes room and scrolls it at least 16 px clear; ✕ takes
-  the room away. A message too long for a very small screen can still cover it until ✕. The
-  approval window, step and sheet keep their red line (PIN and approval steps) until #5885 draws
-  the strip above their buttons that the owner chose, never over the PIN keys. The till's other
-  windows and screens still use the refusal line or the red band, and move to the box in A1976's
-  next parts.
-- **Owner decision:** 9 Dec 2026, "that red box isn't very visible … maybe a floating red box?"; the
-  look, 19:51, "All good except "This person does not have permission to grant approval.""
-  (`~/waitron-campaign-shared/desk/done/20261209-1744-b-a1976-0-pictures.md`), with the pale edge,
-  19:55 (`…-a1976-a-red-edge.md`); floating on the order screen too, 11 Dec 2026 14:07, "Float there
-  too" (`~/waitron-campaign-shared/desk/done/20261211-1250-b-a1976-float-order-screen.md`); as built,
-  12 Dec 2026 10:44, "Land it as built (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261211-2318-b-5709-r9.md`, #5709); windows and sheets,
-  10 Dec 2026, "they should float, not be in the flow" (#5884); the approval window's strip, 12 Dec
-  2026 21:33, "Strip above buttons (Recommended)" (#5884, #5885).
+- **Which look:** the place decides, not the message. Where there is a row of buttons (every form, window, sheet, sign-in step, setup or box page, and the till's order screen), a refusal is **the red line** above them. Where there is none (a list's row action, an item that no longer exists, the floor map, the kitchen boards, the Counter's list, a save refused after its window closed), it is **the floating red box**. A field's own error stays under the field (Inputs, "Error"); a wrong PIN has its own look (PIN and approval steps); content that could not load is the failed-load panel (Couldn't load); the box's own state is the notice strip, the alerts or the stop screen, never the line or the box.
+- **Words:** what failed, never what to do next; the choices left stay on screen as controls. Unknown cause: "Request unsuccessful, please try again."
+- **The red line:** the warning sign (`dangerPanelIcon`'s triangle, `packages/ui/src/danger-panel.ts`, 20px), an 8px gap, then the sentence in bold 16px, line height 1.35, in `--wt-color-danger` in both themes, wrapping evenly; 16px below the last field or content and 12px above the buttons; the same on the till, the Dashboard, setup and the box's pages. It stays until the person's next change or press and is read out as an alert. Where the buttons are fixed to the foot of a window or screen, the content above gives up the line's height and the buttons do not move; on a full-page form the buttons move down by its height; no room is kept for it in advance. Drawn once, by `formMessage` and `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`); the box's string-rendered pages take it from their shared form styles (`apps/server/src/guide-pages.ts`).
+- **The floating red box:** pale red, the warning sign, one factual sentence ("This [item] is no longer available.", or the specific reason) and a thin ✕. It always floats, never in the page's flow: on the Dashboard just below a list's headings, where it may cover the first row, or at the top of an open editor's scrolling body; on the till above its bar, or 8px above the floor's paging dots, where that is the only foot. It stays until ✕, the next action, or its cause going away. Drawn by `wt-banner variant="floating-dismissible"` with `ListRefusalActions` (`packages/ui/src/list-refusal-actions.ts`) on the Dashboard, and `RefusalBox` (`apps/till/src/widgets/refusal-box.ts`) on the till.
+- **Not yet moved:** screens still being moved onto these looks show their old one until A2037's parts reach them (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`, "Retired", lists every look that goes).
+- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); one look per place, 13 Dec 2026: "for forms we keep the red line … the floating red box can be for things like "couldn't load", "{x} no longer exists"", the restyled line "Yes, as drawn (Recommended)", till windows "Red line, like every form (Recommended)", the order screen "Red line (Recommended)" (A2037 spec, frames `e3`, `t-r2`/`t-r4`/`t-r5` `-line`); the box for lists, 8 Dec 2026 10:05, and always floating, 10 Dec 2026 12:44 (`~/waitron-campaign-shared/desk/done/20261208-0148-i-a1912-page-refusal-banner.md`, `…/20261210-0418-i-a1912-in-page-panel.md`).
 
 ### Loading
 
@@ -1026,8 +991,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Keys:** the till's one keypad, square outlined keys with Clear, on every PIN entry.
 - **Setting someone's PIN:** picking a name in ☰ > Set someone's PIN first asks about any unsaved work, then opens the full-screen panel Change PIN uses (`apps/till/src/widgets/till-manager-pin.ts`): **‹ Cancel** in the top bar; the person's initials, "{first name}, choose your PIN" and "Set up by {manager}"; the dots, the keypad, and a full-width **Next**, then **Save** after the second entry. Two PINs that differ go back to the first entry, with the message in the dots' place, so the keys do not move. Save and Cancel both end the manager's sign-in, because the colleague is holding the till; after Save, sign-in shows "PIN saved" in muted text under its heading.
 - **Approval inside a sheet:** a till sheet that needs someone else's approval asks for it as its own step, not in a window over the sheet: what is being approved, **Who approves**, the dots, the keypad, then **Cancel** and **Authorise** side by side at the bottom. That step has no Back at its top; Cancel returns to the step before with every choice kept. Drawn by `approvalStep` (`apps/till/src/widgets/approval-step.ts`) in a dish's Cancel, Discount and an extra's Cancel. The other approvals still open `till-supervisor-override-dialog` as a window or a sheet of its own; A2015 gives that window this step's look.
-- **Refused:** "Wrong PIN." or "Too many wrong PINs.", then the seconds left while the box makes that person wait. In the step and the approval sheet the line sits in the button row, under its dividing line and directly above Cancel and Authorise. Authorise keeps its primary fill, pale while it cannot be used.
-- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 (`~/waitron-campaign-shared/desk/done/20261211-1250-n-a1762-approval-back.md`) and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0000-n-5773-pin-step.md`, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0215-d-a2010-pin-keys.md`); the refusal line's place and Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773); setting someone's PIN, frame `m2` and 12 Dec 2026 21:25, "Back to sign-in (as built)" (`~/waitron-campaign-shared/desk/done/20261212-2012-d-a2010-set-someones-pin.md`, #5891).
+- **A wrong PIN:** on every PIN keypad (sign-in, the kitchen's PIN window, a manager's approval in its window, step or sheet, setting someone's PIN, changing your own), the dots fill `--wt-color-danger` and shake sideways for about 300ms (with reduced motion they only turn red), and "Wrong PIN." in bold `--wt-color-danger` takes the prompt's place at the same size, so nothing moves and the keys stay put. No box, nothing to dismiss. "Too many wrong PINs." and the seconds left while the box makes that person wait use the same line. The first digit of the next try clears the red and brings back the prompt. Authorise keeps its primary fill, pale while it cannot be used.
+- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 (`~/waitron-campaign-shared/desk/done/20261211-1250-n-a1762-approval-back.md`) and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0000-n-5773-pin-step.md`, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0215-d-a2010-pin-keys.md`); a wrong PIN, 13 Dec 2026, "wrong pins should be a dots-turn-red and shake, and a red text message instead", then "Yes, as drawn (Recommended)" (A2037 spec, frame `e1b`); Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773); setting someone's PIN, frame `m2` and 12 Dec 2026 21:25, "Back to sign-in (as built)" (`~/waitron-campaign-shared/desk/done/20261212-2012-d-a2010-set-someones-pin.md`, #5891).
 
 ### Colour pickers
 
@@ -1166,10 +1131,14 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `done/20261209-2128-09-…` to `-12-…`), and the last drawings, 12 Dec 12:07, "Yes, the line goes
   (Recommended)" (desk `done/20261212-0150-b-a1974-pr2-drawings.md`): a room's page shows only that
   room, with no "ready to hand over" line either. Set aside: `a2c`.
-- **A refused action:** `mockups/2026-12-09-refusal-look/` `r1`–`r16`. Approved 9 Dec (Patterns,
-  "Refusal line"). A window's box floats too, except in the approval window, which keeps the red
-  line until #5885's strip (owner, 12 Dec 2026 21:33, "Strip above buttons (Recommended)"), so
-  neither `r12` nor `r12x` is built; `r15`'s own room is set aside, as is `r2b`'s full red edge.
+- **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red
+  line on a form), `t-r2-…-line` (the order screen), `t-r4-…-line` and `t-r5-…-line` (a till window
+  and sheet). Spec: `2026-12-13-a2037-one-look-per-error-design.md`. Approved 13 Dec (Patterns,
+  "Refusal line"). Still current from `mockups/2026-12-09-refusal-look/` (approved 9 Dec): `r1`
+  (Pay faded), `r6` and `r7` (the plain pop-up), `r8` and `r8b` for the foot buttons' fit, and the
+  floating box where there are no buttons, `r7b`, `r9`, `r10`, `r14` and `r16`. Set aside: every
+  box over buttons or keys there (`r2`, `r2b`, `r3`, `r4`, `r5`, `r11`, `r12`, `r12x`, `r13`, `r15`),
+  and `e1`, `e2` and the `t-r*` pictures without `-line`.
 - **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
   `#overview`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
   §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`);
