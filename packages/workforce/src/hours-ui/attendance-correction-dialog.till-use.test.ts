@@ -290,6 +290,22 @@ describe("Fix my hours from a till-use question: the time", () => {
     ]);
   });
 
+  it("disables Back, with Cancel, while the request is sending", async () => {
+    const el = await mount(evening, "2026-11-26T16:52");
+    await choose(el, "Change clock-in");
+    const backButton = () =>
+      dialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button.back")!;
+    const cancel = root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-cancel]")!;
+    el.busy = true;
+    await el.updateComplete;
+    await dialog(el).updateComplete;
+    expect([backButton().disabled, cancel.disabled]).toEqual([true, true]);
+    el.busy = false;
+    await el.updateComplete;
+    await dialog(el).updateComplete;
+    expect([backButton().disabled, cancel.disabled]).toEqual([false, false]);
+  });
+
   it("closes from the choices with Cancel at once", async () => {
     const el = await mount(evening, "2026-11-26T16:52");
     let closed = 0;

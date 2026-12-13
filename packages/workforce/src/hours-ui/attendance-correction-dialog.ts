@@ -941,6 +941,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       .heading=${fullScreen ? "" : title}
       .description=${worker ? formatBusinessDate(worker.date, this.locale) : ""}
       .backLabel=${worker && this.tillUseStep ? this.#t("hours.fix_back") : ""}
+      .backDisabled=${this.busy}
       @wt-dialog-back=${() => void this.#tillUseGo()}
       ?description-subtitle=${!!worker}
       @wt-close=${this.#closed}
