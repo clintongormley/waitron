@@ -1567,11 +1567,10 @@ paid. If a guest pays for specific items, the kitchen gets just those dishes.
 To collect a bill, open **Pay** at the Counter or on the table's bill. In ordinary table service,
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 At a venue that takes tips, **Pay** on a table's bill, printed or not, first shows the guest their bill. Turn the
-screen to the guest; **Skip** or the guest's **Hand back to your waiter** (**No tip · hand back to
-your waiter** where a tip is offered) goes on to Pay.
+screen to the guest; **Skip** or the guest's **Done** (**No tip** where a tip is offered) goes on to Pay.
 On a device that can take a card, the guest's bill also offers **Leave a tip?**, with 5, 10 or 15%
-of the bill, or **Custom amount**, where the guest types the total they want to pay and the tip is
-what is above the bill. **Done · hand back to your waiter** goes on to Pay, which shows the bill and the tip.
+of the bill, or **Other amount**, where the guest types the total they want to pay and the tip is
+what is above the bill. **Done** goes on to Pay, which shows the bill and the tip.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
 **An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.
 On a wide screen, take the payment in the order column on the right.

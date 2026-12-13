@@ -128,7 +128,6 @@ export const guestTipStyles = css`
       padding-inline: 0;
     }
   }
-  /* Custom amount sits under the percentages, a row of its own when they go across. */
   .tips + .tips {
     padding-block-start: calc(var(--wt-space-1) / 2);
   }
@@ -160,8 +159,8 @@ export function guestTipHeading(
     }`;
 }
 
-/** The percentages of `total`, then Custom amount, which is drawn chosen, its tip at its end, while
- * `typedTip` holds one; the tip itself is null while `total` is unknown. */
+/** A chosen Other amount stays selected while its tip is unknown. Its amount appears at the end of
+ * the tile once the total is known. */
 export function guestTipChoices(
   labels: GuestBillLabels,
   total: string | null,

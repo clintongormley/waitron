@@ -97,14 +97,14 @@ const tiles = (el: TillGuestBill) =>
     const pressed = tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed");
     return `${pressed === "true" ? "*" : ""}${part("label")} ${part("hint")}`.trim();
   });
-const PLAIN = ["5% €1.22", "10% €2.44", "15% €3.67", "Custom amount"];
+const PLAIN = ["5% €1.22", "10% €2.44", "15% €3.67", "Other amount"];
 type FootButton = HTMLElement & { variant: string; disabled: boolean };
 const foot = (el: TillGuestBill) =>
   [...root(el).querySelectorAll<FootButton>("wt-foot-button-bar wt-button")].map(
     ({ textContent, variant, disabled }) => [textContent!.trim(), variant, disabled],
   );
-const DONE = "Done · hand back to your waiter";
-const NO_TIP = "No tip · hand back to your waiter";
+const DONE = "Done";
+const NO_TIP = "No tip";
 const doneOn = (el: TillGuestBill) => !inner(el, "[data-guest-tip-done]").disabled;
 
 describe("a guest's share", () => {
@@ -128,7 +128,7 @@ describe("a guest's share", () => {
       [NO_TIP, "secondary", false],
     ]);
     await press(el, '[data-guest-tip="10"]');
-    expect(tiles(el)).toEqual(["5% €1.22", "*10% €2.44", "15% €3.67", "Custom amount"]);
+    expect(tiles(el)).toEqual(["5% €1.22", "*10% €2.44", "15% €3.67", "Other amount"]);
     expect(foot(el)).toEqual([
       [DONE, "primary", false],
       [NO_TIP, "secondary", false],
@@ -162,7 +162,7 @@ describe("a guest's share", () => {
   it("shows the tiles with no amounts and Done off while the share is unknown, then the amounts", async () => {
     const { el, heard } = await mount({ amount: null });
     expect(root(el).querySelector("wt-amount-block wt-placeholder")).not.toBeNull();
-    expect(tiles(el)).toEqual(["5%", "10%", "15%", "Custom amount"]);
+    expect(tiles(el)).toEqual(["5%", "10%", "15%", "Other amount"]);
     await press(el, '[data-guest-tip="10"]');
     expect(doneOn(el)).toBe(false);
     await setShare(el, { amount: "24.44" });
@@ -202,7 +202,7 @@ describe("a guest's share", () => {
 describe("the dishes one guest pays for", () => {
   const mountDishes = (share: Partial<GuestShare> = {}, over: Partial<GuestBillView> = {}) =>
     mount(share, over, dishes);
-  const DISHES = ["5% €0.89", "10% €1.77", "15% €2.66", "Custom amount"];
+  const DISHES = ["5% €0.89", "10% €1.77", "15% €2.66", "Other amount"];
 
   it("shows the venue, the dishes' price as the share, the bill's total and the tips worked out on the dishes", async () => {
     const { el, heard } = await mountDishes();
@@ -251,7 +251,7 @@ describe("the dishes one guest pays for", () => {
 
   it("opens on the agreed part of a typed tip, the custom amount holding the dishes and the part", async () => {
     const { el, heard } = await mountDishes({ opens: { tip: "1.62" } });
-    expect(tiles(el)).toEqual([...DISHES.slice(0, 3), "*Custom amount €1.62"]);
+    expect(tiles(el)).toEqual([...DISHES.slice(0, 3), "*Other amount €1.62"]);
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("19.32");
     await press(el, "[data-guest-tip-done]");
@@ -273,14 +273,14 @@ describe("a guest's share that opens with a part of the table's tip", () => {
     expect(heard).toEqual([{ amount: "2.44", percent: 10 }]);
   });
 
-  it("opens on a typed tip as Custom amount, the tip at its end, Done on", async () => {
+  it("opens on a typed tip as Other amount, the tip at its end, Done on", async () => {
     const { el, heard } = await mount({ opens: { tip: "2.24" } });
-    expect(tiles(el)).toEqual(["5% €1.22", "10% €2.44", "15% €3.67", "*Custom amount €2.24"]);
+    expect(tiles(el)).toEqual(["5% €1.22", "10% €2.44", "15% €3.67", "*Other amount €2.24"]);
     await press(el, "[data-guest-tip-done]");
     expect(heard).toEqual([{ amount: "2.24", percent: null }]);
   });
 
-  it("opens Custom amount already holding the share and the typed tip", async () => {
+  it("opens Other amount already holding the share and the typed tip", async () => {
     const { el, heard } = await mount({ opens: { tip: "2.24" } });
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("26.68");
@@ -289,12 +289,12 @@ describe("a guest's share that opens with a part of the table's tip", () => {
     expect(heard).toEqual([{ amount: "2.24", percent: null }]);
   });
 
-  it("shows on Custom amount what the guest changed the typed tip to, and no choice below the share", async () => {
+  it("shows on Other amount what the guest changed the typed tip to, and no choice below the share", async () => {
     const { el } = await mount({ opens: { tip: "2.24" } });
     await press(el, "[data-guest-custom]");
     await type(el, "\b\b\b");
     await press(el, "[data-guest-custom-back]");
-    expect(tiles(el)[3]).toBe("*Custom amount €1.56");
+    expect(tiles(el)[3]).toBe("*Other amount €1.56");
     await press(el, "[data-guest-custom]");
     await type(el, "\b\b\b\b");
     await press(el, "[data-guest-custom-back]");
@@ -305,7 +305,7 @@ describe("a guest's share that opens with a part of the table's tip", () => {
   it("gives up the typed tip for a percentage", async () => {
     const { el, heard } = await mount({ opens: { tip: "2.24" } });
     await press(el, '[data-guest-tip="5"]');
-    expect(tiles(el)).toEqual(["*5% €1.22", "10% €2.44", "15% €3.67", "Custom amount"]);
+    expect(tiles(el)).toEqual(["*5% €1.22", "10% €2.44", "15% €3.67", "Other amount"]);
     await press(el, "[data-guest-tip-done]");
     expect(heard).toEqual([{ amount: "1.22", percent: 5 }]);
   });
@@ -313,7 +313,7 @@ describe("a guest's share that opens with a part of the table's tip", () => {
   it("follows a part that changes while the guest has touched nothing", async () => {
     const { el } = await mount({ opens: { tip: "2.24" } });
     await setShare(el, { amount: "20.00", opens: { tip: "1.49" } });
-    expect(tiles(el)[3]).toBe("*Custom amount €1.49");
+    expect(tiles(el)[3]).toBe("*Other amount €1.49");
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("21.49");
     await setShare(el, { amount: "30.00" });
@@ -322,7 +322,7 @@ describe("a guest's share that opens with a part of the table's tip", () => {
     await setShare(el, { opens: { percent: 15 } });
     expect(tiles(el)[2]).toBe("*15% €4.50");
     await setShare(el, { opens: null });
-    expect(tiles(el)).toEqual(["5% €1.50", "10% €3.00", "15% €4.50", "Custom amount"]);
+    expect(tiles(el)).toEqual(["5% €1.50", "10% €3.00", "15% €4.50", "Other amount"]);
   });
 
   it("still follows the part after the guest only looks at the field holding it", async () => {
@@ -354,10 +354,10 @@ describe("a guest's share that opens with a part of the table's tip", () => {
 
   it("chooses the part once the share is known", async () => {
     const { el } = await mount({ amount: null, opens: { tip: "2.24" } });
-    expect(tiles(el)).toEqual(["5%", "10%", "15%", "*Custom amount"]);
+    expect(tiles(el)).toEqual(["5%", "10%", "15%", "*Other amount"]);
     expect(doneOn(el)).toBe(false);
     await setShare(el, { amount: "24.44" });
-    expect(tiles(el)[3]).toBe("*Custom amount €2.24");
+    expect(tiles(el)[3]).toBe("*Other amount €2.24");
     expect(doneOn(el)).toBe(true);
   });
 });
@@ -445,7 +445,7 @@ describe("a custom amount on a guest's share", () => {
     await press(el, "[data-guest-custom-back]");
     expect(text(el, "h2")).toBe("Your share");
     expect(root(el).activeElement?.textContent).toBe("Your share");
-    expect(tiles(el)).toEqual(["5% €1.22", "*10% €2.44", "15% €3.67", "Custom amount"]);
+    expect(tiles(el)).toEqual(["5% €1.22", "*10% €2.44", "15% €3.67", "Other amount"]);
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("30.00");
   });
@@ -464,7 +464,7 @@ describe("the next guest's share in the same window", () => {
     await press(el, "[data-guest-tip-done]");
     await setShare(el, second);
     expect(text(el, "[data-guest-when]")).toBe("Table 4 · Guest 2 of 3 · bill €73.30");
-    expect(tiles(el)).toEqual(["5% €1.22", "10% €2.44", "15% €3.66", "Custom amount"]);
+    expect(tiles(el)).toEqual(["5% €1.22", "10% €2.44", "15% €3.66", "Other amount"]);
     expect(root(el).activeElement?.id).toBe("guest-bill-heading");
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("");
@@ -474,7 +474,7 @@ describe("the next guest's share in the same window", () => {
     const { el } = await mount({ opens: { tip: "2.24" } });
     await press(el, "[data-guest-done]");
     await setShare(el, { ...second, opens: { tip: "3.35" } });
-    expect(tiles(el)[3]).toBe("*Custom amount €3.35");
+    expect(tiles(el)[3]).toBe("*Other amount €3.35");
   });
 
   it("starts clean when the same place comes round again in a new split", async () => {
@@ -691,7 +691,7 @@ describe("a guest's share on a phone", () => {
     "Terrace beside the old fountain, under the vine, by the garden gate and the well";
 
   it.each([
-    [360, 760, 130, typed],
+    [360, 700, 130, typed],
     [360, 640, 115, largest],
   ] as const)(
     "keeps every tip above the foot at %i×%i with text at %i% and a long table name, its line whole",
@@ -769,9 +769,9 @@ describe("a guest's share on a phone", () => {
     return { name, box, rest };
   }
 
-  it("cuts a long table name to one line over the guest and the bill at 360×640 with text at 130%", async () => {
+  it("cuts a long table name to one line over the guest and the bill at 360×580 with text at 130%", async () => {
     await usePhoneFont();
-    const el = await mountAt([360, 640], largest, { language: "es-ES", table: longTable }, 130);
+    const el = await mountAt([360, 580], largest, { language: "es-ES", table: longTable }, 130);
     await fitted();
     expectWholeTiles(el, longTable);
     const { name, box, rest } = expectGuestAndBill(el, shareLineFor("es-ES", 1, 3, "73.30"));
@@ -805,7 +805,7 @@ describe("a guest's share on a phone", () => {
 
   it("puts a short table name on a line of its own, over the guest and the bill, on the tight share", async () => {
     await usePhoneFont();
-    const el = await mountAt([320, 568], typed, { language: "es-ES" }, 130);
+    const el = await mountAt([320, 540], typed, { language: "es-ES" }, 130);
     await fitted();
     const { name, rest } = expectGuestAndBill(el, shareLineFor("es-ES", 1, 3, "73.30", "4"));
     expect(shownLines(name).map((line) => line.cut)).toEqual([false]);
@@ -815,8 +815,6 @@ describe("a guest's share on a phone", () => {
     expect(name.nextElementSibling!.checkVisibility()).toBe(false);
   });
 
-  /** Checks that every tile ends above the foot. At 320 wide with text at 130%, a typed tip leaves
-   * "personalizado" too little room in Custom amount whatever the line above, so there only this. */
   function expectTilesAboveFoot(el: TillGuestBill, at: string) {
     for (const tile of root(el).querySelectorAll("wt-choice-tile"))
       expect(
@@ -825,8 +823,8 @@ describe("a guest's share on a phone", () => {
       ).toBeLessThanOrEqual(footTop(el));
   }
   const largeBillSizes = [
-    [360, 640, expectWholeTiles],
-    [320, 680, expectTilesAboveFoot],
+    [360, 580, expectWholeTiles],
+    [320, 620, expectTilesAboveFoot],
   ] as const;
 
   for (const [width, height, expectTiles] of largeBillSizes)
@@ -846,7 +844,7 @@ describe("a guest's share on a phone", () => {
   it("lets the table's name give way when a large bill's total arrives after the share is drawn tight", async () => {
     await usePhoneFont();
     const el = await mountAt(
-      [360, 640],
+      [360, 580],
       { ...largest, guest: 10, guests: 12 },
       { language: "es-ES", table: longTable, total: null },
       130,
@@ -875,7 +873,7 @@ describe("a guest's share on a phone", () => {
         expectGuestAndBill(el, shareLineFor(language, 10, 12, "11999.88"));
       });
 
-  /** The space between the lowest ink of Custom amount's label and the tile's bottom border, and how
+  /** The space between the lowest ink of Other amount's label and the tile's bottom border, and how
    * many lines the label takes. A text rectangle ends at the font's descent, not at the ink's. */
   function underCustomLabel(el: TillGuestBill) {
     const button = inner(el, "[data-guest-custom]");
@@ -899,20 +897,24 @@ describe("a guest's share on a phone", () => {
   }
 
   it.each([
-    [360, 640],
-    [390, 760],
-    [390, 844],
-    [640, 360],
+    [320, 640, 2],
+    [360, 640, 1],
+    [390, 760, 1],
+    [390, 844, 1],
+    [640, 360, 1],
   ] as const)(
-    "keeps Custom amount's words clear of its border at %i×%i, text scale 130",
-    async (width, height) => {
+    "keeps Other amount's words clear of its border at %i×%i, text scale 130",
+    async (width, height, linesWithLargeTip) => {
       await usePhoneFont();
       const el = await mountAt([width, height], typed, { language: "es-ES" }, 130);
-      for (const share of [typed, largest]) {
+      for (const [share, expectedLines] of [
+        [typed, 1],
+        [largest, linesWithLargeTip],
+      ] as const) {
         await setShare(el, share);
         await fitted();
         const { clear, lines } = underCustomLabel(el);
-        expect(lines).toBe(2);
+        expect(lines).toBe(expectedLines);
         expect(clear, `picked, share ${share.amount}`).toBeGreaterThanOrEqual(2);
       }
       await press(el, '[data-guest-tip="10"]');
@@ -922,9 +924,9 @@ describe("a guest's share on a phone", () => {
     },
   );
 
-  it("shares spare height out above the amount and above the tips at 360×640 with text at 130%", async () => {
+  it("shares spare height out above the amount and above the tips at 360×600 with text at 130%", async () => {
     await usePhoneFont();
-    const el = await mountAt([360, 640], plain, {}, 130);
+    const el = await mountAt([360, 600], plain, {}, 130);
     await fitted();
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
     expect(panel(el).hasAttribute("data-crowded")).toBe(true);

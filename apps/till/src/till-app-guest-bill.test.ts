@@ -674,7 +674,7 @@ describe("the guest's tip, charged once with the card", () => {
     expect(sent(api)[0]).not.toHaveProperty("addedTip");
   });
 
-  it("offers no tip on a phone that can take no card, only Hand back", async () => {
+  it("offers no tip on a phone that can take no card", async () => {
     await pageAt(390, 844);
     onTestFinished(resetPage);
     const api = stubApi({
