@@ -125,6 +125,16 @@ it("keeps the period and day in place without shapes during Refresh", async () =
   refresh.resolve(managerHours());
 });
 
+it("refreshes the period without opening a day only selected in the picker", async () => {
+  const m = await mountManagerHours();
+  await record(m.root);
+  await change(m.root, "attendanceDay", "2026-01-05");
+  await click(m.root, "[data-hours-refresh]");
+  await expect.poll(() => m.reads.filter(({ path }) => path.includes("/hours?")).length).toBe(2);
+  await record(m.root);
+  expect(m.reads.filter(({ path }) => path.includes("/day?"))).toEqual([]);
+});
+
 it.each([
   ["period", "/hours?", "loading"],
   ["day", "/day?", "day-loading"],

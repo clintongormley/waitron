@@ -24,6 +24,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ManagerDayEditor } from "../state/manager-day-editor.js";
+import { dayAddressRefusal, dayReadRefusal } from "../state/manager-day-address.js";
 import { dashboardPath } from "../navigation.js";
 import "@waitron/dashboard-modules/hours-ui";
 import {
@@ -257,19 +258,17 @@ export class HoursApprovalScreen extends LitElement {
       this.#linkedDay = undefined;
       this.#editor.close();
       await this.updateComplete;
-      if (!this.#atDay(personId, date)) return;
+      if (!this.#atDay(personId, date) || !this.lookups) return;
     }
     if (personId === null && date === null) return;
     if (this.#blocked || this.#editor.open) {
       this.#clearDay(personId, date);
     } else if (personId === this.lookups?.viewer.personId) {
       this.#refuseAddress(personId, date, hoursText(currentLocale(), "hours.cannot_approve_own"));
-    } else if (!personId || !date || !isCalendarDate(date)) {
-      this.#refuseAddress(personId, date, t("attendance.day_address_invalid"));
-    } else if (!this.lookups?.people.some((person) => person.personId === personId)) {
-      this.#refuseAddress(personId, date, codeMessage("person.not_found"));
     } else {
-      await this.#edit(personId, date, "address");
+      const refusal = dayAddressRefusal(personId, date, this.lookups.people);
+      if (refusal) this.#refuseAddress(personId, date, refusal);
+      else if (personId && date) await this.#edit(personId, date, "address");
     }
   }
   /** Watches the chosen day so a change while its editor is open marks the editor stale.
@@ -328,7 +327,7 @@ export class HoursApprovalScreen extends LitElement {
     if (read && item && !current) refusal = "attendance.state_changed";
     if (refusal !== null) {
       this.#dayQueries.release("day");
-      if (source === "address") this.#refuseAddress(personId, date, codeMessage(refusal));
+      if (source === "address") this.#refuseAddress(personId, date, dayReadRefusal(refusal)!);
       else this.#commands.actionError = codeMessage(refusal);
       if (finished) await this.#refresh();
       return;

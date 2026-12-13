@@ -249,8 +249,9 @@ it("draws the Calendar's own-hours clock from the dashboard registry", async () 
   icon.remove();
 });
 
-it("declares no Station hours destination while retaining Opening hours navigation", () => {
-  expect(dashboardPath.children).not.toHaveProperty("hours");
+it("keeps station and department out of manager Hours and retains Opening hours navigation", () => {
+  expect(dashboardPath.children.hours).not.toHaveProperty("station");
+  expect(dashboardPath.children.hours).not.toHaveProperty("department");
   expect(dashboardPath.children!["opening-hours"]).toEqual({
     view: "view",
     department: "department",

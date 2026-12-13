@@ -7,7 +7,7 @@ import {
 } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, ChangeObserver } from "@waitron/ui";
+import { baseStyles, ChangeObserver, leftToBrowser } from "@waitron/ui";
 import type { PersonHours } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -103,8 +103,13 @@ export class HoursRecord extends LitElement {
   @property({ attribute: false }) view: PersonHours | null = null;
   @property({ type: Boolean }) manager = false;
   @property() dayActionLabel = "";
+  @property({ attribute: false }) dayHref?: (date: string) => string;
   @property({ type: Boolean }) blocked = false;
-  #day(event: Event, date: string): void {
+  #day(event: MouseEvent, date: string): void {
+    if (this.dayHref) {
+      if (leftToBrowser(event)) return;
+      event.preventDefault();
+    }
     event.stopPropagation();
     if (this.blocked || !this.dayActionLabel || !this.view || !this.isConnected) return;
     this.dispatchEvent(
@@ -189,7 +194,7 @@ export class HoursRecord extends LitElement {
                       <p>${t("hours.breaks")}: ${formatDayLength(session.breakMinutes)}</p>`;
                   })
                 : html`<p>${t("attendance.no_times")}</p>`
-            }${this.dayActionLabel ? html`<wt-button data-fix=${day.date} variant="secondary" .disabled=${this.blocked} @click=${(event: Event) => this.#day(event, day.date)}>${this.dayActionLabel}</wt-button>` : nothing}
+            }${this.dayActionLabel ? html`<wt-button data-fix=${day.date} variant="secondary" .disabled=${this.blocked} ?data-own-click=${!!this.dayHref} .href=${this.dayHref?.(day.date)} @click=${(event: MouseEvent) => this.#day(event, day.date)}>${this.dayActionLabel}</wt-button>` : nothing}
           </article>`,
       )}
       ${

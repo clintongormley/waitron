@@ -2,7 +2,13 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import {
+  encodePathSegment,
+  ListRefusalActions,
+  navigationGuardFor,
+  UrlStateController,
+} from "@waitron/ui";
+import { formatRecentMinute, isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
@@ -42,6 +48,8 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ManagerDayEditor } from "../state/manager-day-editor.js";
+import { dayAddressRefusal, dayReadRefusal } from "../state/manager-day-address.js";
+import { dashboardPath, hoursDayAddress } from "../navigation.js";
 import { wallClock } from "../date-utils.js";
 import {
   hoursDate,
@@ -85,6 +93,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     attendanceCorrectionsStyles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
+    ListRefusalActions.styles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
@@ -109,6 +118,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
   @state() private readError: { error: unknown } | null = null;
+  @state() private dayError: { error: unknown } | null = null;
+  @state() private addressRefusal = "";
+  #openedDay?: { personId: string; date: string; linked: boolean };
+  #scrollToDay = false;
+  readonly #url = new UrlStateController(this, () => this.#restoreDay(), dashboardPath);
+  readonly #listRefusals = new ListRefusalActions(
+    this,
+    ".screen",
+    () => (this.addressRefusal = ""),
+  );
   readonly #hoursRead = new FirstListRead(this, () => !this.#editor.open && this.#hoursPending());
   readonly #dayRead = new FirstListRead(this, () => !this.#editor.open && this.#dayPending());
   #api?: AttendanceApi;
@@ -120,7 +139,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
     api: () => this.#api!,
     generation: () => this.#generation,
     refresh: () => this.#refresh(),
-    liveReads: () => this.#queries.settled("hours", "day"),
+    liveReads: () =>
+      Promise.all([this.#queries.settled("hours"), this.#dayQueries.settled("day")]).then(
+        () => undefined,
+      ),
     viewerId: () => this.lookups?.viewer.personId,
     view: () => this.view,
     loaded: () => !!this.lookups,
@@ -141,6 +163,28 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.readError = null;
     },
   );
+  readonly #dayQueries = new QueryController(
+    this,
+    () => this.liveData,
+    (error) => {
+      const refusal =
+        this.#openedDay?.linked && dayReadRefusal(codeOf(error), { keepForRetry: true });
+      if (refusal) {
+        this.addressRefusal = refusal;
+        this.#dropDay();
+      } else this.dayError = { error };
+    },
+    () => (this.dayError = null),
+  );
+
+  navigationScopes(destination: URL): readonly object[] {
+    const editor = this.renderRoot.querySelector("workforce-attendance-correction-dialog");
+    const exporting = this.renderRoot.querySelector("dashboard-attendance-export-dialog");
+    const changesWorker =
+      destination.pathname !== "/hours" &&
+      !destination.pathname.startsWith(`/hours/person/${encodePathSegment(this.personId)}/day/`);
+    return [...(editor ? [editor] : []), ...(changesWorker && exporting ? [exporting] : [])];
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -190,9 +234,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.#resetCloseGrace();
     void this.#loadExportOptions();
     this.#commands.reset();
-    for (const slot of ["lookups", "day", "hours"]) this.#queries.release(slot);
+    for (const slot of ["lookups", "hours"]) this.#queries.release(slot);
+    this.#forgetDay();
+    this.#listRefusals.clear();
     this.hours = null;
-    this.periodDate = "";
+    const addressedDate = this.#url.read("dashboard") === "hours" ? this.#url.read("day") : null;
+    this.periodDate = addressedDate && isCalendarDate(addressedDate) ? addressedDate : "";
+    this.#scrollToDay = !!this.periodDate;
     this.periodFrom = null;
     this.hoursReading = false;
     this.#hoursApi = new HoursApi(this.request, this.liveData);
@@ -211,17 +259,17 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   #watchLookups(): Promise<void> {
     return this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
-      const previousPerson = this.personId;
       this.lookups = value;
-      if (!(this.hours?.people ?? value.people).some((person) => person.personId === this.personId))
-        this.personId = value.people[0]?.personId ?? "";
-      if (previousPerson !== this.personId) {
-        this.#queries.release("day");
-        this.view = null;
-        this.selectedItemId = null;
-        this.reading = false;
-      }
+      this.#syncPeople();
     });
+  }
+  #syncPeople(): void {
+    const people = this.hours?.people ?? this.lookups?.people ?? [];
+    if (!people.some((person) => person.personId === this.personId)) {
+      this.#dropDay();
+      if (!this.#editor.open) this.personId = people[0]?.personId ?? "";
+    }
+    this.#restoreDay();
   }
   get #personHours() {
     return this.hours?.people.find((person) => person.personId === this.personId)?.hours;
@@ -242,17 +290,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           this.hours = value;
           this.periodFrom = value.period;
           this.queue = value.people.flatMap((person) => person.hours.pending.items);
-          if (
-            !(this.hours?.people ?? value.people).some(
-              (person) => person.personId === this.personId,
-            )
-          ) {
-            this.#queries.release("day");
-            this.view = null;
-            this.selectedItemId = null;
-            this.reading = false;
-            if (!this.#editor.open) this.personId = value.people[0]?.personId ?? "";
-          }
+          this.#syncPeople();
         },
       );
     } finally {
@@ -284,9 +322,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.periodDate = date;
     this.hours = null;
     this.queue = [];
-    this.#queries.release("day");
-    this.view = null;
-    this.selectedItemId = null;
+    this.#listRefusals.clear();
+    this.#dropDay();
     void this.#watchHours().catch(() => undefined);
   }
   #resetCloseGrace(): void {
@@ -469,6 +506,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
               .view=${hours}
               manager
               .dayActionLabel=${t("attendance.open_day")}
+              .dayHref=${(date: string) => hoursDayAddress(this.personId, date)}
               .blocked=${disabled}
               @hours-day=${(event: CustomEvent<{ date: string }>) => {
                 event.stopPropagation();
@@ -479,9 +517,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   this.#personHours !== hours
                 )
                   return;
-                this.date = event.detail.date;
-                this.selectedItemId = null;
-                void this.#day();
+                void this.#openDay(event.detail.date);
               }}
             ></dashboard-hours-record>
           </section>`
@@ -501,19 +537,81 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   #select(field: "personId" | "date", value: string): void {
     this[field] = value;
-    this.#queries.release("day");
+    this.#listRefusals.clear();
+    this.#dropDay();
+  }
+  #forgetDay(): void {
+    this.#openedDay = undefined;
+    this.#dayQueries.release("day");
     this.view = null;
     this.selectedItemId = null;
     this.reading = false;
+    this.dayError = null;
+  }
+  #clearAddress(): void {
+    this.#scrollToDay = false;
+    const guard = navigationGuardFor(window);
+    if (!guard) {
+      void this.#url.write({ dayPerson: null, day: null }, true);
+      return;
+    }
+    const url = new URL(guard.href);
+    url.pathname = "/hours";
+    guard.rewrite(url);
+  }
+  #dropDay(): void {
+    const linked = this.#openedDay?.linked;
+    this.#forgetDay();
+    if (linked && this.#url.read("dashboard") === "hours") this.#clearAddress();
+  }
+  #restoreDay(): void {
+    if (this.#url.read("dashboard") !== "hours") return;
+    const personId = this.#url.read("dayPerson");
+    const date = this.#url.read("day");
+    if (this.#openedDay?.linked) {
+      if (this.#openedDay.personId === personId && this.#openedDay.date === date) return;
+      this.#editor.close();
+      this.#forgetDay();
+    }
+    if ((personId === null && date === null) || !this.lookups || !this.hours) return;
+    const refusal = dayAddressRefusal(personId, date, this.hours.people);
+    if (refusal) {
+      this.addressRefusal = refusal;
+      this.#clearAddress();
+    } else if (personId && date) {
+      this.#editor.close();
+      this.#showDay(personId, date, true);
+    }
+  }
+  async #openDay(date: string): Promise<void> {
+    if (!this.personId || !isCalendarDate(date)) return;
+    this.#listRefusals.clear();
+    if (this.#url.read("dashboard") !== "hours") {
+      this.#showDay(this.personId, date, false);
+    } else if (this.#openedDay?.linked && this.#openedDay.date === date) {
+      await this.#day();
+    } else {
+      await this.#url.write({ dayPerson: this.personId, day: date });
+      this.#restoreDay();
+    }
+  }
+  #showDay(personId: string, date: string, linked: boolean): void {
+    this.#forgetDay();
+    this.#listRefusals.clear();
+    this.personId = personId;
+    this.date = date;
+    this.#openedDay = { personId, date, linked };
+    void this.#day();
   }
   async #day(): Promise<void> {
-    if (!this.personId || !/^\d{4}-\d{2}-\d{2}$/.test(this.date)) return;
+    const day = this.#openedDay;
+    if (!day) return;
     const generation = this.#generation;
-    const [personId, date] = [this.personId, this.date];
+    const { personId, date } = day;
     const read = ++this.#dayReadId;
     this.reading = true;
     try {
-      await this.#queries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
+      await this.#dayQueries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
         if (value.personId !== personId || value.date !== date)
           throw new TypeError("Attendance day does not match the selection");
         this.view = value;
@@ -521,17 +619,27 @@ export class AttendanceCorrectionsScreen extends LitElement {
     } catch {
       /* QueryController publishes the read's failure. */
     } finally {
-      if (generation === this.#generation && read === this.#dayReadId) this.reading = false;
+      if (generation === this.#generation && read === this.#dayReadId && this.#openedDay === day) {
+        this.reading = false;
+        if (this.#scrollToDay && this.view) {
+          this.#scrollToDay = false;
+          await this.updateComplete;
+          if (this.#openedDay === day)
+            this.renderRoot.querySelector("[data-day]")?.scrollIntoView({ block: "start" });
+        }
+      }
     }
   }
   #details(item: CorrectionItem): void {
     if (this.#blocked || this.#editor.open || !this.isConnected) return;
-    this.personId = item.personId;
-    this.selectedItemId = item.id;
-    this.view = null;
     const change = item.changes[0]!;
-    this.date = item.date ?? wallClock(change.at, change.offsetMinutes).date;
-    void this.#day();
+    this.#dropDay();
+    this.#showDay(
+      item.personId,
+      item.date ?? wallClock(change.at, change.offsetMinutes).date,
+      false,
+    );
+    this.selectedItemId = item.id;
   }
   #edit(item?: CorrectionItem): void {
     if (
@@ -604,6 +712,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const selected = this.#selected;
     const editor = this.#editor;
     const dayPending = !editor.open && this.#dayPending();
+    const readError = this.readError ?? this.dayError;
     const disabled = this.#blocked || editor.open || !this.lookups;
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
     const screen = html`<div class="screen" ?hidden=${editor.open}>
@@ -614,16 +723,22 @@ export class AttendanceCorrectionsScreen extends LitElement {
         date: this.date,
         people: this.hours?.people ?? this.lookups?.people,
         disabled,
+        openDayHref:
+          this.personId && isCalendarDate(this.date)
+            ? hoursDayAddress(this.personId, this.date)
+            : undefined,
         select: (field, value) => this.#select(field, value),
-        openDay: () => {
-          if (this.isConnected) {
-            this.selectedItemId = null;
-            void this.#day();
-          }
-        },
+        openDay: () => void this.#openDay(this.date),
       })}
       ${!editor.open && this.#hoursPending() ? this.#hoursRead.render() : nothing}
-      ${this.lookups ? this.#hoursRecord(disabled) : nothing}
+      ${
+        this.lookups && this.hours
+          ? html`<div>
+              ${this.#listRefusals.render(this.addressRefusal, t("action.close"))}
+              ${this.#hoursRecord(disabled)}
+            </div>`
+          : nothing
+      }
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];
         const heading = statusLabel(status);
@@ -677,11 +792,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
             </section>`
           : nothing
       }
-      ${this.readError ? html`<div data-read-error>${dashboardReadNotice(this.readError.error, () => editor.retryRead(), t("attendance.corrections_load_failed"), commands.busy)}</div>` : nothing}
+      ${readError ? html`<div data-read-error>${dashboardReadNotice(readError.error, () => editor.retryRead(), t("attendance.corrections_load_failed"), commands.busy)}</div>` : nothing}
       ${commands.actionError ? html`<p class="error" data-action-error role="alert">${commands.actionError}</p>` : nothing}
       ${editor.staleNotice()}
       ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
-      ${!this.readError && commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
+      ${!readError && commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
       ${commands.retry ? html`<wt-button data-retry-command variant="primary" .disabled=${commands.busy} @click=${() => commands.retryCommand()}>${t("attendance.retry_response")}</wt-button>` : nothing}
       ${this.exportError ? html`<p class="error" role="alert" data-export-error>${this.exportError}</p>` : nothing}
       <dashboard-attendance-export-dialog
