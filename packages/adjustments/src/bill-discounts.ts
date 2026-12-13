@@ -736,13 +736,18 @@ export function workOutBillDiscounts(
     extras: extrasOfDish(dish).map(member),
   });
   const tallies = new Map<string, FiledTally<Part>>();
-  if (bound) {
-    for (const [cluster, members] of partsByCluster) {
-      const tally = new FiledTally<Part>(FILED);
-      tally.move([], members.filter(({ parentLineId }) => parentLineId === null).map(tallied));
+  const tallyOf = (cluster: string) => {
+    let tally = tallies.get(cluster);
+    if (tally === undefined) {
+      tally = new FiledTally<Part>(FILED);
+      const dishes = partsByCluster
+        .get(cluster)!
+        .filter(({ parentLineId }) => parentLineId === null);
+      tally.move([], dishes.map(tallied));
       tallies.set(cluster, tally);
     }
-  }
+    return tally;
+  };
   const worked: WorkedBillDiscount[] = ordered.map(({ discount }) => {
     const copies = copiesOf(discount);
     if (copies === null) return { id: discount.id, holds: "set_menu_gone", takes: 0, lines: [] };
@@ -762,7 +767,7 @@ export function workOutBillDiscounts(
       const piecesOf = piecesWith(shares);
       let drop = 0;
       touched.forEach((dishes, cluster) => {
-        const tally = tallies.get(cluster)!;
+        const tally = tallyOf(cluster);
         const joining = [...dishes].flatMap((dish) => {
           const [first, ...rest] = piecesOf(dish);
           const extras = extrasOfDish(dish).flatMap(piecesOf);
