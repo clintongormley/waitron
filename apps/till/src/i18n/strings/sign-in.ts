@@ -78,8 +78,6 @@ export const catalanSignInAndShell = {
   "override.pin_invalid": "El PIN és incorrecte.",
   "override.pin_throttled": "Hi ha hagut massa intents amb un PIN incorrecte.",
   "override.sheet_authorise": "Autoritza",
-  "override.throttled":
-    "Massa intents amb un PIN incorrecte. El teclat està bloquejat durant {n} s.",
   "override.title": "Cal aprovació",
   "override.who_approves": "Qui ho aprova",
   "pad.backspace": "Esborra l’últim dígit",
@@ -225,8 +223,6 @@ export const galicianSignInAndShell = {
   "override.pin_invalid": "PIN incorrecto.",
   "override.pin_throttled": "Demasiados intentos cun PIN incorrecto.",
   "override.sheet_authorise": "Autoriza",
-  "override.throttled":
-    "Demasiados intentos cun PIN incorrecto. O teclado está bloqueado durante {n} s.",
   "override.title": "Cómpre aprobación",
   "override.who_approves": "Quen o aproba",
   "pad.backspace": "Borra o último díxito",

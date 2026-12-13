@@ -543,21 +543,22 @@ describe("in the approval window", () => {
     [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid")],
     [
       { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 },
-      () => t("override.throttled").replace("{n}", "30"),
+      () => `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "30")}`,
     ],
   ])(
-    "draws a refused PIN in its strip above the buttons, with no box (%o)",
+    "draws a refused PIN in the line above the dots, with nothing in the foot and no box (%o)",
     async (error, words) => {
       const el = await mountApproval();
       el.error = error;
       await el.updateComplete;
       await frames();
-      const alert = find(el, '.window-actions [role="alert"]');
+      const alert = find(el, '.window-content [role="alert"]');
       expect(alert.textContent?.trim()).toBe(words());
       expect(timesShown(el, words())).toBe(1);
       expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        find(el, ".cancel").getBoundingClientRect().top,
+        find(el, ".pin-dots").getBoundingClientRect().top,
       );
+      expect(find(el, ".window-actions").querySelector('[role="alert"]')).toBeNull();
       expect(approvalFoot(el).querySelector(":scope > .form-message")).toBeNull();
       expect(deepAll(el, "till-foot-refusal, [data-foot-message]")).toEqual([]);
     },

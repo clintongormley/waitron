@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { PropertyValues } from "lit";
-import { baseStyles, leaveCoordinatorFor } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -11,8 +11,8 @@ import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import { CountdownController } from "../state/countdown-controller.js";
-import { refusalFontSize } from "./refusal-box.js";
-import { dangerPanelIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
+import { pinCircles, pinCirclesStyles, shakePinCircles } from "./pin-dots.js";
+import { MIN_PIN_LENGTH } from "@waitron/shared";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -91,7 +91,8 @@ export function overrideErrorText(code: string): string {
 export class TillSupervisorOverrideDialog extends LitElement {
   static override styles = [
     baseStyles,
-    dangerPanelStyles(".refusal-strip"),
+    formMessageStyles,
+    pinCirclesStyles,
     css`
       .prompt {
         margin: 0 0 var(--wt-space-3);
@@ -125,21 +126,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
       }
 
       /* A long refusal wraps rather than widening the window. */
-      .refusal {
+      .window-actions .form-message {
         contain: inline-size;
-        --wt-floating-refusal-font-size: ${refusalFontSize};
-      }
-
-      .refusal-strip[data-floating-refusal] {
-        box-shadow: none;
-        /* At one line, the floating box's larger corners would draw a pill. */
-        border-radius: var(--wt-radius-md);
-        /* Room for the Spanish countdown on two lines in a 390 px wide window. */
-        padding-inline: var(--wt-space-2) calc(var(--wt-space-1) / 2);
-      }
-
-      .refusal-strip[data-floating-refusal] > [data-danger-title] {
-        text-wrap: balance;
       }
 
       .approval-sheet {
@@ -187,23 +175,6 @@ export class TillSupervisorOverrideDialog extends LitElement {
         inline-size: min(calc(100% - 2 * var(--wt-space-1)), var(--wt-till-form-column-width));
         margin-inline: auto;
         --wt-field-height: var(--wt-dropdown-row-height);
-      }
-
-      .pin-dots {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: var(--wt-font-size-md);
-        min-block-size: calc(var(--wt-font-size-md) + 2 * var(--wt-space-3));
-        padding-block: var(--wt-space-3);
-      }
-
-      .pin-dots span {
-        inline-size: var(--wt-font-size-md);
-        block-size: var(--wt-font-size-md);
-        border: calc(2 * var(--wt-field-line-width)) solid var(--wt-color-text);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-text);
       }
 
       .sheet-content .pad-wrap {
@@ -291,9 +262,13 @@ export class TillSupervisorOverrideDialog extends LitElement {
   /** Why the approval is asked for, above Who approves and the PIN pad. */
   @property({ attribute: false }) reason?: string;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
+  /** Overrides the `prefers-reduced-motion` query, read when a wrong PIN shakes the dots. */
+  @property({ attribute: false }) reducedMotion?: boolean;
 
   @state() private selected?: StaffMember;
   @state() private pin = "";
+  /** How many digits the last Authorise sent: a wrong PIN shows them red once the PIN is empty. */
+  @state() private sent = 0;
   @state() private dismissed = false;
   @state() private active = true;
   /** The chosen approver's wait before they may try again. */
@@ -366,6 +341,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     )
       this.#focusEntry();
     if (this.#refusalFor(this.selected) === null) return;
+    if (this.#pinLine() !== "") shakePinCircles(this.renderRoot, this.reducedMotion);
     if (this.#wait.remaining === 0) this.#showDots();
     this.#uncutKeys();
     this.#showWhoApproves();
@@ -376,7 +352,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   // Turning the device resizes the rows, which moves the buttons' top edge across the pad.
   readonly #refit = new ResizeObserver(() => {
-    if (this.#errorText() === "") return;
+    if (this.#footText() === "" && this.#pinLine() === "") return;
     this.#uncutKeys();
     this.#showWhoApproves();
   });
@@ -440,9 +416,10 @@ export class TillSupervisorOverrideDialog extends LitElement {
     );
   }
 
-  /** Where the rows scroll, scrolls them so the empty dots row starts them, as far as they scroll. */
+  /** Where the rows scroll, scrolls them so the line above the dots starts them, as far as they
+   * scroll. */
   #showDots(): void {
-    const dots = this.renderRoot.querySelector(".pin-dots");
+    const dots = this.renderRoot.querySelector(".pin-status");
     const rows = dots === null ? null : scrollersOf(dots).at(-1);
     if (dots === null || rows === null || rows === undefined) return;
     rows.scrollTop += dots.getBoundingClientRect().top - rows.getBoundingClientRect().top;
@@ -464,13 +441,15 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   /** A freshly-delivered refusal for the chosen approver (the parent nulls then re-sets it per
-   * attempt) must show, even after the next Authorise dismissed the previous one — so any change
-   * to `error` re-arms it. */
+   * attempt) must show, even after the operator dismissed the previous one by typing — so any
+   * change to `error` re-arms it. */
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("error")) {
       // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
-      if (this.step && this.selected === undefined && this.error !== null)
+      if (this.step && this.selected === undefined && this.error !== null) {
         this.selected = this.authorizers.find(({ personId }) => personId === this.error!.personId);
+        this.sent = MIN_PIN_LENGTH;
+      }
       this.dismissed = false;
       this.#wait.stop();
       const seconds = this.#refusalFor(this.selected)?.retryAfterSeconds ?? 0;
@@ -496,6 +475,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     this.#wait.stop();
     this.selected = person;
     this.pin = "";
+    this.sent = 0;
     this.#scope?.changed();
     this.dismissed = true;
   }
@@ -505,8 +485,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (!this.isConnected || !this.active || this.busy) return;
     this.pin = (event as CustomEvent<{ value: string }>).detail.value;
     this.#scope?.changed();
-    // Once typing, the rows stay where the person scrolls them.
-    this.#refit.disconnect();
+    this.dismissed = true;
   }
 
   #confirm(): void {
@@ -515,8 +494,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
     if (person === undefined || this.pin === "" || this.#wait.remaining > 0) return;
     const pin = this.pin;
     this.pin = "";
+    this.sent = pin.length;
     this.#scope?.commit("");
-    this.dismissed = true;
     this.dispatchEvent(
       new CustomEvent<OverrideConfirmDetail>("override-confirm", {
         detail: { personId: person.personId, pin },
@@ -574,13 +553,29 @@ export class TillSupervisorOverrideDialog extends LitElement {
     return this.selected === undefined || this.#wait.remaining > 0;
   }
 
-  #errorText(): string {
+  /** A wrong PIN's words, or the wait's, for the line above the dots. */
+  #pinLine(): string {
     if (this.#wait.remaining > 0)
-      return t("override.throttled").replace("{n}", String(this.#wait.remaining));
-    const refusal = this.#refusalFor(this.selected);
-    return refusal !== null && (refusal.retryAfterSeconds ?? 0) === 0 && !this.dismissed
+      return `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", String(this.#wait.remaining))}`;
+    const refusal = this.#shownRefusal();
+    return refusal !== null && pinRefusalKey(refusal.code) !== null
       ? (refusal.message ?? overrideErrorText(refusal.code))
       : "";
+  }
+
+  /** Any other refusal's words, for the line above the buttons. */
+  #footText(): string {
+    const refusal = this.#shownRefusal();
+    return refusal !== null && pinRefusalKey(refusal.code) === null
+      ? (refusal.message ?? overrideErrorText(refusal.code))
+      : "";
+  }
+
+  #shownRefusal(): ApproverRefusal | null {
+    const refusal = this.#refusalFor(this.selected);
+    return refusal !== null && (refusal.retryAfterSeconds ?? 0) === 0 && !this.dismissed
+      ? refusal
+      : null;
   }
 
   #renderPad() {
@@ -614,22 +609,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
     </wt-button>`;
   }
 
-  /** Stays while the next PIN is typed: going mid-PIN, it would move the keys. */
-  #renderRefusal() {
-    const text = this.#errorText();
-    return text === ""
-      ? nothing
-      : html`<div slot="message" class="refusal" role="alert" data-error>
-          <div class="refusal-strip" data-floating-refusal="sentence">
-            ${dangerPanelIcon("warning")}
-            <p data-danger-title>${text}</p>
-          </div>
-        </div>`;
-  }
-
   #renderActions(cancel: () => void) {
     return html`<wt-foot-button-bar layout="row">
-      ${this.#renderRefusal()}
+      ${formMessage(this.#footText(), "message")}
       <wt-button class="cancel" variant="secondary" @click=${cancel}
         >${t("action.cancel")}</wt-button
       >
@@ -665,10 +647,12 @@ export class TillSupervisorOverrideDialog extends LitElement {
           if (person) this.#select(person);
         }}
       ></wt-combobox>
-      <div class="pin-dots" aria-hidden="true">
-        ${Array.from(this.pin, () => html`<span data-pin-dot></span>`)}
-      </div>
-      ${this.#renderPad()}`;
+      ${this.#renderDots()} ${this.#renderPad()}`;
+  }
+
+  #renderDots() {
+    const line = this.#pinLine();
+    return pinCircles(line !== "" && this.pin === "" ? this.sent : this.pin.length, line);
   }
 
   #renderStep() {

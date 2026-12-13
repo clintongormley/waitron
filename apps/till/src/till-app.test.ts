@@ -6671,7 +6671,9 @@ describe("till-app", () => {
     emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
     await flush(el);
 
-    expect(shownRefusal(overrideDialog(el)!)).toBe(t("override.throttled").replace("{n}", "5"));
+    expect(shownRefusal(overrideDialog(el)!)).toBe(
+      `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "5")}`,
+    );
   });
 
   it("does not lock out the next approver with the first one's late refusal in the drawer's PIN prompt", async () => {

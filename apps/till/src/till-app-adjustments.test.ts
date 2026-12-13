@@ -466,7 +466,7 @@ const ask = {
 const applied = () =>
   vi.mocked(api.applyAdjustment).mock.calls.map(([orderId, command]) => ({ orderId, command }));
 
-/** The step's refusal strip, as it says it. */
+/** The step's refusal, as it says it. */
 const refusalIn = (step: TillSupervisorOverrideDialog) =>
   step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim();
 
@@ -885,7 +885,7 @@ describe("till-app: an adjustment someone must approve", () => {
 
     await pinPad(el, "7777");
 
-    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
+    expect(refusalIn(approval(el)!)).toBe("Too many wrong PINs. 5 s");
     expect(sheet(el)).not.toBeNull();
   });
 

@@ -9389,7 +9389,9 @@ describe("till-app: giving back a bill payment", () => {
     await pinPad(el, "7777");
 
     expect(approval(el)!.error?.code).toBe("pin.throttled");
-    expect(shownRefusal(approval(el)!)).toBe(t("override.throttled").replace("{n}", "2"));
+    expect(shownRefusal(approval(el)!)).toBe(
+      `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "2")}`,
+    );
     expect(refundDialog(el)).not.toBeNull();
     expect(refundDialog(el)!.busy).toBe(false);
   });

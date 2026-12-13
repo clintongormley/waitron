@@ -247,7 +247,9 @@ it("counts the manager's wait down in the PIN prompt after too many wrong PINs",
   override.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
   await expect.poll(() => override.error?.code).toBe("pin.throttled");
   await override.updateComplete;
-  expect(shownRefusal(override)).toContain(t("override.throttled").replace("{n}", "30"));
+  expect(shownRefusal(override)).toContain(
+    `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "30")}`,
+  );
 });
 it("a closed close-for-today dialog goes away, writes nothing and frees the action", async () => {
   const { el, calls } = await mount();

@@ -724,7 +724,7 @@ choice's optional `lang` marks its label with that language, and the trigger's t
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
 trigger's spoken name is `label`, not its text.
 
-On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
+On a till PIN step, add `pinDotsStyles` and use `pinDots(pin)` above the keypad. It draws one dot per digit and hides the dots from assistive technology. `pinCircles(count, status)` with `pinCirclesStyles` draws them as 14 px circles under a line kept one line tall; a non-empty `status` fills that line in bold red, inside an alert, and turns the dots red. `shakePinCircles(root, reducedMotion?)` shakes them sideways once for 300 ms, unless motion is reduced. The manager's approval PIN uses them. On a screen that shows today's shift, adopt `todayShiftStyles` and pass the result of `readTodayShifts(api)` and the current time to `todayShiftBox`.
 
 For two entries of a new PIN, use `NewPinStep` from `apps/till/src/widgets/till-new-pin-step.ts`.
 Pass the host's redraw callback and call `advance(draft)` on Next or Save. Use `repeating` to choose
@@ -3016,19 +3016,19 @@ In every form, a refused PIN that brings no wait puts focus on the PIN pad if **
 is now disabled, or if nothing in the prompt held it; focus anywhere else in the prompt, such as
 **Who approves** or **Cancel**, stays. A wait moves focus to **Who approves** in the step only; in the window and the
 sheet the pad takes the digits typed once the wait ends. Where the rows scroll, they scroll so the
-edge above the buttons cuts no key row. With no wait running (a wrong PIN, say) the empty dots row
-first scrolls to the top of the rows, as far as they scroll. Then, where a key row is cut, they scroll back just far
+edge above the buttons cuts no key row. With no wait running (a wrong PIN, say) the line above the
+dots first scrolls to the top of the rows, as far as they scroll. Then, where a key row is cut, they scroll back just far
 enough that the row lies wholly below the edge if the rows are scrolled that far, and otherwise on
 just far enough that it lies wholly above; while the approver waits out too many wrong PINs they
 always scroll on. While the refusal shows, until a digit is typed, that last check repeats
-whenever the rows change size, as when the device turns.
-In every form the refusal is a strip just above **Cancel** and **Authorise**, in place of the form's
-red refusal line (`formMessage`) (owner, 2026-12-12: "Strip above buttons (Recommended)"), as wide as
-the two together: the floating refusal box's surface, edge, warning sign and 16 px words
-(`dangerPanelStyles` with `data-floating-refusal`), in the page rather than floating, with no shadow
-and no Close. A wrong PIN's strip stays while the next PIN is typed, so the keys do not move, and goes
-when **Authorise** is pressed or another approver is chosen. The strip counting down a wait goes when
-the wait ends or another approver is chosen. The strip is announced as an alert.
+whenever the rows change size, as when the device turns. While the approver waits, it also scrolls
+**Who approves** whole into view where it can without cutting a key row.
+In every form a wrong PIN turns the digits sent red, shakes them once (not under reduced motion;
+`reducedMotion` overrides the query) and says **Wrong PIN.** in a line kept one line tall just above
+the dots; a wait says **Too many wrong PINs. 30 s** there, counting down. The first digit typed, or
+choosing another approver, clears both; so does the wait ending. A sheet that draws the step afresh
+with a refusal shows four red dots, the shortest PIN. The line is announced as an alert. Any other
+refusal is the red line above **Cancel** and **Authorise** (`formMessage`) until a digit is typed.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 

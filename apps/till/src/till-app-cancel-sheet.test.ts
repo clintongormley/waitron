@@ -1665,19 +1665,22 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
   });
 
-  it("on a sideways phone scrolls the empty dots row into view after a wrong PIN, cutting no key row with the buttons", async () => {
+  it("on a sideways phone scrolls the wrong PIN's line and red dots into view, cutting no key row with the buttons", async () => {
     await page.viewport(844, 390);
     try {
       const { el, step } = await tappedRefusal({ code: "pin.invalid" });
       await frames();
       const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
       const view = rows.getBoundingClientRect();
+      const line = step.shadowRoot!.querySelector(".pin-status")!.getBoundingClientRect();
       const dots = step.shadowRoot!.querySelector(".pin-dots")!.getBoundingClientRect();
       const { actions, keys } = stepBoxes(el);
-      const at = JSON.stringify({ view, dots, actions, keys, scrollTop: rows.scrollTop });
-      expect(step.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
+      const at = JSON.stringify({ view, line, dots, actions, keys, scrollTop: rows.scrollTop });
+      expect(
+        step.shadowRoot!.querySelectorAll(".pin-dots[data-wrong] [data-pin-dot]"),
+      ).toHaveLength(2);
       expect(rows.scrollTop, at).toBeGreaterThan(0);
-      expect(dots.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
+      expect(line.top, at).toBeGreaterThanOrEqual(view.top - 0.5);
       expect(dots.bottom, at).toBeLessThanOrEqual(actions.top + 0.5);
       for (const key of keys)
         expect(key.bottom <= actions.top + 0.5 || key.top >= actions.top - 0.5, at).toBe(true);
@@ -1739,15 +1742,13 @@ describe("a table's dish cancel the box says would close the bill", () => {
     },
   );
 
-  it("leaves the rows where the person scrolled them when the till resizes after a digit typed under the wrong PIN", async () => {
+  it("leaves the rows where the person scrolled them when the till resizes after a typed digit cleared the wrong PIN", async () => {
     await page.viewport(844, 390);
     try {
       const { el, step } = await tappedRefusal({ code: "pin.invalid" });
       await frames();
       await typeApproverPin(step, "5");
-      expect(step.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-        "Wrong PIN.",
-      );
+      expect(step.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
       const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
       const before = stepBoxes(el);
       const key = before.keys.find(({ bottom }) => bottom > before.actions.top) ?? before.keys[0]!;

@@ -18,3 +18,61 @@ export function pinDots(pin: string, hidden = false) {
     >${"●".repeat(pin.length)}</span
   >`;
 }
+
+/** A PIN's dots as filled circles, one per digit, under a line kept one line tall for what went
+ * wrong; `wrong` draws them red. */
+export const pinCirclesStyles = css`
+  .pin-status {
+    margin: 0;
+    padding-block-start: var(--wt-space-3);
+    min-block-size: calc(var(--wt-space-3) + var(--wt-font-size-md) * 1.25);
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+    line-height: 1.25;
+    color: var(--wt-color-danger);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .pin-dots {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--wt-font-size-md);
+    min-block-size: calc(var(--wt-font-size-md) + var(--wt-space-2) + var(--wt-space-3));
+    padding-block: var(--wt-space-2) var(--wt-space-3);
+  }
+
+  .pin-dots span {
+    inline-size: var(--wt-font-size-md);
+    block-size: var(--wt-font-size-md);
+    border: calc(2 * var(--wt-field-line-width)) solid var(--wt-color-text);
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-text);
+  }
+
+  .pin-dots[data-wrong] span {
+    border-color: var(--wt-color-danger);
+    background: var(--wt-color-danger);
+  }
+`;
+
+export function pinCircles(count: number, status: string) {
+  return html`<p class="pin-status">
+      ${status === "" ? "" : html`<span role="alert" data-error>${status}</span>`}
+    </p>
+    <div class="pin-dots" aria-hidden="true" ?data-wrong=${status !== ""}>
+      ${Array.from({ length: count }, () => html`<span data-pin-dot></span>`)}
+    </div>`;
+}
+
+/** Shakes `pinCircles`' dots in `root` sideways once, unless motion is reduced; `reducedMotion`
+ * overrides the `prefers-reduced-motion` query. */
+export function shakePinCircles(root: ParentNode, reducedMotion?: boolean): void {
+  const reduce = reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) return;
+  root.querySelector(".pin-dots")?.animate(
+    [0, -8, 8, -6, 6, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { duration: 300, easing: "ease-in-out" },
+  );
+}

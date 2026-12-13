@@ -686,8 +686,8 @@ refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals t
 top, and Pay's unsent-dishes sentence, show in the floating red box just above its buttons; while the order
 loads, or a dish is weighed in the phone's menu, they keep the band, and one raised while a window is open is
 a band until the window closes. In a window with the shared buttons row, Pay and refunds included, they show in
-the same box above those buttons; the manager's PIN window, sheet and step show a refused PIN in their own strip above **Cancel** and
-**Authorise** instead (owner, 12 December 2026: "Strip above buttons (Recommended)"). Still to move, in this order
+the same box above those buttons; the approval window's other refusals stay the red line above its buttons, and a wrong PIN
+turns its dots red (A2037). Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
 - **Paid, the sheets and the windows that draw their own red line**, and the screens outside the shell (the PIN screen, clocking in). **Show the list**

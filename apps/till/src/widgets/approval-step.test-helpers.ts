@@ -31,7 +31,7 @@ export async function chooseApprover(
   await override.updateComplete;
 }
 
-/** The refusal shown above the approver's Cancel and Authorise, "" when none is. */
+/** The refusal the approver's step shows, "" when none is. */
 export function shownRefusal(override: TillSupervisorOverrideDialog): string {
   return override.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
 }
@@ -156,8 +156,8 @@ function textLeft(element: Element): number {
 }
 
 /** Checks that everything the step drawn in `host`'s sheet shows starts at the heading's left edge:
- * what is approved, why, Who approves, the pad, the refusal strip's edge and the buttons, or the
- * sentence saying nobody can approve. Sends a wrong PIN first, where there is an approver. */
+ * what is approved, why, Who approves, the pad, the refusal line and the buttons, or the sentence
+ * saying nobody can approve; and that a wrong PIN's words are centred over the dots. */
 export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
   const shadow = host.shadowRoot!;
   const step = shadow.querySelector<TillSupervisorOverrideDialog>(ELEMENT)!;
@@ -171,8 +171,22 @@ export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
   if (step.authorizers.length === 0)
     lefts.nobody = textLeft(own.querySelector(".prompt:not([data-override-reason])")!);
   else {
-    await chooseApprover(step, step.authorizers[0]!.personId);
-    step.error = { code: "pin.invalid", personId: step.authorizers[0]!.personId };
+    const personId = step.authorizers[0]!.personId;
+    await chooseApprover(step, personId);
+    await typeApproverPin(step, "1234");
+    own.querySelector<HTMLElement>(".authorize")!.click();
+    step.error = { code: "pin.invalid", personId };
+    await step.updateComplete;
+    for (const shake of own.querySelector(".pin-dots")!.getAnimations()) shake.finish();
+    const words = document.createRange();
+    words.selectNodeContents(own.querySelector(".pin-status")!);
+    const line = words.getBoundingClientRect();
+    const dots = [...own.querySelectorAll("[data-pin-dot]")].map((dot) =>
+      dot.getBoundingClientRect(),
+    );
+    expect(dots).toHaveLength(4);
+    expect((line.left + line.right) / 2).toBeCloseTo((dots[0]!.left + dots[3]!.right) / 2, 0);
+    step.error = { code: "authorization.not_permitted", personId };
     await step.updateComplete;
     const combobox = own.querySelector("wt-combobox")!;
     lefts.field = combobox.shadowRoot!.querySelector(".trigger")!.getBoundingClientRect().left;
