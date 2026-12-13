@@ -3,7 +3,7 @@
 ## Reuse search
 
 - `rg -n 'visualViewport|100dvh|wt-keyboard-(top|inset)|measureFloorControls' apps/till packages/ui packages/ui-core` found `watchKeyboardInsets`, started by `main.ts`. `wt-dialog` and `wt-step-sheet` already use its insets. The page and keypad use `dvh`. The floor bar's observer already recomputes its menu anchor when the shell resizes. Use these paths for the handset diagnosis and reuse the existing viewport listener if a fix needs one.
-- `rg -n 'quiet-pay-controls|data-pay-way|wt-foot-padding-bottom' apps/till/src/widgets packages/ui/src/components` found the Pay layout and its existing sideways spacing overrides. Reuse its spacing controls and `chooser-styles.ts`’s `PHONE_WIDTH`. Its `LANDSCAPE_PHONE` already styles sideways and `SHORT_WINDOW` measures the window, which can differ from the Pay panel.
+- `rg -n 'PanelKeysFit|data-crowded|quiet-pay-controls|wt-foot-padding-bottom' apps/till/src/widgets packages/ui/src/components` found the Pay layout, the spacing controls and `PanelKeysFit` in `compact-keys.ts`. Cash and the guest's share already use its crowded step. Reuse that step and `chooser-styles.ts`’s `PHONE_WIDTH`.
 
 ## Current design and pieces
 
@@ -12,13 +12,15 @@
 
 ## Pay first
 
-In `apps/till/src/widgets/quiet-pay.ts`, make `wt-full-screen-panel[data-quiet-pay]` a size-query container on upright phones using `PHONE_WIDTH`. Its existing `block-size: 100%` fills the dialog. Apply the tighter amount and controls padding, tile gaps and footer bottom padding at panel heights up to 655 px. The panel height still changes if the layout viewport stays tall. Tablets, sideways phones and wide tills keep their existing rules.
+In `bill-pay-dialog.ts` and `presented-pay-dialog.ts`, reuse `PanelKeysFit` on the existing Pay panel and make the phone width match skip its keypad-only step. In `quiet-pay.ts`, draw its `data-crowded` state on the panel and tighten the amount and controls padding, tile gaps and footer bottom padding on upright phones. Keep the existing rules sideways and at wide widths.
 
-In `bill-pay-dialog.invoice.test.ts`, shrink the ordinary table Pay screen from 390 × 844 to 390 × 620 after opening. Use a reader, tips available with none added, Other card machine and Full invoice instead. At 620 px the existing body has 401 px of content in 365 px. The invoice ends at y445 and the footer starts at y421. The preview has 16 px between the link and footer. Assert the four choices and invoice link fit without scroll and the payment actions stay visible. Keep the shared body scroll for extra content or less space. Test the tall and sideways controls and capture English and Spanish in both themes for Lane P. 620 px is the measured Chromium reproduction height. Ask the watcher for the original screenshot with scale and the handset viewport reading, then verify the target at that height. Expected change is 20–35 product lines and 25–50 test lines.
+Test first in `bill-pay-dialog.invoice.test.ts`: open a table Pay screen with the reader, tips available with none added, Other card machine and Full invoice instead. Shrink the available panel height from 844 to 620 at 390 px wide. The existing invoice ends at y445 and the footer starts at y421. Assert the four choices and invoice link fit without scroll and the payment actions stay visible. Check it as the viewport grows again and use the presented Pay tests for its host. The 620 px preview has 16 px between the link and footer, about 604 px for the link to fit with these contents. The shared body scrolls when the available height is less than the contents need. Lane P reviews the 390 px previews before building and the built version before landing. Expected change is 20–35 product lines and 25–50 test lines.
+
+**Design rule change.** On an upright phone, Pay tightens the spaces when the choices do not fit above the buttons. The choices stay 56 px and the main buttons stay 52 px.
 
 ## Diagnose the toolbar before changing the page
 
-Have the watcher arrange a `chrome://inspect` capture from the affected Android phone. Record Chrome's version and the screen and button geometry, viewport values, safe-area and till insets, and timestamped window and visual viewport resize events. Try the toolbar setting with the Till tab open and compare before the bar, during the clipping and after reload. Repeat on the phone without the bar if available. The capture steps are in Lane D’s `receipts/a2041/handset-reading.md`.
+The 100-line `viewport-reading.html` in Lane D’s `receipts/a2041/` creates a bookmark that opens a temporary readout over Sign in or Seat on the existing box. It runs only when activated and resets on reload. It displays the screen and button geometry, viewport values, safe-area and till insets, and the window and visual viewport resize counts. Ask the owner to capture it with the bar covering the button and after reload. Get Chrome's version and repeat on the phone without the bar if available. `handset-reading.md` gives the USB fallback.
 
 Test the hypothesis that Chrome reports no smaller viewport or resize until reload. In desktop Chromium, holding layout at 844 and reporting 620 visible left Sign in at y760 and the floor bar at y836, while the existing Seat dialog already fit at y596. Resizing the actual viewport brought the floor bar back without reload. A browser-only preview drew the More sheet 224 px above its bar when the inset was counted twice. Subtracting the duplicate inset closed that gap. These probes establish the app's responses. The handset’s state is still unknown.
 
