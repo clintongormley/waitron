@@ -843,9 +843,10 @@ The ones worth grepping for:
   `payment.capture_mismatch`.
 - **`tender_refund.recovery_failed`** (`error`) carries `errorCode`. A `refundId` identifies
   a failed refund row. The other card checks keep their schedule in that case.
-- **`bill_request.clear_failed`** (`warn`) — `{ billId, partyId, error }`. A payment left nothing of
-  the party's family to pay, and the box could not clear the bill request or stop the Quiet table
-  warning (`clearBillRequestIfPaid`, `src/bill-request.ts`). The payment went through. Staff can
+- **`bill_request.clear_failed`** (`warn`) — `{ billId, partyId, error }`. A payment, or a bill
+  closed without paying, left nothing of the party's family to pay, and the box could not clear the
+  bill request or stop the Quiet table warning (`clearBillRequestIfPaid`, `src/bill-request.ts`).
+  The payment or the close went through. Staff can
   take back a bill request that stays up, and finishing the table clears both signals.
 - **`transport.close_failed`** (`warn`) — `{ errorCode, message }`. An mTLS
   `Agent` failed to close gracefully at the end of a pass (`aeatClientResolver`'s `closeAll`,

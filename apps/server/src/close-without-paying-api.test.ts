@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, or, sql } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -13,7 +13,6 @@ import {
   departments,
   devices,
   lineServiceCancellations,
-  orderDrafts,
   parties,
   printJobs,
   readLiveSeriesIdTx,
@@ -145,7 +144,18 @@ async function signedIn(personId: string): Promise<string> {
   return `${SESSION_COOKIE}=${token}; ${deviceCookie}`;
 }
 
-const { payCash, print, rowNamed, seated, sendDishes, serve } = closeBillHelpers(() => at);
+const {
+  bookRows,
+  draftStates,
+  everyRow,
+  leaveUnsent,
+  payCash,
+  print,
+  rowNamed,
+  seated,
+  sendDishes,
+  serve,
+} = closeBillHelpers(() => at);
 
 /** A Daily menu, fired: a Soup and a Sirloin, one of them served; 14.00 + 5.00 for the Sirloin. */
 async function sendDaily(bill: CloseBill, served: "Soup" | "Sirloin") {
@@ -168,16 +178,6 @@ async function read(bill: CloseBill, as = cookie) {
   const { status, body } = await ask(bill.tabId, as);
   expect(status, JSON.stringify(body)).toBe(200);
   return body;
-}
-
-/** Every row of every table, by table. */
-function everyRow() {
-  const tables = venue.db.all<{ name: string }>(
-    sql`select name from sqlite_master where type = 'table' and name not like 'sqlite_%'`,
-  );
-  return Object.fromEntries(
-    tables.map(({ name }) => [name, venue.db.all(sql`select * from ${sql.identifier(name)}`)]),
-  );
 }
 
 const group = (total: string, ...dishes: [string, string, "kept"?][]) => ({
@@ -214,6 +214,7 @@ it("shows Served, Sent and Held and writes nothing", async () => {
     held: { ...group("12.00", ["Burger", "12.00"]), cancelSlip: false },
     payments: [{ method: "cash", amount: "5.00" }],
     paid: "5.00",
+    tips: "0.00",
     unpaid: "21.50",
     correctedReceiptPrints: true,
     needs: [],
@@ -242,7 +243,12 @@ it("answers the cancel ending when nothing was served, money paid or not", async
   };
   expect(await read(bill, neither)).toMatchObject({ ...cancel, paid: "0.00", unpaid: "0.00" });
   await payCash(bill, "5.00");
-  expect(await read(bill, neither)).toMatchObject({ ...cancel, paid: "5.00", unpaid: "-5.00" });
+  expect(await read(bill, neither)).toMatchObject({
+    ...cancel,
+    needs: ["sale.rectify"],
+    paid: "5.00",
+    unpaid: "-5.00",
+  });
 
   const spread = await seated("takeaway");
   await sendDishes(spread, [{ name: "Burger" }, { name: "Red wine bottle" }]);
@@ -386,6 +392,7 @@ describe("a bill with no receipt yet", () => {
       held: { ...group("12.00", ["Burger", "12.00"]), cancelSlip: false },
       payments: [{ method: "cash", amount: "5.00" }],
       paid: "5.00",
+      tips: "0.00",
       unpaid: "2.50",
       correctedReceiptPrints: false,
       needs: ["sale.void"],
@@ -734,13 +741,6 @@ describe("closing it", () => {
     action: "cancel",
     ...more,
   });
-
-  /** Every row but the sign-in's own and the device's last-seen time, which each request may stamp. */
-  const bookRows = () => {
-    const rows = everyRow();
-    const devices = rows.devices!.map((device) => ({ ...(device as object), last_seen_at: null }));
-    return { ...rows, till_sessions: [], devices };
-  };
 
   async function refuses(bill: CloseBill, body: object, refusal: object, as = cookie) {
     const before = bookRows();
@@ -1575,12 +1575,12 @@ describe("closing it", () => {
     });
   });
 
-  it("takes only the unpaid ending, and only on a bill with a dish served", async () => {
+  it("takes the unpaid ending only on a bill with a dish served, and no ending it does not know", async () => {
     const bill = await seated();
     await sendDishes(bill, [{ name: "Burger" }]);
     await print(bill);
     await refuses(bill, await requestFor(bill), { status: 409, code: "bill.changed" });
-    await refuses(bill, await requestFor(bill, { ending: "cancel" }), {
+    await refuses(bill, await requestFor(bill, { ending: "paid" }), {
       status: 400,
       code: "management.request_invalid",
       params: { field: "ending" },
@@ -1933,29 +1933,6 @@ describe("closing it", () => {
   });
 
   describe("a bill with no receipt yet", () => {
-    /** A dish `personId` has added to the bill and not sent. */
-    const leaveUnsent = (bill: CloseBill, name: string, personId: string) =>
-      inTx(venue, (tx) =>
-        saveDraftForTest(tx, bill.partyId, personId, {
-          billId: bill.tabId,
-          draftId: null,
-          revision: 0,
-          lines: [
-            {
-              menuItemId: at.offers[name] ?? venue.item(name),
-              menuVersionId: spec.daily.versionId,
-              quantity: "1",
-            },
-          ],
-        }),
-      );
-
-    /** The states of the bill's drafts, those sent aside. */
-    const draftStates = async (bill: CloseBill) => {
-      const unsent = and(eq(orderDrafts.billId, bill.tabId), ne(orderDrafts.state, "submitted"));
-      return (await venue.db.select().from(orderDrafts).where(unsent)).map(({ state }) => state);
-    };
-
     const linesOf = async (bill: CloseBill) =>
       (await specRows(spec, bill.tabId)).map((row) => [row.name, row.quantity, row.lineTotal]);
 

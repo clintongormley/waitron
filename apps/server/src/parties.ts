@@ -44,6 +44,7 @@ import { readOrderDinings, type DiningChoice } from "./order-dining.js";
 import { createOpenOrder, openTab } from "./working-order-open.js";
 import { outstandingOf, overpaidBy } from "./bill-payment-money.js";
 import { ZERO } from "./bill-allocation.js";
+import { CANCELLED } from "./cancelled-bill.js";
 import {
   type HeldMoney,
   noHeldMoney,
@@ -809,6 +810,8 @@ async function readFamilyBills(
             and ${copiedBillAnswers.answer} in ('paid_on_old_box', 'sold_on_old_box')
         ) else 0 end`.mapWith(Boolean),
       total: heldTotalCents(off),
+      waitingCancelled: sql<boolean>`case when ${workingOrders.status} = 'placed'
+        then ${CANCELLED} else 0 end`.mapWith(Boolean),
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)
@@ -830,7 +833,7 @@ async function readFamilyBills(
     rows.map((row) => row.workingOrderId),
   );
   const bills = rows.map((row): FamilyBill => {
-    const total = rawCentsToDecimal(row.total);
+    const total = row.waitingCancelled ? ZERO : rawCentsToDecimal(row.total);
     const owing = row.status === "open" || row.status === "placed";
     const identity = identities.get(row.workingOrderId);
     const abandoned = row.status === "abandoned";

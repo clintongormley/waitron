@@ -1,11 +1,17 @@
 import { eq, inArray } from "drizzle-orm";
 import {
+  BILL_CANCELLED_REASON,
   LEFT_WITHOUT_PAYING_REASON,
   lineGross,
   policySnapshotOf,
   recordAdjustment,
+  type AdjustmentReason,
 } from "@waitron/adjustments";
-import { previewCorrectionAmounts, type CorrectionPreview } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  readCorrectionAdmission,
+  type CorrectionPreview,
+} from "@waitron/core";
 import { menuItems, products, sales, workingOrders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
@@ -33,8 +39,15 @@ import { reasonNameIn, voidTargetOf } from "./adjustments-apply.js";
 import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
-import { readHeld, stillOwedOf, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import {
+  readHeld,
+  refuseBillHoldingMoney,
+  stillOwedOf,
+  stillOwedOnIssuedBill,
+  tipsHeld,
+} from "./bill-payment-rows.js";
 import { latestHeldAcceptance } from "./bill-payment-settlement.js";
+import { cancelPermission } from "./cancel-credit.js";
 import {
   filedFamilyOf,
   pairFiling,
@@ -42,7 +55,9 @@ import {
   readStored,
   type BillFiling,
 } from "./cancellation-refund-value.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
+import { cancelBill } from "./close-without-paying-cancel.js";
 import { readShownCorrectiveDelivery, type CorrectiveDelivery } from "./corrective-delivery.js";
 import { dishKitchenItems, type DishKitchenItem } from "./dish-kitchen.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
@@ -68,6 +83,7 @@ import {
   filePartialCorrective,
 } from "./partial-corrective.js";
 import { billOwes } from "./party-close.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
@@ -205,7 +221,8 @@ export interface CloseGroup {
 }
 
 export type CloseRight = "sale.void" | "sale.rectify";
-export type CloseRefusal = "bill.served_dishes_paid" | "bill.receipt_not_reducible";
+export type CloseRefusal =
+  "bill.served_dishes_paid" | "bill.receipt_not_reducible" | "bill.payments_received";
 
 /** What the Close without paying window shows. */
 export interface CloseWithoutPayingView {
@@ -221,6 +238,8 @@ export interface CloseWithoutPayingView {
   /** What each payment has kept, tips aside, payments on account included. */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
+  /** The tips the received payments still hold. */
+  tips: Decimal;
   /** Served less paid: below zero when more was paid than the served dishes cost. */
   unpaid: Decimal;
   correctedReceiptPrints: boolean;
@@ -241,6 +260,8 @@ export type PreparedClose = {
   /** The party's bills. */
   bills: FamilyBill[];
   reading: TrustedReading;
+  /** Every right closing needs; a cancel needs exactly one. */
+  rights: CloseRight[];
 } & (CloseOnReceipt | CloseWithNoReceipt);
 
 interface CloseOnReceipt {
@@ -261,18 +282,26 @@ interface CloseWithNoReceipt {
 /** One kind of bill's part of {@link prepareCloseWithoutPaying}. */
 interface Worked<Close> {
   close: Close;
-  figures: Omit<CloseWithoutPayingView, "payments" | "paid" | "needs" | "shown">;
+  figures: Omit<CloseWithoutPayingView, "payments" | "paid" | "tips" | "needs" | "shown">;
   customer: object | null;
   rights: CloseRight[];
 }
 
-/** What the bill's payments have kept, tips aside, payments on account included. */
+/** What the bill's payments have kept, payments on account included, and the tips they still
+ * hold. */
 async function readPaid(tx: Transaction, billId: string) {
   const money = await readHeld(tx, [billId]);
   const kept = money.held.filter(
     ({ row, netApplied }) => row.state === "received" && decimalToCents(netApplied) > 0,
   );
-  return { money, kept, paid: centsOf(kept.map(({ netApplied }) => netApplied)) };
+  const onAccount = kept.some(({ row }) => money.advances.payments.has(row.id));
+  return {
+    money,
+    kept,
+    onAccount,
+    paid: centsOf(kept.map(({ netApplied }) => netApplied)),
+    tips: centsOf(tipsHeld(money.held)),
+  };
 }
 
 type Paid = Awaited<ReturnType<typeof readPaid>>;
@@ -300,9 +329,12 @@ export async function prepareCloseWithoutPaying(
   if (order === undefined) throw new AppError("tab.not_open", { tabId: billId });
   const { partyId } = order;
   if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
+  if (await isReopenedIn(tx, partyId, billId))
+    throw new AppError("bill.reopened", { workingOrderId: billId });
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  if (!billOwes(bill)) throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
+  if (!billOwes(bill) || (await isCancelled(tx, billId)))
+    throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
   await requireOpenParty(tx, partyId);
   const revision = await partyRevision(tx, partyId);
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
@@ -326,6 +358,7 @@ export async function prepareCloseWithoutPaying(
     held: { ...held, dishes: [...held.dishes, ...saved] },
     payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     paid: centsToDecimal(money.paid),
+    tips: centsToDecimal(money.tips),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
   const authority = await readPersonAuthority(tx, operatorId);
   const unnamed = <Group extends CloseGroup>(group: Group) => ({
@@ -349,6 +382,7 @@ export async function prepareCloseWithoutPaying(
     bill,
     bills,
     reading,
+    rights,
     ...close,
   };
 }
@@ -360,10 +394,9 @@ async function workOutOnReceipt(
   cfg: DeviceRequestConfig,
   billId: string,
   { saleId, amountDue }: { saleId: SaleId; amountDue: Decimal },
-  { money, kept, paid }: Paid,
+  { money, onAccount, paid }: Paid,
 ): Promise<Worked<CloseOnReceipt>> {
   const coming = await comingOffReceipt(tx, billId, saleId);
-  const onAccount = kept.filter(({ row }) => money.advances.payments.has(row.id));
   const { gross, lineAmounts } = coming;
   const off = decimalToCents(gross);
   const unpaid = decimalToCents(stillOwedOf(money, billId, amountDue)) - off;
@@ -386,7 +419,7 @@ async function workOutOnReceipt(
       );
     } catch (error) {
       if (
-        onAccount.length === 0 ||
+        !onAccount ||
         !(error instanceof AppError) ||
         error.code !== "sale.correction_amount_invalid"
       )
@@ -394,8 +427,13 @@ async function workOutOnReceipt(
       refusal = "bill.receipt_not_reducible";
     }
   if (ending === "unpaid" && paid > 0 && unpaid <= 0) refusal = "bill.served_dishes_paid";
+  if (ending === "cancel" && onAccount) refusal = "bill.payments_received";
   if (refusal !== null) preview = null;
-  const fullInvoice = preview?.fullInvoice === true;
+  const filing =
+    ending === "cancel" && refusal === null
+      ? await readCorrectionAdmission(tx, deps.backend, saleId, cfg.nodeId)
+      : preview;
+  const fullInvoice = filing?.fullInvoice === true;
   const delivery = fullInvoice ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId) : null;
   const correctedReceiptPrints = fullInvoice
     ? delivery?.medium === "print"
@@ -429,7 +467,12 @@ async function workOutOnReceipt(
       refusal: refusal && { code: refusal },
     },
     customer: (await invoicedCustomer(tx, saleId)).recipient,
-    rights: preview === null ? ["sale.void"] : ["sale.void", "sale.rectify"],
+    rights:
+      ending === "cancel"
+        ? [await cancelPermission(tx, billId, { id: saleId })]
+        : preview === null
+          ? ["sale.void"]
+          : ["sale.void", "sale.rectify"],
   };
 }
 
@@ -439,7 +482,7 @@ async function workOutWithNoReceipt(
   cfg: DeviceRequestConfig,
   { workingOrderId: billId, status }: FamilyBill,
   operatorId: string,
-  { paid }: Paid,
+  { onAccount, paid }: Paid,
 ): Promise<Worked<CloseWithNoReceipt>> {
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
   if (status !== "open" && unserved.length > 0)
@@ -483,7 +526,12 @@ async function workOutWithNoReceipt(
       ...comingOffGroups(dishes, slips),
       unpaid: centsToDecimal(unpaid),
       correctedReceiptPrints: false,
-      refusal: covered ? { code: "bill.served_dishes_paid" } : null,
+      refusal:
+        ending === "cancel" && onAccount
+          ? { code: "bill.payments_received" }
+          : covered
+            ? { code: "bill.served_dishes_paid" }
+            : null,
     },
     customer: (await readOrderInvoiceChoice(tx, billId))!,
     rights: ["sale.void"],
@@ -617,7 +665,7 @@ function servedGroup(
 
 export interface CloseWithoutPayingRequest {
   submissionId: string;
-  ending: "unpaid";
+  ending: CloseWithoutPayingView["ending"];
   /** {@link CloseWithoutPayingView.shown} as the till read it. */
   shown: string;
   expectedPartyRevision: number;
@@ -627,13 +675,14 @@ export interface CloseWithoutPayingRequest {
   override?: Override;
 }
 
-type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">;
+export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">;
 
 /**
  * Closes the bill `billId` without payment, at most once per submission id: takes the dishes not
  * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}). A bill
  * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
- * bill with none files one receipt, for the dishes left.
+ * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
+ * cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own.
  */
 export async function closeWithoutPaying(
@@ -657,7 +706,8 @@ export async function closeWithoutPaying(
       await requireEconomicWrite(tx, cfg, deps.admission);
       const approved = (permission: CloseRight) =>
         approverOf(tx, { sessionId, permission, override }, attempts);
-      let approvedBy = await approved("sale.void");
+      const cancels = ending === "cancel";
+      let approvedBy = cancels ? null : await approved("sale.void");
       const prepared = await prepareCloseWithoutPaying(
         tx,
         deps,
@@ -672,20 +722,31 @@ export async function closeWithoutPaying(
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
       if (revision !== req.expectedPartyRevision)
         throw new AppError("party.out_of_date", { partyId, revision });
+      if (cancels) {
+        if (prepared.saleId === null) await refuseBillHoldingMoney(tx, [billId]);
+        approvedBy = await approved(prepared.rights[0]!);
+      }
       await bumpPartyRevision(tx, partyId);
+      const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
       if (prepared.saleId !== null && prepared.corrective !== null) {
         const { saleId, corrective } = prepared;
         approvedBy = (await approved("sale.rectify")) ?? approvedBy;
-        const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
         await fileDishesOff(tx, at, cfg, saleId, corrective, { sessionId, override }, operatorId);
       }
       const [actor] = await tx
         .select({ locale: persons.locale })
         .from(persons)
         .where(eq(persons.id, operatorId));
-      const reason = reasonNameIn(LEFT_WITHOUT_PAYING_REASON, actor!.locale, fallbackLocale);
+      const fixed = cancels ? BILL_CANCELLED_REASON : LEFT_WITHOUT_PAYING_REASON;
+      const reason = reasonNameIn(fixed, actor!.locale, fallbackLocale);
       const dishes = prepared.saleId === null ? prepared.dishes : prepared.cancelled;
-      await recordCancellations(tx, billId, dishes, { reason, operatorId, approvedBy });
+      await recordCancellations(tx, billId, dishes, fixed, { reason, operatorId, approvedBy });
+      if (cancels) {
+        await discardBillDraft(tx, billId, operatorId, deps.attendance);
+        const authz = { sessionId, override };
+        await cancelBill(tx, at, cfg, prepared, authz, operatorId, reason);
+        return { state: "open", departures: [] };
+      }
       const { saleId, amountDue: due } =
         prepared.saleId === null
           ? await issueOwing(
@@ -764,11 +825,12 @@ function withRowsAndWork(
   }));
 }
 
-/** One Cancellations row per dish coming off. */
+/** One Cancellations row per dish coming off, for the reason `fixed`, named `by.reason`. */
 async function recordCancellations(
   tx: Transaction,
   billId: string,
   dishes: readonly CancelledDish[],
+  fixed: AdjustmentReason,
   by: { reason: string; operatorId: string; approvedBy: string | null },
 ): Promise<void> {
   for (const { lineId, dishName, quantity, amount, chargeKept, ...dish } of dishes) {
@@ -790,9 +852,9 @@ async function recordCancellations(
       },
       quantity,
       reason: {
-        id: LEFT_WITHOUT_PAYING_REASON.id,
+        id: fixed.id,
         name: by.reason,
-        policy: policySnapshotOf(LEFT_WITHOUT_PAYING_REASON, { maxBillComp: null }),
+        policy: policySnapshotOf(fixed, { maxBillComp: null }),
       },
       action: "cancel",
       percentBp: null,

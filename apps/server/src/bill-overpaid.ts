@@ -20,7 +20,7 @@ import {
   rawCentsToDecimal,
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
-import { money } from "./bill-allocation.js";
+import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, type BillBalance } from "./bill-balance.js";
@@ -38,7 +38,13 @@ import {
 import { type TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
-export async function excessOnIssuedSale(tx: Transaction, workingOrderId: string) {
+/** What an issued bill not yet settled is paid over what it owes; undefined when nothing is, unless
+ * the bill is `cancelled` and so waits for all its money to be given back, tips included. */
+export async function excessOnIssuedSale(
+  tx: Transaction,
+  workingOrderId: string,
+  cancelled = false,
+) {
   const [sale] = await tx
     .select({ total: sales.total, corrections: sql<string>`cast(${correctionsCents} as text)` })
     .from(sales)
@@ -55,7 +61,8 @@ export async function excessOnIssuedSale(tx: Transaction, workingOrderId: string
     );
   if (sale === undefined) return undefined;
   const due = addDecimal(centsToDecimal(sale.total), rawCentsToDecimal(sale.corrections));
-  return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, due));
+  const excess = overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, due));
+  return excess ?? (cancelled ? ZERO : undefined);
 }
 
 /**

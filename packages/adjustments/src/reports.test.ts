@@ -23,7 +23,7 @@ import {
   stringToThousandths,
   subtractDecimal,
 } from "@waitron/shared";
-import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+import { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 import { policySnapshotOf, type AdjustmentReason } from "./policy.js";
 import type { AdjustmentAction } from "@waitron/shared";
 import { recordAdjustment } from "./record.js";
@@ -1444,13 +1444,27 @@ describe("stages, reasons and guests", () => {
   });
 
   // Two Waters at 5.00, and two Steaks at 25.00, one of them cancelled.
-  it.each<[string, { left: string | null; abandoned?: true; otherReason?: true; sales: string }]>([
+  it.each<
+    [
+      string,
+      {
+        left: string | null;
+        abandoned?: true;
+        reason?: "cancelled" | "other";
+        sales: string;
+      },
+    ]
+  >([
     ["a dish taken off a printed bill counts once in sales", { left: "2", sales: "60.00" }],
     ["a dish cut off its line still counts", { left: "1", sales: "60.00" }],
     ["a dish whose line is gone still counts", { left: null, sales: "35.00" }],
     ["so does one of a bill since reopened", { left: "2", abandoned: true, sales: "25.00" }],
-    ["any other reason always adds", { left: "2", otherReason: true, sales: "85.00" }],
-  ])("Left without paying: %s", async (_, { left, abandoned, otherReason, sales }) => {
+    ["any other reason always adds", { left: "2", reason: "other", sales: "85.00" }],
+    [
+      "Bill cancelled: a dish still on a waiting bill counts once in sales",
+      { left: "2", reason: "cancelled", sales: "60.00" },
+    ],
+  ])("Close without paying: %s", async (_, { left, abandoned, reason, sales }) => {
     const alex = await person("Alex");
     const visit = await bill();
     await line(visit.id, { name: "Water", quantity: "2", unit: "5.00", creditedTo: alex });
@@ -1463,7 +1477,12 @@ describe("stages, reasons and guests", () => {
         .where(eq(workingOrders.id, visit.id));
     await adjust({
       bill: visit.id,
-      reason: otherReason ? await seedReason(db) : LEFT_WITHOUT_PAYING_REASON,
+      reason:
+        reason === "other"
+          ? await seedReason(db)
+          : reason === "cancelled"
+            ? BILL_CANCELLED_REASON
+            : LEFT_WITHOUT_PAYING_REASON,
       reasonName: "Why",
       action: "cancel",
       line: { ...steak, quantity: "2", list: "25.00", stage: "fired" },

@@ -23,7 +23,7 @@ import {
   type AdjustmentAction,
 } from "@waitron/shared";
 import { DEFAULT_ENTRY_PAGE_SIZE, MAX_ENTRY_PAGE_SIZE } from "./entry-pages.js";
-import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+import { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 
 /** An inclusive range of the venue's business days, and the clock that places them. */
 export interface AdjustmentReportInput extends BusinessDayClock {
@@ -184,7 +184,7 @@ const LAST_OF_CHAIN = sql`not exists (select 1 from ${adjustments} as given_agai
  * A dish Close without paying took off a printed bill, whose lines cannot change: its line is still
  * there at the quantity it had.
  */
-const LINE_UNCHANGED = sql`(${adjustments.reasonId} = ${LEFT_WITHOUT_PAYING_REASON.id}
+const LINE_UNCHANGED = sql`(${adjustments.reasonId} in (${LEFT_WITHOUT_PAYING_REASON.id}, ${BILL_CANCELLED_REASON.id})
     and exists (select 1 from ${workingOrderLines} as unchanged
       where unchanged.id = ${adjustments.lineId}
         and unchanged.quantity = ${adjustments.lineQuantity}))`;
@@ -477,7 +477,7 @@ interface PersonAccumulator extends Accumulator {
  * with each person's rate against the sales credited to them (plan D21): the lines credited to
  * them at their prices before any adjustment, and the list value of each cancellation whose line
  * was credited to them, since a cancelled line has left the bill; a cancel that kept the charge, or
- * by which Close without paying took a dish off a printed bill not reopened since, left its line
+ * by which Close without paying took a dish off a printed bill not abandoned since, left its line
  * counted, so it adds nothing. Who issued the invoice plays no part, and neither do invoices or
  * their voids.
  */

@@ -57,7 +57,7 @@ export async function readOrderInvoice(
 export async function cancelPermission(
   tx: Transaction,
   workingOrderId: string,
-  invoice: IssuedInvoice,
+  invoice: Pick<IssuedInvoice, "id">,
 ): Promise<"sale.void" | "sale.rectify"> {
   if (await holdsPayment(tx, workingOrderId)) return "sale.rectify";
   if (await correctionTargetNamesACustomer(tx, invoice.id)) return "sale.rectify";

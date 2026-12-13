@@ -1,18 +1,28 @@
 import type { AdjustmentReason } from "./policy.js";
-import { LEFT_WITHOUT_PAYING_NAMES } from "./starter-content.js";
+import { BILL_CANCELLED_NAMES, LEFT_WITHOUT_PAYING_NAMES } from "./starter-content.js";
 
-const NAME = "Left without paying";
+const LEFT_WITHOUT_PAYING = "Left without paying";
+const BILL_CANCELLED = "Bill cancelled";
 
 /** For dishes cancelled because the guests left without paying. Never a row of the venue's reasons:
  * no picker offers it and nobody can edit it. */
 export const LEFT_WITHOUT_PAYING_REASON: AdjustmentReason = {
   id: "1ef70a1d-0000-4000-8000-000000000001",
-  name: NAME,
-  names: { en: NAME, ...LEFT_WITHOUT_PAYING_NAMES },
+  name: LEFT_WITHOUT_PAYING,
+  names: { en: LEFT_WITHOUT_PAYING, ...LEFT_WITHOUT_PAYING_NAMES },
   kind: "void",
   actions: ["cancel"],
   maxPercentBp: null,
   maxAmount: null,
   noteRequired: false,
   position: 0,
+};
+
+/** For the dishes of a bill cancelled with nothing served. Like {@link LEFT_WITHOUT_PAYING_REASON},
+ * never a row of the venue's reasons. */
+export const BILL_CANCELLED_REASON: AdjustmentReason = {
+  ...LEFT_WITHOUT_PAYING_REASON,
+  id: "1ef70a1d-0000-4000-8000-000000000002",
+  name: BILL_CANCELLED,
+  names: { en: BILL_CANCELLED, ...BILL_CANCELLED_NAMES },
 };

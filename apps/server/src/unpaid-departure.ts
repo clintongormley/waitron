@@ -32,6 +32,7 @@ import { readPartyFinishReadiness } from "./finish-party-service.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -121,7 +122,8 @@ export async function recordUnpaidDeparture(
   const owed = await stillOwedOnIssuedBill(tx, req.billId, due);
   const standing = issuedBillStanding(due, owed);
   if (standing === "overpaid") throw new AppError("bill.overpaid", { workingOrderId: req.billId });
-  if (standing === "nothing_owed")
+  // A cancelled bill owing nothing can still hold a card's tip to give back.
+  if (standing === "nothing_owed" || (await isCancelled(tx, req.billId)))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   return leaveUnpaid(tx, deps, cfg, {
     bill,
@@ -260,7 +262,7 @@ export async function leaveUnpaid(
 
 /** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or
  * with `everyDish` all of them, correcting the hold paper of the held ones. */
-async function stopDepartureKitchen(
+export async function stopDepartureKitchen(
   tx: Transaction,
   cfg: DeviceRequestConfig,
   billIds: string[],

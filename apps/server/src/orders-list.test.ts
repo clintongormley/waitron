@@ -35,6 +35,7 @@ import {
 import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-list.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -271,6 +272,26 @@ describe("each status, from the product's own write paths", () => {
       `/management-api/orders/${empty.tabId}`,
     );
     expect(answer).toMatchObject({ status: 404, json: { code: "working_order.not_found" } });
+  });
+
+  it("lists a table's bill cancelled with no receipt, its dishes taken off, as Cancelled", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const path = `/api/bills/${party.tabId}/close-without-paying`;
+    const window = await send(venue.app, venue.supervisorTill, "GET", path);
+    expect(window.json).toMatchObject({ ending: "cancel", receipt: null });
+    const closed = await send(venue.app, venue.supervisorTill, "POST", path, {
+      submissionId: randomUUID(),
+      ending: "cancel",
+      shown: window.json.shown,
+      expectedPartyRevision: party.revision,
+      expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, party.partyId)),
+    });
+    expect(closed).toMatchObject({ status: 200, json: { state: "open" } });
+
+    const row = { status: "cancelled", total: "0.00", invoiceNumber: null };
+    expect(await rowOf(party.tabId)).toMatchObject(row);
+    const { rows } = await list("status=cancelled&anyDate=true");
+    expect(rows.filter(({ id }) => id === party.tabId)).toMatchObject([row]);
   });
 
   it("includeEmptyBills keeps an empty ended bill that orderIn names", async () => {

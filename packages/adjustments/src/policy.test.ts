@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+import { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 import {
   approves,
   belowFloor,
@@ -414,6 +414,13 @@ describe("LEFT_WITHOUT_PAYING_REASON", () => {
       en: "Left without paying",
       es: "Se fueron sin pagar",
     });
+  });
+});
+
+describe("BILL_CANCELLED_REASON", () => {
+  it("is named in English and Spanish only, under an id of its own", () => {
+    expect(BILL_CANCELLED_REASON.names).toEqual({ en: "Bill cancelled", es: "Cuenta anulada" });
+    expect(BILL_CANCELLED_REASON.id).not.toBe(LEFT_WITHOUT_PAYING_REASON.id);
   });
 });
 

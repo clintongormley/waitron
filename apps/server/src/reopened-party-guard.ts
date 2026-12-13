@@ -25,7 +25,12 @@ export async function requireReopenedBillParty(
   if (!(await isReopenedIn(tx, partyId, billId))) await requireOpenParty(tx, partyId);
 }
 
-async function isReopenedIn(tx: Transaction, partyId: string, billId: string): Promise<boolean> {
+/** Whether the party's bill `billId` was reopened and has not closed again. */
+export async function isReopenedIn(
+  tx: Transaction,
+  partyId: string,
+  billId: string,
+): Promise<boolean> {
   const [reopening] = await tx
     .select({ id: billReopenings.id })
     .from(billReopenings)
