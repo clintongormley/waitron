@@ -178,15 +178,6 @@ describe("management account actions", () => {
     const now = new Date("2026-03-10T12:00:00.000Z");
     const keyRing = TOTP_KEY_RING;
 
-    it("issues a six-digit code to a person with a PIN", async () => {
-      const personId = await seedManager(suite.db, { email: "pin-code@x.com" });
-      const action = await run((tx) =>
-        issueAccountAction(tx, { personId, purpose: "pin_recovery", keyRing, now }),
-      );
-      expect(action.code).toMatch(/^\d{6}$/);
-      expect(action.codeExpiresAt).toBe("2026-03-10T12:10:00.000Z");
-    });
-
     it("checks a code without using it, then uses it once to replace the PIN", async () => {
       const email = "pin-save@x.com";
       const personId = await seedManager(suite.db, { email });
@@ -212,21 +203,25 @@ describe("management account actions", () => {
       const issued = await run((tx) =>
         issueAccountAction(tx, { personId, purpose: "pin_recovery", keyRing, now }),
       );
+      expect(issued.code).toMatch(/^\d{6}$/);
+      const expiresAt = "2026-03-10T12:10:00.000Z";
+      expect(issued.codeExpiresAt).toBe(expiresAt);
       const input = { email, code: issued.code!, keyRing, now };
       await expect(
-        run((tx) => checkPinRecoveryCode(tx, { ...input, now: new Date(issued.codeExpiresAt!) })),
+        run((tx) => checkPinRecoveryCode(tx, { ...input, now: new Date(expiresAt) })),
       ).resolves.toBe(false);
       await run((tx) => replacePersonPin(tx, personId, hashPin("2468")));
       await expect(run((tx) => checkPinRecoveryCode(tx, input))).resolves.toBe(false);
     });
 
-    it("refuses to redeem a code after the person loses their PIN", async () => {
+    it("refuses to issue or redeem a code after the person loses their PIN", async () => {
       const email = "pin-cleared-after-issue@x.com";
       const personId = await seedManager(suite.db, { email });
-      const { code } = await run((tx) =>
-        issueAccountAction(tx, { personId, purpose: "pin_recovery", keyRing, now }),
-      );
+      const issue = () =>
+        run((tx) => issueAccountAction(tx, { personId, purpose: "pin_recovery", keyRing, now }));
+      const { code } = await issue();
       await suite.db.execute(sql`update persons set pin_hash=null where id=${personId}`);
+      await expect(issue()).rejects.toMatchObject({ code: "person.transition_invalid" });
       const input = { email, code: code!, keyRing, now };
       await expect(run((tx) => checkPinRecoveryCode(tx, input))).resolves.toBe(false);
       const pinHash = hashPin("2468");
@@ -259,14 +254,6 @@ describe("management account actions", () => {
       await expect(
         run((tx) => issueAccountAction(tx, { personId, purpose: "password_reset", keyRing, now })),
       ).resolves.toMatchObject({ code: expect.stringMatching(/^\d{6}$/) });
-    });
-
-    it("refuses to issue a code after the person loses their PIN", async () => {
-      const personId = await seedManager(suite.db, { email: "pin-removed@x.com" });
-      await suite.db.execute(sql`update persons set pin_hash=null where id=${personId}`);
-      await expect(
-        run((tx) => issueAccountAction(tx, { personId, purpose: "pin_recovery", keyRing, now })),
-      ).rejects.toMatchObject({ code: "person.transition_invalid" });
     });
   });
 

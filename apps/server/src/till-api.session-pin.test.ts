@@ -14,7 +14,7 @@ import {
   PIN_THROTTLE_FREE_ATTEMPTS,
   createPinThrottle,
   hashPin,
-  issueQueuedAccountAction,
+  issueAccountAction,
   type PinThrottle,
 } from "@waitron/identity";
 import { ACCOUNT_ACTION_RATE_MAX } from "./account-rate-limit.js";
@@ -137,7 +137,7 @@ it("refuses recovery from a kitchen display", async () => {
   expect(await response.json()).toMatchObject({ error: { code: "device.forbidden_action" } });
 });
 
-it("recovers a PIN from a queued code without signing the person in", async () => {
+it("clears the PIN lockout during recovery without signing the person in", async () => {
   const app = mountApp(createPinThrottle({ now: () => 1_000_000 }), pinRecovery);
   const cookie = await tillCookie();
   const email = "till-pin-recovery@example.test";
@@ -147,21 +147,9 @@ it("recovers a PIN from a queued code without signing the person in", async () =
     role: "staff",
     email,
   });
-  const requested = await recover(app, "request", cookie, { email });
-  expect(requested.status).toBe(202);
-  const [mail] = await suite.db
-    .select()
-    .from(outgoingMail)
-    .where(eq(outgoingMail.personId, staff!.id));
-  expect(mail).toMatchObject({ params: { purpose: "pin_recovery" } });
-  const action = await withTransaction(suite.db, (tx) =>
-    issueQueuedAccountAction(
-      tx,
-      { personId: staff!.id, params: { purpose: "pin_recovery" } },
-      { keyRing, now: new Date() },
-    ),
+  const { code } = await withTransaction(suite.db, (tx) =>
+    issueAccountAction(tx, { personId: staff!.id, purpose: "pin_recovery", keyRing }),
   );
-  const code = action!.code;
   for (let attempt = 0; attempt <= PIN_THROTTLE_FREE_ATTEMPTS; attempt++) {
     expect((await signIn(app, cookie, { personId: staff!.id, pin: "4321" })).status).toBe(401);
   }

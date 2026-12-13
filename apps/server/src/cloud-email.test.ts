@@ -411,59 +411,61 @@ const message = () => ({
   code: "012345",
 });
 
-it.each([{}, { purpose: "pin_recovery" as const }])(
-  "submits one signed structured message and waits for acceptance with a separate status id (%j)",
-  async (details) => {
-    const id = randomUUID(),
-      payload = { ...message(), ...details },
-      authority = grant();
-    const f = await installationFixture(undefined, {
-      emailConfiguration: true,
-      email: async (v, _s, req, res) => {
-        expect(req.url).toBe(
-          v[2] === "email-submit"
-            ? "/v1/installations/email/submit"
-            : "/v1/installations/email/status",
-        );
-        expect(v[6]).toContain("payload");
-        if (v[2] === "email-submit") {
-          expect(v[4]).toBe(id);
-          expect(JSON.parse(String(v[7]))).toEqual({
-            version: 1,
-            messageId: id,
-            grantId: authority.id,
-            grantRevision: 1,
-            ...payload,
-          });
-        } else {
-          expect(v[4]).not.toBe(id);
-          expect(JSON.parse(String(v[7]))).toEqual({ version: 1, messageId: id });
-        }
-        res.end(
-          JSON.stringify({
-            version: 1,
-            messageId: id,
-            state: v[2] === "email-submit" ? "queued" : "accepted",
-            statusRevision: v[2] === "email-submit" ? 1 : 2,
-            expiresAt: payload.expiresAt,
-            reason: null,
-          }),
-        );
-      },
-    });
-    try {
-      expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
-      expect(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")).not.toContain(
-        payload.code,
+async function assertSignedEmail(purpose: "pin_recovery" | undefined) {
+  const id = randomUUID(),
+    payload = { ...message(), ...(purpose === undefined ? {} : { purpose }) },
+    authority = grant();
+  const f = await installationFixture(undefined, {
+    emailConfiguration: true,
+    email: async (v, _s, req, res) => {
+      expect(req.url).toBe(
+        v[2] === "email-submit"
+          ? "/v1/installations/email/submit"
+          : "/v1/installations/email/status",
       );
-      expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual([
-        "email-submit",
-        "email-status",
-      ]);
-    } finally {
-      await f.close();
-    }
-  },
+      expect(v[6]).toContain("payload");
+      if (v[2] === "email-submit") {
+        expect(v[4]).toBe(id);
+        expect(JSON.parse(String(v[7]))).toEqual({
+          version: 1,
+          messageId: id,
+          grantId: authority.id,
+          grantRevision: 1,
+          ...payload,
+        });
+      } else {
+        expect(v[4]).not.toBe(id);
+        expect(JSON.parse(String(v[7]))).toEqual({ version: 1, messageId: id });
+      }
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          state: v[2] === "email-submit" ? "queued" : "accepted",
+          statusRevision: v[2] === "email-submit" ? 1 : 2,
+          expiresAt: payload.expiresAt,
+          reason: null,
+        }),
+      );
+    },
+  });
+  try {
+    expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
+    expect(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")).not.toContain(
+      payload.code,
+    );
+    expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual([
+      "email-submit",
+      "email-status",
+    ]);
+  } finally {
+    await f.close();
+  }
+}
+
+it.each([[undefined], ["pin_recovery"]] as const)(
+  "signs one structured message and polls with a separate status id (%s)",
+  assertSignedEmail,
 );
 
 it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending", async () => {
