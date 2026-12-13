@@ -10,9 +10,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPinThrottle } from "@waitron/identity";
 
-import { attendanceDays, staffActivity } from "@waitron/workforce";
+import { attendanceDays, staffActivity, readStaffActivityFacts } from "@waitron/workforce";
 import { recordAttendanceFact, type AttendanceRecorder } from "./attendance-capture.js";
-import { readAttendanceFacts } from "./attendance-facts.js";
 import { cancelPlacedOrder, markOrderPlaced } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
@@ -85,7 +84,7 @@ async function expectFact(id: string, kind: "order_placed" | "order_cancelled", 
     (await suite.db.select().from(attendanceDays)).map((r) => [r.businessDay, r.dirtyRevision]),
   ).toEqual([["2026-01-05", 1]]);
   await run((tx) =>
-    readAttendanceFacts(tx, {
+    readStaffActivityFacts(tx, {
       businessDay: "2026-01-05",
       startAt: "2026-01-05T03:00:00.000Z",
       endAt: "2026-01-06T03:00:00.000Z",

@@ -7,9 +7,10 @@ import {
   processAttendanceDay,
   type WorkSummaryRuleset,
   type PaidBreakPolicy,
+  readStaffActivityFacts,
+  readPlannedAttendanceShifts,
 } from "@waitron/workforce";
 import { nextAttendanceDay } from "./attendance-discovery.js";
-import { readAttendanceFacts, readPlannedAttendanceShifts } from "./attendance-facts.js";
 import type { JobDefinition } from "./job-runner.js";
 import { businessDayBounds, jobOrigin } from "@waitron/shared";
 import { nextMonthlyHoursClose } from "./monthly-hours-close.js";
@@ -155,7 +156,7 @@ export async function runAttendancePass(
         day,
         nodeId: deps.nodeId,
         now,
-        facts: await readAttendanceFacts(tx, day),
+        facts: await readStaffActivityFacts(tx, day),
         planned: await readPlannedAttendanceShifts(tx, day),
       });
       appended = result.automaticEntryIds.length > 0;

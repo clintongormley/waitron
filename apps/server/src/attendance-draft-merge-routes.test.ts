@@ -17,9 +17,8 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
-import { attendanceDays, staffActivity } from "@waitron/workforce";
+import { attendanceDays, staffActivity, readStaffActivityFacts } from "@waitron/workforce";
 import { recordAttendanceFact, type AttendanceRecorder } from "./attendance-capture.js";
-import { readAttendanceFacts } from "./attendance-facts.js";
 
 import { mountTillApi } from "./till-api.js";
 import {
@@ -147,7 +146,7 @@ describe("draft-event attendance in table combines", () => {
         { personId: v.operatorId, lastAt: "2026-01-05T16:40:00.000Z" },
       ]);
       await run((tx) =>
-        readAttendanceFacts(tx, {
+        readStaffActivityFacts(tx, {
           businessDay: "2026-01-05",
           startAt: "2026-01-05T00:00:00Z",
           endAt: "2026-01-06T00:00:00Z",
