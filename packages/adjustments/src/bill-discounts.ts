@@ -572,15 +572,25 @@ export function workOutBillDiscounts(
   const partsByLine = new Map(parts.map((part) => [part.lineId, [part]]));
   const extrasByDish = new Map<string, Part[]>();
   const dishesBySetMenu = new Map<string, Part[]>();
-  const listUnder = (into: Map<string, Part[]>, key: string | null, part: Part) => {
+  const listUnder = <T>(into: Map<string, T[]>, key: string | null, item: T) => {
     if (key === null) return;
     const list = into.get(key);
-    if (list === undefined) into.set(key, [part]);
-    else list.push(part);
+    if (list === undefined) into.set(key, [item]);
+    else list.push(item);
   };
+  // Filed rows never join across a dish's bound group, nor take an unbound dish's parts with
+  // another's, so the bill's filed total is the sum of each such cluster's.
+  const clusterOf = (part: Part): string => {
+    const dish = part.parentLineId === null ? part : byId.get(part.parentLineId)!;
+    return dish.portion === null
+      ? `line:${part.parentLineId ?? part.lineId}`
+      : `group:${dish.portion.group}`;
+  };
+  const partsByCluster = new Map<string, Part[]>();
   const file = (part: Part) => {
     listUnder(extrasByDish, part.parentLineId, part);
     listUnder(dishesBySetMenu, part.setMenuLineId, part);
+    listUnder(partsByCluster, clusterOf(part), part);
   };
   parts.forEach(file);
   let lastLineNo = Math.max(0, ...lines.map(({ lineNo }) => lineNo));
@@ -696,7 +706,12 @@ export function workOutBillDiscounts(
     };
   };
 
-  let filedBefore = bound ? filedTotal(written(parts, [])) : 0;
+  const filedOf = new Map<string, number>();
+  if (bound) {
+    for (const [cluster, members] of partsByCluster) {
+      filedOf.set(cluster, filedTotal(written(members, [])));
+    }
+  }
   const worked: WorkedBillDiscount[] = ordered.map(({ discount }) => {
     const copies = copiesOf(discount);
     if (copies === null) return { id: discount.id, holds: "set_menu_gone", takes: 0, lines: [] };
@@ -706,12 +721,19 @@ export function workOutBillDiscounts(
     const spreadTakes = (filed: number) =>
       discount.action === "discount_amount" && took !== filed ? { spreadTakes: took } : {};
     if (bound) {
-      const drop = filedBefore - filedTotal(written(parts, shares));
+      const sharesByCluster = new Map<string, PricedShare<Subject>[]>();
+      shares.forEach((share) => listUnder(sharesByCluster, clusterOf(share.row), share));
+      const after = new Map<string, number>();
+      sharesByCluster.forEach((own, cluster) =>
+        after.set(cluster, filedTotal(written(partsByCluster.get(cluster)!, own))),
+      );
+      let drop = 0;
+      after.forEach((filed, cluster) => (drop += filedOf.get(cluster)! - filed));
       if (drop < 0 || (drop === 0 && takes > 0)) {
         return { id: discount.id, holds, takes: 0, ...spreadTakes(0), lines: [] };
       }
       takes = drop;
-      filedBefore -= drop;
+      after.forEach((filed, cluster) => filedOf.set(cluster, filed));
     }
     const moved = apply(shares);
     return {
