@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
 import type { SaleDeadEndAnswer } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { askCounterDeadEnds, readCounterLines } from "./counter-round.js";
+import { askCounterDeadEnds, counterSaleLines, readCounterLines } from "./counter-round.js";
 import { WorkingOrderStore } from "./working-order.js";
 
 function dish(id: string, name: string): TillProduct {
@@ -38,6 +38,22 @@ function unavailable(...dishes: [key: string, name: string][]): SaleDeadEndAnswe
     stations: [],
   };
 }
+
+it("keeps a saved dish's old menu version out of Pay and Send requests", () => {
+  const store = new WorkingOrderStore();
+  const product = { ...soup.product, menuVersionId: "old" };
+  store.loadFrom("parked", [
+    { ...soup, product, workingOrderLineId: "saved" },
+    { ...soup, product, workingOrderLineId: "starter", setMenuId: "lunch" },
+  ]);
+  store.addProduct({ ...soup.product, menuVersionId: "live" }, "1");
+  expect(counterSaleLines(store).map((line) => line.menuVersionId)).toEqual([
+    undefined,
+    "old",
+    "live",
+  ]);
+  expect(store.lines[0]!.product.menuVersionId).toBe("old");
+});
 
 it.each([
   {

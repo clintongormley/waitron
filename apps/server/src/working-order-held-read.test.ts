@@ -9,6 +9,7 @@ import { createProduct, updateProduct } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { createStation } from "./kitchen.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
@@ -270,7 +271,7 @@ describe("listHeldOrders", () => {
   });
 });
 it("returns the saved menu version for matching another tap on a parked dish", async () => {
-  const { cfg, zoneId, coffeeOfferId } = await setupVenue();
+  const { cfg, zoneId, coffeeOfferId, menuId, coffeeId } = await setupVenue();
   const id = randomUUID();
   await parkOrder({ db }, cfg, {
     id,
@@ -282,6 +283,11 @@ it("returns the saved menu version for matching another tap on a parked dish", a
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, id));
   expect(saved!.version).toEqual(expect.any(String));
+  const live = await withTransaction(db, async (tx) => {
+    await updateProduct(tx, coffeeId, { name: "House coffee" });
+    return publishWorkingMenu(tx, menuId);
+  });
+  expect(live).not.toBe(saved!.version);
   expect((await getHeldOrder({ db }, id)).lines[0]!.menuVersionId).toBe(saved!.version);
 });
 

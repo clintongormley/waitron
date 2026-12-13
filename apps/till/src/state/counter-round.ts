@@ -18,8 +18,12 @@ import { ZoneOfferIndex } from "./zone-offer-index.js";
 export function counterSaleLines(store: WorkingOrderStore): SaleLine[] {
   return store.lines.map((line) => {
     if (line.custom !== undefined) return toWireCustomLine(line, store.dining);
+    const identity = toWireProductIdentity(line.product);
+    // A parked dish's version is for matching taps. Sending it would assert that it is still live.
+    if (line.workingOrderLineId !== undefined && line.setMenuId === undefined)
+      delete identity.menuVersionId;
     return {
-      ...toWireProductIdentity(line.product),
+      ...identity,
       quantity: line.quantity,
       makeAt: line.makeAt ?? null,
       ...toWireLineExtras(line),
