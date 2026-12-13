@@ -780,9 +780,9 @@ Cuando tomas un pedido de 2 × Hamburguesa con queso, en una mesa o en el mostra
 dos hamburguesas, cada una con su queso, en lugar de una línea de dos. Así puedes cancelar una hamburguesa, o en una mesa servirla o moverla, y su queso
 va con ella, y la cuenta y la estación saben siempre qué hamburguesa es cuál.
 
-Mientras los platos son iguales sigues viendo una sola fila en la cuenta y
-entre los platos enviados, arriba del pedido. En los platos enviados, lee las cantidades de extras de una fila agrupada como las de un solo plato. La fila se separa en cuanto un plato cambia, por
-ejemplo cuando a una hamburguesa se le aplica un descuento. Cuando sirves una de dos hamburguesas,
+Los platos enviados que son iguales comparten una fila arriba del pedido. Las cantidades de
+extras de esa fila son las de un solo plato. La fila se separa cuando un plato cambia, por ejemplo
+si aplicas un descuento a una hamburguesa. Cuando sirves una de dos hamburguesas,
 la servida pasa a una fila gris con una marca. Toca una fila enviada para abrirla. **Servir 1** sirve
 un plato y, cuando quedan más, un segundo botón como **Servir 3**
 los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una que ya puedas servir y **Servir 1** sirve solo ese plato. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, abre los detalles del plato y sus demás acciones.

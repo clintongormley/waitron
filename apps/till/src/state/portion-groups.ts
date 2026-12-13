@@ -136,14 +136,8 @@ export interface SentRowPortionKey {
   progress: string | null;
 }
 
-/**
- * {@link tabLinePortionKey} for a sent row's slice, which lacks the product, answers and prices:
- * those come from the bill line of the same id and number. Null when the slice is not the whole of
- * a one-portion line, or when that bill line is not known. Serving changes the slice's kind, the
- * line's served time, state and movability and the kitchen's progress, so `dish` leaves them out
- * and an unserved portion's progress travels apart, letting a dish's served and unserved portions
- * share one row; the basket's and the kitchen's keys still keep them in.
- */
+/** A sent portion matches the bill line's saved choices and the sent row's extra amounts and units.
+ * Keep service progress separate so an otherwise identical portion can still join a served one. */
 export function sentRowPortionKey(
   slice: SentSlice,
   lines: readonly TabLine[],
