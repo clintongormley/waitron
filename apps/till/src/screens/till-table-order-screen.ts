@@ -1,5 +1,6 @@
 import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
-import { billActionRow, billSwitcher } from "./table-bill-controls.js";
+import { billActionRow } from "./order-bill-sheet.js";
+import { billSwitcher } from "./table-bill-controls.js";
 import { TableOrderBillDocuments } from "./till-table-order-bill-documents.js";
 import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
@@ -65,7 +66,7 @@ import {
   type TableVerb,
 } from "./till-table-order-action-window.js";
 import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
-import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
+import { columnInsets, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
 import { keyed } from "lit/directives/keyed.js";
 import "../widgets/fired-ago.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -629,7 +630,7 @@ export class TillTableOrderScreen extends LitElement {
     return this.orderSheetInsets.start;
   }
   get orderSheetInsets() {
-    return orderSheetInsets(this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null);
+    return columnInsets(this.renderRoot, this.wide);
   }
   /** The order's Pay and Send, which a tall sheet stays above. */
   get footBar(): Element | null {
@@ -1726,36 +1727,30 @@ export class TillTableOrderScreen extends LitElement {
     const draft = this.#draftStore;
     const sheetUp = draft !== null && !this.wide && this.view === "menu";
     const columns = this.wide && draft !== null;
-    return html`
-      <section
-        class=${columns ? "screen columns" : "screen"}
-        data-order-id=${this.orderId ?? nothing}
-        aria-label=${t("table.title")}
-      >
-        ${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
-        ${this.#selectingHeader(draft)}
-        ${this.#selecting.active ? nothing : this.#orderTopBar(sheetUp, columns)}
-        ${columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns)}
-        <div class="layout">
-          ${
-            draft === null
-              ? html`<section class="draft-pane" data-draft-pane>
-                  ${this.#orderLead()}
-                  ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit, this.#focusNoteMenu)}
-                  ${this.#setMenu.viewSwitch()} ${this.#setMenu.rows(null)}
-                  ${this.#setMenu.showingBill ? nothing : this.#sentView.render()}
-                  ${this.#pay.orderSummary(null)}
-                </section>`
-              : this.#ordering(draft)
-          }
-          ${this.#actionWindow.actionPanel()}
-        </div>
-        ${this.#orderDock(draft)} ${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
-        ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
-        ${this.#names.billNameDialog()} ${this.#names.guestsDialog()}
-        ${this.#billDocuments.choice()}
-      </section>
-    `;
+    return orderColumn({
+      wide: this.wide,
+      menuOpen: sheetUp,
+      orderId: this.orderId,
+      label: t("table.title"),
+      heading: html`${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
+      ${this.#selectingHeader(draft)}`,
+      top: this.#selecting.active ? nothing : this.#orderTopBar(sheetUp, columns),
+      notices: columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns),
+      menu: draft === null ? undefined : (hidden) => this.#menuPane.render(draft, hidden),
+      rows:
+        draft === null
+          ? html`${this.#orderLead()}
+            ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit, this.#focusNoteMenu)}
+            ${this.#setMenu.viewSwitch()} ${this.#setMenu.rows(null)}
+            ${this.#setMenu.showingBill ? nothing : this.#sentView.render()}
+            ${this.#pay.orderSummary(null)} `
+          : this.#orderRows(draft),
+      panel: this.#actionWindow.actionPanel(),
+      ...this.#orderDock(draft),
+      dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
+      ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
+      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.choice()}`,
+    });
   }
 
   /** One element wherever it is drawn: above the order, or inside the order's pane, where it
@@ -1810,79 +1805,67 @@ export class TillTableOrderScreen extends LitElement {
     return html`<div class="order-lead">${diningControl(dining, this)}</div>`;
   }
 
-  /** Browsing and the order: side by side when the screen is wide enough, otherwise one at a time.
-   * Browsing is hidden, never removed, on Order, so the menu keeps its open section. */
-  #ordering(draft: WorkingOrderStore): TemplateResult {
+  #orderRows(draft: WorkingOrderStore): TemplateResult {
     const separate = !this.wide;
-    const onOrder = separate && this.view === "order";
-    return html`<div class=${separate ? "ordering" : "ordering side-by-side"}>
-      ${this.#menuPane.render(draft, onOrder)}
-      <section
-        class="draft-pane"
-        data-draft-pane
-        aria-labelledby="draft-title"
-        ?hidden=${separate && !onOrder}
-      >
-        ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
-        ${this.#orderLead()} ${separate ? nothing : this.#notices(false)}
-        ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#focusNoteMenu)}
-        ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
-        <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
-          ${this.#sentView.render(draft.lineCount > 0)}
-          ${
-            draft.lineCount === 0
-              ? draftTitle("empty")
-              : this.tablePayFirst
-                ? draftTitle("pay-first")
-                : nothing
-          }
-          ${draftRoundControl(draft, {
-            orderId: this.orderId,
-            sendPending: this.sendPending,
-            takingOver: this.takeOverSent !== null,
-            revealAdded: this.wide || this.view === "order",
-            sendingWords: () => this.#sent.sendingWords(),
-            onRevealAdded: this.#sizeDockBeforeReveal,
-            draftSections: () => this.#draftDishes.draftSections(draft),
-            moveDialog: () => this.#move.dialog(draft),
-          })}
-          ${this.#takeOver.panels(draft)}
-          ${retainedDraftPanel(
-            this,
-            (line) => this.#lineSummary(line, "other-draft-name"),
-            (candidate, apply) => this.#dispatch("resolve-draft-candidate", { candidate, apply }),
-          )}
-        </div>
-        ${this.#pay.orderSummary(draft)}
-      </section>
-    </div>`;
+    return html`
+      ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
+      ${this.#orderLead()} ${separate ? nothing : this.#notices(false)}
+      ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#focusNoteMenu)}
+      ${this.#setMenu.viewSwitch()} ${keyed(this.#setMenu.showingBill, this.#setMenu.rows(draft))}
+      <div class="set-menu-courses" ?hidden=${this.#setMenu.showingBill}>
+        ${this.#sentView.render(draft.lineCount > 0)}
+        ${
+          draft.lineCount === 0
+            ? draftTitle("empty")
+            : this.tablePayFirst
+              ? draftTitle("pay-first")
+              : nothing
+        }
+        ${draftRoundControl(draft, {
+          orderId: this.orderId,
+          sendPending: this.sendPending,
+          takingOver: this.takeOverSent !== null,
+          revealAdded: this.wide || this.view === "order",
+          sendingWords: () => this.#sent.sendingWords(),
+          onRevealAdded: this.#sizeDockBeforeReveal,
+          draftSections: () => this.#draftDishes.draftSections(draft),
+          moveDialog: () => this.#move.dialog(draft),
+        })}
+        ${this.#takeOver.panels(draft)}
+        ${retainedDraftPanel(
+          this,
+          (line) => this.#lineSummary(line, "other-draft-name"),
+          (candidate, apply) => this.#dispatch("resolve-draft-candidate", { candidate, apply }),
+        )}
+      </div>
+      ${this.#pay.orderSummary(draft)}
+    `;
   }
 
-  #orderDock(draft: WorkingOrderStore | null): TemplateResult {
+  #orderDock(draft: WorkingOrderStore | null) {
     const paid = paidTableFoot(this, draft);
     const balanceAtFoot = draft !== null || this.#pay.footPays();
     const hasFoot = balanceAtFoot || paid !== undefined;
     const docked = hasFoot || this.servedUndoPending;
     const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#setMenu.showingBill && draft.lineCount > 0;
-    return html`<div
-      class=${docked ? "order-dock" : nothing}
-      ?data-order-dock=${docked}
-      ?hidden=${!this.wide && draft !== null && this.view !== "order"}
-      ?inert=${!this.wide && draft !== null && this.view !== "order"}
-    >
-      <slot name="served-undo"></slot>
-      ${this.#draftDishes.undoBar("order")} ${balanceAtFoot ? this.#pay.stillToPay(draft) : nothing}
-      ${
-        !hasFoot
-          ? nothing
-          : this.#drag.dragging
-            ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
-            : draft !== null && this.#selecting.active
-              ? this.#draftDishes.selectionFoot(draft)
-              : this.#foot(draft, sendHelp, paid)
-      }
-    </div>`;
+    return {
+      docked,
+      foot: html`
+        <slot name="served-undo"></slot>
+        ${this.#draftDishes.undoBar("order")}
+        ${balanceAtFoot ? this.#pay.stillToPay(draft) : nothing}
+        ${
+          !hasFoot
+            ? nothing
+            : this.#drag.dragging
+              ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
+              : draft !== null && this.#selecting.active
+                ? this.#draftDishes.selectionFoot(draft)
+                : this.#foot(draft, sendHelp, paid)
+        }
+      `,
+    };
   }
 
   /** Set by Send these: when its ticked dishes leave the draft, focus goes to the order's heading. */
@@ -2153,7 +2136,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #placeOrderPanels(): void {
-    placeOrderPanels(this.renderRoot, () => this.orderSheetInsets);
+    placeColumnPanels(this.renderRoot, this.wide);
   }
 
   #newBillAction(): TemplateResult {
@@ -2218,17 +2201,20 @@ export class TillTableOrderScreen extends LitElement {
       },
     });
     const picker = this.#billPicker();
-    return html`<wt-top-bar
-      data-order-top-bar
-      ?inert=${inert}
-      back-icon="home"
-      .backLabel=${t(this.backLabelKey)}
-      @wt-back=${this.#back}
-    >
-      ${picker === nothing ? html`<span slot="title" class="order-table-title">${this.tableHeading}</span>` : picker}
-      ${bill === undefined ? tableMenu : this.#billDocuments.actions(bill, tableMenu, this.#newBillAction())}
-      ${columns ? tableStatusNotice(this.tables, party, true) : nothing}
-    </wt-top-bar>`;
+    return orderTopBar({
+      inert,
+      backLabel: t(this.backLabelKey),
+      back: this.#back,
+      title:
+        picker === nothing
+          ? html`<span slot="title" class="order-table-title">${this.tableHeading}</span>`
+          : picker,
+      actions:
+        bill === undefined
+          ? tableMenu
+          : this.#billDocuments.actions(bill, tableMenu, this.#newBillAction()),
+      notice: columns ? tableStatusNotice(this.tables, party, true) : nothing,
+    });
   }
 
   openFloorPartyAction(action: FloorPartyAction): void {

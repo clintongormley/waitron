@@ -1,7 +1,7 @@
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { css, html, nothing } from "lit";
-import { billActionRow } from "../screens/table-bill-controls.js";
+import { billActionRow } from "../screens/order-bill-sheet.js";
 import { t } from "../i18n/t.js";
 
 export const billNoteMenuStyles = css`

@@ -742,7 +742,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
   allergies (§5) and the joined receipt (§8). Add allergies before **Kitchen closed** on the
   [preparation check](../superpowers/plans/2026-12-12-f-a1988-counter-check.md).
-- After A1984's shared column exists, use it for the Counter's order screen (§4) with the Counter's
+- Use the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) for the Counter's order screen (§4) with the Counter's
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
