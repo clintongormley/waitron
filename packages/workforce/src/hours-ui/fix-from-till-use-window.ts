@@ -160,7 +160,7 @@ export function tillUseFields(
 }
 
 export const tillUseStyles = [
-  timeRowStylesWithin(":where(.till-use)"),
+  timeRowStylesWithin(":where(.till-use)", { flush: true }),
   css`
     /* The window's fields sit a grid gap apart; the margins below make the drawn spacing: 16 under
        the till use and between choices, 8 under a label. The till use sticks at the scrolling
@@ -171,11 +171,6 @@ export const tillUseStyles = [
       z-index: 1;
       margin: 0 0 var(--wt-space-4);
       background: var(--wt-dialog-surface);
-    }
-    :host .till-use > .time-row[data-till-use] {
-      padding-inline: 0;
-      border-block: 1px solid var(--wt-color-border);
-      background: none;
     }
     .group-label {
       ${menuSheetSectionHeadingStyles}

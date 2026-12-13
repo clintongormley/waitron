@@ -579,6 +579,23 @@ describe("Fix my hours from a till-use question: the look", () => {
     });
   });
 
+  it("draws the till use flush, with no fill and a hairline above and below, on the dashboard too", async () => {
+    const el = await mountDialog({
+      initialChanges: [],
+      workerDay: fixDay(evening),
+      tillUse: used("2026-11-26T16:52"),
+      dashboard: true,
+    });
+    const row = getComputedStyle(root(el).querySelector(".till-use > [data-till-use]")!);
+    expect([
+      row.paddingInlineStart,
+      row.paddingInlineEnd,
+      row.backgroundColor,
+      row.borderTopWidth,
+      row.borderBottomWidth,
+    ]).toEqual(["0px", "0px", "rgba(0, 0, 0, 0)", "1px", "1px"]);
+  });
+
   it("puts the first choice 16 under the till use where there is no label, and a time 8 under its label", async () => {
     const blank = await mount([], "2026-11-26T16:52");
     const tillRow = root(blank).querySelector(".till-use > [data-till-use]")!;
