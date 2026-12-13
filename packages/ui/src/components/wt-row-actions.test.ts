@@ -3495,6 +3495,14 @@ describe("how a menu sheet goes", () => {
     expect(menu.toggles).toEqual([false]);
   });
 
+  it("closed after focus moved to another control, leaves it there", async () => {
+    const { el, behind, sheet } = await shown();
+    behind.focus();
+    el.hide();
+    expect(transitionsOf(sheet)).toEqual([out("translate", ["none", "0px 100%"])]);
+    expect(document.activeElement).toBe(behind);
+  });
+
   it("pressed again halfway, opens again in front of what was opened since", async () => {
     const { el, popup, trigger, toggles, sheet } = await shown();
     el.hide();
