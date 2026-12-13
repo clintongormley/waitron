@@ -296,6 +296,12 @@ it("marks a blank added shift's empty fields and sends nothing when Save is pres
   expect([error("attendanceDate4"), error("attendanceDate5")]).toEqual(["", ""]);
   expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
   expect(sent).toEqual([]);
+  const reason = field(el, "attendanceReason").shadowRoot!;
+  const control = reason.querySelector("textarea")!;
+  await userEvent.click(page.elementLocator(control));
+  await userEvent.keyboard("{Home}");
+  expect(control.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(reason.querySelector('[part="field"]')!).outlineStyle).toBe("solid");
 });
 
 it.each([

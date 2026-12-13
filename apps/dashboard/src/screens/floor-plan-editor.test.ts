@@ -1524,6 +1524,9 @@ it.each([1440, 390])(
     const style = getComputedStyle(field);
     const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
     expect(style.outlineStyle).toBe("solid");
+    const row = listRow(el, "m1").getBoundingClientRect();
+    expect(bounds.left).toBeCloseTo(row.left, 0);
+    expect(bounds.right).toBeCloseTo(row.right, 0);
     for (const clip of el.shadowRoot!.querySelectorAll(".side, .table-slot")) {
       const edge = clip.getBoundingClientRect();
       expect(
