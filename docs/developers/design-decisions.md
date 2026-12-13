@@ -8,6 +8,86 @@ Short forms are DESIGN.md's (its Current drawings legend): `mockups/` is
 `shots/` is the main checkout's `.impeccable/shots/`, specs are in `docs/superpowers/specs/`, and
 desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
+## Buttons
+
+- Loading: (the spinner on Send: watcher, 9 Dec 2026 18:11)
+
+## Navigation
+
+- Tabs: Owner, 12 Dec 2026, "Approve, lane D lands it (Recommended)" (desk `done/20261212-0536-d-5824-tab-warning.md`).
+
+## Motion
+
+- (owner, 12 Dec 2026, "Keep it (Recommended)", `~/waitron-campaign-shared/desk/done/20261212-0952-b-a1975-panel-movement.md`).
+
+## Month title
+
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+
+## Month in a pick list
+
+- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+
+## Week and date range
+
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+
+## Time range
+
+- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+
+## Single day (date with no time)
+
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+
+## Time of day
+
+- **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till (`~/waitron-campaign-shared/desk/done/20261201-0053-F-till-24h-time.md`); 2 Dec 2026, "always the 24-hour clock" left unchanged by the owner (round 3, same spec); confirmed 7 Dec 2026 (A1907, desk file as under Month title).
+
+## Relative day
+
+- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907, same desk file as Month title).
+
+## Business day (the venue's trading day)
+
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+
+## How long ago
+
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761, `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`). Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card").
+
+## Durations
+
+- **Owner decision:** 7 Dec 2026, "Yes, the shared ones everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-durations.md`).
+
+## Negative amounts
+
+- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-negative-sign.md`); built in #5617, 8 Dec 2026, "Land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1800-e-a1913-land-minus.md`); A4, 10 Dec 2026 12:57, "Yes, land it" (#5698, A1955).
+
+## Percentages and VAT rates
+
+- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026, "no exceptions … on receipts and on the screen" (`~/waitron-campaign-shared/desk/done/20261208-0756-n-percent-spacing.md`). Basque keeps its `% 21` form on paper: 8 Dec 2026, "Land, Basque as built (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1410-n-a1943-land-5594.md`).
+
+## Quantities and weights
+
+- **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared component used everywhere" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-quantity-times.md`); the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen: 11 Dec 2026, 11:07, "Always the amount for each one, on every kitchen screen" (`~/waitron-campaign-shared/desk/answered/20261211-0012-e-a1913-extra-amounts.md`); the `+` lines, 11 Dec 2026, 15:39 (`~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`); no `×` with a weight: the watcher's 16:44 ruling for dishes and the owner's 17:58 "No × with a weight (Recommended)" for extras (`~/waitron-campaign-shared/desk/done/20261211-1754-e-a1913-weighed-extra.md`); A1913 (#5736).
+
+## People's names
+
+- **Owner decision:** a name kept inside its table's box, 11 Dec 2026, "Keep inside the table (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-2057-c-a2012-box-limit.md`), shrinking to 0.6, 11 Dec 2026 12:08, "Keep it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-1204-a-a1991-small-table-names.md`, #5718); the outline, lane P's (#5779); one form per room, 9 Dec 2026, owner's words "One form per room" (A1969, recorded in the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 (#5655) and A1988 boards `c1`, `c3` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1); the rest, none recorded.
+
+## Device, box and printer names
+
+- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike" (`~/waitron-campaign-shared/desk/done/20261208-0800-a-5562-printer-line.md`); printers off the profile left out, 8 Dec 2026 21:09 (`…/desk/done/20261208-2104-a-a1812-look-5619.md`); the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
+
+## Addresses
+
+- **Owner decision:** 7 Dec 2026, "Leave it out when it names the city (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-province.md`).
+
+## File sizes
+
+- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`); kilobytes below half a megabyte are the watcher's ruling of 7 Dec 2026 17:16 (`~/waitron-campaign-c/questions.md`, A1918).
+
 ## Period stepper (‹ title › Today)
 
 - **Owner decision:** 2 Dec 2026, the one-of-each spec, Round 11 (the Rota's "‹ range › Today" for Hours and My hours, a call put to the owner and left unchanged); 7 Dec 2026, "One title format, then land" (`~/waitron-campaign-shared/desk/done/20261207-0956-a-5453-stepper.md`).

@@ -377,7 +377,7 @@ be found is solid teal from the start.
   boards `b1` frame 2 and `b6` frame 13).
 - **Loading:** the label stays and a small spinner leads it; the button ignores presses but keeps
   focus. In the order screen's foot, Send's spinner takes its room from Send's own side padding (4px
-  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026 18:11).
+  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026).
 - **Card actions** on the dashboard stay secondary at rest and take a teal or red accent only on
   hover, with a fixed minimum width so a row of them reads as one set.
 
@@ -426,8 +426,7 @@ be found is solid teal from the start.
   holding an invalid setting shows its label in the danger colour with the warning triangle after
   it, whether or not it is selected; when selected it keeps the teal underline. A Help badge comes
   after the triangle. Where a phone draws the tabs as sections (Device profiles), the section
-  holding the invalid setting opens, shows its field error and carries no triangle. Owner, 12 Dec
-  2026, "Approve, lane D lands it (Recommended)" (desk `done/20261212-0536-d-5824-tab-warning.md`).
+  holding the invalid setting opens, shows its field error and carries no triangle. Owner, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#navigation)).
 - **Banner:** full width, the venue's logo (or the Waitron lockup) and the legal name on the left,
   the account menu at the right once signed in.
 
@@ -456,8 +455,7 @@ frost fades in with it:
 
 - A sheet at the bottom slides up its own height; a panel joined to the bar slides up out of the bar.
 - A wide panel placed by its button or row moves `--wt-space-4` (16px) from that side and fades in
-  (owner, 12 Dec 2026, "Keep it (Recommended)",
-  `~/waitron-campaign-shared/desk/done/20261212-0952-b-a1975-panel-movement.md`).
+  (owner, 12 Dec 2026; [receipts](docs/developers/design-decisions.md#motion)).
 - A centred window only fades in.
 - A step opened from a menu takes the menu's place without moving, and so does the menu on the way
   back. The table's menu does the same when it opens from the bill's menu: one frost throughout.
@@ -497,13 +495,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 - **Rule:** the month in full and the year. English: `December 2026`; Spanish: `Diciembre de 2026`,
   capitalised as a title. Produced by `formatMonthTitle` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#month-title)).
 
 ### Month in a pick list
 
 - **Rule:** a Spanish month pick list shows the month's name alone, no number: `enero`, not
   `Enero (01)`. Produced by `formatMonthName` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+- **Owner decision:** 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#month-in-a-pick-list)).
 
 ### Week and date range
 
@@ -511,20 +509,20 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. Produced by
   `formatDateRange` in `packages/shared/src/date-time.ts`. A one-day range is written as a
   Single day. Special days still leave the year out unless their dates fall in more than one year.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#week-and-date-range)).
 
 ### Time range
 
 - **Rule:** two 24-hour times joined by an en dash with no spaces, in every language: `10:00–17:00`.
   Produced by `formatTimeRange` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+- **Owner decision:** 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#time-range)).
 
 ### Single day (date with no time)
 
 - **Rule:** the day, short month and year. English: `7 Dec 2026`; Spanish: `7 dic 2026`. Produced by
   `formatAbsoluteDate` in `packages/shared/src/date-time.ts`. Where the year is already on screen,
   the day and month alone (`7 Dec`, `formatDayAndMonth`). Printed paper keeps its own forms.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#single-day-date-with-no-time)).
 
 ### Day and time
 
@@ -541,24 +539,20 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 - **Rule:** 24-hour clock, hour always two digits. English and Spanish: `21:02`, `08:04`. Produced
   by `formatClockTime` (with a locale) in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till
-  (`~/waitron-campaign-shared/desk/done/20261201-0053-F-till-24h-time.md`); 2 Dec 2026, "always the 24-hour clock" left
-  unchanged by the owner (round 3, same spec); confirmed 7 Dec 2026 (A1907, desk file as under Month
-  title).
+- **Owner decision:** 1 Dec 2026, on the till; 2 Dec 2026, a round 3 call the owner left unchanged (one-of-each spec); confirmed 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#time-of-day)).
 
 ### Relative day
 
 - **Rule:** `Today`, `Yesterday` / `Hoy`, `Ayer`, capitalised when they stand alone; anything older
   reads as a date. Produced by `formatRelativeDay` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907, same desk file
-  as Month title).
+- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#relative-day)).
 
 ### Business day (the venue's trading day)
 
 - **Rule:** short weekday, day and short month, no comma. English: `Mon 7 Dec`; Spanish: `lun 7 dic`;
   with its changeover time `Mon 7 Dec, 06:00`. Produced by `formatBusinessDate` in
   `packages/shared/src/date-time.ts`.
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#business-day-the-venues-trading-day)).
 
 ### How long ago
 
@@ -567,11 +561,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
   `wt-relative-time`. In its first minute a waiting pairing request says
   `Asked a few seconds ago` or `Solicitó hace unos segundos`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761,
-  `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor
-  map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`).
-  Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or
-  `Ready 3 min` (Patterns, "The kitchen card").
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card").
 
 ### Durations
 
@@ -580,8 +570,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `1 hour and 5 minutes` / `1 hora y 5 minutos`, produced by `formatDuration` in the same file. No
   screen keeps its own copy (Hours and My hours still write `1 h 05 min` until lane E's A1913). A
   live countdown reads `1:05` (a round 3 call the owner left unchanged).
-- **Owner decision:** 7 Dec 2026, "Yes, the shared ones everywhere (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-durations.md`).
+- **Owner decision:** 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#durations)).
 
 ### Money
 
@@ -600,9 +589,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Rule:** on screens and in email, the true minus sign, never a hyphen: `−€4.50` / `−4,50 €`,
   produced by `formatMoney`, and on A4 paper and its PDFs. A thermal roll, and a PDF copy of it,
   keeps its plain hyphen (see Money); a quantity keeps the hyphen on both.
-- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-negative-sign.md`);
-  built in #5617, 8 Dec 2026, "Land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1800-e-a1913-land-minus.md`);
-  A4, 10 Dec 2026 12:57, "Yes, land it" (#5698, A1955).
+- **Owner decision:** 7 Dec 2026; built 8 Dec 2026; A4, 10 Dec 2026 (A1955) ([receipts](docs/developers/design-decisions.md#negative-amounts)).
 
 ### Percentages and VAT rates
 
@@ -611,12 +598,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   number and the sign stay on one line; Basque: `% 21`. Produced by `formatPercent` in
   `packages/shared/src/percent-format.ts`, which paper reaches through `formatVatRate` and the
   discount wording.
-- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared
-  helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026, "no
-  exceptions … on receipts and on the screen"
-  (`~/waitron-campaign-shared/desk/done/20261208-0756-n-percent-spacing.md`). Basque keeps its
-  `% 21` form on paper: 8 Dec 2026, "Land, Basque as built (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261208-1410-n-a1943-land-5594.md`).
+- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026. Basque keeps its `% 21` form on paper: 8 Dec 2026 ([receipts](docs/developers/design-decisions.md#percentages-and-vat-rates)).
 
 ### Quantities and weights
 
@@ -639,14 +621,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
   Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared
-  component used everywhere" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-quantity-times.md`); the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen: 11 Dec 2026, 11:07,
-  "Always the amount for each one, on every kitchen screen"
-  (`~/waitron-campaign-shared/desk/answered/20261211-0012-e-a1913-extra-amounts.md`); the `+` lines,
-  11 Dec 2026, 15:39 (`~/waitron-campaign-shared/desk/done/20261211-1506-e-a1913-extras.md`); no
-  `×` with a weight: the watcher's 16:44 ruling for dishes and the owner's 17:58 "No × with a
-  weight (Recommended)" for extras
-  (`~/waitron-campaign-shared/desk/done/20261211-1754-e-a1913-weighed-extra.md`); A1913 (#5736).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
 
 ### Counts
 
@@ -676,17 +651,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   A Counter order is its number, then `·` and its name if it has one: `No. 43`, `No. 43 · Lucía`,
   on its list's row and as its order screen's title (`New order` until it has a number); a long
   name is cut with "…", the number never is.
-- **Owner decision:** a name kept inside its table's box, 11 Dec 2026, "Keep inside the table
-  (Recommended)" (`~/waitron-campaign-shared/desk/done/20261211-2057-c-a2012-box-limit.md`), shrinking
-  to 0.6, 11 Dec 2026 12:08, "Keep it (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261211-1204-a-a1991-small-table-names.md`, #5718); the outline,
-  lane P's (#5779); one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
-  recorded in the handheld redesign spec §9.2); a joined party following the room's form and each
-  linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the
-  order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1);
-  a Counter order, 9 Dec 2026, A1944 (#5655) and A1988 boards `c1`, `c3`
-  (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1); the
-  rest, none recorded.
+- **Owner decision:** a name kept inside its table's box, and shrinking to 0.6, 11 Dec 2026; the outline, lane P's; one form per room, 9 Dec 2026 (A1969, the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 and A1988 boards `c1`, `c3`; the rest, none recorded ([receipts](docs/developers/design-decisions.md#peoples-names)).
 
 ### Device, box and printer names
 
@@ -696,10 +661,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `desactivada` or `busy` / `ocupada`, joined by a spaced middle dot: `80 mm · switched off`
   (`printerDetail`, `packages/ui/src/printer-detail.ts`). A device's lists leave out printers
   that are not on its profile. The machine is "box" in English and "servidor" in Spanish.
-- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike"
-  (`~/waitron-campaign-shared/desk/done/20261208-0800-a-5562-printer-line.md`); printers off the
-  profile left out, 8 Dec 2026 21:09 (`…/desk/done/20261208-2104-a-a1812-look-5619.md`); the word
-  box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
+- **Owner decision:** the printer line, and printers off the profile left out, 8 Dec 2026; the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded ([receipts](docs/developers/design-decisions.md#device-box-and-printer-names)).
 
 ### Invoice and document numbers
 
@@ -718,15 +680,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   screens, one line: `Calle Mayor 1, 28013 Madrid` (`joinRegisteredAddress`, which still repeats
   the province until lane E's A1913); on paper, two lines: `Calle Mayor 1` / `28013 Madrid`
   (`addressLines`).
-- **Owner decision:** 7 Dec 2026, "Leave it out when it names the city (Recommended)"
-  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-province.md`).
+- **Owner decision:** 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#addresses)).
 
 ### File sizes
 
 - **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere; a size above zero and under half a
   megabyte in whole kilobytes, `4 kB`; zero is `0 MB`. Produced by `formatBytes` in `packages/shared/src/bytes-format.ts`.
-- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`); kilobytes below half a megabyte are the watcher's ruling of
-  7 Dec 2026 17:16 (`~/waitron-campaign-c/questions.md`, A1918).
+- **Owner decision:** 7 Dec 2026; kilobytes below half a megabyte are the watcher's ruling of 7 Dec 2026 (A1918) ([receipts](docs/developers/design-decisions.md#file-sizes)).
 
 ### Time zones
 
