@@ -222,7 +222,7 @@ content at `z-index: 999`; halfway, focus was already back on its button and a t
 - Closes the browser does itself, in both browsers probed: a tap on the bar below an open menu, and a window opening
   over it. Android's Back is the same kind of close, not probed. A menu whose own row or screen leaves the page
   goes with it.
-- In both browsers, a tap on the page, Escape or a window opening while a menu is sliding away cuts the slide short.
+- In both browsers, a tap on the page or a window opening while a menu is sliding away cuts the slide short.
   The tap still lands. A plain step sheet is not cut short: it finishes sliding, under a window opened meanwhile.
 - The sheets and rising windows that are dialogs (task 5 in the table above, the phone's Menu excepted). Probed: a
   dialog held open for its slide swallows a tap on the page, so these close at once and the page answers.

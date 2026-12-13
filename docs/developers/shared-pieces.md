@@ -125,9 +125,6 @@ see [Primitives](design-system.md#primitives).
   the discount sheets, the move to another station and Table details use it. `heldAsItLeaves(content)`
   keeps what a menu sheet holds until that sheet has gone, as the sent dish's sheet does.
   [Source](../../apps/till/src/widgets/leaving-sheet.ts)
-- `leaveLayer(layer, sheet)` closes an open popover once its sheet's own movement has ended;
-  `wt-step-sheet` uses it, and `wt-row-actions` through it.
-  [Source](../../packages/ui/src/leaving-layer.ts)
 - `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
   tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
   renderer. The booking move shows a destination’s next booking in the tile’s hint.

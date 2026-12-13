@@ -4,8 +4,8 @@ interface Leaving {
   settle: () => void;
 }
 
-/** Layers sliding away. Such a layer is closed for everyone who asks, though it stays an open
- * popover, above the page and inert, until its sheet has gone. */
+/** Layers sliding away. Each stays an open popover, above the page and inert, until its sheet has
+ * gone; ask `layerLeaving` to count one as closed. */
 const leaving = new WeakMap<Element, Leaving>();
 
 /** Whether `layer` has been closed and is still sliding away. */
