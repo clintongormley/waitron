@@ -18,6 +18,7 @@ import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/worki
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
 import { countedExtraText, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { dotPartStyles } from "./dot-parts.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
@@ -397,9 +398,6 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-grip-box] {
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
   }
-  :host .order-lines > .entry.draft-row[data-ticked] {
-    --draft-row-fill: var(--wt-color-surface-lifted);
-  }
   :host .draft-row[data-grip-box] > .draft-row-grip {
     display: grid;
   }
@@ -439,8 +437,8 @@ export const draftRowStyles = css`
     --draft-row-fill: var(--wt-color-surface-lifted);
     background: var(--draft-row-fill);
   }
-  :host .order-lines > .entry.draft-row[data-draft-portion][data-ticked]:not([data-open]) {
-    --draft-row-fill: var(--wt-color-row-selected);
+  :host .order-lines > .entry.draft-row[data-ticked]:not([data-open]) {
+    --draft-row-fill: var(--wt-color-surface-lifted);
     background: var(--draft-row-fill);
   }
   :host .order-lines > .entry.draft-row[data-draft-portion][data-open] {
@@ -678,6 +676,7 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  ${dotPartStyles}
   ${quantitySizerStyles}
   ${allergenChipStyles}
   ${dietBadgeStyles}
@@ -911,11 +910,6 @@ export const draftRowSlotStyles = css`
   }
   .draft-family-row:has(.row-more) {
     padding-block: var(--wt-space-2);
-  }
-  .draft-family-word-group {
-    display: inline-block;
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
   }
   .draft-family-row:disabled {
     cursor: default;

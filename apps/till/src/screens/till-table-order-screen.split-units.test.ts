@@ -254,6 +254,13 @@ it("draws the selected portion with a different fill from its neighbours", async
   expect(getComputedStyle(selected).backgroundColor).not.toBe(
     getComputedStyle(neighbour).backgroundColor,
   );
+
+  await userEvent.click(fold(el)!);
+  await el.updateComplete;
+  expect(fold(el)!.getAttribute("aria-checked")).toBe("true");
+  expect(getComputedStyle(fold(el)!).backgroundColor).toBe(
+    getComputedStyle(selected).backgroundColor,
+  );
 });
 
 it("keeps a short kitchen note together when the folded line wraps", async () => {

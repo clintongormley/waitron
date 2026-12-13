@@ -162,14 +162,14 @@ function portionSummary(family: readonly OrderLine[], index: number) {
       ];
       const mixed = count !== total;
       const dish = mixed
-        ? html`<span class="draft-family-word-group"
+        ? html`<span class="dot-part"
               >${dishQuantityText(lineProductName(line.product), String(count))}</span
             >${" "}`
         : nothing;
       const end = mixed ? ")" : "";
       const choices = details.map((detail, i) => {
         const last = i === details.length - 1;
-        return html`<span class="draft-family-word-group"
+        return html`<span class="dot-part"
             >${mixed && i === 0 ? "(" : nothing}${detail}${last ? end : ","}</span
           >${last ? nothing : " "}`;
       });
