@@ -1072,6 +1072,16 @@ describe("till-counter-screen", () => {
           extras: [
             { listId: "extras", productId: "shot", name: "Shot", price: "0.50", quantity: 2 },
           ],
+          optionSnapshots: [
+            {
+              listName: { en: "Milk" },
+              listCustomerName: null,
+              listKitchenName: "Milk",
+              labelName: {},
+              labelCustomerName: null,
+              labelKitchenName: "Standard",
+            },
+          ],
         },
       });
       const { el } = await mount({ store, roundNumber });
@@ -1081,9 +1091,15 @@ describe("till-counter-screen", () => {
         [".row-qty", ".row-name"].map(
           (selector) => header.querySelector(selector)!.getBoundingClientRect().left,
         );
-      const details = (header: Element) => header.querySelector(".row-more")!.textContent!.trim();
+      const details = (header: Element) => {
+        const detail = header.querySelector(".row-more")!.cloneNode(true) as Element;
+        detail.querySelector(".visually-hidden")?.remove();
+        return detail.textContent!.trim();
+      };
       const closedPosition = starts(row);
       expect.soft(details(row)).toBe("2 × Shot · No sugar");
+      expect.soft(row).toHaveAccessibleName(/Note for the kitchen: No sugar/);
+      expect(row.querySelector(".row-note")).toBeNull();
 
       await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
       const heading = basket.querySelector("[data-fold-draft-family]")!;

@@ -38,6 +38,7 @@ import { namedOrderNumber } from "../widgets/order-number.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
+import type { DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
@@ -601,7 +602,7 @@ export class TillCounterScreen extends LitElement {
     index: number,
     sentIds: ReadonlySet<string>,
     portionKeys: Map<number, string>,
-    portions: Map<number, "portion" | "splittable">,
+    portions: Map<number, DraftPortionRow>,
   ) {
     if (
       !this.#editsDraft ||
@@ -711,7 +712,7 @@ export class TillCounterScreen extends LitElement {
         (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
     );
     const portionKeys = new Map<number, string>();
-    const portions = new Map<number, "portion" | "splittable">();
+    const portions = new Map<number, DraftPortionRow>();
     const portionControls = this.store.lines.map((line, index) =>
       this.#portionControls(line, index, sentIds, portionKeys, portions),
     );

@@ -19,7 +19,7 @@ import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badg
 import { endedPeriodWords } from "./last-orders-line.js";
 import { countedExtraText, kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { dotPartStyles } from "./dot-parts.js";
-import { optionAnswers } from "./option-snapshot.js";
+import { optionAnswers, optionNames } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
   GRIP_WIDTH,
@@ -29,6 +29,7 @@ import {
   discountQuantity,
   endColumnMore,
   endColumnMoreReach,
+  kitchenNoteText,
   moreRingInside,
   openPortionRowStyles,
   openRowBox,
@@ -121,6 +122,19 @@ export function lineMarks(line: OrderLine, { withEnded = true }: { withEnded?: b
   }`;
 }
 
+export function draftPortionMore(
+  line: OrderLine,
+  extras: readonly TemplateResult[],
+  labelNote: boolean,
+): TemplateResult | typeof nothing {
+  const { note, optionSnapshots } = line;
+  return rowMore([
+    ...extras,
+    ...optionNames(optionSnapshots),
+    ...(note ? [labelNote ? kitchenNoteText(note) : note] : []),
+  ]);
+}
+
 export type DraftPortionRow = "portion" | "folded" | "splittable";
 
 export interface DraftRowView {
@@ -199,14 +213,14 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
  */
 export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
-  const folded = view.portion === "splittable";
+  const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const quantity = isCounted(line) ? quantityText(line.quantity) : quantityLabel(line);
   const price =
     view.coursePrice === undefined
       ? formatMoney(view.price, currentLocale())
       : coursePriceText(view.coursePrice);
-  const more = [
+  const extras = [
     ...(line.extras ?? []).map((extra, i) => {
       const own = view.extraNutrition(extra);
       return html`<span data-draft-extra
@@ -223,11 +237,15 @@ export function draftRow(view: DraftRowView): TemplateResult {
           >${orderExtraLabel(extra, view.sent)}${notOfferedMarker()}</span
         >`,
     ),
-    ...(line.optionSnapshots ?? []).map(
-      (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
-    ),
-    ...(folded && line.note ? [line.note] : []),
   ];
+  const more = splittable
+    ? draftPortionMore(line, extras, true)
+    : rowMore([
+        ...extras,
+        ...(line.optionSnapshots ?? []).map(
+          (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
+        ),
+      ]);
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
   return html`<slot name=${`before-${index}`}></slot>
     <div
@@ -263,7 +281,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
             >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
               withEnded: false,
             })}</span
-          >${rowMore(more)}${folded ? nothing : rowNote(line.note)}</span
+          >${more}${splittable ? nothing : rowNote(line.note)}</span
         >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
         ${
           view.priceBefore === undefined
@@ -297,8 +315,15 @@ const LEAD_WIDTH = css`var(--wt-tap-min)`;
 const OPEN_MARGIN_START = css`var(--draft-open-margin-start, ${OPEN_MARGIN})`;
 export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 
+const draftPortionNoteStyles = css`
+  .row-more .visually-hidden {
+    ${visuallyHiddenStyles}
+  }
+`;
+
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
+  ${draftPortionNoteStyles}
   [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
   }
@@ -680,6 +705,7 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  ${draftPortionNoteStyles}
   ${dotPartStyles}
   ${quantitySizerStyles}
   ${allergenChipStyles}

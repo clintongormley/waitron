@@ -8,11 +8,16 @@ import { draftPortionKey } from "../state/draft-lines.js";
 import { takesExtras } from "../state/order-line.js";
 import { portionGroups } from "../state/portion-groups.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { kitchenExtraLabel, quantityText } from "./dish-format.js";
-import { draftSelectBox, draftSplitChevron, offeredExtraNutrition } from "./draft-row.js";
+import { quantityText } from "./dish-format.js";
+import {
+  draftPortionMore,
+  draftSelectBox,
+  draftSplitChevron,
+  offeredExtraNutrition,
+  orderExtraLabel,
+} from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { optionNames } from "./option-snapshot.js";
-import { rowMore, rowQuantity } from "./row-text.js";
+import { rowQuantity } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 
 /** A group's indexes are display-only. The first member gives the group its place in the section. */
@@ -82,19 +87,15 @@ export function familyLines(store: WorkingOrderStore, control: HTMLElement): Ord
   });
 }
 
-function portionSummary(line: OrderLine, index: number) {
+function portionSummary(line: OrderLine, index: number, labelNote: boolean) {
   const extras = (line.extras ?? []).map((extra, i) => {
     const own = offeredExtraNutrition(line, extra);
     const id = `family-${index}-${i}`;
     return html`<span
-      >${kitchenExtraLabel({ name: extra.name, perDish: extra.quantity })}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
+      >${orderExtraLabel(extra)}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
     >`;
   });
-  return rowMore([
-    ...extras,
-    ...optionNames(line.optionSnapshots),
-    ...(line.note === undefined ? [] : [line.note]),
-  ]);
+  return draftPortionMore(line, extras, labelNote);
 }
 
 export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
@@ -127,7 +128,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
           ? html`<span class="draft-family-unfolded" data-draft-family-unfolded
               >${t("table.family_unfolded")}</span
             >`
-          : portionSummary(family[0]!, index)
+          : portionSummary(family[0]!, index, view.plain === true)
       }
     </span>
     <span class="row-price"
