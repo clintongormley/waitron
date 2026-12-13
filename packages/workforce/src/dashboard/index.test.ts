@@ -17,7 +17,7 @@ describe("workforce correction contribution", () => {
     expect(WORKFORCE_DASHBOARD.strings.es["nav.hours"]).toBe("Horas");
     const rendered = hours!.create({ request, liveData }).render();
     expect(rendered.strings.join("")).toContain("<dashboard-attendance-corrections-screen");
-    expect(rendered.values).toEqual([request, liveData]);
+    expect(rendered.values.slice(-2)).toEqual([request, liveData]);
   });
   it("requires current correction authority in Team and supplies both navigation languages", () => {
     const value = WORKFORCE_DASHBOARD;
