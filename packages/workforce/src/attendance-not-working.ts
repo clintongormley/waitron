@@ -10,6 +10,7 @@ import {
   factEvidence,
   followUpGap,
   followUpKey,
+  isTillUseQuestion,
   isTillUseQuestionKey,
   namedTillUse,
   notWorkingTarget,
@@ -72,8 +73,16 @@ export async function closeNotWorking(
     })
     .where(eq(attendanceQuestions.id, question.id));
   await cancelUnclaimedAttendanceMail(tx, question.id);
-  if (!named) return;
-  // The answer covers the till use only; a rota shift merged into its card is asked on its own.
+  if (named) await releaseMergedRotaShifts(tx, question, named.key, at);
+}
+
+/** The answer covers the till use only; a rota shift merged into its card is asked on its own. */
+async function releaseMergedRotaShifts(
+  tx: Transaction,
+  question: QuestionRow,
+  named: string,
+  at: Date,
+): Promise<void> {
   const rows = await tx
     .select()
     .from(attendanceQuestions)
@@ -92,11 +101,26 @@ export async function closeNotWorking(
         active: true,
         inactiveReason: null,
         canonicalQuestionId: null,
-        evidenceKeys: row.evidenceKeys.filter((key) => tillUseOf(key) !== tillUseOf(named.key)),
+        evidenceKeys: row.evidenceKeys.filter((key) => tillUseOf(key) !== tillUseOf(named)),
       })
       .where(eq(attendanceQuestions.id, row.id));
     await reopenAttendanceMail(tx, row.id, at);
   }
+}
+
+/** A request answering a till use's card answers that till use alone; `false` when it answers none. */
+export async function answerTillUseByRequest(
+  tx: Transaction,
+  questionId: string,
+  at: Date,
+): Promise<boolean> {
+  const [question] = await tx
+    .select()
+    .from(attendanceQuestions)
+    .where(eq(attendanceQuestions.id, questionId));
+  if (question!.resolvedByEntryId === null || !isTillUseQuestion(question!)) return false;
+  await releaseMergedRotaShifts(tx, question!, namedTillUse(question!.evidenceKeys)!.key, at);
+  return true;
 }
 
 export interface NotWorkingAnswers {

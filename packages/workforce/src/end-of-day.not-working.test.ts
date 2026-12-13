@@ -568,23 +568,29 @@ describe("a till use answered by a worker's whole-day request", () => {
     expect(asked[0]!.id).not.toBe(card!.id);
   });
 
-  it("asks about a later till use in a rota shift merged into the answered card on its own", async () => {
+  it("asks about a rota shift merged into the answered card on its own", async () => {
     await f.process({ facts: facts() });
     const planned = [await f.rotaShift("2026-01-05T16:00:00Z", "2026-01-05T23:30:00Z")];
+    const rota = `rota:${planned[0]!.id}`;
     await f.process({ facts: facts(), planned });
     const [card] = await f.questions();
     expect(card!.shiftKey).toBe("activity:2026-01-05:after:start");
-    await approve(await answer(addShift("09:00", "10:00")));
+    const request = await answer(addShift("09:00", "10:00"));
+    expect(await open()).toEqual([{ key: rota, evidence: [] }]);
+    const [asked] = await f.questions();
+    expect(
+      (await attendanceMailRows(f.suite.db))
+        .filter((row) => row.status === "pending")
+        .map((row) => row.questionId),
+    ).toEqual([asked!.id]);
+    await approve(request);
+    await f.process({ facts: facts(), planned });
+    expect(await open()).toEqual([{ key: rota, evidence: [] }]);
     const later = "2026-01-05T20:00:00.000Z";
     await f.process({ facts: [...facts(), ...use(later, "r2")], planned });
-    const asked = await f.questions();
-    expect(asked.map((q) => ({ key: q.shiftKey, evidence: q.evidenceKeys }))).toEqual([
-      {
-        key: expect.stringMatching(/^activity:2026-01-05:after:/),
-        evidence: [`order:staff:r2:first:${later}`, `order:staff:r2:latest:${later}`],
-      },
+    expect(await open()).toEqual([
+      { key: rota, evidence: [`order:staff:r2:first:${later}`, `order:staff:r2:latest:${later}`] },
     ]);
-    expect(asked[0]!.id).not.toBe(card!.id);
   });
 
   it("asks again about a till use a shift covered once a break splits that shift around it", async () => {
