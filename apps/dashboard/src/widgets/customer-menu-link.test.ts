@@ -1,4 +1,4 @@
-import { registerIcons } from "@waitron/ui";
+import { registerIcons, type WtIcon } from "@waitron/ui";
 import { render } from "lit";
 import { expect, it } from "vitest";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -17,7 +17,7 @@ it("draws the new-tab mark on a public menu link", async () => {
   document.body.append(host);
   try {
     render(customerMenuLink("https://menu.example.test/lunch"), host);
-    const icon = host.querySelector("a wt-icon")!;
+    const icon = host.querySelector<WtIcon>("a wt-icon")!;
     await icon.updateComplete;
     expect(icon.shadowRoot?.querySelector("path")?.getAttribute("d")).toBeTruthy();
   } finally {
