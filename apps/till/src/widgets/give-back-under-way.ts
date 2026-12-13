@@ -9,6 +9,7 @@ import {
 } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "./supervisor-override-dialog.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import {
   approverRefusal,
   type ApproverRefusal,
@@ -916,7 +917,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   override render() {
     return html`<div class="body-step" data-under-way>${this.#body()}</div>
-      ${
+      ${leavingSheet(
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
@@ -932,8 +933,8 @@ export class TillGiveBackUnderWay extends LitElement {
               }}
               @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>
                 this.#signedIn(event)}
-            ></till-supervisor-override-dialog>`
-      }`;
+            ></till-supervisor-override-dialog>`,
+      )}`;
   }
 }
 declare global {

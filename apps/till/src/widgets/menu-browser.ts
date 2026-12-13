@@ -85,6 +85,7 @@ import {
   type DishTileHandlers,
 } from "./menu-tiles.js";
 import { countedNameStyles } from "./counted-name.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import {
   indexMenu,
   listsSetMenu,
@@ -971,7 +972,7 @@ export class TillMenuBrowser extends LitElement {
             ></till-tender-pay>`
           : nothing
       }
-      ${
+      ${leavingSheet(
         this.pickerProduct
           ? html`<till-modifier-picker
               .product=${this.pickerProduct}
@@ -985,8 +986,8 @@ export class TillMenuBrowser extends LitElement {
                 this.pickerProduct = undefined;
               }}
             ></till-modifier-picker>`
-          : nothing
-      }
+          : nothing,
+      )}
     `;
   }
 }

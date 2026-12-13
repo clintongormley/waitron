@@ -56,9 +56,15 @@ export function askIfPaid(
       signal?.removeEventListener("abort", aborted);
       host.removeEventListener("order-pane-resized", place);
       const surface = sheet.shadowRoot?.querySelector("wt-step-sheet");
+      const gone = surface?.shadowRoot?.querySelector("wt-dialog")?.slideAway();
       if (surface) {
         surface.open = false;
         await surface.updateComplete;
+      }
+      if (gone) {
+        sheet.inert = true;
+        resolve(reply);
+        await gone;
       }
       sheet.remove();
       resolve(reply);

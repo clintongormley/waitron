@@ -56,6 +56,7 @@ import {
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { leavingSheet } from "./leaving-sheet.js";
 
 /** How long an edit lock lasts before the basket says so, so a quick lock does not flicker. */
 const EDITS_PAUSED_NOTE_DELAY_MS = 500;
@@ -822,7 +823,7 @@ export class TillBasket extends LitElement {
       </div>
       ${this.discounts === null ? nothing : discountFoot(this.discounts)}
       ${adjustable === null ? nothing : this.#billAdjust()} ${afterLines}
-      ${
+      ${leavingSheet(
         this.modifierLine && this.#modifierSelection
           ? html`<till-modifier-picker
               .draftParent=${this.draftParent}
@@ -863,8 +864,8 @@ export class TillBasket extends LitElement {
               }}
               >${this.#lineTools(this.modifierLine)} ></till-modifier-picker
             >`
-          : nothing
-      }
+          : nothing,
+      )}
     `;
   }
 

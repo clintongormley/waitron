@@ -81,6 +81,7 @@ import {
 import "./give-back-under-way.js";
 import type { GiveBackUnderWayApi, UnderWayNow } from "./give-back-under-way.js";
 import "./supervisor-override-dialog.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import {
   approverRefusal,
   type ApproverRefusal,
@@ -962,7 +963,7 @@ export class TillGiveBackDialog extends LitElement {
           wrapBack,
           this.#sideways.matches,
         )} </wt-dialog
-      >${
+      >${leavingSheet(
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
@@ -988,8 +989,8 @@ export class TillGiveBackDialog extends LitElement {
                 if (approval !== undefined && !this.sending)
                   void this.#send(approval, event.detail);
               }}
-            ></till-supervisor-override-dialog>`
-      }`;
+            ></till-supervisor-override-dialog>`,
+      )}`;
   }
 }
 declare global {

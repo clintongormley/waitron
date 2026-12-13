@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import { endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -320,6 +320,32 @@ describe("askIfPaid", () => {
     second.one<Input>("wt-input").focus();
     await userEvent.keyboard("{Escape}");
     await expect(second.answer).resolves.toBeNull();
+  });
+
+  it.each([
+    ["slides away", false],
+    ["goes at once", true],
+  ] as const)("Escape answers nothing at once, and the sheet %s", async (_, reduced) => {
+    await commands.emulateReducedMotion(reduced);
+    onTestFinished(() => commands.emulateReducedMotion(false));
+    const { host, sheet, answer } = await ask();
+    sheet.style.setProperty("--wt-duration-move", "9s");
+    const native = nativeDialog(sheet);
+    await slidIn(native);
+    await userEvent.keyboard("{Escape}");
+    await expect(answer).resolves.toBeNull();
+    expect(native.matches(":modal")).toBe(false);
+    if (reduced) {
+      expect(host.querySelector("till-copied-bill-dialog")).toBeNull();
+      return;
+    }
+    expect([sheet.isConnected, sheet.inert, native.matches(":popover-open")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    await endSlide(native, native);
+    await vi.waitFor(() => expect(sheet.isConnected).toBe(false));
   });
 
   it("speaks Spanish", async () => {

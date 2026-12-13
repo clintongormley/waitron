@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { deferred } from "../../test/clock-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { page, userEvent } from "vitest/browser";
-import { inputContentBox } from "@waitron/ui/src/test-helpers.js";
+import { endSlide, inputContentBox } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, measured, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -2546,6 +2546,34 @@ describe("sending", () => {
     await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded in cash"));
     expect(originalBackdrop()).toBe("rgba(0, 0, 0, 0.4)");
     expect(sent(api).override).toEqual({ personId: "boss", pin: "012345" });
+  });
+
+  it("Escape on the approver's PIN closes it at once and it slides away, the refund window still open", async () => {
+    const api = fakeGiveBackApi();
+    answering(api, { needs: ["sale.refund"] });
+    const el = await press(api);
+    await vi.waitFor(() => expect(approval(el)).not.toBeNull());
+    const pin = approval(el)!;
+    pin.style.setProperty("--wt-duration-move", "9s");
+    await pin.updateComplete;
+    const dialog = pin.shadowRoot!.querySelector("wt-dialog")!;
+    await dialog.updateComplete;
+    const native = dialog.shadowRoot!.querySelector("dialog")!;
+    const panel = dialog.querySelector<HTMLElement>("wt-full-screen-panel[rising]")!;
+    await endSlide(native, panel);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    await el.updateComplete;
+    expect(native.matches(":modal")).toBe(false);
+    expect([pin.isConnected, pin.inert, native.matches(":popover-open")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    await endSlide(native, panel);
+    await vi.waitFor(() => expect(pin.isConnected).toBe(false));
+    expect(root(el).querySelector("wt-dialog")!.open).toBe(true);
+    expect(api.giveBack).not.toHaveBeenCalled();
   });
 
   it("asks for an approver holding every right the preview needs, then sends the PIN", async () => {

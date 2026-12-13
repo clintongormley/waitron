@@ -5923,7 +5923,7 @@ export class TillApp extends LitElement {
     }
   }
 
-  #renderBillPaying(): TemplateResult | typeof nothing {
+  #renderBillPaying(): unknown {
     const open = this.billPaying;
     if (open === null || open.openingRefund) return this.#renderBillRefunding();
     const quiet = quietPayOf(open);
@@ -6364,30 +6364,32 @@ export class TillApp extends LitElement {
 
   #renderBillRefunding() {
     const open = this.billRefunding;
-    if (open === null || open.live?.current() === false) return nothing;
-    return renderBillRefunding({
-      open,
-      balance: refundBalance(open, this.billPaying),
-      billLabel:
-        open.surface === "counter"
-          ? this.#counterBillEdit?.name || this.#store.label
-          : this.#shownBill(open.billId, open.surface).label,
-      panelInset: this.#payOrderPanePlacement(open).start,
-      takesCash: this.#takesCash(),
-      permissions: this.permissions,
-      approvers: this.refundApprovers,
-      approverError: this.refundApproverError,
-      choose: (payment) => {
-        this.billRefunding =
-          chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.billRefunding;
-      },
-      retryReasons: () => void this.#loadBillRefundReasons(open.id),
-      ask: (event) => void this.#onRefundContinue(event),
-      close: () =>
-        void this.#navigation.backFromPayChild("refund", () => this.#closeBillRefunding()),
-      approve: (event) => void this.#onRefundApproverConfirm(event),
-      cancelApproval: () => this.#navigation.dismissRefundApproval(),
-    });
+    if (open === null || open.live?.current() === false) return leavingSheet(nothing);
+    return leavingSheet(
+      renderBillRefunding({
+        open,
+        balance: refundBalance(open, this.billPaying),
+        billLabel:
+          open.surface === "counter"
+            ? this.#counterBillEdit?.name || this.#store.label
+            : this.#shownBill(open.billId, open.surface).label,
+        panelInset: this.#payOrderPanePlacement(open).start,
+        takesCash: this.#takesCash(),
+        permissions: this.permissions,
+        approvers: this.refundApprovers,
+        approverError: this.refundApproverError,
+        choose: (payment) => {
+          this.billRefunding =
+            chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.billRefunding;
+        },
+        retryReasons: () => void this.#loadBillRefundReasons(open.id),
+        ask: (event) => void this.#onRefundContinue(event),
+        close: () =>
+          void this.#navigation.backFromPayChild("refund", () => this.#closeBillRefunding()),
+        approve: (event) => void this.#onRefundApproverConfirm(event),
+        cancelApproval: () => this.#navigation.dismissRefundApproval(),
+      }),
+    );
   }
 
   #onNewSale(returnToCounter?: () => void, collected = false): void {
