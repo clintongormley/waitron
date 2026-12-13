@@ -101,6 +101,15 @@ export function roomUsed(inside: Element, room: number): number {
   return Math.max(0, area.scrollTop + area.clientHeight - (area.scrollHeight - room));
 }
 
+export function pageRefusal(
+  error: CounterError | undefined,
+  boxUnreachable: boolean,
+  nfcRefused: boolean,
+): CounterError | undefined {
+  if (error === "boot.error" && boxUnreachable) return undefined;
+  return error ?? (nfcRefused ? "equipment.scan_not_available" : undefined);
+}
+
 /** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or red bands in
  * the page while none is reported. */
 export class RefusalBox implements ReactiveController {

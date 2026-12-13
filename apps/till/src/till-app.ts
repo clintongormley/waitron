@@ -271,7 +271,7 @@ import { TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import { endingRefusals, RefusalBox } from "./widgets/refusal-box.js";
+import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
 import { menuChangedNotice, pendingZonesNotice, updateBanner } from "./widgets/page-notices.js";
 import { pageToasts, showNfcToast } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
@@ -12802,6 +12802,8 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
+    const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
+    const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];
     return html`
@@ -13105,16 +13107,7 @@ export class TillApp extends LitElement {
               </p>`
             : nothing
         }
-        ${this.#refusals.render(
-          refusal,
-          this.#printBill,
-          this.errorKey === "boot.error" && this.#noBoxSpeaks()
-            ? undefined
-            : (this.errorKey ??
-                (this.nfcNotice?.toList && !this.#paySheetOpen()
-                  ? "equipment.scan_not_available"
-                  : undefined)),
-        )}
+        ${this.#refusals.render(refusal, this.#printBill, pageError)}
         ${
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
             ? zoneReadNotice(
