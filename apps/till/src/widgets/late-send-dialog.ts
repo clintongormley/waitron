@@ -81,7 +81,7 @@ export class TillLateSendDialog extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       .check {
-        gap: var(--wt-space-5);
+        gap: var(--wt-space-4);
       }
       .check h3 {
         display: flex;

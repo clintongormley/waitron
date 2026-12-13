@@ -451,6 +451,8 @@ describe("Counter check", () => {
     });
     const root = el.shadowRoot!;
     const headings = [...root.querySelectorAll("h3")];
+    const dining = root.querySelector("wt-choice-tile")!.getBoundingClientRect();
+    expect(headings[1]!.getBoundingClientRect().top - dining.bottom).toBe(16);
     expect.soft(headings.map(words)).toEqual(["Eat here or take away?", "Kitchen closed"]);
     expect.soft(getComputedStyle(headings[0]!).textTransform).toBe("uppercase");
     expect(getComputedStyle(headings[1]!.querySelector("wt-icon")!).color).toBe(
