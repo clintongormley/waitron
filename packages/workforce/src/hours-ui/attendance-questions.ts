@@ -7,14 +7,11 @@ import { MovedItems } from "@waitron/ui/src/moved-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
-import { effectiveClockEntries } from "../attendance-day-edit.js";
 import { attendanceDateInWords } from "./time.js";
 import {
-  questionAttendanceHistory,
-  questionAttendanceProposal,
-  questionRotaSentence,
-  questionSentence,
-} from "./question-history.js";
+  attendanceQuestionBody,
+  attendanceQuestionBodyStyles,
+} from "./attendance-question-body.js";
 import { hoursText } from "./strings.js";
 
 @customElement("workforce-attendance-questions")
@@ -22,6 +19,7 @@ export class AttendanceQuestions extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
+    attendanceQuestionBodyStyles,
     css`
       :host {
         display: flex;
@@ -79,38 +77,6 @@ export class AttendanceQuestions extends LitElement {
       }
       article + article {
         margin-block-start: var(--wt-space-1);
-      }
-      ul {
-        display: grid;
-        gap: var(--wt-space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .sentence {
-        font-size: var(--wt-menu-row-label-size);
-        line-height: 1.45;
-      }
-      .muted {
-        color: var(--wt-color-text-muted);
-      }
-      .short-time {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      li {
-        font-size: var(--wt-menu-row-label-size);
-        line-height: 1.45;
-        overflow-wrap: anywhere;
-      }
-      time {
-        font-variant-numeric: tabular-nums;
-      }
-      .actions {
-        display: grid;
-        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        margin-block-start: calc(var(--wt-space-1) * 1.5);
-        --wt-tap-min: calc(var(--wt-field-height) - var(--wt-space-1));
-        --wt-action-font-size: var(--wt-menu-row-label-size);
       }
       wt-foot-button-bar > wt-button:not([slot]) {
         inline-size: 100%;
@@ -177,94 +143,20 @@ export class AttendanceQuestions extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  #sentence(prompt: AttendancePrompt) {
-    const { history, subject } = prompt;
-    if (subject?.kind === "till-use")
-      return questionSentence(
-        this.locale,
-        "attendance.till_use_question",
-        { eventAt: subject.at, offsetMinutes: subject.offsetMinutes },
-        prompt,
-      );
-    if (subject?.kind === "rota-shift") return questionRotaSentence(this.locale, subject, prompt);
-    if (prompt.kind === "automatic-out") {
-      const out = history.find((entry) => entry.entryId === prompt.automaticEntryId);
-      return out && questionSentence(this.locale, "attendance.automatic_out_question", out, prompt);
-    }
-    if (prompt.kind !== "missing-times" || prompt.missingKinds.join() !== "out") return undefined;
-    const clock = effectiveClockEntries(history);
-    const clockIns = clock.filter(({ entryKind }) => entryKind === "in");
-    return clockIns.length === 1 && !clock.some(({ entryKind }) => entryKind === "out")
-      ? questionSentence(this.locale, "attendance.missing_out_question", clockIns[0]!, prompt)
-      : undefined;
-  }
-
-  #prompt(prompt: AttendancePrompt, pendingProposalEntries: ReadonlySet<string>) {
-    const disabled = this.busy || this.reading || this.blocked || this.leaving;
-    const item = this.inbox?.items.find((candidate) => candidate.id === prompt.itemId);
-    const proposal = prompt.kind === "proposal";
-    const pending = item?.direction === "manager_proposal" && item.status === "waiting-worker";
-    const history = prompt.history.filter((entry) => !pendingProposalEntries.has(entry.entryId));
-    const sentence = this.#sentence({ ...prompt, history });
-    const notWorking = prompt.subject !== undefined;
-    const onlyEdit = prompt.kind === "missing-times" && !notWorking;
-    const lines = notWorking
-      ? []
-      : sentence
-        ? questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? [], {
-            clockTimes: false,
-          })
-        : proposal && item
-          ? questionAttendanceProposal(this.locale, item, prompt.timeZone)
-          : questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? []);
+  #prompt(prompt: AttendancePrompt) {
     return html`<article data-prompt=${prompt.id}>
       ${prompt.businessDay ? html`<h2>${attendanceDateInWords(this.locale, prompt.businessDay)}</h2>` : nothing}
-      ${proposal && !item ? html`<p>${this.#t("attendance.proposal")}</p>` : nothing}
-      ${sentence ? html`<p class="sentence">${sentence}</p>` : nothing}
-      ${prompt.kind === "missing-times" && !sentence ? html`<p class="muted">${this.#t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
-      ${
-        lines.length
-          ? html`<ul role="list">
-              ${lines}
-            </ul>`
-          : nothing
-      }
-      ${proposal && !pending ? html`<p>${this.#t("attendance.question_overtaken")}</p>` : nothing}
-      ${proposal && pending && !item.readyToApply ? html`<p>${this.#t("attendance.sequence_blocked")}</p>` : nothing}
-      <div class="actions">
-        ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${this.#t("attendance.confirm")}</wt-button>` : nothing}
-        ${notWorking ? html`<wt-button data-not-working variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-not-working", { questionId: prompt.questionId })}>${this.#t("attendance.not_working")}</wt-button>` : nothing}
-        ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t("attendance.fix_hours")}</wt-button>` : nothing}
-        ${
-          pending
-            ? html`
-                <wt-button
-                  data-accept
-                  variant=${disabled || !item.readyToApply ? "secondary" : "primary"}
-                  .disabled=${disabled || !item.readyToApply}
-                  @click=${(event: Event) => this.#emit(event, "attendance-decide", { itemId: item.id, action: "accept" })}
-                  >${this.#t("attendance.accept")}</wt-button
-                >
-                <wt-button
-                  data-disagree
-                  variant="secondary"
-                  .disabled=${disabled}
-                  @click=${(event: Event) => this.#emit(event, "attendance-decide", { itemId: item.id, action: "disagree" })}
-                  >${this.#t("attendance.disagree")}</wt-button
-                >
-              `
-            : nothing
-        }
-      </div>
+      ${attendanceQuestionBody({
+        locale: this.locale,
+        prompt,
+        items: this.inbox?.items ?? [],
+        disabled: this.busy || this.reading || this.blocked || this.leaving,
+        emit: (event, type, detail) => this.#emit(event, type, detail),
+      })}
     </article>`;
   }
 
   override render() {
-    const pendingProposalEntries = new Set(
-      this.inbox?.items.flatMap((item) =>
-        item.status === "waiting-worker" ? item.requestEntryIds : [],
-      ),
-    );
     const failure = this.readError;
     const checkResponse = this.canRetryRead && !failure;
     const content = html`<div class="content">
@@ -277,7 +169,7 @@ export class AttendanceQuestions extends LitElement {
       }
       ${this.error ? html`<p role="status">${this.error}</p>` : this.reading && !this.leaving ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), () => this.#emit(null, "retry-attendance"), true, this.busy || this.reading) : nothing}
-      ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt, pendingProposalEntries))}
+      ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
     </div>`;
     return html`
       ${this.inDialog ? content : html`<main>${content}</main>`}

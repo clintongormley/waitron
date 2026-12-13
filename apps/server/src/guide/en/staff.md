@@ -318,7 +318,8 @@ Use **Start break** and **End break** for a pause during your shift. Choose **Cl
 Open **More**, choose your name, then choose **My hours**. Choose **Week**
 or **Month** to compare your recorded time with the rota. Use the arrows beside the period to see
 earlier or later dates, and **Today** to return to this week or month. Open a day to see its rota, recorded
-times, and who added them.
+times, and who added them. On the till, while a question is waiting, **My hours** opens on its day,
+where you can answer it.
 
 In the dashboard, open **My hours** from the side menu. If the menu has a **Team** section,
 you’ll find **My hours** there. Open **Check your times** above the period if you have questions to answer.
@@ -335,7 +336,7 @@ under that shift's clock-out and enter when it started and ended. On a day with 
 fills in that shift's times; select it again to put back the times the window showed when it opened.
 Say why, then choose **Send for approval**. Open the same day to see the request. If the dashboard
 says your hours changed, close the editor and choose **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
-times** on the till or in the dashboard’s **My hours**.
+times** or **My hours** on the till, or in the dashboard’s **My hours**.
 
 ## Compare planned and worked time {#planned-actual}
 

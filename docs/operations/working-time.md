@@ -6,8 +6,9 @@ use the till without clocking in. During your shift, open **More** to start or e
 
 ## Fix a missing or incorrect time
 
-Answer working-time questions when you choose **Clock in**; **Answer later** clocks you in and
-asks again at your next clock-in. For an automatic clock-out, choose
+Answer working-time questions when you choose **Clock in**, or in **My hours** on the till, which
+opens on the day of a waiting question; **Answer later** clocks you in and asks again at your next
+clock-in. For an automatic clock-out, choose
 **That's right**, or **Fix my hours** to request another time. For a till use outside your
 clocked hours, or a rota shift with no clock-in or clock-out, **I wasn't working** closes the
 question and changes no hours. It answers only the till use or shift that question names: another
@@ -17,7 +18,8 @@ and the reason, then send the request.
 
 In the dashboard, open **Team** and choose **To approve** to review requests and approve finished
 days. If a manager proposes a change to your hours, review it in **Check your times** when you
-next clock in, or in the dashboard's **My hours**, and accept it or disagree. Sending a request and accepting a
+next clock in, in **My hours** on the till, or in the dashboard's **My hours**, and accept it or
+disagree. Sending a request and accepting a
 manager's proposal are separate actions. Check the recorded day afterwards.
 
 ## Download the working-time record

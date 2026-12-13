@@ -1027,6 +1027,15 @@ describe("a till use or a rota shift nobody clocked", () => {
     );
   });
 
+  it.each([
+    ["es-ES", "a\u00a0las\u00a016:52"],
+    ["ca-ES", "a\u00a0les\u00a016:52"],
+    ["ca-ES-valencia", "a\u00a0les\u00a016:52"],
+  ])("keeps the till use's hour with its article on one line in %s", async (locale, together) => {
+    const { el } = await mount({ locale, inbox: attendanceInbox([attendanceTillUsePrompt()]) });
+    expect(el.shadowRoot!.querySelector("p.sentence")!.textContent).toContain(together);
+  });
+
   it("names a rota shift nobody clocked by its range, with the till use's two answers", async () => {
     const { el } = await mount({ inbox: attendanceInbox([attendanceRotaPrompt()]) });
     const article = card(el, "rota");
