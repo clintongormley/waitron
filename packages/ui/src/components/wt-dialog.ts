@@ -365,8 +365,10 @@ export class WtDialog extends LitElement {
   @property() heading = "";
   @property({ type: Boolean, attribute: "fixed-heading", reflect: true }) fixedHeading = false;
   @property() description = "";
-  /** Draws an icon-only back before the heading, named by this label; it sends `wt-dialog-back`. */
+  /** Draws an icon-only back before the visible heading, named by this label; it sends
+   * `wt-dialog-back`. A dialog with no `heading` draws no back. */
   @property({ attribute: "back-label" }) backLabel = "";
+  @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   /** The description is only a day or a board's name. */
   @property({ type: Boolean, attribute: "description-subtitle", reflect: true })
   descriptionSubtitle = false;
@@ -865,7 +867,9 @@ export class WtDialog extends LitElement {
 
   private back(event: Event): void {
     event.stopPropagation();
-    this.dispatchEvent(new CustomEvent("wt-dialog-back", { bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent("wt-dialog-back", { bubbles: true, composed: true, detail: {} }),
+    );
   }
 
   private renderHeading() {
@@ -878,6 +882,7 @@ export class WtDialog extends LitElement {
                     class="back"
                     variant="ghost"
                     aria-label=${this.backLabel}
+                    .disabled=${this.backDisabled}
                     @click=${this.back}
                     ><wt-icon name="chevron-left"></wt-icon
                   ></wt-button>`
@@ -892,7 +897,7 @@ export class WtDialog extends LitElement {
     ${
       this.description
         ? html`<p
-            class=${this.backLabel ? "description past-back" : "description"}
+            class=${this.heading && this.backLabel ? "description past-back" : "description"}
             part="description"
             id=${this.descriptionId}
             .textContent=${this.description}

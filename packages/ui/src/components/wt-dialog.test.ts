@@ -382,9 +382,46 @@ test("pressing the back button sends wt-dialog-back once and leaves the dialog o
   await closeReportsDelivered();
   expect(backs).toHaveLength(1);
   expect(backs[0]!.composed).toBe(true);
+  expect((backs[0] as CustomEvent).detail).toEqual({});
   expect(closes).toHaveLength(0);
   expect(el.open).toBe(true);
   expect(el.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+});
+
+test("back-disabled disables the back button, and pressing it sends nothing", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Fix my hours" back-label="Back" back-disabled><p>Body</p></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const backs: Event[] = [];
+  el.addEventListener("wt-dialog-back", (event) => backs.push(event));
+  await expect.element(page.getByRole("button", { name: "Back" })).toBeDisabled();
+  const back = el.shadowRoot!.querySelector<HTMLElement>("wt-button.back")!;
+  back.shadowRoot!.querySelector("button")!.click();
+  expect(backs).toHaveLength(0);
+  (el as unknown as WtDialog).backDisabled = false;
+  await el.updateComplete;
+  await expect.element(page.getByRole("button", { name: "Back" })).toBeEnabled();
+});
+
+test("draws no back button and no back indent without a visible heading", async () => {
+  const plain = (await mount(
+    '<wt-dialog aria-label="Details" description="Thu 26 Nov"><p>Body</p></wt-dialog>',
+  )) as Openable;
+  plain.open = true;
+  await plain.updateComplete;
+  const indent = (el: Element) =>
+    getComputedStyle(el.shadowRoot!.querySelector("[part=description]")!).paddingInlineStart;
+  const without = indent(plain);
+  cleanup();
+  const el = (await mount(
+    '<wt-dialog aria-label="Details" description="Thu 26 Nov" back-label="Back"><p>Body</p></wt-dialog>',
+  )) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-button")).toBeNull();
+  expect(indent(el)).toBe(without);
 });
 
 test("wraps a long unbroken heading inside the dialog at phone width", async () => {
