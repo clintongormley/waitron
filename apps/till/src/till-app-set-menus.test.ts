@@ -11,11 +11,9 @@ import {
   till as tillOf,
 } from "../test/allergy-app-fixture.js";
 import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
-import { t } from "./i18n/t.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { setMenuCopyOf } from "@waitron/shared";
 import {
-  answerOwnReceipt,
   balanceOf,
   cash,
   choosePayWay,
@@ -466,18 +464,19 @@ async function takeawaySetMenuOnCounter(
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     expect(inDialog(el, "[data-quiet-pay-amount]")?.textContent).toContain(money(outstanding));
   }
-  /** Pays €4 of the order in cash, and says what own-receipt question it was asked: on Pay,
-   * before answering it No and taking the cash on the Cash screen's one press, or in the window
-   * the older form opens. */
+  /** Pays €4 in cash and reports the receipt choice Pay offered for that contribution. */
   async function toTakePart(): Promise<string | null> {
     await choosePayWay(el, "contribution");
     await type(el, "amount", "4");
-    const question = () => inDialog(el, "[data-pay-own-receipt]")?.textContent ?? null;
+    const choice = () =>
+      dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        "[data-pay-own-receipt] wt-segmented-control",
+      )?.value ?? null;
     if (!dialog(el)!.quiet) {
       await type(el, "tendered", "4");
       await press(el, "[data-pay-continue]");
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      return question();
+      return choice();
     }
     await expect
       .poll(() => dialog(el)!.checkedQuote?.request.asked.choice)
@@ -485,13 +484,13 @@ async function takeawaySetMenuOnCounter(
         kind: "contribution",
         amount: "4",
       });
-    const asked = question();
-    await answerOwnReceipt(el, "no", { ifUnanswered: true });
+    const selected = choice();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     const takes = vi.mocked(api.takeBillPayment).mock.calls.length;
     await takeCash(el, { tendered: "4" });
     expect(vi.mocked(api.takeBillPayment).mock.calls.length).toBe(takes + 1);
-    return asked;
+    expect(vi.mocked(api.takeBillPayment).mock.calls[takes]![1]).not.toHaveProperty("ownReceipt");
+    return selected;
   }
   return { api, el, counter, pay, toTakePart };
 }
@@ -511,9 +510,7 @@ it.each([undefined, "F1/7"])(
     );
     emit(counter(), "pay-waiting-order", { id: "placed-takeaway" });
     await pay();
-    const question = await toTakePart();
-    if (invoiceNumber === undefined) expect(question).toContain(t("bill_pay.receipt_for_amount"));
-    else expect(question).toBeNull();
+    expect(await toTakePart()).toBe(invoiceNumber === undefined ? "part" : null);
   },
 );
 

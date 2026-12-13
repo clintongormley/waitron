@@ -216,6 +216,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
+  // Null sends a newly needed receipt choice to cash confirmation or holds a separate-machine payment.
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
   @property({ attribute: false }) sentMachineName?: string;
@@ -1281,7 +1282,6 @@ export class TillBillPayDialog extends LitElement {
     const itemsUnpriced = items && checked == null && cashChecked == null;
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
-    const receiptIncomplete = ownReceipt && this.ownReceipt === null;
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
       (!partItems || quote?.refusal == null) &&
@@ -1457,10 +1457,7 @@ export class TillBillPayDialog extends LitElement {
             ? undefined
             : {
                 retry: this.#shownRefusal?.code === "declined",
-                disabled:
-                  checked == null ||
-                  receiptIncomplete ||
-                  this.#heldForEquipment(this.#cardOnReader("card")),
+                disabled: checked == null || this.#heldForEquipment(this.#cardOnReader("card")),
                 run: () => {
                   this.method = "card";
                   void this.#continue();
@@ -1470,7 +1467,7 @@ export class TillBillPayDialog extends LitElement {
             ? undefined
             : {
                 primary: !card && !this.takesManualCard,
-                disabled: cashChecked == null || receiptIncomplete,
+                disabled: cashChecked == null,
                 run: () => this.#quietMethod("cash"),
               },
           manual: !manual
@@ -1480,7 +1477,6 @@ export class TillBillPayDialog extends LitElement {
                 disabled:
                   own.size > 0 ||
                   !this.#canAsk() ||
-                  receiptIncomplete ||
                   (reviewItems && !quoted) ||
                   (this.ownReceiptOffered && this.chosenWay !== "whole" && receipt === null),
                 run: () => this.#quietMethod("manual"),
@@ -1679,6 +1675,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietMethod(method: "cash" | "manual"): void {
+    const receipt = this.#receiptQuote();
+    if (this.ownReceipt === null && receipt !== null && this.#ownReceiptAsked(receipt))
+      this.ownReceipt = false;
     if (method === "cash") {
       // Before cash is chosen, To pay is the card's figure without its tip.
       const quote = this.#openingQuote();
@@ -2374,7 +2373,7 @@ export class TillBillPayDialog extends LitElement {
     if (!this.isConnected || !this.#active || this.busy) return;
     const onReader = asked.card?.entry === "reader";
     if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
-    if (this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
+    if (this.#beforeManual && this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
     if (
       onReader &&
       this.cardReader === "simulator" &&
@@ -2452,7 +2451,6 @@ export class TillBillPayDialog extends LitElement {
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {
     const cash = asked.pay.method === "cash" ? asked.pay : null;
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
-    const unanswered = ownReceiptAsked && this.ownReceipt === null;
     const errors = this.#messages.fieldErrors(new Map());
     const bottom = this.#messages.bottom(errors);
     const onReader = asked.card?.entry === "reader";
@@ -2469,8 +2467,7 @@ export class TillBillPayDialog extends LitElement {
       collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
       showTip: this.tipsEnabled && cash === null,
       busy: this.busy,
-      unanswered,
-      disabled: this.busy || unanswered || this.#heldForEquipment(onReader),
+      disabled: this.busy || this.#heldForEquipment(onReader),
       confirmationLocked: this.confirmationLocked,
       declined: this.#shownRefusal?.code === "declined",
       back: () => this.#backFromChild("confirm"),

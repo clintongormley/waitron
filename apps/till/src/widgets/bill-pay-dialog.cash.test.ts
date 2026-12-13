@@ -1580,7 +1580,7 @@ it("takes on Enter only once the foot is enabled, and once for a held Enter", as
   expect(taken).toEqual([{ quote: el.checkedQuote }]);
 });
 
-it("asks a newly needed own-receipt question in the window and takes nothing until it is answered", async () => {
+it("offers a newly needed separate receipt in confirmation, starting on Part payment", async () => {
   const el = await mount({
     way: "contribution",
     amount: "80.52",
@@ -1604,12 +1604,18 @@ it("asks a newly needed own-receipt question in the window and takes nothing unt
   el.preview = cashFigure("80.52", "9.48");
   await el.updateComplete;
 
-  expect(find(el, "[data-pay-own-receipt]")).not.toBeNull();
+  expect(
+    segmentedButton(
+      el.shadowRoot!,
+      "[data-pay-own-receipt] wt-segmented-control",
+      "part",
+    )!.getAttribute("aria-checked"),
+  ).toBe("true");
   const take = find<HTMLElement & { disabled: boolean }>(el, "[data-pay-confirm]")!;
-  expect(take.disabled).toBe(true);
+  expect(take.disabled).toBe(false);
   take.click();
   await el.updateComplete;
-  expect(taken).toEqual([]);
+  expect(taken).toEqual([{}]);
 });
 
 it("takes cash with change on one press with tips on, asking about no tip", async () => {

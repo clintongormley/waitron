@@ -552,16 +552,23 @@ describe("A part payer's own receipt", () => {
     const seen = confirmed(el);
     await answer(el, "yes");
     expect(ownLine(el)).toBeNull();
-    const question = el.shadowRoot!.querySelector("[data-pay-own-receipt] > p")!;
-    expect(question.textContent).toContain(t("bill_pay.receipt_for_amount"));
+    await expect
+      .element(
+        page.elementLocator(el).getByRole("radiogroup", { name: t("bill_pay.receipt_for_amount") }),
+      )
+      .toBeVisible();
     await confirm(el);
     expect(seen).toEqual([{ ownReceipt: true }]);
   });
 
   it("draws the payer's line inside the question, which names its group", async () => {
     const el = await paying();
-    await answer(el, "yes");
     const question = el.shadowRoot!.querySelector("[data-pay-own-receipt]")!;
+    expect(segmentedButton(el.shadowRoot!, receiptBar, "part")!.getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(question.querySelector("p")).toBeNull();
+    await answer(el, "yes");
     const name = t("bill_pay.receipt_for_amount");
     await expect
       .element(page.elementLocator(el).getByRole("radiogroup", { name, exact: true }))

@@ -68,8 +68,7 @@ the adviser is still to confirm the details:
   wants their own receipt.
 
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
-an own receipt or invoice. In **An amount** on a table bill, a two-option choice starts on **Part payment**,
-while the other eligible payment paths start unanswered. On both paths, the separate option reads
+an own receipt or invoice. The choice starts on **Part payment** for each payer. The separate option reads
 **Separate invoice** while full invoice details apply to the payment and **Separate receipt** otherwise.
 **Receipt instead** clears the payment's invoice details and returns the option to **Separate receipt**
 (`separateDocumentLabel` in `apps/till/src/widgets/pay-own-invoice.ts`).

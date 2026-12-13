@@ -557,6 +557,39 @@ it("records against the card machine picked after the box refused the machine", 
   ]);
 });
 
+it.each([
+  { choice: "Part payment", separate: false, receipt: {} },
+  { choice: "Separate receipt", separate: true, receipt: { ownReceipt: true } },
+])("records $choice on Other card machine", async ({ separate, receipt }) => {
+  const el = await mount({
+    quiet: true,
+    counter: true,
+    counterPay: true,
+    way: "contribution",
+    amount: "30",
+    ownReceiptOffered: true,
+    takesManualCard: true,
+  });
+  const confirmed = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "30.00");
+  const receiptBar = "[data-pay-own-receipt] wt-segmented-control";
+  expect(segmentedButton(root(el), receiptBar, "part")?.getAttribute("aria-checked")).toBe("true");
+  if (separate) {
+    segmentedButton(root(el), receiptBar, "separate")!.click();
+    await el.updateComplete;
+  }
+  await click(el, "[data-quiet-pay-manual]");
+  expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+  await click(el, "[data-pay-continue]");
+  expect(confirmed).toEqual([
+    {
+      quote: el.checkedQuote,
+      manualCard: { entry: "manual", externalProvider: "other" },
+      ...receipt,
+    },
+  ]);
+});
+
 it("explains why recording waits when the bill now needs a receipt choice", async () => {
   const el = await mount({
     quiet: true,
@@ -4212,22 +4245,24 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   }
 
   it.each(PART_WAYS)(
-    "asks on $way with neither answer chosen, and takes nothing until answered",
+    "starts on Part payment for $way and confirms without sending a separate receipt",
     async ({ choice }) => {
       const el = await confirming(choice);
-
       const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
-      const options = answers(el);
-      expect(options.map((option) => [option.value, option.getAttribute("aria-checked")])).toEqual([
-        ["part", "false"],
+
+      expect(
+        answers(el).map((option) => [option.value, option.getAttribute("aria-checked")]),
+      ).toEqual([
+        ["part", "true"],
         ["separate", "false"],
       ]);
-      expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
-      button(el, "[data-pay-confirm]").click();
-      expect(confirmed).toEqual([]);
+      expect(question(el)!.querySelector("p")).toBeNull();
+      expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
       expect(
         root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay-confirm]")!.variant,
-      ).toBe("secondary");
+      ).toBe("primary");
+      await click(el, "[data-pay-confirm]");
+      expect(confirmed).toEqual([{}]);
     },
   );
 
@@ -4242,12 +4277,12 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       separate.click();
       await el.updateComplete;
       if (state === "busy") expect(separate.disabled).toBe(true);
-      expect(selected(el)).toEqual(["false", "false"]);
-      expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
+      expect(selected(el)).toEqual(["true", "false"]);
+      expect(button(el, "[data-pay-confirm]").disabled).toBe(state === "busy");
     },
   );
 
-  it("asks again after going back from confirmation", async () => {
+  it("returns to Part payment after going back from confirmation", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" });
     const { asked, preview } = el;
     await pickReceipt(el, "separate");
@@ -4259,8 +4294,8 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     el.preview = preview;
     await el.updateComplete;
 
-    expect(selected(el)).toEqual(["false", "false"]);
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
+    expect(selected(el)).toEqual(["true", "false"]);
+    expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
   });
 
   it("asks only for the receipt about cash with change, with tips on: no tip from the change, no Tip row", async () => {
@@ -4295,14 +4330,14 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     expect(confirmed[1]).not.toHaveProperty("ownReceipt");
   });
 
-  it("asks again, unanswered, for the next payer", async () => {
+  it("starts the next payer on Part payment after a separate receipt", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" });
     await pickReceipt(el, "separate");
 
     el.paymentAccepted();
     await el.updateComplete;
 
-    expect(selected(el)).toEqual(["false", "false"]);
+    expect(selected(el)).toEqual(["true", "false"]);
   });
 
   it.each(["separate", "part"] as const)(
@@ -4401,7 +4436,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   ] as const)("labels the receipt choices in %s", async (locale, words, labels) => {
     setLocale(locale);
     const el = await confirming({ kind: "contribution", amount: "30.00" });
-    expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
+    expect(root(el).querySelector(receiptBar)).toHaveProperty("label", words);
     expect(answers(el).map((button) => text(button))).toEqual(labels);
   });
 
@@ -4423,7 +4458,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       });
       const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
 
-      expect(text(question(el)!.querySelector("p"))).toBe(`${words}\u2060*`);
+      expect(root(el).querySelector(receiptBar)).toHaveProperty("label", words);
       expect(answers(el).map((button) => text(button))).toEqual(labels);
       await pickReceipt(el, "separate");
       await click(el, "[data-pay-confirm]");

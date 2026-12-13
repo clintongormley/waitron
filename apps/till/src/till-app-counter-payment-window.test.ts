@@ -341,8 +341,7 @@ it("persists the first Counter payment before opening the window, then offers th
       ),
     )
     .toBe("Part payment");
-  expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
-  await answerOwnReceipt(el, "no");
+  expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await enterCash(el, "20");
   expect(text(inDialog(el, "[data-pay-continue]"))).toBe(
     `Took ${money("20.00")} · give ${money("10.00")}`,
@@ -3513,7 +3512,6 @@ it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", a
   const payPath = location.pathname;
   await choosePayWay(el, "contribution");
   await type(el, "amount", "20");
-  await answerOwnReceipt(el, "no", { ifUnanswered: true });
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await press(el, "[data-quiet-pay-cash]");
   history.back();

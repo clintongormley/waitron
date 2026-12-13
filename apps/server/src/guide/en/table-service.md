@@ -1679,10 +1679,9 @@ When you see the refund confirmation on a bill that comes to €0.00, choose **C
 and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
-ask whether they want their own receipt or invoice for that amount. In **An amount**, choose the
-separate document before pressing **Pay**. When Pay asks for the payer’s choice, select
-**Part payment** or the separate document. In both places, the option reads **Separate invoice**
-when the payment has full invoice details and **Separate receipt** otherwise.
+Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
+it. It reads **Separate invoice** when the payment has full invoice details and **Separate
+receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
 
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
 and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
