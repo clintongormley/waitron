@@ -475,5 +475,7 @@ it("widening the Counter removes the phone Menu step and keeps the basket", asyn
   await settledAt(page.index + 1, page.pathname.replace(/\/basket$/, "/menu"));
   await pageAt(1280, 900);
   await settledAt(page.index, page.pathname);
+  await pressForward(el);
+  await settledAt(page.index + 1, page.pathname);
   expect(basketNames(el)).toEqual(["Lunch"]);
 });

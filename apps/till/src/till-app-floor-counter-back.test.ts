@@ -643,3 +643,15 @@ it("Back from the floor to the Counter basket restores the order before the list
     .poll(() => counter(el)?.shadowRoot?.querySelector("till-counter-floor"))
     .toBeTruthy();
 });
+
+it("Back to a basket in an unavailable Counter zone leaves the floor address clean", async () => {
+  const { el } = await onPhone("counter");
+  await startCounterBasket(el);
+  const basket = await settled();
+  history.replaceState(history.state, "", "/pos/tabs/counter/zone/removed/pane/basket");
+  await show(el, "floor");
+  await settledAt(basket.index + 1, "/pos/tabs/floor");
+  await pressBack(el);
+  await settledAt(basket.index, "/pos/tabs/floor");
+  expect(floor(el)).toBeTruthy();
+});

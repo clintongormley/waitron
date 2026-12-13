@@ -48,22 +48,29 @@ export function switchTab(
 export async function restoreTabPage(
   screen: TillNavigationScreen,
   host: LitElement,
-  read: (key: string) => string | null,
+  navigation: TillNavigation,
 ): Promise<void> {
+  const read = (key: string) => navigation.read(key);
   const tab = read("till-tab");
   const zone = read("till-zone");
   if (tab === "counter" && zone !== null && screen.canOpenCounterZone(zone))
     await screen.restoreCounterZone(zone);
   else {
-    if (tab === "counter" && screen.handheld()) return screen.restoreTab("floor", false);
+    if (tab === "counter" && screen.handheld()) {
+      if (read("till-pane")) navigation.writeUrl({ "till-pane": null }, true);
+      return screen.restoreTab("floor", false);
+    }
     const key = screen.resolveScreen(tab);
     if (key === undefined) return;
     screen.restoreTab(key, key === "counter");
   }
   if (tab !== "counter") return;
   await host.updateComplete;
-  if (read("till-tab") === tab && read("till-zone") === zone && !read("till-table"))
-    host.renderRoot.querySelector("till-counter-screen")?.restorePane(read("till-pane"));
+  if (read("till-tab") !== tab || read("till-zone") !== zone || read("till-table")) return;
+  const counter = host.renderRoot.querySelector("till-counter-screen");
+  if (counter?.wide && read("till-pane") === "menu")
+    navigation.writeUrl({ "till-pane": counter.counterFloor ? "basket" : null }, true);
+  counter?.restorePane(read("till-pane"));
 }
 
 /** Whether the floor or the Counter, an order being collected there included, is the page shown,

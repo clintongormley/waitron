@@ -917,7 +917,7 @@ export class TillNavigation {
     } else {
       // A phone's Counter restore gives up if the address changes while its zone loads.
       this.#windowSteps.traversed(true);
-      void tabs.restoreTabPage(this.screen, this.host, (key) => this.read(key));
+      void tabs.restoreTabPage(this.screen, this.host, this);
     }
   }
 
