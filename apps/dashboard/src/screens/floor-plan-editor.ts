@@ -368,7 +368,7 @@ export class FloorPlanEditor extends LitElement {
         overflow-y: auto;
         overscroll-behavior: contain;
       }
-      .layout floor-plan-tables-panel {
+      .side floor-plan-tables-panel {
         padding-inline: var(--wt-space-1);
       }
       .table-slot {

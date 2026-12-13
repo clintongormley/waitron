@@ -57,15 +57,20 @@ function dayWithShifts() {
   return day;
 }
 
-it("shows keyboard focus on the manager's reason field with its existing border", async () => {
+it("thickens the manager's reason border on keyboard focus without moving the field", async () => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
   const root = field(el, "attendanceReason").shadowRoot!;
+  const box = root.querySelector('[part="field"]')!;
+  const height = box.getBoundingClientRect().height;
+  expect(getComputedStyle(box).borderBottomWidth).toBe("1px");
   await userEvent.click(page.elementLocator(root.querySelector("textarea")!));
   await userEvent.keyboard("{Home}");
-  const style = getComputedStyle(root.querySelector('[part="field"]')!);
+  const style = getComputedStyle(box);
   expect(style.borderBottomColor).toBe("rgb(1, 2, 3)");
+  expect(getComputedStyle(box, "::after").borderBottomWidth).toBe("2px");
   expect(style.outlineStyle).toBe("none");
+  expect(box.getBoundingClientRect().height).toBe(height);
 });
 
 it("keeps an added break inside its shift and dates a new overnight shift before sending", async () => {
@@ -824,13 +829,18 @@ describe("attendance correction time and reason", () => {
     host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
     const root = choice().shadowRoot!;
     const trigger = root.querySelector<HTMLButtonElement>("button.trigger")!;
+    const box = root.querySelector('[part="field"]')!;
+    const height = box.getBoundingClientRect().height;
+    expect(getComputedStyle(box).borderBottomWidth).toBe("1px");
     trigger.focus();
     await userEvent.tab();
     await userEvent.tab({ shift: true });
     expect(trigger.matches(":focus-visible")).toBe(true);
-    const style = getComputedStyle(root.querySelector('[part="field"]')!);
+    const style = getComputedStyle(box);
     expect(style.borderBottomColor).toBe("rgb(1, 2, 3)");
+    expect(getComputedStyle(box, "::after").borderBottomWidth).toBe("2px");
     expect(style.outlineStyle).toBe("none");
+    expect(box.getBoundingClientRect().height).toBe(height);
   });
 
   it("a skipped spring minute is refused without rolling it forward", async () => {

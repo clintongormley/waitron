@@ -1527,6 +1527,11 @@ it.each([1440, 390])(
     const row = listRow(el, "m1").getBoundingClientRect();
     expect(bounds.left).toBeCloseTo(row.left, 0);
     expect(bounds.right).toBeCloseTo(row.right, 0);
+    const sheetRoot = sheet(el)?.shadowRoot;
+    if (sheetRoot) {
+      const heading = sheetRoot.querySelector('[part="toggle"] span')!.getBoundingClientRect();
+      expect(bounds.left).toBeCloseTo(heading.left, 0);
+    }
     for (const clip of el.shadowRoot!.querySelectorAll(".side, .table-slot")) {
       const edge = clip.getBoundingClientRect();
       expect(
