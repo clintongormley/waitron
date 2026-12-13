@@ -682,6 +682,11 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 ## A1976. Refusals the person notices
 
+**13 December 2026: A2037 changes where the box goes**
+(`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of
+buttons, the order screen and every window included, a refusal is the restyled red line above them;
+the box stays only where there are none. What follows records A1976 as planned before that.
+
 The owner, 9 December 2026: "that red box isn't very visible. i think we need a more prominent way of
 showing errors, maybe a floating red box?". The owner approved the look the same day; the rules on what a
 refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals that were the red band at the

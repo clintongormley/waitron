@@ -479,9 +479,17 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   table-shortcut band. Drawn and approved; the plan is in the detail.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A1976. Refusals the person notices (owner, 2026-12-09).** The floating red box on the
-  till screens, windows and Dashboard pop-ups that do not have it yet; a table's order and the till's
-  windows with the shared buttons row, Pay included, have it, except the approval window, whose refusals keep the red line.
+- **A2037. One look for each kind of error (owner, 2026-12-13).** Where there is a row of buttons
+  (every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
+  red line above the buttons, restyled bold with the warning sign; a wrong PIN turns the dots red,
+  shakes them and puts "Wrong PIN." in the prompt's place; the floating red box is only for places
+  with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
+  screen and in windows. Spec and full inventory:
+  `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
+
+- **A1976. Refusals the person notices (owner, 2026-12-09).** Redirected by A2037 (13 Dec): the
+  order screen and windows go back to the restyled red line; the floating box stays for the floor
+  map, the boards, the Counter's list and the Dashboard's pop-up refusals.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
 - **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Done and active courses,
@@ -821,6 +829,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   Setup and other staff surfaces onto shared feedback. Till examples include the “Choose where to
   make each dish” line in `dead-ends-section.ts`. After A1976 PR 2, check Finish table’s preparation
   message, the Pay and Split joined field styles and the Department transfers Withdraw refusal.
+  A2037 restyles the shared line these move onto.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
