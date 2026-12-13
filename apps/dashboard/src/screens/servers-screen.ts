@@ -28,7 +28,7 @@ import { resetThisBoxRefusal } from "./reset-this-box-dialog.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { spareDetails, spareLine, spareNeedsAttention } from "./box-status-rows.js";
+import { serverAddress, serverPhoneRow, serverTableCell, webAddress } from "./servers-table.js";
 import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -48,13 +48,6 @@ const JOIN_ENDED = new Set([
   "mirror.membership_full",
 ]);
 
-const STANDING_KEY: Record<ServerRow["standing"], StringKey> = {
-  "serving-primary": "servers.standing.primary",
-  "serving-secondary": "servers.standing.standby",
-  "sell-only": "servers.standing.sell_only",
-  evicted: "servers.standing.removed",
-};
-
 const STANDING_ORDER: Record<ServerRow["standing"], number> = {
   "serving-primary": 0,
   "serving-secondary": 1,
@@ -64,10 +57,6 @@ const STANDING_ORDER: Record<ServerRow["standing"], number> = {
 
 function inStandingOrder(nodes: readonly ServerRow[]): ServerRow[] {
   return [...nodes].sort((a, b) => STANDING_ORDER[a.standing] - STANDING_ORDER[b.standing]);
-}
-
-function webAddress(contactUrl: string): boolean {
-  return /^https?:\/\//i.test(contactUrl) && URL.canParse(contactUrl);
 }
 
 type Action = "remove" | "clear" | "abandon" | "reset";
@@ -134,8 +123,6 @@ export class ServersScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
-      /* The table sizes its columns to their content and scrolls sideways past the screen, so a
-         long address has to be bounded to wrap and keep the row's menu on a phone's screen. */
       wt-data-table::part(server-cell) {
         max-width: max(16ch, 45vw);
         overflow-wrap: anywhere;
@@ -145,6 +132,10 @@ export class ServersScreen extends LitElement {
         flex-wrap: wrap;
         align-items: baseline;
         gap: var(--wt-space-1) var(--wt-space-2);
+      }
+      wt-data-table[phone-rows]::part(table-text-link),
+      wt-data-table[phone-rows]::part(server-address) {
+        overflow-wrap: anywhere;
       }
       wt-data-table::part(server-address) {
         color: var(--wt-color-text);
@@ -855,7 +846,7 @@ export class ServersScreen extends LitElement {
     >
       ${
         this.handoverTarget
-          ? html`<p class="target">${this.#address(this.handoverTarget)}</p>
+          ? html`<p class="target">${serverAddress(this.handoverTarget)}</p>
               <p>${t("servers.handover_intro")}</p>
               ${this.#handoverSent ? html`<p>${t("servers.handover_sent")}</p>` : nothing}
               <p>${t("servers.handover_password")}</p>
@@ -1032,10 +1023,6 @@ export class ServersScreen extends LitElement {
     }
   }
 
-  #address(row: ServerRow): string {
-    return row.contactUrl === "" ? t("servers.no_address") : row.contactUrl;
-  }
-
   /** The dashboard does not know the venue's network name, so any https address is offered. */
   #hasSwitchPage(row: ServerRow): boolean {
     return (
@@ -1085,85 +1072,7 @@ export class ServersScreen extends LitElement {
       {
         key: "server",
         label: t("servers.server"),
-        cell: (row) =>
-          html`<div part="server-cell">
-            <div part="server-line">
-              ${
-                webAddress(row.contactUrl)
-                  ? html`<a
-                      part="table-text-link"
-                      href=${row.contactUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      ><span
-                        part="server-address server-link-address"
-                        data-test=${`address-${row.nodeId}`}
-                        >${row.contactUrl}</span
-                      ></a
-                    >`
-                  : html`<span
-                      part=${row.contactUrl === "" ? "server-address server-no-address" : "server-address"}
-                      data-test=${`address-${row.nodeId}`}
-                      >${this.#address(row)}</span
-                    >`
-              }${
-                row.isSelf
-                  ? html`<span part="server-self" data-test=${`self-${row.nodeId}`}
-                      >${t("servers.this_server")}</span
-                    >`
-                  : nothing
-              }
-            </div>
-            <span part="server-role" data-test=${`role-${row.nodeId}`}
-              >${t(STANDING_KEY[row.standing])}</span
-            >
-            ${
-              row.returnOutstanding
-                ? html`<div
-                    part="server-progress server-warning"
-                    data-test=${`return-${row.nodeId}`}
-                  >
-                    ${t("servers.return_waiting")}
-                  </div>`
-                : nothing
-            }
-            ${
-              row.standing === "sell-only" && row.returnOutstanding
-                ? html`<span part="server-replaced" data-test=${`replaced-note-${row.nodeId}`}
-                    >${t("servers.replaced_note")}
-                    <a
-                      part="table-text-link"
-                      href=${guideHref("servers.handed-over")}
-                      target="_blank"
-                      rel="noopener"
-                      >${t("help.guide_link")}</a
-                    ></span
-                  >`
-                : nothing
-            }
-            ${
-              row.reset === "ordered" && row.standing !== "evicted"
-                ? html`<div part="server-progress" data-test=${`reset-asked-${row.nodeId}`}>
-                    ${t("servers.reset_asked")}
-                  </div>`
-                : nothing
-            }
-            ${
-              this.spare?.peerNodeId === row.nodeId
-                ? html`<div
-                    part="server-progress"
-                    data-test=${`follow-${row.nodeId}`}
-                    data-state=${spareNeedsAttention(this.spare) ? "attention" : "ok"}
-                  >
-                    <span
-                      part=${spareNeedsAttention(this.spare) ? "server-warning" : "server-current"}
-                      >${spareLine(this.spare)}</span
-                    >
-                    ${spareDetails(this.spare).map((line) => html`<div part="server-copy-detail">${line}</div>`)}
-                  </div>`
-                : nothing
-            }
-          </div>`,
+        cell: (row) => serverTableCell(row, this.spare),
       },
       {
         key: "actions",
@@ -1200,7 +1109,7 @@ export class ServersScreen extends LitElement {
           const selfReset = this.#selfResetAction(row);
           return actions.length === 0 && !handover && !switchLabel && selfReset === nothing
             ? nothing
-            : html`<wt-row-actions label=${`${t("servers.actions")}: ${this.#address(row)}`}
+            : html`<wt-row-actions label=${`${t("servers.actions")}: ${serverAddress(row)}`}
                 >${handover ? html`<wt-button icon="menu-move" data-test=${`handover-${row.nodeId}`} @click=${() => this.#openHandover(row)}>${t("servers.hand_over")}</wt-button>` : nothing}${switchLabel ? html`<wt-button icon="menu-move" data-test=${`switch-label-${row.nodeId}`} @click=${(event: Event) => this.#openSwitchLabel(row, event)}>${t("servers.switch_label")}</wt-button>` : nothing}${ordinary.map(item)}${rowActionTail(handover || switchLabel || ordinary.length > 0, [...tail.map(item), selfReset])}</wt-row-actions
               >`;
         },
@@ -1261,7 +1170,7 @@ export class ServersScreen extends LitElement {
       .open=${target !== null}
       .impact=${
         target && {
-          target: { id: target.nodeId, name: this.#address(target) },
+          target: { id: target.nodeId, name: serverAddress(target) },
           ends: [],
           removes: [],
           refusals: [],
@@ -1293,7 +1202,7 @@ export class ServersScreen extends LitElement {
       ${
         target &&
         html`
-          <p class="target" data-test=${`${action}-address`}>${this.#address(target)}</p>
+          <p class="target" data-test=${`${action}-address`}>${serverAddress(target)}</p>
           <p
             class=${action === "clear" ? "explanation clear-explanation" : "explanation"}
             data-test=${`${action}-warning`}
@@ -1335,7 +1244,7 @@ export class ServersScreen extends LitElement {
       ${
         target === null
           ? nothing
-          : html`<p class="target" data-test=${`${action}-address`}>${this.#address(target)}</p>
+          : html`<p class="target" data-test=${`${action}-address`}>${serverAddress(target)}</p>
               <p class="explanation" data-test=${`${action}-warning`}>${t(keys.explanation)}</p>
               ${
                 this.#wipingWithLoss(action, target)
@@ -1447,6 +1356,7 @@ export class ServersScreen extends LitElement {
         aria-label=${t("servers.title")}
         .rows=${this.servers}
         .columns=${this.#columns()}
+        .phoneRow=${(row: ServerRow) => serverPhoneRow(row, this.spare)}
         .rowKey=${(row: ServerRow) => row.nodeId}
         .loading=${this.loading && this.servers.length === 0}
         .loadingMessage=${t("servers.loading")}

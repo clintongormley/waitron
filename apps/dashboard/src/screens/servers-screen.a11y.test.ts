@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { afterEach, onTestFinished, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import "./servers-screen.js";
@@ -138,7 +139,10 @@ async function openClear(el: ServersScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("servers-screen a11y (%s theme)", (theme) => {
-  it("renders the list of servers accessibly", async () => {
+  it.each([390, 1280])("renders the list of servers accessibly at %i px", async (width) => {
+    const size = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...size));
+    await page.viewport(width, 900);
     const { el, host } = await mountWidget<ServersScreen>(
       "dashboard-servers-screen",
       {

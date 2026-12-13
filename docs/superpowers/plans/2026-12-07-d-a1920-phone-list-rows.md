@@ -21,3 +21,7 @@ Ship the shared phone layout with Users first. Each cut fits three hours to its 
 - **5 onward. Other lists** (each cut 90–180 / 40–90). Check app and module routes and nested lists. Cover catalog, menus/publications/structure, roles, departments, periods, stations, languages/themes, orders, invoices, alerts, filing, handover/backup, devices and print work. Reports (including Sales, Overview, Planned vs actual and Adjustment totals), form grids and pickers retain their own layouts. Record a phone check for every item list. See the [Staff roles, Access roles and Prep stations cut](2026-12-12-n-a1920-roles-and-stations-phone.md), the [Departments and zones cut](2026-12-12-n-a1920-departments-and-zones-phone.md) and the [Menus, Set menus, Extras and Options cut](2026-12-12-n-a1920-menus-and-extras-phone.md).
 
 Start each cut red. Verify en/es at 390 and 1440 in both themes, update affected guides and backlog, and send Lane P the pictures and `Design rule change:` line, including the moved helper path.
+
+The [A2034 cut (b) plan](2026-12-13-d-a2034-remaining-phone-lists.md) covers Units, Translations,
+Themes, Servers and Scheduled versions. Cut (c) covers Bookings, Purchases and the nested Units
+products list.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, onTestFinished, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -114,7 +114,14 @@ async function settle(el: MenuPublicationsPanel): Promise<void> {
 }
 
 describe.each(["light", "dark"] as const)("menu publications (%s)", (theme) => {
-  it.each(states)("renders %s accessibly", async (state) => {
+  it.each(
+    states.flatMap((state) =>
+      (state === "listed" ? [390, 1280] : [390]).map((width) => [state, width] as const),
+    ),
+  )("renders %s accessibly at %i px", async (state, width) => {
+    const size = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...size));
+    await page.viewport(width, 900);
     setLocale("en");
     const { el, host } = await mountWidget<MenuPublicationsPanel>(
       "dashboard-menu-publications",

@@ -969,7 +969,7 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     const table = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
       "wt-data-table[data-test=languages]",
     )!;
-    await vi.waitFor(() => expect(table.columns).toHaveLength(width === 390 ? 2 : 3));
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
     await table.updateComplete;
     return { client, el, table };
   }

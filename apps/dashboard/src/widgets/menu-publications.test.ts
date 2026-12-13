@@ -2054,3 +2054,25 @@ it("A498 shows only waiting schedules without a status column and opens a compac
     schedule.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
   ).toBeLessThanOrEqual(480);
 });
+
+it("keeps the repeated time and schedule menu together in the phone row", async () => {
+  const size = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const el = await mount(stubApi(), { preview: draftPreview() });
+    const versions = table(el);
+    await expect.poll(() => versions.hasAttribute("phone-rows")).toBe(true);
+    const row = versions.shadowRoot!.querySelector('[data-row-key="v-lunch-4"]')!;
+    expect(row.querySelector('[part="phone-row-title"]')?.textContent).toContain("4");
+    expect(row.querySelector('[part="phone-row-detail"]')?.textContent).toMatch(
+      /02:30 \(UTC\+01:00\)/,
+    );
+    await userEvent.click(rowMenu(el, "v-lunch-4")!.shadowRoot!.querySelector("button")!);
+    expect(rowActions(el, "v-lunch-4")).toEqual([
+      "move-v-lunch-4: Change time…",
+      "cancel-v-lunch-4: Cancel this version…",
+    ]);
+  } finally {
+    await page.viewport(...size);
+  }
+});

@@ -1146,8 +1146,6 @@ describe("servers screen clearing", () => {
 });
 
 describe("servers screen at phone width", () => {
-  // The screen wraps a long address, so the table overflows only when narrower and with larger text.
-  // Larger text makes each row tall, so the fixture keeps one menu row inside an 844 px window.
   const phoneListing: ServerListing = {
     term: 3,
     nodes: [
@@ -1160,7 +1158,7 @@ describe("servers screen at phone width", () => {
     ],
   };
   it.each(["en-GB", "es-ES"])(
-    "keeps every row's menu on screen and uncovered at 300 px with larger text while the other columns scroll sideways (%s)",
+    "keeps addresses, standing and menus on screen at 300 px with larger text (%s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -1178,7 +1176,18 @@ describe("servers screen at phone width", () => {
         expect(family).not.toBe("");
         host.style.setProperty("--wt-font-family", `Verdana, ${family}`);
         await flush(el);
-        expectRowMenusOnScreen(el.shadowRoot!.querySelector("wt-data-table")!, 2);
+        const table = el.shadowRoot!.querySelector("wt-data-table")!;
+        await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+        const rows = table.shadowRoot!.querySelectorAll('[part="phone-row"]');
+        expect(rows[1]!.querySelector('[part="phone-row-title"] a')?.getAttribute("href")).toBe(
+          phoneListing.nodes[1]!.contactUrl,
+        );
+        expect(rows[1]!.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe(
+          t("servers.standing.standby"),
+        );
+        const scroll = table.shadowRoot!.querySelector(".scroll")!;
+        expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+        expectRowMenusOnScreen(table, 2, "wt-row-actions", false);
       } finally {
         setLocale(before);
         await page.viewport(width, height);

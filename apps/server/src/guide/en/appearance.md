@@ -361,13 +361,10 @@ nothing until you fix it.
 
 ## The venue's themes {#themes}
 
-The **Themes** card lists every theme the venue has, Waitron's first. Each row shows the theme's
-**Name**, its **Colours** and its **Status**. The colours are three dots: the brand colour, then
-the page colour of the light version and of the dark version. When the card is narrow, as on a
-phone or beside the side menu on a small screen, it leaves the colours out, and on a phone the
-status tags sit after the theme's name instead of in a column of their own. The status tags say
-which theme is **In use** and how many of a theme's colours and text sizes are hard to read, such as "2 hard to
-read". Waitron's theme carries the tag **Built in**.
+The **Themes** card lists every theme the venue has, Waitron's first. In the wide table, the
+**Colours** column shows three dots for the brand colour and the light and dark page colours.
+In a narrow list, **In use** sits at the end of the name. You can see **Built in** or a warning
+such as “2 hard to read” underneath the name.
 
 A **Manager** or an **Admin** can choose **Add theme** above the table to start with Waitron's
 choices. Select a theme you added to edit it, or open a row's actions menu to work with a theme

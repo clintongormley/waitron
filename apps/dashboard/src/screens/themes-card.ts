@@ -1,3 +1,4 @@
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -42,19 +43,6 @@ export type ThemeEdit = { id: string } | { kind: "new" };
 const WAITRON_KEY = "waitron";
 const PRIMARY = "--wt-color-primary";
 const BG = "--wt-color-bg";
-/** Card widths, in px, measured with `wrap-to-fit` in Spanish, the wider of the two languages: the
- * four columns need a 429 px card and Name, Status and Actions a 360 px one. Each threshold leaves
- * about a tenth more for a larger font. */
-const COLOURS_FROM = 480;
-const STATUS_COLUMN_FROM = 400;
-
-type Band = "colours" | "status" | "narrow";
-
-function bandOf(width: number): Band {
-  if (width >= COLOURS_FROM) return "colours";
-  return width >= STATUS_COLUMN_FROM ? "status" : "narrow";
-}
-
 interface Row {
   key: string;
   name: string;
@@ -64,6 +52,42 @@ interface Row {
   warnings: number;
   /** null on Waitron's row. */
   view: ThemeView | null;
+}
+
+function themeName(row: Row) {
+  return html`<span part="name" data-test=${`theme-row-${row.key}`}>${row.name}</span>`;
+}
+
+function builtInTag(row: Row) {
+  return row.builtIn
+    ? html`<wt-lozenge part="row-badge" tone="neutral" data-test="tag-built-in"
+        >${t("appearance.built_in")}</wt-lozenge
+      >`
+    : nothing;
+}
+
+function inUseTag(row: Row) {
+  return row.inUse
+    ? html`<wt-lozenge part="row-badge" tone="current" data-test="tag-in-use"
+        >${t("appearance.in_use")}</wt-lozenge
+      >`
+    : nothing;
+}
+
+function warningTag(row: Row) {
+  return row.warnings > 0
+    ? html`<wt-lozenge part="row-badge" tone="warning" data-test="tag-hard-to-read"
+        >${countOf("appearance.hard_to_read_count", row.warnings)}</wt-lozenge
+      >`
+    : nothing;
+}
+
+function themePhoneRow(row: Row) {
+  return {
+    title: themeName(row),
+    end: row.inUse ? inUseTag(row) : undefined,
+    detail: phoneRowJoined([builtInTag(row), warningTag(row)], " · "),
+  };
 }
 
 interface Switching {
@@ -165,45 +189,18 @@ export class ThemesCard extends LitElement {
   @property({ attribute: false }) canEdit = false;
   /** The stored theme the Look card's editor has open. */
   @property({ attribute: false }) editingId: string | null = null;
-  @state() private band: Band | null = null;
   @state() private submitting = false;
   @state() private switching: Switching | null = null;
   @state() private switchError = "";
   @state() private deleting: { id: string; name: string } | null = null;
   @state() private deleteError = "";
   #opener: HTMLElement | null = null;
-  /** Waits a frame: the new columns change the card's height, and a change made inside the
-   * callback makes Chromium report "ResizeObserver loop completed with undelivered notifications". */
-  readonly #resize = new ResizeObserver(([entry]) => {
-    const band = bandOf(entry!.contentRect.width);
-    cancelAnimationFrame(this.#frame);
-    if (band === this.band) return;
-    this.#frame = requestAnimationFrame(() => {
-      this.band = band;
-    });
-  });
-  #frame = 0;
-
   constructor() {
     super();
     new LocaleChangeController(this);
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#resize.observe(this);
-  }
-
-  override disconnectedCallback(): void {
-    this.#resize.disconnect();
-    cancelAnimationFrame(this.#frame);
-    super.disconnectedCallback();
-  }
-
   override willUpdate(changed: PropertyValues<this>): void {
-    if (this.band === null && this.isConnected) {
-      this.band = bandOf(this.getBoundingClientRect().width);
-    }
     if (changed.has("canEdit") && !this.canEdit) {
       this.switching = null;
       this.deleting = null;
@@ -211,26 +208,13 @@ export class ThemesCard extends LitElement {
   }
 
   #columns(): DataTableColumn<Row>[] {
-    const band = this.band ?? "narrow";
-    const statusColumn = band !== "narrow";
     const columns: DataTableColumn<Row>[] = [
       {
         key: "name",
         label: t("appearance.themes_name"),
-        cell: (row) =>
-          html`<span part="name-cell"
-            ><span part="name" data-test=${`theme-row-${row.key}`}>${row.name}</span>${
-              row.builtIn
-                ? html`<wt-lozenge part="row-badge" tone="neutral" data-test="tag-built-in"
-                    >${t("appearance.built_in")}</wt-lozenge
-                  >`
-                : nothing
-            }${statusColumn ? nothing : this.#status(row, true)}</span
-          >`,
+        cell: (row) => html`<span part="name-cell">${themeName(row)}${builtInTag(row)}</span>`,
       },
-    ];
-    if (band === "colours") {
-      columns.push({
+      {
         key: "colours",
         choosable: "shown",
         label: t("appearance.themes_colours"),
@@ -239,16 +223,17 @@ export class ThemesCard extends LitElement {
             (colour) =>
               html`<span part="chip" aria-hidden="true" style="background:${colour}"></span>`,
           ),
-      });
-    }
-    if (statusColumn) {
-      columns.push({
+      },
+      {
         key: "status",
         choosable: "shown",
         label: t("appearance.themes_status"),
-        cell: (row) => this.#status(row),
-      });
-    }
+        cell: (row) =>
+          row.inUse || row.warnings > 0
+            ? html`<span part="tags">${inUseTag(row)}${warningTag(row)}</span>`
+            : nothing,
+      },
+    ];
     if (this.canEdit) {
       columns.push({
         key: "actions",
@@ -455,26 +440,6 @@ export class ThemesCard extends LitElement {
       ></wt-delete-dialog>`;
   }
 
-  #status(row: Row, afterName = false): TemplateResult | typeof nothing {
-    const tags: TemplateResult[] = [];
-    if (row.inUse) {
-      tags.push(
-        html`<wt-lozenge part="row-badge" tone="current" data-test="tag-in-use"
-          >${t("appearance.in_use")}</wt-lozenge
-        >`,
-      );
-    }
-    if (row.warnings > 0) {
-      tags.push(
-        html`<wt-lozenge part="row-badge" tone="warning" data-test="tag-hard-to-read"
-          >${countOf("appearance.hard_to_read_count", row.warnings)}</wt-lozenge
-        >`,
-      );
-    }
-    if (tags.length === 0) return nothing;
-    return afterName ? html`${tags}` : html`<span part="tags">${tags}</span>`;
-  }
-
   override render() {
     if (this.list === undefined) return nothing;
     return html`${settingsCard({
@@ -498,6 +463,7 @@ export class ThemesCard extends LitElement {
         columnPositionLabel=${t("table.column_position")}
         .rows=${rowsOf(this.list)}
         .columns=${this.#columns()}
+        .phoneRow=${themePhoneRow}
         .rowKey=${(row: Row) => row.key}
         .rowClick=${
           this.canEdit
