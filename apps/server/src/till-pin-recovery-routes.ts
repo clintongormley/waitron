@@ -46,13 +46,11 @@ export function mountTillPinRecoveryRoutes(
       if (step === "request" && !(await pinRecovery.mailAvailable()))
         throw new AppError("account_action.delivery_unavailable", {});
       const replyReady = delay(20);
+      const code = typeof body.code === "string" && /^[0-9]{6}$/.test(body.code) ? body.code : null;
       let pinHash: string | undefined;
-      if (
-        step === "complete" &&
-        typeof body.pin === "string" &&
-        typeof body.code === "string" &&
-        !isSharedDisplay(proof.device.formFactor)
-      ) {
+      if (step === "complete" && code !== null && !isSharedDisplay(proof.device.formFactor)) {
+        if (typeof body.pin !== "string" || /\D/.test(body.pin))
+          throw new AppError("profile.invalid", { field: "pin" });
         assertPinLength(body.pin);
         pinHash = await hashPinAsync(body.pin);
       }
@@ -67,8 +65,8 @@ export function mountTillPinRecoveryRoutes(
             await queueAccountRecovery(tx, { email, purpose: "pin_recovery" });
           return true;
         }
-        if (typeof body.code !== "string") return false;
-        const input = { email, code: body.code, keyRing: pinRecovery.keyRing };
+        if (code === null) return false;
+        const input = { email, code, keyRing: pinRecovery.keyRing };
         if (step === "check") return checkPinRecoveryCode(tx, input);
         if (pinHash === undefined) return false;
         return completePinRecoveryByCode(tx, { ...input, pinHash });

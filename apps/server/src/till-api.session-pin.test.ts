@@ -138,7 +138,7 @@ it("refuses recovery from a kitchen display", async () => {
 });
 
 it("recovers a PIN from a queued code without signing the person in", async () => {
-  const app = mountApp(undefined, pinRecovery);
+  const app = mountApp(createPinThrottle({ now: () => 1_000_000 }), pinRecovery);
   const cookie = await tillCookie();
   const email = "till-pin-recovery@example.test";
   const [staff] = await seedPersons(suite.db, {
@@ -167,6 +167,9 @@ it("recovers a PIN from a queued code without signing the person in", async () =
   }
   expect((await signIn(app, cookie, { personId: staff!.id, pin: "4321" })).status).toBe(429);
   expect((await recover(app, "check", cookie, { email, code })).status).toBe(204);
+  const nonNumeric = await recover(app, "complete", cookie, { email, code, pin: "abcd" });
+  expect(nonNumeric.status).toBe(400);
+  expect(await nonNumeric.json()).toMatchObject({ error: { code: "profile.invalid" } });
   watchDerivations("2468", () =>
     withTransaction(suite.db, async (tx) => {
       await tx.select({ id: outgoingMail.id }).from(outgoingMail).limit(1);
@@ -178,6 +181,20 @@ it("recovers a PIN from a queued code without signing the person in", async () =
   expect(completed.headers.getSetCookie()).toEqual([]);
   expect((await app.request("/api/session", { headers: { cookie } })).status).toBe(401);
   expect((await signIn(app, cookie, { personId: staff!.id, pin: "2468" })).status).toBe(200);
+});
+
+it("refuses a malformed recovery code before deriving the new PIN", async () => {
+  const app = mountApp(undefined, pinRecovery);
+  const cookie = await tillCookie();
+  watchDerivations("2468");
+  const response = await recover(app, "complete", cookie, {
+    email: "malformed-code@example.test",
+    code: "bad",
+    pin: "2468",
+  });
+  await watchedOrder();
+  expect(response.status).toBe(400);
+  expect(watchedDerivationCount()).toBe(0);
 });
 
 it("gives an unknown recovery address the same acknowledgement and queues no mail", async () => {

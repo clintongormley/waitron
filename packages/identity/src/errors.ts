@@ -73,7 +73,8 @@ declare module "@waitron/shared" {
     "person.transition_invalid": Record<string, never>;
     /** The request or its proof cannot authorize this account action. */
     "account_action.invalid": Record<string, never>;
-    /** Only the PIN recovery address limit includes the time left in its block. */
+    /** A flood guard or recovery-code attempt limit refused the request. Only the PIN recovery
+     * address limit includes the remaining wait. */
     "account_action.rate_limited": { retryAfterSeconds?: number };
     /** Neither the session's operator nor any supplied override holds the required permission. */
     "authorization.not_permitted": { permission: string };
