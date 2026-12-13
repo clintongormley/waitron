@@ -89,7 +89,7 @@ export function floorWaitingDialog(
         slot="cancel"
         ?data-clear-cancel=${clear}
         ?data-move-cancel=${!clear}
-        variant=${clear ? "secondary" : "ghost"}
+        variant="secondary"
         @click=${actions.close}
       >
         ${t("action.cancel")}

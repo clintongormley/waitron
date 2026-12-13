@@ -187,6 +187,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       "Mark it moved once it stands, is put away or is taken apart as the new layout has it.",
     );
     expect(dialog.querySelector("[data-move-cancel]")!.textContent!.trim()).toBe("Cancel");
+    expect(dialog.querySelector("[data-move-cancel]")!.getAttribute("variant")).toBe("secondary");
     expect(dialog.querySelector("[data-mark-moved]")!.textContent!.trim()).toBe("Mark moved");
     expect(opened).toEqual([]);
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
