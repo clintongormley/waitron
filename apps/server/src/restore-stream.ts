@@ -89,6 +89,9 @@ export interface PreparedStream {
   generation: string;
   sourceId: string;
   venue: RestoredVenue;
+  /** Only when asked with `readLastWrite`: the generation's newest object, on the location's own
+   * clock; null when it holds none or could not be listed. */
+  lastWrittenAt?: Date | null;
   /** Removes this preparation's scratch folder. */
   discard(): Promise<void>;
 }
@@ -134,7 +137,8 @@ export async function measureBucketSkew(
 /**
  * Refuses a generation whose newest object is younger than {@link LIVE_WINDOW_MS} on the bucket's
  * clock, unless the operator confirmed the old box is gone. This box's clock is corrected by the
- * measured difference first; when that cannot be measured, the operator must confirm.
+ * measured difference first; when that cannot be measured, the operator must confirm. Answers the
+ * newest object it read, or undefined when `oldBoxGone` skipped the read.
  */
 export async function refuseIfSourceLive(args: {
   store: ObjectStore;
@@ -142,18 +146,19 @@ export async function refuseIfSourceLive(args: {
   generation: string;
   now: () => Date;
   oldBoxGone: boolean;
-}): Promise<void> {
-  if (args.oldBoxGone) return;
+}): Promise<Date | null | undefined> {
+  if (args.oldBoxGone) return undefined;
   // Every level, not only the two the supervisor reads: compaction to higher levels and the weekly
   // full copy run on their own schedules, and nothing here has established that a live
   // generation's newest file is always at level 0 or 1.
   const newest = await newestUpload(args.store, args.generation);
-  if (newest === null) return;
+  if (newest === null) return null;
   const skewMs = await measureBucketSkew(args.store, args.now);
   if (skewMs === null) throw new AppError("restore.stream_source_unchecked", { reason: "clock" });
   if (args.now().getTime() + skewMs - newest.getTime() < LIVE_WINDOW_MS) {
     throw new AppError("restore.stream_source_live", { lastChangeAt: newest.toISOString() });
   }
+  return newest;
 }
 
 /**
@@ -406,20 +411,31 @@ async function openBucketCopy(
  * Verify, download and unlock the selected copy before placement. Each attempt owns its scratch
  * folder so a failed preparation can discard it.
  */
-export async function prepareStreamRestore(deps: PrepareStreamDeps): Promise<PreparedStream> {
+export async function prepareStreamRestore(
+  deps: PrepareStreamDeps & { readLastWrite?: boolean },
+): Promise<PreparedStream> {
   const { bucket, store, body, masterKey, recoveryKey, sourceId } = await openBucketCopy(
     deps,
     deps.openStore ?? createS3FolderStore,
     deps.signal,
   );
   const { streamId, generation, nodeId } = body;
-  await refuseIfSourceLive({
+  const checked = await refuseIfSourceLive({
     store,
     streamId,
     generation,
     now: deps.now,
     oldBoxGone: deps.oldBoxGone,
   });
+  const lastWrite =
+    deps.readLastWrite === true
+      ? {
+          lastWrittenAt:
+            checked !== undefined
+              ? checked
+              : await newestUpload(store, generation).catch(() => null),
+        }
+      : {};
 
   const scratch = await scratchFolder(deps.stateDir, SCRATCH);
   const discard = () => rm(scratch, { recursive: true, force: true });
@@ -468,7 +484,7 @@ export async function prepareStreamRestore(deps: PrepareStreamDeps): Promise<Pre
       entries.find((entry) => entry.name === "node.dump")?.bytes,
     );
     deps.log("info", "restore.stream_prepared", { generation });
-    return { databasePath, entries, nodeId, generation, sourceId, venue, discard };
+    return { databasePath, entries, nodeId, generation, sourceId, venue, ...lastWrite, discard };
   } catch (error) {
     await discard();
     throw error;

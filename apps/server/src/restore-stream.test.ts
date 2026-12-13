@@ -931,6 +931,60 @@ describe("refuseIfSourceLive", () => {
   });
 });
 
+describe("a Review's last write on the backup location", () => {
+  const ELEVEN_MINUTES_AGO = new Date(NOW.getTime() - 11 * 60_000);
+  const generationListings = (store: MemoryObjectStore) =>
+    store.calls.filter(
+      (call) => call.operation === "list" && call.key === generationPrefix(GENERATION),
+    ).length;
+
+  it("a Review reads when the location was last written from the same listing as its live check", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    const prepared = await prepareStreamRestore({
+      ...(await prepareDeps(store)),
+      readLastWrite: true,
+    });
+    try {
+      expect(prepared.lastWrittenAt).toEqual(ELEVEN_MINUTES_AGO);
+      expect(generationListings(store)).toBe(1);
+    } finally {
+      await prepared.discard();
+    }
+  });
+
+  it("a Review whose live check was skipped lists once for the last write", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    const prepared = await prepareStreamRestore({
+      ...(await prepareDeps(store, { oldBoxGone: true })),
+      readLastWrite: true,
+    });
+    try {
+      expect(prepared.lastWrittenAt).toEqual(ELEVEN_MINUTES_AGO);
+      expect(generationListings(store)).toBe(1);
+    } finally {
+      await prepared.discard();
+    }
+  });
+
+  it("a location that cannot be listed for the last write answers none", async () => {
+    const store = await bucket({ lastChangeAt: ELEVEN_MINUTES_AGO });
+    store.failNext({
+      operation: "list",
+      key: generationPrefix(GENERATION),
+      error: new Error("denied"),
+    });
+    const prepared = await prepareStreamRestore({
+      ...(await prepareDeps(store, { oldBoxGone: true })),
+      readLastWrite: true,
+    });
+    try {
+      expect(prepared.lastWrittenAt).toBeNull();
+    } finally {
+      await prepared.discard();
+    }
+  });
+});
+
 // #642: an archive whose database holds bucket settings runs the same check.
 describe("refuseIfArchiveSourceLive", () => {
   const VAULT_KEY = Buffer.alloc(32, 5).toString("base64");

@@ -38,6 +38,8 @@ export interface RecoveryBackupPreview {
   /** A bucket generation can contain several points; activation binds the bytes before migration. */
   readonly activationSourceId?: string;
   readonly createdAt: string;
+  /** A bucket's newest object, ISO, on the location's own clock; absent when none was read. */
+  readonly locationWrittenAt?: string;
   readonly environment: "preproduction" | "production";
   readonly nodeId: string;
   readonly nodeRecoveryKeyName: string | null;
@@ -128,12 +130,17 @@ export async function previewRecoveryArchive(
 export async function previewRecoveryStream(
   deps: PrepareStreamDeps & CopyTargeted<EntryValidationDeps>,
 ): Promise<RecoveryBackupPreview> {
-  const prepared = await prepareStreamRestore(deps);
+  const prepared = await prepareStreamRestore({ ...deps, readLastWrite: true });
   try {
     const copy = await validateDatabaseEntries(prepared.entries, prepared.databasePath, deps);
     const activationSourceId = copy.sourceId;
     const preview = await readRecoveryCopyPreview(copy, prepared.sourceId, deps);
-    return { ...preview, activationSourceId };
+    const written = prepared.lastWrittenAt;
+    return {
+      ...preview,
+      activationSourceId,
+      ...(written == null ? {} : { locationWrittenAt: written.toISOString() }),
+    };
   } finally {
     await prepared.discard();
   }
