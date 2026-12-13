@@ -38,7 +38,8 @@ The "sent dishes selected" mock-up of 12 Dec, in light and dark (shown to the ow
   change (`split-after-print.ts:80`, read).
 - **Discount.** Free or a percentage, given to each dish. No € amount for several: it could mean each or shared, and the
   whole-bill discount already takes an amount. (My call.)
-- **Approval.** One PIN. Each dish's record names the approver.
+- **Approval.** One PIN. Each dish's record names the approver. (2026-12-13, as built in PR 4 on the watcher's 11:10
+  answer: a dish's record names the manager only when that dish needed the PIN.)
 - **Discount limits count the whole request.** A reason's limit and the bill's limit are judged against the discounts the bill
   already holds (`compRequestOf`, `adjustment-limits.ts:92`, through `readReasonStanding` and `readHeldTakes`). So the box
   gives the dishes their discounts one after another in one transaction, with today's code, and the second dish is judged
