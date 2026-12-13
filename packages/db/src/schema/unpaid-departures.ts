@@ -9,15 +9,15 @@ import { parties } from "./parties.js";
 import { sales } from "./sales.js";
 
 /**
- * A bill whose party left without paying it: the invoice it is owed against and the amount that
- * invoice still owed when the party left. Append-only, and one row per bill.
-
+ * A bill left without being paid: the invoice it is owed against and the amount that invoice still
+ * owed when it was left. `party_id` is null for a bill with no table. Append-only, and one row per
+ * bill.
  */
 export const unpaidDepartures = table(
   "unpaid_departures",
   {
     id: id("id").primaryKey().$defaultFn(newId),
-    partyId: id("party_id").notNull(),
+    partyId: id("party_id"),
     workingOrderId: id("working_order_id").notNull(),
     saleId: id("sale_id").notNull(),
     amount: money("amount").notNull(),
