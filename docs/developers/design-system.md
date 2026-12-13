@@ -1831,8 +1831,9 @@ picker.
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
 number stepper may widen to fit its error; a stepper given an explicit width keeps that width.
 Use `fieldFeedbackStyles` on the host for existing controls without their own `error` property,
-with `class="error"` on the message below the control. Within the host’s shadow root, use that class
-for field messages only. `fieldStyles` includes these rules and also styles the editable control itself.
+with `class="error"` on the message below the control. A host whose stylesheet includes these rules,
+including through a bundle such as `cashPayStyles`, reserves that class for field messages.
+`fieldStyles` includes these rules and also styles the editable control itself.
 
 `wt-button` has no `type` property. A `<button type="submit">` rendered inside a shadow root is
 **not form-associated**: clicking it produces zero native `submit` events, and the enclosing
