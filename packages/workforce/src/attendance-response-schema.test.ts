@@ -119,14 +119,14 @@ it.each(["[]", "{}", '"entry"', "null"])(
   },
 );
 
-it("stores I wasn't working with no result ids, and still refuses a result that is not an array", async () => {
+it("stores I wasn't working with no result ids, and refuses result ids or a result that is not an array", async () => {
   const notWorking = (entries: string) =>
     receipt({
       action: "not-working",
       input: JSON.stringify({ action: "not-working", questionId }),
       entries,
     });
-  for (const entries of ["{}", '"entry"', "null"])
+  for (const entries of ["{}", '"entry"', "null", '["entry"]'])
     await expect(insert(notWorking(entries))).rejects.toThrow("attendance_answers_entries_ck");
   const r = notWorking("[]");
   await insert(r);

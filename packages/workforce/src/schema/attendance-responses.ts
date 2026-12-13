@@ -44,7 +44,7 @@ export const attendanceAnswers = table(
     check("attendance_answers_action_ck", enumCheck(t.action)),
     check(
       "attendance_answers_entries_ck",
-      sql`json_valid(${t.entryIds}) and json_type(${t.entryIds}) = 'array' and (json_array_length(${t.entryIds}) > 0 or ${t.action} = 'not-working')`,
+      sql`json_valid(${t.entryIds}) and json_type(${t.entryIds}) = 'array' and (json_array_length(${t.entryIds}) = 0) = (${t.action} = 'not-working')`,
     ),
   ],
 );
