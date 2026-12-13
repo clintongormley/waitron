@@ -2742,7 +2742,7 @@ it("Stop and Continue go back to the till named in back", async () => {
 it("Stop and Continue keep the till when the venue's own address sent it to the switch", async () => {
   expect(
     await stopAndContinueLinks(
-      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Fpos%2Ftabs%2Fcounter",
+      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Fapp%2Ftabs%2Fcounter",
     ),
   ).toEqual({
     stop: "https://waitron.local/app/tabs/counter",
@@ -2753,7 +2753,7 @@ it("Stop and Continue keep the till when the venue's own address sent it to the 
 it("a switch at the venue address ignores a return to a sibling box", async () => {
   expect(
     await stopAndContinueLinks(
-      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fbox-b.waitron.local%2Fpos%2F",
+      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fbox-b.waitron.local%2Fapp%2F",
     ),
   ).toEqual({ stop: "/", proceed: "https://waitron.local/app/" });
 });

@@ -217,7 +217,7 @@ it("at the venue's name a silent main server's spare sends pages to the switch p
     ["/servers", "/handover/emergency"],
     [
       "/app/tabs/counter",
-      "/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Fpos%2Ftabs%2Fcounter",
+      "/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Fapp%2Ftabs%2Fcounter",
     ],
   ]) {
     const response = await app.request(`${VENUE}${path}`, { headers: { accept: "text/html" } });
