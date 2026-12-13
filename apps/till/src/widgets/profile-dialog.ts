@@ -97,10 +97,13 @@ export class TillProfileDialog extends LitElement {
     if (!this.open) return nothing;
     const fieldError = this.#fieldError();
     const switchState = this.#switchState();
+    const message = this.#bottomMessage();
+    // The box floats, so it gives the window no width of its own.
     return html`<wt-dialog
       ${trackDialog()}
       .open=${true}
       .heading=${t("profile.title")}
+      ?form-width=${message !== ""}
       .dismissible=${!this.busy}
       @wt-close=${() => this.#emit("close")}
     >
@@ -123,7 +126,7 @@ export class TillProfileDialog extends LitElement {
           }}
         ></wt-combobox>
       </div>
-      <wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
+      <wt-form-actions slot="footer" .error=${message}>
         <wt-button
           slot="cancel"
           data-test="profile-cancel"
