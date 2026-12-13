@@ -348,7 +348,7 @@ describe("the device's equipment, chosen from More", () => {
     });
   });
 
-  it("keeps a retried pick shown, with the refusal, until the retry answers", async () => {
+  it("keeps the pick and refusal visible while Save is retried", async () => {
     let answer!: (value: unknown) => void;
     const refusal = { field: "receiptPrinterId", code: "device.binding_invalid", status: 400 };
     const setDeviceEquipment = vi
@@ -360,14 +360,17 @@ describe("the device's equipment, chosen from More", () => {
       equipmentDialog(el)!.shadowRoot!.querySelector<WtCombobox>(
         'wt-combobox[name="receiptPrinterId"]',
       )!;
+    const save = () =>
+      equipmentDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-equipment-save]")!;
 
     await chooseOption(receiptBox(), "P2");
+    await userEvent.click(save());
     await flush(el);
     expect(equipmentDialog(el)!.error).toEqual({
       code: "device.binding_invalid",
       field: "receiptPrinterId",
     });
-    await chooseOption(receiptBox(), "P2");
+    await userEvent.click(save());
     await flush(el);
 
     expect(setDeviceEquipment).toHaveBeenCalledTimes(2);
@@ -378,9 +381,7 @@ describe("the device's equipment, chosen from More", () => {
     });
 
     answer(equipmentOf({ receipt: "P2", payment_slip: "S1" }));
-    await flush(el);
-    expect(equipmentDialog(el)!.error).toBeNull();
-    expect(receiptBox().value).toBe("P2");
+    await vi.waitFor(() => expect(equipmentDialog(el)).toBeNull());
   });
 
   /** The device with reader R1 among its choices, then once the refused pick turned out not to be
@@ -1093,17 +1094,24 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     await toCounter(el);
     await openEquipmentFromMore(el);
     await flush(el);
-    const dialog = equipmentDialog(el)!;
+    const list = equipmentDialog(el)!;
 
     await chooseOption(
-      dialog.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="cardReaderId"]')!,
+      list.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="cardReaderId"]')!,
       R2.id,
     );
+    await userEvent.click(list.shadowRoot!.querySelector<HTMLElement>("[data-equipment-save]")!);
+    await vi.waitFor(() => expect(equipmentDialog(el)).toBeNull());
+
+    await openEquipmentFromMore(el);
     await flush(el);
+    const dialog = equipmentDialog(el)!;
     dialog
       .shadowRoot!.querySelector('[data-equipment-row="card_terminal"]')!
       .querySelector<HTMLElement>("[data-equipment-scan]")!
       .click();
+    await dialog.updateComplete;
+    await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-equipment-qr]")!);
     await dialog.updateComplete;
     dialog.shadowRoot!.querySelector("till-equipment-scanner")!.dispatchEvent(
       new CustomEvent("equipment-scanned", {
