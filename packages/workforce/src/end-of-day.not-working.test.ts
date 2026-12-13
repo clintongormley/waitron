@@ -622,6 +622,43 @@ describe("a till use answered by a worker's whole-day request", () => {
     ]);
   });
 
+  describe("a request naming no date", () => {
+    async function requestPair(questionId: string) {
+      return send({
+        action: "request",
+        questionId,
+        reason: "Forgot",
+        changes: addShift("09:00", "10:00"),
+      });
+    }
+
+    it("leaves a rota shift merged into the card in it", async () => {
+      await f.process({ facts: facts() });
+      const planned = [await f.rotaShift("2026-01-05T16:00:00Z", "2026-01-05T23:30:00Z")];
+      await f.process({ facts: facts(), planned });
+      const [card] = await f.questions();
+      expect(card!.shiftKey).toBe("activity:2026-01-05:after:start");
+      const request = await requestPair(card!.id);
+      expect(await open()).toEqual([]);
+      expect(
+        (await attendanceMailRows(f.suite.db)).filter((row) => row.status === "pending"),
+      ).toEqual([]);
+      await approve(request);
+      await f.process({ facts: facts(), planned });
+      expect(await open()).toEqual([]);
+    });
+
+    it("leaves the till use to be asked again once the approved times move its gap", async () => {
+      await f.process({ facts: facts() });
+      const [card] = await f.questions();
+      await approve(await requestPair(card!.id));
+      await f.process({ facts: facts() });
+      expect((await open()).map((q) => q.evidence)).toEqual([
+        [`order:staff:r1:first:${tillUse}`, `order:staff:r1:latest:${tillUse}`],
+      ]);
+    });
+  });
+
   it("asks again about a till use a shift covered once a break splits that shift around it", async () => {
     await f.process({ facts: facts() });
     const [card] = await f.questions();

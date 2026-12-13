@@ -4,6 +4,7 @@ import { cancelUnclaimedAttendanceMail, reopenAttendanceMail } from "./attendanc
 import { readRotaSubjects } from "./attendance-subjects.js";
 import { attendanceQuestions } from "./schema/attendance.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
+import { commandDate } from "./attendance-responses.js";
 import type { AttendanceFact, PlannedAttendanceShift } from "./attendance-types.js";
 import {
   compareFacts,
@@ -108,6 +109,44 @@ async function releaseMergedRotaShifts(
   }
 }
 
+/** Whether a till use's card was answered by a whole-day request: one that names its date. */
+async function readWholeDayRequestAnswers(
+  tx: Transaction,
+  rows: readonly QuestionRow[],
+): Promise<(row: QuestionRow) => boolean> {
+  const resolvedTillUse = rows.filter(
+    (row) => isTillUseQuestionKey(row.shiftKey) && row.resolvedByEntryId !== null,
+  );
+  const answers =
+    resolvedTillUse.length === 0
+      ? []
+      : await tx
+          .select({
+            questionId: attendanceAnswers.questionId,
+            input: attendanceAnswers.input,
+            entryIds: attendanceAnswers.entryIds,
+          })
+          .from(attendanceAnswers)
+          .where(
+            and(
+              inArray(attendanceAnswers.personId, [
+                ...new Set(resolvedTillUse.map((row) => row.personId)),
+              ]),
+              eq(attendanceAnswers.action, "request"),
+              inArray(
+                attendanceAnswers.questionId,
+                resolvedTillUse.map((row) => row.id),
+              ),
+            ),
+          );
+  const requested = new Set(
+    answers
+      .filter(({ input }) => commandDate(input) !== undefined)
+      .flatMap(({ questionId, entryIds }) => entryIds.map((id) => `${questionId}/${id}`)),
+  );
+  return (row) => requested.has(`${row.id}/${row.resolvedByEntryId}`);
+}
+
 /** A request answering a till use's card answers that till use alone; `false` when it answers none. */
 export async function answerTillUseByRequest(
   tx: Transaction,
@@ -118,7 +157,11 @@ export async function answerTillUseByRequest(
     .select()
     .from(attendanceQuestions)
     .where(eq(attendanceQuestions.id, questionId));
-  if (question!.resolvedByEntryId === null || !isTillUseQuestion(question!)) return false;
+  if (
+    !isTillUseQuestion(question!) ||
+    !(await readWholeDayRequestAnswers(tx, [question!]))(question!)
+  )
+    return false;
   await releaseMergedRotaShifts(tx, question!, namedTillUse(question!.evidenceKeys)!.key, at);
   return true;
 }
@@ -153,35 +196,7 @@ export async function readNotWorkingAnswers(
     )
     .orderBy(desc(attendanceQuestions.shiftKey));
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const resolvedTillUse = rows.filter(
-    (row) => isTillUseQuestionKey(row.shiftKey) && row.resolvedByEntryId !== null,
-  );
-  const requested = new Set(
-    resolvedTillUse.length === 0
-      ? []
-      : (
-          await tx
-            .select({
-              questionId: attendanceAnswers.questionId,
-              entryIds: attendanceAnswers.entryIds,
-            })
-            .from(attendanceAnswers)
-            .where(
-              and(
-                inArray(attendanceAnswers.personId, [
-                  ...new Set(resolvedTillUse.map((row) => row.personId)),
-                ]),
-                eq(attendanceAnswers.action, "request"),
-                inArray(
-                  attendanceAnswers.questionId,
-                  resolvedTillUse.map((row) => row.id),
-                ),
-              ),
-            )
-        ).flatMap(({ questionId, entryIds }) => entryIds.map((id) => `${questionId}/${id}`)),
-  );
-  const answeredByRequest = (row: QuestionRow) =>
-    requested.has(`${row.id}/${row.resolvedByEntryId}`);
+  const answeredByRequest = await readWholeDayRequestAnswers(tx, rows);
   const closed = rows.filter((row) => {
     const root = rootIn(byId, row);
     return closedNotWorking(root) || answeredByRequest(root);
