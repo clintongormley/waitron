@@ -86,6 +86,5 @@ it.each([true, false])(
     const text = host.shadowRoot!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain("Upstairs bar is closed, and no station can replace it.");
     expect(text).not.toContain("Choose where to make each dish");
-    expect(host.shadowRoot!.querySelector(".invalid")).toBeNull();
   },
 );

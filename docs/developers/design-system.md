@@ -846,10 +846,7 @@ What each element sends, and what its code does not show at a glance:
   directly in `footer` shows its message once in the footer instead; with an app's foot-message
   drawing (see `wt-form-actions`), unless the dialog sets `footer-message-as-line`, which keeps the
   red line, it floats 8 px above the footer's line and 12 px in from the window's sides, over the
-  body, and a message taller than the window above the footer scrolls there and is a tab stop. A
-  `wt-button` placed directly in `footer`, a link (`variant="link"`) apart, takes
-  `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size` like a `wt-form-actions`
-  button; buttons deeper in the footer, such as a `wt-foot-button-bar`'s, do not. Mark an icon in `heading-icon`
+  body, and a message taller than the window above the footer scrolls there and is a tab stop. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
@@ -2090,9 +2087,9 @@ shared password button.
 
 Put the final action row at the bottom of the form with `wt-form-actions`. Its default slot stays on
 the bottom right. Put the expected primary action there. Put Cancel or Back in the `cancel` slot so
-it stays on the bottom left. Where a Close or No must wrap with the other choices as one row (the
-till's time window, the invoice question's three choices), put it unslotted first and add
-`choicesBesideClose`; see `wt-form-actions` above. The `start` slot holds a leading action before it. Use the `above`
+it stays on the bottom left. The `start` slot holds a leading action before it. Where a Close or No
+must wrap with the other choices as one row (the till's time window, the merge window's three
+choices), put it unslotted first and add `choicesBesideClose`; see `wt-form-actions` above. Use the `above`
 slot for a full-width bar inside the sticky footer, above the message and buttons. An empty
 `above` slot takes no space. The floor plan editor's header is the owner's exception: Undo, Redo,
 then Cancel beside Save (A502). **A destructive action in the row — Delete, Clear setting — goes in
