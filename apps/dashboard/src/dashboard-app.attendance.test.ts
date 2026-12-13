@@ -309,21 +309,18 @@ it.each(["row", "picker"])("keeps a %s draft until Back is confirmed", async (so
       ["attendancePerson", "worker"],
       ["attendanceDay", "2026-01-05"],
     ]) {
-      const field = page.elementLocator(root.querySelector(`[name=${name}]`)!);
-      await expect.element(field).toBeEnabled();
-      field.element().dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      const field = root.querySelector(`[name=${name}]`)!;
+      await expect.poll(() => field).toHaveProperty("disabled", false);
+      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     }
   }
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   const openDay = root.querySelector("[data-open-day]")!;
-  if (picker) {
-    await page.elementLocator(openDay).click();
-  } else {
-    const link = await finishedLink(root);
-    (link.element() as HTMLElement).focus();
-    await userEvent.keyboard("{Enter}");
-  }
+  const link = picker ? page.elementLocator(openDay).getByRole("link") : await finishedLink(root);
+  await expect.element(link).toBeVisible();
+  (link.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
   await expect.poll(() => location.pathname).toBe(finishedDayAddress);
   const editor = approvalEditor(root);
   expect(editor.managerDay?.view).toMatchObject({ personId: "worker", date: "2026-01-05" });
@@ -354,7 +351,11 @@ it.each(["row", "picker"])("keeps a %s draft until Back is confirmed", async (so
   choose("discard");
   await expect.poll(() => editor.open).toBe(false);
   expect(location.pathname).toBe("/time-corrections");
-  if (picker) await expect.poll(() => root.activeElement).toBe(openDay);
+  if (picker) {
+    await expect.poll(() => root.activeElement).toBe(openDay);
+    expect(root.querySelector("[name=attendancePerson]")).toHaveProperty("value", "worker");
+    expect(root.querySelector("[name=attendanceDay]")).toHaveProperty("value", "2026-01-05");
+  }
 });
 
 it("lets a manager open their own hours as a separate page from Team", async () => {
