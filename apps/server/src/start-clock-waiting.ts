@@ -239,8 +239,17 @@ function renderWaitingPage(
   boxAt: number,
   setupEntry: string | undefined,
 ): string {
-  const { title, keyLabel, keyContinue, keyRefused, wrongKey, setRefused, setReasons, onBox } =
-    START_CLOCK_WAITING_WORDS[locale];
+  const {
+    title,
+    unavailable,
+    keyLabel,
+    keyContinue,
+    keyRefused,
+    wrongKey,
+    setRefused,
+    setReasons,
+    onBox,
+  } = START_CLOCK_WAITING_WORDS[locale];
   const mount = escapeHtml(
     JSON.stringify({
       destination,
@@ -259,7 +268,7 @@ function renderWaitingPage(
       title,
       body:
         setupEntry === undefined
-          ? `<p role="alert">${escapeHtml(setRefused)}</p>${leaveWhenDone(destination)}`
+          ? `<p role="alert">${escapeHtml(unavailable)}</p>${leaveWhenDone(destination)}`
           : `<div id="restore-clock-waiting" data-restore-clock="${mount}"></div>
 <script>document.getElementById("restore-clock-waiting").dataset.receivedAt = performance.now();</script>
 <script type="module" src="${RESTORE_CLOCK_ASSETS}/${setupEntry}"></script>`,

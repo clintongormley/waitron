@@ -175,6 +175,7 @@ it("shows both times and Yes or No before asking for the master key", () =>
     await open(page, 0);
     const dialog = page.getByRole("dialog", { name: "Check the time" });
     await dialog.waitFor({ timeout: 2_000 });
+    expect(await page.locator(".box-languages a:focus").count()).toBe(0);
     const readings = page.locator("wt-box-time-dialog dd");
     await expect.poll(() => readings.count()).toBe(2);
     expect(await readings.allTextContents()).toEqual([
@@ -480,7 +481,7 @@ it("can leave the waiting page when the box starts even if the Setup build is un
   withPage("en-GB", async (page) => {
     const box = await open(page, 0, { paused: true, missingAssets: true });
     expect(box.response?.status()).toBe(503);
-    expect(await page.getByRole("alert").innerText()).toBe(words.setRefused);
+    expect(await page.getByRole("alert").innerText()).toBe("The time check could not open.");
     expect(await keyField(page).count()).toBe(0);
     box.control.finished = true;
     await page.clock.runFor(5000);
@@ -497,6 +498,7 @@ it("stops the master-key spinner when the box does not answer a confirmation", (
     await request;
     await page.getByText(words.setRefused, { exact: true }).waitFor({ timeout: 7500 });
     expect(await button(page, words.keyContinue).getAttribute("aria-busy")).not.toBe("true");
+    expect(await clock(page).locator("dialog").isVisible()).toBe(false);
     await button(page, "Close").click();
     expect(await button(page, "Yes").isVisible()).toBe(true);
     expect(await keyField(page).count()).toBe(0);

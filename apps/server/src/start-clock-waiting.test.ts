@@ -110,7 +110,7 @@ describe("the restore's waiting app: pages", () => {
       expect(body).toContain(
         "<h1>The box is restoring your backup and is waiting to confirm its time.</h1>",
       );
-      expect(body).toContain(escapeHtml(START_CLOCK_WAITING_WORDS["en-GB"].setRefused));
+      expect(body).toContain(escapeHtml(START_CLOCK_WAITING_WORDS["en-GB"].unavailable));
       expect(body).not.toContain('name="master-key"');
       expect(body).not.toContain('type="file"');
     },
@@ -129,7 +129,7 @@ describe("the restore's waiting app: pages", () => {
     expect(body).toContain(`<html lang="es-ES">`);
     const words = START_CLOCK_WAITING_WORDS["es-ES"];
     expect(body).toContain(`<h1>${escapeHtml(words.title)}</h1>`);
-    expect(body).toContain(escapeHtml(words.setRefused));
+    expect(body).toContain(escapeHtml(words.unavailable));
   });
 
   it.each([

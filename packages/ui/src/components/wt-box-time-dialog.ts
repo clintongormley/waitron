@@ -136,7 +136,12 @@ export class WtBoxTimeDialog extends LitElement {
         busy: view.sending !== undefined && view.sending === action,
         disabled: view.sending !== undefined,
       });
-    return html`<div class="words" data-box-time-words>
+    return html`<div
+        class="words"
+        data-box-time-words
+        ?autofocus=${this.required}
+        tabindex=${this.required ? "-1" : nothing}
+      >
         <p>${this.#t("box_time.important")}</p>
         <dl class="clocks">
           <div>
@@ -176,7 +181,7 @@ export class WtBoxTimeDialog extends LitElement {
       @wt-close=${(event: Event) => {
         if (event.target === event.currentTarget) this.#choose(event, "close");
       }}
-      >${this.#body()}<slot></slot
+      >${this.#body()}<slot name="help" slot="help"></slot
     ></wt-dialog>`;
   }
 }

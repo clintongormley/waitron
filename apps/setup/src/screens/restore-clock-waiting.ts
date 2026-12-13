@@ -11,6 +11,7 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import { type ApiError, type SetupApi } from "../api/client.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { currentLocale } from "../i18n/t.js";
+import { fieldStyles } from "../form-styles.js";
 
 export interface RestoreClockPage {
   destination: string;
@@ -38,6 +39,8 @@ type ClockAnswer = {
 
 @customElement("setup-restore-clock-waiting")
 export class SetupRestoreClockWaiting extends LitElement {
+  static override styles = fieldStyles;
+
   @property({ attribute: false }) page!: RestoreClockPage;
   @property({ attribute: false }) api!: SetupApi;
   @state() private view: BoxTimeView = { kind: "loading" };
@@ -290,11 +293,11 @@ export class SetupRestoreClockWaiting extends LitElement {
     return html`<wt-box-time-dialog
         required
         seconds
-        open
+        .open=${this.keyChoice === undefined}
         .locale=${currentLocale()}
         .view=${view}
         @wt-box-time-action=${this.#action}
-        ><slot></slot
+        ><slot slot="help"></slot
       ></wt-box-time-dialog>
       ${
         this.keyChoice === undefined
@@ -311,6 +314,7 @@ export class SetupRestoreClockWaiting extends LitElement {
                 @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.continueButton)}
               >
                 <wt-master-key-input
+                  class="field"
                   required
                   .copy=${masterKeyFieldWords()}
                   .readPack=${loadRecoveryPackReader}
@@ -323,24 +327,24 @@ export class SetupRestoreClockWaiting extends LitElement {
                     this.keyError = "";
                   }}
                 ></wt-master-key-input>
+                <wt-form-actions .error=${this.keyRequestError}>
+                  <wt-button
+                    slot="cancel"
+                    variant="secondary"
+                    .disabled=${this.sending !== undefined}
+                    @click=${this.#cancelKey}
+                    >${boxTimeWord(currentLocale(), "box_time.close")}</wt-button
+                  >
+                  <wt-button
+                    id="continue-restore-clock"
+                    variant="primary"
+                    .disabled=${this.enteredKey === undefined}
+                    .loading=${this.sending !== undefined}
+                    @click=${this.#submit}
+                    >${this.page.keyContinue}</wt-button
+                  >
+                </wt-form-actions>
               </form>
-              <wt-form-actions slot="footer" .error=${this.keyRequestError}>
-                <wt-button
-                  slot="cancel"
-                  variant="secondary"
-                  .disabled=${this.sending !== undefined}
-                  @click=${this.#cancelKey}
-                  >${boxTimeWord(currentLocale(), "box_time.close")}</wt-button
-                >
-                <wt-button
-                  id="continue-restore-clock"
-                  variant="primary"
-                  .disabled=${this.enteredKey === undefined}
-                  .loading=${this.sending !== undefined}
-                  @click=${this.#submit}
-                  >${this.page.keyContinue}</wt-button
-                >
-              </wt-form-actions>
             </wt-dialog>`
       }`;
   }

@@ -2,6 +2,7 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
   title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirmi l’hora.",
+  unavailable: "No s’ha pogut obrir la comprovació de l’hora.",
   keyLabel: "Clau mestra",
   keyRefused: "La clau mestra és incorrecta.",
   wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
@@ -30,6 +31,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     WaitingUiLocale,
     {
       title: string;
+      unavailable: string;
       keyLabel: string;
       /** A wrong key with no name staged for the backup. */
       keyRefused: string;
@@ -59,6 +61,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
 > = {
   "en-GB": {
     title: "The box is restoring your backup and is waiting to confirm its time.",
+    unavailable: "The time check could not open.",
     keyLabel: "Master key",
     keyRefused: "Wrong master key.",
     wrongKey: "Wrong master key. The expected key is dated {keyName}.",
@@ -82,6 +85,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
   },
   "es-ES": {
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
+    unavailable: "No se pudo abrir la comprobación de la hora.",
     keyLabel: "Clave maestra",
     keyRefused: "Clave maestra incorrecta.",
     wrongKey: "Clave maestra incorrecta. La clave esperada es la del {keyName}.",
