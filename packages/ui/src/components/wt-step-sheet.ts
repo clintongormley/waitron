@@ -776,12 +776,12 @@ export class WtStepSheet extends LitElement {
     this.#forgetPlace();
     this.#giveRoomBack();
     const focusInside = this.#holdsFocus();
-    if (this.#openLayer) leaveLayer(this.#openLayer, this.sheet);
-    if (this.#openLayer) fadeCarriedVeilOut(this.#openLayer, this.sheet);
+    const layer = this.#openLayer;
     // Back: the menu this came from, or is in a row of, is already drawn in its place.
     const menu = menuLayerOf(this.anchor);
-    if (this.#openLayer && (under?.open || (menu && !layerLeaving(menu))))
-      closeLayer(this.#openLayer);
+    if (layer && (under?.open || (menu && !layerLeaving(menu)))) closeLayer(layer);
+    else if (layer) leaveLayer(layer, this.sheet);
+    if (layer) fadeCarriedVeilOut(layer, this.sheet);
     windowToggled(this, false);
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
     this.#opener = null;
