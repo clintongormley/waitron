@@ -309,10 +309,15 @@ export class AttendanceCorrectionDialog extends LitElement {
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
       if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
         return;
+      // Fix my hours has no date field, so it says what failed rather than which date to enter.
       if (newClockIn) {
-        errors[index]!.date = this.#t("hours.new_shift_date");
+        errors[index]!.date = this.#t(
+          this.managerDay ? "hours.new_shift_date" : "hours.new_shift_after_midnight",
+        );
       } else if (row.date !== recordedDate(view, row.target)) {
-        errors[index]!.date = this.#t("hours.time_date_range");
+        errors[index]!.date = this.#t(
+          this.managerDay ? "hours.time_date_range" : "hours.time_past_next_day",
+        );
       }
     });
     if (!changes) return;

@@ -303,9 +303,28 @@ describe("Fix my hours from a till-use question after midnight", () => {
       await el.updateComplete;
       expect(seen).toEqual([]);
       const clockIn = field(el, first) as HTMLElementTagNameMap["wt-input"];
-      expect(clockIn.error).toBe("Use the work date for a new clock-in.");
+      expect(clockIn.error).toBe("A new shift can’t start after midnight.");
     });
   }
+
+  it("says what failed, with no date field to change, for a clock-out two days after the work date", async () => {
+    const el = await mount(evening, "2026-11-27T01:50");
+    await choose(el, "Add a separate shift");
+    await fill(el, "attendanceTime2", "01:40");
+    await fill(el, "attendanceTime3", "01:30");
+    await fill(el, "attendanceReason", "Cashed up after closing.");
+    expect(helpTexts(el)).toEqual(["Fri 27 Nov", "Sat 28 Nov"]);
+    send(el).click();
+    await el.updateComplete;
+    expect(
+      ["attendanceTime2", "attendanceTime3"].map(
+        (name) => (field(el, name) as HTMLElementTagNameMap["wt-input"]).error,
+      ),
+    ).toEqual([
+      "A new shift can’t start after midnight.",
+      "A time can’t be later than the day after the work date.",
+    ]);
+  });
 
   it("sends a separate shift from the work date's evening to past a till use after midnight", async () => {
     const el = await mount(evening, "2026-11-27T00:10");
@@ -340,7 +359,7 @@ describe("Fix my hours from a till-use question after midnight", () => {
     await el.updateComplete;
     expect(seen).toEqual([]);
     const clockIn = field(el, "attendanceTime2") as HTMLElementTagNameMap["wt-input"];
-    expect(clockIn.error).toBe("Use the work date for a new clock-in.");
+    expect(clockIn.error).toBe("A new shift can’t start after midnight.");
   });
 });
 
