@@ -2,7 +2,7 @@
 
 Status: cleared by the watcher, 2026-12-12 20:46; normal-weight words, "Problem" starting the grey line and no severity colour go to lane P and the owner before landing.
 
-**Superseded in part, 13 Dec:** the change below ("the Alerts page uses the bell's row") replaces "What each row shows", the `belowPhoneRow` option and the first `Design rule change:` line. Where they differ, the change and its answers describe the build.
+**Superseded in part, 13 Dec:** the change below ("the Alerts page uses the bell's row") replaces this page's row (including "no severity colour"), the `belowPhoneRow` option, the first `Design rule change:` line, and "nothing changes" at wide widths (the wide table gains Go to Diagnostics). The change's "What moves" step 2 is as planned except that `#phoneRow` stays, now returning the shared row, and Handled still labels its line with `phoneRowLabelled`.
 
 **Outcome:** on a phone, a manager can read every alert: its words use the full width of the list, and its buttons sit under them. Today the words are squeezed into a strip about 50 px wide and broken inside words, in every language (lane P, 12 Dec 10:24). Where the list is wider than 48 rem (768 px) nothing changes.
 
@@ -252,6 +252,6 @@ the words in normal weight, one grey line of how serious, area, where it came fr
 names the area again) and time, then its buttons one under another."
 
 **As built, beyond the pictures list above:** the wide table also offers Go to Diagnostics on a
-backup-copy alert, by the same rule as the row, so at 1440 px it is identical to main except for that
-button. The bell keeps the time whole on one line, as the page always has, so at 320-326 px in
+backup-copy alert, by the same rule as the row. The 1440 px pictures at ad6c1721c4 matched main pixel
+for pixel; Go to Diagnostics was added after them. The bell keeps the time whole on one line, as the page always has, so at 320-326 px in
 Spanish a date and its time move to the next line together.
