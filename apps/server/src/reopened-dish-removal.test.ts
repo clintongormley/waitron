@@ -102,6 +102,21 @@ async function cancelAll(billId: string, name: string): Promise<Answer> {
   );
 }
 
+/** Pay for items, in cash, of all of the line `lineId`. */
+async function payForItem(party: Party, lineId: string, amount: string) {
+  return act("POST", `/api/working-orders/${party.tabId}/item-payments`, {
+    submissionId: randomUUID(),
+    picks: [{ lineId }],
+    method: "cash",
+    partyId: party.partyId,
+    expectedPartyRevision: revisionOf(venue, party.partyId),
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
+    tendered: amount,
+    applied: amount,
+    tip: "0.00",
+  });
+}
+
 async function moveToNewBill(party: Party, lineId: string): Promise<Answer> {
   const path = `/api/bills/${party.tabId}/move-dishes`;
   return act("POST", path, {
@@ -203,6 +218,33 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
     const tarta = await dish(party.tabId, "Tarta");
 
     expect(refusal(await moveToNewBill(party, tarta.id))).toEqual({
+      status: 400,
+      code: "tab.line_not_found",
+      params: { tabId: party.tabId, lineId: tarta.id },
+    });
+  });
+});
+
+describe("Pay for items on a reopened bill holding a dish taken wholly off", () => {
+  it("refuses paying for the bill's last live dish, as with no other dish", async () => {
+    const alone = await reopenedServed("Octopus");
+    const octopus = await dish(alone.tabId, "Octopus");
+    const expected = refusal(await payForItem(alone, octopus.id, "20.00"));
+    expect(expected).toMatchObject({ status: 409, code: "bill.all_items_chosen" });
+
+    const party = await reopenedServed("Tarta", "Octopus");
+    ok(await cancelAll(party.tabId, "Tarta"));
+    const answer = await payForItem(party, (await dish(party.tabId, "Octopus")).id, "20.00");
+
+    expect(refusal(answer)).toEqual({ ...expected, params: { workingOrderId: party.tabId } });
+  });
+
+  it("refuses paying for the kept dish as a dish no longer on the bill", async () => {
+    const party = await reopenedServed("Tarta", "Octopus");
+    ok(await cancelAll(party.tabId, "Tarta"));
+    const tarta = await dish(party.tabId, "Tarta");
+
+    expect(refusal(await payForItem(party, tarta.id, "1.00"))).toEqual({
       status: 400,
       code: "tab.line_not_found",
       params: { tabId: party.tabId, lineId: tarta.id },
