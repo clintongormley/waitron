@@ -124,6 +124,9 @@ export async function answerTillUseByRequest(
 }
 
 export interface NotWorkingAnswers {
+  /** A till use the person said they were not working at: no evidence of work. */
+  notWorkingFact(fact: AttendanceFact): boolean;
+  /** A till use whose card was answered, by "I wasn't working" or a request: not asked again. */
   answeredFact(fact: AttendanceFact): boolean;
   answeredShift(plan: Pick<PlannedAttendanceShift, "id" | "startsAt" | "endsAt">): boolean;
   /** The key a gap's question takes, given the facts left to ask about. */
@@ -133,10 +136,7 @@ export interface NotWorkingAnswers {
 const shiftTimes = (shift: { startsAt: string; endsAt: string }) =>
   `${Date.parse(shift.startsAt)}/${Date.parse(shift.endsAt)}`;
 
-/**
- * What each person said they were not working for on one attendance day, and the till use named by
- * each card resolved by an entry of their own request answering it.
- */
+/** What each person answered not working for on one day, and what their requests answered. */
 export async function readNotWorkingAnswers(
   tx: Transaction,
   attendanceDayId: string,
@@ -191,7 +191,8 @@ export async function readNotWorkingAnswers(
     string,
     {
       closedKeys: Set<string>;
-      tillUses: Set<string>;
+      notWorkingUses: Set<string>;
+      requestedUses: Set<string>;
       shifts: Set<string>;
       followUps: Map<string, string>;
     }
@@ -201,7 +202,8 @@ export async function readNotWorkingAnswers(
     if (!found) {
       found = {
         closedKeys: new Set(),
-        tillUses: new Set(),
+        notWorkingUses: new Set(),
+        requestedUses: new Set(),
         shifts: new Set(),
         followUps: new Map(),
       };
@@ -214,11 +216,9 @@ export async function readNotWorkingAnswers(
     own.closedKeys.add(row.shiftKey);
     const shift = rotaShifts.get(rotaShiftIdOf(row.shiftKey) ?? "");
     if (shift) own.shifts.add(shiftTimes(shift));
-    const named =
-      (closedNotWorking(row) && isTillUseQuestionKey(row.shiftKey)) || answeredByRequest(row)
-        ? namedTillUse(row.evidenceKeys)
-        : undefined;
-    if (named) own.tillUses.add(tillUseOf(named.key));
+    const named = isTillUseQuestionKey(row.shiftKey) ? namedTillUse(row.evidenceKeys) : undefined;
+    if (named && closedNotWorking(row)) own.notWorkingUses.add(tillUseOf(named.key));
+    else if (named && answeredByRequest(row)) own.requestedUses.add(tillUseOf(named.key));
   }
   for (const row of rows) {
     const gap = followUpGap(row.shiftKey);
@@ -227,9 +227,13 @@ export async function readNotWorkingAnswers(
     person(row.personId).followUps.set(gap, row.shiftKey);
   }
   return (id) => {
-    const { closedKeys, tillUses, shifts, followUps } = person(id);
+    const { closedKeys, notWorkingUses, requestedUses, shifts, followUps } = person(id);
+    const notWorkingFact = (fact: AttendanceFact) =>
+      notWorkingUses.has(tillUseOf(factEvidence(fact)));
     return {
-      answeredFact: (fact) => tillUses.has(tillUseOf(factEvidence(fact))),
+      notWorkingFact,
+      answeredFact: (fact) =>
+        notWorkingFact(fact) || requestedUses.has(tillUseOf(factEvidence(fact))),
       answeredShift: (plan) =>
         closedKeys.has(rotaQuestionKey(plan.id)) || shifts.has(shiftTimes(plan)),
       keyFor: (gapKey, facts) => {

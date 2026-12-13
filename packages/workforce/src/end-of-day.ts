@@ -255,7 +255,7 @@ export async function processAttendanceDay(
     const effective = effectiveClockEntries(entries).sort(compareEvents);
     const intervals = intervalsFor(entries);
     const notWorking = notWorkingFor(personId);
-    const ownFacts = facts.filter((f) => f.personId === personId && !notWorking.answeredFact(f));
+    const ownFacts = facts.filter((f) => f.personId === personId && !notWorking.notWorkingFact(f));
     const answered = new Set(
       (
         await tx
@@ -448,6 +448,7 @@ export async function processAttendanceDay(
       const rotaFacts = ownFacts.filter(
         (f) =>
           !covered.has(f) &&
+          !notWorking.answeredFact(f) &&
           instant(f.at) >= instant(p.startsAt) &&
           instant(f.at) < instant(p.endsAt),
       );
@@ -459,7 +460,7 @@ export async function processAttendanceDay(
       await addQuestion(personId, `rota:${p.id}`, rotaFacts);
     }
     const gaps = new Map<string, AttendanceFact[]>();
-    for (const f of ownFacts.filter((f) => !covered.has(f))) {
+    for (const f of ownFacts.filter((f) => !covered.has(f) && !notWorking.answeredFact(f))) {
       const preceding = intervals
         .filter((i) => i.next !== undefined && instant(i.next.eventAt) <= instant(f.at))
         .sort((a, b) => compareEvents(a.next!, b.next!))

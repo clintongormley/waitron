@@ -544,6 +544,31 @@ describe("a till use answered by a worker's whole-day request", () => {
     expect(await open()).toEqual([]);
   });
 
+  it.each([
+    ["with no request", false],
+    ["while the worker's request answering it waits", true],
+  ])("still ends a clock-in added later at that till use, %s", async (_, requested) => {
+    if (requested) await answer(addShift("09:00", "10:00"));
+    const proposal = await send(
+      {
+        action: "propose",
+        personId: f.personId,
+        date: "2026-01-05",
+        reason: "Started at four",
+        changes: [time({ missingKind: "in" }, "16:00")],
+      },
+      f.manager,
+    );
+    await send({ action: "accept", itemId: proposal });
+    const { automaticEntryIds } = await f.process({ facts: facts() });
+    expect(automaticEntryIds).toHaveLength(1);
+    expect((await f.entries()).find((e) => e.id === automaticEntryIds[0])).toMatchObject({
+      entryKind: "out",
+      eventAt: tillUse,
+      authorKind: "automatic",
+    });
+  });
+
   it("leaves a later, different till use in the same gap to be asked", async () => {
     await approve(await answer(addShift("12:00", "14:00")));
     const later = "2026-01-05T18:10:00.000Z";
