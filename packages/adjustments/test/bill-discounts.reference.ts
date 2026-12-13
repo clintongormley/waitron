@@ -1,5 +1,7 @@
-// The discount calculator as it was before the dish-group speed-up, kept only so a test can check
-// that the fast one gives identical results.
+// `workOutBillDiscounts` and its private helpers before per-group repricing, for the equivalence
+// test only. The exported helpers it imports are the live ones, so the test compares only this
+// function's own steps. Delete this file and the test when `workOutBillDiscounts`' results are
+// meant to change.
 import { centsToDecimal, decimalToCents, decimalToThousandths } from "@waitron/shared";
 import {
   byQuantityWithin,

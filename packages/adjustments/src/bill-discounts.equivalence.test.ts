@@ -171,7 +171,7 @@ function outcome(work: () => WorkedBill): WorkedBill | { error: string } {
   }
 }
 
-describe("workOutBillDiscounts against the calculator as it was before the dish-group speed-up", () => {
+describe("workOutBillDiscounts against its copy from before the dish-group speed-up", () => {
   it(`gives identical results over ${CASES} generated bills`, () => {
     const failing: number[] = [];
     const seen = {

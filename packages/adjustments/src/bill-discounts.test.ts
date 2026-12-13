@@ -1118,7 +1118,7 @@ describe("workOutBillDiscounts: a bill mixing bound groups, lone dishes and a se
     line("hake", 13, 0, { setMenuLineId: "daily" }),
   ];
 
-  it("works each discount out on the dish groups it touches, the whole-bill share last", () => {
+  it("prices each discount on its target as the earlier ones left it, the whole-bill discount last", () => {
     const result = workOutBillDiscounts(lines(), [
       free("free-c2", on("c2"), 1),
       percent("third-c1", on("c1"), 3333, 2),
