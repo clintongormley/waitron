@@ -146,12 +146,14 @@ export async function askCounterDeadEnds(
   {
     step,
     proceedWithoutAnswer,
+    unread,
     clearInactiveChoices,
     check,
     open,
   }: {
     step: "pay" | "place" | "edit";
     proceedWithoutAnswer: boolean;
+    unread?: () => void;
     clearInactiveChoices: boolean;
     check?: (questions: CounterCheck) => Promise<boolean>;
     open: (answer: DeadEndAnswer, allowRemove: boolean) => Promise<DeadEndsDecision | null>;
@@ -188,6 +190,10 @@ export async function askCounterDeadEnds(
   }
   const current = () => store.id === id && store.loadGeneration === loadGeneration;
   if (!current()) return false;
+  if (!answer && unread) {
+    unread();
+    return false;
+  }
   // Submitted allergy assignments use positions in the final basket.
   const reroutePay = step === "pay" && check && answer?.sends && answer.deadEnds.length > 0;
   if (!reroutePay && check && (answer || proceedWithoutAnswer)) {
@@ -235,6 +241,7 @@ export async function askCounterDeadEnds(
     return askCounterDeadEnds(api, store, zoneId, {
       step,
       proceedWithoutAnswer: false,
+      unread,
       clearInactiveChoices: false,
       check,
       open,

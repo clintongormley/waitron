@@ -1288,6 +1288,37 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(snapshot.answer).toBe("none");
   });
 
+  it("takes a changed allergy answer on a retried first save but refuses a later replacement", async () => {
+    const made = await strandedDish("Replay meal");
+    const id = randomUUID();
+    const headers = { "content-type": "application/json", cookie: session };
+    const lines = [{ menuItemId: made.counterOffer, quantity: "1" }];
+    const none = { party: { answer: "none", guests: [] }, ticks: [] };
+    const body = { id, lines, dining: "eat_in", allergy: none };
+    const url = "/api/working-orders";
+    expect(
+      (await app.request(url, { method: "POST", headers, body: JSON.stringify(body) })).status,
+    ).toBe(200);
+    const allergy = {
+      party: { answer: "allergies", guests: [{ who: "May", allergens: { milk: {} }, note: "" }] },
+      ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+    };
+    const save = (revision: number, patch: unknown) =>
+      app.request(url + "/" + id, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ ...body, revision, allergy: patch }),
+      });
+    const retry = await save(0, allergy);
+    expect(retry.status, await retry.clone().text()).toBe(200);
+    const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId: id }));
+    expect(snapshot.ticks[0]?.guestId).toBe(snapshot.guests[0]!.id);
+    const later = await save((await retry.json()).revision, none);
+    expect(await later.json()).toMatchObject({
+      error: { code: "allergy.invalid", params: { field: "party" } },
+    });
+  });
+
   it("keeps a saved Counter answer and identifies the unsent dish on reload", async () => {
     const made = await strandedDish("Saved meal");
     const id = randomUUID();

@@ -15,7 +15,11 @@ import type { BillDiscountsController } from "../state/bill-discounts-controller
 import { storedInvoiceOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { CounterBillBalanceRead } from "../state/counter-overpaid.js";
-import { foldRetrievedPortions, portionWireLines } from "../state/counter-portion-rows.js";
+import {
+  foldRetrievedPortions,
+  portionAssignments,
+  portionWireLines,
+} from "../state/counter-portion-rows.js";
 import {
   askCounterDeadEnds,
   counterSaleLines,
@@ -375,7 +379,8 @@ export class TillCounterPlacement {
     const movedOn = () =>
       session !== options.operatorSession() || visit !== options.store.loadGeneration;
     const payload = options.basketPayload();
-    const sent = lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire));
+    const groups = lines.map((wire, index) => portionWireLines(rows[index]!, wire));
+    const sent = groups.flat();
     try {
       const early = () => options.saveInvoiceChoice(id, options.counterExpectedEdit(id));
       if (!(await options.overLimit.saveFirst(options.api(), id, early, movedOn))) return false;
@@ -385,7 +390,7 @@ export class TillCounterPlacement {
         label,
         revision: options.store.revision,
         dining: options.store.dining,
-        ...(allergy && { allergy }),
+        ...(allergy && { allergy: portionAssignments(allergy, groups) }),
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
         ...options.customItemApproval(),

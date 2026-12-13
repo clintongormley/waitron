@@ -111,6 +111,8 @@ describe("OverLimitChoice.park", () => {
     const more = { ...first, lines: [{ menuItemId: "offer-tea", quantity: "1" }] };
 
     await expect(parks.park(api, first)).rejects.toBeInstanceOf(TypeError);
+    const allergy = { party: { answer: "none" as const, guests: [] }, ticks: [] };
+    expect((await parks.park(api, { ...first, allergy })).behind).toBe(true);
     expect((await parks.park(api, more)).behind).toBe(true);
     expect((await parks.park(api, first)).behind).toBe(false);
   });

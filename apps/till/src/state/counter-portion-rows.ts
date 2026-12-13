@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { SaleLine } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -66,4 +67,25 @@ export function portionWireLines(line: OrderLine, wire: SaleLine): SaleLine[] {
         ? String(quantity - members.length + 1)
         : "1",
   }));
+}
+
+export function portionAssignments(patch: AllergyPatch, groups: SaleLine[][]): AllergyPatch {
+  return {
+    ...patch,
+    ticks: patch.ticks.flatMap((tick): AllergyPatch["ticks"] => {
+      const { line } = tick;
+      if (line.kind === "submitted") {
+        const lineIndex = groups.slice(0, line.lineIndex).flat().length;
+        return [{ ...tick, line: { ...line, lineIndex } }];
+      }
+      if (line.kind !== "working") return [tick];
+      const members = groups.find((group) => group[0]?.workingOrderLineId === line.id);
+      return (
+        members?.map((member) => ({
+          ...tick,
+          line: { kind: "working" as const, id: member.workingOrderLineId! },
+        })) ?? [tick]
+      );
+    }),
+  };
 }

@@ -74,7 +74,7 @@ export interface VariantSwap {
 }
 
 export interface LineEditPlan {
-  allergy?: { patch: AllergyPatch; freshIndexes: number[] };
+  allergy?: { patch: AllergyPatch; freshIndexes: number[]; openingRetry: boolean };
   edits: { parent: EditableParent; intent: LineIntent }[];
   removed: EditableParent[];
   fresh: (RequestedLine | CustomOrderLine)[];

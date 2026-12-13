@@ -886,7 +886,7 @@ export class TillPartyAllergyDialog extends LitElement {
                 >${t("action.cancel")}</wt-button
               >
               ${
-                this.page === "ticks"
+                this.page === "ticks" && !(this.mode === "check" && this.view.snapshot?.answer)
                   ? html`<wt-button
                       slot="secondary"
                       data-back

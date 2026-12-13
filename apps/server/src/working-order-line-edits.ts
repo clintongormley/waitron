@@ -659,6 +659,7 @@ export async function applyLineEdits(
         }),
         ...saved.map((id) => ({ kind: "working" as const, id })),
       ],
+      plan.allergy.openingRetry,
     );
   }
   await copyAllergyWorkingTicks(tx, copiedDishes);

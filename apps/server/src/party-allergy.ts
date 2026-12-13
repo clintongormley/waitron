@@ -488,6 +488,7 @@ export async function applyCounterAllergyPatch(
   operatorId: string,
   portions: readonly string[][],
   refs?: readonly AllergyLineRef[],
+  openingRetry = false,
 ): Promise<void> {
   await writeAllergyPatch(
     tx,
@@ -499,6 +500,7 @@ export async function applyCounterAllergyPatch(
       workingLineId: first!,
       draftLineId: null,
     })),
+    openingRetry,
   );
   await copyAllergyWorkingTicks(
     tx,
@@ -512,11 +514,17 @@ async function writeAllergyPatch(
   patch: AllergyPatch,
   operatorId: string,
   allowedTargets: readonly ResolvedAllergyTarget[],
+  openingRetry = false,
 ) {
   if (!record(patch)) invalid("allergy");
   if (!Array.isArray(patch.ticks)) invalid("ticks");
   const before = await VENUE_SERVICE.readPartyAllergy(tx, owner);
-  if (typeof owner !== "string" && before.answer !== null && patch.party !== undefined)
+  if (
+    !openingRetry &&
+    typeof owner !== "string" &&
+    before.answer !== null &&
+    patch.party !== undefined
+  )
     invalid("party");
   if (patch.party !== undefined)
     await VENUE_SERVICE.writePartyAllergy(tx, owner, patch.party, operatorId);

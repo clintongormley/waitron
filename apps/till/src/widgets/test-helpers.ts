@@ -251,8 +251,19 @@ export async function mountWidget<T extends HTMLElement>(
   const el = document.createElement(tag) as T;
   if (tag === "till-app") Object.assign(el, { smallScreen: false });
   Object.assign(el, props);
-  if (tag === "till-app" && "api" in el && typeof el.api === "object" && el.api !== null)
+  if (tag === "till-app" && "api" in el && typeof el.api === "object" && el.api !== null) {
     idleLiveReadFor(el.api);
+    if (!("askSaleDeadEnds" in el.api))
+      Object.assign(el.api, {
+        askSaleDeadEnds: vi.fn().mockResolvedValue({
+          sends: false,
+          needsPreparation: false,
+          numbered: false,
+          stations: [],
+          deadEnds: [],
+        }),
+      });
+  }
   host.appendChild(el);
   await (el as T & { updateComplete: Promise<unknown> }).updateComplete;
   return { el, host };

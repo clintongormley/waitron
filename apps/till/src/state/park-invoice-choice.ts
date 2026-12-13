@@ -135,6 +135,7 @@ export class OverLimitChoice {
       request.label ?? null,
       request.dining,
       request.kitchenNote ?? null,
+      request.allergy,
     ]);
     if (this.#opened?.id !== request.id) this.#opened = undefined;
     let parked: Awaited<ReturnType<TillApi["parkOrder"]>>;

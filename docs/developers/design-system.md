@@ -2992,6 +2992,8 @@ If a dish or extra contains an allergen that guest avoids, the assignment step c
 **Continue** to **Continue anyway**. Take the proposed changes from `allergy-confirm`’s
 `detail.patch` and keep them with the check until the person confirms the order.
 Pass that patch as `staged` to reopen the assignment step with the same guests and dishes.
+With saved guests, pass their snapshot and only the new dishes. The editor opens at
+assignment and keeps the guest details fixed.
 See `apps/till/src/widgets/party-allergy-dialog.test.ts`.
 
 ### The table picker (till)

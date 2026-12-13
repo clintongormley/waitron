@@ -248,17 +248,24 @@ export class TillLateSendDialog extends LitElement {
   @state() private editingAllergy = false;
 
   #sheet(check: SendCheck) {
-    if (check.allergy && this.editingAllergy)
+    const savedGuests = check.allergy?.snapshot?.answer === "allergies";
+    if (check.allergy && (this.editingAllergy || (savedGuests && !check.patch)))
       return html`<till-party-allergy-dialog
         mode="check"
         .view=${check.allergy}
         .staged=${check.patch}
         scopeKey="counter-pay"
         @allergy-cancel=${() => {
+          if (savedGuests) return this.#emit("wt-late-send-cancelled");
           this.editingAllergy = false;
         }}
         @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
           check.patch = event.detail.patch;
+          if (savedGuests) {
+            if (!check.askName && !check.dining && !this.dishes.length)
+              return this.#emit("wt-late-send-agreed");
+            this.requestUpdate();
+          }
           this.editingAllergy = false;
         }}
       ></till-party-allergy-dialog>`;
@@ -321,7 +328,7 @@ export class TillLateSendDialog extends LitElement {
             : nothing
         }
         ${
-          check.allergy
+          check.allergy && !savedGuests
             ? html`<div>
                 <h3>${t("allergy.ask")}</h3>
                 <div class="answers">

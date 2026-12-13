@@ -238,6 +238,10 @@ export async function saveHeldOrderIn(
           ? undefined
           : {
               patch: req.allergy,
+              openingRetry:
+                req.revision === 0 &&
+                req.lines.every((line) => !("workingOrderLineId" in line)) &&
+                order.parents.every((parent) => parent.sentAt === null),
               freshIndexes,
             },
       // A stored line another basket line then claimed is not removed, so not swapped.
