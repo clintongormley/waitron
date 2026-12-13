@@ -8,6 +8,7 @@ import {
   loadPhoneFont,
   mountWidget,
   PHONE_FONT,
+  segmentedButton,
 } from "./test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -324,7 +325,12 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           await page.screenshot({
             path: `__screenshots__/own-receipt-${locale}-${theme}-${width}.png`,
           });
-          await pressed(el, 'input[name="ownReceipt"][value="yes"]');
+          segmentedButton(
+            el.shadowRoot!,
+            "[data-pay-own-receipt] wt-segmented-control",
+            "separate",
+          )!.click();
+          await el.updateComplete;
           const line = el.shadowRoot!.querySelector("[data-pay-own-invoice] till-pay-invoice-line");
           if (!line?.shadowRoot?.querySelector("[data-receipt-instead]"))
             throw new Error("no payer's invoice line");
@@ -452,8 +458,10 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
         revisions: {},
       };
     });
+    const confirmed = vi.fn();
+    el.addEventListener("bill-pay-confirm", confirmed);
     const receiptAnswer = () =>
-      el.shadowRoot!.querySelector<HTMLInputElement>('input[name="ownReceipt"][value="no"]');
+      segmentedButton(el.shadowRoot!, "[data-pay-own-receipt] wt-segmented-control", "part");
     expect(receiptAnswer()).toBeNull();
     el.quoteContext = "table bill";
     await expect.poll(receiptAnswer).not.toBeNull();
@@ -462,7 +470,8 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
     receiptAnswer()!.focus();
     await userEvent.keyboard(" ");
-    expect(receiptAnswer()!.checked).toBe(true);
+    expect(receiptAnswer()!.getAttribute("aria-checked")).toBe("true");
+    expect(confirmed).not.toHaveBeenCalled();
     await expect.poll(() => charge()?.disabled).toBe(false);
     await expectNoA11yViolations(host);
   });

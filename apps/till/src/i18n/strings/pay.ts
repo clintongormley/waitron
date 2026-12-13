@@ -36,6 +36,7 @@ export const catalanPay = {
   "bill_pay.amount_part_payment": "Pagament parcial",
   "bill_pay.amount_question": "Quant paga aquest comensal?",
   "bill_pay.amount_remainder": "Pendent després d’aquest pagament",
+  "bill_pay.amount_separate_invoice": "Factura separada",
   "bill_pay.amount_separate_receipt": "Tiquet separat",
   "bill_pay.amount_subtitle": "{bill} · {amount} per pagar",
   "bill_pay.applied": "Descomptat del compte",
@@ -124,19 +125,10 @@ export const catalanPay = {
     "El servidor no ha pogut comprovar el pagament. És possible que s’hagi fet el primer cobrament.",
   "bill_pay.outstanding": "Pendent de pagar",
   "bill_pay.overpaid": "Pagat de més",
-  "bill_pay.own_invoice":
-    "La persona que paga vol un tiquet o una factura separats per aquest import?",
-  "bill_pay.own_invoice_no": "No, inclou-lo a la factura final",
-  "bill_pay.own_invoice_yes":
-    "Sí, un tiquet o una factura separats. La factura final descomptarà aquest pagament.",
-  "bill_pay.own_invoice_yes_final_receipt":
-    "Sí, un tiquet o una factura separats. El tiquet final descomptarà aquest pagament.",
-  "bill_pay.own_receipt": "La persona que paga vol un tiquet separat per aquest import?",
-  "bill_pay.own_receipt_no": "No, inclou-lo al tiquet final",
-  "bill_pay.own_receipt_yes": "Sí, un tiquet separat. El tiquet final descomptarà aquest pagament.",
   "bill_pay.paid": "Pagat",
   "bill_pay.paid_part": "{paid} de {quantity} pagats",
   "bill_pay.paying_portions": "Plats que es cobren",
+  "bill_pay.receipt_for_amount": "Tiquet d’aquest import",
   "bill_pay.payment": "Pagament {n}: {method}",
   "bill_pay.payment_failed": "El pagament consta com a no cobrat.",
   "bill_pay.payment_ticket": "{kind} {number}, {date}: {total}",
@@ -517,15 +509,8 @@ export const valencianPay = {
     "El compte quedarà a {zero} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
-  "bill_pay.own_invoice":
-    "La persona que paga vol un tiquet o una factura separats per a este import?",
-  "bill_pay.own_invoice_yes":
-    "Sí, un tiquet o una factura separats. La factura final descomptarà este pagament.",
-  "bill_pay.own_invoice_yes_final_receipt":
-    "Sí, un tiquet o una factura separats. El tiquet final descomptarà este pagament.",
-  "bill_pay.own_receipt": "La persona que paga vol un tiquet separat per a este import?",
-  "bill_pay.own_receipt_yes": "Sí, un tiquet separat. El tiquet final descomptarà este pagament.",
   "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1",
+  "bill_pay.receipt_for_amount": "Tiquet d’este import",
   "bill_pay.reader_not_held":
     "El dispositiu ja no té eixe lector. No s’ha fet cap cobrament amb targeta.",
   "bill_pay.reader_not_held_unknown":

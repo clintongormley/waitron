@@ -162,16 +162,16 @@ describe("sharePaidScreen", () => {
   });
 
   it.each([
-    ["a switched-on receipt printer", printers(true), "Own receipt sent to Bar"],
+    ["a switched-on receipt printer", printers(true), "Separate receipt sent to Bar"],
     [
       "no receipt printer",
       printers(null),
-      "Own receipt not printed: no receipt printer is assigned to this device",
+      "Separate receipt not printed: no receipt printer is assigned to this device",
     ],
     [
       "its receipt printer switched off",
       printers(false),
-      "Own receipt not printed: Bar is switched off",
+      "Separate receipt not printed: Bar is switched off",
     ],
   ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
     expect(shown({ ownReceipt: true, equipment }).receiptLine).toBe(line);
@@ -179,16 +179,16 @@ describe("sharePaidScreen", () => {
 
   it("says an own receipt waits for a card still at the reader, unless no receipt printer is on", () => {
     const pending = { ownReceipt: true, taken: { pending: "24.44" } };
-    expect(shown(pending).receiptLine).toBe("Own receipt prints when the card goes through");
+    expect(shown(pending).receiptLine).toBe("Separate receipt prints when the card goes through");
     expect(shown({ ...pending, equipment: printers(false) }).receiptLine).toBe(
-      "Own receipt not printed: Bar is switched off",
+      "Separate receipt not printed: Bar is switched off",
     );
   });
 
   it("on a full-invoice bill, says the own invoice waits for the card, and how it went in Spanish", () => {
     const invoice = invoicedBy({ by: "email", address: "acme@example.es" });
     const pending = { ownReceipt: true, taken: { pending: "24.44" }, invoice };
-    expect(shown(pending).receiptLine).toBe("Own invoice is sent when the card goes through");
+    expect(shown(pending).receiptLine).toBe("Separate invoice is sent when the card goes through");
     setLocale("es");
     expect(shown({ ownReceipt: true, invoice }).receiptLine).toBe(
       fill(es["paid.own_invoice_emailed"], { address: "acme@example.es" }),
@@ -202,10 +202,10 @@ describe("sharePaidScreen", () => {
   it.each([
     [
       { by: "email", address: "acme@example.es" },
-      "Own invoice is being emailed to acme@example.es",
+      "Separate invoice is being emailed to acme@example.es",
     ],
-    [{ by: "print", printer: null, printerId: "a4-1" }, "Own invoice goes to the A4 printer"],
-    [{ by: "print", printer: "Office", printerId: "a4-1" }, "Own invoice goes to Office"],
+    [{ by: "print", printer: null, printerId: "a4-1" }, "Separate invoice goes to the A4 printer"],
+    [{ by: "print", printer: "Office", printerId: "a4-1" }, "Separate invoice goes to Office"],
   ] as const)(
     "on a full-invoice bill, says where the own invoice goes without saying it went (%o)",
     (delivery, line) => {
@@ -219,11 +219,16 @@ describe("sharePaidScreen", () => {
     expect(shown({ ownReceipt: true, invoice }).receiptLine).toBe(es["paid.own_invoice_a4"]);
   });
 
-  const notPrinted = "Own invoice not printed: no receipt printer is assigned to this device";
-  const barOff = "Own invoice not printed: Bar is switched off";
+  const notPrinted = "Separate invoice not printed: no receipt printer is assigned to this device";
+  const barOff = "Separate invoice not printed: Bar is switched off";
   const onBar = { by: "print", printer: "Bar", printerId: BAR_PRINTER.id } as const;
   it.each([
-    ["no saved delivery, its receipt printer on", printers(true), null, "Own invoice sent to Bar"],
+    [
+      "no saved delivery, its receipt printer on",
+      printers(true),
+      null,
+      "Separate invoice sent to Bar",
+    ],
     ["no saved delivery, its receipt printer off", printers(false), null, barOff],
     ["no saved delivery, no receipt printer", printers(null), null, notPrinted],
     ["the bill's delivery on its receipt printer, switched off", printers(false), onBar, barOff],
@@ -231,7 +236,7 @@ describe("sharePaidScreen", () => {
       "the bill's delivery on its receipt printer, switched on",
       printers(true),
       onBar,
-      "Own invoice sent to Bar",
+      "Separate invoice sent to Bar",
     ],
   ] as const)(
     "on a full-invoice bill, says where an own invoice went with %s",
@@ -244,7 +249,7 @@ describe("sharePaidScreen", () => {
   it("on a full-invoice bill with no saved delivery, says the own invoice waits for the card, in Spanish too", () => {
     const invoice = invoicedBy(null);
     const pending = { ownReceipt: true, taken: { pending: "24.44" }, invoice };
-    expect(shown(pending).receiptLine).toBe("Own invoice is sent when the card goes through");
+    expect(shown(pending).receiptLine).toBe("Separate invoice is sent when the card goes through");
     setLocale("es");
     expect(shown({ ownReceipt: true, equipment: printers(false), invoice }).receiptLine).toBe(
       fill(es["paid.own_invoice_printer_off"], { printer: "Bar" }),
@@ -256,24 +261,24 @@ describe("sharePaidScreen", () => {
     const run = recorded({ ownReceipt: true, taken });
     run.received(taken, { kind: "ready", id: "p2", name: "Kitchen" });
 
-    expect(drawn(run).receiptLine).toBe("Own receipt sent to Kitchen");
+    expect(drawn(run).receiptLine).toBe("Separate receipt sent to Kitchen");
   });
 
-  it("a full invoice to Acme emailed says Own invoice is being emailed to acme@example.com", () => {
+  it("a full invoice to Acme emailed says Separate invoice is being emailed to acme@example.com", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const invoice = invoicedBy({ by: "email", address: "acme@example.com" });
     const run = recorded({ ownReceipt: true, taken, invoice });
     run.received(taken, payPrinterOf(printers(true)));
 
-    expect(drawn(run).receiptLine).toBe("Own invoice is being emailed to acme@example.com");
+    expect(drawn(run).receiptLine).toBe("Separate invoice is being emailed to acme@example.com");
   });
 
-  it("an own receipt the run recorded with no invoice says Own receipt sent to Bar, even on a bill now set for a full invoice", () => {
+  it("an own receipt the run recorded with no invoice says Separate receipt sent to Bar, even on a bill now set for a full invoice", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const run = recorded({ ownReceipt: true, taken });
     run.received(taken, payPrinterOf(printers(true)));
 
-    expect(drawn(run, { fullInvoice: true }).receiptLine).toBe("Own receipt sent to Bar");
+    expect(drawn(run, { fullInvoice: true }).receiptLine).toBe("Separate receipt sent to Bar");
   });
 
   it("says nothing of where the receipt went when the equipment was not read as the card went through", () => {

@@ -1604,8 +1604,9 @@ before they take you to the payment. When you select only some dishes in **Items
 warns that the payment cancels the printed receipt or full invoice.
 
 On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
-after this**. If the guest wants a separate document, choose **Separate receipt** in place of
-**Part payment**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
+after this**. If the guest wants a separate document, change **Part payment** to the option beside
+it. It reads **Separate invoice** when the payment has full invoice details and **Separate receipt**
+otherwise. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
 payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
@@ -1673,17 +1674,20 @@ When you see the refund confirmation on a bill that comes to €0.00, choose **C
 and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
-ask whether they want their own receipt or invoice for that amount. In **An amount**, choose **Separate
-receipt** before choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
+ask whether they want their own receipt or invoice for that amount. In **An amount**, choose the
+separate document before pressing **Pay**. When Pay asks for the payer’s choice, select
+**Part payment** or the separate document. In both places, the option reads **Separate invoice**
+when the payment has full invoice details and **Separate receipt** otherwise.
 
-With **Separate receipt** or **Yes**, the till issues a separate receipt or invoice for that payment; for
-a full invoice instead, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
-choose **Use for this payment**. **Full invoice instead**, **Change** and **Receipt instead** appear
+After choosing the separate option, choose **Full invoice instead** to enter the customer's details
+and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
+**Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
 a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose
-**Change** to name another customer or send it another way, or **Receipt instead** for a receipt.
-The choice is for that payment alone; the bill keeps its own. With **Part payment** or **No**, the
+**Change** to name another customer or send it another way. Choose **Receipt instead** to clear
+the payer's invoice details and return the choice to **Separate receipt**.
+The choice is for that payment alone; the bill keeps its own. With **Part payment**, the
 payment goes on the bill's final receipt or invoice.
 To see what took a part payment off, open the part payment's receipt or invoice in **Find a
 bill**.

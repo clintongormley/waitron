@@ -38,7 +38,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { takeCash } from "../test/cash-pay.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
@@ -161,7 +161,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await toTake(el);
     expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
       "label",
-      "Does this payer want their own receipt or invoice for this amount?",
+      "Receipt for this amount",
     );
     await answerOwnReceipt(el, "yes");
     await reviewAmount(el);
@@ -268,10 +268,7 @@ describe("till-app: a part payer's own full invoice", () => {
     });
     await toTake(el);
     const receiptChoice = inDialog(el, "[data-amount-receipt] wt-segmented-control");
-    expect(receiptChoice).toHaveProperty(
-      "label",
-      "Does this payer want their own receipt for this amount?",
-    );
+    expect(receiptChoice).toHaveProperty("label", "Receipt for this amount");
     await answerOwnReceipt(el, "yes");
     expect(receiptChoice).toHaveProperty("value", "separate");
     await reviewAmount(el);
@@ -515,16 +512,16 @@ describe("till-app: a part payer's own full invoice", () => {
     await chooseGuest(el, "[data-full-invoice-instead]");
     await chargeUnansweredThenAgain(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
-    expect(paidScreen(el)!.receiptLine).toBe("Own invoice sent to Barra");
+    expect(paidScreen(el)!.receiptLine).toBe("Separate invoice sent to Barra");
   });
 
-  it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Own receipt on Paid once pressed again", async () => {
+  it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Separate receipt on Paid once pressed again", async () => {
     const el = await cardSeparateChosen(fullInvoiceBill);
     await pressOnLine(el, "[data-receipt-instead]");
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
     await chargeUnansweredThenAgain(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
-    expect(paidScreen(el)!.receiptLine).toBe("Own receipt sent to Barra");
+    expect(paidScreen(el)!.receiptLine).toBe("Separate receipt sent to Barra");
   });
 
   it("offers Receipt instead, on the payer's line and on its screen, only while the payment is within the simplified-invoice limit", async () => {
@@ -576,8 +573,16 @@ describe("till-app: a part payer's own full invoice", () => {
       await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
     }
     await backToAmount(el);
+    const separateLabel = () =>
+      segmentedButton(
+        dialog(el)!.shadowRoot!,
+        "[data-amount-receipt] wt-segmented-control",
+        "separate",
+      )?.textContent?.trim();
+    if (heldReceipt) await expect.poll(separateLabel).toBe("Separate receipt");
     quoted = "3500.00";
     await type(el, "amount", "3500");
+    if (heldReceipt) await expect.poll(separateLabel).toBe("Separate invoice");
     await reviewAmount(el);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
     return el;
@@ -677,8 +682,16 @@ describe("till-app: a part payer's own full invoice", () => {
 
   it("on a Counter bill, Yes then Full invoice sends the payer's invoice and writes nothing to the bill", async () => {
     const el = await counterAsked();
+    const separateLabel = () =>
+      segmentedButton(
+        dialog(el)!.shadowRoot!,
+        "[data-pay-own-receipt] wt-segmented-control",
+        "separate",
+      )?.textContent?.trim();
+    expect(separateLabel()).toBe("Separate receipt");
     await answerOwnReceipt(el, "yes");
     await chooseGuest(el, "[data-full-invoice-instead]");
+    await expect.poll(separateLabel).toBe("Separate invoice");
 
     await takeCounterPart(el);
     expect(sent()).toHaveLength(1);

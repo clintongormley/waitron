@@ -1702,9 +1702,10 @@ confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas sol
 en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
 En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
-**Quedará por pagar**. Si el comensal quiere un documento por separado, elige **Ticket propio** en
-lugar de **Pago parcial**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
-Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
+**Quedará por pagar**. Si el comensal quiere un documento por separado, cambia **Pago parcial**
+por la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos de factura
+completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado y elige
+efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. Pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
@@ -1775,18 +1776,20 @@ Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige 
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, pregúntale si quiere su propio ticket o factura por ese importe. En **Una cantidad**, elige
-**Ticket propio** antes de elegir **Cobrar**. Si aparece la pregunta, elige **Sí** o **No** antes de
-cobrar.
+el documento por separado antes de pulsar **Cobrar**. Si aparece la pregunta, elige **Pago parcial**
+o el documento por separado. En ambos casos, la opción dice **Factura propia** si el cobro tiene
+datos de factura completa y **Ticket propio** si no los tiene.
 
-Con **Ticket propio** o al elegir **Sí**, el punto de venta emite un ticket o una factura por
-separado para ese pago; para darle una factura completa, elige **Factura completa en su lugar**, rellena los datos del cliente y
-cómo se envía, y elige **Usar en este cobro**. **Factura completa en su lugar**, **Cambiar** y
+Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
+para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.
+**Factura completa en su lugar**, **Cambiar** y
 **Ticket en su lugar** solo aparecen en un dispositivo cuyo perfil **Toma pedidos**; en otro
 dispositivo, el documento propio del pago sigue la elección de la cuenta. En una cuenta con factura
 completa, el documento propio del pago parte de una factura completa a nombre del cliente de la
 cuenta, enviada como la factura de la cuenta: elige **Cambiar** para indicar otro cliente u otra
-forma de envío, o **Ticket en su lugar** para un ticket. La elección vale solo para ese pago; la
-cuenta conserva la suya. Con **Pago parcial** o al elegir **No**, el pago va en el ticket
+forma de envío. **Ticket en su lugar** borra los datos de factura de ese pago y la opción vuelve
+a decir **Ticket propio**. La elección vale solo para ese pago; la
+cuenta conserva la suya. Con **Pago parcial**, el pago va en el ticket
 o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en
 **Buscar cuenta**.
