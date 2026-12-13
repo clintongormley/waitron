@@ -175,6 +175,7 @@ it("keeps a clock refusal through comparison failures and forgets a key that no 
   keyedRead().mockRejectedValueOnce(new DOMException("Stalled", "TimeoutError"));
   await press(el, "check-again");
   await vi.waitFor(() => expect(refusal(el)).toBe(config.setRefused));
+  expect(clock(el).view.kind).toBe("ask");
   keyedRead().mockResolvedValueOnce(refusedKey());
   await press(el, "check-again");
   await vi.waitFor(() => expect(refusal(el)).toBe(config.keyRefused));
