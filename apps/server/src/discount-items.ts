@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { workingOrders, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import { AppError, subtractDecimal } from "@waitron/shared";
 import type { Approval } from "@waitron/adjustments";
 import {
@@ -20,8 +19,8 @@ import {
 import { money } from "./bill-allocation.js";
 import { giveHeldDiscount } from "./bill-discounts-give.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { checkPartyRevision, partyFamily, partyRevision, runServiceCommand } from "./parties.js";
-import { requireReopenedBillParty } from "./reopened-party-guard.js";
+import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
+import { refuseOtherPartysBill, requireReopenedBillParty } from "./reopened-party-guard.js";
 import { assertTabOpen, storedOrderTotal, totalBeforeEdit } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
@@ -96,16 +95,7 @@ async function requireDiscountable(
   ask: DiscountItemsTerms,
 ): Promise<DiscountDish[]> {
   const { billId } = ask.expectedEdit;
-  const [bill] = await tx
-    .select({ partyId: workingOrders.partyId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
-  if (
-    bill !== undefined &&
-    bill.partyId !== partyId &&
-    (bill.partyId === null || !(await partyFamily(tx, partyId)).includes(bill.partyId))
-  )
-    throw new AppError("bill.other_party", { workingOrderId: billId });
+  await refuseOtherPartysBill(tx, partyId, billId);
   const billRevision = await assertTabOpen(tx, billId);
   await checkPartyRevision(tx, partyId, ask.expectedPartyRevision, "any");
   if (billRevision !== ask.expectedBillRevision)

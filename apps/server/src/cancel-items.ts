@@ -13,7 +13,7 @@ import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TillSaleResult } from "./till-sale.js";
-import { requireReopenedBillParty } from "./reopened-party-guard.js";
+import { refuseOtherPartysBill, requireReopenedBillParty } from "./reopened-party-guard.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
@@ -88,6 +88,7 @@ async function requireUnchanged(
   ask: CancelItemsCommand,
 ): Promise<Named[]> {
   const { billId } = ask.expectedEdit;
+  await refuseOtherPartysBill(tx, partyId, billId);
   const billRevision = await assertTabOpen(tx, billId);
   await checkPartyRevision(tx, partyId, ask.expectedPartyRevision, "any");
   if (billRevision !== ask.expectedBillRevision)

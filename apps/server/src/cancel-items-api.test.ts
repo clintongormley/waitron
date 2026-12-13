@@ -779,6 +779,34 @@ describe("a request refused whole", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it("refuses another party's settled bill as another party's, and a bill id naming no bill", async () => {
+    const bill = await sent(["Pizza", "Burger"]);
+    const elsewhere = await sent(["Water"]);
+    const theirs = await ask(elsewhere.billId, elsewhere.ids);
+    const paid = await cashPayment(venue, venue.cookie.staff, elsewhere.billId, "2.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const path = (await ask(bill.billId, bill.ids)).path;
+    const body: Record<string, unknown> = {
+      ...theirs.body,
+      expectedPartyRevision: (await stateOf(bill)).revisions.revision,
+    };
+    const nowhere = randomUUID();
+    const before = await everything();
+    expect(await post({ path, body })).toEqual({
+      status: 409,
+      json: { code: "bill.other_party", params: { workingOrderId: elsewhere.billId } },
+    });
+    const missing = {
+      ...body,
+      expectedEdit: { ...(body.expectedEdit as object), billId: nowhere },
+    };
+    expect(await post({ path, body: missing })).toEqual({
+      status: 409,
+      json: { code: "tab.not_open", params: { tabId: nowhere } },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
   it("refuses a line named twice, on its own or within a row", async () => {
     const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
     const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
