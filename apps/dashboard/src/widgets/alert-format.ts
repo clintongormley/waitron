@@ -1,4 +1,4 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { formatRecentMinute, type IncidentSource } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { t as tKit } from "@waitron/dashboard-kit";
 import {
@@ -172,19 +172,22 @@ export function sourceLabel(alert: Pick<AlertView, "source" | "deviceId" | "devi
   return label === key ? alert.source : label;
 }
 
-/** The job sources that are an area's own place, so naming them after that area would repeat it. */
-const SOURCE_AREAS: Readonly<Record<string, string>> = {
-  fiscal_filing: "fiscal",
-  backup: "backup",
-};
+/** The job sources that are an area's own place, so naming them after that area would repeat it,
+ * even where a language words the two differently. */
+const SOURCE_AREAS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    fiscal_filing: "fiscal",
+    backup: "backup",
+  } satisfies Partial<Record<IncidentSource, string>>),
+);
 
-/** Where an alert came from, left empty when that is its area itself. */
+/** Where an alert came from, left empty when that is its area itself or reads as its area. */
 export function sourceBesideArea(
   alert: Pick<AlertView, "area" | "source" | "deviceId" | "deviceName">,
 ): string {
-  return alert.source !== undefined && SOURCE_AREAS[alert.source] === alert.area
-    ? ""
-    : sourceLabel(alert);
+  if (alert.source !== undefined && SOURCE_AREAS.get(alert.source) === alert.area) return "";
+  const label = sourceLabel(alert);
+  return label === areaLabel(alert.area) ? "" : label;
 }
 
 export function areaLabel(area: string): string {
