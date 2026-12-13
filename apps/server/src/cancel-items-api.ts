@@ -17,9 +17,10 @@ import {
 import { admittedSession, cancelCompletingBill } from "./line-cancel-api.js";
 import {
   parseApprover,
+  MAX_DISHES,
   parseCancellationContext,
+  parseDishList,
   parseFlag,
-  parseLineIds,
   parseNote,
   parseOutcome,
   parseReasonId,
@@ -36,23 +37,10 @@ import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-const MAX_DISHES = 100;
-
-function parseDishes(raw: unknown): CancelDish[] {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_DISHES) throw invalid("dishes");
-  const dishes = raw.map((item: unknown) => {
-    const dish = asObject(item);
-    const lineIds = parseLineIds(dish);
-    return {
-      lineId: requireBodyUuid(dish.lineId, "lineId").toLowerCase(),
-      ...(lineIds === undefined ? {} : { lineIds }),
-      expectedContext: parseCancellationContext(dish.expectedContext),
-    };
-  });
-  const named = dishes.flatMap(({ lineId, lineIds }) => lineIds ?? [lineId]);
-  if (new Set(named).size !== named.length) throw invalid("dishes");
-  return dishes;
-}
+const parseDishes = (raw: unknown): CancelDish[] =>
+  parseDishList(raw, MAX_DISHES, (dish) => ({
+    expectedContext: parseCancellationContext(dish.expectedContext),
+  }));
 
 function parseAsk(body: Record<string, unknown>): CancelItemsAsk {
   const ask = {
