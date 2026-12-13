@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS } from "lit";
+import type { TillUse } from "./fix-my-hours-rows.js";
 import { shortAttendanceTime } from "./time.js";
 
 /** A time row of a day: its label, then its time in the time column, between two hairlines. Drawn
@@ -70,7 +71,7 @@ export const timeRowStyles = timeRowStylesWithin("");
 
 export function tillUsedRow(
   label: string,
-  tillUse: { at: string; offsetMinutes: number },
+  tillUse: Pick<TillUse, "at" | "offsetMinutes">,
   workDate: string,
   after: unknown = nothing,
 ) {

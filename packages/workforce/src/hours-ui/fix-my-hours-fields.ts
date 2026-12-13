@@ -101,41 +101,45 @@ export function fixMyHoursFields(context: FixFieldsContext) {
       )
     );
   };
-  const times: unknown[] = context.only?.map(field) ?? [];
-  for (let index = 0; !context.only && index < rows.length; index++) {
-    const { kind, shift, added } = rows[index]!;
-    if (kind === "break_start" && rows[index + 1]?.kind === "break_end") {
-      const start = index++;
-      times.push(
-        keyed(
-          added,
-          html`<div class="fix-break-pair">${field(start)}${field(index)}</div>
-            ${
-              added
-                ? html`<wt-button
-                    class="shift-action remove"
-                    variant="ghost"
-                    .disabled=${disabled}
-                    @click=${() => context.removeBreak(start)}
-                    >${hoursText(locale, "hours.remove_break")}</wt-button
-                  >`
-                : nothing
-            }`,
-        ),
-      );
-    } else times.push(field(index));
-    if (kind === "out" && takesBreak(shift))
-      times.push(
-        html`<wt-button
-          class="shift-action"
-          data-add-break=${shift!}
-          variant="ghost"
-          .disabled=${disabled}
-          @click=${() => context.addBreak(shift!)}
-          >${hoursText(locale, "hours.add_break")}</wt-button
-        >`,
-      );
-  }
+  const wholeDayTimes = () => {
+    const times: unknown[] = [];
+    for (let index = 0; index < rows.length; index++) {
+      const { kind, shift, added } = rows[index]!;
+      if (kind === "break_start" && rows[index + 1]?.kind === "break_end") {
+        const start = index++;
+        times.push(
+          keyed(
+            added,
+            html`<div class="fix-break-pair">${field(start)}${field(index)}</div>
+              ${
+                added
+                  ? html`<wt-button
+                      class="shift-action remove"
+                      variant="ghost"
+                      .disabled=${disabled}
+                      @click=${() => context.removeBreak(start)}
+                      >${hoursText(locale, "hours.remove_break")}</wt-button
+                    >`
+                  : nothing
+              }`,
+          ),
+        );
+      } else times.push(field(index));
+      if (kind === "out" && takesBreak(shift))
+        times.push(
+          html`<wt-button
+            class="shift-action"
+            data-add-break=${shift!}
+            variant="ghost"
+            .disabled=${disabled}
+            @click=${() => context.addBreak(shift!)}
+            >${hoursText(locale, "hours.add_break")}</wt-button
+          >`,
+        );
+    }
+    return times;
+  };
+  const times = context.only ? context.only.map(field) : wholeDayTimes();
   return html`${times}
     ${context.worked ? html`<p class="preview" role="status">${context.worked}</p>` : nothing}
     <wt-textarea

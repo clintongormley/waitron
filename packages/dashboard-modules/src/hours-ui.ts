@@ -17,6 +17,7 @@ export {
   AttendanceCorrectionDialog,
   fixMyHoursOpening,
   type ManagerDay,
+  type TillUse,
 } from "@waitron/workforce/attendance-correction-dialog";
 export { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
 export { hoursText } from "@waitron/workforce/hours-strings";

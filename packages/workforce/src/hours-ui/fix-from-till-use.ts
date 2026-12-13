@@ -1,6 +1,6 @@
 import { formatTimeRange } from "@waitron/shared";
 import type { AttendanceChange, AttendanceDayView } from "../attendance-contract.js";
-import { fixMyHoursRows, type FixRow } from "./fix-my-hours-rows.js";
+import { fixMyHoursRows, type FixRow, type TillUse } from "./fix-my-hours-rows.js";
 import { shortAttendanceLabel, storedAttendanceTime } from "./time.js";
 
 export type TillUseChoice =
@@ -29,7 +29,7 @@ interface RecordedTime {
  * shift before it, then a separate shift; a day with no recorded shift offers a shift to add. */
 export function tillUseChoices(
   day: AttendanceDayView,
-  tillUse: { at: string; offsetMinutes: number },
+  tillUse: Pick<TillUse, "at" | "offsetMinutes">,
 ): TillUseChoice[] {
   const recorded = (row: FixRow, index: number): RecordedTime | undefined =>
     row.original.at === ""

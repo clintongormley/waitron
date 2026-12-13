@@ -5,12 +5,16 @@ import type { AttendanceDayView } from "../attendance-contract.js";
 import { nextDate } from "../record-dates.js";
 import { tillUseChoices, type TillUseChoice } from "./fix-from-till-use.js";
 import { fixMyHoursFields, type FixFieldsContext } from "./fix-my-hours-fields.js";
-import { fixMyHoursRows, withShiftDates, type FixRow, type TillUse } from "./fix-my-hours-rows.js";
+import {
+  emptyRow,
+  fixMyHoursRows,
+  withShiftDates,
+  type FixRow,
+  type TillUse,
+} from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
 import { tillUsedRow, timeRowStylesWithin } from "./till-used-row.js";
-import { timeDraft, validTime } from "./time.js";
-
-export type { TillUse };
+import { validTime } from "./time.js";
 
 /** The date of a new clock-in typed for a till use, by the venue's business day: a time before the
  * day's start belongs to the morning after the work date, any other time to the work date. */
@@ -30,11 +34,7 @@ export function tillUseRows(
   const shift = Math.max(...rows.map((row) => row.shift ?? 0)) + 1;
   const added =
     choice.kind === "separate-shift"
-      ? (["in", "out"] as const).map((kind) => ({
-          ...timeDraft({ target: { missingKind: kind }, at: "", offsetMinutes: 0 }),
-          kind,
-          shift,
-        }))
+      ? (["in", "out"] as const).map((kind) => emptyRow(kind, shift))
       : [];
   return withShiftDates([...rows, ...added], day.date, tillUseClockInDate(day.date, tillUse));
 }

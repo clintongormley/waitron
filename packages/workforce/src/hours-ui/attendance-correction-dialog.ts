@@ -48,11 +48,13 @@ import {
   changedTimes,
   clockOutsPastNextShift,
   countedRows,
+  emptyRow,
   fixMyHoursRows,
   isSkipped,
   openedRows,
   withShiftDates,
   type FixRow,
+  type TillUse,
 } from "./fix-my-hours-rows.js";
 import {
   rotaButtons,
@@ -73,7 +75,6 @@ import {
   TillUseHeight,
   tillUseStyles,
   tillUseTop,
-  type TillUse,
 } from "./fix-from-till-use-window.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -81,7 +82,12 @@ import { wallTime, validDate, validTime, timeDraft } from "./time.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
-export { fixMyHoursDayToRead, fixMyHoursOpening } from "./fix-my-hours-rows.js";
+export {
+  fixMyHoursDayToRead,
+  fixMyHoursOpening,
+  type FixMyHoursOpening,
+  type TillUse,
+} from "./fix-my-hours-rows.js";
 
 interface TimeDraft extends FixRow {
   inferDate?: boolean;
@@ -614,12 +620,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       out >= 0 ? out : afterShift >= 0 ? afterShift : rows.length,
       0,
       ...[start, end].map((kind) => ({
-        ...timeDraft(
-          { target: { missingKind: kind }, at: "", offsetMinutes: 0 },
-          clockIn?.date ?? date,
-        ),
-        kind,
-        shift,
+        ...emptyRow(kind, shift, false, clockIn?.date ?? date),
         ...(!this.managerDay && { added }),
       })),
     );

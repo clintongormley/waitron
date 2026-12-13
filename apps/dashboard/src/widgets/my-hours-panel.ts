@@ -22,11 +22,7 @@ import type {
   PersonHours,
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
-import {
-  fixMyHoursOpening,
-  hoursText,
-  type AttendanceCorrectionDialog,
-} from "@waitron/dashboard-modules/hours-ui";
+import { fixMyHoursOpening, hoursText, type TillUse } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
@@ -126,7 +122,7 @@ export class MyHoursPanel extends LitElement {
   @state() private editorChanges: AttendanceChange[] = [];
   @state() private editorDay?: AttendanceDayView;
   @state() private editorMissing: AttendanceInbox["prompts"][number]["missingKinds"] = [];
-  @state() private editorTillUse?: AttendanceCorrectionDialog["tillUse"];
+  @state() private editorTillUse?: TillUse;
   @state() private exportOptions: AttendanceExportOptions | null = null;
   @state() private exportOpen = false;
   @state() private exportError: { error: unknown } | null = null;
@@ -402,7 +398,7 @@ export class MyHoursPanel extends LitElement {
     question: string | null = null,
     item: string | null = null,
     missing: AttendanceInbox["prompts"][number]["missingKinds"] = [],
-    tillUse?: AttendanceCorrectionDialog["tillUse"],
+    tillUse?: TillUse,
   ) {
     if (!this.day || this.#blocked || this.editorOpen || !this.active || !this.isConnected) return;
     this.editorDay = this.day;

@@ -44,7 +44,7 @@ import "@waitron/workforce/attendance-questions";
 import {
   fixMyHoursDayToRead,
   fixMyHoursOpening,
-  type AttendanceCorrectionDialog,
+  type FixMyHoursOpening,
 } from "@waitron/workforce/attendance-correction-dialog";
 import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
@@ -55,7 +55,7 @@ interface AttendanceEditor {
   changes: AttendanceChange[];
   day?: AttendanceDayView;
   missingKinds?: AttendancePrompt["missingKinds"];
-  tillUse?: AttendanceCorrectionDialog["tillUse"];
+  tillUse?: FixMyHoursOpening["tillUse"];
   questionId: string | null;
   itemId: string | null;
   timeZone: string;
@@ -575,8 +575,8 @@ export class TillOwnTime {
         return;
       }
     }
-    const opening = disagree
-      ? { day: undefined, missingKinds: [], initialChanges: [] }
+    const opening: FixMyHoursOpening | null = disagree
+      ? { missingKinds: [], initialChanges: [] }
       : fixMyHoursOpening(prompt, day);
     if (!opening) return;
     ++this.#attendancePanelVersion;
@@ -585,7 +585,7 @@ export class TillOwnTime {
       changes: opening.initialChanges,
       day: opening.day,
       missingKinds: opening.missingKinds,
-      tillUse: "tillUse" in opening ? opening.tillUse : undefined,
+      tillUse: opening.tillUse,
       questionId: prompt.questionId,
       itemId: prompt.itemId,
       timeZone: prompt.timeZone,
