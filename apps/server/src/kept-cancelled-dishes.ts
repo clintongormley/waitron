@@ -1,0 +1,53 @@
+import { and, eq, exists, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import {
+  lineServiceCancellations,
+  saleLineDishes,
+  workingOrderLines,
+  type Transaction,
+} from "@waitron/db";
+
+/**
+ * The dishes of bill `billId` that its receipt lists, wholly cancelled and charging nothing: what
+ * `deleteDishes` keeps in place of deleting.
+ *
+ * A dish wholly cancelled with its charge kept is not one while it charges. A free one the receipt
+ * lists is: it then differs from a kept dish in nothing stored, and holds no money and no service.
+ * A dish in a set menu is not one: the menu's row charges for it.
+ */
+export function keptCancelledDishIds(tx: Transaction, billId: string): Promise<Set<string>> {
+  return keptCancelled(tx, eq(workingOrderLines.workingOrderId, billId));
+}
+
+/** {@link keptCancelledDishIds} among the lines `lineIds`. */
+export function keptCancelledAmong(
+  tx: Transaction,
+  lineIds: readonly string[],
+): Promise<Set<string>> {
+  return keptCancelled(
+    tx,
+    inArray(workingOrderLines.id, sql`(select value from json_each(${JSON.stringify(lineIds)}))`),
+  );
+}
+
+async function keptCancelled(tx: Transaction, scope: SQL): Promise<Set<string>> {
+  const rows = await tx
+    .select({ id: workingOrderLines.id })
+    .from(workingOrderLines)
+    .innerJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
+    .where(
+      and(
+        scope,
+        isNull(workingOrderLines.parentLineId),
+        isNull(workingOrderLines.setMenuRole),
+        eq(workingOrderLines.lineTotal, 0),
+        gte(lineServiceCancellations.quantity, workingOrderLines.quantity),
+        exists(
+          tx
+            .select({ id: saleLineDishes.dishLineId })
+            .from(saleLineDishes)
+            .where(eq(saleLineDishes.dishLineId, workingOrderLines.id)),
+        ),
+      ),
+    );
+  return new Set(rows.map(({ id }) => id));
+}

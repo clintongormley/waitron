@@ -38,6 +38,7 @@ import { type OrderEditAuthority, readBillEditState } from "./bill-editing.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
 import { readFormerNumbers } from "./former-numbers.js";
+import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type DiningChoice, readOrderDinings } from "./order-dining.js";
 import { readOrderKitchenNotes } from "./order-kitchen-note.js";
@@ -338,7 +339,8 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
     throw new AppError("working_order.not_found", { workingOrderId: id });
   }
 
-  const storedLines = await tx
+  const kept = await keptCancelledDishIds(tx, id);
+  const storedRows = await tx
     .select({
       id: workingOrderLines.id,
       sentAt: workingOrderLines.sentAt,
@@ -375,6 +377,7 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
       ),
     )
     .orderBy(workingOrderLines.lineNo);
+  const storedLines = storedRows.filter((line) => !kept.has(line.parentLineId ?? line.id));
   const declarations = await readPublishedDeclarations(
     tx,
     storedLines.filter((line) => line.sentAt === null && line.customItemKey === null),

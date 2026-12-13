@@ -60,6 +60,7 @@ import {
 import { outsideCardDetails } from "./outside-card.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { fingerprint, partyRevision } from "./parties.js";
+import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
@@ -188,9 +189,11 @@ async function readPicks(
     ),
   );
   // A part leaves the rest behind unless a whole menu brings that dish along.
+  const kept = await keptCancelledDishIds(tx, billId);
   const everyDish = rows.every(
     (row) =>
       row.parentLineId !== null ||
+      kept.has(row.id) ||
       whole.has(row.id) ||
       (row.setMenuLineId !== null && whole.has(row.setMenuLineId)) ||
       dishesOf.has(row.id),

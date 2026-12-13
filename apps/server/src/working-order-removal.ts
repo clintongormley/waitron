@@ -4,8 +4,10 @@ import {
   workingOrderLines,
   lineServiceCancellations,
   nowIso,
+  saleLineDishes,
   ticketItems,
 } from "@waitron/db";
+import { deletePendingDiscounts, readPendingDiscounts } from "@waitron/adjustments";
 import { assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
 import {
   decimalToThousandths,
@@ -23,7 +25,7 @@ import {
   addDecimal,
   perDishExtraPicks,
 } from "@waitron/shared";
-import { and, eq, or, inArray, sql } from "drizzle-orm";
+import { and, eq, or, inArray, isNotNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { type DishKitchenItem, dishKitchenItems } from "./dish-kitchen.js";
@@ -166,7 +168,7 @@ export async function removeFromLine(
         wasStarted: preparationStarted || isStarted(item.state),
       })),
   );
-  // Before the delete or the reduction: the notice and the slip re-read the line.
+  // Before `deleteDishes`: the notice and the slip re-read the line.
   await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const holdPaper = await holdPaperFor(tx, target.groupId === null ? [] : [target.groupId]);
   const own = work.find((item) => item.workingOrderLineId === target.id);
@@ -185,7 +187,7 @@ export async function removeFromLine(
   );
   await bumpRevision(tx, [tabId]);
   if (removed === null) {
-    if (target.parentLineId === null)
+    if (target.parentLineId === null) {
       await cancelPortions(
         tx,
         tabId,
@@ -193,16 +195,8 @@ export async function removeFromLine(
         operatorId ?? null,
         new Map([[target.id, { voidedQuantity: target.quantity, ...recalled }]]),
       );
-    // Takes the line's child modifier lines in the same statement: the parent alone would be
-    // refused by the self-referencing foreign key.
-    await tx
-      .delete(workingOrderLines)
-      .where(
-        and(
-          eq(workingOrderLines.workingOrderId, tabId),
-          or(eq(workingOrderLines.id, target.id), eq(workingOrderLines.parentLineId, target.id)),
-        ),
-      );
+      await deleteDishes(tx, tabId, [{ id: target.id, started: wasStarted }], operatorId);
+    } else await tx.delete(workingOrderLines).where(familyOf(tabId, [target.id]));
     if (extra !== null) await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
     const regrouped = await regroupAfterRemoval(tx, tabId);
     if (!allowBelowAdvances)
@@ -232,6 +226,87 @@ export async function removeFromLine(
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, [], operatorId, attendance);
   return regrouped;
+}
+// A dish with its extras in one statement: the dish alone would be refused by the
+// self-referencing foreign key.
+function familyOf(tabId: string, ids: readonly string[]) {
+  return and(
+    eq(workingOrderLines.workingOrderId, tabId),
+    or(inArray(workingOrderLines.id, [...ids]), inArray(workingOrderLines.parentLineId, [...ids])),
+  );
+}
+/**
+ * Deletes the bill's `dishes` with their extras, except a dish a filed sale row stands for (a
+ * reopened bill's), whose deletion `sale_line_dishes` refuses: that dish and its extras stay, the
+ * dish wholly cancelled, both charging nothing, their kitchen items and held discounts gone as a
+ * deletion would take them. `started` marks a dish the kitchen had started.
+ */
+export async function deleteDishes(
+  tx: Transaction,
+  tabId: string,
+  dishes: readonly { id: string; started: boolean }[],
+  operatorId: string | undefined,
+): Promise<void> {
+  const filed = new Set(
+    (
+      await tx
+        .selectDistinct({ id: saleLineDishes.dishLineId })
+        .from(saleLineDishes)
+        .where(
+          inArray(
+            saleLineDishes.dishLineId,
+            dishes.map(({ id }) => id),
+          ),
+        )
+    ).map(({ id }) => id),
+  );
+  // Grouping counts a dish inside a set menu as still sold, so the menu would keep its charge.
+  if (filed.size > 0) {
+    const [inSetMenu] = await tx
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(
+        and(inArray(workingOrderLines.id, [...filed]), isNotNull(workingOrderLines.setMenuRole)),
+      )
+      .limit(1);
+    if (inSetMenu !== undefined) throw new AppError("set_menu.dish_on_reopened_bill", {});
+  }
+  const gone = dishes.flatMap(({ id }) => (filed.has(id) ? [] : [id]));
+  if (gone.length > 0) await tx.delete(workingOrderLines).where(familyOf(tabId, gone));
+  if (filed.size === 0) return;
+  if (operatorId === undefined)
+    throw new Error("deleteDishes: keeping a filed dish needs an operator");
+  const kept = await tx
+    .select({
+      id: workingOrderLines.id,
+      parentLineId: workingOrderLines.parentLineId,
+      quantity: workingOrderLines.quantity,
+    })
+    .from(workingOrderLines)
+    .where(familyOf(tabId, [...filed]));
+  const keptIds = kept.map(({ id }) => id);
+  const isKept = new Set(keptIds);
+  await tx
+    .update(workingOrderLines)
+    .set({ unitPriceGross: 0, lineTotal: 0, servedQuantity: 0, servedAt: null })
+    .where(inArray(workingOrderLines.id, keptIds));
+  await tx.delete(ticketItems).where(inArray(ticketItems.workingOrderLineId, keptIds));
+  await deletePendingDiscounts(
+    tx,
+    (await readPendingDiscounts(tx, [tabId])).flatMap(({ id, lineId }) =>
+      lineId !== null && isKept.has(lineId) ? [id] : [],
+    ),
+  );
+  const started = new Map(dishes.map((dish) => [dish.id, dish.started]));
+  const cancelledAt = nowIso();
+  for (const { id, parentLineId, quantity } of kept) {
+    if (parentLineId !== null) continue;
+    const values = { quantity, cancelledAt, wasStarted: started.get(id)!, actorId: operatorId };
+    await tx
+      .insert(lineServiceCancellations)
+      .values({ lineId: id, ...values })
+      .onConflictDoUpdate({ target: lineServiceCancellations.lineId, set: values });
+  }
 }
 function readExtras(tx: Transaction, dishId: string) {
   return tx
@@ -284,7 +359,7 @@ export async function removePortions(
         wasStarted: preparationStarted || isStarted(item.state),
       })),
   ]);
-  // Before the delete: the notice and the slip re-read the lines.
+  // Before `deleteDishes`: the notice and the slip re-read the lines.
   await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const groupIds = [...new Set(targets.flatMap(({ groupId }) => groupId ?? []))];
   await correctHoldTickets(tx, cfg, await holdCancellations(tx, tabId, targets, work), {
@@ -298,14 +373,12 @@ export async function removePortions(
     operatorId ?? null,
     new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
   );
-  await tx
-    .delete(workingOrderLines)
-    .where(
-      and(
-        eq(workingOrderLines.workingOrderId, tabId),
-        or(inArray(workingOrderLines.id, ids), inArray(workingOrderLines.parentLineId, ids)),
-      ),
-    );
+  await deleteDishes(
+    tx,
+    tabId,
+    targets.map(({ id, state }) => ({ id, started: preparationStarted || isStarted(state) })),
+    operatorId,
+  );
   const regrouped = await regroupAfterRemoval(tx, tabId);
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);

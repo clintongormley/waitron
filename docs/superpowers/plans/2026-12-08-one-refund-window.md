@@ -852,11 +852,16 @@ the latest version, and the receipt's payment lines.
 - The close route checks the party through `guardReopenedBillParty`. The change it computes starts from
   the row's `reopened_version_id` (§7), and `scripts/write-path-tables.json` gains
   `bill-reopen-close.ts` for `bill_reopenings`.
-- Removing a dish that a sale line points at deletes its line row today
-  (`apps/server/src/working-order-removal.ts:194, 305`), which the receipt-link foreign key refuses
-  (`sale-line-dishes.test.ts`, "refuses deleting a dish line a sale line points at"). On a reopened
-  bill such a dish is kept as cancelled (quantity zero) and leaves the pricing; find the existing
-  cancelled-dish state first (`rg -n 'line_service_cancellations|cancelled' apps/server/src/working-order-removal.ts`).
+- Removing all of a dish that a sale line points at keeps it on the bill (2026-12-13, built ahead of
+  this task): the receipt-link foreign key refuses deleting it (`sale-line-dishes.test.ts`, "refuses
+  deleting a dish line a sale line points at") and `working_order_lines_quantity_ck` refuses
+  quantity zero, so `deleteDishes` (`apps/server/src/working-order-removal.ts`) keeps it at its
+  quantity, wholly cancelled in `line_service_cancellations`, it and its extras charging nothing;
+  `keptCancelledDishIds` (`apps/server/src/kept-cancelled-dishes.ts`) leaves it out of the editable
+  basket, moves and Pay for items, and grouping leaves it as it is. Taking all of a dish that sits
+  inside a set menu is refused `set_menu.dish_on_reopened_bill`
+  (`apps/server/src/reopened-set-menu-cancel.test.ts`); this task's "a set menu's course removed"
+  case must lift that refusal.
 - **A dish moved off a reopened bill in a closed party** (2026-12-12, measured by the review of PR
   2a-ii-a) lands on a new open bill in that party, where cancelling a dish, moving it back and Print
   the bill all answer `party.not_open`. This task makes the guard

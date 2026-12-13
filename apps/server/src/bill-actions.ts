@@ -9,6 +9,7 @@ import { refuseBelowAdvances } from "./bill-advances.js";
 import { readBillExcess, receivedHoldsMoney, refuseBillWithPayments } from "./bill-payment-rows.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
+import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { moveKitchenPrintLinks } from "./kitchen-ticket-links.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -228,9 +229,11 @@ export async function resolveMoveLines(
       ),
     );
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const kept = await keptCancelledDishIds(tx, billId);
   const transfers = lineIds.map((lineId) => {
     const row = byId.get(lineId);
-    if (row === undefined) throw new AppError("tab.line_not_found", { tabId: billId, lineId });
+    if (row === undefined || kept.has(row.id))
+      throw new AppError("tab.line_not_found", { tabId: billId, lineId });
     if (row.parentLineId !== null) {
       throw new AppError("tab.transfer_modifier_line", { tabId: billId, lineNo: row.lineNo });
     }
@@ -269,9 +272,9 @@ export async function resolveMoveLines(
 }
 
 /**
- * Whether the move leaves the bill with nothing. An extra goes with its dish, and the bill's
- * regrouping deletes a set menu none of whose dishes is left on it, unless a given dish discount
- * keeps it in place.
+ * Whether the move leaves the bill with nothing. An extra goes with its dish, a dish its receipt
+ * lists kept wholly cancelled at no charge counts as gone, and the bill's regrouping deletes a set
+ * menu none of whose dishes is left on it, unless a given dish discount keeps it in place.
  */
 export async function takesEveryDish(
   tx: Transaction,
@@ -289,7 +292,10 @@ export async function takesEveryDish(
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, billId));
   const moving = new Set(transfers.map(({ lineNo }) => lineNo));
-  const left = rows.filter((row) => row.parentLineId === null && !moving.has(row.lineNo));
+  const kept = await keptCancelledDishIds(tx, billId);
+  const left = rows.filter(
+    (row) => row.parentLineId === null && !moving.has(row.lineNo) && !kept.has(row.id),
+  );
   if (left.length === 0) return true;
   if (left.some(({ setMenuRole }) => setMenuRole !== "set_menu")) return false;
   const sources = await readGivenDiscountDishIds(
