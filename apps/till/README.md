@@ -57,11 +57,11 @@ dish. The row's Cancel action opens the same sheet. Discard opens a held order w
 still need cancellation; a kept charge remains on the bill to pay. Whole-basket saves refuse to
 remove or reduce sent dishes and their extras.
 
-On a paid bill, the **Cancel** sheet offers **Cancel and refund** only when this device can return an original cash or card payment that still has money
+On a paid bill, the **Cancel** sheet offers **Cancel and refund** only when this device can refund an original cash or card payment that still has money
 available toward the bill. The device profile must allow that payment method. When payments have
 money left but this device's profile allows none of their methods, they say **This device cannot
-refund this payment.** Cancelling the dish stops its kitchen work; returning
-money remains a separate step.
+refund this payment.** Cancelling the dish stops its kitchen work; refunding
+the money remains a separate step.
 
 The [courses and groups design](../../docs/superpowers/specs/2026-10-16-a773-courses-and-groups-design.md)
 and [one-editor-per-bill amendment](../../docs/superpowers/specs/2026-10-17-a773-one-editor-design.md)

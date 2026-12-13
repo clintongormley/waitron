@@ -334,8 +334,8 @@ it("prints the stored English language and offered Spanish without changing the 
   expect(decodeTicket(job.payload)).toContain("REFUND ACKNOWLEDGMENT");
   expect(decodeTicket(job.payload)).toContain("The original invoice is unchanged");
   expect(decodeTicket(job.payload)).toContain("2.30");
-  expect(decodeTicket(job.payload)).toContain("Money returned");
-  expect(decodeTicket(job.payload)).toContain("Tip returned");
+  expect(decodeTicket(job.payload)).toContain("Total refunded");
+  expect(decodeTicket(job.payload)).toContain("Tip refunded");
   expect((await print(second.id, { language: "es-ES" })).status).toBe(200);
   expect(decodeTicket((await printed()).jobs.at(-1)!.payload)).toContain(
     "JUSTIFICANTE DE DEVOLUCIÓN",

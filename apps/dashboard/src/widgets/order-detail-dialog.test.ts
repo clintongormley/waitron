@@ -648,7 +648,7 @@ it.each([
   [
     "en-GB",
     "Payments",
-    /Refund\s€5\.00 · Tip returned\s€0\.50 · Refund completed · Dish never served/,
+    /Refund\s€5\.00 · Tip refunded\s€0\.50 · Refund completed · Dish never served/,
   ],
   [
     "es-ES",
@@ -696,9 +696,9 @@ it.each([
 });
 
 it.each([
-  ["en-GB", "bill", "card", /Card\s€15\.00/, /Given back in cash\s€5\.00/],
+  ["en-GB", "bill", "card", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
   ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
-  ["en-GB", "sale", "card", /Card\s€15\.00/, /Given back in cash\s€5\.00/],
+  ["en-GB", "sale", "card", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
   ["en-GB", "bill", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
 ])(
   "shows a cash payout in %s for a %s paid by %s",

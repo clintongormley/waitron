@@ -32,8 +32,8 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     refundColumns: [
       "Refund id",
       "Refunded at (UTC)",
-      "Amount given back (EUR)",
-      "Tip given back (EUR)",
+      "Amount refunded (EUR)",
+      "Tip refunded (EUR)",
       "Cash or card",
       "Reason",
       "Asked by",

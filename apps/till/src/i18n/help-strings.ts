@@ -65,7 +65,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.payment":
     "Elige una cantidad, una parte igual, artículos o todo lo que queda. En una mesa, Dividir a partes iguales fija los comensales con − y +; en Mostrador pregunta cuántas personas quedan por pagar. Tras un pago parcial, sigue con el siguiente comensal.",
   "help.give_money_back":
-    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
+    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
   "help.counter.park":
     "Guarda este pedido sin cobrarlo y vacía la cesta para el siguiente cliente. El nombre es opcional. Vuelve a Mostrador y toca el pedido aparcado para recuperarlo.",
   "help.floor.tables_map":

@@ -44,7 +44,7 @@ export const en = {
   "permission.sale.void.help":
     "Void a recorded sale, cancel the receipt of a printed bill nothing was served on, or authorise recording that a party left without paying. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
-    "Cash back for a card payment, cash refunds of a payment taken on an earlier day, and refunds keyed on the separate card terminal. Also needed to check or record a card refund awaiting the card provider on Check card payments.",
+    "Cash refunds of a card payment or of a payment taken on an earlier day, and refunds keyed on the separate card terminal. Also needed to check or record a card refund awaiting the card provider on Check card payments.",
   "permission.sale.rectify.help":
     "Authorise issuing a corrective receipt or invoice. Refund on a till's receipt may need it when a refund for dishes or goodwill goes beyond what is owed for cancelled dishes, and on a full invoice naming a customer, for any dish or goodwill. Refunding the payment is a separate permission.",
   "permission.order.custom_item.help":
@@ -456,10 +456,10 @@ export const en = {
   "orders.detail.booking_payment": "Booking payment",
   "orders.detail.deferred_payment": "Deferred payment",
   "orders.detail.tip": "Tip {amount}",
-  "orders.detail.tip_returned": "Tip returned {amount}",
+  "orders.detail.tip_returned": "Tip refunded {amount}",
   "orders.detail.before_invoice": "Paid before the invoice",
   "orders.detail.refund": "Refund {amount}",
-  "orders.detail.refund_cash": "Given back in cash {amount}",
+  "orders.detail.refund_cash": "Refunded in cash {amount}",
   "orders.detail.payment_state_pending": "Payment pending",
   "orders.detail.payment_state_received": "Payment received",
   "orders.detail.payment_state_failed": "Payment failed",
@@ -4023,7 +4023,7 @@ export const en = {
   "payments.tender.sale": "Invoice {id}",
   "payments.tender.attempt": "Refund attempt",
   "payments.tender.reference": "Provider payment reference",
-  "payments.tender.intro": "This returns money; the original invoice stays unchanged.",
+  "payments.tender.intro": "This refunds money; the original invoice stays unchanged.",
   "payments.bill.heading": "Bill payments and refunds awaiting a card provider",
   "payments.bill.intro": "Check with the card provider before recording an outcome.",
   "payments.bill.payments": "Bill payments",
