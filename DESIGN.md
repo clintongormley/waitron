@@ -306,14 +306,7 @@ its card, and 12 by 16 padding inside a card's rows.
   24 px in. A screen with no top bar of its own (a kitchen device's own station or pass, the
   Counter's after-sale receipt) keeps the page's padding all round. Owner decision: 7 Dec 2026,
   "OK, land when green (Recommended)" for #5432 (desk `done/20261207-1049-o-5432-band.md`).
-- **My hours' day on the till is the exception:** from 800 px wide it sits in the 576 px middle
-  column: the Worked panel, the rows and a waiting change are all that wide. The rows are one group
-  with 12 px corners and a line on every side. The first block is 24 px under the top bar, and
-  blocks are 16 px apart. Below 800 px the rows run the full width of the window, with a line above
-  each and under the last, and no corners. Drawn by
-  `packages/workforce/src/hours-ui/hours-day-dialog.ts`; the Dashboard's day keeps its own look.
-  Owner decision: frame `h3`, 11 Dec 2026, "Approve; yes to 9 (Recommended)" (desk
-  `done/20261211-1817-b-a1979-drawings.md`), built in #5827.
+- **My hours on the till is the exception, on its day, week and month:** from 800 px wide everything sits in the 576 px middle column: the Worked panel, the rows, a day's waiting change, and the week's and month's switch and period row. The rows are one group with 12 px corners and a line on every side. The first block is 24 px under the top bar, and the rows are 16 px under the Worked panel, as a waiting change is under the rows. The week and month leave 24 px under their last line. Below 800 px there are no corners: the day's rows run the full width of the window, with a line above each and under the last; the week's and month's rows run the full width up to 576 px, with a line above each and none under the last. At every width the top bar, with Back, stays in view while the rows scroll. Drawn by `packages/workforce/src/hours-ui/hours-day-dialog.ts` and `hours-view.ts`; the Dashboard keeps its own look. Owner decisions: the day, frame `h3`, 11 Dec 2026, "Approve; yes to 9 (Recommended)" (desk `done/20261211-1817-b-a1979-drawings.md`), built in #5827; the week and month, 12 Dec 2026, "(a) Rounded box (Recommended)" (desk `done/20261212-0652-o-my-hours-week-wide.md`), built in #5897. Back staying in view on the week and month: the watcher, 12 Dec 2026 (#5897).
 - **Dialogs** come in three widths: compact (28rem) for a confirmation, standard (42rem) for an
   ordinary editor, and wide (64rem). Fields inside stop at 36rem. On a phone the side margins
   shrink smoothly rather than at a breakpoint.
@@ -352,7 +345,7 @@ below, and add a token rather than an inline value when a new step is needed.
 
 Gently rounded throughout. Small details such as dashed badges use 4px corners; buttons, fields,
 table tokens and list rows use 8px; cards and dialogs use 16px (12px for the cards on Check your
-times and the group of rows in My hours' day on a wide till, 10px for a kitchen card); status badges, round icon buttons and
+times and the group of rows in My hours on a wide till, 10px for a kitchen card); status badges, round icon buttons and
 status dots are fully rounded. The filled field box rounds only its top corners and runs a straight
 line along its bottom. A table token carries a coloured left edge that names its state; under
 reduced motion, when nothing pulses, a forgotten table's edge widens instead.
@@ -959,6 +952,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
+- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026, #5897).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon); sections, 8 Dec 2026 20:24, "Stacked sections (Recommended)", and the build, 10 Dec 2026 12:48 (`~/waitron-campaign-shared/desk/done/20261210-0003-d-f27-device-profiles.md`, #5691).
 
 ### Choosing one
@@ -1352,19 +1346,7 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
   questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
   next clock-in. For the ☰ menu's own look, see its entry, not these frames; the count sits on the
-  person's row and on My hours inside You (A2010), not where `h4b` and `h4d` draw it. My hours' day
-  is `h3` in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames. Fix my
-  hours is `h2a`, `h2`, `h2e`, `h6` and `h7` there (same approval; #5857), replacing `cb` 3's full screen and its
-  "Which time" picker; the Rota buttons they draw are not built yet. It is a `wt-dialog` holding the
-  day's recorded times, filled in, with an empty clock-out for a shift that has none; then "Worked
-  would be …" in full words, then Why. Break start and Break end sit side by side from 800 px wide
-  and one under the other below that. There is no date field: a changed time earlier than its
-  shift's clock-in is on the next day, and a time on another day than the window's shows that day
-  under it, muted, in the business day format, starting under the time's first digit. Send for
-  approval is in the primary's pale disabled colour until a time changes and Why is filled. Below
-  800 px the buttons stack, Cancel above Send for approval. It opens from My hours' day and from a
-  card about Waitron's clock-out or a missing clock-out; a card that is missing a clock-in still
-  opens a window for those times alone, with date fields.
+  person's row and on My hours inside You (A2010), not where `h4b` and `h4d` draw it. My hours' day is `h3` in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames. From 800 px wide the week and month take the day's rounded group (no frame in that folder; owner, 12 Dec 2026, "(a) Rounded box (Recommended)", desk `done/20261212-0652-o-my-hours-week-wide.md`); below that, `cb` still shows the week. Fix my hours is `h2a`, `h2d`, `h2`, `h2e`, `h6` and `h7` there (same approval; #5857, #5897), replacing `cb` 3's full screen and its "Which time" picker. `h2b-add-break-1` to `-4` there add its Add a break (owner, 12 Dec 2026, "Yes, as drawn (Recommended)", desk `done/20261212-1245-o-a1979-add-break-drawing.md`; #5897), and win where the older frames show no Add a break; the two refusal sentences in that drawing's README are out of date. It is a `wt-dialog` holding the day's recorded times, filled in, with an empty clock-out for a shift that has none; then "Worked would be …" in full words, then Why. The day's rota shifts are pills just above the times ("Rota 17:00–23:30"), in time order and one under the other when they do not fit, with fixed-width digits. Each fills the clock-in and clock-out of the clocked shift nearest its own times, is pressed while both match, and on a second tap puts back the times the window opened with. A rota shift whose nearest clocked shift already belongs to a closer rota shift has no pill; a day with no recorded times shows every pill. A shift ending after midnight reads "20:00–00:30 (+1)". Break start and Break end sit side by side from 800 px wide and one under the other below that. Add a break, a text button in the link colour, is at the left under each shift's Clocked out once the shift has both times. It puts an empty Break start and Break end before that Clocked out, both required, with the cursor in Break start and a grey Remove added break under them at the right; only a break added in the window has Remove, and it stays where it was added, whatever its time. "Worked would be …" counts it once both times are in. A recorded break that was never ended has an empty Break end with no star; left empty, the break runs to the clock-out (no frame; the watcher, 12 Dec 2026). There is no date field: a changed time earlier than its shift's clock-in is on the next day, and a time on another day than the window's shows that day under it, muted, in the business day format, starting under the time's first digit. When two shifts overlap, the refusal is under the time the person typed: "The clock-out must be before the next clock-in." under a clock-out, "This shift overlaps another shift." under a clock-in, and under the later shift's clock-in when they typed both or neither. Send for approval is in the primary's pale disabled colour until Why is filled and a time changes or an added break has a time; while it is being sent it keeps its full colour, with the spinner. Below 800 px the buttons stack, Cancel above Send for approval. It opens from My hours' day and from a card about Waitron's clock-out or a missing clock-out; a card that is missing a clock-in still opens a window for those times alone, with date fields.
 - **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then the other jobs (taking an order, clearing a table); with All
   zones, the most urgent items by station across every zone, then the other jobs; with one station
