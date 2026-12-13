@@ -444,7 +444,8 @@ A status badge (`wt-lozenge`) is a short word or two in a fully rounded soft tin
 The till's picture of one table: a white rounded card with a left edge in its state's colour, the
 table name at headline size, the covers in small muted text, an open tab's total in bold, and small
 marks for a forgotten table, an unsent order or a course due to fire. Urgent states pulse: slowly
-(two seconds) for overdue or time to fire, quickly (one second) for forgotten.
+(two seconds) for time to fire and, in amber, for a late table; quickly (one second), in red, for
+forgotten.
 
 ### Motion
 
@@ -566,7 +567,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
   `wt-relative-time`. In its first minute a waiting pairing request says
   `Asked a few seconds ago` or `Solicitó hace unos segundos`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card").
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 13 Dec 2026 (#5888): on the till's floor a lateness label and Check the table's time say how long, with no "ago": `Late 12 min`, `Check the table 14 min`; every other floor job keeps "ago", and a small map table keeps `9′`.
 
 ### Durations
 
@@ -982,12 +983,21 @@ file alone is in `docs/superpowers/specs/`.
   ("Current drawings").
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
 
+### Lateness on the till's floor (till)
+
+- **One word and one colour:** wherever the floor says a table or a Counter order is late (the map, the jobs list, the Key, table details, All zones' late Counter orders and the Counter's own list), it says Late in amber or Forgotten in red, with the minutes after it: `Late 12 min`, `Forgotten 23 min` (Spanish `Retraso 12 min`, `Olvidado 23 min`, never «Olvidada»). Table details and the Key show the word alone. In the jobs list the row's edge and minutes carry the colour. A small map table says `Late 12′`; one too small for that shows its name only. A late table pulses slowly in amber, a forgotten one quickly in red.
+- **Food on its way is grey:** its row's edge and time in the jobs list, the thin frame on its map table, and its label wherever a table's labels are drawn, "Food on its way" («Platos en camino») with a grey edge. Amber always means somebody is needed.
+- **A zone's alert dot:** 12 px, in the zone list and on every All zones card, in the colour its alert has in the list: amber for Late, red for Forgotten, grey for food on its way, blue for an order not sent or a delivery, and a dashed ring for a table that needs clearing or moving. Its words are for a screen reader only.
+- **One zone chosen, nothing from another zone:** no line naming another zone's job or a counter's ready orders, under the map, under the list or at the top of the jobs column. Ready orders show in the zone list, on All zones and on the Counter's own list.
+- **Owner decision:** drawings `a1`–`a7` approved 9 to 12 Dec 2026 ("Current drawings", "One alert per table"); "Grey" for food on its way, 9 Dec; the bigger dots, 9 Dec ("accept, but make the dots bigger"); "It goes", 9 Dec, and "Yes, the line goes", 12 Dec 12:07; built in #5888, landed 13 Dec 2026 ([receipts](docs/developers/design-decisions.md#lateness-on-the-tills-floor-till)).
+
 ### The floor map's Key (till)
 
 - **Use:** `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) on every till floor map: a small **Key** button in a room map's top right corner, at every width, and once on All zones, in its own row above the cards. A list has none. On a map fitted to the screen it never covers a table or a badge: only a room with a table in that corner is drawn lower or smaller. While a notice sits over a room's map ("Can't reach the box", a refused booking move) the Key is not shown, an open one closes, and no table moves.
-- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours and every border under Borders. Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows.
-- **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words. A1974 (one alert per table) is to change the map's words for lateness, so it changes the Key too.
-- **Owner decision:** 1 Dec 2026 (`2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026. The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built, none recorded from the owner ([receipts](docs/developers/design-decisions.md#the-floor-maps-key-till)).
+- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours and every border under Borders. Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»).
+- **Rows:** 44 px tall, words 14 px; a line runs the full width under each row, with none under a group's last row.
+- **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words.
+- **Owner decision:** 1 Dec 2026 (`2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026. The rings, rows and words, drawing `a2d`, approved 12 Dec 2026, built in #5888. The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built, none recorded from the owner ([receipts](docs/developers/design-decisions.md#the-floor-maps-key-till)).
 
 ### Answering "Check the table" (till)
 
@@ -1075,7 +1085,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the map (owner, 10 Dec). Splitting a table (`split.html`) has no "T8 takes…",
   "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
   "+€x" for a paid addition (owner, 11 Dec).
-- **One alert per table, in its own zone (only Checked is built, #5792):**
+- **One alert per table, in its own zone (built: Checked, #5792; one word and one colour for lateness, #5888; not yet: one row per table in the jobs list):**
   `mockups/2026-12-09-one-alert-per-table/`
   `a1`–`a7` (the jobs list, the map and its Key, All zones, a late table, the Counter, the zone
   list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way, and the last drawings, 12 Dec, "Yes, the line goes": a room's page shows only that
@@ -1201,8 +1211,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **The list** (`c1`): the counter opens on Ready to hand over, Preparing and Parked, each headed
     by its name and count; three columns side by side on a till, where an empty one keeps its
     heading and stays blank; stacked on a phone, where an empty one is not shown. A row is the
-    number and name, then muted dishes and minutes (no minutes on a parked row; on
-    a preparing one they turn amber, then red, when it is late), the amount at the right unless it
+    number and name, then muted dishes and minutes (no minutes on a parked row; a late one under
+    Preparing says `Late 12 min` in bold amber, then `Forgotten 23 min` in bold red, `a6`. When a
+    row's words do not fit on one line, the dishes shorten first, to a stub ending in "…"; then
+    "not paid" or the time moves whole to a second line that starts level with the order number,
+    and the dishes take back the room it left. The time keeps the Durations format, `1 h 23 min`,
+    and never splits. The amount and ⋮ stay centred in the taller row), the amount at the right unless it
     has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
     which also hands it over. The muted dishes are one line, `2 × Croqueta, Caña`, cut with `…`;
     a row opened to its full dish list shows the list instead (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`). No ⋮ on a row. New order is the main button at the foot, where Pay
@@ -1307,11 +1321,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   zones, the most urgent items by station across every zone, then the other jobs; with one station
   chosen, what to collect from that station as one list ordered by lateness, not grouped by zone.
   Owner, 6 Dec. A counter shows
-  only its own alerts, on the late order's row (its minutes in amber or red) and as its dot in the
-  zone list and on its All zones card; the line of other zones' jobs does not show on a counter
-  (A1988 §3, approved 9 Dec). All zones'
-  other jobs also list each Counter order that is late in preparation, under the same titles as
-  the tables' ("Chase the Cold bar" in red, "Running late" in amber) with its minutes, then the
+  only its own alerts, on the late order's row and as its dot in the zone list and on its All
+  zones card (A1988 §3, approved 9 Dec); with one zone chosen, nothing from another zone shows
+  (Patterns, "Lateness on the till's floor"). All zones'
+  other jobs also list each Counter order that is late in preparation, with the same words as
+  the tables' (`Forgotten 23 min` in red, `Late 12 min` in amber), then the
   order and its counter, and a › that opens that counter's list. Tables and Counter orders share
   one order, the most urgent kind first and the oldest first among late ones. On a till up to
   1,152 px wide, when a room shares its row with two or more counter cards, the jobs column
