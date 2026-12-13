@@ -112,6 +112,8 @@ describe("NFC throughout the till", () => {
     );
     expect(notice(el)?.tone).toBe("info");
     expect(setDeviceEquipment).toHaveBeenCalledTimes(1);
+    await openEquipment(el);
+    expect(notice(el)?.message).toBe(message.replace("{item}", "Portable printer"));
   });
   it.each(["none", "drawer-only"])(
     "an accepted printer scan with %s assignment reports no selected printer role",
@@ -552,7 +554,9 @@ describe("NFC throughout the till", () => {
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await signIn(el);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("This Waitron sticker is not recognised."),
+      expect(el.shadowRoot!.textContent).toContain(
+        "That hardware is not available to this device.",
+      ),
     );
     expect(requests).toEqual([]);
   });
@@ -641,7 +645,7 @@ describe("NFC throughout the till", () => {
       "waitron-equipment:reader:c45f83b1-3333-4333-8333-333333333333",
       "text",
       "utf-8",
-      "equipment.nfc_unrecognised",
+      "equipment.scan_not_available",
     ],
   ] as const)(
     "refuses %s/%s without a request and accepts a later valid label",
@@ -680,9 +684,12 @@ describe("NFC throughout the till", () => {
     nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
     await expect
       .poll(() => box()?.textContent ?? "", { timeout: 1_000 })
-      .toContain("This Waitron sticker is not recognised.");
+      .toContain("That hardware is not available to this device.");
     expect(notice(el)?.open).toBe(false);
     expect(requests).toEqual([]);
+    el.shadowRoot!.querySelector<HTMLElement>(".app")!.click();
+    await el.updateComplete;
+    expect(box()).not.toBeNull();
     await page.getByRole("button", { name: t("refusal.close_message"), exact: true }).click();
     await expect.poll(box).toBeNull();
 
@@ -690,7 +697,7 @@ describe("NFC throughout the till", () => {
     await expect.poll(box).not.toBeNull();
     await page.getByRole("button", { name: "New order", exact: true }).click();
     await expect
-      .element(page.getByText("This Waitron sticker is not recognised.", { exact: true }))
+      .element(page.getByText("That hardware is not available to this device.", { exact: true }))
       .not.toBeInTheDocument();
   });
   it("a reading error changes no assignment and keeps listening", async () => {

@@ -1497,7 +1497,7 @@ that will take payments with it, then select **Save**. If another device holds i
 which one.
 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
-Waitron label instead of the list. Check the label before scanning because your device starts
+Waitron sticker instead of the list. Check the sticker before scanning because your device starts
 using the hardware without asking. When the till says it is using a card reader, check its name.
 Select **Scan QR code** to open the camera, or tap the NFC sticker when the window offers it.
 Select **Cancel** while scanning to return to the list.

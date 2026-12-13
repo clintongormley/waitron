@@ -1587,7 +1587,7 @@ en el dispositivo con el que vas a cobrar y pulsa **Guardar**. Si otro dispositi
 en **Hardware** verás cuál es.
 
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
-o un lector de tarjetas, usa su etiqueta de Waitron en lugar de la lista. Comprueba qué hardware
+o un lector de tarjetas, usa su pegatina de Waitron en lugar de la lista. Comprueba qué hardware
 estás escaneando porque tu dispositivo empieza a usarlo sin pedirte confirmación. Si escaneas un
 lector de tarjetas, comprueba su nombre en el mensaje de confirmación. Pulsa **Escanear código QR**
 para abrir la cámara o acerca el teléfono a la pegatina NFC cuando lo indique la ventana.

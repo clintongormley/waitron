@@ -826,11 +826,10 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
         message: "Old tag",
         tone: "error",
         toList: true,
-        tagRefusal: "equipment.nfc_unrecognised",
       },
     });
     await flush(el);
-    expect(words(boxes(el)[0])).toBe(t("equipment.nfc_unrecognised"));
+    expect(words(boxes(el)[0])).toBe(t("equipment.scan_not_available"));
     await refuse(el, "held.stale");
     await userEvent.click(close(boxes(el)[0]!)!);
     await flush(el);
@@ -846,11 +845,10 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
         message: "Old tag",
         tone: "error",
         toList: true,
-        tagRefusal: "equipment.nfc_unrecognised",
       },
     });
     await flush(el);
-    expect(words(boxes(el)[0])).toBe(t("equipment.nfc_unrecognised"));
+    expect(words(boxes(el)[0])).toBe(t("equipment.scan_not_available"));
     await userEvent.click(close(boxes(el)[0]!)!);
 
     Object.assign(el, { staffNotices: [diskFullNotice] });

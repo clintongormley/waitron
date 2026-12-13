@@ -86,7 +86,7 @@ describe("equipment dialog NFC", () => {
     }
   });
   it.each(["printer", "reader"])(
-    "reports an unrecognised Waitron %s in the shared footer without picking it",
+    "reports an unavailable Waitron %s in the shared footer without picking it",
     async (kind) => {
       installNfc();
       const el = await mount();
@@ -98,13 +98,15 @@ describe("equipment dialog NFC", () => {
       const alert = () => dialog.shadowRoot!.querySelector('[data-error][role="alert"]');
       await expect
         .poll(() => alert()?.textContent?.trim(), { timeout: 1_000 })
-        .toBe("This Waitron sticker is not recognised.");
+        .toBe("That hardware is not available to this device.");
       const cancel = page.getByRole("button", { name: "Cancel", exact: true });
       expect(cancel.element().getBoundingClientRect().top).toBeGreaterThan(
         alert()!.getBoundingClientRect().bottom,
       );
       expect(line(el)).toBe(t("equipment.nfc_hint"));
-      expect(page.getByText("This Waitron sticker is not recognised.").all()).toHaveLength(1);
+      expect(page.getByText("That hardware is not available to this device.").all()).toHaveLength(
+        1,
+      );
     },
   );
   it("shows a newer held-hardware refusal after an unavailable NFC label", async () => {
@@ -112,7 +114,7 @@ describe("equipment dialog NFC", () => {
     const el = await mount();
     (await reader()).read(code("printer", "c45f83b1-3333-4333-8333-333333333333"));
     const refusal = page.getByRole("alert");
-    await expect.element(refusal).toHaveTextContent(t("equipment.nfc_unrecognised"));
+    await expect.element(refusal).toHaveTextContent(t("equipment.scan_not_available"));
     await chooseOption(
       el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="receiptPrinterId"]')!,
       PRINTER_ID,
@@ -166,7 +168,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("This Waitron sticker is not recognised.");
+      .toHaveTextContent("That hardware is not available to this device.");
   });
 
   it("a scanned printer label never chooses the invoice printer", async () => {
@@ -571,7 +573,11 @@ describe("equipment dialog NFC", () => {
   it.each([
     ["garbage", "text", "equipment.nfc_not_ours"],
     [code("printer", "bad-id"), "text", "equipment.nfc_not_ours"],
-    [code("reader", "c45f83b1-3333-4333-8333-333333333333"), "text", "equipment.nfc_unrecognised"],
+    [
+      code("reader", "c45f83b1-3333-4333-8333-333333333333"),
+      "text",
+      "equipment.scan_not_available",
+    ],
     [code("reader", READER_ID), "url", "equipment.nfc_not_ours"],
     [code("drawer", PRINTER_ID), "text", "equipment.nfc_not_ours"],
   ] as const)("ignores malformed, foreign or non-text record %s/%s", async (text, type, key) => {

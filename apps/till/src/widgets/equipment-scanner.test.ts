@@ -103,7 +103,7 @@ describe("till-equipment-scanner", () => {
     ["en", "That is not a Waitron hardware sticker."],
     ["es", es["equipment.scan_not_ours"]],
   ] as const)(
-    "a foreign QR says the sticker could not be read as Waitron hardware (%s)",
+    "a foreign QR says the sticker is not Waitron hardware (%s)",
     async (locale, words) => {
       setLocale(locale);
       film("https://example.com");

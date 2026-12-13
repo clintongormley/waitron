@@ -28,7 +28,7 @@ import type {
 } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { roleChoices } from "../state/printer-order.js";
-import { printerRolesSet, stickerRefusal } from "../state/pay-equipment.js";
+import { printerRolesSet } from "../state/pay-equipment.js";
 
 type ListPick = Extract<EquipmentChange, { role: EquipmentRole }>;
 type EquipmentAnswer = DeviceEquipment | { error: string } | undefined;
@@ -178,7 +178,7 @@ export class TillEquipmentDialog extends LitElement {
         --wt-alternative-divider-margin: 0;
       }
 
-      [data-equipment-nfc-message] {
+      .scanning > [data-equipment-nfc] [data-equipment-nfc-message] {
         margin: 0;
       }
 
@@ -213,7 +213,7 @@ export class TillEquipmentDialog extends LitElement {
     | "equipment.nfc_not_ours"
     | "equipment.scan_not_printer"
     | "equipment.scan_not_reader"
-    | ReturnType<typeof stickerRefusal>
+    | "equipment.scan_not_available"
     | "equipment.nfc_read_error"
     | "equipment.nfc_unavailable"
     | { pickedUp: string }
@@ -368,7 +368,7 @@ export class TillEquipmentDialog extends LitElement {
           : role.role === row.role) && role.choices.some((item) => item.id === code.id),
     );
     if (!permitted) {
-      this.nfcMessage = stickerRefusal(code, this.equipment);
+      this.nfcMessage = "equipment.scan_not_available";
       return;
     }
     this.nfcMessage = null;
@@ -736,7 +736,7 @@ export class TillEquipmentDialog extends LitElement {
                 if (!this.#role(row.role)?.choices.some((item) => item.id === id)) {
                   this.qrScanning = false;
                   if (this.nfcPermission === "granted") void this.#startNfc();
-                  this.qrRefusal = t(stickerRefusal({ kind: row.scan!, id }, this.equipment));
+                  this.qrRefusal = t("equipment.scan_not_available");
                   return;
                 }
                 this.#backToList();

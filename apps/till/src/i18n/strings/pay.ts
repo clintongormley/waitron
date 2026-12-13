@@ -273,7 +273,6 @@ export const catalanPay = {
   "equipment.nfc_hint": "Acosta el telèfon a l’adhesiu NFC del maquinari.",
   "equipment.nfc_not_ours": "No s’ha pogut llegir aquest adhesiu com a maquinari de Waitron.",
   "equipment.scan_not_available": "Aquest dispositiu no pot fer servir aquest maquinari.",
-  "equipment.nfc_unrecognised": "No s’ha reconegut aquest adhesiu de Waitron.",
   "equipment.scan_hint": "Apunta la càmera a l’adhesiu del maquinari.",
   "equipment.scan_not_ours": "Aquest adhesiu no és de maquinari de Waitron.",
   "equipment.scan_not_printer": "Aquest adhesiu no és d’una impressora.",
@@ -475,7 +474,6 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
-  "equipment.nfc_unrecognised": "No s’ha reconegut este adhesiu de Waitron.",
   "equipment.nfc_not_ours": "No s’ha pogut llegir este adhesiu com a maquinari de Waitron.",
   "equipment.scan_not_available": "Este dispositiu no pot fer servir este maquinari.",
   "equipment.scan_not_ours": "Este adhesiu no és de maquinari de Waitron.",
