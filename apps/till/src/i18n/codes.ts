@@ -52,6 +52,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "No s’ha pogut treure d’un compte reobert un plat que forma part d’un menú tancat.",
     "ca-ES-valencia":
       "No s’ha pogut llevar d’un compte reobert un plat que forma part d’un menú tancat.",
+    "gl-ES": "Non se puido quitar dunha conta reaberta un prato que vai nun menú.",
   },
   "sale.empty_basket": {
     en: "This order has no items.",
