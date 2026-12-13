@@ -75,7 +75,6 @@ it("keeps Close at the row's left and puts a choice that wraps under the others,
     '<wt-box-time-dialog open locale="es-ES"></wt-box-time-dialog>',
   )) as WtBoxTimeDialog;
   dialog.style.setProperty("--wt-font-family", PHONE_FONT);
-  // The till's window button size, which the till sets for every window.
   dialog.style.setProperty(
     "--wt-form-actions-button-height",
     "calc(var(--wt-tap-min) + var(--wt-space-2))",
