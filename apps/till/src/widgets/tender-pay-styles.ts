@@ -77,7 +77,7 @@ export const tenderPayStyles = css`
     margin-top: var(--wt-space-3);
   }
 
-  wt-form-actions > :is(.park, .cancel) {
+  wt-form-actions > .cancel {
     width: auto;
   }
 
@@ -103,7 +103,6 @@ export const tenderPayStyles = css`
   .pay,
   .pay-card,
   .hold,
-  .park,
   .confirm,
   .add,
   .cancel,
