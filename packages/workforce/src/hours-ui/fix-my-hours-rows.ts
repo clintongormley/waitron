@@ -169,8 +169,8 @@ export function dayHoldsQuestion(
   );
 }
 
-/** The day a Check your times card's Fix my hours reads to open the whole-day window, or null when
- * the card opens a single time: a card missing a clock-in keeps the single-time window. */
+/** The day a question's Fix my hours reads to open the whole-day window, or null when the question
+ * opens a single time: a question missing a clock-in keeps the single-time window. */
 export function fixMyHoursDayToRead(
   prompt: Pick<AttendancePrompt, "kind" | "businessDay" | "missingKinds">,
 ): string | null {

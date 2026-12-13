@@ -196,7 +196,7 @@ see [Primitives](design-system.md#primitives).
   Use `TOUCH_DRAG_MS` and `SLOP_PX` rather than copying their numbers when judging a touch yourself, as the till's `cancelled-tap.ts` does.
   [Source](../../packages/ui/src/gestures.ts)
 - Use `holdPressesWhileBusy` to keep a control's presses from reaching the page while it is busy, as while a reply is awaited: a click is dropped while `busy()` holds, and so is a pointer click, Space or Enter whose press began while it held. `wt-answer-row`, `wt-choice-tile` and the Discount sheet's segmented control use it. [Source](../../packages/ui/src/busy-press.ts)
-- Use `MovedItems` when a list's cards can move up under the finger. Give `reorder` the ids before and after each change: it marks an id that moved up, or a new id in a place a card held. `holdPresses` then drops a press on that card begun within 800 ms (`MOVED_PRESS_GUARD_MS`) of the move, or while `busy()` holds. Check your times uses it for its question cards. [Source](../../packages/ui/src/moved-press.ts)
+- Use `MovedItems` when a list's cards can move up under the finger. Give `reorder` the ids before and after each change: it marks an id that moved up, or a new id in a place a card held. `holdPresses` then drops a press on that card begun within 800 ms (`MOVED_PRESS_GUARD_MS`) of the move, or while `busy()` holds. Check your times uses it for its question cards, and the till's My hours day for its questions. [Source](../../packages/ui/src/moved-press.ts)
 - Use `itemEditLink` for Edit and other links slotted directly into `wt-row-actions`, or for an item named in a sentence when the view handles the ordinary click. Pass the destination and an `open` handler. Pass Lit content for a text link without an icon, as Fiscal filing does in its conflict notice and the Alerts bell does for a filing case. Use it in a pop-up panel that closes on a click. A row menu can focus the anchor directly, and the browser handles new-tab gestures. [Source](../../packages/ui/src/item-edit-link.ts), [Fiscal filing](../../packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts), [Alerts bell](../../apps/dashboard/src/widgets/alerts-bell.ts)
 - Use a plain `<a>` for a link in a sentence when the destination is enough, as in the Order details dialog’s invoice link and Box status’s filing case. All these examples set the link colour to `--wt-color-primary-text` and use the browser’s underline. [Order details](../../apps/dashboard/src/widgets/order-detail-dialog.ts), [Box status](../../apps/dashboard/src/screens/box-status-alerts.ts)
 - Use `parentLink` for the parent page in the Menus, Set menus and Device profiles editors. It gives the parent a named navigation landmark and a link at least 44 px tall. The screen places it beside or above its title. [Source](../../apps/dashboard/src/widgets/parent-link.ts)
@@ -264,13 +264,19 @@ The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
 and requests from the supplied day snapshot. The till uses its full-screen frame. The dashboard
 uses the standard dialog. Both offer **Fix my hours** from the chosen day when a manager isn't
-already considering a request.
+already considering a request. The till also passes the open questions as `prompts` and the inbox's
+`inboxItems`: the day draws each question in its event's row, or as a row of its own (a till use at its time, a
+rota shift at its start, anything else after the rows), with no **Fix my hours** foot while a
+question is drawn on that day. The dashboard passes none.
 
 [Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
 question cards in both apps. The till opens it when the person presses **Clock in** with questions
 open, and offers **Answer later**, which goes on to the clock-in. The dashboard
 opens it from the question strip in **My hours**. Pass a failed inbox read as `readError` with its
-message and connection flag. Each app sends answers through its own attendance API.
+message and connection flag. Each app sends answers through its own attendance API. A question's
+sentence, history and answers are drawn by
+[`attendanceQuestionBody`](../../packages/workforce/src/hours-ui/attendance-question-body.ts),
+which the till's My hours day draws too.
 
 Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and

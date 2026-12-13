@@ -340,7 +340,8 @@ Abre **Más**, elige tu nombre y luego elige **Mis horas**.
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Usa las flechas
 junto al período para ver fechas anteriores o posteriores, y **Hoy** para volver a la semana o al
 mes actual. Abre un
-día para ver su cuadrante, los fichajes y quién los añadió.
+día para ver su cuadrante, los fichajes y quién los añadió. En el TPV, mientras haya una pregunta
+pendiente, **Mis horas** se abre en su día, donde puedes responderla.
 
 En el menú lateral del panel, busca **Mis horas**. Si no aparece directamente, despliega la
 sección de personal. Si tienes preguntas pendientes, pulsa **Comprueba tus horas** encima del período.
@@ -357,7 +358,7 @@ Si ese día tienes un turno en el cuadrante, **Cuadrante** rellena sus horas; vu
 recuperar las horas que mostraba la ventana al abrirse. Indica el motivo y pulsa **Enviar para
 aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
-envía un cambio, responde en **Comprueba tus horas** en el TPV o en **Mis horas** en el panel.
+envía un cambio, responde en **Comprueba tus horas** o **Mis horas** en el TPV, o en **Mis horas** en el panel.
 
 ## Compara el tiempo previsto con el real {#planned-actual}
 
