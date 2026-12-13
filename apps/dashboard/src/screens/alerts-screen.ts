@@ -25,6 +25,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { AlertView } from "../api/servers-api.js";
 import {
   alertButtons,
+  alertButtonTemplates,
   areaLabel,
   filingCaseLink,
   type FilingCaseLink,
@@ -38,7 +39,7 @@ import {
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
 import { tableTextLinkStyles } from "../widgets/table-text-link.js";
-import { alertButtonTemplates } from "../widgets/alert-row.js";
+import "../widgets/alert-row.js";
 
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];

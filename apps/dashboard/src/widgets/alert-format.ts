@@ -6,6 +6,7 @@ import {
   filingIncidentCaseHref,
   filingScreenId,
 } from "@waitron/dashboard-modules";
+import "@waitron/ui/src/components/wt-button.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -142,6 +143,55 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
   return screen === "orders" && alert.area === "invoice_delivery" && typeof orderId === "string"
     ? { screen, orderId }
     : { screen };
+}
+
+function emitFrom(event: MouseEvent, name: string, detail: object): void {
+  event.stopPropagation();
+  (event.currentTarget as HTMLElement).dispatchEvent(
+    new CustomEvent(name, { bubbles: true, composed: true, detail }),
+  );
+}
+
+/** The buttons `alertButtons` gives an alert. Mark handled sends `wt-alert-handle` and keeps a menu
+ * open; Go to sends `wt-alert-go-to`. */
+export function alertButtonTemplates(
+  alert: AlertView,
+  { incidentId, screen, diagnostics }: AlertButtons,
+  busy: boolean,
+): TemplateResult {
+  return html`${
+    incidentId === null
+      ? nothing
+      : html`<wt-button
+          size="sm"
+          variant="secondary"
+          data-test="alert-handle"
+          data-keep-open
+          ?loading=${busy}
+          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-handle", { incidentId, key: alert.key })}
+          >${t("alerts.mark_handled")}</wt-button
+        >`
+  }${
+    screen === null
+      ? nothing
+      : html`<wt-button
+          size="sm"
+          variant="secondary"
+          data-test="alert-go-to"
+          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", alertDestination(alert, screen))}
+          >${goToLabel(screen)}</wt-button
+        >`
+  }${
+    diagnostics
+      ? html`<wt-button
+          size="sm"
+          variant="secondary"
+          data-test="alert-go-to-diagnostics"
+          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", { screen: "diagnostics" })}
+          >${goToLabel("diagnostics")}</wt-button
+        >`
+      : nothing
+  }`;
 }
 
 /** Invalidates rather than re-watching: while another observer (the bell or the Alerts screen) holds

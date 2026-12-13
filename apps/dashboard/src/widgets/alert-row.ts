@@ -4,73 +4,20 @@ import { subscribeLocalDay } from "@waitron/shared";
 import { baseStyles, ChangeObserver, navigationGuardFor } from "@waitron/ui";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
-import "@waitron/ui/src/components/wt-button.js";
-import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { hasAlertMessage } from "../i18n/alerts.js";
 import type { AlertView } from "../api/servers-api.js";
 import {
   alertButtons,
-  type AlertButtons,
-  alertDestination,
+  alertButtonTemplates,
   areaLabel,
   filingCaseLink,
   formatAlertTime,
-  goToLabel,
   renderAlertMessage,
   severityLabel,
   sourceBesideArea,
   wholeTimesStyles,
 } from "./alert-format.js";
-
-function emitFrom(event: MouseEvent, name: string, detail: object): void {
-  event.stopPropagation();
-  (event.currentTarget as HTMLElement).dispatchEvent(
-    new CustomEvent(name, { bubbles: true, composed: true, detail }),
-  );
-}
-
-/** The buttons `alertButtons` gives an alert. Mark handled sends `wt-alert-handle` and keeps a menu
- * open; Go to sends `wt-alert-go-to`. */
-export function alertButtonTemplates(
-  alert: AlertView,
-  { incidentId, screen, diagnostics }: AlertButtons,
-  busy: boolean,
-): TemplateResult {
-  return html`${
-    incidentId === null
-      ? nothing
-      : html`<wt-button
-          size="sm"
-          variant="secondary"
-          data-test="alert-handle"
-          data-keep-open
-          ?loading=${busy}
-          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-handle", { incidentId, key: alert.key })}
-          >${t("alerts.mark_handled")}</wt-button
-        >`
-  }${
-    screen === null
-      ? nothing
-      : html`<wt-button
-          size="sm"
-          variant="secondary"
-          data-test="alert-go-to"
-          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", alertDestination(alert, screen))}
-          >${goToLabel(screen)}</wt-button
-        >`
-  }${
-    diagnostics
-      ? html`<wt-button
-          size="sm"
-          variant="secondary"
-          data-test="alert-go-to-diagnostics"
-          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", { screen: "diagnostics" })}
-          >${goToLabel("diagnostics")}</wt-button
-        >`
-      : nothing
-  }`;
-}
 
 /** One alert as the bell and the Alerts page's narrow rows draw it: an edge in its severity's colour,
  * its words, one grey line, then its buttons one under another. It carries its own styles, so it
