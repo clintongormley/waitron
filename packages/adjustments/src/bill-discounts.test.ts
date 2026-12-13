@@ -1091,3 +1091,256 @@ describe("sharesOverParts", () => {
     ]);
   });
 });
+
+describe("workOutBillDiscounts: a bill mixing bound groups, lone dishes and a set menu", () => {
+  const group = (id: string, lineNo: number, unit: number, name: string, ordinal: number) =>
+    line(id, lineNo, unit, { portion: { group: name, ordinal } });
+  const sauce = (id: string, lineNo: number, parent: string) =>
+    line(id, lineNo, 1004, {
+      parentLineId: parent,
+      quantity: 125,
+      unitPrecision: 3,
+      portion: { group: "sauce", ordinal: 0 },
+    });
+  const lines = () => [
+    group("c1", 1, 1000, "croquettes", 0),
+    group("c2", 2, 1000, "croquettes", 1),
+    line("c3", 3, 1000, { quantity: 2000, portion: { group: "croquettes", ordinal: 2 } }),
+    group("st1", 4, 1250, "steak", 0),
+    sauce("s1", 5, "st1"),
+    group("st2", 6, 1250, "steak", 1),
+    sauce("s2", 7, "st2"),
+    line("burger", 8, 1450),
+    extra("chips", 9, "burger", 350),
+    line("bread", 10, 150, { quantity: 3000 }),
+    line("daily", 11, 1400),
+    line("soup", 12, 200, { setMenuLineId: "daily" }),
+    line("hake", 13, 0, { setMenuLineId: "daily" }),
+  ];
+
+  it("works each discount out on the dish groups it touches, the whole-bill share last", () => {
+    const result = workOutBillDiscounts(lines(), [
+      free("free-c2", on("c2"), 1),
+      percent("third-c1", on("c1"), 3333, 2),
+      amount("cent-c3", on("c3"), 1, 2),
+      percent("fifteen-st1", on("st1"), 1500, 3),
+      amount("cent-bread", on("bread"), 1, 4),
+      free("free-burger", on("burger"), 5),
+      percent("ten-daily", setMenu("daily"), 1000, 6),
+      percent("eighth-bill", bill, 1250, 7),
+    ]);
+    expect(result).toEqual({
+      discounts: [
+        {
+          id: "free-c2",
+          holds: "yes",
+          takes: 1000,
+          lines: [
+            { lineId: "c2", rows: [{ id: "c2", lineNo: 2, quantity: 1000, unit: 0, total: 0 }] },
+          ],
+        },
+        {
+          id: "third-c1",
+          holds: "yes",
+          takes: 333,
+          lines: [
+            {
+              lineId: "c1",
+              rows: [{ id: "c1", lineNo: 1, quantity: 1000, unit: 667, total: 667 }],
+            },
+          ],
+        },
+        {
+          id: "cent-c3",
+          holds: "yes",
+          takes: 1,
+          lines: [
+            {
+              lineId: "c3",
+              rows: [
+                { id: "c3", lineNo: 3, quantity: 1000, unit: 1000, total: 1000 },
+                { id: "c3#14", lineNo: 14, quantity: 1000, unit: 999, total: 999 },
+              ],
+            },
+          ],
+        },
+        {
+          id: "fifteen-st1",
+          holds: "yes",
+          takes: 205,
+          lines: [
+            {
+              lineId: "st1",
+              rows: [{ id: "st1", lineNo: 4, quantity: 1000, unit: 1063, total: 1063 }],
+            },
+            { lineId: "s1", rows: [{ id: "s1", lineNo: 5, quantity: 125, unit: 859, total: 107 }] },
+          ],
+        },
+        {
+          id: "cent-bread",
+          holds: "yes",
+          takes: 1,
+          lines: [
+            {
+              lineId: "bread",
+              rows: [
+                { id: "bread", lineNo: 10, quantity: 2000, unit: 150, total: 300 },
+                { id: "bread#15", lineNo: 15, quantity: 1000, unit: 149, total: 149 },
+              ],
+            },
+          ],
+        },
+        {
+          id: "free-burger",
+          holds: "yes",
+          takes: 1800,
+          lines: [
+            {
+              lineId: "burger",
+              rows: [{ id: "burger", lineNo: 8, quantity: 1000, unit: 0, total: 0 }],
+            },
+            {
+              lineId: "chips",
+              rows: [{ id: "chips", lineNo: 9, quantity: 1000, unit: 0, total: 0 }],
+            },
+          ],
+        },
+        {
+          id: "ten-daily",
+          holds: "yes",
+          takes: 160,
+          lines: [
+            {
+              lineId: "daily",
+              rows: [{ id: "daily", lineNo: 11, quantity: 1000, unit: 1260, total: 1260 }],
+            },
+            {
+              lineId: "soup",
+              rows: [{ id: "soup", lineNo: 12, quantity: 1000, unit: 180, total: 180 }],
+            },
+          ],
+        },
+        {
+          id: "eighth-bill",
+          holds: "yes",
+          takes: 888,
+          lines: [
+            {
+              lineId: "c1",
+              rows: [{ id: "c1", lineNo: 1, quantity: 1000, unit: 584, total: 584 }],
+            },
+            {
+              lineId: "c3",
+              rows: [
+                { id: "c3", lineNo: 3, quantity: 1000, unit: 875, total: 875 },
+                { id: "c3#14", lineNo: 14, quantity: 1000, unit: 874, total: 874 },
+              ],
+            },
+            {
+              lineId: "st1",
+              rows: [{ id: "st1", lineNo: 4, quantity: 1000, unit: 930, total: 930 }],
+            },
+            { lineId: "s1", rows: [{ id: "s1", lineNo: 5, quantity: 125, unit: 755, total: 94 }] },
+            {
+              lineId: "st2",
+              rows: [{ id: "st2", lineNo: 6, quantity: 1000, unit: 1094, total: 1094 }],
+            },
+            { lineId: "s2", rows: [{ id: "s2", lineNo: 7, quantity: 125, unit: 883, total: 110 }] },
+            {
+              lineId: "bread",
+              rows: [
+                { id: "bread", lineNo: 10, quantity: 2000, unit: 131, total: 262 },
+                { id: "bread#15", lineNo: 15, quantity: 1000, unit: 130, total: 130 },
+              ],
+            },
+            {
+              lineId: "daily",
+              rows: [{ id: "daily", lineNo: 11, quantity: 1000, unit: 1102, total: 1102 }],
+            },
+            {
+              lineId: "soup",
+              rows: [{ id: "soup", lineNo: 12, quantity: 1000, unit: 158, total: 158 }],
+            },
+          ],
+        },
+      ],
+      takes: 4388,
+    });
+    expectHonest(lines(), result);
+  });
+
+  it("takes nothing for a discount whose target an earlier one emptied or that refiles no lower", () => {
+    const measured = (id: string, lineNo: number, parent: string) =>
+      line(id, lineNo, 101, {
+        parentLineId: parent,
+        quantity: 333,
+        unitPrecision: 3,
+        portion: { group: "oil", ordinal: 0 },
+      });
+    const steaks = [
+      group("c1", 1, 1000, "croquettes", 0),
+      group("c2", 2, 1000, "croquettes", 1),
+      group("d1", 3, 100, "steak", 0),
+      group("d2", 4, 100, "steak", 1),
+      measured("o1", 5, "d1"),
+      measured("o2", 6, "d2"),
+      line("wine", 7, 699),
+    ];
+    const result = workOutBillDiscounts(steaks, [
+      free("free-wine", on("wine"), 1),
+      percent("half-wine", on("wine"), 5000, 2),
+      percent("tenth-c2", on("c2"), 1000, 3),
+      percent("half-d1", on("d1"), 50, 4),
+      percent("ten-bill", bill, 1000, 5),
+    ]);
+    expect(result).toEqual({
+      discounts: [
+        {
+          id: "free-wine",
+          holds: "yes",
+          takes: 699,
+          lines: [
+            {
+              lineId: "wine",
+              rows: [{ id: "wine", lineNo: 7, quantity: 1000, unit: 0, total: 0 }],
+            },
+          ],
+        },
+        { id: "half-wine", holds: "yes", takes: 0, lines: [] },
+        {
+          id: "tenth-c2",
+          holds: "yes",
+          takes: 100,
+          lines: [
+            {
+              lineId: "c2",
+              rows: [{ id: "c2", lineNo: 2, quantity: 1000, unit: 900, total: 900 }],
+            },
+          ],
+        },
+        { id: "half-d1", holds: "yes", takes: 0, lines: [] },
+        {
+          id: "ten-bill",
+          holds: "yes",
+          takes: 217,
+          lines: [
+            {
+              lineId: "c1",
+              rows: [{ id: "c1", lineNo: 1, quantity: 1000, unit: 900, total: 900 }],
+            },
+            {
+              lineId: "c2",
+              rows: [{ id: "c2", lineNo: 2, quantity: 1000, unit: 810, total: 810 }],
+            },
+            { lineId: "d1", rows: [{ id: "d1", lineNo: 3, quantity: 1000, unit: 90, total: 90 }] },
+            { lineId: "d2", rows: [{ id: "d2", lineNo: 4, quantity: 1000, unit: 90, total: 90 }] },
+            { lineId: "o1", rows: [{ id: "o1", lineNo: 5, quantity: 333, unit: 90, total: 30 }] },
+            { lineId: "o2", rows: [{ id: "o2", lineNo: 6, quantity: 333, unit: 90, total: 30 }] },
+          ],
+        },
+      ],
+      takes: 1016,
+    });
+    expectHonest(steaks, result);
+  });
+});

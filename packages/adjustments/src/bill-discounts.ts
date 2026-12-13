@@ -578,9 +578,19 @@ export function workOutBillDiscounts(
     if (list === undefined) into.set(key, [part]);
     else list.push(part);
   };
+  // Filed rows never join across a dish's bound group, nor take an unbound dish's parts with
+  // another's, so the bill's filed total is the sum of each such cluster's.
+  const clusterOf = (part: Part): string => {
+    const dish = part.parentLineId === null ? part : byId.get(part.parentLineId)!;
+    return dish.portion === null
+      ? `line:${part.parentLineId ?? part.lineId}`
+      : `group:${dish.portion.group}`;
+  };
+  const partsByCluster = new Map<string, Part[]>();
   const file = (part: Part) => {
     listUnder(extrasByDish, part.parentLineId, part);
     listUnder(dishesBySetMenu, part.setMenuLineId, part);
+    listUnder(partsByCluster, clusterOf(part), part);
   };
   parts.forEach(file);
   let lastLineNo = Math.max(0, ...lines.map(({ lineNo }) => lineNo));
@@ -696,7 +706,12 @@ export function workOutBillDiscounts(
     };
   };
 
-  let filedBefore = bound ? filedTotal(written(parts, [])) : 0;
+  const filedOf = new Map<string, number>();
+  if (bound) {
+    for (const [cluster, members] of partsByCluster) {
+      filedOf.set(cluster, filedTotal(written(members, [])));
+    }
+  }
   const worked: WorkedBillDiscount[] = ordered.map(({ discount }) => {
     const copies = copiesOf(discount);
     if (copies === null) return { id: discount.id, holds: "set_menu_gone", takes: 0, lines: [] };
@@ -706,12 +721,20 @@ export function workOutBillDiscounts(
     const spreadTakes = (filed: number) =>
       discount.action === "discount_amount" && took !== filed ? { spreadTakes: took } : {};
     if (bound) {
-      const drop = filedBefore - filedTotal(written(parts, shares));
+      const after = new Map<string, number>();
+      for (const { row } of shares) {
+        const cluster = clusterOf(row);
+        if (!after.has(cluster)) {
+          after.set(cluster, filedTotal(written(partsByCluster.get(cluster)!, shares)));
+        }
+      }
+      let drop = 0;
+      after.forEach((filed, cluster) => (drop += filedOf.get(cluster)! - filed));
       if (drop < 0 || (drop === 0 && takes > 0)) {
         return { id: discount.id, holds, takes: 0, ...spreadTakes(0), lines: [] };
       }
       takes = drop;
-      filedBefore -= drop;
+      after.forEach((filed, cluster) => filedOf.set(cluster, filed));
     }
     const moved = apply(shares);
     return {
