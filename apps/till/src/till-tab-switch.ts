@@ -120,7 +120,7 @@ export function counterPanes(
 ): void {
   host.addEventListener("counter-pane", (event) => {
     if (navigation.read("till-tab") === "counter" && !navigation.hasTableAddress())
-      change((event as CustomEvent<string | null>).detail);
+      change((event as CustomEvent<{ pane: string | null }>).detail.pane);
   });
 }
 

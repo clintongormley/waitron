@@ -550,7 +550,7 @@ export class TillCounterScreen extends LitElement {
 
   async #showMenu(open: boolean, restoring = false): Promise<void> {
     if (!restoring && !this.wide && open !== this.menuOpen)
-      this.#emit("counter-pane", open ? "menu" : null);
+      this.#emit("counter-pane", { pane: open ? "menu" : null });
     this.menuOpen = open;
     await this.updateComplete;
     if (open) this.renderRoot.querySelector<HTMLElement>("[data-menu-sheet]")?.focus();
@@ -928,7 +928,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   returnToOverview(): void {
-    if (this.floorBasket) this.#emit("counter-pane", null);
+    if (this.floorBasket) this.#emit("counter-pane", { pane: null });
     this.floorBasket = false;
   }
 
@@ -957,7 +957,7 @@ export class TillCounterScreen extends LitElement {
     if (this.#showsQueue()) {
       return counterFloorView(this, () => {
         this.floorBasket = true;
-        this.#emit("counter-pane", "basket");
+        this.#emit("counter-pane", { pane: "basket" });
       });
     }
     return html`<div

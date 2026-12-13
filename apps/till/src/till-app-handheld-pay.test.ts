@@ -525,13 +525,14 @@ describe("till-app: paying a table from a handheld", () => {
         await flush(el);
       };
       await press("[data-paid-delivery]");
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt/window/1`);
       await press("[data-test=email-invoice]");
       const form = () => receipt.shadowRoot!.querySelector("wt-invoice-email-dialog");
       emit(form()!.shadowRoot!.querySelector("wt-input")!, "wt-change", {
         value: "guest@example.com",
       });
       await flush(el);
-      const emailStep = `${billPath}/payment/receipt/window/1`;
+      const emailStep = `${billPath}/payment/receipt/window/2`;
       await expect.poll(() => location.pathname).toBe(emailStep);
 
       history.back();
