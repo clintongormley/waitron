@@ -167,6 +167,7 @@ describe("WorkingOrderStore", () => {
       }),
       expect.objectContaining({ workingOrderLineId: "cup-two", quantity: "2", noMerge: true }),
     ]);
+    expect(store.portionsOf(second!)).toBeUndefined();
     expect(store.total).toBe("6.00");
   });
 
