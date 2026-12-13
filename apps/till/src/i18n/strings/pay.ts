@@ -272,7 +272,7 @@ export const catalanPay = {
   "equipment.nfc_allow": "Permet l’NFC",
   "equipment.nfc_hint": "Acosta el telèfon a l’adhesiu NFC del maquinari.",
   "equipment.nfc_not_ours": "No s’ha pogut llegir aquest adhesiu com a maquinari de Waitron.",
-  "equipment.scan_not_available": "Aquest dispositiu no pot fer servir aquest maquinari.",
+  "equipment.scan_not_available": "Aquest maquinari no està disponible en aquest dispositiu.",
   "equipment.scan_hint": "Apunta la càmera a l’adhesiu del maquinari.",
   "equipment.scan_not_ours": "Aquest adhesiu no és de maquinari de Waitron.",
   "equipment.scan_not_printer": "Aquest adhesiu no és d’una impressora.",
@@ -475,7 +475,7 @@ export const catalanPay = {
 
 export const valencianPay = {
   "equipment.nfc_not_ours": "No s’ha pogut llegir este adhesiu com a maquinari de Waitron.",
-  "equipment.scan_not_available": "Este dispositiu no pot fer servir este maquinari.",
+  "equipment.scan_not_available": "Este maquinari no està disponible en este dispositiu.",
   "equipment.scan_not_ours": "Este adhesiu no és de maquinari de Waitron.",
   "equipment.scan_not_printer": "Este adhesiu no és d’una impressora.",
   "equipment.scan_not_reader": "Este adhesiu no és d’un lector de targetes.",

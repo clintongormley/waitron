@@ -162,7 +162,7 @@ that was not recognised.
 For A2039, repeat the Prepare phone check on the released build. Tap a current reader label and one
 from an earlier installation in Hardware, then tap the old label in Counter with Chrome's NFC
 permission granted. The current label should pick up the reader. The old label should report
-“That hardware is not available to this device” without changing the choice. Record whether Android
+“That hardware is not available on this device” without changing the choice. Record whether Android
 opens its own tag viewer from Counter.
 
 ## Check NFC sticker writing and locking on the box's address

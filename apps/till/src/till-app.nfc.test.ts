@@ -555,7 +555,7 @@ describe("NFC throughout the till", () => {
     await signIn(el);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).toContain(
-        "That hardware is not available to this device.",
+        "That hardware is not available on this device.",
       ),
     );
     expect(requests).toEqual([]);
@@ -684,7 +684,7 @@ describe("NFC throughout the till", () => {
     nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
     await expect
       .poll(() => box()?.textContent ?? "", { timeout: 1_000 })
-      .toContain("That hardware is not available to this device.");
+      .toContain("That hardware is not available on this device.");
     expect(notice(el)?.open).toBe(false);
     expect(requests).toEqual([]);
     el.shadowRoot!.querySelector<HTMLElement>(".app")!.click();
@@ -697,7 +697,7 @@ describe("NFC throughout the till", () => {
     await expect.poll(box).not.toBeNull();
     await page.getByRole("button", { name: "New order", exact: true }).click();
     await expect
-      .element(page.getByText("That hardware is not available to this device.", { exact: true }))
+      .element(page.getByText("That hardware is not available on this device.", { exact: true }))
       .not.toBeInTheDocument();
   });
   it("a reading error changes no assignment and keeps listening", async () => {

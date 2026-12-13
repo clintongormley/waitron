@@ -98,13 +98,13 @@ describe("equipment dialog NFC", () => {
       const alert = () => dialog.shadowRoot!.querySelector('[data-error][role="alert"]');
       await expect
         .poll(() => alert()?.textContent?.trim(), { timeout: 1_000 })
-        .toBe("That hardware is not available to this device.");
+        .toBe("That hardware is not available on this device.");
       const cancel = page.getByRole("button", { name: "Cancel", exact: true });
       expect(cancel.element().getBoundingClientRect().top).toBeGreaterThan(
         alert()!.getBoundingClientRect().bottom,
       );
       expect(line(el)).toBe(t("equipment.nfc_hint"));
-      expect(page.getByText("That hardware is not available to this device.").all()).toHaveLength(
+      expect(page.getByText("That hardware is not available on this device.").all()).toHaveLength(
         1,
       );
     },
@@ -168,7 +168,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("That hardware is not available to this device.");
+      .toHaveTextContent("That hardware is not available on this device.");
   });
 
   it("a scanned printer label never chooses the invoice printer", async () => {
