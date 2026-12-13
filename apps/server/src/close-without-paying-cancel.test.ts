@@ -44,7 +44,12 @@ import {
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { personHolding } from "./testing/session-holding.js";
-import { sendSpecDishes, specDeps, specRows } from "./testing/set-menu-spec-fixture.js";
+import {
+  sendSpecDishes,
+  specDeps,
+  specGrouping,
+  specRows,
+} from "./testing/set-menu-spec-fixture.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { mountTillApi } from "./till-api.js";
@@ -426,6 +431,37 @@ describe("cancelling it", () => {
       { name: "Hake", reduction: 0, nominal: 0 },
     ]);
     expect(await reported()).toEqual({ ...before, count: before.count + 4 });
+  });
+
+  it("no receipt, with two set menus sent together: each menu's price on a dish of its own", async () => {
+    const bill = await seated();
+    const daily = { from: at.spec.daily };
+    await sendSpecDishes(
+      at.spec,
+      bill,
+      [
+        { dish: "Soup", ...daily },
+        { dish: "Hake", ...daily },
+        { dish: "Soup", ...daily },
+        { dish: "Hake", ...daily },
+      ],
+      "fire",
+    );
+    expect((await specGrouping(at.spec, bill.tabId)).rows.map((row) => row.what)).toEqual([
+      ...["Soup", "Hake", "Soup", "Hake"],
+      ...["Lunch menu 1", "Lunch menu 2"],
+    ]);
+    expect((await read(bill, holder)).sent).toMatchObject({
+      total: "28.00",
+      dishes: [{ amount: "14.00" }, { amount: "0.00" }, { amount: "14.00" }, { amount: "0.00" }],
+    });
+    await cancelled(bill);
+    expect((await cancellationsOf(bill)).map(({ name, reduction }) => [name, reduction])).toEqual([
+      ["Soup", 1400],
+      ["Hake", 0],
+      ["Soup", 1400],
+      ["Hake", 0],
+    ]);
   });
 
   it("a receipt never paid: an annulment of it, filed once however often it is sent", async () => {

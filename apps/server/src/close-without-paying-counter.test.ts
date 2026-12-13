@@ -55,6 +55,7 @@ import { personHolding } from "./testing/session-holding.js";
 import {
   sendSpecDishes,
   specDeps,
+  specGrouping,
   specRows,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
@@ -190,6 +191,11 @@ async function movedToCounter(
   if (served) await serve(bill, "Soup");
   if (printed) await print(bill);
   await beforeMove?.(bill);
+  return moveToCounter(bill);
+}
+
+/** Moves the table's bill to the Counter. */
+async function moveToCounter(bill: CloseBill): Promise<string> {
   const expectedPartyRevision = await revisionOf(venue, bill.partyId);
   await inTx(venue, async (tx) =>
     moveBill(
@@ -629,6 +635,44 @@ describe("the cancel ending on a Counter order", () => {
     ]);
     expect(await reported()).toEqual({ ...before, count: before.count + 4 });
     expect((await kitchenSlips()).slice(slipsBefore)).toHaveLength(4);
+  });
+  it("open with two set menus sent together: each menu's price on a dish of its own", async () => {
+    const bill = await seated();
+    const daily = { from: spec.daily };
+    await sendSpecDishes(
+      spec,
+      bill,
+      [
+        { dish: "Soup", ...daily },
+        { dish: "Hake", ...daily },
+        { dish: "Soup", ...daily },
+        { dish: "Hake", ...daily },
+      ],
+      "fire",
+    );
+    const billId = await moveToCounter(bill);
+    expect((await specGrouping(spec, billId)).rows.map((row) => row.what)).toEqual([
+      ...["Soup", "Hake", "Soup", "Hake"],
+      ...["Lunch menu 1", "Lunch menu 2"],
+    ]);
+    const { filed } = await closed(billId, await cancelRequest(billId));
+    expect(filed).toEqual([]);
+    expect(
+      await venue.db
+        .select({
+          name: adjustments.lineName,
+          reduction: adjustments.reduction,
+          nominal: adjustments.nominalValue,
+        })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId))
+        .orderBy(sql`${adjustments}.rowid`),
+    ).toEqual([
+      { name: "Soup", reduction: 1400, nominal: 1400 },
+      { name: "Hake", reduction: 0, nominal: 0 },
+      { name: "Soup", reduction: 1400, nominal: 1400 },
+      { name: "Hake", reduction: 0, nominal: 0 },
+    ]);
   });
   it("a pay-later order sent with no receipt: files nothing, tells the kitchen, keeps its lines, and counts the dish once", async () => {
     const billId = await payLaterOrder();

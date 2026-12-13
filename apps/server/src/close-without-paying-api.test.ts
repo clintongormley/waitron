@@ -79,6 +79,7 @@ import {
   sendSpecDishes,
   sendSpecDraft,
   specDeps,
+  specGrouping,
   specRows,
   specSaleLines,
   type SpecVenue,
@@ -1996,6 +1997,42 @@ describe("closing it", () => {
       expect(await partyState(bill)).toBe("closed");
       // Each dish taken off counts once: on its row, no longer on its line.
       expect(await reported()).toEqual({ ...before, count: before.count + 4 });
+    });
+
+    it("two set menus sent together and not served: each menu's price on a dish of its own", async () => {
+      const bill = await seated();
+      await sendDishes(bill, [{ name: "Burger" }]);
+      await serve(bill, "Burger");
+      const daily = { from: spec.daily };
+      await sendSpecDishes(
+        spec,
+        bill,
+        [
+          { dish: "Soup", ...daily },
+          { dish: "Hake", ...daily },
+          { dish: "Soup", ...daily },
+          { dish: "Hake", ...daily },
+        ],
+        "fire",
+      );
+      expect((await specGrouping(spec, bill.tabId)).rows.map((row) => row.what)).toEqual([
+        ...["Burger", "Soup", "Hake", "Soup", "Hake"],
+        ...["Lunch menu 1", "Lunch menu 2"],
+      ]);
+      expect((await read(bill)).sent).toMatchObject({
+        total: "28.00",
+        dishes: [{ amount: "14.00" }, { amount: "0.00" }, { amount: "14.00" }, { amount: "0.00" }],
+      });
+      const { filed } = await closed(bill);
+      expect(filed).toMatchObject([{ kind: "F2", total: "12.00" }]);
+      expect((await cancellationsOf(bill)).map(({ name, reduction }) => [name, reduction])).toEqual(
+        [
+          ["Soup", 1400],
+          ["Hake", 0],
+          ["Soup", 1400],
+          ["Hake", 0],
+        ],
+      );
     });
 
     it.each([
