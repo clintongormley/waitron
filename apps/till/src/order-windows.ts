@@ -42,8 +42,7 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
-/** Pay's own step already accounts for the phase window, except for the Pay Find a bill's window
- * opens over itself. */
+/** Pay's own step already accounts for the phase window, except where {@link openOverPay} says. */
 const payPhaseHosts = new Set([
   payHost,
   "till-find-bill-dialog",

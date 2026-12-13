@@ -1,6 +1,7 @@
 import type { WtDialog } from "@waitron/ui";
 import { afterEach, expect, it } from "vitest";
 import { latestWindow, orderWindows } from "./order-windows.js";
+import type { RetainedTender } from "./widgets/tender-pay.js";
 
 const shown: WtDialog[] = [];
 
@@ -117,9 +118,15 @@ it("Back is not offered Find a bill's Pay while Pay holds a payment the box did 
   const pay = await openHost("till-presented-pay-dialog");
   expect(latestWindow(true)).toBe(pay.shadowRoot!.querySelector("wt-dialog"));
 
-  Object.assign(pay, { confirmation: { method: "cash", tendered: "30.00" } });
+  Object.assign(pay, {
+    confirmation: {
+      tender: { method: "cash", amount: "30.00" },
+      outstanding: "30.00",
+    } satisfies RetainedTender,
+  });
 
   expect(latestWindow(true)).toBeUndefined();
+  expect(orderWindows(true)).toEqual([pay.shadowRoot!.querySelector("wt-dialog")]);
 });
 
 it("a presented bill's Pay with no Find a bill window beneath it takes no step of its own", async () => {
