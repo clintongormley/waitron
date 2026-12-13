@@ -2389,6 +2389,12 @@ describe("till-app counter menus and service zones", () => {
 
     expect(c.orderFlow).toBe("prepay");
     expect(banner(el)!.textContent).toContain(t("service_zone.load_error"));
+    expect(c.counterFloor).toBe(false);
+    expect(
+      el
+        .shadowRoot!.querySelector("till-shell")!
+        .shadowRoot!.querySelector('[data-test="more-menu"]'),
+    ).toBeVisible();
   });
 
   const twoMenus = [
@@ -3741,23 +3747,12 @@ describe("till-app fits the page it is given", () => {
 
   it("keeps the tab shell's More and Language choices on the page while a refusal banner shows", async () => {
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({
-        ...till,
-        cardProvider: "simulator",
-        capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
-      }),
-      pay: vi.fn().mockRejectedValue({ code: "device.forbidden_action", status: 403 }),
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(fullMenu)),
-      listDefaultZoneOffers: vi.fn().mockResolvedValue(fullMenu),
+      listDefaultZoneOffers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
     host.style.height = `${PAGE_HEIGHT}px`;
     const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    await el.updateComplete;
-
-    emit(c, "collect-card", {});
-    await flush(el);
-
+    expect(c.counterFloor).toBe(false);
     expect(banner(el)).not.toBeNull();
     const pageBox = host.getBoundingClientRect();
     const pageBottom = pageBox.bottom;
@@ -7897,7 +7892,19 @@ for (const locale of ["en-GB", "es-ES"] as const)
               expect(floor.shadowRoot!.querySelector("till-counter-waiting")).not.toBeNull();
             }
             const shellRoot = shell(el)!.shadowRoot!;
-            if (view.screen === "order" || view.name === "till-order") {
+            if (view.name === "counter-long") {
+              expect(shellRoot.querySelector("[data-floor-bar]")).toBeNull();
+              expect(shellRoot.querySelector("[data-floor-zone-chooser]")).toBeNull();
+              expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
+              expect(shellRoot.querySelectorAll(".tab")).toHaveLength(0);
+              const basket = counter(el)!.shadowRoot!.querySelector("till-basket")!;
+              await basket.updateComplete;
+              const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
+              await top.updateComplete;
+              await expect
+                .element(top.shadowRoot!.querySelector<HTMLElement>('wt-icon[name="home"]')!)
+                .toBeVisible();
+            } else if (view.screen === "order" || view.name === "till-order") {
               expect(shellRoot.querySelector("header")).toBeNull();
               expect(screen!.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
             } else if (view.formFactor === "kds") {

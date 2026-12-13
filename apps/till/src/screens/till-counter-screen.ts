@@ -334,7 +334,7 @@ export class TillCounterScreen extends LitElement {
     const liveChanged = live !== this.hasAttribute("data-live-ticket");
     if (listChanged) this.toggleAttribute("data-counter-floor", list);
     if (liveChanged) this.toggleAttribute("data-live-ticket", live);
-    if (listChanged || liveChanged)
+    if (listChanged || liveChanged || changed.has("counterFloor"))
       this.dispatchEvent(new Event("counter-ticket-change", { bubbles: true }));
   }
 
@@ -802,6 +802,7 @@ export class TillCounterScreen extends LitElement {
           <till-basket
             stacked
             counter-ticket
+            .counterName=${this.zoneName}
             .counterBack=${this.counterFloor ? this.backToCounter : undefined}
             .counterInvoice=${
               offerInvoice
@@ -836,17 +837,10 @@ export class TillCounterScreen extends LitElement {
             }}
           >
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
-              ${
-                heldTitle === undefined
-                  ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
-                    ${serviceStatus(this.service, this.departmentName, this.zoneName)}`
-                  : html`<span class="order-title">${heldTitle}</span>
-                      <p>
-                        ${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
-                      </p>`
-              }
+              <span class="order-title">${heldTitle ?? t("counter.floor_new")}</span>
             </div>
             <div slot="counter-status">
+              ${heldTitle === undefined ? serviceStatus(this.service, this.departmentName, this.zoneName) : nothing}
               ${this.service === null ? nothing : receiptStatus(this.receiptEquipment)}
               ${diningControl(
                 this.#diningShown(),

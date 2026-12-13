@@ -21,14 +21,17 @@ interface OrderColumn {
 
 export function orderTopBar(options: {
   inert: boolean;
-  backLabel: string;
-  back: () => void;
+  backLabel: string | null;
+  backDisabled?: boolean;
+  back: (() => void) | undefined;
   title: TemplateResult;
   actions: Content;
   notice?: Content;
 }) {
   return html`<wt-top-bar
     data-order-top-bar
+    part="top-bar"
+    .backDisabled=${options.backDisabled ?? false}
     ?inert=${options.inert}
     back-icon="home"
     .backLabel=${options.backLabel}

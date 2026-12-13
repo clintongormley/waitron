@@ -578,19 +578,14 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
   expect(top).toBeVisible();
   const back = top.shadowRoot!.querySelector(".back wt-button")!;
-  const backLabel = back.querySelector<HTMLElement>(".back-label")!;
-  expect(backLabel.textContent).toBe("Mostrador");
-  await document.fonts.ready;
-  expect(backLabel.scrollWidth).toBeLessThanOrEqual(backLabel.clientWidth + 1);
-  expect(back).toHaveAttribute("aria-label", "Volver al mostrador");
+  expect(back.querySelector('wt-icon[name="home"]')).toBeVisible();
+  expect(back).toHaveAttribute("aria-label", "Bar de abajo");
   expect(top.querySelector(".bill-actions")).toBeVisible();
-  const zone = screen.shadowRoot!.querySelector("[data-service-zone]")!;
-  expect(zone.textContent).toBe("Bar de abajo");
-  const titleStart = [...zone.parentElement!.childNodes].find((node) =>
-    node.textContent?.includes("Mostrador"),
-  )!;
-  expect(textRects(titleStart)[0]?.top).toBe(textRects(zone)[0]?.top);
-  expect(textRects(zone)).toHaveLength(1);
+  expect(screen.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
+  const title = screen.shadowRoot!.querySelector("#counter-title")!;
+  expect(title.textContent!.trim()).toBe(es["counter.floor_new"]);
+  await document.fonts.ready;
+  expect(textRects(title.querySelector(".order-title")!)).toHaveLength(1);
   const scroller = basket.parentElement!;
   const settled = new Promise<void>((resolve) => {
     scroller.addEventListener("scrollend", () => resolve(), { once: true });
@@ -611,7 +606,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
     scroller.getBoundingClientRect().top,
   );
   const heading = top.shadowRoot!.querySelector(".title")!.getBoundingClientRect();
-  expect(zone.getBoundingClientRect().right).toBeLessThanOrEqual(heading.right + 1);
+  expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(heading.right + 1);
   scroller.scrollTop = 0;
   const row = inShadow(basket, '[data-draft-row="0"]');
   await userEvent.click(row);
@@ -804,11 +799,12 @@ it.each([390, 1280])(
   },
 );
 
-it("draws a Counter ticket in the till at 390 px with its top bar on the page's top edge and its foot on the bottom bar", async () => {
+it("draws a Counter ticket in the till at 390 px with its top bar on the page's top edge and its foot at the window edge", async () => {
   // The page's padding reads the tokens from the document, as the till's own page does.
   applyTokens(document.documentElement);
   onTestFinished(() => document.documentElement.removeAttribute("data-wt-theme-root"));
   const screen = (await mountCounter(390, 844, "2")) as TillCounterScreen;
+  screen.counterFloor = true;
   await inTillShell(screen);
   const basket = screen.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
@@ -819,12 +815,10 @@ it("draws a Counter ticket in the till at 390 px with its top bar on the page's 
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
   const foot = inShadow(tender, "[data-counter-order-foot]").getBoundingClientRect();
   expect(foot.bottom).toBe(inShadow(screen, ".body.grid-body").getBoundingClientRect().bottom);
-  const bottomBar = inShadow(document.querySelector("till-shell"), ".floor-controls");
-  expect(foot.bottom).toBe(bottomBar.getBoundingClientRect().top);
   expect(
-    bottomBar.getBoundingClientRect().bottom,
-    "the bottom bar where the page's padding ends",
-  ).toBe(innerHeight - parseFloat(getComputedStyle(document.body).paddingBottom));
+    document.querySelector("till-shell")!.shadowRoot!.querySelector(".floor-controls"),
+  ).toBeNull();
+  expect(foot.bottom).toBe(innerHeight);
   for (let i = 0; i < 20; i++)
     screen.store.addProduct(product(`more-${i}`, `Dish ${i}`, "1.00"), "1");
   await basket.updateComplete;

@@ -1,3 +1,4 @@
+import { orderTopBar } from "../screens/order-column.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import {
   type BillDiscountsView,
@@ -89,6 +90,7 @@ export class TillBasket extends LitElement {
   /** Each unsent line as one compact row (`draft-row.ts`); sent lines keep the full row. */
   @property({ type: Boolean }) compactRows = false;
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
+  @property() counterName = "";
   @property({ attribute: false }) counterBack?: () => void;
   @property({ attribute: false }) counterInvoice?: { disabled: boolean };
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
@@ -595,17 +597,14 @@ export class TillBasket extends LitElement {
           )
         : nothing;
     const beforeLines = this.counterTicket
-      ? html`<wt-top-bar
-            part="top-bar"
-            .backLabel=${this.counterBack ? t("tab.counter") : null}
-            .backAccessibleLabel=${this.counterBack ? t("counter.floor_back") : null}
-            .backDisabled=${this.orderInFlight}
-            @wt-back=${this.counterBack}
-          >
-            <slot name="counter-title" slot="title"></slot>
-            <div slot="action">${noteMenu}</div>
-          </wt-top-bar>
-          <slot name="counter-status"></slot>`
+      ? html`${orderTopBar({
+            inert: false,
+            backLabel: this.counterBack ? this.counterName || t("counter.floor_back") : null,
+            backDisabled: this.orderInFlight,
+            back: this.counterBack,
+            title: html`<slot name="counter-title" slot="title"></slot>`,
+            actions: html`<div slot="action">${noteMenu}</div>`,
+          })} <slot name="counter-status"></slot>`
       : billLabel
         ? noteMenu
         : kitchenNote;
