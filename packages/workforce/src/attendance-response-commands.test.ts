@@ -1676,7 +1676,7 @@ it("a till-use question stays answered once its whole-day request is approved, e
   expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
   expect(await run((tx) => listPendingAttendanceQuestions(tx, personId))).toEqual([]);
 });
-it("regression guard: a separate-shift pair with a date answers a till-use question (accepted before A1979 P5)", async () => {
+it("regression guard: a separate-shift pair with a date answers a till-use question", async () => {
   const { questionId } = await tillUseDay();
   const result = await send(
     await tillUseRequest(questionId, [
@@ -1691,12 +1691,9 @@ it("a whole-day request from a till-use question still cannot change another day
   const { questionId } = await tillUseDay();
   await clock("2026-01-06T09:00:00Z");
   const later = (await readRecordedEntries(suite.db, { personId })).at(-1)!;
-  await refused(
-    async () =>
-      send(await tillUseRequest(questionId, [retime(later.entryId, "2026-01-06T08:00:00Z")])),
-    "correction.invalid",
-  );
+  const before = await snapshot();
   await expect(
     send(await tillUseRequest(questionId, [retime(later.entryId, "2026-01-06T08:00:00Z")])),
-  ).rejects.toMatchObject({ params: { reason: "target_scope" } });
+  ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
+  expect(await snapshot()).toEqual(before);
 });

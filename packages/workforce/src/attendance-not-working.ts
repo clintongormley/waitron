@@ -110,8 +110,8 @@ const shiftTimes = (shift: { startsAt: string; endsAt: string }) =>
   `${Date.parse(shift.startsAt)}/${Date.parse(shift.endsAt)}`;
 
 /**
- * What each person said they were not working for on one attendance day, and the till uses on a card
- * their own request answers: those are not asked about again while that request stands.
+ * What each person said they were not working for on one attendance day, and the till use named by
+ * each card resolved by an entry of their own request answering it.
  */
 export async function readNotWorkingAnswers(
   tx: Transaction,
@@ -144,6 +144,9 @@ export async function readNotWorkingAnswers(
             .from(attendanceAnswers)
             .where(
               and(
+                inArray(attendanceAnswers.personId, [
+                  ...new Set(resolvedTillUse.map((row) => row.personId)),
+                ]),
                 eq(attendanceAnswers.action, "request"),
                 inArray(
                   attendanceAnswers.questionId,
@@ -187,8 +190,11 @@ export async function readNotWorkingAnswers(
     own.closedKeys.add(row.shiftKey);
     const shift = rotaShifts.get(rotaShiftIdOf(row.shiftKey) ?? "");
     if (shift) own.shifts.add(shiftTimes(shift));
-    if ((closedNotWorking(row) && isTillUseQuestionKey(row.shiftKey)) || answeredByRequest(row))
-      for (const key of row.evidenceKeys) own.tillUses.add(tillUseOf(key));
+    const named =
+      (closedNotWorking(row) && isTillUseQuestionKey(row.shiftKey)) || answeredByRequest(row)
+        ? namedTillUse(row.evidenceKeys)
+        : undefined;
+    if (named) own.tillUses.add(tillUseOf(named.key));
   }
   for (const row of rows) {
     const gap = followUpGap(row.shiftKey);
