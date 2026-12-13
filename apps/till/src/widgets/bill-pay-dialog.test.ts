@@ -1881,11 +1881,11 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       if (method === "card") await pick(el, "method", "card");
       el.refusal = { code: "management.request_invalid", field: refused };
       await el.updateComplete;
-      expect(
-        name === "people"
-          ? text(root(el).querySelector('[name="people"] + p'))
-          : field(el, name)!.error,
-      ).toBe(codeMessage("management.request_invalid"));
+      const peopleError = root(el).querySelector('[name="people"] + p');
+      expect(name === "people" ? text(peopleError) : field(el, name)!.error).toBe(
+        codeMessage("management.request_invalid"),
+      );
+      if (name === "people") expect(getComputedStyle(peopleError!).contain).toBe("inline-size");
     },
   );
 
@@ -5092,6 +5092,8 @@ it("leaves the tiles' own gap under a refusal on Pay, and offers the list where 
   });
   const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
   expect(text(notice.querySelector("[data-pay-notice-list]"))).toBe(t("equipment.show_list"));
+  const { fontSize, marginBlockStart } = getComputedStyle(notice);
+  expect({ fontSize, marginBlockStart }).toEqual({ fontSize: "14px", marginBlockStart: "0px" });
   const tiles = [...root(el).querySelectorAll<HTMLElement>(".quiet-pay-ways wt-choice-tile")];
   const tileGap = tiles[1]!.getBoundingClientRect().top - tiles[0]!.getBoundingClientRect().bottom;
   expect(tileGap).toBeGreaterThan(0);

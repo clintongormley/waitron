@@ -54,7 +54,7 @@ export function payNotice(
   if (notice === null) return nothing;
   // Two templates, so a change of tone puts in a new live region rather than retyping one.
   return notice.tone === "error"
-    ? html`<p class="pay-notice error" role="alert" data-pay-notice>
+    ? html`<p class="pay-notice" role="alert" data-pay-notice>
         <span>${notice.message}</span>${
           notice.toList === true && showList !== undefined
             ? html`<wt-button variant="ghost" data-pay-notice-list @click=${showList}
@@ -107,13 +107,13 @@ export const payNoticeStyles = css`
     --wt-action-weight: var(--wt-font-weight-bold);
     --wt-action-border-color: transparent;
   }
-  .pay-notice.error > span {
+  .pay-notice[role="alert"] > span {
     text-wrap: pretty;
   }
-  .pay-notice.error:has([data-pay-notice-list]) > span {
+  .pay-notice[role="alert"]:has([data-pay-notice-list]) > span {
     text-wrap: balance;
   }
-  .pay-notice.error {
+  .pay-notice[role="alert"] {
     border: 1px solid var(--wt-color-danger);
     background: var(--wt-color-surface);
     color: var(--wt-color-danger);

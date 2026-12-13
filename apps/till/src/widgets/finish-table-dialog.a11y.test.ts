@@ -94,17 +94,12 @@ for (const locale of ["en-GB", "es-ES"]) {
         expect(root.querySelector("wt-form-actions")!.error).not.toBe("");
         const message = root.querySelector("fieldset [role=alert]")!;
         const lastAnswer = message.previousElementSibling!;
-        expect
-          .soft(message.getBoundingClientRect().top - lastAnswer.getBoundingClientRect().bottom)
-          .toBe(4);
-        expect
-          .soft(parseFloat(getComputedStyle(message).fontSize))
-          .toBe(0.75 * parseFloat(getComputedStyle(document.documentElement).fontSize));
-        expect
-          .soft(
-            getComputedStyle(root.querySelector("legend [aria-hidden=true]")!).marginInlineStart,
-          )
-          .toBe("4px");
+        const gap = message.getBoundingClientRect().top - lastAnswer.getBoundingClientRect().bottom;
+        const star = root.querySelector("legend [aria-hidden=true]")!;
+        const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        expect.soft(gap).toBe(4);
+        expect.soft(parseFloat(getComputedStyle(message).fontSize)).toBe(rootFontSize * 0.75);
+        expect.soft(getComputedStyle(star).marginInlineStart).toBe("4px");
         await expectNoA11yViolations(host);
         await userEvent.click(
           page.elementLocator(root.querySelector<HTMLElement>('input[value="no"]')!),
