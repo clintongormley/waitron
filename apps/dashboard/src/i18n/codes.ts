@@ -59,30 +59,42 @@ export const CODE_MESSAGES: Readonly<
   "box_network.not_saved": {
     en: "The box no longer has this network saved.",
     es: "El servidor ya no tiene guardada esta red.",
+    "ca-ES": "El servidor ja no té aquesta xarxa desada.",
+    "ca-ES-valencia": "El servidor ja no té esta xarxa guardada.",
   },
   "box_network.no_wifi": {
-    en: "No Wi-Fi adapter is available. Connect an adapter and scan again.",
-    es: "No hay adaptador Wi-Fi disponible. Conecta uno y busca de nuevo.",
+    en: "No Wi-Fi adapter is available.",
+    es: "No hay adaptador Wi-Fi disponible.",
+    "ca-ES": "No hi ha cap adaptador Wi-Fi disponible.",
   },
   "box_network.password_invalid": {
     en: "The Wi-Fi password format is invalid.",
     es: "El formato de la contraseña Wi-Fi no es válido.",
+    "ca-ES": "El format de la contrasenya de la Wi-Fi no és vàlid.",
   },
   "box_network.busy": {
-    en: "A network change is already running. Wait for Last change before trying again.",
-    es: "Ya hay un cambio de red en curso. Espera a Último cambio antes de reintentar.",
+    en: "A network change is already running.",
+    es: "Ya hay un cambio de red en curso.",
+    "ca-ES": "Ja hi ha un canvi de xarxa en curs.",
   },
   "box_host.busy": {
     en: "The box is busy.",
     es: "El servidor está ocupado.",
+    "ca-ES": "El servidor està ocupat.",
   },
   "box_host.unavailable": {
     en: "The box cannot change its network here.",
     es: "El servidor no puede cambiar su red desde aquí.",
+    "ca-ES": "El servidor no pot canviar la xarxa des d’aquí.",
+    "ca-ES-valencia": "El servidor no pot canviar la xarxa des d’ací.",
   },
   "box_network.join_connection_insecure": {
-    en: "Open this dashboard over HTTPS at the box’s own address before entering a Wi-Fi password.",
-    es: "Abre este panel por HTTPS en la dirección del servidor antes de introducir una contraseña Wi-Fi.",
+    en: "Entering a Wi-Fi password requires an encrypted connection (HTTPS) at the box’s own address.",
+    es: "Para introducir una contraseña Wi-Fi hace falta una conexión cifrada (HTTPS) en la dirección del propio servidor.",
+    "ca-ES":
+      "Per introduir una contrasenya de Wi-Fi cal una connexió xifrada (HTTPS) a l’adreça del mateix servidor.",
+    "ca-ES-valencia":
+      "Per a introduir una contrasenya de Wi-Fi cal una connexió xifrada (HTTPS) en l’adreça del mateix servidor.",
   },
   "module.providers_enabled": {
     en: "Payments can't be turned off while a card provider is on.",
@@ -2572,18 +2584,32 @@ export const CODE_MESSAGES: Readonly<
   "box.shutdown_in_progress": {
     en: "This box is paused for shutdown.",
     es: "Este servidor está en pausa para apagarse.",
+    "ca-ES": "Aquest servidor està en pausa per a l’apagada.",
+    "ca-ES-valencia": "Este servidor està en pausa per a l’apagada.",
   },
   "box.shutdown_spare_unchecked": {
     en: "Waitron could not confirm that the spare box received the final update.",
     es: "Waitron no pudo confirmar que el servidor de reserva recibió la última actualización.",
+    "ca-ES":
+      "Waitron no ha pogut confirmar que el servidor de reserva hagi rebut l’última actualització.",
+    "ca-ES-valencia":
+      "Waitron no ha pogut confirmar que el servidor de reserva haja rebut l’última actualització.",
   },
   "box.shutdown_bucket_unchecked": {
     en: "Waitron could not confirm that your backup location received the final update.",
     es: "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización.",
+    "ca-ES":
+      "Waitron no ha pogut confirmar que l’última actualització hagi arribat a la ubicació de la còpia de seguretat.",
+    "ca-ES-valencia":
+      "Waitron no ha pogut confirmar que l’última actualització haja arribat a la ubicació de la còpia de seguretat.",
   },
   "box.shutdown_unavailable": {
     en: "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
     es: "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia continua directa.",
+    "ca-ES":
+      "L’apagada amb comprovació no està disponible. Cal el servidor principal amb Cloud desactivat. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tenir un servidor de reserva vinculat i accessible des d’aquest servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia contínua directa.",
+    "ca-ES-valencia":
+      "L’apagada amb comprovació no està disponible. Cal el servidor principal amb Cloud desactivat. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tindre un servidor de reserva vinculat i accessible des d’este servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia contínua directa.",
   },
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action.",

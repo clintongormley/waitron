@@ -2,13 +2,69 @@ import type { StringKey } from "../strings.js";
 import { catalanServers, valencianServers } from "./servers.js";
 import { catalanSignInAndShell } from "./sign-in-shell.js";
 
-type BoxStatusKey = Extract<StringKey, `box_status.${string}`>;
+type BoxStatusKey = Extract<StringKey, `box_status.${string}` | "clock.on_break">;
 
 const checkThisDevice = "Comprova-ho amb l’hora d’aquest dispositiu";
 const checkThisDeviceValencian = "Comprova-ho amb l’hora d’este dispositiu";
 
 export const catalanBoxStatus = {
   "box_status.title": catalanSignInAndShell["nav.box_status"],
+  "box_status.network.title": "Xarxa",
+  "box_status.network.password_wpa":
+    "La contrasenya ha de tenir entre 8 i 63 caràcters ASCII imprimibles (lletres sense accents, xifres, espais i signes de puntuació) o ser una clau hexadecimal de 64 dígits.",
+  "box_status.network.password_sae":
+    "La contrasenya ha d’ocupar entre 1 i 256 bytes en UTF-8 i no pot contenir caràcters de control.",
+  "box_status.network.forget": "Oblida la Wi-Fi desada",
+  "box_status.network.forget_question": "Vols oblidar {name}?",
+  "box_status.network.forget_what":
+    "Elimina aquesta xarxa desada del servidor. Per tornar-la a fer servir, cal cercar-la i tornar a introduir-ne la contrasenya.",
+  "box_status.network.stop": catalanServers["servers.handover_stop"],
+  "box_status.network.accepted":
+    "El servidor ha acceptat la sol·licitud. El resultat pot trigar un parell de minuts a aparèixer aquí.",
+  "box_status.network.last_change": "Últim canvi",
+  "box_status.network.running": "El canvi està en curs.",
+  "box_status.network.join_applied": "S’ha aplicat la Wi-Fi a la configuració activa.",
+  "box_status.network.forget_applied": "S’ha eliminat la xarxa de la configuració activa.",
+  "box_status.network.join_failed": "El servidor no s’ha pogut connectar a la xarxa.",
+  "box_status.network.forget_failed": "El servidor no ha pogut oblidar la xarxa.",
+  "box_status.network.password_rejected":
+    "La connexió s’ha rebutjat. Pot ser que la contrasenya sigui incorrecta.",
+  "box_status.network.not_found": "No s’ha trobat la xarxa.",
+  "box_status.network.timed_out": "S’ha esgotat el temps d’espera de la connexió.",
+  "box_status.network.copy_pending": "La còpia per a l’arrencada està pendent de comprovar.",
+  "box_status.network.copy_current": "La còpia per a l’arrencada està al dia.",
+  "box_status.network.copy_absent": "No hi ha cap còpia de la Wi-Fi per a la pròxima arrencada.",
+  "box_status.network.copy_failed": "No s’ha pogut fer la còpia per a l’arrencada.",
+  "box_status.network.copy_cable": "El servidor indica que s’ha configurat només per cable.",
+  "box_status.network.copy_password":
+    "No hi havia cap contrasenya vàlida per a la còpia d’arrencada.",
+  "box_status.network.copy_security":
+    "No es pot copiar la configuració de seguretat d’aquesta xarxa per a l’arrencada.",
+  "box_status.network.copy_io": "No s’ha pogut escriure la còpia per a l’arrencada.",
+  "box_status.network.copy_unverified":
+    "No s’ha pogut comprovar la còpia escrita per a l’arrencada.",
+  "box_status.network.copy_unsafe":
+    "No s’ha pogut comprovar que es pugui escriure a la unitat d’arrencada o a la ubicació de la còpia.",
+  "box_status.network.scan": "Cerca xarxes Wi-Fi",
+  "box_status.network.scan_again": "Torna a cercar",
+  "box_status.network.join": "Connecta",
+  "box_status.network.password": "Contrasenya de la Wi-Fi",
+  "box_status.network.password_required": "Introdueix la contrasenya de la Wi-Fi.",
+  "box_status.network.empty": "No s’ha trobat cap xarxa.",
+  "box_status.network.unsupported": "Seguretat no admesa",
+  "box_status.network.warning":
+    "Si canvies la Wi-Fi, aquesta pàgina pot perdre la connexió amb el servidor.",
+  "box_status.network.recovery":
+    "Si la pàgina perd la connexió amb el servidor, connecta un cable de xarxa o torna a connectar-t’hi des de la pantalla del servidor.",
+  "box_status.network.unknown": "No se sap quin ha estat el resultat de la sol·licitud.",
+  "box_status.network.wired": "Connexió per cable",
+  "box_status.network.wifi": "Wi-Fi actual",
+  "box_status.network.saved": "Wi-Fi desada",
+  "box_status.network.disconnected": "Sense connexió",
+  "box_status.network.no_address": "No s’ha indicat l’adreça",
+  "box_status.network.not_reported": "Sense dades",
+  "box_status.network.failed": "No s’ha pogut llegir l’estat de la xarxa.",
+  "box_status.network.guide": "Guia de xarxa",
   "box_status.legend":
     "Actualitzat {time} · ambre: requereix atenció, tot continua funcionant · vermell: hi ha alguna cosa que no es pot desar o cobrar",
   "box_status.part.sales": "Vendes",
@@ -27,6 +83,25 @@ export const catalanBoxStatus = {
   "box_status.part.clock": "Rellotge",
   "box_status.part.disk": "Espai al disc",
   "box_status.part.upgrade": "Última actualització oferta",
+  "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
+  "box_status.upgrade_settings.start": "Hora d’inici",
+  "box_status.upgrade_settings.end": "Hora de finalització",
+  "box_status.upgrade_settings.automatic": "Permet la instal·lació automàtica",
+  "box_status.upgrade_settings.hours_help":
+    "Fes servir l’hora del local en format HH:MM. Si deixes les dues hores en blanc, el servidor no instal·la les actualitzacions que rep.",
+  "box_status.upgrade_settings.start_required": "Introdueix una hora d’inici.",
+  "box_status.upgrade_settings.end_required": "Introdueix una hora de finalització.",
+  "box_status.upgrade_settings.invalid_time": "Introdueix una hora en format HH:MM.",
+  "box_status.upgrade_settings.short_window": "Cal un interval d’almenys 60 minuts.",
+  "box_status.upgrade_settings.read_failed":
+    "No s’ha pogut llegir la configuració de les actualitzacions.",
+  "box_status.upgrade_settings.save_unavailable":
+    "El servidor no ha pogut confirmar que s’hagin desat els canvis.",
+  "box_status.upgrade_settings.save_stale":
+    "Algú ha desat una configuració d’actualització diferent.",
+  "box_status.upgrade_settings.save_busy": "Ja hi ha un desament en curs.",
+  "box_status.upgrade_settings.read_only":
+    "En aquest servidor, la configuració de les actualitzacions és de només lectura.",
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
     "S’ha tornat a obrir la versió {fromVersion}. L’oferta era per a la {toVersion}.",
@@ -158,6 +233,64 @@ export const catalanBoxStatus = {
   "box_status.free_help":
     "Elimina informes d’error i registres d’activitat antics, i fitxers de còpies interrompudes. Es conserven les vendes, la configuració i les còpies de seguretat.",
   "box_status.free_help_guide": "Més informació sobre com alliberar espai",
+  "clock.on_break": "En descans",
+  "box_status.shutdown.title": "Apaga aquest servidor",
+  "box_status.shutdown.check_and_shut_down": "Comprova i apaga",
+  "box_status.shutdown.handover": "Traspassa al servidor de reserva",
+  "box_status.shutdown.spare_check":
+    "Deixa encès el servidor de reserva. Waitron comprova que hagi rebut l’última actualització abans d’indicar-te que apaguis aquest servidor.",
+  "box_status.shutdown.checking_pair":
+    "S’està esperant que acabi la feina per comprovar la còpia de seguretat final i la còpia del servidor de reserva. Deixa els dos servidors encesos.",
+  "box_status.shutdown.bucket_check":
+    "Waitron comprova que l’última actualització hagi arribat a la ubicació de la còpia de seguretat abans d’indicar-te que apaguis el servidor.",
+  "box_status.shutdown.checking_bucket":
+    "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encès.",
+  "box_status.shutdown.retry_check": "Torna a comprovar",
+  "box_status.shutdown.download_what":
+    "Waitron posa la feina en pausa i comprova una còpia de seguretat final en aquest servidor perquè la puguis descarregar.",
+  "box_status.shutdown.download":
+    "Waitron ha comprovat la còpia de seguretat en aquest servidor. Descarrega-la abans d’apagar-lo.",
+  "box_status.shutdown.download_backup": "Descarrega la còpia comprovada",
+  "box_status.shutdown.backup_saved": "He desat la còpia",
+  "box_status.shutdown.saved_question": "Has desat la còpia de seguretat i la clau mestra?",
+  "box_status.shutdown.check_file": "Comprova que has desat {name} ({size}) a Descàrregues.",
+  "box_status.shutdown.keys": "Per restaurar aquesta còpia de seguretat necessites la clau mestra.",
+  "box_status.shutdown.question": "Vols apagar aquest servidor?",
+  "box_status.shutdown.clock_out_first":
+    "Abans de continuar, demana al personal que encara té el torn obert que en registri la sortida.",
+  "box_status.shutdown.working": "Treballant",
+  "box_status.shutdown.what":
+    "Waitron posa en pausa les vendes i el registre horari mentre desa i comprova una còpia de seguretat completa a cada destinació desada. Per restaurar-la necessites la còpia i la clau mestra. Quan s’engegui el servidor, un administrador ha de decidir si s’hi torna a vendre.",
+  "box_status.shutdown.password_reason":
+    "Confirma-ho amb la teva contrasenya. La mateixa contrasenya et permet tornar a iniciar sessió per cancel·lar o continuar quan el servidor es torni a engegar. Si encara no en tens, defineix-ne una a la configuració del compte abans de continuar.",
+  "box_status.shutdown.add_password": "Necessites una contrasenya per apagar aquest servidor.",
+  "box_status.shutdown.checking":
+    "S’està esperant que acabi la feina i es comprovi la còpia de seguretat final. Deixa el servidor encès.",
+  "box_status.shutdown.paused": "L’apagada està en pausa.",
+  "box_status.shutdown.failed_destination":
+    "La destinació afectada de la còpia de seguretat és {destination}.",
+  "box_status.shutdown.retry": "Torna a fer la còpia",
+  "box_status.shutdown.stalled":
+    "L’enviament de la còpia de seguretat s’ha encallat i la feina està en pausa. Waitron pot continuar esperant fins que s’esgoti el temps límit de l’enviament.",
+  "box_status.shutdown.keep_waiting": "Continua esperant",
+  "box_status.shutdown.anyway": "Apaga igualment",
+  "box_status.shutdown.anyway_question":
+    "Vols apagar el servidor sense fer una altra còpia de seguretat?",
+  "box_status.shutdown.anyway_warning":
+    "Si necessites restaurar les dades, pot ser que hagis de fer servir una còpia anterior i es perdi la feina feta des d’aleshores.",
+  "box_status.shutdown.unchecked":
+    "Ja pots apagar el servidor. Pot ser que calgui una còpia anterior per restaurar les dades.",
+  "box_status.shutdown.ready": "Ja es pot apagar",
+  "box_status.shutdown.may_disconnect":
+    "Aquesta pàgina pot perdre la connexió si el servidor s’apaga tot sol.",
+  "box_status.shutdown.power_off_requesting": "Waitron està demanant al servidor que s’apagui.",
+  "box_status.shutdown.power_off_requested": "Waitron ha demanat al servidor que s’apagui.",
+  "box_status.shutdown.power_off_unconfirmed":
+    "Waitron no ha pogut confirmar l’apagada automàtica.",
+  "box_status.shutdown.power_off_manual": "Si el servidor continua encès, apaga’l manualment.",
+  "box_status.shutdown.older_backup":
+    "Pot ser que calgui una còpia anterior per restaurar les dades.",
+  "box_status.shutdown.cancel": "Cancel·la i reprèn la feina",
   "box_status.restart.title": "Reinicia el servidor",
   "box_status.restart.question": "Vols reiniciar el servidor?",
   "box_status.restart.what":
@@ -184,6 +317,90 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.network.password_wpa":
+    "La contrasenya ha de tindre entre 8 i 63 caràcters ASCII imprimibles (lletres sense accents, xifres, espais i signes de puntuació) o ser una clau hexadecimal de 64 dígits.",
+  "box_status.network.password_sae":
+    "La contrasenya ha d’ocupar entre 1 i 256 bytes en UTF-8 i no pot contindre caràcters de control.",
+  "box_status.network.forget": "Oblida la Wi-Fi guardada",
+  "box_status.network.forget_what":
+    "Elimina esta xarxa guardada del servidor. Per a tornar-la a usar, cal buscar-la i tornar a introduir-ne la contrasenya.",
+  "box_status.network.stop": valencianServers["servers.handover_stop"],
+  "box_status.network.accepted":
+    "El servidor ha acceptat la sol·licitud. El resultat pot tardar un parell de minuts a aparéixer ací.",
+  "box_status.network.password_rejected":
+    "La connexió s’ha rebutjat. Pot ser que la contrasenya siga incorrecta.",
+  "box_status.network.copy_security":
+    "No es pot copiar la configuració de seguretat d’esta xarxa per a l’arrancada.",
+  "box_status.network.copy_unsafe":
+    "No s’ha pogut comprovar que es puga escriure a la unitat d’arrancada o a la ubicació de la còpia.",
+  "box_status.network.copy_pending": "La còpia per a l’arrancada està pendent de comprovar.",
+  "box_status.network.copy_current": "La còpia per a l’arrancada està al dia.",
+  "box_status.network.copy_absent": "No hi ha cap còpia de la Wi-Fi per a la pròxima arrancada.",
+  "box_status.network.copy_failed": "No s’ha pogut fer la còpia per a l’arrancada.",
+  "box_status.network.copy_password":
+    "No hi havia cap contrasenya vàlida per a la còpia d’arrancada.",
+  "box_status.network.copy_io": "No s’ha pogut escriure la còpia per a l’arrancada.",
+  "box_status.network.copy_unverified":
+    "No s’ha pogut comprovar la còpia escrita per a l’arrancada.",
+  "box_status.network.scan": "Busca xarxes Wi-Fi",
+  "box_status.network.scan_again": "Torna a buscar",
+  "box_status.network.password_required": "Introduïx la contrasenya de la Wi-Fi.",
+  "box_status.network.warning":
+    "Si canvies la Wi-Fi, esta pàgina pot perdre la connexió amb el servidor.",
+  "box_status.network.saved": "Wi-Fi guardada",
+  "box_status.upgrade_settings.hours_help":
+    "Usa l’hora del local en format HH:MM. Si deixes les dos hores en blanc, el servidor no instal·la les actualitzacions que rep.",
+  "box_status.upgrade_settings.start_required": "Introduïx una hora d’inici.",
+  "box_status.upgrade_settings.end_required": "Introduïx una hora de finalització.",
+  "box_status.upgrade_settings.invalid_time": "Introduïx una hora en format HH:MM.",
+  "box_status.upgrade_settings.save_unavailable":
+    "El servidor no ha pogut confirmar que s’hagen guardat els canvis.",
+  "box_status.upgrade_settings.save_stale":
+    "Algú ha guardat una configuració d’actualització diferent.",
+  "box_status.upgrade_settings.save_busy": "Ja s’està guardant una configuració.",
+  "box_status.upgrade_settings.read_only":
+    "En este servidor, la configuració de les actualitzacions és de només lectura.",
+  "box_status.shutdown.title": "Apaga este servidor",
+  "box_status.shutdown.spare_check":
+    "Deixa encés el servidor de reserva. Waitron comprova que haja rebut l’última actualització abans d’indicar-te que apagues este servidor.",
+  "box_status.shutdown.checking_pair":
+    "S’està esperant que acabe la faena per a comprovar la còpia de seguretat final i la còpia del servidor de reserva. Deixa els dos servidors encesos.",
+  "box_status.shutdown.bucket_check":
+    "Waitron comprova que l’última actualització haja arribat a la ubicació de la còpia de seguretat abans d’indicar-te que apagues el servidor.",
+  "box_status.shutdown.checking_bucket":
+    "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encés.",
+  "box_status.shutdown.download_what":
+    "Waitron posa la faena en pausa i comprova una còpia de seguretat final en este servidor perquè la pugues descarregar.",
+  "box_status.shutdown.download":
+    "Waitron ha comprovat la còpia de seguretat en este servidor. Descarrega-la abans d’apagar-lo.",
+  "box_status.shutdown.backup_saved": "He guardat la còpia",
+  "box_status.shutdown.saved_question": "Has guardat la còpia de seguretat i la clau mestra?",
+  "box_status.shutdown.check_file": "Comprova que has guardat {name} ({size}) en Descàrregues.",
+  "box_status.shutdown.keys": "Per a restaurar esta còpia de seguretat necessites la clau mestra.",
+  "box_status.shutdown.question": "Vols apagar este servidor?",
+  "box_status.shutdown.clock_out_first":
+    "Abans de continuar, demana al personal que encara té el torn obert que en registre l’eixida.",
+  "box_status.shutdown.what":
+    "Waitron posa en pausa les vendes i el registre horari mentres guarda i comprova una còpia de seguretat completa en cada destinació guardada. Per a restaurar-la necessites la còpia i la clau mestra. Quan s’engegue el servidor, un administrador ha de decidir si s’hi torna a vendre.",
+  "box_status.shutdown.password_reason":
+    "Confirma-ho amb la teua contrasenya. La mateixa contrasenya et permet tornar a iniciar sessió per a cancel·lar o continuar quan el servidor es torne a engegar. Si encara no en tens, definix-ne una en la configuració del compte abans de continuar.",
+  "box_status.shutdown.add_password": "Necessites una contrasenya per a apagar este servidor.",
+  "box_status.shutdown.checking":
+    "S’està esperant que acabe la faena i es comprove la còpia de seguretat final. Deixa el servidor encés.",
+  "box_status.shutdown.stalled":
+    "L’enviament de la còpia de seguretat s’ha encallat i la faena està en pausa. Waitron pot continuar esperant fins que s’esgote el temps límit de l’enviament.",
+  "box_status.shutdown.anyway_warning":
+    "Si necessites restaurar les dades, pot ser que hages d’usar una còpia anterior i es perda la faena feta des d’aleshores.",
+  "box_status.shutdown.unchecked":
+    "Ja pots apagar el servidor. Pot ser que calga una còpia anterior per a restaurar les dades.",
+  "box_status.shutdown.may_disconnect":
+    "Esta pàgina pot perdre la connexió si el servidor s’apaga tot sol.",
+  "box_status.shutdown.power_off_requesting": "Waitron està demanant al servidor que s’apague.",
+  "box_status.shutdown.power_off_requested": "Waitron ha demanat al servidor que s’apague.",
+  "box_status.shutdown.power_off_manual": "Si el servidor continua encés, apaga’l manualment.",
+  "box_status.shutdown.older_backup":
+    "Pot ser que calga una còpia anterior per a restaurar les dades.",
+  "box_status.shutdown.cancel": "Cancel·la i reprén la faena",
   "box_status.legend":
     "Actualitzat {time} · ambre: requerix atenció, tot continua funcionant · roig: hi ha alguna cosa que no es pot guardar o cobrar",
   "box_status.state.attention": "Requerix atenció",

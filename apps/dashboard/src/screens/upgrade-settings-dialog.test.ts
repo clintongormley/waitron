@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { DashboardApi } from "../api/client.js";
 import { type BoxUpgradeSettings } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import {
   cleanupWidgets,
   computedLength,
@@ -85,7 +86,9 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
   expect(save(dialog).disabled).toBe(true);
   expect(await dialogMessageOf(dialog)).toBe("");
   await edit(dialog, "end", "03:59");
-  await expect.poll(() => field(dialog, "end").error).toBe("Allow at least 60 minutes.");
+  await expect
+    .poll(() => field(dialog, "end").error)
+    .toBe("The times must be at least 60 minutes apart.");
   expect(save(dialog).disabled).toBe(true);
 
   await edit(dialog, "end", "");
@@ -102,6 +105,40 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
     start: null,
     end: null,
   });
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "marks the end time of a 59-minute upgrade window in the regional language (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const { dialog } = await open();
+    await edit(dialog, "end", "03:59");
+    await userEvent.click(save(dialog));
+    await expect
+      .poll(() => field(dialog, "end").error)
+      .toBe(regionalDashboardCatalogues["ca-ES"]["box_status.upgrade_settings.short_window"]);
+    expect(save(dialog).disabled).toBe(true);
+  },
+);
+
+it("marks missing and invalid upgrade times in Valencian", async () => {
+  setLocale("ca-ES-valencia");
+  const words = regionalDashboardCatalogues["ca-ES-valencia"];
+  const { dialog } = await open();
+  await edit(dialog, "start", "");
+  await userEvent.click(save(dialog));
+  await expect
+    .poll(() => field(dialog, "start").error)
+    .toBe(words["box_status.upgrade_settings.start_required"]);
+
+  await edit(dialog, "start", "25:00");
+  await edit(dialog, "end", "");
+  await expect
+    .poll(() => field(dialog, "start").error)
+    .toBe(words["box_status.upgrade_settings.invalid_time"]);
+  await expect
+    .poll(() => field(dialog, "end").error)
+    .toBe(words["box_status.upgrade_settings.end_required"]);
 });
 
 it.each([

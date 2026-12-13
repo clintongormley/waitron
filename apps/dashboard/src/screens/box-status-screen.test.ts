@@ -11,7 +11,7 @@ import type { AlertView, AlertsResponse, BoxHealth, FreedSpaceView } from "../ap
 import { formatAbsoluteTime } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
-import { codeMessage } from "../i18n/codes.js";
+import { CODE_MESSAGES, codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget, timesAcrossLines } from "../widgets/test-helpers.js";
@@ -246,11 +246,8 @@ it("requires confirmation before switching off with an unchecked backup", async 
   el.canCheckClock = true;
   await el.updateComplete;
 
-  expect(text(q(el, '[data-test="box-shutdown-status"]'))).toContain(
-    "Waitron could not verify the saved backup.",
-  );
-  expect(text(q(el, '[data-test="box-shutdown-status"]'))).toContain(
-    "The affected backup destination is /mnt/evening <copies>.",
+  expect(text(q(el, '[data-test="box-shutdown-status"]'))).toBe(
+    "Shutdown is paused. Waitron could not verify the saved backup. The affected backup destination is /mnt/evening <copies>.",
   );
   const anyway = q(el, '[data-test="box-shutdown-anyway"]');
   expect(anyway).not.toBeNull();
@@ -419,33 +416,39 @@ it("shows the checked download and asks the administrator to confirm the named f
   );
 });
 
-it("lists clocked-in staff before confirmation and offers the recovery pack with permission", async () => {
-  const { el } = await mount(
-    stubApi(
-      {
-        getBoxShutdownStaff: async () => [
-          { displayName: "Kitchen lead", state: "working" },
-          { displayName: "Shift manager", state: "on_break" },
-        ],
-      },
-      health({ shutdown: { phase: "idle", available: true } }),
-    ),
-  );
-  el.canCheckClock = true;
-  await el.updateComplete;
-  await userEvent.click(q(el, '[data-test="box-shutdown"]')!);
-  const dialog = q(el, '[data-test="box-shutdown-confirm"]')!.closest("wt-dialog")!;
-  await vi.waitFor(() => {
-    expect(text(dialog)).toContain("Kitchen lead");
-    expect(text(dialog)).toContain("Shift manager");
-    expect(text(dialog)).toContain("On a break");
-  });
-  const pack = () => dialog.querySelector('a[href="/backup?recovery-pack=make"]');
-  expect(pack()).toBeNull();
-  el.canMakeRecoveryPack = true;
-  await el.updateComplete;
-  expect(pack()).not.toBeNull();
-});
+it.each(["en", "ca-ES", "ca-ES-valencia"] as const)(
+  "lists clocked-in staff before confirmation and offers the recovery pack with permission (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mount(
+      stubApi(
+        {
+          getBoxShutdownStaff: async () => [
+            { displayName: "Kitchen lead", state: "working" },
+            { displayName: "Shift manager", state: "on_break" },
+          ],
+        },
+        health({ shutdown: { phase: "idle", available: true } }),
+      ),
+    );
+    el.canCheckClock = true;
+    await el.updateComplete;
+    await userEvent.click(q(el, '[data-test="box-shutdown"]')!);
+    const dialog = q(el, '[data-test="box-shutdown-confirm"]')!.closest("wt-dialog")!;
+    await vi.waitFor(() => {
+      expect(text(dialog)).toContain("Kitchen lead");
+      expect(text(dialog)).toContain("Shift manager");
+      const onBreak =
+        locale === "en" ? "On a break" : regionalDashboardCatalogues["ca-ES"]["clock.on_break"];
+      expect(text(dialog)).toContain(`Shift manager (${onBreak})`);
+    });
+    const pack = () => dialog.querySelector('a[href="/backup?recovery-pack=make"]');
+    expect(pack()).toBeNull();
+    el.canMakeRecoveryPack = true;
+    await el.updateComplete;
+    expect(pack()).not.toBeNull();
+  },
+);
 
 it("lets an administrator retry loading clocked-in staff after a refusal", async () => {
   const getBoxShutdownStaff = vi
@@ -497,6 +500,30 @@ it("offers to retry the direct bucket check while keeping bucket lag visible", a
     .toContain("Checking the continuous copy");
   expect(resolveBoxShutdown).toHaveBeenCalledExactlyOnceWith("retry");
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "explains the paused final backup update and offers a regional Retry check (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const code = "box.shutdown_bucket_unchecked";
+    const { el } = await mount(
+      stubApi(
+        {},
+        health({
+          shutdown: { phase: "paused", available: true, directBucket: true, errorCode: code },
+        }),
+      ),
+    );
+    el.canCheckClock = true;
+    await el.updateComplete;
+    expect(text(q(el, "[data-test=box-shutdown-status]"))).toContain(
+      CODE_MESSAGES[code][locale] ?? "Missing regional wording",
+    );
+    expect(text(q(el, "[data-test=box-shutdown-retry]"))).toBe(
+      regionalDashboardCatalogues["ca-ES"]["box_status.shutdown.retry_check"],
+    );
+  },
+);
 
 it("keeps the paused shutdown actionable after a refused retry", async () => {
   const paused = { phase: "paused", available: true, errorCode: "backup.archive_invalid" } as const;

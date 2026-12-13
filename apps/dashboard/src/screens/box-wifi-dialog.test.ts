@@ -6,7 +6,8 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { CODE_MESSAGES, codeMessage } from "../i18n/codes.js";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { BoxWifiDialog } from "./box-wifi-dialog.js";
 
 const networks = [
@@ -19,8 +20,8 @@ afterEach(() => {
   setLocale("en");
   vi.restoreAllMocks();
 });
-async function mount() {
-  setLocale("en");
+async function mount(locale = "en") {
+  setLocale(locale);
   vi.spyOn(document, "URL", "get").mockReturnValue("https://box.example/box-status");
   const scanBoxNetwork = vi.fn().mockResolvedValue({ networks });
   const joinBoxNetwork = vi.fn().mockResolvedValue({});
@@ -32,7 +33,7 @@ async function mount() {
   const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   const choice = dialog.querySelector<WtCombobox>("wt-combobox")!;
   const password = dialog.querySelector<WtInput>("wt-input")!;
-  const join = dialog.querySelector<HTMLElement>("[data-test=wifi-join]")!;
+  const join = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=wifi-join]")!;
   return { el, dialog, choice, password, join, scanBoxNetwork, joinBoxNetwork };
 }
 async function type(password: WtInput, value: string) {
@@ -124,18 +125,24 @@ it.each([{ code: "connection.failed" }, { code: "server.internal" }, new Error("
   },
 );
 
-it("never collects or sends a password from HTTP, even on localhost", async () => {
-  const joinBoxNetwork = vi.fn();
-  const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {
-    api: { joinBoxNetwork } as unknown as DashboardApi,
-  });
-  expect(new URL(document.URL).protocol).toBe("http:");
-  el.show(false);
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-input[type=password]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toContain("HTTPS");
-  expect(joinBoxNetwork).not.toHaveBeenCalled();
-});
+it.each(["en", "ca-ES-valencia"] as const)(
+  "never collects or sends a password from HTTP, even on localhost (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const joinBoxNetwork = vi.fn();
+    const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {
+      api: { joinBoxNetwork } as unknown as DashboardApi,
+    });
+    expect(new URL(document.URL).protocol).toBe("http:");
+    el.show(false);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-input[type=password]")).toBeNull();
+    const refusal = el.shadowRoot!.querySelector("wt-form-actions")?.error;
+    expect(refusal).toBe(CODE_MESSAGES["box_network.join_connection_insecure"][locale]);
+    expect(refusal).toContain("HTTPS");
+    expect(joinBoxNetwork).not.toHaveBeenCalled();
+  },
+);
 it("shows a failed first scan without claiming an empty successful scan", async () => {
   vi.spyOn(document, "URL", "get").mockReturnValue("https://box.example/box-status");
   const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {
@@ -229,4 +236,29 @@ it("shows a missing Wi-Fi adapter refusal without rereading the box's state", as
     .poll(() => dialog.querySelector("wt-form-actions")?.error)
     .toBe(codeMessage("box_network.no_wifi"));
   expect(refresh).not.toHaveBeenCalled();
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows the regional Join refusal and leaves Join available (%s)",
+  async (locale) => {
+    const { dialog, choice, password, join, joinBoxNetwork } = await mount(locale);
+    const code = "box_host.unavailable";
+    await chooseOption(choice, "426172:wpa-psk");
+    await type(password, "secret password");
+    joinBoxNetwork.mockRejectedValue({ code });
+    await userEvent.click(join);
+    await expect
+      .poll(() => dialog.querySelector("wt-form-actions")?.error)
+      .toBe(CODE_MESSAGES[code][locale]);
+    expect(join.disabled).toBe(false);
+  },
+);
+
+it("marks a missing Wi-Fi password in Valencian", async () => {
+  const { choice, password, join } = await mount("ca-ES-valencia");
+  await chooseOption(choice, "426172:wpa-psk");
+  await userEvent.click(join);
+  await expect
+    .poll(() => password.error)
+    .toBe(regionalDashboardCatalogues["ca-ES-valencia"]["box_status.network.password_required"]);
 });
