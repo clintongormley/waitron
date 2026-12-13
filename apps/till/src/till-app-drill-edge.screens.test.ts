@@ -82,6 +82,15 @@ describe("the kitchen screens and the rota opened over the till reach the window
     },
   );
 
+  it("keeps My schedule's Back at the window's top when the schedule is scrolled", async () => {
+    const box = await opened(390, 300, "show-schedule", "till-schedule-screen");
+    const shell = (box.getRootNode() as ShadowRoot).host.closest("till-shell")!;
+    const list = shell.shadowRoot!.querySelector(".drill")!;
+    list.scrollTop = list.scrollHeight;
+    expect(list.scrollTop).toBeGreaterThan(100);
+    await expectAtEdges(box.querySelector("wt-top-bar")!, "the schedule's bar");
+  });
+
   it.each(screens)(
     "on a 390 × 844 phone, %s's bar moves and its content keeps its place",
     async (event, tag) => {

@@ -508,3 +508,47 @@ it("a whole-day request filling only an open overnight shift's after-midnight cl
   const { commandId } = await send(wholeDay([missing("out", "02:00", "2026-01-06")]));
   expect((await managerDay()).item?.id).toBe(commandId);
 });
+
+it("a manager's Edit ends a break Waitron's clock-out ended, and the worker's acceptance shortens the break", async () => {
+  await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
+  await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));
+  const openEntryId = (await f.entries())[0]!.id;
+  await f.run((tx) =>
+    f.backend.recordAutomaticClose(tx, { ...f.event("2026-01-05T17:00:00Z"), openEntryId }),
+  );
+  const day = {
+    view: await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-05" }),
+    ),
+    name: "Worker",
+  };
+  const rows = managerDayRows(day);
+  expect(rows.map(({ kind, optional }) => [kind, !!optional])).toEqual([
+    ["in", false],
+    ["break_start", false],
+    ["break_end", true],
+    ["out", false],
+  ]);
+  const changes = rows.map(({ change }) =>
+    "missingKind" in change.target ? missing("break_end", "12:30") : change,
+  );
+  const proposal = proposalCommand(day.view, undefined, {
+    changes: managerDayEdits(day, changes),
+    reason: "Back from the break at half past",
+  });
+  expect(proposal).toMatchObject({ changes: [missing("break_end", "12:30")] });
+  await f.run((tx) =>
+    api.executeAttendanceCommand(tx, {
+      nodeId: f.nodeId,
+      requestedByPersonId: f.manager,
+      authorizedByPersonId: f.manager,
+      origin: f.event("").origin,
+      command: proposal,
+      now,
+    }),
+  );
+  await send({ action: "accept", itemId: proposal.commandId });
+  expect(await sessions()).toEqual([
+    { startedAt: at("09:00"), endedAt: at("17:00"), breakMinutes: 30 },
+  ]);
+});

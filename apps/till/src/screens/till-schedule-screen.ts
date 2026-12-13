@@ -103,7 +103,7 @@ export class TillScheduleScreen extends LitElement {
       }
 
       wt-top-bar {
-        position: var(--wt-visit-top-bar-position, static);
+        position: sticky;
         inset-block-start: 0;
         z-index: 1;
         margin-block-end: var(--wt-space-4);

@@ -663,7 +663,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       worker && all?.length && !timesInvalid
         ? previewDayMinutes(worker, dayEditorRows(worker, all))
         : undefined;
-    const shiftStillOpen = this.draft.rows.some((row) => isSkipped(row));
+    const shiftStillOpen = this.draft.rows.some((row) => isSkipped(row) && row.kind === "out");
     const minutes =
       manager && all && !timesInvalid && !shiftStillOpen
         ? previewDayMinutes(managerDayView(manager), all)
@@ -726,7 +726,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         </div>
         ${offset}
         ${field?.notes ? html`<p class="time-note">${field.notes} ${index === lastNote ? worked : nothing}</p>` : nothing}
-        ${row.kind === "break_end" && !row.original.at ? html`<div class="shift-remove"><wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows([index - 1, index])}>${this.#t("hours.remove_break")}</wt-button></div>` : nothing}
+        ${row.kind === "break_end" && !row.original.at && !row.optional ? html`<div class="shift-remove"><wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows([index - 1, index])}>${this.#t("hours.remove_break")}</wt-button></div>` : nothing}
       </div>`;
     });
     const shifts = this.#shifts();

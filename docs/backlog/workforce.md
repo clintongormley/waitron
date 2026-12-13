@@ -149,9 +149,6 @@ Still to build:
   happened, each question inside its row on My hours, and Fix my hours from a till use (change the
   clock-in or clock-out, or add a separate shift). The rota-shift card opens the whole-day window then.
 - **I'm not working** at sign-in for a person who is clocked out, recording no till use.
-- **A manager can't end a break that was never ended.** Fix my hours shows the worker an empty Break
-  end; the managers' Edit window shows none, and refuses an added break over the same time. The
-  watcher cleared the field for Fix my hours only (12 December), so ask first.
 
 ## Decisions and deliberate limits
 

@@ -366,7 +366,9 @@ En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El n�
 desacuerdos y los días terminados que puedes atender desde la caja. En la sección **En desacuerdo**,
 compara el cambio del responsable con la respuesta de la persona. Para cambiar las horas, pulsa
 **Editar** en una solicitud o un desacuerdo, o abre una fila en **Días terminados**. Pulsa
-**Añadir un descanso** dentro de su turno o **Añadir un turno** debajo de la lista. Una hora con
+**Añadir un descanso** dentro de su turno o **Añadir un turno** debajo de la lista. Si un
+descanso no tiene fin antes de la salida de su turno, rellena su **Fin del descanso** vacío. Una
+hora con
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
 

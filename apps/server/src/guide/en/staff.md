@@ -342,7 +342,8 @@ sort the rows. Use **Customise columns** to reorder the columns or hide **Flags*
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
 and finished days you can act on from the till. Under **Disputed**, compare the manager’s change
 with the worker’s reply. To change hours, choose **Edit** on a request or dispute, or open a row under
-**Finished days**. Use **Add a break** inside its shift or **Add a shift** below the list. A time
+**Finished days**. Use **Add a break** inside its shift or **Add a shift** below the list. If a
+break has no end before its shift's clock-out, fill in its empty **Break ended**. A time
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
 
