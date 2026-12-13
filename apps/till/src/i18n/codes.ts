@@ -1040,7 +1040,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.closed_at_zero": {
     en: "This bill was corrected to zero",
     es: "Esta cuenta se corrigió a cero",
-    "ca-ES": "El compte s’ha rectificat a zero.",
+    "ca-ES": "El compte s’ha corregit a zero.",
   },
   "bill.pay_before_send": {
     en: "This order cannot be sent before payment in this area.",
