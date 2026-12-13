@@ -6,6 +6,7 @@ import {
   loginWithPin,
   persons,
   readPersonAuthority,
+  endManagementSession,
   endSession,
   setPersonLocale,
   listActiveStaff,
@@ -14,8 +15,8 @@ import {
 } from "@waitron/identity";
 import { type FormFactor, isSharedDisplay } from "@waitron/layouts";
 import { routableServers } from "@waitron/membership";
-import { readJsonBody } from "@waitron/server-kit";
-import { AppError, isAppError, PERSON_HEADER, SUPPORTED_LOCALES } from "@waitron/shared";
+import { readJsonBody, readManagementSessionToken } from "@waitron/server-kit";
+import { AppError, isAppError, isUuid, PERSON_HEADER, SUPPORTED_LOCALES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import {
@@ -146,12 +147,21 @@ export function mountTillSessionRoutes(
           ? null
           : await requireDeviceProof(deps, c, { passive: true });
       const token = readSessionToken(c);
+      const dashboardToken =
+        c.req.query("signOutDashboard") === "1" ? readManagementSessionToken(c) : null;
       if (token !== null)
         await withTransaction(deps.db, async (tx) => {
           const holder = await openSessionPerson(tx, token, chosen?.device.deviceId, true);
           if (holder === null) return;
           const refusal = personRefusal(c, holder);
           if (refusal !== null) throw refusal;
+          if (
+            dashboardToken !== null &&
+            isUuid(dashboardToken) &&
+            (await openSessionPerson(tx, token, chosen?.device.deviceId)) !== null
+          ) {
+            await endManagementSession(tx, dashboardToken, "signed_out", holder);
+          }
           await endSession(tx, token);
         });
       if (!carriesPersonHeader) clearSessionCookie(c);

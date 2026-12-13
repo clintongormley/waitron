@@ -634,6 +634,7 @@ describe("W69 unassigned table draft", () => {
     emit(shell(el), "logout");
     await decide(el, "discard");
     expect(api.logout).toHaveBeenCalledTimes(1);
+    expect(api.logout).toHaveBeenCalledWith(undefined, { signOutDashboard: true });
     expect(lock(el)).not.toBeNull();
     expect(original.lines).toEqual([]);
     expect(server.saveDraft).not.toHaveBeenCalled();
@@ -3512,7 +3513,7 @@ describe("till-app: signing out while a save is out", () => {
     await flush(el);
 
     expect(api.logout).toHaveBeenCalledOnce();
-    expect(api.logout).toHaveBeenCalledWith();
+    expect(api.logout).toHaveBeenCalledWith(undefined, { signOutDashboard: true });
   });
 
   it("sends one sign-out after a second sign-in on a tab with no sign-out between them", async () => {
@@ -3526,7 +3527,7 @@ describe("till-app: signing out while a save is out", () => {
     await flush(el);
 
     expect(api.logout).toHaveBeenCalledOnce();
-    expect(api.logout).toHaveBeenCalledWith();
+    expect(api.logout).toHaveBeenCalledWith(undefined, { signOutDashboard: true });
   });
 
   it("leaves the next person in when the save is refused for its person after sign-out", async () => {

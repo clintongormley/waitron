@@ -368,9 +368,10 @@ export class DeviceSessionApi extends MenuApi {
     });
   }
   /** `person`: the one to name instead of the tab's, for a page ending a sign-in it has not taken up. */
-  async logout(person?: SessionPerson): Promise<void> {
+  async logout(person?: SessionPerson, options?: { signOutDashboard?: boolean }): Promise<void> {
     const named = person && { headers: { [PERSON_HEADER]: person.personId }, namesPerson: false };
-    await this.#request<{ ok: boolean }>("/api/session", "DELETE", undefined, undefined, named);
+    const url = options?.signOutDashboard ? "/api/session?signOutDashboard=1" : "/api/session";
+    await this.#request<{ ok: boolean }>(url, "DELETE", undefined, undefined, named);
   }
   addressLookup(operation: CloudAddressOperation, signal: AbortSignal): Promise<CloudAddressReply> {
     return this.#request("/api/address-lookup", "POST", operation, signal);
