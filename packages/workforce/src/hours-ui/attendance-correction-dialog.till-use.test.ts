@@ -241,6 +241,29 @@ describe("Fix my hours from a till-use question: the time", () => {
     ]);
   });
 
+  it("says beside the clock-in when it moves past a recorded break the step does not show", async () => {
+    const el = await mount(
+      [
+        ["in", "2026-11-26T17:10"],
+        ["break_start", "2026-11-26T19:00"],
+        ["break_end", "2026-11-26T19:15"],
+        ["out", "2026-11-26T21:20"],
+      ],
+      "2026-11-26T16:52",
+    );
+    const seen = watch(el);
+    await choose(el, "Change clock-in");
+    expect(times(el)).toEqual([["Clocked in", "17:10", "attendanceTime0"]]);
+    await fill(el, "attendanceTime0", "19:10");
+    await fill(el, "attendanceReason", "Came in later than recorded.");
+    send(el).click();
+    await el.updateComplete;
+    expect(seen).toEqual([]);
+    expect((field(el, "attendanceTime0") as HTMLElementTagNameMap["wt-input"]).error).toBe(
+      "The break must be inside its shift.",
+    );
+  });
+
   it("goes back to the choices with nothing sent and drops what was typed", async () => {
     const el = await mount(evening, "2026-11-26T16:52");
     const seen = watch(el);

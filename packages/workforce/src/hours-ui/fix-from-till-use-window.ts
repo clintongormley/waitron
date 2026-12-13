@@ -49,6 +49,17 @@ export function tillUseShownRows(rows: FixRow[], choice: TillUseChoice): number[
   );
 }
 
+/** Puts a refusal on a row the step hides onto the first time it shows, which the person edited. */
+export function showHiddenRefusal(
+  rows: FixRow[],
+  errors: { time: string }[],
+  choice: TillUseChoice,
+): void {
+  const shown = tillUseShownRows(rows, choice);
+  const hidden = errors.find((error, index) => error.time && !shown.includes(index));
+  if (hidden) errors[shown[0]!]!.time ||= hidden.time;
+}
+
 /** Whether every time the step asks for is typed. */
 export function tillUseFilled(rows: FixRow[], choice: TillUseChoice): boolean {
   return tillUseShownRows(rows, choice).every((index) => validTime(rows[index]!.time));

@@ -64,6 +64,7 @@ import {
 import { nextDate } from "../record-dates.js";
 import type { TillUseChoice } from "./fix-from-till-use.js";
 import {
+  showHiddenRefusal,
   tillUseClockInDate,
   tillUseFields,
   tillUseFilled,
@@ -426,6 +427,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#managerErrors(fixDay, changes, rows, "hours.shift_time_order");
       // The window has no date field, so a date's error shows on its time.
       for (const row of rows) [row.time, row.date] = [row.time || row.date, ""];
+      if (this.tillUseStep) showHiddenRefusal(this.draft.rows, rows, this.tillUseStep);
       if (changes)
         for (const index of clockOutsPastNextShift(fixDay, this.draft.rows, changes))
           rows[index]!.time ||= this.#t("hours.before_next_shift");
