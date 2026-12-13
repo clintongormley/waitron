@@ -8,7 +8,13 @@ import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { jobOrigin } from "@waitron/shared";
 import * as api from "../src/index.js";
 import { readAttendanceRevision } from "../src/attendance-responses.js";
-import { seedEmployment, seedFixtureVenue } from "./fixtures.js";
+import {
+  insertDraftShift,
+  insertRosterVersion,
+  seedEmployment,
+  seedFixtureVenue,
+} from "./fixtures.js";
+import { sql } from "drizzle-orm";
 
 export function attendanceFixture() {
   const suite = useVenueDb({
@@ -65,6 +71,20 @@ export function attendanceFixture() {
     endsAt,
     rosterVersionId: "published",
   });
+  /** A shift on a published rota, as end-of-day plans it; one per test, as the week is published once. */
+  const rotaShift = async (startsAt: string, endsAt: string) => {
+    const roster = await insertRosterVersion(suite.db, {});
+    await suite.db.run(
+      sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${roster}`,
+    );
+    const id = await insertDraftShift(suite.db, {
+      personId,
+      startsAt,
+      endsAt,
+      rosterVersionId: roster,
+    });
+    return plan(id, startsAt, endsAt);
+  };
   const input = (patch: Partial<api.AttendanceDayInput> = {}): api.AttendanceDayInput => ({
     day: day(),
     nodeId,
@@ -130,6 +150,7 @@ export function attendanceFixture() {
     fact,
     tillUse,
     plan,
+    rotaShift,
     input,
     process,
     processor,

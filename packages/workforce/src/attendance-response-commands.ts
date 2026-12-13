@@ -239,7 +239,7 @@ export async function executeAttendanceCommand(
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
     throw new AppError("attendance.not_pending", { entryId: question.id });
-  if (payload.action === "not-working" && !mayAnswerNotWorking(question!))
+  if (payload.action === "not-working" && !(await mayAnswerNotWorking(tx, question!)))
     invalid("not_till_use_or_rota");
   const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));

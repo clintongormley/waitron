@@ -4,25 +4,22 @@ import { timeZoneOffsetMinutes } from "@waitron/shared";
 import type { AttendanceSubject, RotaShift } from "./attendance-contract.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { shifts } from "./schema/shifts.js";
-import { isTillUseQuestionKey, namedTillUse, rotaShiftIdOf } from "./attendance-keys.js";
+import { notWorkingTarget, type NotWorkingQuestion } from "./attendance-keys.js";
 
-type SubjectQuestion = {
-  shiftKey: string;
-  kind: "automatic-out" | "missing-times";
-  openEntryId: string | null;
+type SubjectQuestion = NotWorkingQuestion & {
   automaticEntryId: string | null;
-  evidenceKeys: string[];
   startAt: string;
 };
 
-const rotaShiftId = (question: Pick<SubjectQuestion, "shiftKey" | "openEntryId">) =>
-  question.openEntryId === null ? rotaShiftIdOf(question.shiftKey) : null;
-
+/** The rota shifts these questions ask about, by id; a shift no longer on the rota is absent. */
 export async function readRotaSubjects(
   tx: Transaction,
-  questions: readonly Pick<SubjectQuestion, "shiftKey" | "openEntryId">[],
+  questions: readonly NotWorkingQuestion[],
 ): Promise<Map<string, RotaShift>> {
-  const ids = questions.map(rotaShiftId).filter((id) => id !== null);
+  const ids = questions.flatMap((question) => {
+    const target = notWorkingTarget(question);
+    return target?.kind === "rota-shift" ? [target.shiftId] : [];
+  });
   if (ids.length === 0) return new Map();
   const rows = await tx
     .select({
@@ -37,20 +34,18 @@ export async function readRotaSubjects(
   return new Map(rows.map(({ id, ...shift }) => [id, shift]));
 }
 
+/** What a question's card names, and so whether it offers "I wasn't working". */
 export function attendanceSubject(
-  question: SubjectQuestion,
+  question: NotWorkingQuestion,
   rotaShifts: ReadonlyMap<string, RotaShift>,
   timeZone: string,
 ): AttendanceSubject | undefined {
-  if (question.kind !== "missing-times" || question.openEntryId !== null) return undefined;
-  if (isTillUseQuestionKey(question.shiftKey)) {
-    const at = namedTillUse(question.evidenceKeys)?.at;
-    return at === undefined
-      ? undefined
-      : { kind: "till-use", at, offsetMinutes: timeZoneOffsetMinutes(timeZone, new Date(at)) };
+  const target = notWorkingTarget(question);
+  if (target?.kind === "till-use") {
+    const offsetMinutes = timeZoneOffsetMinutes(timeZone, new Date(target.at));
+    return { kind: "till-use", at: target.at, offsetMinutes };
   }
-  const id = rotaShiftId(question);
-  const shift = id === null ? undefined : rotaShifts.get(id);
+  const shift = target && rotaShifts.get(target.shiftId);
   return shift && { kind: "rota-shift", ...shift };
 }
 

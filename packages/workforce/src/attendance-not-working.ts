@@ -11,6 +11,7 @@ import {
   followUpKey,
   isTillUseQuestionKey,
   namedTillUse,
+  notWorkingTarget,
   rotaQuestionKey,
   rotaShiftIdOf,
   tillUseOf,
@@ -24,13 +25,14 @@ function closedNotWorking(question: Pick<QuestionRow, "active" | "inactiveReason
   return !question.active && question.inactiveReason === NOT_WORKING;
 }
 
-/** A till use outside clocked times, or a rota shift nobody clocked. */
-export function mayAnswerNotWorking(question: QuestionRow): boolean {
-  return (
-    question.kind === "missing-times" &&
-    question.openEntryId === null &&
-    (isTillUseQuestionKey(question.shiftKey) || rotaShiftIdOf(question.shiftKey) !== null)
-  );
+/** The same rule as the card's: it offers the answer only when it can name what it closes. */
+export async function mayAnswerNotWorking(
+  tx: Transaction,
+  question: QuestionRow,
+): Promise<boolean> {
+  const target = notWorkingTarget(question);
+  if (target?.kind !== "rota-shift") return target !== undefined;
+  return (await readRotaSubjects(tx, [question])).has(target.shiftId);
 }
 
 /**
@@ -93,10 +95,7 @@ export async function readNotWorkingAnswers(
     }
   };
   const closed = rows.filter((row) => closedNotWorking(root(row)));
-  const rotaShifts = await readRotaSubjects(
-    tx,
-    closed.filter((row) => rotaShiftIdOf(row.shiftKey) !== null),
-  );
+  const rotaShifts = await readRotaSubjects(tx, closed);
   const people = new Map<
     string,
     {

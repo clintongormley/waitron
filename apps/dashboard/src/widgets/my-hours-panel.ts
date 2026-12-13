@@ -423,10 +423,10 @@ export class MyHoursPanel extends LitElement {
       return;
     const prompt = this.inbox?.prompts.find((p) => p.id === promptId);
     if (!prompt) return;
+    // The server refuses "I wasn't working" where the card would not offer it, as it does on the till.
     if (
       prompt.questionId &&
-      ((action === "confirm" && prompt.kind === "automatic-out") ||
-        (action === "not-working" && prompt.subject))
+      ((action === "confirm" && prompt.kind === "automatic-out") || action === "not-working")
     ) {
       void this.#commands.send({
         action,

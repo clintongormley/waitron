@@ -78,12 +78,12 @@ it("a till use answered not working closes its question and records no time", as
 });
 
 it("a rota shift with no clocking can be answered not working", async () => {
-  await f.process({
-    facts: [],
-    planned: [f.plan("dinner", "2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")],
-  });
+  const dinner = await f.rotaShift("2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z");
+  await f.process({ facts: [], planned: [dinner] });
   const question = await onlyQuestion();
-  expect(question.shiftKey).toBe("rota:dinner");
+  expect(question.shiftKey).toBe(`rota:${dinner.id}`);
+  const [prompt] = (await f.run((tx) => api.readAttendanceInbox(tx, f.personId))).prompts;
+  expect(prompt!.subject).toMatchObject({ kind: "rota-shift" });
   const { send } = await notWorking(question.id);
   await expect(send()).resolves.toMatchObject({ entryIds: [], replayed: false });
   expect(await f.questions()).toEqual([]);
@@ -116,6 +116,35 @@ it("refuses not working on a rota shift the person later clocked into", async ()
     kind: "missing-times",
     openEntryId: clockIn,
   });
+  const before = await f.state();
+  await expect((await notWorking(question.id)).send()).rejects.toMatchObject({
+    code: "correction.invalid",
+    params: { reason: "not_till_use_or_rota" },
+  });
+  expect(await f.state()).toEqual(before);
+});
+
+it.each([
+  [
+    "a till use with no time to name",
+    () => ({ facts: [f.fact()] }),
+    "activity:2026-01-05:after:start",
+  ],
+  [
+    "a rota shift that is not on the rota",
+    () => ({
+      facts: [],
+      planned: [f.plan("gone", "2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")],
+    }),
+    "rota:gone",
+  ],
+])("refuses not working on %s, as its card offers no such answer", async (_, day, key) => {
+  await f.process(day());
+  const question = await onlyQuestion();
+  expect(question.shiftKey).toBe(key);
+  const [prompt] = (await f.run((tx) => api.readAttendanceInbox(tx, f.personId))).prompts;
+  expect(prompt).toMatchObject({ questionId: question.id });
+  expect(prompt).not.toHaveProperty("subject");
   const before = await f.state();
   await expect((await notWorking(question.id)).send()).rejects.toMatchObject({
     code: "correction.invalid",

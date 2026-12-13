@@ -57,6 +57,25 @@ export const rotaShiftIdOf = (shiftKey: string): string | null =>
   shiftKey.startsWith("rota:") ? shiftKey.slice("rota:".length) : null;
 export const isTillUseQuestionKey = (shiftKey: string): boolean => shiftKey.startsWith("activity:");
 
+/** What an "I wasn't working" answer to a question would close; `undefined` when it allows none. */
+export type NotWorkingTarget =
+  { kind: "till-use"; at: string } | { kind: "rota-shift"; shiftId: string };
+export type NotWorkingQuestion = {
+  kind: "automatic-out" | "missing-times";
+  openEntryId: string | null;
+  shiftKey: string;
+  evidenceKeys: readonly string[];
+};
+export function notWorkingTarget(question: NotWorkingQuestion): NotWorkingTarget | undefined {
+  if (question.kind !== "missing-times" || question.openEntryId !== null) return undefined;
+  if (isTillUseQuestionKey(question.shiftKey)) {
+    const at = namedTillUse(question.evidenceKeys)?.at;
+    return at === undefined ? undefined : { kind: "till-use", at };
+  }
+  const shiftId = rotaShiftIdOf(question.shiftKey);
+  return shiftId === null ? undefined : { kind: "rota-shift", shiftId };
+}
+
 const FOLLOW_UP = ":from:";
 /** A gap whose question was answered not working asks about what is left under this key. */
 export const followUpKey = (key: string, earliest: AttendanceFact): string =>

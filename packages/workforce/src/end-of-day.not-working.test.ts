@@ -70,10 +70,10 @@ it("a later use on the answered till row is one question that follows that row's
 });
 
 it("a rota shift answered not working stays closed, and a till use in it is asked about", async () => {
-  const planned = [f.plan("dinner", "2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")];
+  const planned = [await f.rotaShift("2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")];
   await f.process({ facts: [], planned });
   const [question] = await f.questions();
-  expect(question!.shiftKey).toBe("rota:dinner");
+  expect(question!.shiftKey).toBe(`rota:${planned[0]!.id}`);
   await answerNotWorking(question!.id);
   const before = await closed(question!.id);
   expect(await f.process({ facts: [], planned })).toEqual({
@@ -147,11 +147,11 @@ it.each([
 );
 
 it("answering a rota card leaves a till use that was attached to it to be asked", async () => {
-  const planned = [f.plan("dinner", "2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")];
+  const planned = [await f.rotaShift("2026-01-05T17:00:00Z", "2026-01-05T23:30:00Z")];
   const at = "2026-01-05T18:10:00.000Z";
   await f.process({ facts: use(at), planned });
   const [question] = await f.questions();
-  expect(question!.shiftKey).toBe("rota:dinner");
+  expect(question!.shiftKey).toBe(`rota:${planned[0]!.id}`);
   expect(question!.evidenceKeys).toContain(`order:staff:r1:first:${at}`);
   await answerNotWorking(question!.id);
   await f.process({ facts: use(at), planned });
