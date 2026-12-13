@@ -15,6 +15,7 @@ import {
   navigationGuardFor,
   TickingClock,
 } from "@waitron/ui";
+import { alternativeDividerStyles } from "@waitron/ui/src/alternative-divider.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -95,6 +96,7 @@ function actionEmailFromUrl(): string {
 @customElement("dashboard-login-screen")
 export class LoginScreen extends LitElement {
   static override styles = [
+    alternativeDividerStyles,
     baseStyles,
     pageTitleStyles,
     autofillUsernameStyles,
@@ -246,21 +248,6 @@ export class LoginScreen extends LitElement {
       wt-button.method[variant="primary"],
       wt-button.method.own-way {
         margin-top: var(--wt-space-4);
-      }
-
-      .or {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-block: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .or::before,
-      .or::after {
-        content: "";
-        flex: 1;
-        border-top: 1px solid var(--wt-color-border);
       }
 
       .other-ways {
@@ -1251,7 +1238,7 @@ export class LoginScreen extends LitElement {
             ? [password, ...google]
             : [password, passkey];
     if (others.length === 0) return nothing;
-    return html`<p class="or" data-test="login-or">${t("login.or")}</p>
+    return html`<p class="alternative-divider" data-test="login-or">${t("login.or")}</p>
       <div class="other-ways">${others}</div>`;
   }
 

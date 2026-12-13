@@ -250,6 +250,7 @@ describe("Pay's refusal of a sticker this device cannot use", () => {
     await flush(el, 6);
     const notice = () => dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-notice]");
     await vi.waitFor(() => expect(text(notice())).toContain(t("equipment.scan_not_available")));
+    expect(el.shadowRoot!.querySelector("[data-refusal-stack] wt-banner")).toBeNull();
     const link = notice()!.querySelector<HTMLElement>("[data-pay-notice-list]")!;
     expect(text(link)).toBe("Show the list");
     expect(deviceSheetOpen(el)).toBe(false);

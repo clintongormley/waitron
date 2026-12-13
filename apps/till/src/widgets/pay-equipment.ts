@@ -110,6 +110,9 @@ export const payNoticeStyles = css`
   .pay-notice.error > span {
     text-wrap: pretty;
   }
+  .pay-notice.error:has([data-pay-notice-list]) > span {
+    text-wrap: balance;
+  }
   .pay-notice.error {
     border: 1px solid var(--wt-color-danger);
     background: var(--wt-color-surface);

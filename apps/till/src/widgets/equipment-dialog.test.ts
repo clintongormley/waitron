@@ -122,6 +122,9 @@ function changes(el: TillEquipmentDialog): EquipmentChange[] {
   return seen;
 }
 
+const save = () => page.getByRole("button", { name: "Save", exact: true });
+const cancel = () => page.getByRole("button", { name: "Cancel", exact: true });
+
 describe("till-equipment-dialog", () => {
   it.each([
     ["en", "This device's hardware"],
@@ -197,6 +200,7 @@ describe("till-equipment-dialog", () => {
     const seen = changes(el);
 
     await chooseOption(combobox(el, "invoicePrinterId")!, "P1");
+    await save().click();
     expect(seen).toEqual([
       { role: "invoice", selection: { id: "P1" }, via: "list", takeOver: false },
     ]);
@@ -341,6 +345,10 @@ describe("till-equipment-dialog", () => {
       await page
         .getByRole("option", { name: reader.heldBy ? "Inherit: None" : "Inherit: Reader one" })
         .click();
+      expect(seen).toEqual([]);
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      if (free) await save.click();
+      else await expect.element(save).toBeDisabled();
       expect(seen).toEqual(
         free ? [{ role: "card_terminal", selection: "default", via: "list", takeOver: false }] : [],
       );
@@ -358,7 +366,7 @@ describe("till-equipment-dialog", () => {
     );
   });
 
-  it("a busy reader another device carries is labelled busy, and picking it sends at once with no question", async () => {
+  it("a busy reader another device carries is labelled busy and Save sends the pick without asking", async () => {
     const heldAndBusy = { ...R2, heldBy: BAR, busy: true };
     const el = await mountDialog({
       equipment: equipment({ card_terminal: onDefault("card_terminal", R1, [R1, heldAndBusy]) }),
@@ -372,12 +380,14 @@ describe("till-equipment-dialog", () => {
     await el.updateComplete;
 
     expect(confirmation(el)).toBeNull();
+    expect(seen).toEqual([]);
+    await save().click();
     expect(seen).toEqual([
       { role: "card_terminal", selection: { id: "R2" }, via: "list", takeOver: false },
     ]);
   });
 
-  it("picking a held item asks, naming the device and person, and only a confirm sends takeOver", async () => {
+  it("picking a held item asks first, and Save sends the confirmed takeover", async () => {
     const held = { ...R2, heldBy: BAR };
     const el = await mountDialog({
       equipment: equipment({ card_terminal: onDefault("card_terminal", R1, [R1, held]) }),
@@ -406,6 +416,8 @@ describe("till-equipment-dialog", () => {
     confirmation(el)!.querySelector<HTMLElement>("[data-equipment-take]")!.click();
     await el.updateComplete;
 
+    expect(seen).toEqual([]);
+    await save().click();
     expect(seen).toEqual([
       { role: "card_terminal", selection: { id: "R2" }, via: "list", takeOver: true },
     ]);
@@ -443,36 +455,84 @@ describe("till-equipment-dialog", () => {
     expect(seen).toEqual([]);
   });
 
-  it("picking a free item sends at once, with no question", async () => {
+  it("keeps a printer pick pending across a refresh and sends it only on Save", async () => {
     const el = await mountDialog();
     const seen = changes(el);
+    const picker = combobox(el, "receiptPrinterId")!;
 
-    await chooseOption(combobox(el, "receiptPrinterId")!, "P2");
+    await chooseOption(picker, "P2");
+    expect(seen).toEqual([]);
 
+    el.equipment = equipment({ receipt: onDefault("receipt", P1, [P1, P2]) });
+    await el.updateComplete;
+    expect(picker.value).toBe("P2");
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     expect(confirmation(el)).toBeNull();
     expect(seen).toEqual([
       { role: "receipt", selection: { id: "P2" }, via: "list", takeOver: false },
     ]);
   });
 
+  it("Cancel discards a pending choice and closes the list", async () => {
+    const el = await mountDialog();
+    const seen = changes(el);
+    el.addEventListener("close", () => (el.open = false));
+
+    await chooseOption(combobox(el, "receiptPrinterId")!, "P2");
+    expect(seen).toEqual([]);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect.poll(() => el.open).toBe(false);
+
+    el.open = true;
+    await el.updateComplete;
+    expect(combobox(el, "receiptPrinterId")!.value).toBe("P1");
+    expect(seen).toEqual([]);
+  });
+
+  it.each([{ error: "printer.not_found" }, undefined])(
+    "stops Save at a refused or unanswered choice (%o)",
+    async (answer) => {
+      const el = await mountDialog();
+      const seen = changes(el);
+
+      await chooseOption(combobox(el, "receiptPrinterId")!, "P2");
+      await chooseOption(combobox(el, "cardReaderId")!, "R2");
+      expect(seen).toEqual([]);
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      await save.click();
+      expect(seen.map((change) => change.role)).toEqual(["receipt"]);
+      el.answered(seen[0]!, answer);
+
+      await expect.element(save).toBeEnabled();
+      expect(seen.map((change) => change.role)).toEqual(["receipt"]);
+      expect(combobox(el, "cardReaderId")!.value).toBe("R2");
+    },
+  );
+
   it("choosing Inherit sends the role back to its default", async () => {
     const el = await mountDialog();
     const seen = changes(el);
 
     await chooseOption(combobox(el, "receiptPrinterId")!, "");
+    await save().click();
 
     expect(seen).toEqual([{ role: "receipt", selection: "default", via: "list", takeOver: false }]);
   });
 
-  it("goes back to the device's choice after a pick the app could not make", async () => {
+  it("keeps a refused printer choice available to change or retry", async () => {
     const el = await mountDialog();
     const picker = combobox(el, "receiptPrinterId")!;
+    const seen = changes(el);
 
     await chooseOption(picker, "P2");
+    await save().click();
     el.error = { code: "server.internal" };
-    await el.updateComplete;
+    el.answered(seen[0]!, { error: codeMessage("server.internal") });
+    await expect.element(save()).toBeEnabled();
 
-    expect(picker.value).toBe("P1");
+    expect(picker.value).toBe("P2");
+    expect(bottom(el)).toBe(codeMessage("server.internal"));
   });
 
   it("a reader.payment_in_progress refusal shows under the reader row", async () => {
@@ -653,22 +713,24 @@ describe("till-equipment-dialog", () => {
   it("a printer deleted elsewhere, picked from a stale list, is refused and gone once the list is read again", async () => {
     const el = await mountDialog();
     const picker = combobox(el, "receiptPrinterId")!;
+    const seen = changes(el);
 
     await chooseOption(picker, "P2");
+    await save().click();
     el.error = { code: "printer.not_found" };
-    await el.updateComplete;
-
-    expect(picker.value).toBe("P1");
+    el.answered(seen[0]!, { error: codeMessage("printer.not_found") });
+    await expect.element(save()).toBeEnabled();
     expect(bottom(el)).toBe(codeMessage("printer.not_found"));
 
     el.equipment = equipment({ receipt: onItem("receipt", P1, [P1], P1) });
     await el.updateComplete;
 
     const refreshed = combobox(el, "receiptPrinterId")!;
-    expect(refreshed.value).toBe("P1");
     expect(refreshed.options.map((option) => option.value)).not.toContain("P2");
     expect(optionLabels(refreshed).join(" ")).not.toContain("Bar printer");
     expect(resolvedText(el, "receipt")).toBeUndefined();
+    expect(refreshed.value).toBe("P1");
+    await expect.element(save()).toBeDisabled();
   });
 
   it("a chosen printer deleted elsewhere reads as Inherit once the list is read again, with no switched-off or held entry for it", async () => {
@@ -698,13 +760,16 @@ describe("till-equipment-dialog", () => {
         const seen = changes(el);
 
         await chooseOption(picker, "R2");
+        const action = page.getByRole("button", { name: t("equipment.save"), exact: true });
+        await action.click();
         el.error = { code: "reader.not_found" };
-        await el.updateComplete;
+        el.answered(seen[0]!, { error: codeMessage("reader.not_found") });
+        await expect.element(action).toBeEnabled();
 
         expect(seen).toEqual([
           { role: "card_terminal", selection: { id: "R2" }, via: "list", takeOver: false },
         ]);
-        expect(picker.value).toBe("");
+        expect(picker.value).toBe("R2");
         expect(picker.error).toBe("");
         expect(bottom(el)).toBe(codeMessage("reader.not_found"));
         expect(bottom(el)).toContain(
@@ -716,10 +781,11 @@ describe("till-equipment-dialog", () => {
         await el.updateComplete;
 
         const refreshed = combobox(el, "cardReaderId")!;
-        expect(refreshed.value).toBe("");
         expect(refreshed.options.map((option) => option.value)).toEqual(["", "R1"]);
         expect(optionLabels(refreshed).join(" ")).not.toContain("Reader two");
         expect(contextText(el, "card_terminal")).toBeUndefined();
+        expect(refreshed.value).toBe("");
+        await expect.element(action).toBeDisabled();
       } finally {
         setLocale("en");
       }
@@ -781,6 +847,7 @@ describe("till-equipment-dialog", () => {
 
     row(el, "card_terminal")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
     await el.updateComplete;
+    await page.getByRole("button", { name: "Scan QR code", exact: true }).click();
     const scanner = el.shadowRoot!.querySelector("till-equipment-scanner")!;
     expect(scanner.kind).toBe("reader");
     expect(combobox(el, "receiptPrinterId")).toBeNull();
@@ -796,7 +863,7 @@ describe("till-equipment-dialog", () => {
     expect(combobox(el, "cardReaderId")).not.toBeNull();
   });
 
-  it("a printer row's Scan films for a printer, and Back returns to the list sending nothing", async () => {
+  it("a printer row's Scan films for a printer, and Cancel returns to the list sending nothing", async () => {
     vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
       new DOMException("Permission denied", "NotAllowedError"),
     );
@@ -805,8 +872,9 @@ describe("till-equipment-dialog", () => {
 
     row(el, "payment_slip")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
     await el.updateComplete;
+    await page.getByRole("button", { name: "Scan QR code", exact: true }).click();
     expect(el.shadowRoot!.querySelector("till-equipment-scanner")!.kind).toBe("printer");
-    el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-scan-back]")!.click();
+    await cancel().click();
     await el.updateComplete;
 
     expect(el.shadowRoot!.querySelector("till-equipment-scanner")).toBeNull();
@@ -814,7 +882,7 @@ describe("till-equipment-dialog", () => {
     expect(seen).toEqual([]);
   });
 
-  it.each(["Back", "a lost camera"] as const)(
+  it.each(["Cancel", "a lost camera"] as const)(
     "shows a foreign QR label in the footer and clears it with %s",
     async (ending) => {
       const camera = cameraFilming("foreign hardware label");
@@ -824,23 +892,20 @@ describe("till-equipment-dialog", () => {
         const seen = changes(el);
         row(el, "receipt")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
 
+        await page.getByRole("button", { name: "Scan QR code", exact: true }).click();
         const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-        const footerAlert = () =>
-          dialog.shadowRoot!.querySelector('[data-foot-message] > [role="alert"]');
+        const footerAlert = () => dialog.shadowRoot!.querySelector('[data-error][role="alert"]');
         await expect
           .poll(() => footerAlert()?.textContent?.trim(), { timeout: 3_000 })
           .toBe(t("equipment.scan_not_ours"));
         const refusal = page.getByRole("alert");
         expect(refusal.all()).toHaveLength(1);
-        const back = page.getByRole("button", { name: t("equipment.scan_back") });
-        const close = page.getByRole("button", { name: t("equipment.close"), exact: true });
-        for (const button of [back, close]) {
-          await expect.element(button).toBeVisible();
-          expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
-            footerAlert()!.getBoundingClientRect().bottom,
-          );
-        }
-        if (ending === "Back") await back.click();
+        const button = cancel();
+        await expect.element(button).toBeVisible();
+        expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
+          footerAlert()!.getBoundingClientRect().bottom,
+        );
+        if (ending === "Cancel") await button.click();
         else camera.stream.getVideoTracks()[0]!.dispatchEvent(new Event("ended"));
         await expect.element(refusal).not.toBeInTheDocument();
         expect(seen).toEqual([]);
@@ -883,13 +948,13 @@ describe("till-equipment-dialog", () => {
     expect(closed).toBe(1);
   });
 
-  it("closes from its Close button", async () => {
+  it("closes from its Cancel button", async () => {
     const el = await mountDialog();
     let closed = 0;
     el.addEventListener("close", () => (closed += 1));
 
-    el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-close]")!.click();
+    await cancel().click();
 
-    expect(closed).toBe(1);
+    await expect.poll(() => closed).toBe(1);
   });
 });

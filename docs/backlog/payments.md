@@ -159,6 +159,12 @@ receipt printer does not change), the "Picked up" and blocked-NFC messages insid
 new wording inside Equipment for a printer with no pick-up role, and the new words for a sticker
 that was not recognised.
 
+For A2039, repeat the Prepare phone check on the released build. Tap a current reader label and one
+from an earlier installation in Hardware, then tap the old label in Counter with Chrome's NFC
+permission granted. The current label should pick up the reader. The old label should report
+“That hardware is not available on this device” without changing the choice. Record whether Android
+opens its own tag viewer from Counter.
+
 ## Check NFC sticker writing and locking on the box's address
 
 On 25 November 2026, on the Oppo: writing a sticker, the retry message, the lock warning, and

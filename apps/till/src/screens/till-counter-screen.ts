@@ -112,6 +112,7 @@ export class TillCounterScreen extends LitElement {
   static override styles = counterScreenStyles;
 
   @property({ attribute: false }) api!: TillApi;
+  @property({ type: Boolean }) nfcRefusal = false;
   /** Set before the element connects. */
   @property({ attribute: false }) store!: WorkingOrderStore;
   /** The stored order in {@link store}, as the server lists its lines; see the basket's own. */

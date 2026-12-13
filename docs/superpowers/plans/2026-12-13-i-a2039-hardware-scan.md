@@ -1,0 +1,20 @@
+# A2039 · The till’s Hardware window
+
+## Reuse search
+
+- `rg -n 'NDEFReader|nfc_not_ours|equipment-change' apps/till/src` found `EquipmentNfc` with `requestScan()`, a second reader in `equipment-dialog.ts`, and the existing per-choice writes in `screens/till-device-equipment.ts`. Reuse the reader, QR scanner and existing write and answer paths.
+- `rg -n 'formatEquipmentCode|recordType: "text"' apps/dashboard/src/widgets/equipment-nfc-sticker.ts packages/shared/src/equipment-code.ts` found Waitron text tags carrying a hardware kind and an ID. The [OnePlus probe](../../research/2026-10-12-nfc-probe-oneplus-13.md#results) received text and link records while scanning. Without a scan, Android opened its own viewer for text tags and handled links as navigation. Opening the camera stopped NFC polling on that phone. Chrome says “the web page must be visible” for a scan. [Chrome Web NFC](https://developer.chrome.com/docs/capabilities/nfc#security-and-permissions).
+- On 13 December at 15:53 the watcher relayed the owner’s Prepare phone check. Chrome NFC permission was Allowed. The old reader text sticker reached Hardware on the list and with Scan open. On the order screen Android opened “New tag collected”. See the three pictures in the lane’s A2039 receipts.
+
+## Current design and pieces used
+
+- `DESIGN.md`’s “Screens with no approved drawing” uses the Hardware window on main. The [Hardware wording plan](2026-12-07-h-a1761-3-hardware-wording.md) records the 6 December wording and [Handheld payments §2.1](../specs/2026-10-19-a796-handheld-payments-design.md#21-picking-up-a-reader-w100-1332-w102) describes pick-up. Use the owner’s 13 December 14:55 button order. Build the owner’s button order as cleared by the watcher at 15:53, then send Lane P the built 390 px light and dark views.
+- Use the existing Hardware window, selectors, buttons, takeover confirmation and QR scanner in `equipment-dialog.ts`. Follow `device-zones-dialog.ts` for the Save and Cancel row. Share Dashboard sign-in’s divider styling for the translated “or” between available methods, as the watcher cleared at 16:52. Use `wt-form-actions` for a window's refusal and the till’s `RefusalBox` for the Counter list, following DESIGN.md’s “Refusal line” and the owner’s 15:55 instruction.
+
+## Build and check
+
+1. **Buttons first.** Scan QR code is teal. Scan Cancel and dismiss return to the list. List Cancel and dismiss discard unsaved dropdown picks. Show pending picks over refreshed values. Preserve claiming a free inherited reader through Save. Ask the existing holder question on the pick and keep the answer with it. Save uses the existing write and answer once per pending role in order. Stop on a refusal or a missing answer, retain unsaved choices, and close after all succeed. QR and NFC pick-up stay immediate. A successful scan replaces a pending pick for the same role.
+2. **Listen from Scan.** Use the Hardware window’s existing NFC start on the Scan press when Chrome has yet to ask permission. Show the tap hint once listening. Pause with the QR camera open and resume on return. A QR or NFC sticker the device cannot use says “That hardware is not available on this device” in Hardware, Counter and Pay. With an unarmed printer tap, clear a pending pick only when the reply shows that role’s chosen printer changed. Outside Hardware, keep the till’s existing permission and scan flow and catch refused Waitron tags in the till when the browser delivers them. Show the same message through the Counter list’s floating refusal box. Update the till guide in English and Spanish.
+3. **Verify.** Start red in `equipment-dialog.test.ts` for Cancel, a free-default claim, and Save stopping at a failed choice. In `equipment-dialog.nfc.test.ts` prove Scan requests permission, an old reader ID gets the refusal without a write, and a current reader still works. Run both files, their accessibility tests and `till-app.nfc.test.ts`. On Android repeat the current and old text-tag taps with the scan active. Keep open physical checks in `docs/backlog/payments.md`.
+
+One PR. Estimate 135 product lines added and 105 removed, and 145 test lines added and 30 removed.

@@ -41,7 +41,11 @@ for (const locale of ["en", "es"] as const) {
           await vi.waitFor(() =>
             expect(
               el.shadowRoot!.querySelector(
-                state === "blocked" ? "[data-equipment-nfc-blocked]" : "[data-equipment-nfc]",
+                state === "prompt"
+                  ? "[data-equipment-scan]"
+                  : state === "blocked"
+                    ? "[data-equipment-nfc-blocked]"
+                    : "[data-equipment-nfc]",
               ),
             ).not.toBeNull(),
           );
