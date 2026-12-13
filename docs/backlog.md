@@ -1315,9 +1315,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). The Counter’s
-  unsent-dish sheet needs the shared icon row and chevron when the sheet in #5552 lands. The Not
-  served window’s hand-made stepper (`.split-stepper`) duplicates `wt-count-row` and
-  `wt-number-stepper`. Lane item.
+  unsent-dish sheet needs the shared icon row and chevron when the sheet in #5552 lands. Lane item.
   [Spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.

@@ -59,6 +59,9 @@ export const tableOrderDetailStyles = css`
     gap: var(--wt-space-3);
     --wt-count-row-inset: 0;
   }
+  .serve-dialog {
+    --wt-count-row-inset: 0;
+  }
   .allergy-heading {
     display: flex;
     align-items: center;
@@ -325,19 +328,6 @@ export const tableOrderScreenStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
-  }
-
-  .split-stepper {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
-  }
-
-  .split-count {
-    min-width: 3ch;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
   }
 
   .draft-sections {

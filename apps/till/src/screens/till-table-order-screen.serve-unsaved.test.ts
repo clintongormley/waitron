@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import {
+  countButton,
+  countShown,
+  countStepper,
+  pressCount,
+} from "../widgets/count-row.test-helpers.js";
 import { resized } from "./till-table-order-screen.test-helpers.js";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
@@ -16,7 +22,7 @@ import {
   groups,
   now,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
+import { openSentDetails, undoServedCount } from "../../test/open-sent-row.js";
 
 class ServeLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -72,6 +78,9 @@ async function openServing(screen: TillTableOrderScreen) {
   expect(action.checkVisibility(), "Undo served is visible").toBe(true);
   await userEvent.click(action);
   await screen.updateComplete;
+  const count = undoServedCount(screen);
+  await count.updateComplete;
+  await countStepper(count).updateComplete;
 }
 const unserveIn = (panel: TillSentOrders) =>
   panel.shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-unserve]")!;
@@ -79,8 +88,7 @@ async function click(screen: TillTableOrderScreen, selector: string) {
   screen.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await screen.updateComplete;
 }
-const count = (screen: TillTableOrderScreen) =>
-  screen.shadowRoot!.querySelector("[data-serve-count]")!.textContent!.trim();
+const count = (screen: TillTableOrderScreen) => countShown(undoServedCount(screen));
 async function question(app: ServeLeaveApp) {
   await app.updateComplete;
   const q = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -91,7 +99,7 @@ async function question(app: ServeLeaveApp) {
 for (const route of ["Back", "Escape"]) {
   it(`undo ${route} keeps the count until local Discard without issuing a command`, async () => {
     const { app, screen, dialog } = await mount();
-    await click(screen, "[data-serve-dec]");
+    await pressCount(undoServedCount(screen), -1);
     if (route === "Back") await click(screen, "[data-serve-dismiss]");
     else await userEvent.keyboard("{Escape}");
     const q = await question(app);
@@ -116,9 +124,9 @@ for (const route of ["Back", "Escape"]) {
 it("clean and reverted counts close without a question", async () => {
   const { app, screen, dialog } = await mount();
   expect(unload()).toBe(false);
-  await click(screen, "[data-serve-dec]");
+  await pressCount(undoServedCount(screen), -1);
   expect(unload()).toBe(true);
-  await click(screen, "[data-serve-inc]");
+  await pressCount(undoServedCount(screen), 1);
   expect(unload()).toBe(false);
   await click(screen, "[data-serve-dismiss]");
   await expect.poll(() => dialog.open).toBe(false);
@@ -127,7 +135,7 @@ it("clean and reverted counts close without a question", async () => {
 });
 it("Confirm releases serving protection synchronously and sends the exact count once", async () => {
   const { app, screen, dialog } = await mount();
-  await click(screen, "[data-serve-dec]");
+  await pressCount(undoServedCount(screen), -1);
   expect(unload()).toBe(true);
   const confirm = screen.shadowRoot!.querySelector<HTMLElement>("[data-serve-confirm]")!;
   confirm.click();
@@ -140,7 +148,7 @@ it("Confirm releases serving protection synchronously and sends the exact count 
 });
 it("a confirmed count makes an old Discard inert", async () => {
   const { app, screen, dialog } = await mount();
-  await click(screen, "[data-serve-dec]");
+  await pressCount(undoServedCount(screen), -1);
   await click(screen, "[data-serve-dismiss]");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -156,7 +164,7 @@ it("a confirmed count makes an old Discard inert", async () => {
 });
 it("disconnect removes protection and aborts a question; reconnect retains the original comparison", async () => {
   const { app, screen } = await mount();
-  await click(screen, "[data-serve-dec]");
+  await pressCount(undoServedCount(screen), -1);
   await click(screen, "[data-serve-dismiss]");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -175,10 +183,10 @@ it("disconnect removes protection and aborts a question; reconnect retains the o
 });
 it("departed buttons and child close reports cannot dismiss or submit the serving editor", async () => {
   const { app, screen, dialog } = await mount();
-  await click(screen, "[data-serve-dec]");
-  dialog
-    .querySelector<HTMLElement>("[data-serve-dec]")!
-    .dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await pressCount(undoServedCount(screen), -1);
+  countButton(undoServedCount(screen), -1).dispatchEvent(
+    new CustomEvent("wt-close", { bubbles: true, composed: true }),
+  );
   await screen.updateComplete;
   expect(dialog.open).toBe(true);
   expect(count(screen)).toBe("1");
@@ -192,10 +200,8 @@ it("departed buttons and child close reports cannot dismiss or submit the servin
 });
 it("Keep restores native focus and repeated Escape opens only one question", async () => {
   const { app, screen, dialog } = await mount();
-  await click(screen, "[data-serve-dec]");
-  const increase = screen
-    .shadowRoot!.querySelector("[data-serve-inc]")!
-    .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+  await pressCount(undoServedCount(screen), -1);
+  const increase = countButton(undoServedCount(screen), 1);
   increase.focus();
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
@@ -212,7 +218,7 @@ it("Keep restores native focus and repeated Escape opens only one question", asy
 });
 it("changing the shown bill aborts an old serving question without a command", async () => {
   const { app, screen, dialog } = await mount();
-  await click(screen, "[data-serve-dec]");
+  await pressCount(undoServedCount(screen), -1);
   await click(screen, "[data-serve-dismiss]");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -277,7 +283,7 @@ it("an untouched count closes directly without warning or command", async () => 
 
 it("an enclosing leave asks about this child and resets only its local choice", async () => {
   const { app, screen } = await mount();
-  await click(screen, "[data-serve-dec]");
+  await pressCount(undoServedCount(screen), -1);
   let leaves = 0;
   const kept = app.leave.coordinator.request({
     scopes: [screen],

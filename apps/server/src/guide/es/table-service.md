@@ -782,6 +782,10 @@ ejemplo cuando a una hamburguesa se le aplica un descuento. Entre los platos env
 hamburguesa servida sigue en su fila, que entonces dice **1 de 2 servidos**. Toca una fila enviada
 para abrirla: **Servir 1** sirve un plato y, cuando quedan más, un segundo botón como **Servir 3**
 los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una que ya puedas servir y **Servir 1** sirve solo ese plato. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, abre los detalles del plato y sus demás acciones.
+
+Si marcas un plato como servido por error en una cuenta abierta, abre **Más** (⋮) en su fila y
+elige **Deshacer servido**.
+
 [**Mover platos**](table-service.md#move-dishes) te deja
 elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y
 **Cancelar** actúan sobre la fila y te dejan elegir cuántos de sus platos. **Cambiar…**, en

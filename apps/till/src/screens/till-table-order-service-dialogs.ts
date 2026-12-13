@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { formatDecimalInput, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-count-row.js";
 import {
   addDecimal,
   compareDecimal,
@@ -266,14 +267,10 @@ export class TableOrderServiceDialogs {
     });
   }
 
-  #stepServe(delta: -1 | 1): void {
+  #setServeCount(value: number | null): void {
     const pending = this.options.servePending;
-    if (!this.#host.isConnected || pending === null) return;
-    const count =
-      delta === -1
-        ? subtractDecimal(pending.count, decimal("1"))
-        : addDecimal(pending.count, decimal("1"));
-    this.options.servePending = { ...pending, count };
+    if (!this.#host.isConnected || pending === null || value === null) return;
+    this.options.servePending = { ...pending, count: decimal(String(value)) };
     this.#serveScope?.changed();
   }
 
@@ -311,28 +308,16 @@ export class TableOrderServiceDialogs {
                   ? html`<p class="serve-so-far">${servedOfText(pending.shown, pending.row)}</p>`
                   : nothing
               }
-              <div class="split-stepper">
-                <span>${t("table.split_quantity")}</span>
-                <wt-button
-                  variant="ghost"
-                  data-serve-dec
-                  aria-label=${`${t("basket.decrease")} ${pending.row.name}`}
-                  ?disabled=${count <= 1}
-                  @click=${() => this.#stepServe(-1)}
-                >
-                  <span aria-hidden="true">−</span>
-                </wt-button>
-                <span class="split-count" data-serve-count>${count}</span>
-                <wt-button
-                  variant="ghost"
-                  data-serve-inc
-                  aria-label=${`${t("basket.increase")} ${pending.row.name}`}
-                  ?disabled=${compareDecimal(pending.count, this.#serveMost(pending)) >= 0}
-                  @click=${() => this.#stepServe(1)}
-                >
-                  <span aria-hidden="true">+</span>
-                </wt-button>
-              </div>`
+              <wt-count-row
+                .label=${t("table.split_quantity")}
+                .value=${count}
+                .min=${1}
+                .max=${Number(this.#serveMost(pending))}
+                .decreaseLabel=${() => `${t("basket.decrease")} ${pending.row.name}`}
+                .increaseLabel=${() => `${t("basket.increase")} ${pending.row.name}`}
+                @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+                  this.#setServeCount(event.detail.value)}
+              ></wt-count-row>`
       }
       <div slot="footer" class="cancel-actions">
         <wt-button variant="secondary" data-serve-dismiss @click=${() => this.#dismissServe()}>

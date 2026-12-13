@@ -85,7 +85,9 @@ import {
   openSentRow,
   sentServeButton,
   serveSentRow,
+  undoServedCount,
 } from "../test/open-sent-row.js";
+import { countButton, countShown } from "./widgets/count-row.test-helpers.js";
 
 const NO_BILLS = { wholeBillIds: [], loose: [] };
 const oneBill = (billId: string) => ({ wholeBillIds: [billId], loose: [] });
@@ -10044,11 +10046,15 @@ describe("till-app: Current orders", () => {
             );
             await flush(el);
             const dialog = order.shadowRoot!.querySelector<HTMLElement>("[data-serve-dialog]")!;
-            const count = () => dialog.querySelector("[data-serve-count]")!.textContent!.trim();
-            const control = (name: string) =>
-              dialog
+            const count = () => countShown(undoServedCount(order));
+            const control = (name: string) => {
+              if (name === "inc" || name === "dec") {
+                return countButton(undoServedCount(order), name === "inc" ? 1 : -1);
+              }
+              return dialog
                 .querySelector<HTMLElement>(`[data-serve-${name}]`)!
                 .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+            };
             expect(innerWidth).toBe(width);
             expect(dialog.hasAttribute("open")).toBe(true);
             expect(count()).toBe("3");

@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { LitElement } from "lit";
+import type { WtCountRow } from "@waitron/ui";
 
 export type SentRowKind = "fired" | "held" | "served";
 export type SentServeKind = "one" | "rest" | "whole";
@@ -127,4 +128,8 @@ export async function serveSentRow(
 ): Promise<void> {
   await userEvent.click(await sentServeButton(panel, lineId, serve, kind));
   await panel.updateComplete;
+}
+
+export function undoServedCount(screen: HTMLElement): WtCountRow {
+  return screen.shadowRoot!.querySelector<WtCountRow>("[data-serve-dialog] wt-count-row")!;
 }

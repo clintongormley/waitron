@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -160,8 +160,17 @@ it("Not served is usable through the native More menu with the exact partial qua
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
-  expect(q(el, "[data-serve-count]").textContent!.trim()).toBe("2");
-  await userEvent.click(q(el, "[data-serve-dec]"));
+  const quantity = page.getByRole("group", { name: "Quantity", exact: true });
+  await expect
+    .poll(() => quantity.query(), {
+      timeout: 1000,
+      message: "the quantity group has an accessible name",
+    })
+    .not.toBeNull();
+  await expect.element(quantity.getByText("2", { exact: true })).toBeVisible();
+  const decrease = quantity.getByRole("button", { name: "Decrease Croquetas" });
+  await decrease.click();
+  await expect.element(decrease).toBeDisabled();
   await el.updateComplete;
   await userEvent.click(q(el, "[data-serve-confirm]"));
   expect(events.map((event) => event.detail)).toEqual([
