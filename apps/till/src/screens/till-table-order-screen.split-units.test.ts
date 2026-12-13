@@ -286,6 +286,26 @@ it("keeps a short kitchen note together when the folded line wraps", async () =>
   expect.fail("The folded summary should show the kitchen note");
 });
 
+it("keeps the separator beside the portion it follows when the folded line wraps", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.lines[0]!.note = "No salt, please";
+  draft.lines[1]!.note = "Serve with ice";
+  el.requestUpdate();
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+
+  const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
+  const first = summary.querySelector(":scope > .dot-part")!;
+  const words = first.querySelector(":scope > span:first-child")!;
+  const dot = first.querySelector(":scope > .dot")!;
+  summary.style.inlineSize = "max-content";
+  summary.style.inlineSize = `${Math.ceil(words.getBoundingClientRect().width)}px`;
+  const lastWord = [...words.getClientRects()].at(-1)!;
+  const separator = dot.getBoundingClientRect();
+  expect(lastWord.bottom).toBeGreaterThan(separator.top);
+  expect(lastWord.top).toBeLessThan(separator.bottom);
+});
+
 it("keeps the keyboard focus outline clear of the selected portion's quantity", async () => {
   await pageAt(390, 844);
   const { el } = await expandedUnits();

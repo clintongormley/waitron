@@ -911,6 +911,9 @@ export const draftRowSlotStyles = css`
   .draft-family-row:has(.row-more) {
     padding-block: var(--wt-space-2);
   }
+  .draft-family-row .row-more > .dot-part {
+    text-wrap: balance;
+  }
   .draft-family-row:disabled {
     cursor: default;
   }
