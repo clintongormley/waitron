@@ -8,6 +8,7 @@ import {
   actionButtons,
   actionSheetPart,
   endSlideOf,
+  framesRun,
   slidIn,
   textRects,
 } from "@waitron/ui/src/test-helpers.js";
@@ -87,8 +88,7 @@ export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone"
   )!;
   if (!menuOpen(menu)) await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await menu.updateComplete;
-  // Fake timers hold the frames the sheet waits for before it is placed.
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
   if (layer !== undefined) {
     const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
     if (link) await userEvent.click(link);
@@ -119,7 +119,7 @@ export async function openUnsentMore(row: ParentNode) {
   if (!menuOpen(more))
     more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
   await more.updateComplete;
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(more.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(more.shadowRoot!));
   return more;
 }
 
@@ -146,7 +146,7 @@ export async function chooseCounterInvoice(screen: HTMLElement): Promise<void> {
   const menu = counterTicketMenu(screen);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
   await userEvent.click(counterInvoiceAction(screen)!);
 }
 

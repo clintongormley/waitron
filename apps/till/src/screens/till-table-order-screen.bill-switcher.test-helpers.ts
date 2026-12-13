@@ -1,6 +1,6 @@
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, framesRun, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtRowActions } from "@waitron/ui";
 import { menuOpen } from "../widgets/test-helpers.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -67,8 +67,7 @@ export async function openTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(false);
   await tapTableMenu(el);
   await expect.poll(() => tableMenuIsOpen(el)).toBe(true);
-  // Fake timers hold the frames the sheet waits for before it is placed.
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(tableMenu(el).shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(tableMenu(el).shadowRoot!));
 }
 
 export async function chooseInvoiceFromTableMenu(el: TillTableOrderScreen): Promise<void> {
@@ -98,7 +97,7 @@ export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
   await menu.shadowRoot!.querySelector("wt-step-sheet")?.updateComplete;
   await userEvent.click(opener ?? menu.shadowRoot!.querySelector('button[part="trigger"]')!);
   await expect.poll(() => menuOpen(menu)).toBe(true);
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
 }
 
 export async function closePartyMenu(el: TillTableOrderScreen): Promise<void> {

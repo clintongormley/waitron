@@ -2,6 +2,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openTestTable } from "../test/open-test-table.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
 import { receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
@@ -8018,6 +8019,7 @@ it.each(retirementActionLooks)(
         await menu.updateComplete;
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         await menu.updateComplete;
+        await slidIn(actionSheetPart(menu.shadowRoot!));
       }
       const find = shell(el)!.shadowRoot!.querySelector<HTMLElement>(".find-bill")!;
       expect(find).not.toBeNull();

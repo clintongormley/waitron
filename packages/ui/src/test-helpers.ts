@@ -531,6 +531,10 @@ export function expectShownOnlyAt(recorded: readonly DrawnFrame[], final: DOMRec
   }
 }
 
+/** Whether the browser's frames run: fake timers that take over `requestAnimationFrame` hold them,
+ * and with them a sheet waiting to be placed. Fake intervals alone do not. */
+export const framesRun = (): boolean => String(requestAnimationFrame).includes("[native code]");
+
 /** Resolves once `sheet`, opened by now, has its place and has stopped moving in. */
 export async function slidIn(sheet: Element): Promise<void> {
   await frames(2);
