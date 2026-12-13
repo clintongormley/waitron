@@ -3,6 +3,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
+import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
@@ -15,9 +16,6 @@ import {
   questionSentence,
 } from "./question-history.js";
 import { hoursText } from "./strings.js";
-
-/** As the till's `CLOSED_NOTICE_GUARD_MS`: how long a card that moved up drops a press on its buttons. */
-const MOVED_CARD_GUARD_MS = 800;
 
 @customElement("workforce-attendance-questions")
 export class AttendanceQuestions extends LitElement {
@@ -166,7 +164,7 @@ export class AttendanceQuestions extends LitElement {
     const moved = promptId === undefined ? undefined : this.#movedAt.get(promptId);
     if (
       !this.isConnected ||
-      (moved !== undefined && performance.now() - moved < MOVED_CARD_GUARD_MS) ||
+      (moved !== undefined && performance.now() - moved < MOVED_PRESS_GUARD_MS) ||
       this.busy ||
       this.leaving ||
       (this.reading && type !== "cancel-attendance") ||

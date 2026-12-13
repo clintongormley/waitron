@@ -119,6 +119,22 @@ it.each(["[]", "{}", '"entry"', "null"])(
   },
 );
 
+it("stores I wasn't working with no result ids, and still refuses a result that is not an array", async () => {
+  const notWorking = (entries: string) =>
+    receipt({
+      action: "not-working",
+      input: JSON.stringify({ action: "not-working", questionId }),
+      entries,
+    });
+  for (const entries of ["{}", '"entry"', "null"])
+    await expect(insert(notWorking(entries))).rejects.toThrow("attendance_answers_entries_ck");
+  const r = notWorking("[]");
+  await insert(r);
+  expect(suite.db.execute(sql`select id, action, entry_ids from attendance_answers`).rows).toEqual([
+    { id: r.id, action: "not-working", entry_ids: "[]" },
+  ]);
+});
+
 it("accepts a manager command with no question and keeps the exact command id unique", async () => {
   const r = receipt({ question: null, action: "propose", requester: manager, authorizer: manager });
   await insert(r);

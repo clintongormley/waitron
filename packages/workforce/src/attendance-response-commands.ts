@@ -34,11 +34,7 @@ import {
   answerForQuestion,
   reconcileAttendanceResponses,
 } from "./attendance-question-responses.js";
-import {
-  closeNotWorking,
-  closedNotWorking,
-  mayAnswerNotWorking,
-} from "./attendance-not-working.js";
+import { closeNotWorking, mayAnswerNotWorking } from "./attendance-not-working.js";
 import "./errors.js";
 
 function invalid(reason: string): never {
@@ -237,19 +233,13 @@ export async function executeAttendanceCommand(
     (payload.action === "propose" ? payload.personId : requester);
   await authority(tx, requester, authorizer, payload, personId, item);
   if (saved) return { commandId: saved.id, entryIds: saved.entryIds, replayed: true };
-  // The answer leaves no receipt, so a retry carrying the old revision is recognised by the close.
-  if (payload.action === "not-working" && closedNotWorking(question!))
-    return { commandId: command.commandId, entryIds: [], replayed: true };
   if (item?.replaced) throw new AppError("correction.not_pending", { correctionId: item.id });
   if (command.expectedRevision !== (await readAttendanceRevision(tx, personId)))
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
     throw new AppError("attendance.not_pending", { entryId: question.id });
-  if (payload.action === "not-working") {
-    if (!mayAnswerNotWorking(question!)) invalid("not_till_use_or_rota");
-    await closeNotWorking(tx, question!.id);
-    return { commandId: command.commandId, entryIds: [], replayed: false };
-  }
+  if (payload.action === "not-working" && !mayAnswerNotWorking(question!))
+    invalid("not_till_use_or_rota");
   const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
   if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
@@ -287,7 +277,10 @@ export async function executeAttendanceCommand(
     }
   }
   let entryIds: string[];
-  if (payload.action === "confirm") {
+  if (payload.action === "not-working") {
+    await closeNotWorking(tx, question!.id);
+    entryIds = [];
+  } else if (payload.action === "confirm") {
     if (!question || question.kind !== "automatic-out") invalid("not_automatic");
     entryIds = [
       await confirmAutomaticEntry(tx, {

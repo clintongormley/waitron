@@ -1,5 +1,8 @@
 const pressKeys = new Set([" ", "Enter"]);
 
+/** A control that has just moved under the finger ignores a press that begins within this time. */
+export const MOVED_PRESS_GUARD_MS = 800;
+
 /**
  * Keeps a busy control's presses from reaching the page. A click is held while `busy()` holds,
  * and a pointer's click is held when the pointer press on the host began while it held: every

@@ -8,7 +8,7 @@ export const NOT_WORKING = "not_working";
 
 type QuestionRow = typeof attendanceQuestions.$inferSelect;
 
-export function closedNotWorking(question: Pick<QuestionRow, "active" | "inactiveReason">) {
+function closedNotWorking(question: Pick<QuestionRow, "active" | "inactiveReason">) {
   return !question.active && question.inactiveReason === NOT_WORKING;
 }
 

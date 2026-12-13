@@ -925,7 +925,8 @@ it("lists questions by when their event happened and says what each till use or 
     till: "00000000-0000-7000-8000-000000000004",
     unknown: "00000000-0000-7000-8000-000000000005",
   };
-  const use = "2026-01-05T15:52:00.000Z";
+  // Half a second after the rota shift starts: written later in time, but earlier as text.
+  const use = "2026-01-05T12:00:00.500Z";
   const row = (id: string, shiftKey: string, evidenceKeys: string[]) => ({
     id,
     personId,

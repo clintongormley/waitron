@@ -57,18 +57,47 @@ it("a till use answered not working closes its question and records no time", as
       .where(eq(api.attendanceQuestions.id, question.id)),
   ).toEqual([{ active: false, reason: "not_working" }]);
   expect(await f.entries()).toEqual([]);
-  expect(await f.suite.db.select().from(api.attendanceAnswers)).toEqual([]);
+  expect(
+    await f.suite.db
+      .select({
+        id: api.attendanceAnswers.id,
+        questionId: api.attendanceAnswers.questionId,
+        action: api.attendanceAnswers.action,
+        entryIds: api.attendanceAnswers.entryIds,
+      })
+      .from(api.attendanceAnswers),
+  ).toEqual([
+    { id: value.commandId, questionId: question.id, action: "not-working", entryIds: [] },
+  ]);
   expect(await f.run((tx) => readAttendanceRevision(tx, f.personId))).not.toBe(revision);
-  expect((await f.run((tx) => api.readAttendanceInbox(tx, f.personId))).prompts).toEqual([]);
+  const inbox = await f.run((tx) => api.readAttendanceInbox(tx, f.personId));
+  expect(inbox.prompts).toEqual([]);
+  expect(inbox.items).toEqual([]);
+  expect((await f.run((tx) => api.readAttendanceManagerQueue(tx))).items).toEqual([]);
   expect((await attendanceMailRows(f.suite.db)).map((row) => row.status)).not.toContain("pending");
+  expect(
+    await f.run((tx) =>
+      api.readAttendanceCommand(tx, {
+        commandId: value.commandId,
+        requestedByPersonId: f.personId,
+      }),
+    ),
+  ).toEqual({ commandId: value.commandId, entryIds: [], replayed: true });
 
   const before = await f.state();
   expect(await send()).toEqual({ commandId: value.commandId, entryIds: [], replayed: true });
   expect(await f.state()).toEqual(before);
-  await expect(send({ ...value, commandId: newId() })).resolves.toMatchObject({ replayed: true });
+  await expect(send({ ...value, commandId: newId() })).rejects.toMatchObject({
+    code: "attendance.state_changed",
+  });
+  await expect((await notWorking(question.id)).send()).rejects.toMatchObject({
+    code: "attendance.not_pending",
+    params: { entryId: question.id },
+  });
   await expect((await notWorking(question.id, f.other)).send()).rejects.toMatchObject({
     code: "correction.not_permitted",
   });
+  expect(await f.state()).toEqual(before);
 });
 
 it("a rota shift with no clocking can be answered not working", async () => {
