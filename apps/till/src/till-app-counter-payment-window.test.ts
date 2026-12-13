@@ -1,3 +1,4 @@
+import { openDialogs, pageEntry, pressBack, settledAt } from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
@@ -3900,4 +3901,28 @@ it.each([
     docked: counterPaidScreen(el)!.hasAttribute("data-counter-docked"),
     pane: pane === null ? null : { left, top, width, height },
   }).toEqual({ docked: pane !== null, pane });
+});
+
+it("Back from docked Counter Paid closes a report first, then Paid", async () => {
+  let paid: "no" | "items" = "no";
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1280, 900);
+  const { el } = await sentWaitingOrder(
+    () => paid,
+    oneDishByCard(() => (paid = "items")),
+  );
+  await payOneDishByCard(el);
+  const parent = await pageEntry(/\/payment\/receipt$/);
+  expect(counterPaidScreen(el)!.hasAttribute("data-counter-docked")).toBe(true);
+  emit(shell(el), "open-problem-report", { opener: shell(el) });
+  await expect.poll(openDialogs).toHaveLength(1);
+  await settledAt(parent.index + 1, parent.pathname + "/window/1");
+  await pressBack(el);
+  await settledAt(parent.index, parent.pathname);
+  await expect.poll(openDialogs).toEqual([]);
+  expect(counterPaidScreen(el)).toBeTruthy();
+  await pressBack(el);
+  await expect.poll(() => location.pathname).toMatch(/\/collect\/placed-order$/);
+  expect(el.shadowRoot!.querySelector("till-counter-screen")?.paidPane).toBe(false);
 });

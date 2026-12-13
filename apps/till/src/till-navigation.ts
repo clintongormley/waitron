@@ -2,7 +2,7 @@ import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@w
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
-import { pageTakesWindowSteps, restoreTabPage, switchTab, writeRoom } from "./till-tab-switch.js";
+import * as tabs from "./till-tab-switch.js";
 import { OrderWindowSteps } from "./order-window-steps.js";
 import {
   isDirectRefund,
@@ -107,11 +107,18 @@ export class TillNavigation {
     private readonly screen: TillNavigationScreen,
     private readonly leave: NavigationLeave,
   ) {
+    tabs.counterPanes(host, this, (pane) => {
+      this.#windowSteps.toPageEntry(() => this.read("till-tab") === "counter");
+      this.#afterRemoval(() => {
+        if (pane) this.#writeStep({ "till-pane": pane }, false, undefined, true);
+        else if (this.read("till-pane")) this.#back();
+      });
+    });
     this.#windowSteps = new OrderWindowSteps(host, {
       takesWindowSteps: (overPay) =>
         this.screen.inShell() &&
-        pageTakesWindowSteps(this.screen, this, overPay, () => !!this.tableScreen()),
-      overPay: () => this.#overPay(),
+        tabs.pageTakesWindowSteps(this.screen, this, overPay, () => !!this.tableScreen()),
+      overPay: () => this.#overPay() && !tabs.dockedPaid(this.host),
       shown: () => this.#shown(),
       push: (count) => this.#writeWindowStep(count, false),
       replace: (count) => this.#writeWindowStep(count, true),
@@ -173,9 +180,11 @@ export class TillNavigation {
     this.#afterRemoval(() => this.#write(changes, replace));
   }
 
-  /** {@link writeRoom}, once any window-step removal under way or waiting to start has arrived. */
+  /** {@link tabs.writeRoom}, once any window-step removal under way or waiting to start has arrived. */
   writeZone = (changes: Record<string, string | null>): void =>
-    this.#afterRemoval(() => writeRoom(this, changes, (all, replace) => this.#write(all, replace)));
+    this.#afterRemoval(() =>
+      tabs.writeRoom(this, changes, (all, replace) => this.#write(all, replace)),
+    );
 
   // Programmatic writes already apply their destination; only traversal restores it.
   #write(changes: Record<string, string | null>, replace: boolean): void {
@@ -195,7 +204,7 @@ export class TillNavigation {
   setActiveTab(key: string | undefined, replace = false, retainDestination = false): void {
     const read = (name: string) => this.read(name);
     const leave = () => retainDestination || this.#leaveCounterPaid();
-    const { tab, zone } = switchTab(this.screen, read, key, replace, retainDestination, leave);
+    const { tab, zone } = tabs.switchTab(this.screen, read, key, replace, retainDestination, leave);
     if (key !== undefined && key !== "order")
       this.writeUrl(
         {
@@ -216,6 +225,7 @@ export class TillNavigation {
       this.#write(
         {
           ...(this.tableAddress() === undefined ? noPayment : {}),
+          ...(!this.hasTableAddress() && !this.#step() ? { "till-pane": null } : {}),
           ...(this.#counterCollect() === undefined ? noCollect : {}),
           ...noFoundDocument,
           "till-view": destination,
@@ -236,10 +246,7 @@ export class TillNavigation {
   }
 
   hasTableAddress(): boolean {
-    return (
-      this.read("till-tab") === "order" ||
-      Object.keys(noTable).some((key) => key !== windowKey && this.read(key) !== null)
-    );
+    return tabs.hasTableAddress(this);
   }
 
   clearTable(tab: BuiltInScreen | undefined): void {
@@ -527,7 +534,8 @@ export class TillNavigation {
   #childBack(destination: string): NavigationLeave | null {
     const pay = this.#currentPay();
     const step = this.#step();
-    if (!pay || !isPayChild(pay.phase) || !step) return null;
+    if (!pay) return tabs.basketBack(this.host, destination);
+    if (!isPayChild(pay.phase) || !step) return null;
     // Saving can remove Refund and its parent after Back has already targeted that parent.
     const parent =
       pay.phase === "refund" && !this.host.renderRoot.querySelector("till-bill-refund-dialog")
@@ -909,7 +917,7 @@ export class TillNavigation {
     } else {
       // A phone's Counter restore gives up if the address changes while its zone loads.
       this.#windowSteps.traversed(true);
-      restoreTabPage(this.screen, (key) => this.read(key));
+      tabs.restoreTabPage(this.screen, this.host, this);
     }
   }
 

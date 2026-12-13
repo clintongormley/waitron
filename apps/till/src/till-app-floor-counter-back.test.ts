@@ -595,3 +595,33 @@ describe("till-app: Back on a phone's floor under a window that cannot be dismis
     expect(floor(el)).not.toBeNull();
   });
 });
+
+it("floor basket Back returns to the same Counter list", async () => {
+  const { el } = await onPhone("counter");
+  const queue = () => counter(el)?.shadowRoot?.querySelector("till-counter-floor");
+  await expect.poll(queue).toBeTruthy();
+  const here = await settled();
+  await startCounterBasket(el);
+  expect(queue()).toBeNull();
+  await settledAt(here.index + 1, here.pathname + "/pane/basket");
+  await pressBack(el);
+  await settledAt(here.index, here.pathname);
+  await expect.poll(queue).toBeTruthy();
+  await pressForward(el);
+  await settledAt(here.index + 1, here.pathname + "/pane/basket");
+  expect(queue()).toBeNull();
+});
+
+it("a reload at the Counter Menu with a window returns to the list in that zone", async () => {
+  const { el } = await onPhone("counter");
+  const { pathname } = await settled();
+  el.remove();
+  history.replaceState(history.state, "", pathname + "/pane/menu/window/1");
+  const { el: fresh } = await mountWidget<TillApp>("till-app", { api: el.api, smallScreen: true });
+  await flush(fresh);
+  await signIn(fresh);
+  await expect
+    .poll(() => counter(fresh)?.shadowRoot?.querySelector("till-counter-floor"))
+    .toBeTruthy();
+  await expect.poll(() => location.pathname).toBe(pathname);
+});

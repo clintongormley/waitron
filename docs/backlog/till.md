@@ -749,14 +749,6 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Remove added rounds on a paid order.
 
-## A2029. Back on Counter Paid, delivery, the phone menu and the floor basket
-
-[Decision 7](../superpowers/specs/2026-12-01-till-browser-back-design.md#decisions) gives each
-window its own step. Back should close a report over Counter Paid before it closes Paid. From
-delivery after a table payment, Back should return to Paid, then the bill. On a phone, Back from
-Menu should keep the dishes and return to the Counter order. Back from the floor basket should
-show the same Counter list.
-
 ## Decisions and deliberate limits
 
 - **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same
