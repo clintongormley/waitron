@@ -24,7 +24,8 @@ import { createTable } from "./testing/live-table.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import type { BillDraftSnapshot } from "./order-drafts.js";
 import { readCancellationContext } from "./line-cancel-context.js";
-import { cancelBody, cancelItemsRequest } from "./testing/cancel-line.js";
+import { cancelBody, cancelItemsRequest, reasonIdOf } from "./testing/cancel-line.js";
+import { discountItemsRequest } from "./testing/discount-items.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
@@ -133,6 +134,7 @@ describe("late issuance rolls back its initiating command", () => {
     "adjustment",
     "line cancellation",
     "several dishes cancellation",
+    "several dishes discount",
     "bill move-dishes",
     "table split",
     "draft save",
@@ -143,7 +145,7 @@ describe("late issuance rolls back its initiating command", () => {
     const [first, second] = await suite.db.select().from(products);
     if (first?.unitPrice == null || second?.unitPrice == null)
       throw new Error("fixture needs priced products");
-    const several = kind === "several dishes cancellation";
+    const several = kind.startsWith("several dishes");
     const reduces =
       several ||
       ["adjustment", "line cancellation", "bill move-dishes", "table split"].includes(kind);
@@ -280,6 +282,13 @@ describe("late issuance rolls back its initiating command", () => {
           submissionId: randomUUID(),
           closeConfirmed: true,
         };
+      } else if (kind === "several dishes discount") {
+        ({ path, body } = await discountItemsRequest(
+          suite.db,
+          billId,
+          lines.filter((line) => line.lineNo > 1).map((line) => line.id),
+          { reasonId: await withTransaction(suite.db, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)) },
+        ));
       } else if (several) {
         ({ path, body } = await cancelItemsRequest(
           suite.db,
