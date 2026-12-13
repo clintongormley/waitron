@@ -215,7 +215,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
-  // Null keeps a tender step from taking a part payment if Pay could not offer the receipt choice.
+  // Null sends a newly needed receipt choice to cash confirmation or holds a separate-machine payment.
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
   @property({ attribute: false }) sentMachineName?: string;

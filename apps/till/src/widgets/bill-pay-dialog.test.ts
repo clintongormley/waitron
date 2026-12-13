@@ -557,6 +557,37 @@ it("records against the card machine picked after the box refused the machine", 
   ]);
 });
 
+it.each([
+  { choice: "Part payment", separate: false, receipt: {} },
+  { choice: "Separate receipt", separate: true, receipt: { ownReceipt: true } },
+])("records $choice on Other card machine", async ({ separate, receipt }) => {
+  const el = await mount({
+    quiet: true,
+    counter: true,
+    counterPay: true,
+    way: "contribution",
+    amount: "30",
+    ownReceiptOffered: true,
+    takesManualCard: true,
+  });
+  const confirmed = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "30.00");
+  if (separate) {
+    segmentedButton(root(el), "[data-pay-own-receipt] wt-segmented-control", "separate")!.click();
+    await el.updateComplete;
+  }
+  await click(el, "[data-quiet-pay-manual]");
+  expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+  await click(el, "[data-pay-continue]");
+  expect(confirmed).toEqual([
+    {
+      quote: el.checkedQuote,
+      manualCard: { entry: "manual", externalProvider: "other" },
+      ...receipt,
+    },
+  ]);
+});
+
 it("explains why recording waits when the bill now needs a receipt choice", async () => {
   const el = await mount({
     quiet: true,
