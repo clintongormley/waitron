@@ -684,10 +684,13 @@ describe("a request refused whole", () => {
     const elsewhere = await sent(["Water"]);
     const before = await everything();
     for (const lineId of [elsewhere.ids[0]!, olives]) {
-      expect(await post(await ask(bill.billId, [steak, lineId]))).toEqual({
-        status: 404,
-        json: { code: "tab.line_not_found", params: { tabId: bill.billId, lineId } },
-      });
+      const request = await ask(bill.billId, [steak, lineId]);
+      for (const sent of [request, previewOf(request)]) {
+        expect(await post(sent)).toEqual({
+          status: 400,
+          json: { code: "tab.line_not_found", params: { tabId: bill.billId, lineId } },
+        });
+      }
     }
     expect(await everything()).toEqual(before);
   });

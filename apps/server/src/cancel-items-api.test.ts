@@ -751,7 +751,7 @@ describe("a request refused whole", () => {
     const request = await ask(bill.billId, bill.ids.slice(0, 2));
     const before = await everything();
     expect(await post(request)).toEqual({
-      status: 404,
+      status: 400,
       json: {
         code: "tab.line_not_found",
         params: { tabId: bill.billId, lineId: bill.ids[1] },

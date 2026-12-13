@@ -31,7 +31,7 @@ import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import type { Run } from "./till-api-errors.js";
+import { runBodyLines } from "./till-api-errors.js";
 import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
@@ -102,7 +102,6 @@ export function mountCancelItemsApi(
   app: Hono,
   deps: TillApiDeps,
   log: Logger,
-  run: Run,
   pinThrottle: PinThrottle,
 ): void {
   const fiscal = {
@@ -113,7 +112,7 @@ export function mountCancelItemsApi(
     log,
   };
   app.post("/api/parties/:id/cancel-items", (c) =>
-    run(c, log, async () => {
+    runBodyLines(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));

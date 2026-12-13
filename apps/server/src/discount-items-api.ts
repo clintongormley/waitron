@@ -28,7 +28,7 @@ import { replayPrepayMadeHere, sendingCfg } from "./made-here.js";
 import { overrideToCheck, withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import type { Run } from "./till-api-errors.js";
+import { runBodyLines } from "./till-api-errors.js";
 import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { withTransactionUndone } from "./undone-write.js";
@@ -76,7 +76,6 @@ export function mountDiscountItemsApi(
   app: Hono,
   deps: TillApiDeps,
   log: Logger,
-  run: Run,
   pinThrottle: PinThrottle,
 ): void {
   const fiscal = {
@@ -87,7 +86,7 @@ export function mountDiscountItemsApi(
     log,
   };
   app.post("/api/parties/:id/discount-items", (c) =>
-    run(c, log, async () => {
+    runBodyLines(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
       const ask = parseAsk(asObject(await readRawJsonBody<unknown>(c)));
@@ -144,7 +143,7 @@ export function mountDiscountItemsApi(
 
   // No profile action, as the one-dish preview: it writes nothing that survives.
   app.post("/api/parties/:id/discount-items/preview", (c) =>
-    run(c, log, async () => {
+    runBodyLines(c, log, async () => {
       const session = await requireSession(deps, c);
       const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
       const ask = parseTerms(asObject(await readRawJsonBody<unknown>(c)), () => ({}));

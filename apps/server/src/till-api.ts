@@ -144,8 +144,8 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountAdjustmentsApi(app, deps, log, run, pinThrottle);
   mountBillDiscountsApi(app, deps, log, run, pinThrottle);
   mountLineCancelApi(app, deps, log, run, pinThrottle);
-  mountCancelItemsApi(app, deps, log, run, pinThrottle);
-  mountDiscountItemsApi(app, deps, log, run, pinThrottle);
+  mountCancelItemsApi(app, deps, log, pinThrottle);
+  mountDiscountItemsApi(app, deps, log, pinThrottle);
   mountUnpaidDepartureApi(app, deps, log, run, pinThrottle);
   mountCloseWithoutPayingApi(app, deps, log, run, pinThrottle);
   mountMealEndApi(app, deps, log, run);
