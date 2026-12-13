@@ -515,12 +515,22 @@ async function workOutWithNoReceipt(
     unserved.map(({ lineId }) => lineId),
   );
   const slips = await cancelSlips(tx, billId, unserved, rows, work);
+  const taken = stays
+    ? []
+    : await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work });
+  const ending = stays || (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
+  const menusCounted = new Set<string>();
   const dishes = stays
     ? dishesStaying(rows, work, unserved)
-    : (await takeUnservedDishesOff(tx, cfg, billId, unserved, operatorId, { rows, work })).map(
-        (dish) => ({ ...dish, chargeKept: false, menuLineId: null }),
-      );
-  const ending = stays || (await servedOrCharged(tx, billId)).length === 0 ? "cancel" : "unpaid";
+    : taken.map((dish) => {
+        const menuId = dish.family[0]!.setMenuLineId;
+        // The report leaves a cancelled bill's lines out of sales, so a set menu's list value
+        // counts on its first dish's Cancellations row.
+        const first = ending === "cancel" && menuId !== null && !menusCounted.has(menuId);
+        if (first) menusCounted.add(menuId);
+        const menu = first ? rows.find(({ id }) => id === menuId) : undefined;
+        return { ...dish, chargeKept: false, menuLineId: null, menu };
+      });
   if (ending === "unpaid") await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
   // Not the lines' sum: a receipt row of several portions is rounded once.
   const total = stays ? 0 : decimalToCents(await storedOrderTotal(tx, billId));
@@ -836,7 +846,7 @@ async function fileDishesOff(
 /** A dish coming off, with what its Cancellations row needs as it stood before. */
 type CancelledDish = DishComingOff &
   Pick<DishTakenOff, "family" | "work"> & {
-    /** The row of {@link DishComingOff.menuLineId}. */
+    /** The set menu whose list value its Cancellations row counts. */
     menu?: Row;
   };
 
