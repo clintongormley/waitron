@@ -185,6 +185,12 @@ export class TillTableDetailsSheet extends LitElement {
     tablePartyActionStyles,
     actionChoiceStyles,
     ...tableMenuDetailsStyles,
+    // Out of the floor's column, which would otherwise give up a gap to it while it is open.
+    css`
+      :host {
+        position: absolute;
+      }
+    `,
   ];
 
   /** `null` keeps the dialog closed. */

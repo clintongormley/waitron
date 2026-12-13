@@ -682,6 +682,28 @@ describe("till-floor-screen's details sheet", () => {
     }
   });
 
+  it("leaves the tables where they are while the sheet is open and after it has slid away", async () => {
+    await pageAt(390, 700);
+    try {
+      const el = await mount([table("t4", { ...seated, party: party() })]);
+      el.style.blockSize = "700px";
+      const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+      const drawnTable = () =>
+        map.shadowRoot!.querySelector('[data-table-id="t4"]')!.getBoundingClientRect().toJSON();
+      await expect.poll(() => map.shadowRoot!.querySelector('[data-table-id="t4"]')).toBeTruthy();
+      const resting = drawnTable();
+      const sheet = await askDetails(el, "t4");
+      await slidIn(actionSheetPart(sheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
+      expect(drawnTable(), "while the sheet is open").toEqual(resting);
+      await userEvent.keyboard("{Escape}");
+      await el.updateComplete;
+      await expectSlidesAway(sheet);
+      expect(drawnTable(), "once the sheet has gone").toEqual(resting);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("Mark cleared in the sheet reaches the app and closes the sheet", async () => {
     const el = await mount([table("t4", { condition: "needs_clearing" })]);
     const heard: unknown[] = [];
