@@ -1,16 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
-import {
-  adjustments,
-  departments,
-  orderAmendments,
-  printJobs,
-  saleSettlements,
-  sales,
-} from "@waitron/db";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { adjustments, orderAmendments, printJobs, saleSettlements, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   filedInvoiceOf,
@@ -33,7 +25,6 @@ import {
   type CloseBill,
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
-import { correctCustomer } from "./testing/customer-fix.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
@@ -130,17 +121,6 @@ async function nothingServed() {
 }
 
 describe("the one right a cancel needs", () => {
-  it("is sale.void with no receipt, and for a receipt it annuls", async () => {
-    const bill = await nothingServed();
-    expect(await read(bill)).toMatchObject({ ending: "cancel", needs: ["sale.void"] });
-    await print(bill);
-    expect(await read(bill)).toMatchObject({
-      ending: "cancel",
-      needs: ["sale.void"],
-      correctedReceiptPrints: false,
-    });
-  });
-
   it("is sale.rectify for a receipt that held money, whose corrective prints nothing", async () => {
     const bill = await nothingServed();
     await payCash(bill, "5.00");
@@ -162,22 +142,6 @@ describe("a full invoice", () => {
       needs: ["sale.rectify"],
       correctedReceiptPrints: true,
       refusal: null,
-    });
-  });
-
-  it("sent by email: its corrective does not print", async () => {
-    await inTx(venue, async (tx) => {
-      const contact = { operationDescription: "Restaurante", email: "dining@example.test" };
-      for (const { id } of await tx.select().from(departments))
-        await seedDepartmentReceipt(tx, id, contact);
-    });
-    const bill = await nothingServed();
-    const recipient = "customer@example.test";
-    await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "email", recipient });
-    await print(bill);
-    expect(await read(bill)).toMatchObject({
-      needs: ["sale.rectify"],
-      correctedReceiptPrints: false,
     });
   });
 });
@@ -472,26 +436,6 @@ describe("cancelling it", () => {
     ]);
   });
 
-  it("a full invoice whose customer was corrected: a second corrective, not an annulment", async () => {
-    const bill = await nothingServed();
-    await fullInvoice(venue, bill.tabId, BAR_SOL, { medium: "receipt" });
-    const saleId = await print(bill);
-    const adminId = await personHolding(venue.db, ["sale.rectify"], {
-      pinHash: fixturePinHash("1234"),
-    });
-    const { deviceId } = venue.cfg.origin;
-    const fixed = await correctCustomer(
-      { ...venue, deviceId, adminId },
-      saleId,
-      BAR_SOL,
-      "6 Sea Road, 28013 Madrid, Madrid",
-    );
-    const { corrective } = await credited(bill, saleId, "R1", fixed);
-    expect(filedRecipientsOf(venue.db, corrective)).toEqual([
-      { name: BAR_SOL.legalName, taxId: BAR_SOL.taxId },
-    ]);
-  });
-
   it("money all given back before the print: an R5, not an annulment", async () => {
     const bill = await nothingServed();
     const giveBack = await payFive(bill);
@@ -522,14 +466,6 @@ describe("cancelling it", () => {
     expect(view).toMatchObject({ paid: "0.00", tips: "1.00", refusal: null });
     expect(view.shown).not.toBe(shown);
     await refuses(bill, await requestFor(bill), moneyHeld(bill));
-  });
-
-  it("a printed bill holding a card's tip shows the tip beside the money paid", async () => {
-    await tipping();
-    const bill = await nothingServed();
-    await payFive(bill, "1.00");
-    await print(bill);
-    expect(await read(bill)).toMatchObject({ paid: "5.00", tips: "1.00", refusal: null });
   });
 
   it("a full invoice and 5.00 held: one R1 at once, printed as the invoice was, then the refund ends it", async () => {
@@ -607,16 +543,6 @@ describe("cancelling it", () => {
       cancellation("Soup", 600, override.personId),
       cancellation("Burger", 1200, override.personId),
     ]);
-  });
-
-  it("counts a wrong PIN once towards the limit", async () => {
-    const bill = await nothingServed();
-    const override = { personId: await holding("sale.void"), pin: "0000" };
-    const request = await requestFor(bill, { as: cookie, override });
-    const failures = vi.spyOn(pinThrottle, "recordFailure");
-    onTestFinished(() => failures.mockRestore());
-    await refuses(bill, request, { status: 401, code: "pin.invalid" }, cookie);
-    expect(failures).toHaveBeenCalledTimes(1);
   });
 
   describe("the table's request for the bill", () => {

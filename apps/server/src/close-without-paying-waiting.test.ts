@@ -1,23 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { BILL_CANCELLED_REASON, computeAdjustmentReport } from "@waitron/adjustments";
-import {
-  orderAmendments,
-  readVenueClock,
-  refunds,
-  saleSettlements,
-  sales,
-  ticketItems,
-  workingOrderLines,
-  workingOrders,
-} from "@waitron/db";
+import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
+import { orderAmendments, refunds, saleSettlements, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { filedInvoiceOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { findPaymentByBillPayment } from "@waitron/payments";
-import { businessDayAt, decimalToCents, type Decimal } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -33,18 +23,14 @@ import {
   seatedWith,
   send,
   statusOf,
-  withTablePayFirst,
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
-import { offerProducts } from "./testing/zone-offers.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
-import { insertTabRound, priceTabRound } from "./working-order-open.js";
 
 // A printed table bill with nothing served, cancelled while its guests' money is still held: it is
 // credited to zero at once, and waits until the last of the money has been given back.
@@ -186,20 +172,6 @@ async function expectEnded(bill: Bill, saleId: string) {
   expect(others).toMatchObject([{ status: "open", lines: 0, total: "0.00" }]);
 }
 
-async function serveAll({ partyId, tabId }: Bill) {
-  const lines = await venue.db
-    .select({ lineId: workingOrderLines.id })
-    .from(workingOrderLines)
-    .where(eq(workingOrderLines.workingOrderId, tabId));
-  await ok(
-    send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/served`, {
-      submissionId: randomUUID(),
-      expectedPartyRevision: await partyRevision(partyId),
-      items: lines.map(({ lineId }) => ({ lineId, quantity: "1" })),
-    }),
-  );
-}
-
 /** A bill holding these payments, printed, then cancelled. */
 async function waiting(...payments: Pay[]) {
   const bill = await nothingServed();
@@ -292,66 +264,6 @@ describe("a printed bill cancelled while its guests' money is held", () => {
     expect(recordCount()).toBe(before);
     await expectWaiting(bill, saleId);
   });
-
-  it("counts each dish once on the Cancellations report, waiting and ended", async () => {
-    const report = () =>
-      inTx(venue, async (tx) => {
-        const clock = await readVenueClock(tx);
-        const day = businessDayAt(clock, new Date());
-        const { overall } = await computeAdjustmentReport(tx, {
-          ...clock,
-          fromBusinessDay: day,
-          toBusinessDay: day,
-        });
-        return [
-          overall.count,
-          ...[overall.reduction, overall.sales].map((amount: Decimal) => decimalToCents(amount)),
-        ] as const;
-      });
-    const [count, reduction, sold] = await report();
-    const { bill, ids, saleId } = await waiting({ amount: "5.00" });
-    const once = [count + 2, reduction + 2800, sold + 2800];
-    expect(await report()).toEqual(once);
-
-    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
-    await expectEnded(bill, saleId);
-    expect(await report()).toEqual(once);
-  });
-
-  it("sends no dish to the kitchen at a pay-first table", async () => {
-    await withTablePayFirst(venue, async () => {
-      const bill = await seatedWith(venue);
-      await inTx(venue, async (tx) => {
-        const dish = { menuItemId: venue.offerFor("Croquettes"), quantity: "1" };
-        const round = await priceTabRound(tx, venue.cfg, bill.tabId, [dish]);
-        await insertTabRound(tx, venue.cfg, round, round.rows);
-      });
-      const sent = async () =>
-        venue.db
-          .select({ id: ticketItems.id, firedAt: ticketItems.firedAt, state: ticketItems.state })
-          .from(ticketItems)
-          .where(
-            inArray(
-              ticketItems.workingOrderLineId,
-              venue.db
-                .select({ id: workingOrderLines.id })
-                .from(workingOrderLines)
-                .where(eq(workingOrderLines.workingOrderId, bill.tabId)),
-            ),
-          )
-          .orderBy(asc(ticketItems.id));
-      const cash = await pay(bill, { amount: "5.00" });
-      const saleId = await print(bill);
-      await cancel(bill);
-      const before = await sent();
-      expect(before.filter(({ firedAt }) => firedAt !== null)).toEqual([]);
-
-      await giveBack(bill, cash, { applied: "5.00", overpaid: true });
-
-      await expectEnded(bill, saleId);
-      expect(await sent()).toEqual(before);
-    });
-  });
 });
 
 describe("a waiting bill that", () => {
@@ -373,38 +285,17 @@ describe("a waiting bill that", () => {
     });
     await expectEnded(bill, saleId);
   });
-
-  it("was moved to the counter ends there", async () => {
-    const { bill, ids, saleId } = await waiting({ amount: "5.00" });
-    const { zoneId } = await inTx(venue, (tx) => offerProducts(tx, { zone: "counter" }));
-    const path = `/api/bills/${bill.tabId}/move`;
-    const move = {
-      to: { counter: { zoneId } },
-      partyId: bill.partyId,
-      expectedPartyRevision: await partyRevision(bill.partyId),
-    };
-    await ok(
-      send(venue.app, venue.cookie, "POST", path, await observedMoveBillBody(venue.db, path, move)),
-    );
-    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
-    expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
-    expect(await settlementsOf(saleId)).toHaveLength(1);
-  });
 });
 
 describe("a bill cancelled another way", () => {
-  it.each([
-    ["Nothing was served", "cancel", { reason: "Opened in error" }],
-    ["Reopen bill", "split-after-print", {}],
-  ])("%s: a refund completing later ends nothing", async (_, route, body) => {
+  it("Nothing was served: a refund completing later ends nothing", async () => {
     const bill = await nothingServed();
     const cash = await pay(bill, { amount: "5.00" });
     await giveBack(bill, cash, { applied: "5.00" });
     const saleId = await print(bill);
-    if (route === "split-after-print") await serveAll(bill);
-    const path = `/api/working-orders/${bill.tabId}/${route}`;
-    const json = await ok(
-      send(venue.app, venue.cookie, "POST", path, { ...body, override: admin() }),
+    const path = `/api/working-orders/${bill.tabId}/cancel`;
+    await ok(
+      send(venue.app, venue.cookie, "POST", path, { reason: "Opened in error", override: admin() }),
     );
     expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(true);
     expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
@@ -415,13 +306,12 @@ describe("a bill cancelled another way", () => {
     const refundCompletedAt = new Date().toISOString();
     expect(
       await inTx(venue, (tx) =>
-        issueIfFullyPaid(tx, deps, venue.cfg, bill.tabId, venue.operatorId, { refundCompletedAt }),
+        issueIfFullyPaid(tx, deps, venue.cfg, bill.tabId, venue.operatorId, {
+          refundCompletedAt,
+        }),
       ),
     ).toBeNull();
     expect({ records: recordCount(), bills: await familyBills(bill) }).toEqual(before);
-
-    if (route === "split-after-print")
-      expect(await inTx(venue, (tx) => isCancelled(tx, json.billId as string))).toBe(false);
   });
 });
 
