@@ -356,8 +356,8 @@ describe("till-late-send-dialog", () => {
     });
 
     it.each([
-      ["ca-ES", "Kitchen hi està d’acord — desa"],
-      ["ca-ES-valencia", "Kitchen hi està d’acord — guarda"],
+      ["ca-ES", "Kitchen d’acord — desa"],
+      ["ca-ES-valencia", "Kitchen d’acord — guarda"],
     ])("names the station and offers to save in %s", async (locale, agreed) => {
       const { el } = await mount(
         {
