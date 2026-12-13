@@ -9,6 +9,7 @@ import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { commandDate, projectCorrectionItems } from "./attendance-responses.js";
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
+import { notWorkingTarget } from "./attendance-keys.js";
 
 export function answerForQuestion(
   question: typeof attendanceQuestions.$inferSelect,
@@ -25,13 +26,15 @@ export function answerForQuestion(
   );
   const standing = (item: CorrectionItem) =>
     item.status === "waiting-manager" || item.status === "approved" || item.replaced;
+  const wholeDayRequests = new Set(
+    related
+      .filter((c) => c.input.action === "request" && commandDate(c.input) !== undefined)
+      .map((c) => c.id),
+  );
+  const wholeDay = items.find((item) => wholeDayRequests.has(item.id) && standing(item));
+  if (wholeDay && notWorkingTarget(question)?.kind === "till-use")
+    return { resolvedByEntryId: wholeDay.requestEntryIds[0]!, missingKinds: [] };
   if (question.kind === "automatic-out") {
-    const wholeDayRequests = new Set(
-      related
-        .filter((c) => c.input.action === "request" && commandDate(c.input) !== undefined)
-        .map((c) => c.id),
-    );
-    const wholeDay = items.find((item) => wholeDayRequests.has(item.id) && standing(item));
     const confirmation = entries
       .filter(
         (e) =>
