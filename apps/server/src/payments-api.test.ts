@@ -12,6 +12,8 @@ import {
   readActivityForSubject,
   persons,
   billPayments,
+  sales,
+  workingOrders,
   devices,
   deviceProfiles,
   diningTables,
@@ -60,6 +62,7 @@ import {
   nodeId as brandNodeId,
 } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
+import { verifactuRecords } from "@waitron/fiscal-verifactu";
 import { DEFAULT_DEVICE_PROFILES } from "@waitron/layouts";
 import { mountPaymentsApi } from "./payments-api.js";
 import { deleteDevice } from "./device-delete.js";
@@ -67,6 +70,7 @@ import { markCardReaderUnpaired } from "./card-reader-delete.js";
 import { systemClock } from "./till-backend.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
 import type { TradingContext } from "./trading-context.js";
+import type { OnboardingIntent } from "./trading-config.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -245,13 +249,23 @@ function mountApp(
     log = noopLog,
     fetch,
     paymentsEnabled = true,
-  }: { log?: Logger; fetch?: typeof globalThis.fetch; paymentsEnabled?: boolean } = {},
+    isPrimary = () => true,
+    onboardingIntent,
+    clockUnconfirmed,
+  }: {
+    log?: Logger;
+    fetch?: typeof globalThis.fetch;
+    paymentsEnabled?: boolean;
+    isPrimary?: () => boolean;
+    onboardingIntent?: OnboardingIntent;
+    clockUnconfirmed?: () => boolean;
+  } = {},
 ): Hono {
   const app = new Hono();
   mountPaymentsApi(
     app,
     {
-      isPrimary: () => true,
+      isPrimary,
       admission: testTradingAdmission(),
       db,
       ...saleDeps(),
@@ -261,6 +275,8 @@ function mountApp(
       pool,
       providers,
       paymentsEnabled,
+      ...(onboardingIntent === undefined ? {} : { onboardingIntent }),
+      ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),
       ...(fetch === undefined ? {} : { fetch }),
     },
     log,
@@ -3691,6 +3707,172 @@ it("offers a reader for adoption after SumUp is switched off during pairing", as
   expect(await suite.db.select({ providerRef: cardReaders.providerRef }).from(cardReaders)).toEqual(
     [{ providerRef: reader.id }],
   );
+});
+
+describe("Prepare reader check", () => {
+  async function prepareCheck(
+    options: Parameters<typeof mountApp>[3],
+    sumup: (url: URL, init: RequestInit | undefined) => Response | Promise<Response> = () => {
+      throw new Error("Unexpected SumUp request");
+    },
+    provider = SUMUP_CARD_PROVIDER,
+  ) {
+    const venue = await seedVenueWithStaff();
+    const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname === "/v0.1/memberships")
+        return Response.json({ items: [{ resource_id: "MC", resource: { name: "Bar" } }] });
+      return sumup(url, init);
+    });
+    const app = mountApp(venue, [provider], suite.db, {
+      onboardingIntent: "prepare",
+      ...options,
+      fetch,
+    });
+    const [reader] = await suite.db
+      .insert(cardReaders)
+      .values({ provider: "sumup", providerRef: "rdr_1", name: "Counter reader" })
+      .returning();
+    const connected = await send(app, "POST", "/management-api/payments/providers/sumup/connect", {
+      cookie: venue.managerCookie,
+      body: { apiKey: "sup_sk_test" },
+    });
+    expect(connected.status).toBe(200);
+    fetch.mockClear();
+    const route = `/management-api/payments/readers/${reader!.id}/check`;
+    return {
+      fetch,
+      start: (cookie = venue.managerCookie, body: unknown = { confirmed: true }) =>
+        send(app, "POST", route, { cookie, body }),
+      read: () => send(app, "GET", route, { cookie: venue.managerCookie }),
+      staff: venue.staffCookie,
+    };
+  }
+
+  it.each(["demo", "live"] as const)("cannot start on a %s box", async (onboardingIntent) => {
+    const check = await prepareCheck({ onboardingIntent });
+    expect((await check.start()).status).toBe(404);
+    expect(check.fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unconfirmed charge or one requested by staff", async () => {
+    const check = await prepareCheck({});
+    expect((await check.start(undefined, {})).status).toBe(400);
+    expect((await check.start(check.staff)).status).toBe(403);
+    expect(check.fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a charge while the box time is unconfirmed", async () => {
+    const check = await prepareCheck({ clockUnconfirmed: () => true });
+    const response = await check.start();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "clock.unconfirmed" } });
+    expect(check.fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a charge on a secondary box", async () => {
+    const check = await prepareCheck({ isPrimary: () => false });
+    const response = await check.start();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "membership.not_primary" } });
+    expect(check.fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reader check when the provider has no check operation", async () => {
+    const readers = { ...SUMUP_CARD_PROVIDER.readers };
+    delete readers.check;
+    const check = await prepareCheck({}, undefined, { ...SUMUP_CARD_PROVIDER, readers });
+    const response = await check.start();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "reader.check_unsupported" } });
+    expect(check.fetch).not.toHaveBeenCalled();
+  });
+
+  it("runs one charge and refund even when the caller leaves, without making a sale", async () => {
+    let releaseCheckout!: () => void;
+    const checkout = new Promise<void>((resolve) => {
+      releaseCheckout = resolve;
+    });
+    let reference = "";
+    let refunded = false;
+    const sent: { path: string; body: Record<string, unknown> }[] = [];
+    const check = await prepareCheck({}, async (url, init) => {
+      const path = url.pathname;
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        sent.push({ path, body });
+        if (path === "/v0.1/merchants/MC/readers/rdr_1/checkout") {
+          reference = body.affiliate.foreign_transaction_id;
+          await checkout;
+          return Response.json(
+            { data: { checkout_id: "checkout", client_transaction_id: "card" } },
+            { status: 201 },
+          );
+        }
+        if (path === "/v1.0/merchants/MC/payments/charge/refunds") {
+          refunded = true;
+          return Response.json({}, { status: 201 });
+        }
+      }
+      if (path === "/v0.1/merchants/MC/readers/rdr_1")
+        return Response.json({ id: "rdr_1", status: "paired" });
+      if (
+        path === "/v2.1/merchants/MC/transactions" &&
+        url.searchParams.get("foreign_transaction_id") === reference
+      )
+        return Response.json({
+          id: "charge",
+          amount: 1,
+          currency: "EUR",
+          status: "SUCCESSFUL",
+          foreign_transaction_id: reference,
+          events: refunded
+            ? [
+                {
+                  id: 12,
+                  amount: 1,
+                  event_type: "REFUND",
+                  status: "REFUNDED",
+                  timestamp: "2026-12-12T12:00:00Z",
+                },
+              ]
+            : [],
+        });
+      throw new Error(`Unexpected SumUp request: ${init?.method} ${path}`);
+    });
+    const status = async () => (await check.read()).json();
+    try {
+      expect((await check.start()).status).toBe(202);
+      expect(await status()).toMatchObject({ state: "running" });
+      const busy = await check.start();
+      expect(busy.status).toBe(409);
+      expect(await busy.json()).toMatchObject({ error: { code: "reader.payment_in_progress" } });
+    } finally {
+      releaseCheckout();
+    }
+    await expect.poll(status).toEqual({
+      state: "finished",
+      charge: "confirmed",
+      refund: "confirmed",
+      reference: "charge",
+    });
+    expect(reference).toMatch(/^[a-f0-9-]{36}$/);
+    expect(sent).toEqual([
+      {
+        path: "/v0.1/merchants/MC/readers/rdr_1/checkout",
+        body: expect.objectContaining({
+          total_amount: { value: 100, currency: "EUR", minor_unit: 2 },
+          description: "Waitron card reader check",
+        }),
+      },
+      { path: "/v1.0/merchants/MC/payments/charge/refunds", body: { amount: 100 } },
+    ]);
+    expect(await suite.db.select().from(workingOrders)).toEqual([]);
+    expect(await suite.db.select().from(sales)).toEqual([]);
+    expect(await suite.db.select().from(payments)).toEqual([]);
+    expect(await suite.db.select().from(billPayments)).toEqual([]);
+    expect(await suite.db.select().from(verifactuRecords)).toEqual([]);
+  });
 });
 
 describe("backup-machine audit read", () => {

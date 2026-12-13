@@ -42,6 +42,7 @@ import { mountPaymentsResolutionRoutes } from "./payments-resolution-routes.js";
 import { mountPaymentsAbandonedRefundRoutes } from "./payments-abandoned-refunds-routes.js";
 import { mountPaymentsHeldRoutes } from "./payments-held-routes.js";
 import { mountPaymentsRefundRoutes } from "./payments-refunds-routes.js";
+import { mountPaymentsReaderCheckRoutes } from "./payments-reader-check-routes.js";
 
 /** The throttle's slot for a PIN entered on the dashboard, so it keys on the person alone
  * and a new management session does not start the count again. */
@@ -300,6 +301,16 @@ export function mountPaymentsApi(app: Hono, deps: PaymentsApiDeps, log: Logger):
   );
 
   mountPaymentsReaderAssignmentRoutes(app, log, gated);
+
+  mountPaymentsReaderCheckRoutes(app, deps, log, {
+    gated,
+    runtimeDeps,
+    requireEnabled,
+    requireReader,
+    requireConnected,
+    refuseWhileUnpairing,
+    refuseUntilRecordable,
+  });
 
   mountPaymentsResolutionRoutes(
     app,

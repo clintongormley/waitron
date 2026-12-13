@@ -34,6 +34,7 @@ import { fireableLineColumns, fireLines } from "./working-order-kitchen-fire.js"
 import { holdChartNamingMainBox } from "./testing/membership-doc-fixture.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { cardReaders } from "@waitron/payments";
 import type { StartServerSeams, StartedServer } from "./boot.js";
 import type { BoxHostRequests, HostUnavailable } from "./box-host-client.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
@@ -184,6 +185,31 @@ const url = (path: string) => `http://127.0.0.1:${httpPort()}${path}`;
 const otherPort = () => `http://127.0.0.1:${httpPort() + 1}`;
 
 describe("the card-provider notice in the running server", () => {
+  it.each([
+    ["prepare", 200],
+    ["demo", 404],
+  ] as const)("serves the reader check on a %s box with status %i", async (intent, status) => {
+    const readerId = randomUUID();
+    await withServer(
+      { WAITRON_ONBOARDING_INTENT: intent },
+      async ({ venue }) => {
+        const response = await fetch(url(`/management-api/payments/readers/${readerId}/check`), {
+          headers: { cookie: venue.managerCookie },
+        });
+        expect(response.status).toBe(status);
+        if (intent === "prepare") expect(await response.json()).toEqual({ state: "idle" });
+      },
+      async () => {
+        await suite.db.insert(cardReaders).values({
+          id: readerId,
+          name: "Counter reader",
+          provider: "sumup",
+          providerRef: "rdr_1",
+        });
+      },
+    );
+  });
+
   it("starts a Prepare box with the simulator", async () => {
     await withServer({ WAITRON_ONBOARDING_INTENT: "prepare" }, async ({ venue }) => {
       const response = await fetch(url("/management-api/session/me"), {

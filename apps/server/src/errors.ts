@@ -528,6 +528,7 @@ declare module "@waitron/shared" {
     "payment.provider_disabled": { providerId: string };
     "payment.not_stuck": { paymentId: string };
     "payment.resolve_unsupported": { providerId: string };
+    "reader.check_unsupported": { providerId: string };
     "payment.outcome_unknown": {
       paymentId: string;
       reason: "unreachable" | "ambiguous" | "refund_reference_missing";

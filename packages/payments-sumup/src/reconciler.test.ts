@@ -182,6 +182,47 @@ describe("SumUp audit", () => {
 });
 
 describe("backup-machine comparison", () => {
+  it("reports an unrefunded Prepare charge even when a backup charge has the same amount and time", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    const timestamp = "2026-07-01T12:00:00Z";
+    await withTransaction(suite.db, (tx) =>
+      insertCapturedPayment(tx, {
+        provider: "manual",
+        paymentRef: "backup",
+        externalProvider: "connected_account",
+        externalRef: "operation-9",
+        externalMachine: "Backup Solo",
+        amount: decimal("1.00"),
+        origin: deviceOrigin(seeded.deviceId),
+        nodeId: seeded.nodeId,
+        workingOrderId: seeded.workingOrderId,
+        settledAt: new Date(timestamp),
+      }),
+    );
+    const client = new FakeSumUp();
+    const charge = { type: "PAYMENT", status: "SUCCESSFUL", amount: 1, currency: "EUR", timestamp };
+    const readerCheck = {
+      ...charge,
+      transaction_id: "reader-check",
+      product_summary: "Waitron card reader check",
+    };
+    vi.spyOn(client, "historyPage").mockResolvedValue({
+      items: [readerCheck, { ...charge, transaction_id: "backup-charge" }],
+    });
+    const result = await new SumUpReconciler({
+      db: suite.db,
+      resolveClient: async () => client,
+      incidents: captureAlerts.raise,
+      heldAlerts,
+    }).reconcile(period, now);
+    expect(result.backupMatches).toEqual([]);
+    expect(result.backupUnmatched).toMatchObject([
+      { kind: "charge", references: ["reader-check"], reason: "ambiguous" },
+      { kind: "charge", references: ["backup-charge"], reason: "ambiguous" },
+      { kind: "recorded", paymentRef: "backup", reason: "ambiguous" },
+    ]);
+  });
+
   it.each([
     { competing: "none", matched: 1, unmatched: 0 },
     { competing: "manual", matched: 0, unmatched: 1 },

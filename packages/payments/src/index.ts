@@ -151,6 +151,7 @@ export type {
   ConnectResult,
   ProviderCredentialField,
   ReaderAddMode,
+  ReaderCheckResult,
   ReaderStatus,
   VendorReader,
 } from "./card-provider.js";

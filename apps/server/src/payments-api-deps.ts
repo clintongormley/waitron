@@ -7,6 +7,7 @@ import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
+import type { OnboardingIntent } from "./trading-config.js";
 
 /**
  * The routes never import a provider package. `fetch` is injected by tests; the live host omits it and the seats fall back to the global.
@@ -22,6 +23,8 @@ export interface PaymentsApiDeps {
   isPrimary: () => boolean;
   ring: KeyRing;
   environment: DeploymentEnvironment;
+  onboardingIntent?: OnboardingIntent;
+  readerCheckStopping?: AbortSignal;
   pool: CardProviderPool;
   providers: readonly CardProviderContribution[];
   simulator?: PaymentProvider;
