@@ -93,8 +93,6 @@ export function mountDiscountItemsApi(
       const ask = parseAsk(asObject(await readRawJsonBody<unknown>(c)));
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const fallbackLocale = requestLocale(c, deps);
-      // The till sends a PIN only once the preview asked for one, so it is worked out ahead
-      // whenever the operator cannot approve discounts themselves.
       const toCheck = await overrideToCheck(
         deps.db,
         { sessionId: session.sessionId, permission: "adjustment.approve" },

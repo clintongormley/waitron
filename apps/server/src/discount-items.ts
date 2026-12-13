@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
-import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError, subtractDecimal } from "@waitron/shared";
 import type { Approval } from "@waitron/adjustments";
 import {
@@ -88,24 +88,25 @@ async function requireOneRow(
 }
 
 /** Every dish `ask` names, in line order and each row's portions too, once the bill is this
- * party's or a linked one's, open, at both revisions, and each dish a dish line of it that is not
- * a whole set menu and is still one till row where it names one. Reads only. */
+ * party's or one merged into it, open, at both revisions, and each dish a dish line of it that is
+ * not a whole set menu and is still one till row where it names one. Reads only. */
 async function requireDiscountable(
   tx: Transaction,
   partyId: string,
   ask: DiscountItemsTerms,
 ): Promise<DiscountDish[]> {
   const { billId } = ask.expectedEdit;
-  const billRevision = await assertTabOpen(tx, billId);
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   if (
-    bill!.partyId !== partyId &&
-    (bill!.partyId === null || !(await partyFamily(tx, partyId)).includes(bill!.partyId))
+    bill !== undefined &&
+    bill.partyId !== partyId &&
+    (bill.partyId === null || !(await partyFamily(tx, partyId)).includes(bill.partyId))
   )
     throw new AppError("bill.other_party", { workingOrderId: billId });
+  const billRevision = await assertTabOpen(tx, billId);
   await checkPartyRevision(tx, partyId, ask.expectedPartyRevision, "any");
   if (billRevision !== ask.expectedBillRevision)
     throw new AppError("working_order.out_of_date", {
@@ -154,18 +155,8 @@ async function stillOneRow(
   }
 }
 
-/** The portions among `ids` still on the bill, in the order given. */
-async function stillOnBill(tx: Transaction, billId: string, ids: readonly string[]) {
-  const here = await tx
-    .select({ id: workingOrderLines.id })
-    .from(workingOrderLines)
-    .where(and(eq(workingOrderLines.workingOrderId, billId), inArray(workingOrderLines.id, ids)));
-  const known = new Set(here.map(({ id }) => id));
-  return ids.filter((id) => known.has(id));
-}
-
 /** Runs `give` on every dish `ask` names, in line order, once {@link requireDiscountable} admits
- * them; a row an earlier dish broke up is given portion by portion, each still on the bill. */
+ * them; a row an earlier dish broke up is given portion by portion. */
 async function eachDish(
   tx: Transaction,
   partyId: string,
@@ -178,7 +169,7 @@ async function eachDish(
       await give({ lineId, ...(lineIds === undefined ? {} : { lineIds }) });
       continue;
     }
-    for (const id of await stillOnBill(tx, billId, lineIds)) await give({ lineId: id });
+    for (const id of lineIds) await give({ lineId: id });
   }
 }
 

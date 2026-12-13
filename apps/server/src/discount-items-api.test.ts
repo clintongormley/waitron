@@ -499,8 +499,20 @@ describe("the approver's PIN", () => {
 
   it("counts one wrong attempt a request, however many dishes need it", async () => {
     const bill = await sent(["Steak", "Burger", "Water"]);
+    // Past the reason's 50% floor, each dish needs the PIN whatever the others do.
+    const pastFloor = {
+      reasonId: venue.reasonId.staffMeal,
+      action: "discount_percent",
+      percentBp: 6000,
+    };
+    for (const dish of bill.ids.slice(0, 2))
+      expect((await post(previewOf(await ask(bill.billId, [dish], pastFloor)))).json).toMatchObject(
+        {
+          needsApproval: { by: "limit" },
+        },
+      );
     const wrong = await ask(bill.billId, bill.ids.slice(0, 2), {
-      reasonId: venue.reasonId.complaint,
+      ...pastFloor,
       approver: { personId: venue.managerId, pin: "9999" },
     });
     const app = appWith({ pinThrottle: createPinThrottle({ now: () => 1_000_000 }) });
@@ -591,6 +603,39 @@ describe("a request refused whole", () => {
       status: 409,
       json: { code: "bill.other_party", params: { workingOrderId: elsewhere.billId } },
     });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("refuses another party's settled bill as another party's, and a bill id naming no bill", async () => {
+    const bill = await sent(["Steak", "Burger"]);
+    const elsewhere = await sent(["Water"]);
+    const theirs = await ask(elsewhere.billId, elsewhere.ids);
+    const paid = await cashPayment(venue, venue.cookie.staff, elsewhere.billId, "2.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const path = (await ask(bill.billId, bill.ids)).path;
+    const body: Record<string, unknown> = {
+      ...theirs.body,
+      expectedPartyRevision: (await stateOf(bill)).revisions.revision,
+    };
+    const nowhere = randomUUID();
+    const before = await everything();
+    for (const request of [{ path, body }, previewOf({ path, body })]) {
+      expect(await post(request)).toEqual({
+        status: 409,
+        json: { code: "bill.other_party", params: { workingOrderId: elsewhere.billId } },
+      });
+      const missing = {
+        ...request,
+        body: {
+          ...request.body,
+          expectedEdit: { ...(body.expectedEdit as object), billId: nowhere },
+        },
+      };
+      expect(await post(missing)).toEqual({
+        status: 409,
+        json: { code: "tab.not_open", params: { tabId: nowhere } },
+      });
+    }
     expect(await everything()).toEqual(before);
   });
 
@@ -816,6 +861,30 @@ describe("previewing several dishes' discount", () => {
       const approved = { ...request, body: { ...request.body, approver: manager() } };
       const previewed = await previewThenSave(bill.billId, request, approved);
       expect(previewed.needsApproval).toMatchObject({ by: "limit", limit: { kind: "bill" } });
+    } finally {
+      await saveSettings(null);
+    }
+  });
+
+  it("asks for the first approval in line order when two dishes need different ones", async () => {
+    await saveSettings("20.00");
+    try {
+      // 60% off: the Burger is past the reason's 50% floor, and the Steak after it also past
+      // the bill's 20.00 limit, which names the bill instead.
+      const bill = await sent(["Burger", "Steak", "Water"]);
+      const [burger, steak] = bill.ids;
+      const request = await ask(bill.billId, [steak!, burger!], {
+        reasonId: venue.reasonId.staffMeal,
+        action: "discount_percent",
+        percentBp: 6000,
+      });
+      const approved = { ...request, body: { ...request.body, approver: manager() } };
+      const previewed = await previewThenSave(bill.billId, request, approved);
+      expect(previewed.needsApproval).toEqual({
+        by: "limit",
+        permission: "adjustment.approve",
+        limit: { kind: "reason", amount: null, percentBp: 5000 },
+      });
     } finally {
       await saveSettings(null);
     }
