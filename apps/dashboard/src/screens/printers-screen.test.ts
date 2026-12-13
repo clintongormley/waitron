@@ -1932,6 +1932,7 @@ describe("the Print queue tab at phone width", () => {
           .soft(deliveryDetail)
           .toContain(t("printers.preview_delivered_at").split("·")[0]!.trim());
         expect.soft(deliveryDetail).not.toContain(t("printers.delivered_at"));
+        expect.soft(deliveryDetail).not.toContain(t("printers.queued_at"));
         expect(row.querySelector('[data-test="job-attempts-j1"]')).toBeNull();
         const date = document.createRange();
         date.selectNodeContents(
@@ -1982,16 +1983,22 @@ describe("the Print queue tab at phone width", () => {
   );
 });
 
-it("keeps a movable job visible without a Move button for a viewer on a phone", async () => {
+it("keeps the failed job and its reason visible without a Move button for a viewer on a phone", async () => {
   const { innerWidth, innerHeight } = window;
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     canManage: false,
     api: stubApi({
-      listRecentJobs: vi
-        .fn()
-        .mockResolvedValue([{ ...jobs[0]!, canResend: true, reprintPrinterIds: ["p2"] }]),
+      listRecentJobs: vi.fn().mockResolvedValue([
+        {
+          ...jobs[0]!,
+          attempts: 0,
+          canResend: true,
+          reprintPrinterIds: ["p2"],
+          lastError: "print_job.could_not_connect",
+        },
+      ]),
     }),
   });
   await flush(el);
@@ -1999,6 +2006,9 @@ it("keeps a movable job visible without a Move button for a viewer on a phone", 
   const table = q(el, "[data-test=jobs-table]")!;
   await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
   expect(q(el, "[data-test=job-printer-j1]")?.checkVisibility()).toBe(true);
+  expect(q(el, '[part="phone-row-detail"] [data-test=job-error-j1]')?.textContent?.trim()).toBe(
+    codeMessage("print_job.could_not_connect"),
+  );
   expect(q(el, "[data-test=move-printout-j1]")).toBeNull();
 });
 
@@ -2092,7 +2102,9 @@ describe("the Agents tab at phone width", () => {
         const boxTag = q(el, "[data-test=agent-main-a2]")!;
         const mainDetails = boxTag.closest('[part="phone-row-detail"]')!;
         expect(mainDetails.textContent).toContain(t("printers.agent_this_box"));
-        expect(mainDetails.textContent).not.toContain(t("printers.agent_printers"));
+        expect(mainDetails.textContent.replaceAll("\u00a0", " ")).not.toContain(
+          t("printers.agent_printers"),
+        );
         expect(mainDetails.textContent).not.toContain("Bluetooth");
         const tagText = document.createRange();
         tagText.selectNodeContents(boxTag);

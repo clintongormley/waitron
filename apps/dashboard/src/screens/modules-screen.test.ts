@@ -132,6 +132,7 @@ it("shows a pending restart under the module name on a Spanish phone display", a
   await page.viewport(390, 900);
   try {
     setLocale("es-ES");
+    expect(text("modules.enabled")).not.toBe("Enabled");
     const el = await mount(
       modulesClient({
         listModules: vi

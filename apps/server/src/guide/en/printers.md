@@ -58,7 +58,7 @@ If a calibration test fails, its reason appears above the buttons at the bottom 
 
 ## Printer details {#printer-details}
 
-Choose a printer's row in the **Printers** tab, or its name in the **Print queue**, to open its details. To open another printer in a new tab, Ctrl-click its row (Cmd-click on a Mac).
+Choose a printer’s row in **Printers** to open its details. In the wide **Print queue** table, you can also choose its name. To open another printer in a new tab, Ctrl-click its row in **Printers** (Cmd-click on a Mac).
 
 The status at the top tells you when it last printed and names a reported failure. If jobs are
 waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,
@@ -114,8 +114,7 @@ If the list of printers fails to load, choose **Try again**. You can still print
 
 Open **Print queue** to see why a job is waiting. Filter by printer to see its jobs together. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
 printer, check the printer connection and its print agent. A connection message can appear
-alongside the last reported printing error. For a failed send, the status names the reason, with
-the printer and the number of failed attempts below it. The preview shows the same reason.
+alongside the last reported printing error. If a send fails, the job shows the reason and any failed attempts. The preview shows the same reason.
 
 If prints take several seconds to start over Bluetooth, switch the printer off and on again.
 

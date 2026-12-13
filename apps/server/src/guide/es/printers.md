@@ -63,9 +63,7 @@ Si falla una prueba de calibración, el motivo aparece encima de los botones al 
 
 ## Detalles de la impresora {#printer-details}
 
-Elige la fila de una impresora en la pestaña **Impresoras**, o su nombre en la **Cola de impresión**,
-para abrir sus detalles. Para abrir otra impresora en una pestaña aparte, haz Ctrl-clic en su fila
-(Cmd-clic en Mac).
+Elige la fila de una impresora en **Impresoras** para abrir sus detalles. En la tabla ancha de la **Cola de impresión**, también puedes elegir su nombre. Para abrir otra impresora en una pestaña aparte, haz Ctrl-clic en su fila de **Impresoras** (Cmd-clic en Mac).
 
 El estado indica cuándo imprimió por última vez y el fallo comunicado. Si hay trabajos
 en espera, elige **Ver los trabajos** para abrir la **Cola de impresión** de esa impresora.
@@ -124,8 +122,7 @@ Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la 
 
 Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impresora para ver juntos sus trabajos. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
-conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el estado
-indica el motivo y, debajo, la impresora y el número de intentos fallidos. La vista previa muestra
+conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el trabajo muestra el motivo y los intentos fallidos que se hayan registrado. La vista previa muestra
 el mismo motivo.
 
 Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apágala y vuelve a encenderla.
