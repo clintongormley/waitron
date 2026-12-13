@@ -8,6 +8,7 @@ import {
   WtStepSheet,
 } from "@waitron/ui";
 import { windowStep } from "./till-history-steps.js";
+import type { TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
 
 export type OrderWindow = WtDialog | WtRowActions | WtStepSheet;
 
@@ -91,10 +92,17 @@ export function orderWindows(overPay = false): OrderWindow[] {
 }
 
 /** The latest open window, sheet or action menu that {@link orderWindows} counts and the latest
- * modal window does not cover. */
+ * modal window does not cover; none where that is Pay holding a payment the box did not answer,
+ * which the till's own Pay lock keeps (`payDialogsLocked`). */
 export function latestWindow(overPay = false): OrderWindow | undefined {
   const open = overPay ? openOverPay() : openOutsidePay();
   const latest = open.filter((each) => !underModal(each)).at(-1);
+  const host = latest && hostOf(latest);
+  if (
+    host?.localName === "till-presented-pay-dialog" &&
+    (host as TillPresentedPayDialog).confirmation
+  )
+    return undefined;
   const closer = latest && closerOf(latest);
   return closer && isOrderWindow(closer) ? closer : undefined;
 }

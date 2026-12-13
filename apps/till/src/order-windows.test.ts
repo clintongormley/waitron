@@ -112,6 +112,16 @@ it("over Find a bill's window, the Pay it opens takes a step of its own, and a w
   expect(found.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
 });
 
+it("Back is not offered Find a bill's Pay while Pay holds a payment the box did not answer", async () => {
+  await openHost("till-find-bill-dialog");
+  const pay = await openHost("till-presented-pay-dialog");
+  expect(latestWindow(true)).toBe(pay.shadowRoot!.querySelector("wt-dialog"));
+
+  Object.assign(pay, { confirmation: { method: "cash", tendered: "30.00" } });
+
+  expect(latestWindow(true)).toBeUndefined();
+});
+
 it("a presented bill's Pay with no Find a bill window beneath it takes no step of its own", async () => {
   const pay = await openHost("till-presented-pay-dialog");
   const overPay = await openIn(document.body);
