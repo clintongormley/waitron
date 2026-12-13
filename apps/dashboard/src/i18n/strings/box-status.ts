@@ -234,7 +234,7 @@ export const catalanBoxStatus = {
     "Elimina informes d’error i registres d’activitat antics, i fitxers de còpies interrompudes. Es conserven les vendes, la configuració i les còpies de seguretat.",
   "box_status.free_help_guide": "Més informació sobre com alliberar espai",
   "clock.on_break": "En descans",
-  "box_status.shutdown.title": "Apaga el servidor",
+  "box_status.shutdown.title": "Apaga aquest servidor",
   "box_status.shutdown.check_and_shut_down": "Comprova i apaga",
   "box_status.shutdown.handover": "Traspassa al servidor de reserva",
   "box_status.shutdown.spare_check":
@@ -266,8 +266,7 @@ export const catalanBoxStatus = {
   "box_status.shutdown.add_password": "Necessites una contrasenya per apagar aquest servidor.",
   "box_status.shutdown.checking":
     "S’està esperant que acabi la feina i es comprovi la còpia de seguretat final. Deixa el servidor encès.",
-  "box_status.shutdown.paused":
-    "L’apagada està en pausa. Deixa el servidor encès mentre ho decideixes.",
+  "box_status.shutdown.paused": "L’apagada està en pausa.",
   "box_status.shutdown.failed_destination":
     "La destinació afectada de la còpia de seguretat és {destination}.",
   "box_status.shutdown.retry": "Torna a fer la còpia",
@@ -361,6 +360,7 @@ export const valencianBoxStatus = {
   "box_status.upgrade_settings.save_busy": "Ja s’està guardant una configuració.",
   "box_status.upgrade_settings.read_only":
     "En este servidor, la configuració de les actualitzacions és de només lectura.",
+  "box_status.shutdown.title": "Apaga este servidor",
   "box_status.shutdown.spare_check":
     "Deixa encés el servidor de reserva. Waitron comprova que haja rebut l’última actualització abans d’indicar-te que apagues este servidor.",
   "box_status.shutdown.checking_pair":
@@ -387,8 +387,6 @@ export const valencianBoxStatus = {
   "box_status.shutdown.add_password": "Necessites una contrasenya per a apagar este servidor.",
   "box_status.shutdown.checking":
     "S’està esperant que acabe la faena i es comprove la còpia de seguretat final. Deixa el servidor encés.",
-  "box_status.shutdown.paused":
-    "L’apagada està en pausa. Deixa el servidor encés mentres ho decidixes.",
   "box_status.shutdown.stalled":
     "L’enviament de la còpia de seguretat s’ha encallat i la faena està en pausa. Waitron pot continuar esperant fins que s’esgote el temps límit de l’enviament.",
   "box_status.shutdown.anyway_warning":

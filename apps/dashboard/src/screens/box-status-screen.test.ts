@@ -246,11 +246,8 @@ it("requires confirmation before switching off with an unchecked backup", async 
   el.canCheckClock = true;
   await el.updateComplete;
 
-  expect(text(q(el, '[data-test="box-shutdown-status"]'))).toContain(
-    "Waitron could not verify the saved backup.",
-  );
-  expect(text(q(el, '[data-test="box-shutdown-status"]'))).toContain(
-    "The affected backup destination is /mnt/evening <copies>.",
+  expect(text(q(el, '[data-test="box-shutdown-status"]'))).toBe(
+    "Shutdown is paused. Waitron could not verify the saved backup. The affected backup destination is /mnt/evening <copies>.",
   );
   const anyway = q(el, '[data-test="box-shutdown-anyway"]');
   expect(anyway).not.toBeNull();

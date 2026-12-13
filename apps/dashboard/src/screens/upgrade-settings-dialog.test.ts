@@ -86,7 +86,9 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
   expect(save(dialog).disabled).toBe(true);
   expect(await dialogMessageOf(dialog)).toBe("");
   await edit(dialog, "end", "03:59");
-  await expect.poll(() => field(dialog, "end").error).toBe("Allow at least 60 minutes.");
+  await expect
+    .poll(() => field(dialog, "end").error)
+    .toBe("The times must be at least 60 minutes apart.");
   expect(save(dialog).disabled).toBe(true);
 
   await edit(dialog, "end", "");

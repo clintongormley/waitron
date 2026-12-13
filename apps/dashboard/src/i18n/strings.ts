@@ -5212,7 +5212,7 @@ export const en = {
   "box_status.upgrade_settings.start_required": "Enter a start time.",
   "box_status.upgrade_settings.end_required": "Enter an end time.",
   "box_status.upgrade_settings.invalid_time": "Enter a time in HH:MM.",
-  "box_status.upgrade_settings.short_window": "Allow at least 60 minutes.",
+  "box_status.upgrade_settings.short_window": "The times must be at least 60 minutes apart.",
   "box_status.upgrade_settings.read_failed": "The box could not read upgrade settings.",
   "box_status.upgrade_settings.save_unavailable": "The box could not confirm the save.",
   "box_status.upgrade_settings.save_stale": "Someone saved different upgrade settings.",
@@ -5372,7 +5372,7 @@ export const en = {
   "box_status.shutdown.add_password": "You need a password to shut down this box.",
   "box_status.shutdown.checking":
     "Waiting for work to finish and checking the final backup. Leave the box on.",
-  "box_status.shutdown.paused": "Shutdown is paused. Leave the box on while you decide.",
+  "box_status.shutdown.paused": "Shutdown is paused.",
   "box_status.shutdown.failed_destination": "The affected backup destination is {destination}.",
   "box_status.shutdown.retry": "Retry backup",
   "box_status.shutdown.stalled":
@@ -10727,7 +10727,8 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.start_required": "Introduce una hora de inicio.",
   "box_status.upgrade_settings.end_required": "Introduce una hora de fin.",
   "box_status.upgrade_settings.invalid_time": "Introduce una hora en formato HH:MM.",
-  "box_status.upgrade_settings.short_window": "Deja al menos 60 minutos.",
+  "box_status.upgrade_settings.short_window":
+    "Las horas deben estar separadas al menos 60 minutos.",
   "box_status.upgrade_settings.read_failed":
     "El servidor no pudo leer los ajustes de actualización.",
   "box_status.upgrade_settings.save_unavailable":
@@ -10898,8 +10899,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.add_password": "Necesitas una contraseña para apagar este servidor.",
   "box_status.shutdown.checking":
     "Esperando a que termine el trabajo y comprobando la copia final. Deja el servidor encendido.",
-  "box_status.shutdown.paused":
-    "El apagado está en pausa. Deja el servidor encendido mientras decides.",
+  "box_status.shutdown.paused": "El apagado está en pausa.",
   "box_status.shutdown.failed_destination":
     "El destino de copia de seguridad afectado es {destination}.",
   "box_status.shutdown.retry": "Volver a hacer la copia",
