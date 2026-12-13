@@ -1,11 +1,10 @@
+import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bill-sheet.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import { tablesLabel } from "../widgets/table-targets.js";
-import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   amountToPay,
@@ -16,7 +15,6 @@ import {
 } from "../state/bill-state.js";
 import { dropdownBoxChevron } from "../widgets/dropdown-box-styles.js";
 import { unsentDescription } from "../state/unsent-description.js";
-import { tableActionIcon } from "../widgets/table-party-actions.js";
 import { checkColumnRowStyles } from "./check-column-rows.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 
@@ -164,42 +162,6 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   </wt-row-actions>`;
 }
 
-export function billActionRow(
-  key: StringKey,
-  choose: (event: Event) => void,
-  {
-    action,
-    hook,
-    disabled = false,
-    direct = false,
-    value = "",
-  }: {
-    action?: string;
-    hook?: "discount" | "invoice" | "receipt" | "cancel-credit" | "reopen";
-    disabled?: boolean;
-    direct?: boolean;
-    value?: string;
-  },
-): TemplateResult {
-  return html`<button
-    type="button"
-    data-row-choice
-    data-action=${action ?? nothing}
-    ?data-record-departure=${action === "left-unpaid"}
-    ?data-discount-bill=${hook === "discount"}
-    ?data-choose-bill-invoice=${hook === "invoice"}
-    ?data-bill-receipt=${hook === "receipt"}
-    ?data-cancel-credit=${hook === "cancel-credit"}
-    ?data-split-after-print=${hook === "reopen"}
-    ?disabled=${disabled}
-    @click=${choose}
-  >
-    <wt-menu-row label=${t(key)} .value=${value} ?chevron=${!direct}
-      >${tableActionIcon(key)}</wt-menu-row
-    >
-  </button>`;
-}
-
 /** Discount on the bill on screen, named as the bills list names it. */
 export function discountBillRow(
   name: string,
@@ -223,38 +185,16 @@ export function billActions(
 ): TemplateResult {
   const owed = owes(bill, payOwes);
   const number = billNumberLabel(bill);
-  return html`<wt-row-actions
-    slot="action"
-    class="bill-menu table-action-sheet"
-    data-table-menu
-    bottom-sheet
-    panel
-    iconSize="lg"
-    label=${t("table.bill_actions")}
-    sheet-heading=${owed === undefined ? number : `${number} · ${owed}`}
-    @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-      if (event.target !== event.currentTarget) return;
-      (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
-      if (event.detail.open) place();
-    }}
-  >
-    ${tableMenu}
-    <div data-table-menu-bill>${items}</div>
-  </wt-row-actions>`;
+  return orderBillSheet({
+    heading: owed === undefined ? number : `${number} · ${owed}`,
+    before: tableMenu,
+    items,
+    place,
+  });
 }
 
 export const billControlStyles = css`
-  ${actionChoiceStyles}
-  :is(.bill-switcher, .bill-menu, .party-menu) {
-    --wt-menu-sheet-panel-breakpoint: Infinity;
-  }
-  :is(.bill-switcher, .bill-menu, .party-menu)::part(heading) {
-    color: var(--wt-color-text);
-    font-size: var(--wt-font-size-lg);
-    letter-spacing: normal;
-    text-transform: none;
-    overflow-wrap: anywhere;
-  }
+  ${orderBillSheetStyles}
   .bill-switcher {
     display: block;
     min-inline-size: 0;
@@ -324,29 +264,6 @@ export const billControlStyles = css`
     grid-column: 2;
     margin-inline: var(--wt-space-2) var(--wt-space-4);
     padding-block-end: var(--wt-space-1);
-  }
-  .bill-menu {
-    flex: none;
-  }
-  .bill-menu::part(trigger) {
-    box-sizing: border-box;
-    width: var(--wt-tap-min);
-    height: var(--wt-tap-min);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-  }
-  .bill-menu [data-table-menu-bill] {
-    display: flex;
-    flex-direction: column;
-  }
-  :is(.bill-menu [data-table-menu-bill], .bill-switcher-menu) > [data-row-choice]:last-child {
-    border-block-end-color: transparent;
-  }
-  .bill-menu [data-row-choice]:disabled {
-    color: var(--wt-color-text-muted);
-    background: transparent;
-    cursor: not-allowed;
   }
   .table-menu-heading {
     padding: var(--wt-space-1) var(--wt-space-4);

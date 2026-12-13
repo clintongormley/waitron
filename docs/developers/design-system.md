@@ -636,6 +636,14 @@ own bottom inset. Use the `footer` part to remove the top border when the button
 surface; a rule on that part that puts the link in a column beside the actions assumes the foot
 holds only the actions and the link.
 
+In the till's `screens/order-column.ts`, pass `orderColumn` the top bar, rows and foot. The menu
+callback receives whether to hide the menu. Keep the menu mounted so you keep the search when
+you switch views. Give the rows a `draft-title` heading when you supply a menu. Use
+`columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
+For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
+rows and placement callback. You can put a nested menu before the rows. Include
+`orderBillSheetStyles` once, either directly or through `billControlStyles`.
+
 Use the till's `renderOrderFoot()` for order actions. For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
 and draws **Menu** beside it when `menu` is true.
