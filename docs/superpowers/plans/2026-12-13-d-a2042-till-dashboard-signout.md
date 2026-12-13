@@ -3,7 +3,7 @@
 ## Reuse search
 
 - `rg -n '#onLogout\(|\.logout\(|/api/session' apps/till/src apps/server/src/till-session-routes.ts` finds the confirmed menu action and the existing DELETE. The idle timer and You visits also use DELETE. Keep the same request and mark it only from the confirmed **Log out** action.
-- `rg -n 'endManagementSession|readManagementSessionToken' apps/server/src packages/server-kit/src packages/identity/src` finds Dashboard’s DELETE and its token-scoped sign-out. Reuse its token reader, UUID check and sign-out function inside the till DELETE’s existing transaction. `boot.ts` applies the box’s cross-origin settings to `/api/*`. Reusing the Till request keeps both ends together when the till and serving box are on different addresses.
+- `rg -n 'endManagementSession|readManagementSessionToken' apps/server/src packages/server-kit/src packages/identity/src` finds Dashboard’s DELETE and its token-scoped sign-out. Reuse its token reader, UUID check and sign-out function inside the till DELETE’s existing transaction. One request ends both sign-ins when the browser sends both cookies.
 - `rg -n 'management_session.required|#onVisibilityChange' apps/dashboard/src` finds the login return. Reuse it and `me-api.ts`’s existing session check.
 
 ## Result

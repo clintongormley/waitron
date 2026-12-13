@@ -1,13 +1,7 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { PERSON_HEADER, type Dining } from "@waitron/shared";
 import clientSource from "./client.ts?raw";
-import {
-  SESSION_PERSON_REFUSAL,
-  TillApi,
-  isNetworkFailure,
-  type KitchenNotice,
-  type SessionPerson,
-} from "./client.js";
+import { SESSION_PERSON_REFUSAL, TillApi, isNetworkFailure, type KitchenNotice } from "./client.js";
 import type { MyAbsence, MyShift, MySwap } from "./attendance-api.js";
 import type { FloorZone, TableState, EndMealRequest, EndedMeal } from "./floor-api.js";
 import type { LateSend } from "./drafts-api.js";
@@ -7412,17 +7406,22 @@ describe("TillApi: the tab's person on every request", () => {
     expect(elsewhere).toEqual(["readonly #fetchImpl: FetchLike;", "this.#fetchImpl = fetchImpl;"]);
   });
 
-  it("logout takes at most the person to name, and sends no body", async () => {
+  it("opts into Dashboard sign-out only when asked and sends no body", async () => {
     const fetchStub = vi
       .fn<typeof fetch>()
       .mockImplementation(() => Promise.resolve(jsonResponse({ ok: true })));
     const api = new TillApi("", fetchStub);
+    api.namePersonFrom(() => ({ personId: "p2" }), vi.fn());
 
     await api.logout();
     await api.logout({ personId: "p1" });
+    await api.logout(undefined, { signOutDashboard: true });
 
-    expectTypeOf(api.logout).parameters.toEqualTypeOf<[person?: SessionPerson]>();
-    expect(fetchStub.mock.calls.map(([, init]) => init?.body)).toEqual([undefined, undefined]);
+    expect(fetchStub.mock.calls.map(([url, init]) => [url, personOf(init), init?.body])).toEqual([
+      ["/api/session", "p2", undefined],
+      ["/api/session", "p1", undefined],
+      ["/api/session?signOutDashboard=1", "p2", undefined],
+    ]);
   });
 
   it("logout given a person names that person, whoever the source names, and tells no listener of a refusal", async () => {

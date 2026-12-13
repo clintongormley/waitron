@@ -3711,7 +3711,7 @@ export class TillApp extends LitElement {
     if (person !== this.#tabPerson) return;
     if (this.operatorName === "" && !this.#loginPending) return;
     this.#refusedPerson = person;
-    void this.#onLogout(false);
+    void this.#onLogout({ endServerSession: false });
   }
 
   /** `switched`: a profile switch, which leaves the screen the old profile was on. */
@@ -11780,11 +11780,17 @@ export class TillApp extends LitElement {
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   /** Keeps the basket: it belongs to the till. */
-  async #onLogout(
+  async #onLogout({
     endServerSession = true,
     pinChanged = false,
-    pinHandover?: "manager_pin.saved" | "",
-  ): Promise<void> {
+    pinHandover,
+    signOutDashboard = false,
+  }: {
+    endServerSession?: boolean;
+    pinChanged?: boolean;
+    pinHandover?: "manager_pin.saved" | "";
+    signOutDashboard?: boolean;
+  } = {}): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const owedReceipt = this.#documentDelivery.askForOwedReceipt();
     // Lock locally before the server request, which can fail or hang.
@@ -11837,7 +11843,9 @@ export class TillApp extends LitElement {
         if (owedReceipt !== undefined) await settledWithin(owedReceipt, OWED_RECEIPT_WAIT_MS);
         if (stale()) return;
         // A failure is not reported: the device is already locked locally.
-        answered = api.logout().catch(() => undefined);
+        answered = (
+          signOutDashboard ? api.logout(undefined, { signOutDashboard }) : api.logout()
+        ).catch(() => undefined);
         await settledWithin(answered, SIGN_OUT_ANSWER_WAIT_MS);
       })();
       if (owedReceipt !== undefined) this.#serverSignOut = sent;
@@ -13061,7 +13069,8 @@ export class TillApp extends LitElement {
           this.#showDrawerDialog("cash", event.detail.opener, event.detail)}
         @open-device-zones=${() => this.#deviceSettings.openZones()}
         @open-profile=${() => void this.#deviceSettings.openProfile()}
-        @logout=${() => this.#requestLeave(() => this.#onLogout(), "signout")}
+        @logout=${() =>
+          this.#requestLeave(() => this.#onLogout({ signOutDashboard: true }), "signout")}
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => {
           if (e.detail.code === currentLocale()) return;
           this.#requestLeave(() => this.#onLocaleSelected(e));
@@ -13341,7 +13350,7 @@ export class TillApp extends LitElement {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .dashboardHref=${!signingIn && this.dashboardEnrolled ? new URL("/", this.#serverOrigin()).href : undefined}
-                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout(false, true) }}
+                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
                           .managerPin=${
                             !signingIn &&
                             this.permissions.includes("person.manage") &&
@@ -13352,11 +13361,9 @@ export class TillApp extends LitElement {
                                   prepare: (open: () => void) =>
                                     this.#requestLeave(open, "signout"),
                                   finish: (saved: boolean) =>
-                                    void this.#onLogout(
-                                      true,
-                                      false,
-                                      saved ? "manager_pin.saved" : "",
-                                    ),
+                                    void this.#onLogout({
+                                      pinHandover: saved ? "manager_pin.saved" : "",
+                                    }),
                                 }
                               : undefined
                           }

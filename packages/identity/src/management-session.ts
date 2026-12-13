@@ -144,6 +144,7 @@ export async function endManagementSession(
   tx: Transaction,
   token: string,
   reason: DashboardSignOutReason,
+  actorId?: string,
 ): Promise<boolean> {
   const removed = await tx
     .delete(dashboardSessions)
@@ -158,7 +159,7 @@ export async function endManagementSession(
     await recordActivity(tx, {
       kind: "dashboard.signed_out",
       subjectId: row.personId,
-      personId: row.personId,
+      personId: actorId ?? row.personId,
       data: { reason },
     });
   return removed.length > 0;

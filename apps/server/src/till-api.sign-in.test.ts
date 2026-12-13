@@ -1,10 +1,10 @@
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { staffRoles, personStaffRoles } from "@waitron/db";
+import { activityLog, staffRoles, personStaffRoles } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { staffActivity, timeEntries } from "@waitron/workforce";
@@ -16,7 +16,10 @@ import {
   hashSessionToken,
   loginWithPin,
   persons,
+  checkManagementSession,
+  startManagementSession,
 } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { permissionsForRole } from "@waitron/identity/src/permissions.js";
 import { PERSON_HEADER } from "@waitron/shared";
 import type { LogLevel } from "./logger.js";
@@ -328,6 +331,69 @@ describe("POST /api/session (log in) + DELETE /api/session (log out)", () => {
       });
       return res.status === 200;
     }
+
+    it("links explicit Till Log out to the Dashboard cookie in the same request", async () => {
+      const app = signOutApp();
+      const token = await openSession(suite.db);
+      const otherTill = await openSession(suite.db);
+      const signInDashboard = () =>
+        withTransaction(suite.db, (tx) =>
+          startManagementSession(tx, { personId: abel.id, method: "password" }),
+        );
+      const dashboard = await signInDashboard();
+      const otherBrowser = await signInDashboard();
+      const logOut = (till: string, management: string, named: string, linked = true) =>
+        app.request(linked ? "/api/session?signOutDashboard=1" : "/api/session", {
+          method: "DELETE",
+          headers: {
+            cookie: `${SESSION_COOKIE}=${till}; ${MANAGEMENT_COOKIE}=${management}`,
+            [PERSON_HEADER]: named,
+          },
+        });
+      const dashboardSession = (management: string) => checkManagementSession(suite.db, management);
+
+      expect((await logOut(otherTill, dashboard.token, anna.id, false)).status).toBe(200);
+      await expect(dashboardSession(dashboard.token)).resolves.toBeUndefined();
+      expect((await logOut(token, dashboard.token, abel.id)).status).toBe(409);
+      expect(await isOpen(app, token)).toBe(true);
+      await expect(dashboardSession(dashboard.token)).resolves.toBeUndefined();
+      const visit = await withTransaction(suite.db, (tx) =>
+        loginWithPin(tx, {
+          personId: anna.id,
+          pin: "5555",
+          deviceId: sessionDeviceId,
+          visitExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+        }),
+      );
+      expect((await logOut(visit.token, dashboard.token, anna.id)).status).toBe(200);
+      await expect(dashboardSession(dashboard.token)).resolves.toBeUndefined();
+
+      const response = await logOut(token, dashboard.token, anna.id);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("set-cookie")).toBeNull();
+      expect(await isOpen(app, token)).toBe(false);
+      await expect(dashboardSession(dashboard.token)).rejects.toMatchObject({
+        code: "management_session.required",
+      });
+      await expect(dashboardSession(otherBrowser.token)).resolves.toBeUndefined();
+      const audit = await suite.db
+        .select({
+          subjectId: activityLog.subjectId,
+          actor: activityLog.personId,
+          data: activityLog.data,
+        })
+        .from(activityLog)
+        .where(
+          and(eq(activityLog.kind, "dashboard.signed_out"), eq(activityLog.subjectId, abel.id)),
+        );
+      expect(audit).toEqual([
+        { subjectId: abel.id, actor: anna.id, data: { reason: "signed_out" } },
+      ]);
+
+      const fresh = await signInDashboard();
+      expect((await logOut(token, fresh.token, anna.id)).status).toBe(200);
+      await expect(dashboardSession(fresh.token)).resolves.toBeUndefined();
+    });
 
     it("refuses, ends nothing and keeps the cookie when the session is someone else's", async () => {
       const app = signOutApp();

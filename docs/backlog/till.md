@@ -1261,6 +1261,14 @@ ends nothing. A sign-out carrying the header never clears the cookie, because it
 the browser after the next person's sign-in. With no session open it answers `{ ok: true }`, and
 clears the cookie only when it carries no person header.
 
+When you choose **Log out** on the till, the box also ends the Dashboard sign-in sent by
+that browser, even if it belongs to someone else. The Dashboard tab returns to sign-in
+on its next authenticated request. The activity log names the till operator as the person
+who ended it. Idle sign-out and **Done** for a short account visit end only the till
+sign-in. Each other browser and box address keeps its own sign-in. If the box never
+receives the request, the till still locks and Dashboard keeps its own sign-out and
+timeout. Installed iPad: unverified.
+
 The server cases are in `apps/server/src/till-session.person.test.ts`, the walk of every till,
 device and schedule route in `till-api.session-person.test.ts`, `GET /api/device/me`'s in
 `device-api.test.ts`, more sign-out cases in `till-api.sign-in.test.ts`, and the refusals of a save, a
