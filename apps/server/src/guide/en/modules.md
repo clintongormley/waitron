@@ -14,10 +14,11 @@ The **Enabled**, **Disabled** and **All** filters show a module's state separate
 configuration. **Add a module** shows disabled modules in the same list. Choose **All categories**
 to see all optional modules.
 
-## Enable tips {#payment-settings}
+## Offer tips {#payment-settings}
 
-Open **Venue settings → Venue** and find **Payments**. Turn on **Offer tips at the till** and
-choose **Save**. With tips on, **Pay** on a table's bill first shows the guest their bill.
+If you set up from scratch with Payments on, tips are on. This includes Demo. To change the
+setting, open **Venue settings → Venue** and find **Payments**. Set **Offer tips at the till**
+and choose **Save**.
 
 ## Disconnect a card provider {#disconnect-provider}
 

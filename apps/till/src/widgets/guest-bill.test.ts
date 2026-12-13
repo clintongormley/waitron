@@ -6,13 +6,7 @@ import {
   guestBillLabelsFor,
   receiptLabelsFor,
 } from "@waitron/country-packs";
-import {
-  SUPPORTED_LOCALES,
-  formatAbsoluteDate,
-  formatClockTime,
-  formatMoney,
-  formatPercent,
-} from "@waitron/shared";
+import { SUPPORTED_LOCALES, formatMoney, formatPercent } from "@waitron/shared";
 import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -33,9 +27,7 @@ const originalLocale = currentLocale();
 const ownName = (code: string) =>
   SUPPORTED_LOCALES.find((locale) => locale.code === code)?.label ??
   stagedLocaleLabels.get(code)!.name;
-const OPENED = "2026-11-26T20:58:00.000Z";
-const when = (locale: string) =>
-  `${formatAbsoluteDate(OPENED, locale)}, ${formatClockTime(OPENED, undefined, locale)}`;
+const OPENED = new Date(2026, 10, 26, 20, 58).toISOString();
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -167,11 +159,13 @@ describe("till-guest-bill", () => {
     expect(root(el).textContent).not.toContain("Burg. beef");
   });
 
-  it("heads the bill with the venue's name, the heading and the table with its date and time", async () => {
+  it("heads the bill with the venue, table and time shown today", async () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 22));
+    onTestFinished(() => void vi.useRealTimers());
     const el = await mount();
     expect(text(el, "[data-guest-venue]")).toBe("Casa Delgado");
     expect(text(el, "h2")).toBe("Here is your bill");
-    expect(text(el, "[data-guest-when]")).toBe(`Table 4 · ${when("en-GB")}`);
+    expect(text(el, "[data-guest-when]")).toBe("Table 4 · Today 20:58");
     const legal = await mount(view({ receiptTradingName: null }));
     expect(text(legal, "[data-guest-venue]")).toBe("Delgado e Hijos SL");
   });
@@ -285,13 +279,15 @@ describe("till-guest-bill", () => {
 
   it("redraws the guest's words and money in the language picked, keeping Skip in the staff's", async () => {
     setLocale("es");
+    vi.setSystemTime(new Date(2026, 10, 27, 8));
+    onTestFinished(() => void vi.useRealTimers());
     const el = await mount();
     await pick(el, "ca-ES");
     const labels = guestBillLabelsFor("ca-ES");
     expect(menuOpen(el)).toBe(false);
     expect(chipText(el)).toBe(ownName("ca-ES"));
     expect(text(el, "h2")).toBe(labels.heading);
-    expect(text(el, "[data-guest-when]")).toBe(`Taula 4 · ${when("ca-ES")}`);
+    expect(text(el, "[data-guest-when]")).toBe("Taula 4 · Ahir 20:58");
     expect(cells(el, "[data-guest-row]")).toBe(`3 Beef burger ${formatMoney("43.50", "ca-ES")}`);
     const discount = adjustmentLabel(
       { kind: "discount", percentBp: 1000 },
@@ -375,12 +371,12 @@ describe("till-guest-bill", () => {
     expect(currentLocale()).toBe("en");
   });
 
-  it("writes the time of day in the guest's language", async () => {
+  it("writes the day in the guest's language when choosing Finnish", async () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 22));
+    onTestFinished(() => void vi.useRealTimers());
     const el = await mount(view({ languages: ["en-GB", "fi-FI"] }));
     await pick(el, "fi-FI");
-    const time = formatClockTime(OPENED, undefined, "fi-FI");
-    expect(time).not.toBe(formatClockTime(OPENED));
-    expect(text(el, "[data-guest-when]")).toContain(`, ${time}`);
+    expect(text(el, "[data-guest-when]")).toContain("Tänään 20:58");
   });
 
   it("names its scrolling area by the guest's heading", async () => {

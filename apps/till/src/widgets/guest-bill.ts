@@ -20,9 +20,8 @@ import {
 } from "@waitron/country-packs";
 import {
   decimal,
-  formatAbsoluteDate,
-  formatClockTime,
   formatMoney,
+  formatRecentMinute,
   languageDisplayName,
   negateDecimal,
 } from "@waitron/shared";
@@ -447,8 +446,6 @@ export class TillGuestBill extends LitElement {
 
   #heading(step: GuestStep, language: string, labels: GuestBillLabels) {
     const { view, share } = this;
-    const opened = () =>
-      `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
     return html`<div class="heading" lang=${language} data-guest-part>
       ${
         step === "share"
@@ -457,7 +454,8 @@ export class TillGuestBill extends LitElement {
             ? html`<p class="venue" data-guest-venue>${view.venueName}</p>
                 <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
                 <p class="when" data-guest-when>
-                  ${fill(labels.table, { table: view.table })} · ${opened()}
+                  ${fill(labels.table, { table: view.table })} ·
+                  ${formatRecentMinute(view.shownAt, language)}
                 </p>`
             : // A heading element of its own for each step, not one whose words change in place.
               keyed(step, guestTipHeading(labels, this.#tippedOn, language, step === "custom"))

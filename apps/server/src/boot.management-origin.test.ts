@@ -245,11 +245,17 @@ describe("the card-provider notice in the running server", () => {
           await reader.cancel();
         }
       };
+      const settings = await fetch(url("/management-api/payments/settings"), { headers });
+      expect(settings.status).toBe(200);
+      const { tipsEnabled, revision } = (await settings.json()) as {
+        tipsEnabled: boolean;
+        revision: number;
+      };
       const before = await position();
       const saved = await fetch(url("/management-api/payments/settings"), {
         method: "PUT",
         headers: { ...headers, origin: TRUSTED, "content-type": "application/json" },
-        body: JSON.stringify({ tipsEnabled: true, revision: 0 }),
+        body: JSON.stringify({ tipsEnabled: !tipsEnabled, revision }),
       });
       expect(saved.status).toBe(200);
       expect(await firstEvent(before)).toContain(

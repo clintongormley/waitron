@@ -24,6 +24,7 @@ import type { VenueRequest } from "@waitron/provisioning";
 import { isAppError } from "@waitron/shared";
 import { parseModuleConfig } from "@waitron/module";
 import { createCategory } from "@waitron/menu";
+import { readPaymentsSettings } from "@waitron/payments";
 import {
   createDepartment,
   addFloorPlanSet,
@@ -42,6 +43,7 @@ import { buildConfigurationBundle, importConfigurationTables } from "./configura
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { ALL_MODULES } from "./modules.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 
 const ALL_ENABLED = parseModuleConfig({}, ALL_MODULES);
 const ES_CONFIG = venueModuleConfig(ALL_ENABLED, "ES-common");
@@ -131,6 +133,27 @@ function ownerDb(): Database {
 }
 
 describe("provisionVenue", () => {
+  it("starts a new venue with tips enabled", async () => {
+    const db = ownerDb();
+    await provisionVenue(
+      { ownerDb: db, moduleConfig: ES_CONFIG, database: "waitron", stateDir },
+      { environment: "preproduction", venue: venueRequest(nextNif()) },
+    );
+
+    expect((await readPaymentsSettings(db)).doc.tipsEnabled).toBe(true);
+  });
+
+  it("keeps a saved choice to turn tips off when setting up the venue", async () => {
+    const db = ownerDb();
+    await setTipsForTest(db, false);
+    await provisionVenue(
+      { ownerDb: db, moduleConfig: ES_CONFIG, database: "waitron", stateDir },
+      { environment: "preproduction", venue: venueRequest(nextNif()) },
+    );
+
+    expect((await readPaymentsSettings(db)).doc.tipsEnabled).toBe(false);
+  });
+
   it("rolls back venue creation when saving module selection fails, then retries with its hook", async () => {
     const db = ownerDb();
     const request = { environment: "preproduction" as const, venue: venueRequest(nextNif()) };
@@ -244,6 +267,7 @@ describe("provisionVenue", () => {
     expect(result.seeded.map((s) => s.module)).toEqual([
       "menu",
       "venue-service",
+      "payments",
       "fiscal-verifactu",
       "adjustments",
     ]);
@@ -277,7 +301,12 @@ describe("provisionVenue", () => {
       { environment: "preproduction", venue: gbVenueRequest(nextNif()) },
     );
 
-    expect(result.seeded.map((s) => s.module)).toEqual(["menu", "venue-service", "adjustments"]);
+    expect(result.seeded.map((s) => s.module)).toEqual([
+      "menu",
+      "venue-service",
+      "payments",
+      "adjustments",
+    ]);
     expect(result.seriesIds).toHaveLength(4);
     expect(await fiscalCounts(db)).toEqual({ sif: 0, series: 4, nodes: 1, recordCount: 0 });
 
@@ -414,6 +443,42 @@ describe("provisionVenue", () => {
 
   describe("over a database with no taxpayer", () => {
     const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+    it("keeps tips off when the imported venue had tips off", async () => {
+      const db = ownerDb();
+      const request = { environment: "preproduction" as const, venue: venueRequest(nextNif()) };
+      const modules = enabledModules(ALL_MODULES, ES_CONFIG);
+      const sourceVenue = {
+        ...request.venue,
+        admin: { ...request.venue.admin, email: "source@example.test" },
+      };
+      const exported = await applyHistoricalTestVenue(planVenue(sourceVenue, modules), {
+        db: source.db,
+        modules,
+      });
+      await setTipsForTest(source.db, false);
+      const bundle = await buildConfigurationBundle(
+        source.db,
+        exported,
+        modules,
+        new Date("2026-10-16T11:00:00Z"),
+        await schemaVersionsByModule({ venue: source.db, node: source.node }, modules),
+      );
+      const versions = await schemaVersionsByModule({ venue: db, node: suite.node }, modules);
+
+      await provisionVenue(
+        {
+          ownerDb: db,
+          moduleConfig: ES_CONFIG,
+          database: "waitron",
+          stateDir,
+          beforeCommit: (tx) => importConfigurationTables(tx, bundle, modules, versions),
+        },
+        { ...request, configurationImport: true },
+      );
+
+      expect((await readPaymentsSettings(db)).doc.tipsEnabled).toBe(false);
+    });
 
     it("refuses first setup with a configuration import at commit when the database holds a kitchen print link, which would dangle from its deleted station and its print job from its deleted printer, and keeps the link and its station", async () => {
       const db = ownerDb();

@@ -184,6 +184,7 @@ export {
   otherCardMachineNameKey,
   type OtherCardMachine,
 } from "./settings.js";
+export { PAYMENTS_PROVISIONING } from "./provisioning.js";
 
 export { PAYMENT_CHANGE_REFUSAL, PAYMENT_DELETE_REFUSAL } from "./trigger-refusals.js";
 

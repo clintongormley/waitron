@@ -1,4 +1,5 @@
 import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
+import { handBackGuestBill } from "../test/bill-pay-app.js";
 import { openDraftLine } from "./screens/till-table-order-screen.test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
@@ -1139,6 +1140,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     const pay = () => order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]");
     await expect.poll(pay).not.toBeNull();
     pay()!.click();
+    await handBackGuestBill(el);
     const language = () =>
       payInvoiceLine(el)
         ?.shadowRoot?.querySelector("[data-pay-receipt-language]")

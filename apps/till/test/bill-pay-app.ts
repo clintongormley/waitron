@@ -533,6 +533,15 @@ export async function skipGuestBill(
   await settle(el);
 }
 
+export async function handBackGuestBill(el: TillApp, control: "done" | "skip" = "done") {
+  const guest = () => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
+  await expect.poll(guest).not.toBeNull();
+  const shown = guest()!;
+  await shown.updateComplete;
+  shown.shadowRoot!.querySelector<HTMLElement>(`[data-guest-${control}]`)!.click();
+  await flush(el);
+}
+
 export async function openDialog(
   el: TillApp,
   way: "items" | "contribution" | "share" | "rest",

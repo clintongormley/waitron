@@ -49,6 +49,7 @@ import {
 import {
   PAYMENTS_SETTINGS,
   failAttempting,
+  readPaymentsSettings,
   insertAttempting,
   insertCapturedPayment,
   insertFailedPayment,
@@ -875,13 +876,14 @@ describe("GET /management-api/payments/bill-payments", () => {
 describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
   it("records a captured payment once while its provider is turned off for new charges", async () => {
     const v = await setup();
-    await withTransaction(suite.db, (tx) =>
-      saveSettings(tx, PAYMENTS_SETTINGS, {
-        doc: { ...PAYMENTS_SETTINGS.defaults(), providers: { stripe: false } },
-        expectedRevision: 0,
+    await withTransaction(suite.db, async (tx) => {
+      const { doc, revision } = await readPaymentsSettings(tx);
+      await saveSettings(tx, PAYMENTS_SETTINGS, {
+        doc: { ...doc, providers: { ...doc.providers, stripe: false } },
+        expectedRevision: revision,
         personId: v.managerId,
-      }),
-    );
+      });
+    });
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, {
       kind: "attempting",
@@ -2016,6 +2018,7 @@ describe("provider-confirmed partial-refund release", () => {
       amount: "2.00",
       bill: "pending",
     });
+    await setTipsForTest(suite.db, false);
     evidence.refunds.pop();
     const seen = { remaining: "1.60", applied: "1.50", tip: "0.10" };
     const refused = await post(v, retainPath(payment.id), seen);

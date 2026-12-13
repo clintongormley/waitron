@@ -581,6 +581,10 @@ describe("applyVenue", () => {
         report: "default department and counter zone ready",
       },
       {
+        module: "payments",
+        report: "tips enabled",
+      },
+      {
         module: "fiscal-verifactu",
         report: expect.stringMatching(
           /^SIF [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \(installation S000001\); series A-S000001, F-S000001, FR-S000001, R-S000001$/,
@@ -1193,11 +1197,12 @@ describe("applyVenue", () => {
       expect(result.seeded.map((s) => s.module)).toEqual([
         "menu",
         "venue-service",
+        "payments",
         "fiscal-verifactu",
         "adjustments",
         "probe",
       ]);
-      expect(result.seeded[4]).toEqual({ module: "probe", report: `recorded ${result.nodeId}` });
+      expect(result.seeded[5]).toEqual({ module: "probe", report: `recorded ${result.nodeId}` });
     });
 
     it("a throwing seed rolls the whole venue back — no taxpayer row survives", async () => {

@@ -1795,6 +1795,7 @@ describe("a contribution (design §8 test 2)", () => {
   });
 
   it("refuses a tip with the venue's tips off, showing what can be charged, and writes nothing", async () => {
+    await setTipsForTest(suite.db, false);
     const billId = await bill120();
 
     const refused = await pay(billId, {

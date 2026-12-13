@@ -1237,7 +1237,18 @@ for (const locale of ["en", "es"] as const) {
         ({ name }) => name === "run_total",
       )!;
       runTotalColumn.notnull = 0;
-      phases[phase]!.settings = phase === "before" ? 0 : 3;
+      phases[phase]!.settings = phase === "before" ? 0 : 4;
+      if (phase !== "before") {
+        const payments = {
+          module: "payments",
+          version: 1,
+          revision: 1,
+          doc: { providers: {}, tipsEnabled: true, otherCardMachines: [] },
+          updated_at: at,
+          updated_by: null,
+        };
+        expected[phase].tables.settings!.rows[stable(payments)] = payments;
+      }
       const revisions = phase === "before" ? [] : phase === "seeded" ? [1, 2, 3] : [1, 2];
       expected[phase].tables.activity_log = {
         ...structuredClone(canonical[phase].tables.activity_log!),
@@ -1249,6 +1260,7 @@ for (const locale of ["en", "es"] as const) {
               : [
                   { revision: 1, module: "business_day" },
                   { revision: 1, module: "menu" },
+                  { revision: 1, module: "payments" },
                 ]),
           ].map(({ revision, module }) => {
             const id = `@activity_log:${stable(["settings.saved", module, at, JSON.stringify({ revision })])}`;
@@ -1268,7 +1280,7 @@ for (const locale of ["en", "es"] as const) {
           }),
         ),
       };
-      phases[phase]!.activity_log = revisions.length + (phase === "before" ? 0 : 2);
+      phases[phase]!.activity_log = revisions.length + (phase === "before" ? 0 : 3);
       if (phase !== "before") {
         const subject = '@persons:["owner@example.test"]';
         const data = { method: "setup" };

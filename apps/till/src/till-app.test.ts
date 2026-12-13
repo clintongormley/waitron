@@ -9,6 +9,7 @@ import {
   choosePayMethod,
   closeBillPay,
   diskFullNotice,
+  handBackGuestBill,
   pollDiskNotice,
 } from "../test/bill-pay-app.js";
 import {
@@ -12041,6 +12042,7 @@ describe("till-app", () => {
         await flush(el);
         const pay = el.shadowRoot!.querySelector("till-bill-pay-dialog")!;
         expect(pay).not.toBeNull();
+        await handBackGuestBill(el);
         await choosePayMethod(el, "cash");
         expect(askSaleDeadEnds).not.toHaveBeenCalled();
         expect(pay.shadowRoot!.querySelector("[data-cash-pay]")).not.toBeNull();
