@@ -137,6 +137,10 @@ SumUp and Stripe provider panels, in every locale the dashboard ships (F6):
 
 ## Part 1 — what's broken (frames r3, r4, r5, r6, r7, r8)
 
+2026-12-13 (A2036, owner's 14:09 answer and the watcher's queue decision): the red menu entry is
+**Delete…**, matching Printers and Devices. The confirmation asks **Delete {name}?** and its
+button says **Delete**. The provider section explains what will happen at that provider.
+
 2026-12-05: the owner chose one action, **Remove**, in place of Unpair and Delete
 ([Part 1b plan](../plans/2026-12-05-a1854-part1b-remove-and-details.md)). It is today's Delete
 under that name: red "Remove…" is the row menu's only removal item, and it also takes a paired

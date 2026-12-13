@@ -369,11 +369,12 @@ describe("payments-screen", () => {
       words["payments.reader_status_online"],
     );
     expect(headers(el)).toContain("Usat per");
+    expect(qCell(el, "[data-test=delete-r-1]")?.textContent?.trim()).toBe("Elimina…");
   });
 
-  it("offers Remove directly and removes Disable, Enable and the status filter", async () => {
+  it("offers Delete directly and removes Disable, Enable and the status filter", async () => {
     const { el } = await mount();
-    expect(qCell(el, "[data-test=delete-r-1]")?.textContent?.trim()).toBe("Remove…");
+    expect(qCell(el, "[data-test=delete-r-1]")?.textContent?.trim()).toBe("Delete…");
     expect(qCell(el, "[data-test=disable-r-1]")).toBeNull();
     expect(qCell(el, "[data-test=enable-r-1]")).toBeNull();
     expect(q(el, "wt-combobox[name=reader-status-filter]")).toBeNull();

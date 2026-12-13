@@ -199,7 +199,7 @@ function actionsColumn(context: ReaderListContext): DataTableColumn<ReaderRow> {
             data-test=${`delete-${reader.id}`}
             ?disabled=${context.busy}
             @click=${(event: Event) => context.onRemove(reader, event)}
-            >${t("action.remove_dialog")}</wt-button
+            >${t("action.delete_dialog")}</wt-button
           >`,
         ])}
       </wt-row-actions>`,

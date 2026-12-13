@@ -25,7 +25,7 @@ export const catalanCardReaders = {
   "payments.edit_named": "Edita {name}",
   "payments.remove_refused":
     "{provider} no ha confirmat la retirada i {name} ha quedat desactivat.",
-  "payments.delete_heading": "Vols treure {name}?",
+  "payments.delete_heading": "Vols eliminar {name}?",
   "payments.delete_refusals": "Per què no es pot treure",
   "payments.delete_ends": "A {provider}",
   "payments.delete_removes": "On es fa servir ara",
@@ -122,7 +122,7 @@ export const valencianCardReaders = {
   "payments.readers_empty_hint": "Prem Afig un lector de targetes per a aparellar-ne el primer.",
   "payments.connect_provider_body":
     "Els lectors permeten cobrar amb targeta al punt de venda. Connecta el teu compte de SumUp o Stripe i torna ací per a afegir els lectors.",
-  "payments.delete_heading": "Vols traure {name}?",
+  "payments.delete_heading": "Vols eliminar {name}?",
   "payments.delete_refusals": "Per què no es pot traure",
   "payments.delete_removes": "On s’usa ara",
   "payments.delete_kept":
