@@ -31,7 +31,8 @@
   the A2010 grey sheet cards, as DESIGN.md directs.
 - Add one first-layer Dashboard link after This device. Reuse `floorMoreSheet` and
   `wt-row-actions` for the sheet and the My hours `data-row-choice` style with the
-  `wt-menu-row` face. Use the localized Dashboard name for both visible and accessible text.
+  `wt-menu-row` face. Use the localized Dashboard name on the row and include the shared
+  new-tab announcement in the accessible name, as the Dashboard’s public menu link does.
   Put the shared `open-in-new` icon at the end of the row, the same size as Help’s
   question mark and aligned with the row chevrons. It uses the Dashboard’s existing drawing.
   The owner approved this row with “y” on 13 December, recorded at 16:02 in

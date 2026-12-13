@@ -1,4 +1,4 @@
-import { DASHBOARD_NAMES } from "@waitron/shared";
+import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
@@ -99,6 +99,7 @@ export const catalanSignInAndShell = {
   "shell.logout": "Tanca la sessió",
   "shell.more": "Més",
   "shell.dashboard": DASHBOARD_NAMES.ca,
+  "shell.dashboard_new_tab": NEW_TAB_LINK_LABELS.ca,
   "shell.more_transfers": "Més, {n} traspassos pendents",
   "shell.more_transfers_one": "Més, 1 traspàs pendent",
   "shell.table_unsent": "{table}, amb plats sense enviar",
@@ -116,6 +117,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "shell.dashboard_new_tab": NEW_TAB_LINK_LABELS.valencia,
   "visit.pin_changed": "PIN canviat",
   "action.back": "Arrere",
   "device.chooser.use": "Fes servir este dispositiu",
@@ -243,6 +245,7 @@ export const galicianSignInAndShell = {
   "shell.logout": "Pecha a sesión",
   "shell.more": "Máis",
   "shell.dashboard": DASHBOARD_NAMES.gl,
+  "shell.dashboard_new_tab": NEW_TAB_LINK_LABELS.gl,
   "shell.more_transfers": "Máis, {n} traspasos pendentes",
   "shell.more_transfers_one": "Máis, 1 traspaso pendente",
   "shell.table_unsent": "{table}, con pratos sen enviar",

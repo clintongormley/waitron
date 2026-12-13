@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import {
   cleanupWidgets,
   mountHandheldFloor,
@@ -531,12 +532,12 @@ it("aligns Dashboard, Help and the device chevron in the phone menu", async () =
 });
 
 it.each([
-  ["en-GB", "Dashboard"],
-  ["es-ES", "Panel"],
-  ["ca-ES", "Tauler"],
-  ["ca-ES-valencia", "Tauler"],
-  ["gl-ES", "Panel"],
-])("offers one new-tab link to Dashboard in %s", async (locale, label) => {
+  ["en-GB", "Dashboard", "{label} (opens in a new tab)"],
+  ["es-ES", "Panel", NEW_TAB_LINK_LABELS.es],
+  ["ca-ES", "Tauler", NEW_TAB_LINK_LABELS.ca],
+  ["ca-ES-valencia", "Tauler", NEW_TAB_LINK_LABELS.valencia],
+  ["gl-ES", "Panel", NEW_TAB_LINK_LABELS.gl],
+])("offers one new-tab link to Dashboard in %s", async (locale, label, announcement) => {
   const before = currentLocale();
   setLocale(locale);
   try {
@@ -548,7 +549,8 @@ it.each([
     const menu = await openTillMore(el);
     const links = Array.from(menu.querySelectorAll(`a[href="${href}"]`));
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName(label);
+    expect(links[0]).toHaveAccessibleName(announcement.replace("{label}", label));
+    expect(links[0]!.querySelector("wt-menu-row")).toHaveAttribute("label", label);
     expect(links[0]).toHaveAttribute("target", "_blank");
     expect(links[0]).toHaveAttribute("rel", "noopener");
     expect(await namedIcons(links[0]!)).toEqual([["open-in-new", null, null]]);

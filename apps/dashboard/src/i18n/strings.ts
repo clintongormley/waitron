@@ -33,7 +33,7 @@ import {
 import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/language-settings.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
-import { DASHBOARD_NAMES, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
+import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
   "access_roles.job_roles":
     "Staff roles put people on the rota and on devices; they grant no permissions.",
@@ -4502,7 +4502,7 @@ export const en = {
   "customer_menu.copy_failed": "Could not copy.",
   "customer_menu.change_live_link": "Change the live menu link?",
   "customer_menu.take_offline": "Take this menu offline?",
-  "customer_menu.link_new_tab": "{address} (opens in a new tab)",
+  "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.en,
   "customer_menu.keep_live_link": "Stop",
   "customer_menu.old_links_stop": "Existing links and printed QR codes will stop working.",
   "customer_menu.published_only": "This preview shows the published menu.",
@@ -9991,7 +9991,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.copy_failed": "No se ha podido copiar.",
   "customer_menu.change_live_link": "¿Cambiar el enlace de la carta en línea?",
   "customer_menu.take_offline": "¿Quitar la carta de internet?",
-  "customer_menu.link_new_tab": "{address} (se abre en una pestaña nueva)",
+  "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.es,
   "customer_menu.keep_live_link": "Detener",
   "customer_menu.old_links_stop": "Los enlaces y los códigos QR impresos dejarán de funcionar.",
   "customer_menu.published_only": "Esta vista previa muestra la carta publicada.",

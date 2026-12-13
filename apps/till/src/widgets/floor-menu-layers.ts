@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuSheetSectionHeadingStyles, type WtRowActions } from "@waitron/ui";
 import { helpText } from "../i18n/help-strings.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 type Row = TemplateResult | typeof nothing;
 export interface FloorMenuLayer {
@@ -337,7 +337,7 @@ export function floorMoreLayers(options: {
               href=${options.dashboardHref}
               target="_blank"
               rel="noopener"
-              aria-label=${t("shell.dashboard")}
+              aria-label=${fill(t("shell.dashboard_new_tab"), { label: t("shell.dashboard") })}
             >
               <wt-menu-row label=${t("shell.dashboard")}>
                 <wt-icon name="open-in-new" size="lg" aria-hidden="true"></wt-icon>
