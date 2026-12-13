@@ -4,7 +4,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { type LitElement, nothing } from "lit";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import {
   PHONE_FONT,
   cleanupWidgets,
@@ -1626,18 +1626,18 @@ it("opening a split row keeps its own count and its kitchen note in place", asyn
   const quantity = () => text(li.querySelector(".row-qty")!);
   const under = () => {
     const name = rectOf(li, ".row-name");
-    const second = rectOf(li, ".row-note");
+    const second = rectOf(li, ".row-more");
     return [second.left - name.left, second.top - name.bottom];
   };
   expect(quantity()).toBe("2");
   expect(text(find(el, "[data-served-line=bravas] .row-qty")!)).toBe("1");
   const closed = under();
-  expect(text(li.querySelector(".row-note")!)).toBe(`${t("line.note.kitchen")}: no salt`);
+  expect(text(li.querySelector(".row-more")!)).toBe("no salt");
   await tap(el, toggle("bravas"));
   expect(li.hasAttribute("data-open")).toBe(true);
   expect(quantity()).toBe("2");
-  expect(li.querySelector(".row-more")).toBeNull();
-  expect(text(li.querySelector(".row-note")!)).toBe(`${t("line.note.kitchen")}: no salt`);
+  expect(text(li.querySelector(".row-more")!)).toBe("no salt");
+  expect(li.querySelector(".row-note")).toBeNull();
   expect(li.querySelector("[data-sent-open-count], .sent-open-count")).toBeNull();
   const open = under();
   expect(Math.abs(open[0]! - closed[0]!)).toBeLessThanOrEqual(0.5);

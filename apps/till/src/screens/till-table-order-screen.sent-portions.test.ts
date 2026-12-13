@@ -234,12 +234,25 @@ it("shows each dish’s extras and the shared options and note on a folded sent 
   const sheet = facts(el);
   expect(text(sheet)).toContain("2 × Lime");
   expect(sheet.getAttribute("price")).toBe("€21.00");
-  const summary = panel.shadowRoot!.querySelector('[data-held-line="s-1"] .row-more')!;
+  const summary = panel.shadowRoot!.querySelector<HTMLElement>('[data-held-line="s-1"] .row-more')!;
   expect(text(summary)).toBe("2 × Lime, Medium, No salt");
+  summary.style.inlineSize = "max-content";
+  const walker = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
+  let note = walker.nextNode();
+  while (note !== null && !note.textContent?.endsWith("No salt")) note = walker.nextNode();
+  expect(note).not.toBeNull();
+  const end = note!.textContent!.length;
+  const range = document.createRange();
+  range.setStart(summary, 0);
+  range.setEnd(note!, end - " salt".length);
+  summary.style.inlineSize = `${range.getBoundingClientRect().width + 1}px`;
+  range.setStart(note!, end - "No salt".length);
+  range.setEnd(note!, end);
+  expect.soft(range.getClientRects().length, "No salt stays on one line").toBe(1);
   const portions = [...panel.shadowRoot!.querySelectorAll("[data-sent-portion] .row-more")];
-  expect(portions.map((portion) => text(portion).split(" · ")[0])).toEqual([
-    "2 × Lime",
-    "2 × Lime",
+  expect(portions.map((portion) => text(portion))).toEqual([
+    `2 × Lime · Medium · ${t("table.group_held")}`,
+    `2 × Lime · Medium · ${t("table.group_held")}`,
   ]);
 });
 

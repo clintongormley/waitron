@@ -519,7 +519,7 @@ it("keeps the served and charged-cancelled amounts out of the Courses price stil
   ]);
 });
 
-it("shows the recorded option under its dish in Courses", async () => {
+it("keeps the recorded option under its sent dish when Courses pricing is removed", async () => {
   const line = {
     ...billLine("burger", 2),
     optionSnapshots: [
@@ -542,7 +542,7 @@ it("shows the recorded option under its dish in Courses", async () => {
   expect(getComputedStyle(find(el, "[data-fired-line=burger] .row-price")).fontSize).toBe("15px");
   el.coursePrices = undefined;
   await el.updateComplete;
-  expect(second(el, "[data-fired-line=burger]")).toBe("");
+  expect(second(el, "[data-fired-line=burger]")).toBe("Chips");
 });
 
 it("draws Ready N min bold in the warning colour", async () => {

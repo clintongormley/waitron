@@ -1853,8 +1853,9 @@ Pass it to `kitchenExtraLine` to show the `+` marker. Use `kitchenExtraStyles` w
 `class="dish-extras"` on the lines below the dish name.
 
 Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
-from Current orders. A folded row reads one dish’s extras, options and note on its details
-line, separated by commas.
+from Current orders. Pass one dish’s extras, options and note to `commaParts` from
+`apps/till/src/widgets/dot-parts.ts` for a folded row. Render it inside `rowMore` with
+`rowTextStyles` so a detail that fits the column moves to the next line whole.
 
 Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCardStyles`.
 Give it the card’s bills, band and age timestamp, its content and any actions. A Station card

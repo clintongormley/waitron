@@ -295,8 +295,7 @@ describe("Current orders and Sent service", () => {
     const flanRow = sq(el, '[data-held-line="l-flan"]')!;
     expect(text(flanRow.querySelector(".row-qty")!)).toBe("2");
     expect(text(flanRow.querySelector(".row-name")!)).toBe("Flan");
-    expect(text(flanRow.querySelector(".row-more")!)).toBe("Cream");
-    expect(text(flanRow)).toContain("no sugar");
+    expect(text(flanRow.querySelector(".row-more")!)).toBe("Cream, no sugar");
     expect(await openSentRow(flanPanel, "l-flan", "held")).toBe(flanRow);
     expect(flanRow.querySelector("[data-sent-serve]")).toBeNull();
     expect(sq(el, '[data-sent-row="l-cream"]')).toBeNull();
