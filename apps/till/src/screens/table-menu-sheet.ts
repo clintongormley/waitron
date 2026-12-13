@@ -22,8 +22,9 @@ export const tableMenuSheetStyles = [
   undoBarStyles,
   css`
     .menu-sheet-room:not(.wide) {
+      --menu-sheet-bottom: calc(var(--wt-keyboard-inset) - var(--wt-till-page-bottom, 0px));
       position: absolute;
-      inset: 0 0 var(--wt-keyboard-inset);
+      inset: 0 0 var(--menu-sheet-bottom);
       z-index: 2;
       /* A sheet still below the edge would otherwise lengthen the box this is placed in. */
       overflow: clip;
@@ -63,7 +64,7 @@ export const tableMenuSheetStyles = [
 
     .menu-sheet-room.embedded {
       inset-inline: calc(-1 * var(--wt-page-padding, 0px));
-      inset-block-end: calc(var(--wt-keyboard-inset) - var(--wt-page-padding, 0px));
+      inset-block-end: calc(var(--menu-sheet-bottom) - var(--wt-page-padding, 0px));
     }
 
     :is(.menu-sheet-room, .menu-sheet, .menu-sheet-veil)[hidden] {
