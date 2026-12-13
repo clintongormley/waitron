@@ -124,6 +124,15 @@ it("keeps app paths local and preserves setup's handover entry", async () => {
   expect(await entry.text()).toContain("/handover/");
 });
 
+it("keeps the retired device address out of the dashboard's page fallback", async () => {
+  const response = await fetch(origin("dashboard") + "/pos/tabs/counter", {
+    headers: { Accept: "text/html" },
+    redirect: "manual",
+  });
+  await response.arrayBuffer();
+  expect(response.status).toBe(404);
+});
+
 it("serves the manifest linked by the POS page", async () => {
   const page = await fetch(origin("till") + "/app/");
   const manifestPath = (await page.text()).match(/<link rel="manifest" href="([^"]+)"/)?.[1];

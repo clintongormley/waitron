@@ -27,6 +27,10 @@ export function devCrossAppLinks(app: "till" | "dashboard" | "setup"): Plugin {
       server.middlewares.use((request, response, next) => {
         const url = request.url ?? "";
         const pathname = url.split("?")[0]!;
+        if (app === "dashboard" && /^\/pos(?:\/|$)/.test(pathname)) {
+          response.writeHead(404).end();
+          return;
+        }
         const destination =
           app !== "till" && /^\/app(?:\/|$)/.test(pathname)
             ? devPort("WAITRON_TILL_VITE_PORT", 5190)
