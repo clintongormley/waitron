@@ -3,7 +3,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
+import { MovedItems } from "@waitron/ui/src/moved-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
@@ -139,7 +139,7 @@ export class AttendanceQuestions extends LitElement {
   @property() error = "";
   @property({ attribute: false }) readError?: { message: string; unreachable: boolean };
 
-  #movedAt = new Map<string, number>();
+  #moved = new MovedItems();
 
   #t(key: Parameters<typeof hoursText>[1]): string {
     return hoursText(this.locale, key);
@@ -147,24 +147,24 @@ export class AttendanceQuestions extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("inbox")) return;
-    const before = (changed.get("inbox") as AttendanceInbox | null | undefined)?.prompts ?? [];
-    const after = this.inbox?.prompts ?? [];
-    const kept = new Set(after.map(({ id }) => id));
-    for (const id of this.#movedAt.keys()) if (!kept.has(id)) this.#movedAt.delete(id);
-    if (before.every(({ id }) => kept.has(id))) return;
-    const now = performance.now();
-    after.forEach(({ id }, index) => {
-      const was = before.findIndex((prompt) => prompt.id === id);
-      if (was > index) this.#movedAt.set(id, now);
-    });
+    const ids = (inbox: AttendanceInbox | null | undefined) =>
+      inbox?.prompts.map(({ id }) => id) ?? [];
+    this.#moved.reorder(ids(changed.get("inbox")), ids(this.inbox));
   }
 
-  #emit(event: Event | null, type: string, detail: unknown = null, promptId?: string): void {
+  protected override updated(): void {
+    for (const card of this.renderRoot.querySelectorAll<HTMLElement>("article[data-prompt]"))
+      this.#moved.holdPresses(
+        card,
+        () => card.dataset.prompt,
+        () => this.busy,
+      );
+  }
+
+  #emit(event: Event | null, type: string, detail: unknown = null): void {
     event?.stopPropagation();
-    const moved = promptId === undefined ? undefined : this.#movedAt.get(promptId);
     if (
       !this.isConnected ||
-      (moved !== undefined && performance.now() - moved < MOVED_PRESS_GUARD_MS) ||
       this.busy ||
       this.leaving ||
       (this.reading && type !== "cancel-attendance") ||
@@ -208,8 +208,6 @@ export class AttendanceQuestions extends LitElement {
     const sentence = this.#sentence({ ...prompt, history });
     const notWorking = prompt.subject !== undefined;
     const onlyEdit = prompt.kind === "missing-times" && !notWorking;
-    const emit = (event: Event, type: string, detail: unknown) =>
-      this.#emit(event, type, detail, prompt.id);
     const lines = notWorking
       ? []
       : sentence
@@ -234,9 +232,9 @@ export class AttendanceQuestions extends LitElement {
       ${proposal && !pending ? html`<p>${this.#t("attendance.question_overtaken")}</p>` : nothing}
       ${proposal && pending && !item.readyToApply ? html`<p>${this.#t("attendance.sequence_blocked")}</p>` : nothing}
       <div class="actions">
-        ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${this.#t("attendance.confirm")}</wt-button>` : nothing}
-        ${notWorking ? html`<wt-button data-not-working variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => emit(event, "attendance-not-working", { questionId: prompt.questionId })}>${this.#t("attendance.not_working")}</wt-button>` : nothing}
-        ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} @click=${(event: Event) => emit(event, "attendance-edit", { prompt })}>${this.#t("attendance.fix_hours")}</wt-button>` : nothing}
+        ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${this.#t("attendance.confirm")}</wt-button>` : nothing}
+        ${notWorking ? html`<wt-button data-not-working variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-not-working", { questionId: prompt.questionId })}>${this.#t("attendance.not_working")}</wt-button>` : nothing}
+        ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t("attendance.fix_hours")}</wt-button>` : nothing}
         ${
           pending
             ? html`
@@ -244,14 +242,14 @@ export class AttendanceQuestions extends LitElement {
                   data-accept
                   variant=${disabled || !item.readyToApply ? "secondary" : "primary"}
                   .disabled=${disabled || !item.readyToApply}
-                  @click=${(event: Event) => emit(event, "attendance-decide", { itemId: item.id, action: "accept" })}
+                  @click=${(event: Event) => this.#emit(event, "attendance-decide", { itemId: item.id, action: "accept" })}
                   >${this.#t("attendance.accept")}</wt-button
                 >
                 <wt-button
                   data-disagree
                   variant="secondary"
                   .disabled=${disabled}
-                  @click=${(event: Event) => emit(event, "attendance-decide", { itemId: item.id, action: "disagree" })}
+                  @click=${(event: Event) => this.#emit(event, "attendance-decide", { itemId: item.id, action: "disagree" })}
                   >${this.#t("attendance.disagree")}</wt-button
                 >
               `

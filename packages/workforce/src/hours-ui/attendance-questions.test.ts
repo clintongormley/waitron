@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, commands, userEvent } from "vitest/browser";
+import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import {
   attendanceEntry,
@@ -14,7 +15,25 @@ import type { AttendancePrompt } from "../attendance-contract.js";
 import type { AttendanceQuestions } from "./attendance-questions.js";
 import "./attendance-questions.js";
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await commands.parkPointer();
+});
+
+/** A real mouse event at the middle of `target`, through the browser's input. */
+async function mouse(type: "mousePressed" | "mouseReleased", target: Element) {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const box = target.getBoundingClientRect();
+  await cdp().send("Input.dispatchMouseEvent", {
+    type,
+    x: frame.left + (box.left + box.width / 2) * scale,
+    y: frame.top + (box.top + box.height / 2) * scale,
+    button: "left",
+    buttons: type === "mousePressed" ? 1 : 0,
+    clickCount: 1,
+  });
+}
 async function mount(props: Partial<AttendanceQuestions> = {}) {
   const el = (await mountHost(
     "<workforce-attendance-questions></workforce-attendance-questions>",
@@ -1073,8 +1092,48 @@ describe("a till use or a rota shift nobody clocked", () => {
       vi.advanceTimersByTime(100);
       moved.click();
       expect(confirms).toEqual([]);
-      vi.advanceTimersByTime(800);
+      vi.advanceTimersByTime(MOVED_PRESS_GUARD_MS);
       moved.click();
+      expect(confirms.map((e) => e.detail)).toEqual([{ questionId: "question" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a press begun on a moved card in its first 800 ms when the click lands after them", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const second = attendancePrompt();
+      const { el } = await mount({ inbox: attendanceInbox([attendanceTillUsePrompt(), second]) });
+      const confirms = watch(el, "attendance-confirm");
+      el.inbox = attendanceInbox([second]);
+      await el.updateComplete;
+      const moved = button(el, "[data-confirm]");
+      vi.advanceTimersByTime(MOVED_PRESS_GUARD_MS - 50);
+      await mouse("mousePressed", moved);
+      vi.advanceTimersByTime(100);
+      await mouse("mouseReleased", moved);
+      expect(confirms).toEqual([]);
+      await mouse("mousePressed", moved);
+      await mouse("mouseReleased", moved);
+      expect(confirms.map((e) => e.detail)).toEqual([{ questionId: "question" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes a press begun on a moved card once its first 800 ms are over", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const second = attendancePrompt();
+      const { el } = await mount({ inbox: attendanceInbox([attendanceTillUsePrompt(), second]) });
+      const confirms = watch(el, "attendance-confirm");
+      el.inbox = attendanceInbox([second]);
+      await el.updateComplete;
+      const moved = button(el, "[data-confirm]");
+      vi.advanceTimersByTime(MOVED_PRESS_GUARD_MS);
+      await mouse("mousePressed", moved);
+      await mouse("mouseReleased", moved);
       expect(confirms.map((e) => e.detail)).toEqual([{ questionId: "question" }]);
     } finally {
       vi.useRealTimers();
