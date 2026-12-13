@@ -817,7 +817,8 @@ What each element sends, and what its code does not show at a glance:
   directly in `footer` shows its message once in the footer instead; with an app's foot-message
   drawing (see `wt-form-actions`) it floats 8 px above the footer's line and 12 px in from the
   window's sides, over the body, and a message taller than the window above the footer scrolls
-  there and is a tab stop. Mark an icon in `heading-icon`
+  there and is a tab stop, unless the dialog sets `footer-message-as-line`, which keeps the red
+  line. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
@@ -844,8 +845,8 @@ What each element sends, and what its code does not show at a glance:
   `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
   ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`. An app calls
-  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself, except
-  a row set `error-as-line`, which keeps the red line, in a window's footer too: the drawing gets
+  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
+  `wt-dialog` can keep its footer's red line; see `wt-dialog`): the drawing gets
   the message and is shown in a holder floating 8 px above the row's top or the footer's line,
   over what lies there, moving nothing. In a window's footer it never rises above the window's
   heading: a taller message scrolls inside the holder, which is then a tab stop. The same holds for
