@@ -3325,6 +3325,55 @@ describe("party bill counter", () => {
   });
 });
 
+describe("Counter allergy answers", () => {
+  const answer = `allergy_answer='allergies', allergy_answered_by='person', allergy_answered_at='${STAMP}'`;
+
+  it("requires an answer before adding or moving a guest to an order", () => {
+    connection.exec(workingOrder("allergy-open", "open"));
+    connection.exec(workingOrder("allergy-placed", "placed"));
+    const insert = `insert into party_allergy_guests (id,working_order_id,position,who,allergens)
+      values ('order-guest','allergy-open',0,'Window seat','{"milk":{}}')`;
+    const move =
+      "update party_allergy_guests set working_order_id='allergy-placed' where id='order-guest'";
+    for (const [statement, id] of [
+      [insert, "allergy-open"],
+      [move, "allergy-placed"],
+    ]) {
+      expect(refusalFor(connection, statement)).toBe(PARTY_ALLERGY_GUEST_ANSWER_REFUSAL);
+      connection.exec(`update working_orders set ${answer} where id='${id}'`);
+      connection.exec(statement);
+    }
+  });
+
+  it("requires exactly one guest owner", () => {
+    connection.exec(party("guest-party"));
+    connection.exec(workingOrder("guest-order", "open"));
+    for (const table of ["working_orders", "parties"])
+      connection.exec(`update ${table} set ${answer} where id in ('guest-order','guest-party')`);
+    connection.exec("pragma ignore_check_constraints = off");
+    try {
+      for (const owners of ["null,null", "'guest-party','guest-order'"]) {
+        const insert = `insert into party_allergy_guests (id,party_id,working_order_id,position,who,allergens)
+          values ('bad-owner',${owners},0,'Window seat','{"milk":{}}')`;
+        expect(refusalFor(connection, insert)).toContain("party_allergy_guests_owner_ck");
+      }
+    } finally {
+      connection.exec("pragma ignore_check_constraints = on");
+    }
+  });
+
+  it("allows a paid bill to take an answer only with a change of party", () => {
+    connection.exec(party("allergy-source"));
+    connection.exec(workingOrder("allergy-paid", "settled", { partyId: "allergy-source" }));
+    const update = (change) => `update working_orders set ${change} where id='allergy-paid'`;
+    expect(refusalFor(connection, update(`bill_name='Lunch', ${answer}`))).toBe(TRANSITION_REFUSAL);
+    connection.exec(update(`party_id=null, ${answer}`));
+    expect(refusalFor(connection, update("bill_name='Lunch', allergy_answer='none'"))).toBe(
+      TRANSITION_REFUSAL,
+    );
+  });
+});
+
 describe("party allergy guests need an answer", () => {
   it("refuses inserting a guest before the answer and accepts one after", () => {
     connection.exec(

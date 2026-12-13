@@ -903,6 +903,18 @@ BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
   WHERE (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
+    OR (old.status <> 'open'
+        AND NOT (old.status = 'placed' AND new.status = 'placed'
+          AND old.party_id IS NULL AND new.party_id IS NULL
+          AND new.collected_at IS old.collected_at
+          AND new.trusted_opened_at IS old.trusted_opened_at
+          AND new.before_restore IS old.before_restore
+          AND new.kitchen_ticketed IS old.kitchen_ticketed
+          AND new.delivery_table_label IS old.delivery_table_label)
+        AND NOT (old.status = 'settled' AND new.status = 'settled' AND new.party_id IS NOT old.party_id)
+        AND (new.allergy_answer IS NOT old.allergy_answer
+          OR new.allergy_answered_at IS NOT old.allergy_answered_at
+          OR new.allergy_answered_by IS NOT old.allergy_answered_by))
     OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)
     OR (old.status = 'placed' AND new.status IN ('settled', 'abandoned')
@@ -1487,12 +1499,14 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER party_allergy_guests_need_answer_insert
 BEFORE INSERT ON party_allergy_guests
-WHEN (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL
+WHEN (NEW.party_id IS NOT NULL AND (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL)
+  OR (NEW.working_order_id IS NOT NULL AND (SELECT allergy_answer FROM working_orders WHERE id = NEW.working_order_id) IS NULL)
 BEGIN SELECT RAISE(ABORT, 'an allergic guest needs the party''s answer first'); END;
 --> statement-breakpoint
 CREATE TRIGGER party_allergy_guests_need_answer_update
-BEFORE UPDATE OF party_id ON party_allergy_guests
-WHEN (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL
+BEFORE UPDATE OF party_id, working_order_id ON party_allergy_guests
+WHEN (NEW.party_id IS NOT NULL AND (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL)
+  OR (NEW.working_order_id IS NOT NULL AND (SELECT allergy_answer FROM working_orders WHERE id = NEW.working_order_id) IS NULL)
 BEGIN SELECT RAISE(ABORT, 'an allergic guest needs the party''s answer first'); END;
 
 --> statement-breakpoint

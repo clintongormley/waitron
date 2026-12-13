@@ -218,6 +218,9 @@ CREATE TABLE `working_orders` (
 	`invoice_delivery` text,
 	`receipt_locale` text,
 	`party_id` text,
+	`allergy_answer` text,
+	`allergy_answered_by` text,
+	`allergy_answered_at` text,
 	`bill_number` integer,
 	`bill_name` text,
 	`editor_id` text,
@@ -237,12 +240,15 @@ CREATE TABLE `working_orders` (
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`items_paid_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopened_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`allergy_answered_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`zone_id`) REFERENCES `floor_zones`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "working_orders_bill_number_ck" CHECK("working_orders"."bill_number" is null or ("working_orders"."party_id" is not null and typeof("working_orders"."bill_number") = 'integer' and "working_orders"."bill_number" >= 1)),
 	CONSTRAINT "working_orders_bill_name_ck" CHECK("working_orders"."bill_name" is null or (length("working_orders"."bill_name") between 1 and 40 and "working_orders"."bill_name" = trim("working_orders"."bill_name"))),
 	CONSTRAINT "working_orders_delivery_table_label_ck" CHECK("working_orders"."delivery_table_label" is null or trim("working_orders"."delivery_table_label") <> ''),
 	CONSTRAINT "working_orders_editor_version_ck" CHECK("working_orders"."editor_version" >= 0),
+	CONSTRAINT "working_orders_allergy_answer_ck" CHECK("working_orders"."allergy_answer" in ('none', 'allergies')),
+	CONSTRAINT "working_orders_allergy_answered_ck" CHECK(("working_orders"."allergy_answer" is null and "working_orders"."allergy_answered_by" is null and "working_orders"."allergy_answered_at" is null) or ("working_orders"."allergy_answer" is not null and "working_orders"."allergy_answered_by" is not null and "working_orders"."allergy_answered_at" is not null)),
 	CONSTRAINT "working_orders_status_ck" CHECK("working_orders"."status" in ('open', 'placed', 'settled', 'abandoned')),
 	CONSTRAINT "working_orders_dining_ck" CHECK("working_orders"."dining" in ('eat_in', 'takeaway')),
 	CONSTRAINT "working_orders_service_mode_ck" CHECK("working_orders"."service_mode" is null or "working_orders"."service_mode" in ('table_tab','prepay','ticket_then_pay')),
@@ -2970,12 +2976,15 @@ CREATE UNIQUE INDEX `allergy_line_ticks_draft_key` ON `allergy_line_ticks` (`dra
 CREATE UNIQUE INDEX `allergy_line_ticks_working_key` ON `allergy_line_ticks` (`working_line_id`);--> statement-breakpoint
 CREATE TABLE `party_allergy_guests` (
 	`id` text PRIMARY KEY NOT NULL,
-	`party_id` text NOT NULL,
+	`party_id` text,
+	`working_order_id` text,
 	`position` integer NOT NULL,
 	`who` text NOT NULL,
 	`allergens` text NOT NULL,
 	`note` text,
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "party_allergy_guests_owner_ck" CHECK(("party_allergy_guests"."party_id" is null) <> ("party_allergy_guests"."working_order_id" is null)),
 	CONSTRAINT "party_allergy_guests_position_ck" CHECK(typeof("party_allergy_guests"."position") = 'integer' and "party_allergy_guests"."position" >= 0),
 	CONSTRAINT "party_allergy_guests_who_ck" CHECK(length(trim("party_allergy_guests"."who")) between 1 and 40),
 	CONSTRAINT "party_allergy_guests_allergens_ck" CHECK(json_valid("party_allergy_guests"."allergens") and json_type("party_allergy_guests"."allergens") = 'object' and "party_allergy_guests"."allergens" <> '{}'),
@@ -4024,6 +4033,18 @@ BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
   WHERE (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
+    OR (old.status <> 'open'
+        AND NOT (old.status = 'placed' AND new.status = 'placed'
+          AND old.party_id IS NULL AND new.party_id IS NULL
+          AND new.collected_at IS old.collected_at
+          AND new.trusted_opened_at IS old.trusted_opened_at
+          AND new.before_restore IS old.before_restore
+          AND new.kitchen_ticketed IS old.kitchen_ticketed
+          AND new.delivery_table_label IS old.delivery_table_label)
+        AND NOT (old.status = 'settled' AND new.status = 'settled' AND new.party_id IS NOT old.party_id)
+        AND (new.allergy_answer IS NOT old.allergy_answer
+          OR new.allergy_answered_at IS NOT old.allergy_answered_at
+          OR new.allergy_answered_by IS NOT old.allergy_answered_by))
     OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)
     OR (old.status = 'placed' AND new.status IN ('settled', 'abandoned')
@@ -4608,12 +4629,14 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER party_allergy_guests_need_answer_insert
 BEFORE INSERT ON party_allergy_guests
-WHEN (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL
+WHEN (NEW.party_id IS NOT NULL AND (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL)
+  OR (NEW.working_order_id IS NOT NULL AND (SELECT allergy_answer FROM working_orders WHERE id = NEW.working_order_id) IS NULL)
 BEGIN SELECT RAISE(ABORT, 'an allergic guest needs the party''s answer first'); END;
 --> statement-breakpoint
 CREATE TRIGGER party_allergy_guests_need_answer_update
-BEFORE UPDATE OF party_id ON party_allergy_guests
-WHEN (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL
+BEFORE UPDATE OF party_id, working_order_id ON party_allergy_guests
+WHEN (NEW.party_id IS NOT NULL AND (SELECT allergy_answer FROM parties WHERE id = NEW.party_id) IS NULL)
+  OR (NEW.working_order_id IS NOT NULL AND (SELECT allergy_answer FROM working_orders WHERE id = NEW.working_order_id) IS NULL)
 BEGIN SELECT RAISE(ABORT, 'an allergic guest needs the party''s answer first'); END;
 
 --> statement-breakpoint

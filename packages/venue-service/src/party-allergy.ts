@@ -42,7 +42,7 @@ export async function partiesWithAllergicGuests(
     .selectDistinct({ partyId: partyAllergyGuests.partyId })
     .from(partyAllergyGuests)
     .where(inArray(partyAllergyGuests.partyId, partyIds));
-  return new Set(rows.map((row) => row.partyId));
+  return new Set(rows.map((row) => row.partyId!));
 }
 
 export async function readPartyAllergy(
