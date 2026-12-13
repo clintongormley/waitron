@@ -2458,12 +2458,12 @@ account menu is open and appears, with its full countdown, once it closes.
 The bell and the Alerts page's phone rows draw each alert with `dashboard-alert-row`
 (`apps/dashboard/src/widgets/alert-row.ts`). Give it the alert, the open filing-case ids from
 `openFilingCaseIds` over the whole list, `canOpen` and `busy`; `handled` adds a line under the grey
-one, and `offersButtons = false` draws no buttons, for a list of handled alerts. Its Mark handled
+one and draws no buttons, for a list of handled alerts. Its Mark handled
 sends `wt-alert-handle` with `{ incidentId, key }` and carries `data-keep-open`, so a `wt-row-actions`
 panel stays open; Go to sends `wt-alert-go-to` with the destination. The parent runs the action and
 passes `busy` back. It carries its own styles, so it keeps its look inside a `wt-data-table` cell.
 Which buttons an alert offers comes from `alertButtons` (`apps/dashboard/src/widgets/alert-format.ts`),
-which the Alerts page's wide table reads too, so both offer the same ones.
+and `alertButtonTemplates` (`alert-row.ts`) draws them, in the row and in the Alerts page's wide table.
 
 Help (`wt-help-switch`) stays on while moving between screens and goes off whenever the dashboard
 returns to the sign-in screen (`#returnToLogin`, `apps/dashboard/src/dashboard-app.ts`).
