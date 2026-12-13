@@ -137,9 +137,7 @@ it.each([
     await openSentDish(el, "dish", "served");
     const panel = await sentPanelFor(el);
     const facts = sentFacts(panel);
-    expect(facts.textContent!.replace(/\s+/g, " ")).toContain(
-      "Recorded olives ×2 (Note: Extra note)",
-    );
+    expect(facts.textContent!.replace(/\s+/g, " ")).toContain("Recorded olives (Note: Extra note)");
     const message = facts.querySelector('[slot="nutrition-status"]');
     expect(message?.textContent).toBe(status);
     if (status !== undefined) expect(message?.checkVisibility()).toBe(true);
@@ -174,13 +172,13 @@ it("shows an extra's own option answers beside it, before its note, read as staf
   await openSentDish(el, "dish", "served");
   const panel = await sentPanelFor(el);
   const said = () => sentFacts(panel).textContent!.replace(/\s+/g, " ");
-  expect(said()).toContain("Recorded olives ×2 (Staff cut: Staff sliced · Note: Extra note)");
+  expect(said()).toContain("Recorded olives (Staff cut: Staff sliced · Note: Extra note)");
   expect(said()).not.toContain("Customer sliced");
   expect(said()).not.toContain("Kitchen sliced");
   el.lines = el.lines.map((line) => (line.id === extra.id ? { ...line, note: null } : line));
   await el.updateComplete;
   await panel.updateComplete;
-  expect(said()).toContain("Recorded olives ×2 (Staff cut: Staff sliced)");
+  expect(said()).toContain("Recorded olives (Staff cut: Staff sliced)");
 });
 
 it("closes a grouped Sent detail when its dishes move to different types of set menu", async () => {

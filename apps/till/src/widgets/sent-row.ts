@@ -104,6 +104,7 @@ function cells(
   quantity: string,
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
+  note = dish.note,
 ) {
   return html`${rowQuantity(sentQuantityText(dish, quantity), sentUnitText(dish) !== "")}<span
       class="row-text"
@@ -111,7 +112,7 @@ function cells(
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
           >${dish.name}</span
         >${marks}</span
-      >${rowMore(more)}${rowNote(dish.note)}</span
+      >${rowMore(more)}${rowNote(note)}</span
     >`;
 }
 
@@ -127,11 +128,20 @@ export function sentRow(view: SentRowView): TemplateResult {
       >`
     : stateText(view);
   const open = view.opened !== nothing;
-  const contents = html`${cells(dish, row.quantity, view.marks, [
-      ...view.options,
-      ...extraWords(dish),
-      ...(state === undefined ? [] : [state]),
-    ])}<span class="row-price" ?data-in-menu=${view.inMenu}
+  const folded = view.expanded !== undefined;
+  const extras = extraWords(dish);
+  const details = folded
+    ? [...extras, ...view.options, ...(dish.note ? [dish.note] : [])].join(", ")
+    : "";
+  const more: (TemplateResult | string)[] = folded
+    ? details === ""
+      ? []
+      : [details]
+    : [...view.options, ...extras];
+  if (state !== undefined) more.push(state);
+  const contents = html`${cells(dish, row.quantity, view.marks, more, folded ? null : dish.note)}<span
+      class="row-price"
+      ?data-in-menu=${view.inMenu}
       >${view.price}${
         row.state === "served"
           ? html`<wt-icon name="check" size="sm" class="served-mark" aria-hidden="true"></wt-icon>`

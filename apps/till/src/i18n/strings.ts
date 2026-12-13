@@ -4782,7 +4782,7 @@ export const es: Record<StringKey, string> = {
   "table.course_none": "Sin orden del plato",
   "table.group_n": "Grupo {n}",
   "table.group_held": "En espera",
-  "table.group_held_badge": "En espera",
+  "table.group_held_badge": "En espera · marchar más tarde",
   "table.group_held_later": "en espera",
   "table.group_sends_now": "sale ya",
   "table.group_change_timing": "Cambiar cuándo se envía este orden del plato",

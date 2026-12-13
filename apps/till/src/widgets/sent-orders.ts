@@ -914,7 +914,7 @@ export class TillSentOrders extends LitElement {
       now,
       heldNow: this.#heldNow(),
       options:
-        this.coursePrices !== undefined && line?.lineNo === lineNo
+        (this.coursePrices !== undefined || view.expanded !== undefined) && line?.lineNo === lineNo
           ? optionNames(line.optionSnapshots)
           : [],
       marks: this.#marks(row.lead.row),

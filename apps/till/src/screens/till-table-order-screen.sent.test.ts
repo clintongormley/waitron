@@ -89,11 +89,11 @@ it.each(["en", "es"])("shows the sent rows before New order in %s", async (local
     '[data-sent-section="g3"] wt-course-heading',
   ) as HTMLElementTagNameMap["wt-course-heading"];
   await heading.updateComplete;
-  expect(heading.shadowRoot!.querySelector('[part="mark"]')!.textContent?.trim()).toBe(
-    locale === "en" ? "Held · fire later" : es["table.group_held_badge"],
-  );
+  const heldBadge = heading.shadowRoot!.querySelector('[part="mark"]')!.textContent?.trim();
+  expect(heldBadge).toBe(locale === "en" ? "Held · fire later" : es["table.group_held_badge"]);
+  expect(heldBadge).toContain(" · ");
   expect(panel(el).billId).toBe("wo-4");
-  expect(inside(el, '[data-held-line="l-flan"]').textContent).toContain("Cream ×2");
+  expect(inside(el, '[data-held-line="l-flan"] .row-more').textContent?.trim()).toBe("Cream");
   expect(panel(el).shadowRoot!.querySelector('[data-fired-line="l-pulpo"]')).toBeNull();
 });
 
