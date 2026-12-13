@@ -33,12 +33,12 @@ const languages: Language[] = [
   {
     locale: "en",
     fixed: [
-      "Remove Bar Solo?",
+      "Delete Bar Solo?",
       "Why it can't be removed",
       "At SumUp",
       "Where it's used now",
       "Its payment history is kept. Adding it again doesn't bring back where it was used.",
-      "Remove",
+      "Delete",
       "Cancel",
       "Try again",
       "Checking what changes…",
@@ -124,7 +124,8 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
       ...regionalDashboardCatalogues[locale],
     };
     const copy = readerDeleteCopy(solo, providerName);
-    expect.soft(copy.confirm).toBe(words["action.remove"]);
+    expect.soft(copy.heading).toBe("Vols eliminar Bar Solo?");
+    expect.soft(copy.confirm).toBe("Elimina");
     expect
       .soft(copy.item(item("provider_pairing", [sumup])))
       .toBe(words["payments.delete_pairing"]?.replace("{provider}", "SumUp"));

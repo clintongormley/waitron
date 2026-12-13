@@ -79,7 +79,7 @@ export function readerDeleteCopy(
     removes: t("payments.delete_removes"),
     note: t("payments.delete_kept"),
     cancel: t("action.cancel"),
-    confirm: t("action.remove"),
+    confirm: t("action.delete"),
     retry: t("payments.delete_retry"),
     loading: t("payments.delete_loading"),
     item: itemLine,

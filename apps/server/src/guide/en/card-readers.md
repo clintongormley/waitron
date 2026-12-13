@@ -73,12 +73,12 @@ For an **Offline** reader, check that it is switched on, charged and connected. 
 reader's menu shows when the provider last saw it, how it connects and who carries it, where known,
 and **Check again** there asks the provider again.
 
-A reader marked **Unavailable** or **Unpaired** is switched off and takes no payments; see [Remove](card-readers.md#remove).
+A reader marked **Unavailable** or **Unpaired** is switched off and takes no payments; see [Delete](card-readers.md#remove).
 
-## Remove {#remove}
+## Delete {#remove}
 
-Find the reader and choose **Remove…** in its menu. The confirmation shows what happens at your
-provider and which devices and profiles stop using the reader; choose **Remove**. With SumUp
+Find the reader and choose **Delete…** in its menu. The confirmation shows what happens at your
+provider and which devices and profiles stop using the reader. Choose **Delete**. With SumUp
 connected, this also takes the reader off your SumUp account. A Stripe reader, or a SumUp reader
 while SumUp isn't connected, stays registered at the provider.
 
