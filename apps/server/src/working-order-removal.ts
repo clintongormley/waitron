@@ -4,8 +4,10 @@ import {
   workingOrderLines,
   lineServiceCancellations,
   nowIso,
+  saleLineDishes,
   ticketItems,
 } from "@waitron/db";
+import { deletePendingDiscounts, readPendingDiscounts } from "@waitron/adjustments";
 import { assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
 import {
   decimalToThousandths,
@@ -53,7 +55,8 @@ import {
 } from "./order-line-quantities.js";
 import { cancelPortions, refuseTooManyPortions } from "./order-portions.js";
 import { partyOfOrder, bumpPartyRevision, canonicalJson } from "./parties.js";
-import { regroupBills, regroupDropAfter } from "./set-menu-regroup.js";
+import { hasBillSetMenuLines } from "./set-menu-bill.js";
+import { readGroupingCopies, regroupBills, regroupDropAfter } from "./set-menu-regroup.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 import {
@@ -185,7 +188,7 @@ export async function removeFromLine(
   );
   await bumpRevision(tx, [tabId]);
   if (removed === null) {
-    if (target.parentLineId === null)
+    if (target.parentLineId === null) {
       await cancelPortions(
         tx,
         tabId,
@@ -193,16 +196,16 @@ export async function removeFromLine(
         operatorId ?? null,
         new Map([[target.id, { voidedQuantity: target.quantity, ...recalled }]]),
       );
-    // Takes the line's child modifier lines in the same statement: the parent alone would be
-    // refused by the self-referencing foreign key.
-    await tx
-      .delete(workingOrderLines)
-      .where(
-        and(
-          eq(workingOrderLines.workingOrderId, tabId),
-          or(eq(workingOrderLines.id, target.id), eq(workingOrderLines.parentLineId, target.id)),
-        ),
-      );
+      await deleteDishes(tx, tabId, [target.id], operatorId, () => wasStarted);
+    } else
+      await tx
+        .delete(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, tabId),
+            or(eq(workingOrderLines.id, target.id), eq(workingOrderLines.parentLineId, target.id)),
+          ),
+        );
     if (extra !== null) await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
     const regrouped = await regroupAfterRemoval(tx, tabId);
     if (!allowBelowAdvances)
@@ -232,6 +235,77 @@ export async function removeFromLine(
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, [], operatorId, attendance);
   return regrouped;
+}
+/**
+ * Deletes the bill's dishes `dishIds` with their extras, except a dish a filed sale row stands for
+ * (a reopened bill's), whose deletion `sale_line_dishes` refuses: that dish and its extras stay,
+ * the dish wholly cancelled, both charging nothing, their kitchen items and held discounts gone as
+ * a deletion would take them.
+ */
+export async function deleteDishes(
+  tx: Transaction,
+  tabId: string,
+  dishIds: readonly string[],
+  operatorId: string | undefined,
+  wasStarted: (dishId: string) => boolean,
+): Promise<void> {
+  const filed = new Set(
+    (
+      await tx
+        .selectDistinct({ id: saleLineDishes.dishLineId })
+        .from(saleLineDishes)
+        .where(inArray(saleLineDishes.dishLineId, [...dishIds]))
+    ).map(({ id }) => id),
+  );
+  // A dish with its extras in one statement: the dish alone would be refused by the
+  // self-referencing foreign key.
+  const familyOf = (ids: readonly string[]) =>
+    and(
+      eq(workingOrderLines.workingOrderId, tabId),
+      or(
+        inArray(workingOrderLines.id, [...ids]),
+        inArray(workingOrderLines.parentLineId, [...ids]),
+      ),
+    );
+  const gone = dishIds.filter((id) => !filed.has(id));
+  if (gone.length > 0) await tx.delete(workingOrderLines).where(familyOf(gone));
+  if (filed.size === 0) return;
+  if (operatorId === undefined)
+    throw new Error("deleteDishes: keeping a filed dish needs an operator");
+  // Grouping reads a dish cancelled at no charge as a dish still sold, so it would stay in its set
+  // menu and keep the menu's charge.
+  if ((await readGroupingCopies(tx, tabId)).length > 0 || (await hasBillSetMenuLines(tx, tabId)))
+    throw new Error(`deleteDishes: bill ${tabId} holds set menus, so a filed dish cannot be kept`);
+  const kept = await tx
+    .select({
+      id: workingOrderLines.id,
+      parentLineId: workingOrderLines.parentLineId,
+      quantity: workingOrderLines.quantity,
+    })
+    .from(workingOrderLines)
+    .where(familyOf([...filed]));
+  const keptIds = kept.map(({ id }) => id);
+  const isKept = new Set(keptIds);
+  await tx
+    .update(workingOrderLines)
+    .set({ unitPriceGross: 0, lineTotal: 0, servedQuantity: 0, servedAt: null })
+    .where(inArray(workingOrderLines.id, keptIds));
+  await tx.delete(ticketItems).where(inArray(ticketItems.workingOrderLineId, keptIds));
+  await deletePendingDiscounts(
+    tx,
+    (await readPendingDiscounts(tx, [tabId])).flatMap(({ id, lineId }) =>
+      lineId !== null && isKept.has(lineId) ? [id] : [],
+    ),
+  );
+  const cancelledAt = nowIso();
+  for (const { id, parentLineId, quantity } of kept) {
+    if (parentLineId !== null) continue;
+    const values = { quantity, cancelledAt, wasStarted: wasStarted(id), actorId: operatorId };
+    await tx
+      .insert(lineServiceCancellations)
+      .values({ lineId: id, ...values })
+      .onConflictDoUpdate({ target: lineServiceCancellations.lineId, set: values });
+  }
 }
 function readExtras(tx: Transaction, dishId: string) {
   return tx
@@ -298,14 +372,10 @@ export async function removePortions(
     operatorId ?? null,
     new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
   );
-  await tx
-    .delete(workingOrderLines)
-    .where(
-      and(
-        eq(workingOrderLines.workingOrderId, tabId),
-        or(inArray(workingOrderLines.id, ids), inArray(workingOrderLines.parentLineId, ids)),
-      ),
-    );
+  const started = new Set(
+    targets.flatMap(({ id, state }) => (preparationStarted || isStarted(state) ? [id] : [])),
+  );
+  await deleteDishes(tx, tabId, ids, operatorId, (id) => started.has(id));
   const regrouped = await regroupAfterRemoval(tx, tabId);
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);

@@ -3,14 +3,19 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { billDiscounts, parties, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { readPendingDiscounts } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { centsToDecimal, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import type { CancelItemAsk } from "./line-cancel.js";
+import { readLineCancellations } from "./line-service-state.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { placeGrouped } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
   fiscalRecordCount,
   inTx,
+  seatedHeldWith,
   seatedWith,
   send,
   statusOf,
@@ -122,13 +127,13 @@ async function cancelOne(
   );
 }
 
-async function discountBill(billId: string): Promise<Answer> {
+async function discountBill(billId: string, lineId: string | null = null): Promise<Answer> {
   const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
   return act("POST", `/api/working-orders/${billId}/adjustments`, {
     submissionId: randomUUID(),
     expectedRevision: await billRevisionOf(venue, billId),
     expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-    lineId: null,
+    lineId,
     reasonId,
     action: "discount_percent",
     percentBp: 1000,
@@ -152,6 +157,29 @@ async function partyState(partyId: string) {
   return row!.state;
 }
 
+/** The dish `before`, which the bill's receipt lists, kept on `billId` wholly cancelled and
+ * charging nothing, the bill's total down by its charge and nothing filed. */
+async function expectKeptCancelled(
+  billId: string,
+  before: { id: string; quantity: number; lineTotal: number },
+  totalBefore: Decimal,
+  filedBefore: ReturnType<typeof filedNow>,
+) {
+  const kept = (await dishesOf(venue, billId)).find((line) => line.id === before.id);
+  expect(kept).toMatchObject({ quantity: before.quantity, lineTotal: 0 });
+  expect(await inTx(venue, (tx) => readLineCancellations(tx, [before.id]))).toEqual(
+    new Map([[before.id, before.quantity]]),
+  );
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, billId))).toBe(
+    subtractDecimal(totalBefore, centsToDecimal(before.lineTotal)),
+  );
+  const [links] = venue.db.all<{ count: number }>(
+    sql`select count(*) as count from sale_line_dishes where dish_line_id = ${before.id}`,
+  );
+  expect(links!.count).toBe(1);
+  expect(filedNow()).toEqual(filedBefore);
+}
+
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
 const notOpen = (partyId: string) => ({
@@ -162,8 +190,7 @@ const notOpen = (partyId: string) => ({
 
 beforeEach(async () => {
   const { partyId, tabId } = await seatedWith(venue, "Tarta", "Octopus");
-  // Two portions on one line, which the order route does not make: cancelling one keeps the line,
-  // where cancelling all of a line the receipt filed meets `sale_line_dishes`' foreign key.
+  // Two portions on one line, which the order route does not make, so cancelling one keeps the line.
   await inTx(venue, (tx) =>
     placeGrouped(
       tx,
@@ -215,6 +242,29 @@ describe("a bill reopened in a party Finish table closed", () => {
     ).toMatchObject([[{ cancelledQuantity: "1.000" }], [{ cancelledQuantity: "2.000" }]]);
     expect(await partyState(party.partyId)).toBe("closed");
     expect(filedNow()).toEqual(filed);
+  });
+
+  it("cancels all of a served dish its receipt lists, keeping the dish the receipt names", async () => {
+    const before = revisionOf(venue, party.partyId);
+    const tarta = await dish(party.reopened, "Tarta");
+    const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
+    ok(await cancelOne(party.reopened, "Tarta"));
+    expect(await dishNames(party.reopened)).toEqual(["Tarta", "Croquettes"]);
+    await expectKeptCancelled(party.reopened, tarta, totalBefore, filed);
+    expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
+    expect(await partyState(party.partyId)).toBe("closed");
+  });
+
+  it("drops the discount held on a dish its receipt lists once all of that dish is cancelled", async () => {
+    const tarta = await dish(party.reopened, "Tarta");
+    ok(await discountBill(party.reopened, tarta.id));
+    const held = () => inTx(venue, (tx) => readPendingDiscounts(tx, [party.reopened]));
+    expect((await held()).map(({ lineId }) => lineId)).toEqual([tarta.id]);
+    ok(await cancelOne(party.reopened, "Tarta"));
+    expect(await held()).toEqual([]);
+    expect(await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened))).toBe(
+      centsToDecimal((await dish(party.reopened, "Croquettes")).lineTotal),
+    );
   });
 
   it("takes a discount", async () => {
@@ -362,5 +412,29 @@ describe("a bill of a closed party that is not reopened", () => {
       params: { field: "expectedEdit.billId" },
     });
     expect(await dishNames(party.other)).toEqual(["Octopus"]);
+  });
+});
+
+describe("a bill reopened while its party is still open", () => {
+  it("saves its lines without a dish its receipt lists that was held back, keeping that dish", async () => {
+    const { tabId } = await seatedHeldWith(venue, "Tarta", "Octopus");
+    await payInCash(venue, tabId, await inTx(venue, (tx) => storedOrderTotal(tx, tabId)));
+    // As the shared setup's: paid other than what the receipt says, so the save settles nothing.
+    await credit(venue, tabId, "2.73", "-3.00");
+    ok(await reopenInPlace(venue, tabId));
+    const tarta = await dish(tabId, "Tarta");
+    const octopus = await dish(tabId, "Octopus");
+    const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, tabId));
+    const filedBefore = filedNow();
+    ok(
+      await act("PUT", `/api/working-orders/${tabId}`, {
+        dining: "eat_in",
+        revision: await billRevisionOf(venue, tabId),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+        lines: [{ workingOrderLineId: octopus.id, menuItemId: octopus.menuItemId, quantity: "1" }],
+      }),
+    );
+    expect(await dishNames(tabId)).toEqual(["Tarta", "Octopus"]);
+    await expectKeptCancelled(tabId, tarta, totalBefore, filedBefore);
   });
 });
