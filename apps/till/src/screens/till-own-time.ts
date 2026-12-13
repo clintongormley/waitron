@@ -45,6 +45,7 @@ import {
   fixMyHoursDayToRead,
   fixMyHoursOpening,
 } from "@waitron/workforce/attendance-correction-dialog";
+import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
@@ -101,6 +102,12 @@ export class TillOwnTime {
   #attendanceDayDate = "";
   #attendanceEditor: AttendanceEditor | null = null;
   #attendanceSnapshot: AttendanceSnapshot | null = null;
+  #openQuestionDay = false;
+  #questionListeners = questionListeners({
+    send: (answer) => void this.#sendAttendance(answer),
+    edit: (promptId, disagree) => void this.#editAttendancePrompt(promptId, disagree),
+    prompts: () => this.attendanceSnapshot?.inbox?.prompts ?? [],
+  });
   #clockNeedsInitialRead = false;
   #clockAccessLost = false;
   #clockedOut = false;
@@ -357,6 +364,7 @@ export class TillOwnTime {
     this.#attendanceSettling = false;
     this.#attendanceRefreshClock = false;
     this.#lastAttendanceResultId = null;
+    this.#openQuestionDay = false;
     this.attendancePage = false;
     this.attendanceSnapshot = null;
     ++this.#attendancePanelVersion;
@@ -396,6 +404,14 @@ export class TillOwnTime {
           if (current() && this.attendanceDayOpen) await controller.readDay(this.attendanceDayDate);
         });
         return;
+      }
+      const date = this.#openQuestionDay ? questionDay(snapshot) : undefined;
+      if (date !== undefined) {
+        this.#openQuestionDay = false;
+        queueMicrotask(() => {
+          if (date && current() && this.callbacks.drill()?.kind === "hours")
+            void this.#openAttendanceDay({ date });
+        });
       }
       if (
         this.#attendanceGate !== null &&
@@ -461,6 +477,7 @@ export class TillOwnTime {
   openHours(): void {
     if (!this.callbacks.hoursAllowed()) return;
     this.callbacks.openHours();
+    this.#openQuestionDay = this.#attendance !== undefined;
     if (this.#hours) {
       void this.#hours.refresh();
       void this.#attendance?.refresh();
@@ -640,6 +657,12 @@ export class TillOwnTime {
               .error=${this.attendanceMessage()}
               .actionFailure=${this.#attendanceActionFailed()}
               .readUnreachable=${this.#attendanceReadUnreachable()}
+              .prompts=${snapshot?.inbox?.prompts ?? []}
+              .inboxItems=${snapshot?.inbox?.items ?? []}
+              @attendance-edit=${this.#questionListeners.edit}
+              @attendance-confirm=${this.#questionListeners.confirm}
+              @attendance-not-working=${this.#questionListeners.notWorking}
+              @attendance-decide=${this.#questionListeners.decide}
               @retry-attendance=${(event: Event) => {
                 event.stopPropagation();
                 void this.#retryAttendance();
@@ -860,34 +883,10 @@ export class TillOwnTime {
       .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
       .leaving=${this.#answeringLater}
       .error=${attendanceMessage}
-      @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
-        event.stopPropagation();
-        void this.#editAttendancePrompt(event.detail.prompt.id);
-      }}
-      @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
-        event.stopPropagation();
-        void this.#sendAttendance({ action: "confirm", questionId: event.detail.questionId });
-      }}
-      @attendance-not-working=${(event: CustomEvent<{ questionId: string }>) => {
-        event.stopPropagation();
-        void this.#sendAttendance({ action: "not-working", questionId: event.detail.questionId });
-      }}
-      @attendance-decide=${(
-        event: CustomEvent<{ itemId: string; action: "accept" | "disagree" }>,
-      ) => {
-        event.stopPropagation();
-        if (event.detail.action === "accept")
-          void this.#sendAttendance({
-            action: "accept",
-            itemId: event.detail.itemId,
-          });
-        else {
-          const prompt = this.attendanceSnapshot?.inbox?.prompts.find(
-            (prompt) => prompt.itemId === event.detail.itemId,
-          );
-          if (prompt) void this.#editAttendancePrompt(prompt.id, true);
-        }
-      }}
+      @attendance-edit=${this.#questionListeners.edit}
+      @attendance-confirm=${this.#questionListeners.confirm}
+      @attendance-not-working=${this.#questionListeners.notWorking}
+      @attendance-decide=${this.#questionListeners.decide}
       @cancel-attendance=${(event: Event) => {
         event.stopPropagation();
         void this.#cancelAttendance();
