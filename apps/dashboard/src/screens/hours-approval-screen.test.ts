@@ -605,6 +605,13 @@ it("a finished day that gained a request since the list was read is refused and 
   await expect.poll(() => m.view.textContent).toContain(item.reason);
 });
 
+it("opens a chosen day with a request even when it is absent from Finished days", async () => {
+  const m = await mount({ items: [item], finishedDays: [] });
+  m.data.day.items = [item];
+  const editor = await openChosenDay(m);
+  expect(editor.managerDay?.view).toMatchObject({ personId: "worker", date: "2026-10-14" });
+});
+
 it("a finished day the queue reads with totals shows its worked total and break", async () => {
   const m = await mount({
     items: [],
