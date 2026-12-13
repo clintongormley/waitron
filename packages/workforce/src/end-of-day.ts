@@ -14,7 +14,7 @@ import type {
 } from "./attendance-types.js";
 import { assertAttendanceDay, enqueueAttendanceDay } from "./attendance-state.js";
 import { readStaffActivityFacts } from "./staff-activity.js";
-import { readPlannedAttendanceShifts } from "./attendance-rota.js";
+import { readPlannedAttendanceShifts, retireObsoleteRotaQuestions } from "./attendance-rota.js";
 import { mergeAttendanceQuestions, upsertAttendanceQuestion } from "./attendance-questions.js";
 import { readNotWorkingAnswers } from "./attendance-not-working.js";
 import { compareFacts, factEvidence, isStaffEvidence, staffEndpoint } from "./attendance-keys.js";
@@ -493,6 +493,8 @@ export async function recheckAttendanceDay(
     .from(attendanceDays)
     .where(eq(attendanceDays.id, scope.attendanceDayId));
   const day = { businessDay: work!.businessDay, startAt: work!.startAt, endAt: work!.endAt };
+  // An answer can reopen a rota question merged into its card after that shift left the rota.
+  await retireObsoleteRotaQuestions(tx, day);
   // The day cannot be checked before it ends; marking it changed leaves it to the end-of-day check.
   if (scope.now.getTime() < instant(day.endAt)) return enqueueAttendanceDay(tx, day);
   await processAttendanceDay(tx, {

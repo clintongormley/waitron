@@ -396,3 +396,63 @@ it("the gap's next question follows its earliest till use, whatever order the us
     `activity:2026-01-05:after:start:from:order:staff:r2:first:${earlier}`,
   ]);
 });
+
+describe("a rota shift that joined a till use's card and then left the rota", () => {
+  const at = "2026-01-05T18:10:00.000Z";
+  const planned = () => f.run((tx) => api.readPlannedAttendanceShifts(tx, f.day()));
+  async function joinedCard() {
+    await f.process({ facts: use(at) });
+    const versionId = await f.run(async (tx) => {
+      const id = await f.backend.createRosterVersion(tx, { period: "2026-01-05" });
+      await f.backend.addShift(tx, {
+        versionId: id,
+        personId: f.personId,
+        startsAt: "2026-01-05T17:00:00Z",
+        endsAt: "2026-01-05T23:30:00Z",
+        startsOffsetMinutes: 0,
+        endsOffsetMinutes: 0,
+      });
+      await f.backend.publishRoster(tx, { versionId: id });
+      return id;
+    });
+    await f.process({ facts: use(at), planned: await planned() });
+    return versionId;
+  }
+  async function answerCard() {
+    const [question] = await f.questions();
+    expect(question!.shiftKey).toBe("activity:2026-01-05:after:start");
+    await answerNotWorking(question!.id);
+  }
+  const pendingMail = async () =>
+    (await attendanceMailRows(f.suite.db))
+      .filter((row) => row.status === "pending")
+      .map((row) => row.questionId);
+
+  it("is asked once, under its current id, when the week was published again at the same times", async () => {
+    const versionId = await joinedCard();
+    const shiftId = await f.run(async (tx) => {
+      const copy = await f.backend.copyPublishedToDraft(tx, { versionId });
+      await f.backend.publishRoster(tx, { versionId: copy.versionId });
+      return [...copy.shiftIds.values()][0]!;
+    });
+    await f.process({ facts: use(at), planned: await planned() });
+    await answerCard();
+    expect(await open()).toEqual([{ key: `rota:${shiftId}`, evidence: [] }]);
+    const [asked] = await f.questions();
+    expect(await pendingMail()).toEqual([asked!.id]);
+  });
+
+  it("is not asked when the week was published again without it", async () => {
+    const versionId = await joinedCard();
+    await f.run(async (tx) => {
+      const copy = await f.backend.copyPublishedToDraft(tx, { versionId });
+      const [shiftId] = copy.shiftIds.values();
+      await f.backend.removeShift(tx, { shiftId: shiftId! });
+      await f.backend.publishRoster(tx, { versionId: copy.versionId });
+    });
+    await f.process({ facts: use(at), planned: await planned() });
+    await answerCard();
+    expect(await open()).toEqual([]);
+    expect(await pendingMail()).toEqual([]);
+  });
+});
