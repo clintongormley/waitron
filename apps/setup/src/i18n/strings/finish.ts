@@ -4,6 +4,7 @@ export const finishEn = {
   "mode_pill.demo": "Demo",
   "mode_pill.prepare": "Preparation",
   "mode_pill.live": "Live",
+  "mode_pill.not_live": "Preparation or demo",
 
   "provisioning.heading": "Provisioning this box",
   "provisioning.setting_up": "Setting up {legalName}",
@@ -123,6 +124,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "mode_pill.demo": "Demostración",
   "mode_pill.prepare": "Preparación",
   "mode_pill.live": "En vivo",
+  "mode_pill.not_live": "Preparación o demostración",
 
   "provisioning.heading": "Configurando este servidor",
   "provisioning.setting_up": "Configurando {legalName}",
@@ -248,6 +250,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "mode_pill.demo": "Demostració",
   "mode_pill.prepare": "Preparació",
   "mode_pill.live": "Real",
+  "mode_pill.not_live": "Preparació o demostració",
 
   "provisioning.heading": "S’està configurant aquest servidor",
   "provisioning.setting_up": "S’està configurant {legalName}",

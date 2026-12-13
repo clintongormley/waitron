@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { setLocale } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
 import { modePill } from "./mode-pill.js";
 import "./screens/done-screen.js";
 import "./screens/provisioning-screen.js";
@@ -55,6 +55,7 @@ describe("modePill", () => {
     ["demo", "neutral"],
     ["prepare", "neutral"],
     ["live", "success"],
+    ["not-live", "neutral"],
     ["someday", "neutral"],
   ] as const)("draws the mode %s as one status badge in the %s tone", (mode, tone) => {
     const pill = rendered(mode) as HTMLElement & { tone?: string };
@@ -76,5 +77,13 @@ describe("modePill", () => {
     expect(rendered(mode).textContent).toBe(english);
     setLocale("es-ES");
     expect(rendered(mode).textContent).toBe(spanish);
+  });
+
+  it("names the mode not-live as Preparation or demo, and in Spanish in the catalogue's words", () => {
+    expect(rendered("not-live").textContent).toBe("Preparation or demo");
+    const spanish = t("mode_pill.not_live", "es-ES");
+    expect(spanish).not.toBe("Preparation or demo");
+    setLocale("es-ES");
+    expect(rendered("not-live").textContent).toBe(spanish);
   });
 });

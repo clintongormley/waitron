@@ -8,7 +8,8 @@ const MODE_NAMES = {
   demo: "mode_pill.demo",
   prepare: "mode_pill.prepare",
   live: "mode_pill.live",
-} as const satisfies Record<ProvisionBody["mode"], StringKey>;
+  "not-live": "mode_pill.not_live",
+} as const satisfies Record<ProvisionBody["mode"] | "not-live", StringKey>;
 
 export function modePill(mode: string | undefined, testId: string): TemplateResult {
   const label =
