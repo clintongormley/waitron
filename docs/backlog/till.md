@@ -749,7 +749,7 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 ## A2043. The Counter and the zones on a phone
 
 The owner, 13 December 2026, 16:49–17:15, on an Android phone: a preproduction box's Counter
-("Mostrador") and the demo venue. It changes A1988-2 PRs 2 and 3
+("Mostrador") and the demo venue. It changes A1988-2 PRs 2, 3 and 6
 (`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and two 9 December decisions of the
 A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each fault on main first.
 
@@ -764,8 +764,8 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   temporary, when your basket isn't empty. it's not for things that have been sent to the kitchen or
   paid." Remove the name from every way an order is parked, including the Counter payment's Hold
   window if that is the same thing. The name the Pay or Send check asks for, where no numbered ticket
-  prints, is not a park name and stays. Settle the bill sheet's Name this order (A1988-2 PR 6) on an
-  unsent basket against these words.
+  prints, is not a park name and stays. In A1988-2 PR 6, show **Name this order** only to correct
+  that collection name on an unsent order (watcher, 13 December 19:23).
 - **Back.** On the owner's phone, Back from a Counter order with a basket opened the browser's "Leave
   site?" box, and Leave left Waitron (to another box's till in that tab). Back does what the house
   does, also when the order is the tab's first page.

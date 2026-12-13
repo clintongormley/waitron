@@ -63,18 +63,21 @@ Base `1ee01bd4dd` includes #5953's shared column and bill sheet.
 
 ### Revised cuts · estimated product/test lines added or changed
 
-2. **Mount the column and match dishes** (300/280). `S/counter-order-column.ts` only mounts
+**One line per dish** (1h45, 70/100) comes before PR 2. In `W/order-menu-browser.ts` and
+`W/menu-browser.ts`, extend matching to saved, editable unsent rows. Use the existing portion save
+in `state/counter-portion-rows.ts`. Keep sent and unread rows out of matching. Use the table's
+distinctions for variants, options, extras, notes, measured dishes, set menus and split rows.
+Check fresh and reopened baskets, different answers and sent lines in `S/till-counter-screen.test.ts`.
+Check a repeat tap after backing out of Pay in `till-app-counter-pay-window-back.test.ts`.
+
+2. **Mount the column** (2h45, 230/180). `S/counter-order-column.ts` only mounts
    `S/order-column` and supplies title, footer and ⋮. In `S/till-counter-screen.ts` and `W/till-shell.ts`,
    show the counter-named house and New order or number on one line. Remove the Counter and zone
    subtitle. Keep the wide menu on the left.
-   Put the zone name and ☰ on the list only. On a wide till the house also reaches sign-in, lock and the logo on that list. In
-   `W/order-menu-browser.ts` and `W/menu-browser.ts`, extend matching to saved, editable unsent rows, including after Pay Back and reopening a park.
-   Use the existing portion save in `state/counter-portion-rows.ts`. Keep sent and unread rows out
-   of matching. Use the table's distinctions for variants, options, extras, notes, measured dishes,
-   set menus and split rows.
-   `S/till-counter-screen.{layout.test,test}.ts` and `till-app-counter-back-link.test.ts` cover the
-   heading and bar at 390 and 1024 px, fresh, reopened and Pay Back matches, different answers and sent lines.
-3. **Park on leaving** (230/230). Route the house and Back from the order to one leave action in
+   Put the zone name and ☰ on the list only. On a wide till the house also reaches sign-in, lock and the logo on that list.
+   `S/till-counter-screen.layout.test.ts` and `till-app-counter-back-link.test.ts` cover the
+   heading and bar at 390 and 1024 px.
+3. **Park on leaving** (2h55, 230/230). Route the house and Back from the order to one leave action in
    `till-tab-switch.ts`, `till-navigation.ts` and `S/till-counter-placement.ts`, wired in `till-app.ts`.
    Seed a same-document list entry for a first-page order before editing. Back closes Pay or a
    child window first. Empty goes straight to the same list. Unpaid and unsent saves once before
@@ -92,14 +95,18 @@ Base `1ee01bd4dd` includes #5953's shared column and bill sheet.
    and reopen with the collection answer intact. Assert one save and no kitchen or tender request.
    Check unnamed parked rows and part-paid visibility in `S/till-counter-floor.test.ts`.
    Keep `till-app.ts` flat or smaller.
-6. **Bill actions** (240/210). Keep Discard last in `S/counter-bill-actions.ts`'s shared bill sheet.
-   Omit **Name this order** on unsent baskets. The box accepts label writes only on open orders
-   (`working-order-edit-state.ts:224`). Pending watcher clearance, omit the row on sent bills too.
-   Leave the box unchanged. Staff still enter a collection name at Pay or Send where required.
-   Reuse `held.move_to_table`. `S/till-counter-screen.menu.test.ts` checks the rows and Discard.
+6. **Bill actions** (2h50, 240/210). Keep Discard last in `S/counter-bill-actions.ts`'s shared bill sheet.
+   Show **Name this order** only on an unsent order with a collection name from Pay or Send.
+   Reuse `W/bill-name-dialog.ts` and the existing save to correct a typo. The check skips a
+   nonblank name (`state/counter-round.ts:188`). Leave the box unchanged.
+   Reuse `held.move_to_table`. In `S/till-counter-screen.menu.test.ts` check correction, the absent
+   row on unnamed and sent orders, and Discard.
    `till-app-deferred-close.test.ts` still covers Defer payment.
 
 PR 5 keeps its refusal inside `assertBillHasNoUnsent`. PR 7 keeps `W/pay-receipt-language.ts`.
 Update both table-service guides, `shared-pieces.md` and `design-system.md` with the affected cuts.
 The PRs' `Design rule change:` lines record that wide Counter orders lose the bar while wide table
 orders keep it, and leaving a reopened park saves edits without offering Discard changes.
+
+Design rule change: In PR 3 remove the full-size Park button before Pay or Send from the Counter
+footer in DESIGN.md. The house and Back park an unpaid, unsent basket automatically.
