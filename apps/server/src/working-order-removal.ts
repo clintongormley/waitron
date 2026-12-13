@@ -260,7 +260,7 @@ export async function deleteDishes(
         )
     ).map(({ id }) => id),
   );
-  // Grouping leaves a kept dish where it is, so one inside a set menu would keep the menu's charge.
+  // Grouping counts a dish inside a set menu as still sold, so the menu would keep its charge.
   if (filed.size > 0) {
     const [inSetMenu] = await tx
       .select({ id: workingOrderLines.id })

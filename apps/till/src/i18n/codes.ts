@@ -49,8 +49,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "set_menu.dish_on_reopened_bill": {
     en: "A dish in a set menu could not be taken off a reopened bill.",
     es: "No se pudo quitar de una cuenta reabierta un plato que va en un menú.",
-    "ca-ES": "No s’ha pogut treure d’un compte reobert un plat que va en un menú tancat.",
-    "ca-ES-valencia": "No s’ha pogut llevar d’un compte reobert un plat que va en un menú tancat.",
+    "ca-ES": "No s’ha pogut treure d’un compte reobert un plat que forma part d’un menú tancat.",
+    "ca-ES-valencia":
+      "No s’ha pogut llevar d’un compte reobert un plat que forma part d’un menú tancat.",
   },
   "sale.empty_basket": {
     en: "This order has no items.",

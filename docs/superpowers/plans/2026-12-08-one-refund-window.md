@@ -861,7 +861,7 @@ the latest version, and the receipt's payment lines.
   basket, moves and Pay for items, and grouping leaves it as it is. Taking all of a dish that sits
   inside a set menu is refused `set_menu.dish_on_reopened_bill`
   (`apps/server/src/reopened-set-menu-cancel.test.ts`); this task's "a set menu's course removed"
-  case lifts that refusal.
+  case must lift that refusal.
 - **A dish moved off a reopened bill in a closed party** (2026-12-12, measured by the review of PR
   2a-ii-a) lands on a new open bill in that party, where cancelling a dish, moving it back and Print
   the bill all answer `party.not_open`. This task makes the guard
