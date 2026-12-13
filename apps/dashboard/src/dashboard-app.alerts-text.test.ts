@@ -1,7 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtToast } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, timesAcrossLines } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  firstInAlertRows,
+  mountWidget,
+  textInAlertRows,
+  timesAcrossLines,
+} from "./widgets/test-helpers.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import "./dashboard-app.js";
 import { setLocale } from "./i18n/t.js";
@@ -108,10 +114,9 @@ it.each([
     await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
     for (const [index, row] of [...table.shadowRoot!.querySelectorAll("tbody tr")].entries()) {
-      const message = row.querySelector<HTMLElement>('[part="phone-row-title"]')!;
-      const details = row.querySelector<HTMLElement>('[part="phone-row-detail"]')!;
-      const action = row
-        .querySelector('[data-test="alert-handle"]')!
+      const message = firstInAlertRows(row, "[data-test=alert-words]")!;
+      const details = firstInAlertRows(row, "[data-test=alert-details]")!;
+      const action = firstInAlertRows(row, '[data-test="alert-handle"]')!
         .shadowRoot!.querySelector("button")!
         .getBoundingClientRect();
       expect(action.left).toBeGreaterThanOrEqual(box.left);
@@ -124,10 +129,11 @@ it.each([
       expect(linesOf(details).length).toBeGreaterThan(0);
       const lines = [...linesOf(message), ...linesOf(details)];
       expect(lines.length).toBeGreaterThan(1);
+      const shown = textInAlertRows(row);
       for (const line of lines) {
-        expect(line.left, row.textContent!).toBeGreaterThanOrEqual(box.left);
-        expect(line.right, row.textContent!).toBeLessThanOrEqual(box.right);
-        expect(line.bottom, row.textContent!).toBeLessThanOrEqual(action.top);
+        expect(line.left, shown).toBeGreaterThanOrEqual(box.left);
+        expect(line.right, shown).toBeLessThanOrEqual(box.right);
+        expect(line.bottom, shown).toBeLessThanOrEqual(action.top);
       }
       expect(details.textContent).toContain(areaLabel(alerts[index]!.area));
     }

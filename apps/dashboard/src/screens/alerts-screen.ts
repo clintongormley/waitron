@@ -10,7 +10,6 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import {
-  phoneRowJoined,
   phoneRowLabelled,
   type PhoneRowSummary,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
@@ -43,6 +42,7 @@ import {
   wholeTimesStyles,
 } from "../widgets/alert-format.js";
 import { tableTextLinkStyles } from "../widgets/table-text-link.js";
+import "../widgets/alert-row.js";
 
 const VIEWS = ["open", "handled"] as const;
 type View = (typeof VIEWS)[number];
@@ -82,10 +82,6 @@ export class AlertsScreen extends LitElement {
           )
         );
         overflow-wrap: anywhere;
-      }
-      wt-data-table[phone-rows]::part(alert-message) {
-        max-inline-size: none;
-        font-weight: var(--wt-font-weight-normal);
       }
       wt-data-table::part(alert-actions) {
         display: flex;
@@ -193,8 +189,8 @@ export class AlertsScreen extends LitElement {
       .catch(() => undefined);
   }
 
-  async #handle(alert: AlertView, incidentId: string): Promise<void> {
-    this.busyKey = alert.key;
+  async #handle(key: string, incidentId: string): Promise<void> {
+    this.busyKey = key;
     this.actionError = null;
     try {
       await markAlertHandled(this.api, incidentId);
@@ -212,46 +208,37 @@ export class AlertsScreen extends LitElement {
     );
   }
 
-  #alertWords(alert: AlertView, caseLink: FilingCaseLink | undefined) {
-    return renderAlertMessage(
-      alert,
-      caseLink,
-      (href, label) => html`<a href=${href} part="table-text-link">${label}</a>`,
-    );
-  }
+  #onRowHandle = (event: CustomEvent<{ incidentId: string; key: string }>): void => {
+    event.stopPropagation();
+    void this.#handle(event.detail.key, event.detail.incidentId);
+  };
 
   #alertCell(alert: AlertView, caseLink: FilingCaseLink | undefined): TemplateResult {
     const from = sourceLabel(alert);
     return html`<span part="alert-message"
-      >${this.#alertWords(alert, caseLink)}${
+      >${renderAlertMessage(
+        alert,
+        caseLink,
+        (href, label) => html`<a href=${href} part="table-text-link">${label}</a>`,
+      )}${
         hasAlertMessage(alert.code) ? nothing : html`<br />${alert.code}`
       }<br />${severityLabel(alert.severity)}${from === "" ? nothing : html` · ${from}`}</span
     >`;
   }
 
-  #phoneRow(
-    end: (alert: AlertView) => TemplateResult | typeof nothing,
-  ): PhoneRowSummary<AlertView> {
+  /** `handled` gives a handled alert's line, and leaves the row without buttons. */
+  #phoneRow(handled?: (alert: AlertView) => TemplateResult): PhoneRowSummary<AlertView> {
     const openIds = openFilingCaseIds(this.open);
-    return (alert) => {
-      const area = areaLabel(alert.area);
-      const from = sourceLabel(alert);
-      return {
-        title: html`<span part="alert-message"
-          >${this.#alertWords(alert, filingCaseLink(alert, openIds, this.canOpen))}</span
-        >`,
-        detail: phoneRowJoined(
-          [
-            hasAlertMessage(alert.code) ? "" : alert.code,
-            severityLabel(alert.severity),
-            area,
-            from === area ? "" : from,
-            end(alert),
-          ],
-          " · ",
-        ),
-      };
-    };
+    return (alert) => ({
+      title: html`<dashboard-alert-row
+        .alert=${alert}
+        .openIds=${openIds}
+        .canOpen=${this.canOpen}
+        .handled=${handled?.(alert) ?? null}
+        .offersButtons=${handled === undefined}
+        ?busy=${this.busyKey === alert.key}
+      ></dashboard-alert-row>`,
+    });
   }
 
   #alertText(alert: AlertView, caseLink: FilingCaseLink | undefined): string {
@@ -296,10 +283,6 @@ export class AlertsScreen extends LitElement {
     };
   }
 
-  #sinceTime(since: string, part: string): TemplateResult {
-    return html`<time part=${part} datetime=${since}>${formatAlertTime(since)}</time>`;
-  }
-
   #openColumns(): DataTableColumn<AlertView>[] {
     return [
       this.#alertColumn(),
@@ -308,13 +291,16 @@ export class AlertsScreen extends LitElement {
         key: "since",
         label: t("alerts.col_since"),
         choosable: "shown",
-        cell: (a) => (a.since === null ? nothing : this.#sinceTime(a.since, "alert-since")),
+        cell: (a) =>
+          a.since === null
+            ? nothing
+            : html`<time part="alert-since" datetime=${a.since}>${formatAlertTime(a.since)}</time>`,
       },
       {
         key: "buttons",
         label: t("alerts.col_actions"),
         pinned: "end",
-        belowPhoneRow: true,
+        hiddenOnPhone: true,
         cell: (a) => {
           const incidentId = incidentIdOf(a);
           const screen = screenTargetOf(a, this.canOpen);
@@ -328,7 +314,7 @@ export class AlertsScreen extends LitElement {
                     variant="secondary"
                     data-test="alert-handle"
                     ?loading=${this.busyKey === a.key}
-                    @click=${() => void this.#handle(a, incidentId)}
+                    @click=${() => void this.#handle(a.key, incidentId)}
                     >${t("alerts.mark_handled")}</wt-button
                   >`
             }${
@@ -422,7 +408,8 @@ export class AlertsScreen extends LitElement {
             aria-label=${t("alerts.tab_open")}
             .rows=${this.open}
             .columns=${this.#openColumns()}
-            .phoneRow=${this.#phoneRow((a) => (a.since === null ? nothing : this.#sinceTime(a.since, "time")))}
+            .phoneRow=${this.#phoneRow()}
+            @wt-alert-handle=${this.#onRowHandle}
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.openLoading}
             .loadingMessage=${t("alerts.loading")}
@@ -456,6 +443,7 @@ export class AlertsScreen extends LitElement {
             .rows=${this.handled}
             .columns=${this.#handledColumns()}
             .phoneRow=${this.#phoneRow((a) => phoneRowLabelled(t("alerts.col_handled"), this.#handledText(a, unbrokenAlertTime).trim()))}
+            @wt-alert-handle=${this.#onRowHandle}
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.handledLoading}
             .loadingMessage=${t("alerts.loading")}

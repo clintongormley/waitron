@@ -79,6 +79,8 @@ export class AlertRow extends LitElement {
   @property({ attribute: false }) openIds: ReadonlySet<unknown> = new Set();
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @property({ type: Boolean }) busy = false;
+  /** False for a list of alerts already handled. */
+  @property({ attribute: false }) offersButtons = true;
   /** A line under the grey one, such as who handled the alert. */
   @property({ attribute: false }) handled: TemplateResult | null = null;
 
@@ -102,7 +104,7 @@ export class AlertRow extends LitElement {
     const from = sourceLabel(alert);
     const when = formatAlertTime(alert.since);
     const shown = [severityLabel(alert.severity), area, from === area ? "" : from];
-    return html`<span class="meta"
+    return html`<span class="meta" data-test="alert-details"
       >${shown.filter((item) => item !== "").join(DOT)}${
         when ? html`${DOT}<span class="time">${when}</span>` : nothing
       }</span
@@ -111,10 +113,11 @@ export class AlertRow extends LitElement {
 
   override render(): TemplateResult {
     const alert = this.alert;
-    const incidentId = incidentIdOf(alert);
-    const screen = screenTargetOf(alert, this.canOpen);
+    const buttons = this.offersButtons;
+    const incidentId = buttons ? incidentIdOf(alert) : null;
+    const screen = buttons ? screenTargetOf(alert, this.canOpen) : null;
     return html`<div class="row" data-severity=${alert.severity} data-test="alert-item">
-      <span
+      <span data-test="alert-words"
         >${renderAlertMessage(
           alert,
           filingCaseLink(alert, this.openIds, this.canOpen),
@@ -128,9 +131,9 @@ export class AlertRow extends LitElement {
             }),
         )}</span
       >
-      ${hasAlertMessage(alert.code) ? nothing : html`<span class="meta">${alert.code}</span>`}
+      ${hasAlertMessage(alert.code) ? nothing : html`<span class="meta" data-test="alert-code">${alert.code}</span>`}
       ${this.#details()}
-      ${this.handled === null ? nothing : html`<span class="meta">${this.handled}</span>`}
+      ${this.handled === null ? nothing : html`<span class="meta" data-test="alert-handled">${this.handled}</span>`}
       ${
         incidentId === null
           ? nothing
@@ -156,7 +159,7 @@ export class AlertRow extends LitElement {
             >`
       }
       ${
-        this.canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert)
+        buttons && this.canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert)
           ? html`<wt-button
               size="sm"
               variant="secondary"

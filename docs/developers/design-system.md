@@ -1250,8 +1250,8 @@ of direct buttons uses another key. Other guards: the pinned cases in `wt-data-t
 `wt-data-table.a11y.test.ts`; `wt-data-table.scaled.test.ts` for the pinned cell's leading line, at
 150% only; and a phone-width case per dashboard table, most built on `expectRowMenusOnScreen`
 (`packages/ui/src/test-helpers.ts`), except the in-use products table, whose column holds a button and
-which checks it by hand, and Alerts, whose buttons sit under the row's details on a phone
-(`belowPhoneRow`) and which checks them there.
+which checks it by hand, and Alerts, whose phone rows draw their buttons inside the shared alert row
+(`hiddenOnPhone` leaves the column out) and which checks them there.
 
 **What the guard does not see.** `scripts/pinned-actions-column.test.ts` misses a key not written as
 the literal `key: "actions"` (a variable, a shorthand, a computed name, an `as const`). It does not
@@ -1305,14 +1305,14 @@ and tables with fewer than two movable columns. Browser tests check each added c
 For a dashboard list, give the table a `phoneRow(row, context)` callback that returns `title` and optional
 `end` and `detail` content. The second argument is the same context passed to a regular cell. Set `phoneRowLabel` if the summary needs a different heading from the
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
-row controls and its pinned end columns, except one set to `belowPhoneRow` (below). For a detail that names its value, such as “Works in: Kitchen”,
+row controls and its pinned end columns, except one set to `hiddenOnPhone` (below). For a detail that names its value, such as “Works in: Kitchen”,
 `phoneRowLabelled(label, value)` from `wt-data-table-phone-row.ts` keeps the label whole and beside
 the value’s first word. If the two together are wider than the line, the word splits.
 `phoneRowJoined(items, separator)` from the same file puts `", "` between names or `" · "` between
 details, skips empty items and returns `nothing` when none are left. A line breaks after a separator,
 never before it, unless a button or one long word before it fills the line. Top-level rows without an expand control start at the usual
 text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
-Set `belowPhoneRow: true` on a `pinned: "end"` column to draw its cell in a wrapping line under the phone row’s details instead of beside them, for buttons with words; the wide table is unchanged. Return `nothing` from a cell with nothing to draw, since even an empty element leaves a gap. Flat tables only: a table with expandable rows does not draw the cell on a phone.
+Set `hiddenOnPhone: true` on a `pinned: "end"` column to leave it out of the phone row when the summary draws the same controls itself, as Alerts does with `dashboard-alert-row`; the wide table keeps it.
 Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
 under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional
 `disclosure.detail` stays beside the count. Use `disclosure.description` to name the row while leaving the count as the button’s label. The table keeps the row’s own
@@ -1324,8 +1324,7 @@ children to show, the count is text.
 Headings remain accessible and appear when focused. The search field indicates focus with its own border. Filters, search, sort and saved column choices still use the table’s regular columns. The column chooser
 appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
 table while retaining its search, sort, filters and column choices. The fixed phone summary keeps
-its heading and its pinned end columns, or a `belowPhoneRow` column’s buttons under the details,
-regardless of that list.
+its heading and its pinned end columns, except a `hiddenOnPhone` one, regardless of that list.
 
 Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
 `numeric: true`. Sort on the raw number, even when the displayed value contains a currency sign or
@@ -2455,6 +2454,14 @@ the `bell` icon and a `wt-count-badge` in its `badge` slot) sits immediately bef
 While there are open alerts, the trigger's accessible name includes the count, because the badge has
 no name of its own. The new-alerts `wt-toast` is not drawn while a window or the
 account menu is open and appears, with its full countdown, once it closes.
+
+The bell and the Alerts page's phone rows draw each alert with `dashboard-alert-row`
+(`apps/dashboard/src/widgets/alert-row.ts`). Give it the alert, the open filing-case ids from
+`openFilingCaseIds` over the whole list, `canOpen` and `busy`; `handled` adds a line under the grey
+one, and `offersButtons = false` draws no buttons, for a list of handled alerts. Its Mark handled
+sends `wt-alert-handle` with `{ incidentId, key }` and carries `data-keep-open`, so a `wt-row-actions`
+panel stays open; Go to sends `wt-alert-go-to` with the destination. The parent runs the action and
+passes `busy` back. It carries its own styles, so it keeps its look inside a `wt-data-table` cell.
 
 Help (`wt-help-switch`) stays on while moving between screens and goes off whenever the dashboard
 returns to the sign-in screen (`#returnToLogin`, `apps/dashboard/src/dashboard-app.ts`).

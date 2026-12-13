@@ -769,3 +769,11 @@ export function focusInAlertRows(root: ShadowRoot): Element | null {
 export function firstInAlertRows(root: ParentNode, selector: string): HTMLElement | null {
   return inAlertRows(root, selector)[0] ?? null;
 }
+
+/** What `node` shows, read inside each `dashboard-alert-row` in it too. */
+export function textInAlertRows(node: Node): string {
+  if (node instanceof Element && node.localName === "dashboard-alert-row")
+    return textInAlertRows(node.shadowRoot!);
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  return [...node.childNodes].map(textInAlertRows).join("");
+}

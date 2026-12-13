@@ -5555,104 +5555,41 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
   });
 });
 
-const handled = vi.fn();
-const handleColumn = (cell: DataTableColumn<Row>["cell"]) => ({
+const handleColumn = {
   key: "handle",
   label: "Actions",
   pinned: "end" as const,
-  cell,
-});
-const handleButton = (row: Row) =>
-  html`<wt-button @click=${() => handled(row.id)}>Mark handled</wt-button>`;
+  cell: () => html`<wt-button>Mark handled</wt-button>`,
+};
 const withHandle = (column: DataTableColumn<Row>) => ({
   ...phoneList,
   columns: [columns[0]!, columns[1]!, column],
 });
-const boxIn = (el: WtDataTable<Row>, selector: string, row = "b") =>
-  el
-    .shadowRoot!.querySelector(`tbody tr[data-row-key="${row}"] ${selector}`)!
-    .getBoundingClientRect();
+const pinnedCells = (el: WtDataTable<Row>) =>
+  el.shadowRoot!.querySelectorAll('tbody tr[data-row-key="b"] td[data-pinned="end"]');
 
-test("draws a pinned cell marked for it under a phone row's details, and at the row's end in the wide table", async () => {
+test("leaves a pinned column marked for it out of a phone row, and pins it at the end of the wide table", async () => {
   await inWindow(390, 844, async () => {
-    handled.mockClear();
-    const el = await table(withHandle({ ...handleColumn(handleButton), belowPhoneRow: true }));
-    const root = el.shadowRoot!;
+    const el = await table(withHandle({ ...handleColumn, hiddenOnPhone: true }));
+    expect(el.hasAttribute("phone-rows")).toBe(true);
     expect(headers(el)).toEqual(["Name"]);
-    expect(boxIn(el, "wt-button").top).toBeGreaterThan(
-      boxIn(el, '[part="phone-row-detail"]').bottom,
-    );
-    expect(boxIn(el, "wt-button").left).toBe(boxIn(el, '[part="phone-row-title"]').left);
-    const scroll = root.querySelector(".scroll")!;
-    expect(boxIn(el, '[part="phone-row-top"]').width).toBe(scroll.clientWidth);
-    await userEvent.click(root.querySelector('tr[data-row-key="b"] wt-button')!);
-    expect(handled.mock.calls).toEqual([["b"]]);
+    expect(el.shadowRoot!.querySelector("tbody wt-button")).toBeNull();
+    expect(pinnedCells(el)).toHaveLength(0);
 
     await page.viewport(1000, 844);
     await expect.poll(() => el.hasAttribute("phone-rows")).toBe(false);
     await el.updateComplete;
     expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
-    const button = boxIn(el, "wt-button");
-    const cells = [...root.querySelectorAll('tbody tr[data-row-key="b"] td')];
-    const count = cells[1]!.getBoundingClientRect();
-    expect(button.left).toBeGreaterThanOrEqual(count.right);
-    expect(button.top).toBeLessThan(count.bottom);
-    expect(button.bottom).toBeGreaterThan(count.top);
+    expect(pinnedCells(el)).toHaveLength(1);
+    expect(pinnedCells(el)[0]!.querySelector("wt-button")).not.toBeNull();
   });
 });
 
-test("keeps a pinned cell without the mark beside a phone row's details", async () => {
+test("keeps a pinned column without the mark beside a phone row's details", async () => {
   await inWindow(390, 844, async () => {
-    const el = await table(withHandle(handleColumn(handleButton)));
-    const button = boxIn(el, "wt-button");
+    const el = await table(withHandle(handleColumn));
     expect(headers(el)).toEqual(["Name", "Actions"]);
-    expect(button.left).toBeGreaterThanOrEqual(boxIn(el, '[part="phone-row-top"]').right);
-    expect(button.top).toBeLessThan(boxIn(el, '[part="phone-row-detail"]').bottom);
-  });
-});
-
-test("wraps the controls under a phone row's details with a gap between them", async () => {
-  await inWindow(320, 844, async () => {
-    const el = await table(
-      withHandle({
-        ...handleColumn(
-          () =>
-            html`<wt-button id="first">Mark handled</wt-button
-              ><wt-button id="second">Go to Cash drawer sessions</wt-button>`,
-        ),
-        belowPhoneRow: true,
-      }),
-    );
-    const first = boxIn(el, "#first");
-    const second = boxIn(el, "#second");
-    const gap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
-    expect(second.left).toBe(first.left);
-    expect(second.top - first.bottom).toBeCloseTo(gap, 0);
-    const scroll = el.shadowRoot!.querySelector(".scroll")!;
-    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-  });
-});
-
-test("leaves no gap under a phone row's details when the marked cell is empty", async () => {
-  await inWindow(390, 844, async () => {
-    const heights = (el: WtDataTable<Row>) =>
-      ["a", "b"].map(
-        (row) =>
-          el.shadowRoot!.querySelector(`tbody tr[data-row-key="${row}"]`)!.getBoundingClientRect()
-            .height,
-      );
-    const [plain] = heights(await table({ ...phoneList, columns: columns.slice(0, 2) }));
-    cleanup();
-    const [empty, filled] = heights(
-      await table(
-        withHandle({
-          ...handleColumn((row) => (row.id === "a" ? nothing : handleButton(row))),
-          belowPhoneRow: true,
-        }),
-      ),
-    );
-    expect(empty).toBe(plain);
-    expect(filled).toBeGreaterThan(plain! + 44);
+    expect(pinnedCells(el)).toHaveLength(1);
   });
 });
 

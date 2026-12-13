@@ -9278,17 +9278,13 @@ describe("alerts in the shell", () => {
     bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alerts-see-all]")!.click();
     await flush(el);
     const screen = el.shadowRoot!.querySelector("dashboard-alerts-screen")!;
-    await vi.waitFor(() =>
-      expect(
-        screen
-          .shadowRoot!.querySelector("[data-test=open-alerts-table]")!
-          .shadowRoot!.querySelector("[data-test=alert-handle]"),
-      ).not.toBeNull(),
-    );
-    screen
-      .shadowRoot!.querySelector("[data-test=open-alerts-table]")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=alert-handle]")!
-      .click();
+    const handle = () =>
+      firstInAlertRows(
+        screen.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!,
+        "[data-test=alert-handle]",
+      );
+    await vi.waitFor(() => expect(handle()).not.toBeNull());
+    handle()!.click();
     await vi.waitFor(() => expect(countOf(el)).toBe(0));
   });
 
@@ -9383,11 +9379,12 @@ describe("alerts in the shell", () => {
     expect(location.pathname).toBe("/orders/status/open");
     bell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=alerts-see-all]")!.click();
     await flush(el);
-    const goTo = () =>
-      el
+    const goTo = () => {
+      const table = el
         .shadowRoot!.querySelector("dashboard-alerts-screen")
-        ?.shadowRoot!.querySelector("[data-test=open-alerts-table]")
-        ?.shadowRoot!.querySelector<HTMLElement>("[data-test=alert-go-to]");
+        ?.shadowRoot!.querySelector("[data-test=open-alerts-table]")?.shadowRoot;
+      return table ? firstInAlertRows(table, "[data-test=alert-go-to]") : null;
+    };
     await vi.waitFor(() => expect(goTo()).not.toBeNull());
     goTo()!.click();
     await vi.waitFor(() =>

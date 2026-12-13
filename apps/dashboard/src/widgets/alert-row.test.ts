@@ -138,6 +138,15 @@ describe("dashboard-alert-row", () => {
     expect(q(el, "[data-test=alert-go-to]")!.textContent).toBe("Go to Backups");
   });
 
+  it("offers no buttons where the list says the alert is already dealt with", async () => {
+    const { el } = await mountRow({
+      alert: { ...event, screen: "payments" },
+      canOpen: () => true,
+      offersButtons: false,
+    });
+    expect(qa(el, "wt-button")).toEqual([]);
+  });
+
   it("leaves no space under the grey line when there is no button", async () => {
     const { el } = await mountRow({ alert: ongoing });
     const item = q(el, "[data-test=alert-item]")!;

@@ -1,7 +1,15 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, timesAcrossLines } from "../widgets/test-helpers.js";
+import { NavigationGuard } from "@waitron/ui/src/navigation-guard.js";
+import {
+  cleanupWidgets,
+  firstInAlertRows,
+  inAlertRows,
+  mountWidget,
+  textInAlertRows,
+  timesAcrossLines,
+} from "../widgets/test-helpers.js";
 import { chooseOptions, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import "@waitron/venue-service/dashboard";
@@ -67,6 +75,9 @@ const flush = async (el: AlertsScreen) => {
 };
 const rows = (el: AlertsScreen, test: string) =>
   el.shadowRoot!.querySelector(`[data-test=${test}]`)!.shadowRoot!.querySelectorAll("tbody tr");
+/** A list row's text, read inside its alert row too. */
+const rowText = (row: Element) => textInAlertRows(row);
+const inRow = (row: ParentNode, selector: string) => firstInAlertRows(row, selector);
 
 async function pageOf(width: number, height: number): Promise<void> {
   const before = { width: innerWidth, height: innerHeight };
@@ -187,7 +198,7 @@ describe("dashboard-alerts-screen", () => {
       await document.fonts.ready;
 
       const row = rows(el, "open-alerts-table")[0]!;
-      const button = row.querySelector('[data-test="alert-go-to"]')!;
+      const button = inRow(row, '[data-test="alert-go-to"]')!;
       expect(button.textContent).toBe("Ves a Estacions de preparació");
       const text = document.createRange();
       text.selectNodeContents(button);
@@ -269,7 +280,7 @@ describe("dashboard-alerts-screen", () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api: stubApi() });
     await flush(el);
     expect(rows(el, "open-alerts-table")).toHaveLength(2);
-    expect(rows(el, "open-alerts-table")[0]!.textContent).toContain(
+    expect(rowText(rows(el, "open-alerts-table")[0]!)).toContain(
       "A card refund of €12.50 has been waiting",
     );
     expect(location.pathname).toBe("/alerts/view/open");
@@ -304,11 +315,13 @@ describe("dashboard-alerts-screen", () => {
       const handledRows = rows(el, "handled-alerts-table");
       expect(handledRows).toHaveLength(2);
       const handledRow = handledRows[0]!;
-      expect(handledRow.querySelector('[part="alert-message"] a')?.getAttribute("href")).toBe(
-        allowed ? "/fiscal-filing/case/record%2Fhandled" : undefined,
-      );
-      expect(handledRow.textContent).toContain("Marta");
-      expect(handledRow.textContent?.includes("This record has a filing case.")).toBe(allowed);
+      expect(
+        inRow(handledRow, '[part="alert-message"] a, [data-test=alert-words] a')?.getAttribute(
+          "href",
+        ),
+      ).toBe(allowed ? "/fiscal-filing/case/record%2Fhandled" : undefined);
+      expect(rowText(handledRow)).toContain("Marta");
+      expect(rowText(handledRow).includes("This record has a filing case.")).toBe(allowed);
 
       const handledTable = el.shadowRoot!.querySelector('[data-test="handled-alerts-table"]')!;
       await userEvent.fill(
@@ -316,7 +329,7 @@ describe("dashboard-alerts-screen", () => {
         "this record has a filing case",
       );
       await expect.poll(() => rows(el, "handled-alerts-table").length).toBe(allowed ? 1 : 0);
-      if (allowed) expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("T1/42");
+      if (allowed) expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("T1/42");
     },
   );
 
@@ -353,7 +366,9 @@ describe("dashboard-alerts-screen", () => {
     });
     await flush(el);
     const { checked, broken } = timesAcrossLines(
-      [...rows(el, "open-alerts-table")].map((row) => row.querySelector("td")!),
+      [...rows(el, "open-alerts-table")].map(
+        (row) => inRow(row, "[data-test=alert-item]") ?? row.querySelector("td")!,
+      ),
     );
     // Forty name lengths slide the two times along the whole line.
     expect(checked).toBe(80);
@@ -460,7 +475,7 @@ describe("dashboard-alerts-screen", () => {
     await flush(el);
     expect(location.pathname).toBe("/alerts/view/handled");
     await expectLayout(el, width, "handled-alerts-table");
-    const text = rows(el, "handled-alerts-table")[0]!.textContent!;
+    const text = rowText(rows(el, "handled-alerts-table")[0]!);
     expect(text).toContain("Marta");
   });
 
@@ -482,7 +497,7 @@ describe("dashboard-alerts-screen", () => {
       await userEvent.click(handledTab);
       await flush(el);
       await expectLayout(el, width, "handled-alerts-table");
-      expect(rows(el, "handled-alerts-table")[0]!.textContent!).toContain("Marta $&");
+      expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("Marta $&");
     },
   );
 
@@ -496,10 +511,10 @@ describe("dashboard-alerts-screen", () => {
     });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
-    expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("Marta");
+    expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("Marta");
     api.liveData.invalidate([{ type: "persons", id: "p1" }]);
     await vi.waitFor(() =>
-      expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("Marta Ruiz"),
+      expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("Marta Ruiz"),
     );
   });
 
@@ -528,14 +543,12 @@ describe("dashboard-alerts-screen", () => {
     });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
-    const button = rows(el, "open-alerts-table")[0]!.querySelector<HTMLElement>(
-      "[data-test=alert-handle]",
-    )!;
+    const button = inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!;
     await userEvent.click(button);
     expect(api.markIncidentHandled).toHaveBeenCalledWith("i1");
     await vi.waitFor(() => expect(rows(el, "open-alerts-table")).toHaveLength(1));
     await vi.waitFor(() => expect(rows(el, "handled-alerts-table")).toHaveLength(2));
-    expect(rows(el, "handled-alerts-table")[0]!.textContent).toContain("Ana");
+    expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("Ana");
   });
 
   it("shows the error when marking handled fails and keeps the alert listed", async () => {
@@ -544,9 +557,7 @@ describe("dashboard-alerts-screen", () => {
     });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
-    await userEvent.click(
-      rows(el, "open-alerts-table")[0]!.querySelector<HTMLElement>("[data-test=alert-handle]")!,
-    );
+    await userEvent.click(inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")!.textContent).toBe(
       "This alert no longer exists.",
@@ -562,9 +573,10 @@ describe("dashboard-alerts-screen", () => {
     await flush(el);
     const goTo = vi.fn();
     el.addEventListener("wt-alert-go-to", goTo);
-    const button = el
-      .shadowRoot!.querySelector("[data-test=open-alerts-table]")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=alert-go-to]")!;
+    const button = firstInAlertRows(
+      el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!,
+      "[data-test=alert-go-to]",
+    )!;
     await userEvent.click(button);
     expect(goTo.mock.calls[0]![0].detail).toEqual({ screen: "backup" });
   });
@@ -593,18 +605,20 @@ describe("dashboard-alerts-screen", () => {
       });
       await flush(el);
       const [heldRow, plainRow] = [...rows(el, "open-alerts-table")];
-      expect(heldRow!.querySelector("[data-test=alert-handle]")).not.toBeNull();
-      const goTo = heldRow!.querySelector<HTMLElement>("[data-test=alert-go-to]")!;
+      expect(inRow(heldRow!, "[data-test=alert-handle]")).not.toBeNull();
+      const goTo = inRow(heldRow!, "[data-test=alert-go-to]")!;
       expect(goTo.textContent!.trim()).toBe(label);
-      const handleBox = heldRow!
-        .querySelector("[data-test=alert-handle]")!
+      const handleBox = inRow(heldRow!, "[data-test=alert-handle]")!
         .shadowRoot!.querySelector("button")!
         .getBoundingClientRect();
       const goToBox = goTo.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-      expect(goToBox.left - handleBox.right, "the two buttons do not touch").toBeGreaterThan(0);
+      expect(
+        Math.max(goToBox.left - handleBox.right, goToBox.top - handleBox.bottom),
+        "the two buttons do not touch",
+      ).toBeGreaterThan(0);
       // An event that names no screen still offers only Mark handled.
-      expect(plainRow!.querySelector("[data-test=alert-handle]")).not.toBeNull();
-      expect(plainRow!.querySelector("[data-test=alert-go-to]")).toBeNull();
+      expect(inRow(plainRow!, "[data-test=alert-handle]")).not.toBeNull();
+      expect(inRow(plainRow!, "[data-test=alert-go-to]")).toBeNull();
       const emitted = vi.fn();
       el.addEventListener("wt-alert-go-to", emitted);
       await userEvent.click(goTo);
@@ -621,9 +635,10 @@ describe("dashboard-alerts-screen", () => {
     await flush(el);
     expect(rows(el, "open-alerts-table")).toHaveLength(2);
     expect(
-      el
-        .shadowRoot!.querySelector("[data-test=open-alerts-table]")!
-        .shadowRoot!.querySelector("[data-test=alert-go-to]"),
+      firstInAlertRows(
+        el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!,
+        "[data-test=alert-go-to]",
+      ),
     ).toBeNull();
   });
 
@@ -760,8 +775,8 @@ describe("dashboard-alerts-screen", () => {
       await flush(el);
       await expectLayout(el, width);
       const [worded, raw] = rows(el, "open-alerts-table");
-      expect(raw!.textContent).toContain("vendor.unmapped_check");
-      expect(worded!.textContent).not.toContain("payment.refund_unresolved");
+      expect(rowText(raw!)).toContain("vendor.unmapped_check");
+      expect(rowText(worded!)).not.toContain("payment.refund_unresolved");
     },
   );
 
@@ -843,6 +858,11 @@ describe("the alerts at phone width", () => {
   }
   afterEach(() => window.scrollTo(0, 0));
 
+  /** The alert row a list row draws, and its parts. */
+  const alertRow = (row: Element) => row.querySelector<HTMLElement>("dashboard-alert-row")!;
+  const rowPart = (row: Element, part: "item" | "words" | "details" | "code" | "handled") =>
+    inRow(row, `[data-test=alert-${part}]`)!;
+
   it("gives an alert's words the whole row in normal weight, without breaking a word", async () => {
     setLocale("ca-ES");
     const { shown } = await mountPhone([
@@ -854,21 +874,45 @@ describe("the alerts at phone width", () => {
       },
     ]);
     const row = shown[0]!;
-    const words = phonePart(row, "phone-row-title");
+    const words = rowPart(row, "words");
     expect(words.textContent).toContain("desactivada.");
     expect(brokenWords(words)).toEqual([]);
     const top = phonePart(row, "phone-row-top");
     const rowBox = row.getBoundingClientRect();
     expect(top.getBoundingClientRect().width).toBeCloseTo(rowBox.width, 0);
     const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(top);
+    const item = rowPart(row, "item");
+    const itemStyle = getComputedStyle(item);
     const run = drawn(words, /[^]+/g)[0]!;
     expect(run.lines, "words that fill their first line").toBeGreaterThan(1);
     const box = words.getBoundingClientRect();
-    expect(box.left - rowBox.left).toBeCloseTo(parseFloat(paddingInlineStart), 0);
-    expect(rowBox.right - box.right).toBeCloseTo(parseFloat(paddingInlineEnd), 0);
+    const itemBox = item.getBoundingClientRect();
+    expect(itemBox.left - rowBox.left).toBeCloseTo(parseFloat(paddingInlineStart), 0);
+    expect(rowBox.right - itemBox.right).toBeCloseTo(parseFloat(paddingInlineEnd), 0);
+    expect(box.left - itemBox.left).toBeCloseTo(
+      parseFloat(itemStyle.borderInlineStartWidth) + parseFloat(itemStyle.paddingInlineStart),
+      0,
+    );
+    expect(itemBox.right - box.right).toBeCloseTo(parseFloat(itemStyle.paddingInlineEnd), 0);
     expectInside(run.rects, box, "words");
-    expect(getComputedStyle(phonePart(row, "alert-message")).fontWeight).toBe("400");
+    expect(getComputedStyle(words).fontWeight).toBe("400");
   });
+
+  it.each(["open", "handled"] as const)(
+    "draws each alert's edge in its severity's colour (%s)",
+    async (tab) => {
+      const { shown, host } = await mountPhone(
+        tab === "open" ? [ongoing, open] : [{ ...handled, severity: "notice" }],
+        { tab },
+      );
+      host.style.setProperty("--wt-color-danger", "rgb(1, 2, 3)");
+      host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
+      host.style.setProperty("--wt-color-primary", "rgb(7, 8, 9)");
+      expect(
+        shown.map((row) => getComputedStyle(rowPart(row, "item")).borderInlineStartColor),
+      ).toEqual(tab === "open" ? ["rgb(4, 5, 6)", "rgb(1, 2, 3)"] : ["rgb(7, 8, 9)"]);
+    },
+  );
 
   it.each(
     (
@@ -893,17 +937,18 @@ describe("the alerts at phone width", () => {
             params: {},
             since: "2026-10-23T12:00:00.000Z",
           },
-          "example.alert · Problem · Invoice delivery · Yesterday 12:00",
+          "Problem · Invoice delivery · Yesterday 12:00",
+          "example.alert",
         ],
         ["es-ES", { ...ongoing, area: "fiscal" }, "Advertencia · Facturación AEAT"],
         ["ca-ES", { ...ongoing, area: "invoice_delivery" }, "Advertiment · Enviament de factures"],
-      ] as [string, AlertView, string][]
-    ).flatMap(([locale, alert, details]) =>
-      [false, true].map((largerText) => ({ locale, alert, details, largerText })),
+      ] as [string, AlertView, string, string?][]
+    ).flatMap(([locale, alert, details, code]) =>
+      [false, true].map((largerText) => ({ locale, alert, details, code, largerText })),
     ),
   )(
     'keeps every word and the time whole in "$details" ($locale, larger text: $largerText)',
-    async ({ locale, alert, details, largerText }) => {
+    async ({ locale, alert, details, code, largerText }) => {
       today("2026-10-24T12:00:00Z");
       setLocale(locale);
       const { shown, host, scroll } = await mountPhone([alert]);
@@ -912,16 +957,24 @@ describe("the alerts at phone width", () => {
         host.style.setProperty("--wt-font-size-md", "var(--wt-font-size-lg)");
       }
       const row = shown[0]!;
-      const line = phonePart(row, "phone-row-detail");
+      const line = rowPart(row, "details");
       expect(shownText(line)).toBe(details);
       expect(brokenWords(line)).toEqual([]);
+      if (code === undefined) expect(inRow(row, "[data-test=alert-code]")).toBeNull();
+      else {
+        const codeLine = rowPart(row, "code");
+        expect(shownText(codeLine)).toBe(code);
+        expect(codeLine.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          line.getBoundingClientRect().top,
+        );
+      }
       const times = drawn(line, /\S+(?: oct)? \d{2}:\d{2}/g);
       expect(times).toHaveLength(alert.since === null ? 0 : 1);
       for (const time of times) expect(time.lines, time.text).toBe(1);
       const text = drawn(line, /[^]+/g)[0]!.rects;
       expectInside(text, scroll.getBoundingClientRect(), details);
       expect(row.children, "nothing is drawn beside the words").toHaveLength(1);
-      const handle = row.querySelector("[data-test=alert-handle]");
+      const handle = inRow(row, "[data-test=alert-handle]");
       expect(handle !== null).toBe(alert.kind === "event");
       if (handle)
         for (const rect of text)
@@ -929,33 +982,37 @@ describe("the alerts at phone width", () => {
     },
   );
 
-  it.each([
-    ["open", "Hoy 11:40"],
-    ["handled", "Hoy 13:00"],
-  ] as const)("never splits the time across lines in Spanish at 320 px (%s)", async (tab, time) => {
-    today("2026-09-14T15:00:00Z");
-    setLocale("es-ES");
-    // Forty name lengths slide the time along the whole line.
-    const alerts = Array.from({ length: 40 }, (_, n): AlertView => ({
-      ...(tab === "open" ? open : handled),
-      key: `incident:n${n}`,
-      since: "2026-09-14T11:40:00.000Z",
-      source: "device",
-      deviceId: "d1",
-      deviceName: "i".repeat(n + 1),
-    }));
-    const { shown, scroll } = await mountPhone(alerts, { width: 320, tab });
-    const times = shown.flatMap((row) =>
-      drawn(phonePart(row, "phone-row-detail"), new RegExp(time, "g")),
-    );
-    expect(times).toHaveLength(40);
-    expect(times.filter(({ lines }) => lines !== 1)).toEqual([]);
-    const starts = times.map(({ rects }) => Math.round(rects[0]!.left));
-    expect(new Set(starts).size, "places along the line").toBeGreaterThan(2);
-    for (const { rects } of times) expectInside(rects, scroll.getBoundingClientRect(), time);
-  });
+  it.each(["open", "handled"] as const)(
+    "never splits the time across lines in Spanish at 320 px (%s)",
+    async (tab) => {
+      today("2026-09-14T15:00:00Z");
+      setLocale("es-ES");
+      // Forty name lengths slide the time along the whole line.
+      const alerts = Array.from({ length: 40 }, (_, n): AlertView => ({
+        ...(tab === "open" ? open : handled),
+        key: `incident:n${n}`,
+        since: "2026-09-14T11:40:00.000Z",
+        source: "device",
+        deviceId: "d1",
+        deviceName: "i".repeat(n + 1),
+      }));
+      const { shown, scroll } = await mountPhone(alerts, { width: 320, tab });
+      const times = shown.flatMap((row) => drawn(rowPart(row, "details"), /Hoy 11:40/g));
+      expect(times).toHaveLength(40);
+      expect(times.filter(({ lines }) => lines !== 1)).toEqual([]);
+      const starts = times.map(({ rects }) => Math.round(rects[0]!.left));
+      expect(new Set(starts).size, "places along the line").toBeGreaterThan(2);
+      for (const { rects } of times)
+        expectInside(rects, scroll.getBoundingClientRect(), "Hoy 11:40");
+      if (tab === "handled") {
+        const handledTimes = shown.flatMap((row) => drawn(rowPart(row, "handled"), /Hoy 13:00/g));
+        expect(handledTimes).toHaveLength(40);
+        expect(handledTimes.filter(({ lines }) => lines !== 1)).toEqual([]);
+      }
+    },
+  );
 
-  it("lists a handled alert as its words, then one line saying who handled it and when", async () => {
+  it("lists a handled alert as its words, its grey line, then one line saying who handled it and when", async () => {
     today("2026-09-14T15:00:00Z");
     const { shown, scroll } = await mountPhone(
       [
@@ -965,44 +1022,42 @@ describe("the alerts at phone width", () => {
       { tab: "handled" },
     );
     const [named, anonymous] = shown;
-    expect(shownText(phonePart(named!, "phone-row-title"))).toContain(
+    expect(shownText(rowPart(named!, "words"))).toContain(
       "A card refund of €12.50 has been waiting",
     );
-    const details = phonePart(named!, "phone-row-detail");
-    expect(shownText(details)).toBe(
-      "Problem · Card payments · Bar 1 · Handled: Today 13:00 by Marta",
+    const details = rowPart(named!, "details");
+    expect(shownText(details)).toBe("Problem · Card payments · Bar 1 · Today 12:00");
+    const who = rowPart(named!, "handled");
+    expect(shownText(who)).toBe("Handled: Today 13:00 by Marta");
+    expect(who.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      details.getBoundingClientRect().bottom,
     );
     expect(brokenWords(details)).toEqual([]);
-    expect(shownText(phonePart(anonymous!, "phone-row-detail"))).toBe(
-      "Problem · Card payments · Handled: by someone",
-    );
+    expect(brokenWords(who)).toEqual([]);
+    expect(shownText(rowPart(anonymous!, "details"))).toBe("Problem · Card payments · Today 12:00");
+    expect(shownText(rowPart(anonymous!, "handled"))).toBe("Handled: by someone");
     expect(named!.children).toHaveLength(1);
-    expect(named!.querySelector("wt-button")).toBeNull();
+    expect(inRow(named!, "wt-button")).toBeNull();
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-  });
-
-  it("says where an alert came from only when that is not its area's own name", async () => {
-    today("2026-09-14T15:00:00Z");
-    const fromFiling: AlertView = { ...long, source: "fiscal_filing" };
-    const english = await mountPhone([fromFiling]);
-    expect(shownText(phonePart(english.shown[0]!, "phone-row-detail"))).toBe(
-      "Problem · Tax filing · Today 12:00",
-    );
-    cleanupWidgets();
-    setLocale("es-ES");
-    const spanish = await mountPhone([fromFiling]);
-    expect(shownText(phonePart(spanish.shown[0]!, "phone-row-detail"))).toBe(
-      "Problema · Facturación AEAT · Envío fiscal · Hoy 12:00",
-    );
   });
 
   it("leaves no space under the details of an alert without buttons", async () => {
     const { shown } = await mountPhone([ongoing, open]);
     const [quiet, withButton] = shown;
-    expect(quiet!.querySelector("wt-button")).toBeNull();
-    expect(Math.abs(spaceUnder(phonePart(quiet!, "phone-row-detail")))).toBeLessThanOrEqual(1);
-    const handle = withButton!.querySelector("[data-test=alert-handle]")!;
-    expect(spaceUnder(phonePart(withButton!, "phone-row-detail"))).toBeGreaterThan(
+    expect(inRow(quiet!, "wt-button")).toBeNull();
+    /** How far the alert's row runs on below `element`, inside its padding. */
+    const spaceInRow = (row: Element, element: Element) => {
+      const item = rowPart(row, "item");
+      return (
+        item.getBoundingClientRect().bottom -
+        parseFloat(getComputedStyle(item).paddingBottom) -
+        element.getBoundingClientRect().bottom
+      );
+    };
+    expect(Math.abs(spaceInRow(quiet!, rowPart(quiet!, "details")))).toBeLessThanOrEqual(1);
+    expect(Math.abs(spaceUnder(alertRow(quiet!)))).toBeLessThanOrEqual(1);
+    const handle = inRow(withButton!, "[data-test=alert-handle]")!;
+    expect(spaceInRow(withButton!, rowPart(withButton!, "details"))).toBeGreaterThan(
       handle.getBoundingClientRect().height,
     );
   });
@@ -1011,7 +1066,7 @@ describe("the alerts at phone width", () => {
     "opens the filing case from the link in the alert's words (%s)",
     async (tab) => {
       const registroId = filingCase.params.registroId as string;
-      const { el, shown, table } = await mountPhone(
+      const { shown, table } = await mountPhone(
         tab === "open"
           ? [filingCase]
           : [{ ...handled, code: "fiscal.reconcile_drift_errores", params: { registroId } }],
@@ -1021,29 +1076,33 @@ describe("the alerts at phone width", () => {
           openAlerts: [{ ...filingCase, params: { count: 1, openCaseRecordIds: [registroId] } }],
         },
       );
-      const link = phonePart(shown[0]!, "phone-row-title").querySelector("a")!;
+      const link = rowPart(shown[0]!, "words").querySelector("a")!;
       expect(link.textContent).toBe("filing case");
-      const followed: string[] = [];
-      // Stops the test page itself from leaving for the case.
-      el.addEventListener("click", (event) => {
-        const target = event.composedPath()[0];
-        if (!event.defaultPrevented && target instanceof HTMLAnchorElement)
-          followed.push(target.pathname);
-        event.preventDefault();
+      const previous = { state: history.state as unknown, href: location.href };
+      const guard = new NavigationGuard(window, {
+        isDirty: () => false,
+        request: async (proceed) => {
+          await proceed();
+          return "proceeded";
+        },
+      });
+      onTestFinished(() => {
+        guard.dispose();
+        history.replaceState(previous.state, "", previous.href);
       });
       const at = link.getClientRects()[0]!;
-      expect(table.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)).toBe(
-        link,
-      );
+      const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+      expect(table.shadowRoot!.elementFromPoint(x, y)).toBe(alertRow(shown[0]!));
+      expect(alertRow(shown[0]!).shadowRoot!.elementFromPoint(x, y)).toBe(link);
       await userEvent.click(link);
-      expect(followed).toEqual([`/fiscal-filing/case/${registroId}`]);
+      await expect.poll(() => location.pathname).toBe(`/fiscal-filing/case/${registroId}`);
     },
   );
 
   /** Each button is inside the list and the screen, under the details, and nothing covers it. */
   function expectButtonsReachable(table: Table, row: Element, count: number): void {
     const box = table.shadowRoot!.querySelector(".scroll")!.getBoundingClientRect();
-    const actions = [...row.querySelectorAll("[data-test=alert-handle], [data-test=alert-go-to]")];
+    const actions = inAlertRows(row, "[data-test=alert-handle], [data-test=alert-go-to]");
     expect(actions).toHaveLength(count);
     for (const action of actions) {
       const name = action.getAttribute("data-test")!;
@@ -1055,12 +1114,13 @@ describe("the alerts at phone width", () => {
       expect(at.left, name).toBeGreaterThanOrEqual(box.left);
       expect(at.right, `${name} against the screen`).toBeLessThanOrEqual(window.innerWidth);
       expect(at.top, `${name} under the details`).toBeGreaterThanOrEqual(
-        phonePart(row, "phone-row-detail").getBoundingClientRect().bottom,
+        rowPart(row, "details").getBoundingClientRect().bottom,
       );
-      // Hit-tested from the table's shadow root: the button's label is slotted text, which a
-      // hit test inside the button's own shadow root reports as its host.
-      const hit = table.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-      expect(hit, `${name} is covered`).toBe(action);
+      // Hit-tested from the table's shadow root, then from the row's: the button's label is
+      // slotted text, which a hit test inside the button's own shadow root reports as its host.
+      const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+      expect(table.shadowRoot!.elementFromPoint(x, y), `${name} is covered`).toBe(alertRow(row));
+      expect(alertRow(row).shadowRoot!.elementFromPoint(x, y), `${name} is covered`).toBe(action);
     }
   }
 
@@ -1090,7 +1150,7 @@ describe("the alerts at phone width", () => {
   );
 
   it.each(["es-ES", "ca-ES"])(
-    "puts the second button under the first when both do not fit, each label on one line (320 px, %s)",
+    "puts each button on its own line, each label on one line (320 px, %s)",
     async (locale) => {
       setLocale(locale);
       const { table, shown } = await mountPhone([{ ...held, screen: "prep-stations" }], {
@@ -1098,7 +1158,7 @@ describe("the alerts at phone width", () => {
         canOpen: () => true,
       });
       expectButtonsReachable(table, shown[0]!, 2);
-      const [handle, goTo] = [...shown[0]!.querySelectorAll("wt-button")];
+      const [handle, goTo] = inAlertRows(shown[0]!, "wt-button");
       for (const button of [handle!, goTo!])
         expect(drawn(button, /\S[^]*\S/g).map(({ lines }) => lines)).toEqual([1]);
       expect(goTo!.getBoundingClientRect().top).toBeGreaterThan(
@@ -1167,7 +1227,7 @@ it.each(captureCases)(
       await flush(el);
       await expect.poll(() => rows(el, "open-alerts-table").length).toBe(1);
       if (width === 390) await phoneTable(el);
-      const text = rows(el, "open-alerts-table")[0]!.textContent!;
+      const text = rowText(rows(el, "open-alerts-table")[0]!);
       for (const ref of [
         "33333333-3333-4333-8333-333333333333",
         "44444444-4444-4444-8444-444444444444",
@@ -1183,9 +1243,9 @@ it.each(captureCases)(
       const row = rows(el, "open-alerts-table")[0]!;
       if (width === 390) {
         const box = row.getBoundingClientRect();
-        const words = phonePart(row, "phone-row-title");
-        const details = phonePart(row, "phone-row-detail");
-        const handle = row.querySelector("[data-test=alert-handle]")!.getBoundingClientRect();
+        const words = inRow(row, "[data-test=alert-words]")!;
+        const details = inRow(row, "[data-test=alert-details]")!;
+        const handle = inRow(row, "[data-test=alert-handle]")!.getBoundingClientRect();
         expectInside(
           drawn(words, /\S+/g).flatMap((word) => word.rects),
           box,

@@ -13,9 +13,8 @@ export interface TablePhoneRow {
 }
 
 export interface PhoneRowColumn {
-  /** On a phone, draws this `pinned: "end"` column's cell under the details, not beside them.
-   * Flat tables only. A cell with nothing to draw returns `nothing`: even an empty element leaves a gap. */
-  belowPhoneRow?: true;
+  /** Leaves this `pinned: "end"` column out of a phone row, for a row whose summary draws its own controls. */
+  hiddenOnPhone?: true;
 }
 
 export type PhoneRowSummary<Row> = (
@@ -48,19 +47,13 @@ export function phoneRowColumns<Row>(
 ): DataTableColumn<Row>[] {
   const [first, ...rest] = columns;
   if (!first) return columns;
-  const pinned = rest.filter((column) => column.pinned === "end");
-  const below = pinned.filter((column) => column.belowPhoneRow);
   return [
     {
       ...first,
       label: label ?? first.label,
-      cell: (row, context) =>
-        html`${renderPhoneRow(summary(row, context))}${below.map((column) => {
-          const cell = column.cell(row, context);
-          return cell === nothing ? nothing : html`<div part="phone-row-below">${cell}</div>`;
-        })}`,
+      cell: (row, context) => renderPhoneRow(summary(row, context)),
     },
-    ...pinned.filter((column) => !column.belowPhoneRow),
+    ...rest.filter((column) => column.pinned === "end" && !column.hiddenOnPhone),
   ];
 }
 
@@ -177,16 +170,8 @@ export const phoneRowStyles = css`
 
   [part="phone-row-top"],
   [part="phone-row-detail"],
-  [part="phone-row-disclosure"],
-  [part="phone-row-below"] {
+  [part="phone-row-disclosure"] {
     padding-inline: var(--wt-space-4);
-  }
-
-  [part="phone-row-below"] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-    margin-top: var(--wt-space-2);
   }
 
   [part="phone-row-top"] {

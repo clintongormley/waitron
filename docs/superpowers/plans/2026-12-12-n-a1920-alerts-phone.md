@@ -71,3 +71,175 @@ Before and after at 390 and 1440 px, English and Spanish, light and dark, both l
 They go to lane P, then the owner.
 
 `Design rule change:` List rows: Alerts joins the lists that use phone rows. New line: "Alerts on a phone: the alert's words in normal weight, then one grey line joined by ' · ': the alert's code if it has no wording, how serious, area, where it came from (left out when it is the area's own name) and when, or on Handled 'Handled:' with when and by whom. Then its buttons, side by side where they fit. The order is the bell's, which does not show where an alert came from." "At the end" for a status in List rows gains "(Alerts: first in the details, after the code of an alert with no wording)".
+
+---
+
+## A1920 cut 9, change to the plan: the Alerts page uses the bell's row
+
+**Why.** The owner, 13 Dec 14:06 (relayed by the watcher): "Use the bell's row (Recommended)":
+each alert on the Alerts page uses the bell's own row, coloured edge included, so there is one piece
+for both. Plus "reuse reuse reuse" and lane rule 6. This replaces the row in `plan-cut9.md`
+("What each row shows" and the `belowPhoneRow` option). Branch `feat/n-a1920-alerts-phone`, PR #5898,
+worktree `~/workspace/worktrees/waitron-feat-n-a1920-alerts-phone`, head 26f365d824.
+
+### Reuse search
+
+| Search | Found | Used? |
+| --- | --- | --- |
+| `rg -l -i 'alerts?-bell\|AlertsBell\|wt-alert' apps packages` | `apps/dashboard/src/widgets/alerts-bell.ts`, `#item()` (lines 216-268): the bell's row. It is **markup inside the bell**, not a piece of its own: an `<li data-severity>` with a 4 px left edge (red `--wt-color-danger`, amber `--wt-color-warning`, teal `--wt-color-primary`), the words, the code where there is no wording, one grey line (how serious · area · time), then up to three small buttons, one under another. Its styles are the bell's `li`, `li[data-severity=…]`, `li a` and `.meta` rules. As built since #368 (15 Sep 2026). | **Moved out** into a shared piece, then used by both. |
+| `rg -n 'renderAlertMessage\|alertMessage\(\|severityLabel\(' apps packages` | Alert words are drawn by the bell, the Alerts page, Box status (`box-status-alerts.ts`, inside a part's row), the alert pop-up (`alert-toast.ts`), Backups and the stream panel (one sentence each). Only the bell and the Alerts page draw an alert as a row. | Box status, pop-up, Backups: not rows, not changed. |
+| `rg -l 'listAlerts\|alertMessage\|AlertView' apps/till/src apps/server/src packages` | Nothing but the wording table in `packages/dashboard-kit`. The till's staff notices (`notice-strip.ts`) are a different thing (staff notices, not alerts). | Not used. |
+| `rg -n 'data-severity\|border-inline-start: var\(--wt-space-1\)'` | The 4 px edge is drawn by many unrelated notices (warning boxes, `wt-banner`, `wt-form-error-summary`); none draws an alert. | Not used. |
+| How a dashboard piece keeps its look inside a `wt-data-table` cell | `apps/dashboard/src/widgets/status-dot.ts`: a small element that "carries its own styles, so it keeps its look inside a `wt-data-table` cell". A plain template plus a styles constant (as `emptyReadMessage`) does not work there: the cell is drawn inside the table's own shadow root, which the page's styles reach only through `::part`, and `::part` cannot select by severity. | **Pattern followed.** |
+| `wt-row-actions` closing the bell when a button is pressed | `wt-row-actions.ts:589-596` reads `data-keep-open` along the click's whole path, "including a slotted element's shadow root" (test at `wt-row-actions.test.ts:2979`). | The bell's Mark handled keeps the bell open from inside the new element. |
+| Who listens to the bell's events | `dashboard-app.ts:2750-2756` listens for `wt-alert-handle` on the bell element only, and `wt-alert-go-to` on the bell and four screens. | Events keep their names; a Mark handled from the page cannot reach the app's bell listener. |
+
+### Current design
+
+- **Alerts page:** no approved drawing (DESIGN.md on main 229c576ca6, "Screens with no approved
+  drawing", lists any screen with no entry; Alerts and the bell have none). The owner's 13 Dec 14:06
+  answer makes **the bell's row** the design for each alert on the page.
+- **The bell's row:** no drawing; as built on main since #368 (15 Sep 2026). Chosen by the owner,
+  13 Dec 14:06, from lane K's `bell-ca-ES-light-390.png` (`~/waitron-campaign-k/receipts/c125-4a-kitchen-alerts/retakes-final/`).
+- **List rows** (DESIGN.md): every dashboard list one row per item on a phone, through
+  `wt-data-table`'s `phoneRow`. Owner, 7 Dec 2026.
+- **Set aside:** cut 9's own row (words, grey line with where it came from, buttons side by side, no
+  colour), passed by lane P on 12 Dec 23:15 and replaced by the owner's 13 Dec answer.
+
+### Pieces used
+
+| On the screen | Piece |
+| --- | --- |
+| Each alert (bell and page) | **New:** `dashboard-alert-row`, `apps/dashboard/src/widgets/alert-row.ts`, the bell's `#item()` and its styles moved as they are. Why new: nothing shared draws an alert row today; the bell's is inline, and lane rule 6 says move it, never copy it. It lives in `apps/dashboard`, not `packages/ui`, because both users are in the dashboard and it needs the dashboard's `AlertView`, wording and `alert-format.ts`. |
+| Words, filing-case link, times, area, how serious, button labels | `renderAlertMessage`, `filingCaseLink`, `formatAlertTime`, `areaLabel`, `severityLabel`, `goToLabel`, `wholeTimesStyles` (`apps/dashboard/src/widgets/alert-format.ts`), `itemEditLink` (`packages/ui/src/item-edit-link.ts`), as the bell uses them now |
+| Buttons | `wt-button` size `sm`, secondary, as in the bell |
+| The list, search, Area filter, tabs | `wt-data-table` with `phoneRow` returning the row as its title; `wt-tabs` |
+
+**The new element.** Inputs: the alert, the open filing-case ids, `canOpen`, `busy`, and an optional
+`handled` line. It draws exactly the bell's row. It sends `wt-alert-handle` and `wt-alert-go-to`, the
+events the bell sends today, so the bell's parent is unchanged; the bell still closes on Go to. Its
+Mark handled always carries `data-keep-open`, which does nothing outside a menu.
+
+### What moves
+
+1. `alerts-bell.ts`: `#item()`, the `li[data-severity]`, `li a` and `.meta` styles and the button
+   handlers move into `alert-row.ts`. The bell keeps its `<ul>`, each `<li>` now holding one
+   `<dashboard-alert-row>`, and closes itself when a Go to bubbles past.
+2. `alerts-screen.ts`: both lists' phone rows become the new element. Out: `#alertCell`'s phone path,
+   `#phoneRow`, `phoneRowJoined`/`phoneRowLabelled` use, and the phone-only styles. The page listens
+   for `wt-alert-handle` and runs its own `#handle` (busy key and the error line stay the page's).
+3. **`belowPhoneRow` comes out of the shared table** (`wt-data-table-phone-row.ts`,
+   `wt-data-table.ts`, its 101 test lines, its lines in `design-system.md` and `shared-pieces.md`):
+   the buttons are inside the alert row now. With question 1 answered B nothing replaces it. With A,
+   the pinned buttons column must still leave the phone row, so a smaller option takes its place
+   ("leave this pinned column out on a phone"; no drawing under the details).
+4. `shared-pieces.md`: a line for `dashboard-alert-row`. `design-system.md`: the `belowPhoneRow`
+   lines go. The PR's plan page gains this delta.
+
+### What the page loses from the cut-9 phone row
+
+- **Buttons side by side.** The bell puts each button on its own line, so a row with two buttons is
+  about 40 px taller.
+- **Where it came from** ("Bar 1", "Payment check", "Dashboard"): the bell's row does not show it.
+  See question 2.
+- **Its left edge.** Cut 9's words start 29 px from the screen edge, as on Users. In the row the
+  coloured edge starts there and the words about 12 px further in (the bell's 4 px edge plus 8 px
+  padding). Lane P judges it from the pictures.
+- **Code first.** An alert with no wording shows its code on its own grey line above the details,
+  as in the bell, not at the start of the details.
+
+**What it gains:** the red, amber or teal edge; "Go to Diagnostics" on a backup-copy alert for a
+person who may open Diagnostics (the bell has it, the page never did).
+
+**What stays:** the words in normal weight, the grey line's order (how serious · area · time),
+the Handled line ("Handled: Today 13:00 by Marta", as the row's optional line), search, the Area
+filter, both tabs. A phone already had no Customise columns.
+
+### Questions for the watcher
+
+1. **Does "wherever the page shows rows" include the wide table?** The owner saw only rows
+   (390 px, and 1024 px with the side menu open, where the list is under 768 px wide and draws rows);
+   no wide picture.
+   - **A. Rows only where the list draws rows (768 px or narrower).** Wide keeps today's table
+     (Alert, Area, Since, buttons; Customise columns). The alert is still drawn two ways, and colour
+     shows on narrow lists only, which lane P advised against on 12 Dec ("not to phones alone").
+   - **B. The row at every width (Recommended).** The wide table becomes one column of alert rows;
+     Area and Since stay as hidden columns so search and the Area filter still work. One piece
+     everywhere, colour at every width, and the least code (no table option at all). Loses at wide:
+     the Area, Since and Handled columns (now in the grey line) and Customise columns. It is a look
+     change at 1440 px the owner has not seen, so its pictures go to the owner beside today's.
+2. **Where it came from.** (a, Recommended) the shared row shows it after the area when it differs,
+   so the bell gains it too: the page has named the device since #1164 (4 Oct), and with B it would
+   otherwise vanish at every width. (b) drop it from the row; search still finds it.
+
+### Changed test checks (old line at 26f365d824 → new)
+
+Files: S `alerts-screen.test.ts`, T `dashboard-app.alerts-text.test.ts`, A `alerts-screen.a11y.test.ts`,
+B `alerts-bell.test.ts`, D `wt-data-table.test.ts`, R new `alert-row.test.ts`.
+
+- **R, new, each red first:** edge colour per severity (3 cases, read from the computed colour);
+  words, code line, grey line, Handled line; Mark handled sends `wt-alert-handle` with the incident
+  and shows loading when busy; Go to and Go to Diagnostics send `wt-alert-go-to`; no buttons when
+  none apply leaves no space; filing-case link opens; with question 2a, the source and its "not when
+  it is the area's own name" case (moved from S:984).
+- **B, every assertion unchanged.** The helpers `q`/`qa` (B:80-81) and the ten `li` text reads look
+  one level deeper, into the row's own shadow root. Same for the bell reads in
+  `dashboard-app.test.ts` (about 15 lines, 9083-9575), `dashboard-app.unsaved-changes.test.ts:1293`
+  and T:114: one shared helper, same checks. `alerts-bell.a11y.test.ts` unchanged.
+- **D:** the `belowPhoneRow` cases (all 101 added lines) go with the option. With A, two cases take
+  their place: the marked column is absent on a phone, present and pinned at wide.
+- **S, phone cases, same promises read from the new row:** S:846 (whole row, normal weight, no
+  broken word); S:873 and S:932 (grey line exact, time whole, at 320 px in Spanish); S:958 (Handled
+  line); S:999 (no space without buttons); S:1010 (link, both tabs); S:1067 and S:1082 (every button
+  on screen, uncovered, nothing scrolls sideways). **S:1092 ("puts the second button under the
+  first when both do not fit") becomes "each button on its own line, each label on one line"**, the
+  bell's rule. S:984 moves to R (2a) or is deleted (2b).
+- **S, new:** the row's edge is red, amber or teal on the page (one case per tab).
+- **S, wide cases.** With A: unchanged. With B: S:203 ("every word of the Area and Since columns
+  whole") becomes the same words whole in the grey line at 1280 px; S:363 (device named) reads the
+  row; S:418 (column chooser) becomes "no Customise columns, Area filter still offered"; S:1110
+  ("heads the wide table's buttons with words") is deleted, as there is no buttons heading; S:722
+  (Mark handled in view at 1280) reads the row; S:166 (780/948 px) reads the row; S:240, S:768 read
+  the row's text.
+- **S:1127** (capture figures, 390 and 1280 px): text checks unchanged; positions read the row.
+- **T:76** (six widths, 390-1024): same box limits, read from the row; still "draws rows and does
+  not scroll sideways"; with B the 900 and 1024 px cases read rows too.
+- **A:63, A:76:** unchanged cases; with B both widths draw rows.
+
+### Size
+
+| | Product and docs | Tests | Hours |
+| --- | --- | --- | --- |
+| This delta on top of 26f365d824, B | about +200/−270 | about +350/−450 | about 4 |
+| This delta on top of 26f365d824, A | about +210/−250 | about +300/−380 | about 4.5 |
+
+The shared table ends untouched by the PR with B; with A it gains about 10 product and 40 test lines
+over main instead of cut 9's 26 and 101.
+
+### Pictures to take (before = 26f365d824, after = the new head)
+
+- Open and Handled at **390 px**, light and dark, English and Spanish, with lane P's eight alerts
+  (both clock alerts, refund from Bar 1, held payments, rejected invoice, filing case link, the long
+  AEAT answer, the check with no button).
+- Open at **320 px** Spanish, and **390 px** Catalan.
+- The **768/769 px** list edge where rows change (Open, English), and **1024 px with the side menu
+  open**.
+- **1440 px**, both lists, light and dark, English and Spanish: with B the new look beside today's
+  table; with A pixel-identical to main.
+- **The bell at 390 px**, English light and Catalan light, before and after: must be
+  pixel-identical (proves the bell did not change), except the source word if question 2 is a.
+
+Rules written first: P1 nothing scrolls sideways at 390 or 320; P2 the page's row and the bell's
+row measure the same (edge width, padding, text sizes, button gap); P3 no word broken unless longer
+than the line; P4 no line starts with a dot; P5 bell unchanged; P6 edge colour matches the word
+(Problem red, Warning amber, notice teal).
+
+`Design rule change:` replaces cut 9's lines: "Alerts: the Alerts page and the bell draw each alert
+with one shared row (`dashboard-alert-row`): a red, amber or teal edge for how serious, the words in
+normal weight, one grey line of how serious, area and time, then its buttons one under another."
+With A, add "on the Alerts page, where the list draws rows"; with B, "at every width".
+
+### Answers (watcher, 13 Dec 16:04)
+
+1. **A.** The bell's row where the page shows rows (768 px or narrower, and 1024 px with the side menu open); the wide table stays. So `belowPhoneRow` gives way to the smaller `hiddenOnPhone`.
+2. **Yes.** The shared row shows where the alert came from after the area, in the bell too.
