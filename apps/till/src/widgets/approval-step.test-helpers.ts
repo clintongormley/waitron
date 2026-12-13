@@ -156,8 +156,8 @@ function textLeft(element: Element): number {
 }
 
 /** Checks that everything the step drawn in `host`'s sheet shows starts at the heading's left edge:
- * what is approved, why, Who approves, the pad, the refusal line and the buttons, or the sentence
- * saying nobody can approve. Sends a wrong PIN first, where there is an approver. */
+ * what is approved, why, Who approves, the pad, the refusal strip's edge and the buttons, or the
+ * sentence saying nobody can approve. Sends a wrong PIN first, where there is an approver. */
 export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
   const shadow = host.shadowRoot!;
   const step = shadow.querySelector<TillSupervisorOverrideDialog>(ELEMENT)!;

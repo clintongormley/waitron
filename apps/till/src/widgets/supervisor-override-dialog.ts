@@ -11,6 +11,7 @@ import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
 import { CountdownController } from "../state/countdown-controller.js";
+import { refusalFontSize } from "./refusal-box.js";
 import { dangerPanelIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { scrollersOf } from "@waitron/ui/src/components/step-sheet-measure.js";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
@@ -126,9 +127,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       /* A long refusal wraps rather than widening the window. */
       .refusal {
         contain: inline-size;
-        --wt-floating-refusal-font-size: calc(
-          (var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2
-        );
+        --wt-floating-refusal-font-size: ${refusalFontSize};
       }
 
       .refusal-strip[data-floating-refusal] {

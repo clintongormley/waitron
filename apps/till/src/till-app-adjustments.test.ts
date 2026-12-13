@@ -466,7 +466,7 @@ const ask = {
 const applied = () =>
   vi.mocked(api.applyAdjustment).mock.calls.map(([orderId, command]) => ({ orderId, command }));
 
-/** The step's refusal line, as it says it. */
+/** The step's refusal strip, as it says it. */
 const refusalIn = (step: TillSupervisorOverrideDialog) =>
   step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim();
 

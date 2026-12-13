@@ -23,7 +23,7 @@ describe.each(["light", "dark"] as const)(
   (theme) => {
     it("names the approval sheet and its required picker, before and after selecting", async () => {
       setLocale("en-GB");
-      const { host } = await mountWidget<TillSupervisorOverrideDialog>(
+      const { el, host } = await mountWidget<TillSupervisorOverrideDialog>(
         "till-supervisor-override-dialog",
         {
           authorizers,
@@ -31,6 +31,7 @@ describe.each(["light", "dark"] as const)(
         },
         theme,
       );
+      await slidIn(el.shadowRoot!.querySelector("wt-full-screen-panel")!);
       const picker = page.getByRole("combobox", { name: /Who approves/ });
       await expectNoA11yViolations(host);
       await userEvent.click(picker);
