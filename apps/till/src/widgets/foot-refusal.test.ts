@@ -540,11 +540,11 @@ const timesShown = (root: Element, words: string) =>
 
 describe("in the approval window", () => {
   it.each([
-    [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid"), () => ""],
+    [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid"), (): string => ""],
     [
       { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 },
       () => t("override.pin_throttled"),
-      () => ` ${t("login.throttled").replace("{n}", "30")}`,
+      (): string => ` ${t("login.throttled").replace("{n}", "30")}`,
     ],
   ])(
     "draws a refused PIN in the line above the dots, with nothing in the foot and no box (%o)",
