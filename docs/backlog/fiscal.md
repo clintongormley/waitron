@@ -1389,12 +1389,12 @@ their part of any amount given off._
 _2026-12-13 (A1986, pull request 1b): with nothing served, the same route's `ending: "cancel"`
 cancels the bill; no till screen uses it yet. With no receipt it files nothing; with one and no
 money held it annuls the receipt, or files a corrective to zero when the receipt names a customer,
-once held money or already has a corrective. Either way, a table left with no other bill gets a
-new empty one. A printed
-bill still holding money gets its corrective to zero at once and keeps the table owing 0.00 until
-the last of the money, card tip included, is refunded; then it ends as cancelled, filing nothing
-more. It refuses a payment on account (`bill.payments_received`) and money held with no receipt.
-Both endings now refuse a bill reopened and not closed again (`bill.reopened`). The Cancellations report gives each dish the reason "Bill
+once held money or already has a corrective. Either way, a table with no other bill still open,
+printed or paid gets a new empty one. A printed bill still holding money gets its corrective to
+zero at once and keeps the table owing 0.00 until the last of the money, card tip included, is
+refunded; then it ends as cancelled, filing nothing more. It refuses a payment on account
+(`bill.payments_received`) and money held with no receipt. Both endings now refuse a bill reopened
+and not closed again (`bill.reopened`). The Cancellations report gives each dish the reason "Bill
 cancelled" («Cuenta anulada»)._
 
 - _A printed bill with a payment on account and nothing served cannot be closed at all yet: the

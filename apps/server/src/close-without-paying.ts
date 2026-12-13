@@ -238,7 +238,7 @@ export interface CloseWithoutPayingView {
   /** What each payment has kept, tips aside, payments on account included. */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
-  /** What the payments still hold in tips, which a cancel gives back too. */
+  /** The tips the received payments still hold. */
   tips: Decimal;
   /** Served less paid: below zero when more was paid than the served dishes cost. */
   unpaid: Decimal;
@@ -287,7 +287,8 @@ interface Worked<Close> {
   rights: CloseRight[];
 }
 
-/** What the bill's payments have kept, tips aside, payments on account included. */
+/** What the bill's payments have kept, payments on account included, and the tips they still
+ * hold. */
 async function readPaid(tx: Transaction, billId: string) {
   const money = await readHeld(tx, [billId]);
   const kept = money.held.filter(

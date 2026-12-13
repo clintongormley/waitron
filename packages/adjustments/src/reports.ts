@@ -477,7 +477,7 @@ interface PersonAccumulator extends Accumulator {
  * with each person's rate against the sales credited to them (plan D21): the lines credited to
  * them at their prices before any adjustment, and the list value of each cancellation whose line
  * was credited to them, since a cancelled line has left the bill; a cancel that kept the charge, or
- * by which Close without paying took a dish off a printed bill neither reopened nor ended since, left its line
+ * by which Close without paying took a dish off a printed bill not abandoned since, left its line
  * counted, so it adds nothing. Who issued the invoice plays no part, and neither do invoices or
  * their voids.
  */
