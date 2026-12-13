@@ -289,6 +289,11 @@ it("returns the saved menu version for matching another tap on a parked dish", a
   });
   expect(live).not.toBe(saved!.version);
   expect((await getHeldOrder({ db }, id)).lines[0]!.menuVersionId).toBe(saved!.version);
+  await db
+    .update(workingOrderLines)
+    .set({ sentAt: "2026-12-09T12:00:00.000Z" })
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect((await getHeldOrder({ db }, id)).lines[0]).not.toHaveProperty("menuVersionId");
 });
 
 it("retrieves a held variant's published declarations, never an unpublished product edit", async () => {

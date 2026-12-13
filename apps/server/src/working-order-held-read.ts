@@ -154,6 +154,7 @@ export type HeldMenuLine = {
   optionSnapshots?: OptionSnapshot[];
   workingOrderLineId?: string;
   menuItemId?: string;
+  /** Identifies the recorded set menu or lets an unsent dish match another tap. */
   menuVersionId?: string;
   setMenuId?: string;
   /** The dish: on a line sold as a variant, the variant's parent. */
