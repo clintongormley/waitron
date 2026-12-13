@@ -5,6 +5,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
 import "./wt-menu-row.js";
+import "./wt-dialog.js";
 import "./wt-toast.js";
 import { WtDataTable } from "./wt-data-table.js";
 import {
@@ -25,6 +26,7 @@ import {
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import { openWindows, surfaceOutside } from "../modal-layer.js";
+import { deepActiveElement } from "../tabbable.js";
 import {
   actionChoiceStyles,
   menuSheetSectionHeadingStyles,
@@ -1009,9 +1011,12 @@ test("the visible bar stays active and its sheet trigger closes on the second ta
   await userEvent.click(trigger);
   expect(popup.matches(":popover-open")).toBe(true);
   await userEvent.click(map);
-  expect(popup.matches(":popover-open")).toBe(false);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
   expect(showMap).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(map);
+  await endSlide(popup, actionSheetPart(popup));
+  expect(popup.matches(":popover-open")).toBe(false);
 });
 
 test("a sheet can start focus on its dialog and tab into the first action", async () => {
@@ -3624,6 +3629,91 @@ describe("how a menu sheet goes", () => {
         expect(veils(popup)).toEqual([true]);
       },
     );
+  });
+
+  /** A button on the bar below the menu's layer, which the browser closes the menu for. */
+  function barButton() {
+    const bar = document.createElement("button");
+    bar.textContent = "Bar";
+    bar.style.cssText = "position: fixed; inset: auto 0 0; height: 80px; width: 100%";
+    const taps = vi.fn();
+    bar.addEventListener("click", taps);
+    host.append(bar);
+    return { bar, taps };
+  }
+
+  it("slides away when a tap on the bar below it closes it, and the tap still reaches the bar", async () => {
+    const { el, popup, trigger, toggles, sheet } = await shown();
+    const { bar, taps } = barButton();
+    await userEvent.click(bar);
+    expect(taps).toHaveBeenCalledOnce();
+    expect(toggles).toEqual([false]);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(openWindows()).not.toContain(el);
+    expect(transitionsOf(sheet)).toEqual([
+      leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+    ]);
+    expect(transitionsOf(popup, "::before")).toEqual([leavingMove("opacity", ["1", "0"])]);
+    expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+    await userEvent.click(bar);
+    expect(taps).toHaveBeenCalledTimes(2);
+    expect(popup.matches(":popover-open"), "a tap on the page cuts its slide short").toBe(false);
+    expect(popup.inert).toBe(false);
+    await frames(2);
+    expect(toggles).toEqual([false]);
+    await userEvent.click(trigger);
+    expect(popup.matches(":popover-open")).toBe(true);
+    await userEvent.click(bar);
+    expect(trigger.getAttribute("aria-expanded"), "opened again, still closed by the bar").toBe(
+      "false",
+    );
+  });
+
+  it("slides away on Escape pressed while focus is outside it", async () => {
+    const { el, popup, toggles, sheet } = await shown();
+    (deepActiveElement() as HTMLElement).blur();
+    await userEvent.keyboard("{Escape}");
+    expect(el.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect(transitionsOf(sheet)).toEqual([
+      leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+    ]);
+    expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+    await frames(2);
+    expect(toggles).toEqual([false]);
+  });
+
+  it("slides away under a window opened over it, which stays in front", async () => {
+    const { popup, toggles, sheet } = await shown();
+    const dialog = document.createElement("wt-dialog");
+    dialog.heading = "Over the menu";
+    host.append(dialog);
+    dialog.open = true;
+    await dialog.updateComplete;
+    const native = dialog.shadowRoot!.querySelector("dialog")!;
+    expect(native.matches(":modal")).toBe(true);
+    expect(transitionsOf(sheet)).toEqual([
+      leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+    ]);
+    expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+    const { top, left } = native.getBoundingClientRect();
+    expect(document.elementFromPoint(left + 20, top + 20)).toBe(dialog);
+    await frames(2);
+    expect(toggles).toEqual([false]);
+    await endSlide(popup, sheet);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(native.matches(":modal")).toBe(true);
+  });
+
+  it("goes at once under reduced motion when a tap on the bar below closes it", async () => {
+    await commands.emulateReducedMotion("reduce");
+    const { popup, trigger, toggles } = await shown();
+    const { bar, taps } = barButton();
+    await userEvent.click(bar);
+    expect(taps).toHaveBeenCalledOnce();
+    expect([popup.matches(":popover-open"), popup.inert]).toEqual([false, false]);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await frames(2);
+    expect(toggles).toEqual([false]);
   });
 
   it("goes at once under reduced motion", async () => {

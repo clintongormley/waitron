@@ -46,11 +46,48 @@ export function leaveLayer(layer: HTMLElement, sheet: HTMLElement): void {
   });
 }
 
+/** Layers `holdLayer` made manual popovers, to be made automatic again once closed. */
+const held = new Set<HTMLElement>();
+const windowTakeOvers = new Set<(window: Element) => void>();
+
+function cutHeldShort(): void {
+  for (const layer of [...held]) endLeaving(layer);
+}
+
+/** Makes `layer`, an open automatic popover, a manual one in place, so that a close the browser
+ * starts itself (a tap outside it, a window opening) leaves it for `leaveLayer` to slide away. The
+ * next press on the page, or window opening, cuts that slide short, as the browser would. */
+export function holdLayer(layer: HTMLElement): void {
+  if (layer.popover !== "auto" || !layer.matches(":popover-open")) return;
+  layer.hidePopover();
+  layer.popover = "manual";
+  layer.showPopover();
+  if (held.size === 0) document.addEventListener("pointerdown", cutHeldShort, true);
+  held.add(layer);
+}
+
+/** Calls `takeOver` with each window about to open, until what this returns is called. */
+export function onWindowOpening(takeOver: (window: Element) => void): () => void {
+  windowTakeOvers.add(takeOver);
+  return () => windowTakeOvers.delete(takeOver);
+}
+
+/** For `window`, about to open: ends the slides `holdLayer` kept, then lets each menu that asked
+ * slide away under it. */
+export function windowOpening(window: Element): void {
+  cutHeldShort();
+  for (const takeOver of [...windowTakeOvers]) takeOver(window);
+}
+
 /** Closes `layer` now, cutting short its slide if it is leaving. */
 export function closeLayer(layer: HTMLElement): void {
   const run = leaving.get(layer);
   leaving.delete(layer);
   if (layer.matches(":popover-open")) layer.hidePopover();
+  if (held.delete(layer)) {
+    layer.popover = "auto";
+    if (held.size === 0) document.removeEventListener("pointerdown", cutHeldShort, true);
+  }
   if (!run) return;
   mark(layer, run.sheet, false);
   run.settle();

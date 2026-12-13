@@ -264,3 +264,51 @@ it.each([
     }
   },
 );
+
+it.each([
+  ["More, 390 wide,", '[data-test="more-menu"]', "[data-floor-zone-chooser]", 390],
+  ["the zone menu, 390 wide,", "[data-floor-zone-chooser]", '[data-test="more-menu"]', 390],
+  ["More, 1024 wide,", '[data-test="more-menu"]', "[data-floor-zone-chooser]", 1024],
+])(
+  "%s closed by a tap on the bar below it slides away, and the tap opens the other menu",
+  async (_, selector, otherSelector, width) => {
+    const before = { width: innerWidth, height: innerHeight };
+    await page.viewport(width, 800);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        formFactor: width < 600 ? "phone" : "till",
+        activeScreen: "counter",
+        showCounter: true,
+        operatorName: "Ana",
+        ownAccount: signedInAccount(),
+        counterZones: [
+          { id: "dining", name: "Dining room" },
+          { id: "terrace", name: "Terrace" },
+        ],
+        selectedCounterZoneId: "dining",
+      });
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
+      const other = el.shadowRoot!.querySelector<WtRowActions>(otherSelector)!;
+      await menu.updateComplete;
+      await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!);
+      await slidIn(actionSheetPart(menu.shadowRoot!));
+      menu.style.setProperty("--wt-duration-move", "9s");
+      await userEvent.click(
+        other.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
+      );
+      const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      expect([menuOpen(menu), menuOpen(other)]).toEqual([false, true]);
+      expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+      expect(
+        actionSheetPart(popup)
+          .getAnimations()
+          .map((run) => (run as CSSTransition).transitionProperty),
+      ).toContain("translate");
+      await endSlideOf(menu);
+      expect(popup.matches(":popover-open")).toBe(false);
+      expect(menuOpen(other)).toBe(true);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);

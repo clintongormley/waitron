@@ -5,6 +5,7 @@ import { baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
+import { windowOpening } from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
 import type { WtTopBar } from "./wt-top-bar.js";
@@ -535,6 +536,7 @@ export class WtDialog extends LitElement {
         this.returnTarget = focused === document.body ? null : focused;
         this.returnFocusVisible = this.returnTarget?.matches(":focus-visible");
         this.openedAt = ++WtDialog.openings;
+        windowOpening(this.dialog);
         this.showModalWithOpeningFocus();
         this.lastBodyScrollTop = this.bodyEl.scrollTop;
         WtDialog.track(this);

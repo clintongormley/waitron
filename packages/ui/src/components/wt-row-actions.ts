@@ -4,8 +4,8 @@ import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.j
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
-import { endLeaving, layerLeaving } from "../leaving-layer.js";
-import { windowToggled } from "../modal-layer.js";
+import { endLeaving, holdLayer, layerLeaving, onWindowOpening } from "../leaving-layer.js";
+import { drawnInside, surfaceOutside, windowToggled } from "../modal-layer.js";
 import { tabbables } from "../tabbable.js";
 import {
   menuSheetHeadingStyles,
@@ -302,10 +302,50 @@ export class WtRowActions extends LitElement {
     if (this.expanded === open) return;
     this.expanded = open;
     windowToggled(this, open);
+    this.#watchBrowserCloses(open);
     this.dispatchEvent(
       new CustomEvent("wt-row-actions-toggle", { bubbles: true, composed: true, detail: { open } }),
     );
   }
+
+  #stopWatchingWindows?: () => void;
+  #pressedOutside = false;
+
+  /** While a sheet is open, takes over the closes the browser would make at once (a tap outside
+   * it, Escape from outside it, a window opening), so the sheet slides away from those too. */
+  #watchBrowserCloses(open: boolean): void {
+    for (const type of ["pointerdown", "pointerup"])
+      document[open ? "addEventListener" : "removeEventListener"](type, this.#onPagePress, true);
+    document[open ? "addEventListener" : "removeEventListener"]("keydown", this.#onPageEscape);
+    this.#stopWatchingWindows?.();
+    this.#stopWatchingWindows = open ? onWindowOpening(this.#leaveUnder) : undefined;
+  }
+
+  /** The browser leaves open a menu that the window is drawn in. */
+  readonly #leaveUnder = (window: Element): void => {
+    if (!drawnInside(window, this.popup)) this.#leave();
+  };
+
+  readonly #leave = (): void => {
+    if (!this.#isOpen || !this.stepSheet) return;
+    holdLayer(this.popup);
+    this.hide();
+  };
+
+  /** The browser closes the menu as a press that began outside it ends outside it. */
+  readonly #onPagePress = (event: PointerEvent): void => {
+    const path = event.composedPath();
+    const outside = ![this.popup, this.trigger].some((node) => path.includes(node));
+    if (event.type === "pointerdown") this.#pressedOutside = outside;
+    else if (outside && this.#pressedOutside) this.#leave();
+  };
+
+  readonly #onPageEscape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.defaultPrevented || !this.stepSheet) return;
+    if (!this.#isOpen || surfaceOutside(this.popup)) return;
+    event.preventDefault();
+    this.#leave();
+  };
 
   private onToggle(event: Event): void {
     event.stopPropagation();
