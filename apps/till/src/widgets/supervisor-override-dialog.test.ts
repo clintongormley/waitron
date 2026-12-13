@@ -10,6 +10,7 @@ import {
   PHONE_FONT,
   resetPage,
   textFieldsIn,
+  tokenColour,
 } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -1236,8 +1237,8 @@ describe("every form of the prompt draws alike", () => {
         const { left, top, right, bottom } = key.getBoundingClientRect();
         return { key: key.dataset.key, left, top, right, bottom };
       });
-    /** What `declaration` computes to in the dialog's own styles. */
-    function token(el: TillSupervisorOverrideDialog, property: string, value: string): string {
+    /** What `value` computes to for a font `property` in the dialog's own styles. */
+    function fontToken(el: TillSupervisorOverrideDialog, property: string, value: string): string {
       const probe = document.createElement("span");
       probe.style.setProperty(property, value);
       root(el).append(probe);
@@ -1287,15 +1288,17 @@ describe("every form of the prompt draws alike", () => {
             await frames(3);
             const typed = keysOf(el);
             await refusedAfter(el, "", wrongPin);
-            const danger = token(el, "color", "var(--wt-color-danger)");
+            const danger = tokenColour(root(el), "--wt-color-danger");
             expect(dotColours(el)).toEqual([danger, danger]);
             const words = line(el);
             expect(words.textContent!.trim()).toBe("Wrong PIN.");
             expect(words.querySelector('[role="alert"]')).not.toBeNull();
             const look = getComputedStyle(words);
             expect(look.color).toBe(danger);
-            expect(look.fontWeight).toBe(token(el, "font-weight", "var(--wt-font-weight-bold)"));
-            expect(look.fontSize).toBe(token(el, "font-size", "var(--wt-font-size-md)"));
+            expect(look.fontWeight).toBe(
+              fontToken(el, "font-weight", "var(--wt-font-weight-bold)"),
+            );
+            expect(look.fontSize).toBe(fontToken(el, "font-size", "var(--wt-font-size-md)"));
             expect(look.textAlign).toBe("center");
             for (const shake of dotsRow(el).getAnimations()) shake.finish();
             const text = document.createRange();
@@ -1348,7 +1351,7 @@ describe("every form of the prompt draws alike", () => {
         el = await settled(form, undefined, true);
         await refusedAfter(el, "1234");
         expect(shakes()).toHaveLength(0);
-        const danger = token(el, "color", "var(--wt-color-danger)");
+        const danger = tokenColour(root(el), "--wt-color-danger");
         expect(dotColours(el)).toEqual([danger, danger, danger, danger]);
       },
     );
@@ -1364,7 +1367,7 @@ describe("every form of the prompt draws alike", () => {
         expect(dotsRow(el).getAnimations()).toEqual([]);
         expect(line(el).textContent!.trim()).toBe("");
         expect(await shownError(el)).toBeNull();
-        const text = token(el, "color", "var(--wt-color-text)");
+        const text = tokenColour(root(el), "--wt-color-text");
         expect(dotColours(el)).toEqual([text]);
       },
     );
