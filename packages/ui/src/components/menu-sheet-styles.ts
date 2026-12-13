@@ -219,7 +219,7 @@ export const sheetGone = css`0 calc(100% + var(--wt-space-6))`;
  * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
  * takes an open one's place (`data-in-place`) does not move, nor does a menu's sheet that stays open
  * under one of its rows' own (`data-covered`). Closed, each goes back the way it came, a sliding one
- * on past its shadow (`data-leaving`, set by `leaveLayer`). */
+ * on past its shadow (`data-leaving`, set by `leaveLayer`); a modal one only when Escape closed it. */
 export const stepSheetRules = css`
   /* Not visibility, which the sheet over it, in one of its rows, would inherit. */
   :host([data-covered]) .sheet {
@@ -248,6 +248,13 @@ export const stepSheetRules = css`
     }
     :host(:is([data-centered], [data-form-wide])) wt-dialog[open]::part(dialog) {
       ${fadeInStyles}
+    }
+    wt-dialog::part(dialog) {
+      --wt-dialog-leave-translate: ${sheetGone};
+    }
+    :host(:is([data-centered], [data-form-wide])) wt-dialog::part(dialog) {
+      --wt-dialog-leave-translate: none;
+      --wt-dialog-leave-opacity: 0;
     }
     :host(:not([modal])) .sheet {
       transition: translate var(--wt-duration-move) ease-out;

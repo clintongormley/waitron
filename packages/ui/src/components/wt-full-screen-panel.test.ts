@@ -1,7 +1,16 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
-import { cleanup, host, mount } from "../test-helpers.js";
+import {
+  cleanup,
+  endSlide,
+  host,
+  leavingMove,
+  mount,
+  SLOW_SHEET,
+  transitionsOf,
+} from "../test-helpers.js";
 import type { WtFullScreenPanel } from "./wt-full-screen-panel.js";
+import type { WtDialog } from "./wt-dialog.js";
 import "../index.js";
 
 declare module "vitest/browser" {
@@ -243,4 +252,63 @@ test("makes the payment details reachable by Tab when a resize brings in scrolli
 
   panel.style.height = "380px";
   await vi.waitFor(() => expect(body.hasAttribute("tabindex")).toBe(false));
+});
+
+async function risingInWindow(beforeClose?: () => Promise<boolean>) {
+  const dialog = (await mount(
+    `<wt-dialog heading="Clock out" style="${SLOW_SHEET}"><wt-full-screen-panel rising body-label="Clock out"><button>Done</button></wt-full-screen-panel></wt-dialog>`,
+  )) as WtDialog;
+  dialog.beforeClose = beforeClose;
+  const behind = document.createElement("button");
+  behind.style.cssText = "position: fixed; inset: 0; width: 100%";
+  host.prepend(behind);
+  dialog.open = true;
+  await dialog.updateComplete;
+  const native = dialog.shadowRoot!.querySelector("dialog")!;
+  const panel = dialog.querySelector<WtFullScreenPanel>("wt-full-screen-panel")!;
+  await endSlide(native, panel);
+  return { dialog, native, panel, behind };
+}
+
+test.each([
+  ["no question first", undefined],
+  ["a page that agrees", async () => true],
+])(
+  "a rising panel's window closed by Escape (%s) is closed at once and slides down, inert, then has gone",
+  async (_, beforeClose) => {
+    await commands.emulateReducedMotion("no-preference");
+    try {
+      const { dialog, native, panel, behind } = await risingInWindow(beforeClose);
+      const { top, left } = panel.getBoundingClientRect();
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(dialog.open).toBe(false));
+      expect(native.matches(":modal")).toBe(false);
+      expect([native.matches(":popover-open"), native.inert]).toEqual([true, true]);
+      expect(transitionsOf(panel)).toEqual([
+        leavingMove("translate", ["none", "0px calc(100% + 32px)"]),
+      ]);
+      expect(transitionsOf(native, "::backdrop")).toEqual([leavingMove("opacity", ["1", "0"])]);
+      expect(document.elementFromPoint(left + 20, top + 20)).toBe(behind);
+      await endSlide(native, panel);
+      expect([native.matches(":popover-open"), native.inert]).toEqual([false, false]);
+    } finally {
+      await commands.emulateReducedMotion(null);
+    }
+  },
+);
+
+test("a rising panel's window closed by Escape goes at once under reduced motion", async () => {
+  await commands.emulateReducedMotion("reduce");
+  try {
+    const { dialog, native } = await risingInWindow();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    expect([native.open, native.matches(":popover-open"), native.inert]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  } finally {
+    await commands.emulateReducedMotion(null);
+  }
 });

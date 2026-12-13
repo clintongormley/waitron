@@ -5,7 +5,7 @@ import { baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
-import { windowOpening } from "../leaving-layer.js";
+import { endLeaving, layerGone, leaveLayer, windowOpening } from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
 import type { WtTopBar } from "./wt-top-bar.js";
@@ -109,7 +109,7 @@ export class WtDialog extends LitElement {
 
       /* The dialog's max-height bounds this column, so a long body scrolls
          inside it and the footer stays in view. */
-      dialog[open] {
+      dialog:is([open], [data-leaving]) {
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -132,6 +132,21 @@ export class WtDialog extends LitElement {
         background: var(--wt-dialog-scrim);
         overflow: hidden;
         overscroll-behavior: contain;
+      }
+      /* Where the page sends a sheet that Escape closes (\`slideAway\`); the frost fades over
+         whatever fade in its page gives it. */
+      @media (prefers-reduced-motion: no-preference) {
+        dialog[data-leaving] {
+          translate: var(--wt-dialog-leave-translate, none);
+          opacity: var(--wt-dialog-leave-opacity, 1);
+          transition-property: translate, opacity;
+          transition-duration: var(--wt-duration-move);
+          transition-timing-function: ease-in;
+        }
+        dialog[data-leaving]::backdrop {
+          opacity: 0 !important;
+          transition: opacity var(--wt-duration-move) ease-in !important;
+        }
       }
 
       /* Flex shrinking is shared out by factor times base size, so this factor makes a long body give
@@ -398,6 +413,11 @@ export class WtDialog extends LitElement {
 
   async requestClose(reason: LeaveReason): Promise<boolean> {
     if (!this.open || !this.dismissible || this.pendingClose || !this.isConnected) return false;
+    if (reason === "escape") {
+      this.#escaped = true;
+      // Long enough for a page that closes on hearing it to do so, not for one that asks first.
+      setTimeout(() => (this.#escaped = false));
+    }
     const pending = {};
     this.pendingClose = pending;
     const generation = this.openingGeneration;
@@ -418,6 +438,41 @@ export class WtDialog extends LitElement {
     } finally {
       if (this.pendingClose === pending) this.pendingClose = undefined;
     }
+  }
+
+  #escaped = false;
+
+  /** A rising `wt-full-screen-panel` in it, or else the dialog itself, which a sheet's page can
+   * give a slide. */
+  #sheet(): Element {
+    return this.querySelector("wt-full-screen-panel[rising]") ?? this.dialog;
+  }
+
+  /** If Escape asked for this close, closes the window now, no longer modal, and keeps it drawn,
+   * inert, while its sheet slides away; answers what settles once it has gone. A page that takes
+   * this window out of the page itself on Escape asks this first. */
+  slideAway(): Promise<void> | undefined {
+    const dialog = this.dialog;
+    if (!this.#escaped || !dialog?.open) return undefined;
+    this.#escaped = false;
+    if (this.open) {
+      // Taken out by its page, which has already heard of the close and places focus itself.
+      this.returnTarget = null;
+      this.reportedCloseGeneration = this.openingGeneration;
+      this.open = false;
+    }
+    dialog.close();
+    dialog.popover = "manual";
+    dialog.showPopover();
+    const sheet = this.#sheet();
+    // Shown again, it would start its slide in afresh, from below.
+    for (const run of [...dialog.getAnimations({ subtree: true }), ...sheet.getAnimations()])
+      if ([dialog, sheet].includes((run.effect as KeyframeEffect).target!)) run.finish();
+    leaveLayer(dialog, sheet);
+    const gone = layerGone(dialog);
+    if (gone) void gone.then(() => dialog.removeAttribute("popover"));
+    else dialog.removeAttribute("popover");
+    return gone;
   }
 
   closeAfter(reason: "saved" | "security"): void {
@@ -531,6 +586,8 @@ export class WtDialog extends LitElement {
   override updated(changed: Map<string, unknown>): void {
     if (changed.has("open")) {
       if (this.open && this.isConnected && !this.dialog.open) {
+        endLeaving(this.dialog);
+        this.dialog.removeAttribute("popover");
         this.refocusedOnProgrammaticClose = false;
         const focused = deepActiveElement();
         this.returnTarget = focused === document.body ? null : focused;
@@ -550,7 +607,7 @@ export class WtDialog extends LitElement {
         this.openedAt = 0;
       }
       if (!this.open && this.dialog.open) {
-        this.dialog.close();
+        if (!this.slideAway()) this.dialog.close();
         // Return focus during the update. A dialog above can delay its return to the opener.
         this.refocus();
         this.refocusedOnProgrammaticClose =
@@ -819,8 +876,9 @@ export class WtDialog extends LitElement {
   }
 
   private onCancel(event: Event): void {
-    if (!this.dismissible || this.beforeClose) event.preventDefault();
-    if (this.dismissible && this.beforeClose) void this.requestClose("escape");
+    const slides = this.#sheet() !== this.dialog;
+    if (!this.dismissible || this.beforeClose || slides) event.preventDefault();
+    if (this.dismissible && (this.beforeClose || slides)) void this.requestClose("escape");
   }
 
   private onKeydown(event: KeyboardEvent): void {

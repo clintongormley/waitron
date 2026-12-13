@@ -3382,6 +3382,89 @@ describe("how a sheet goes", () => {
     expect(el.contains(deepActive())).toBe(true);
   });
 
+  describe("a modal one, which stops the page until answered", () => {
+    async function shownModal(attributes = "") {
+      const el = (await mount(
+        `<wt-step-sheet heading="Why?" modal close-label="Close" ${SLOW} ${attributes}>${ROWS}</wt-step-sheet>`,
+      )) as WtStepSheet;
+      const behind = document.createElement("button");
+      behind.style.cssText = "position: fixed; inset: 0; width: 100%";
+      host.prepend(behind);
+      el.addEventListener("wt-step-sheet-dismiss", () => (el.open = false));
+      el.open = true;
+      await el.updateComplete;
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      await dialog.updateComplete;
+      const native = dialog.shadowRoot!.querySelector("dialog")!;
+      await endSlide(native, native);
+      return { el, dialog, native, behind };
+    }
+
+    it("closed by Escape, is closed at once and slides down, inert, as its frost fades, then has gone", async () => {
+      const { el, dialog, native, behind } = await shownModal();
+      const { top, left, width, height } = native.getBoundingClientRect();
+      await userEvent.keyboard("{Escape}");
+      await el.updateComplete;
+      expect([el.open, dialog.open, native.matches(":modal")]).toEqual([false, false, false]);
+      expect(openWindows()).not.toContain(dialog);
+      expect([native.matches(":popover-open"), native.inert]).toEqual([true, true]);
+      expect(transitionsOf(native)).toEqual([DOWN]);
+      expect(transitionsOf(native, "::backdrop")).toEqual([leavingMove("opacity", ["1", "0"])]);
+      const now = native.getBoundingClientRect();
+      expect([now.top, now.left, now.width, now.height]).toEqual([top, left, width, height]);
+      expect(document.elementFromPoint(left + 20, top + 20)).toBe(behind);
+      await endSlide(native, native);
+      expect([native.matches(":popover-open"), native.inert]).toEqual([false, false]);
+      expect(native.hasAttribute("popover")).toBe(false);
+      el.open = true;
+      await el.updateComplete;
+      await dialog.updateComplete;
+      expect(native.matches(":modal")).toBe(true);
+    });
+
+    it("opened again while it slides away, is a modal window again", async () => {
+      const { el, dialog, native } = await shownModal();
+      await userEvent.keyboard("{Escape}");
+      await el.updateComplete;
+      expect(native.matches(":popover-open")).toBe(true);
+      el.open = true;
+      await el.updateComplete;
+      await dialog.updateComplete;
+      expect([native.matches(":modal"), native.matches(":popover-open"), native.inert]).toEqual([
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it.each([
+      ["its own ✕", (el: WtStepSheet) => el.shadowRoot!.querySelector("wt-icon-button")!.click()],
+      ["its page", (el: WtStepSheet) => (el.open = false)],
+    ])("closed by %s, goes at once", async (_, close) => {
+      const { el, native } = await shownModal("form-layout");
+      close(el);
+      await el.updateComplete;
+      await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      expect([el.open, native.open, native.matches(":popover-open")]).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it("closed by Escape, goes at once under reduced motion", async () => {
+      await commands.emulateReducedMotion("reduce");
+      const { el, native } = await shownModal();
+      await userEvent.keyboard("{Escape}");
+      await el.updateComplete;
+      expect([el.open, native.open, native.matches(":popover-open")]).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    });
+  });
+
   it("goes at once under reduced motion", async () => {
     await commands.emulateReducedMotion("reduce");
     const { el, opener } = await shown();

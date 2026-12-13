@@ -768,7 +768,7 @@ export class WtStepSheet extends LitElement {
       this.sheet.style.setProperty("--sheet-from", from);
     } else this.#openLayer?.removeAttribute("data-over-menu");
     if (under?.open) under.removeAttribute("data-covered");
-    this.removeAttribute("data-centered");
+    if (!this.modal) this.removeAttribute("data-centered");
     this.#setInPlace(null);
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
