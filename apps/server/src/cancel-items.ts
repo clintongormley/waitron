@@ -103,12 +103,12 @@ async function requireUnchanged(
         eq(workingOrderLines.workingOrderId, billId),
         inArray(
           workingOrderLines.id,
-          ask.dishes.map(({ lineId }) => lineId),
+          ask.dishes.flatMap(({ lineId, lineIds }) => [lineId, ...(lineIds ?? [])]),
         ),
       ),
     );
   const lineNoOf = new Map(rows.map(({ id, lineNo }) => [id, lineNo]));
-  const dishes: Named[] = [];
+  const placed: [number, Named][] = [];
   for (const { lineId, lineIds, expectedContext } of ask.dishes) {
     if (!lineNoOf.has(lineId)) throw new AppError("tab.line_not_found", { tabId: billId, lineId });
     const { dishIds } = await requireRowCancellationContext(
@@ -118,9 +118,13 @@ async function requireUnchanged(
       expectedContext,
       lineIds,
     );
-    dishes.push({ lineId, ...(lineIds === undefined ? {} : { lineIds: dishIds }) });
+    // A row goes in the place of its first portion, whichever one the request named.
+    placed.push([
+      lineNoOf.get(dishIds[0]!)!,
+      { lineId, ...(lineIds === undefined ? {} : { lineIds: dishIds }) },
+    ]);
   }
-  return dishes.sort((a, b) => lineNoOf.get(a.lineId)! - lineNoOf.get(b.lineId)!);
+  return placed.sort(([a], [b]) => a - b).map(([, dish]) => dish);
 }
 
 /** The row's context as it now stands, or undefined where its portions no longer make one row:

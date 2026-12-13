@@ -380,6 +380,31 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(after.records).toHaveLength(2);
   });
 
+  it("cancels a row in the place of its first portion, whichever portion the request goes by", async () => {
+    for (const first of [true, false]) {
+      const bill = await sent(["Burger", "Pizza", "Burger", "Water"]);
+      const [burger, pizza, again] = bill.ids;
+      await start(burger!, pizza!, again!);
+      const row = first ? [burger!, again!] : [again!, burger!];
+      const answer = await post(
+        await ask(bill.billId, [row, pizza!], {
+          reasonId: venue.reasonId.houseVoid,
+          approver: manager(),
+        }),
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const recorded = await venue.db
+        .select({ lineId: adjustments.lineId, quantity: adjustments.quantity })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, bill.billId))
+        .orderBy(sql`rowid`);
+      expect(recorded, `going by the ${first ? "first" : "second"} Burger`).toEqual([
+        { lineId: burger, quantity: 2000 },
+        { lineId: pizza, quantity: 1000 },
+      ]);
+    }
+  });
+
   it("cancels only what is left of a row and leaves out its dishes already cancelled", async () => {
     const bill = await billWith(venue, [{ name: "Burger", quantity: "3" }, { name: "Pizza" }]);
     const [a, b, c, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);

@@ -129,7 +129,9 @@ async function requireDiscountable(
       continue;
     }
     await requireOneRow(tx, billId, { lineId, lineIds }, rows);
-    dishes.push({ lineId, lineIds: [...lineIds].sort((a, b) => lineNo(a) - lineNo(b)) });
+    // A row goes by its first portion, whichever one the request named.
+    const portions = [...lineIds].sort((a, b) => lineNo(a) - lineNo(b));
+    dishes.push({ lineId: portions[0]!, lineIds: portions });
   }
   return dishes.sort((a, b) => lineNo(a.lineId) - lineNo(b.lineId));
 }

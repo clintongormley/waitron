@@ -265,6 +265,30 @@ describe("giving several sent dishes a discount", () => {
     expect(await balanceOf(bill.billId)).toMatchObject({ total: "2.00" });
   });
 
+  it("gives a row in the place of its first portion, whichever portion the request goes by", async () => {
+    for (const first of [true, false]) {
+      const bill = await sent(["Burger", "Steak", "Burger", "Water"]);
+      const [burger, steak, again] = bill.ids;
+      const row = first ? [burger!, again!] : [again!, burger!];
+      const answer = await post(
+        await ask(bill.billId, [row, steak!], {
+          reasonId: venue.reasonId.complaint,
+          approver: manager(),
+        }),
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      // The row's 24.00 first, under the reason's 30.00; the Steak after it goes past it.
+      expect(
+        (await stateOf(bill)).held.map(({ name, approvedBy }) => [name, approvedBy]),
+        `going by the ${first ? "first" : "second"} Burger`,
+      ).toEqual([
+        ["Burger", null],
+        ["Steak", venue.managerId],
+        ["Burger", null],
+      ]);
+    }
+  });
+
   it("judges the bill's limit on every dish of the request together", async () => {
     await saveSettings("20.00");
     try {
@@ -885,6 +909,33 @@ describe("previewing several dishes' discount", () => {
         permission: "adjustment.approve",
         limit: { kind: "reason", amount: null, percentBp: 5000 },
       });
+    } finally {
+      await saveSettings(null);
+    }
+  });
+
+  it("asks for the row's approval in the place of its first portion, whichever portion it goes by", async () => {
+    await saveSettings("14.50");
+    try {
+      for (const first of [true, false]) {
+        // 60% off: each dish is past the reason's 50% floor; the row's 14.40 first stays under
+        // the bill's 14.50, where the Steak's 15.00 first would not.
+        const bill = await sent(["Burger", "Steak", "Burger", "Water"]);
+        const [burger, steak, again] = bill.ids;
+        const row = first ? [burger!, again!] : [again!, burger!];
+        const previewed = await preview(
+          await ask(bill.billId, [row, steak!], {
+            reasonId: venue.reasonId.staffMeal,
+            action: "discount_percent",
+            percentBp: 6000,
+          }),
+        );
+        expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+        expect(previewed.json, `going by the ${first ? "first" : "second"} Burger`).toMatchObject({
+          reduction: "29.40",
+          needsApproval: { by: "limit", limit: { kind: "reason", percentBp: 5000 } },
+        });
+      }
     } finally {
       await saveSettings(null);
     }
