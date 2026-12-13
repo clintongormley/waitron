@@ -1732,7 +1732,7 @@ keep the choices you made before choosing the method. On a bill already presente
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
 Back or Escape returns to **Pay** at once and takes nothing. In **Find a bill**, **Pay** on a bill
 still owed opens **Pay** for what it still owes, with the same ways to pay as a bill already
-presented. **Back** there, or your browser's Back, returns to the bill and takes nothing. While a payment you sent from it has no answer, your browser's Back keeps Pay open. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
+presented. **Back** there, or your browser's Back, returns to the bill and takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
 opens the same screen for what the order still owes. **Back**, your browser's Back or Escape
 returns to the order at once and takes nothing.
 
