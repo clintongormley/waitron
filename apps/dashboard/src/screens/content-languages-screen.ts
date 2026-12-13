@@ -91,8 +91,10 @@ export class ContentLanguagesScreen extends LitElement {
         overflow-wrap: anywhere;
       }
       wt-data-table::part(language-meta) {
-        display: block;
         white-space: normal;
+      }
+      wt-data-table:where(:not([phone-rows]))::part(language-meta) {
+        display: block;
       }
       wt-data-table::part(main-language),
       wt-data-table::part(required-language) {

@@ -94,6 +94,10 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
           expect(
             regional.querySelector('[part="phone-row-detail"]')?.textContent?.trim(),
           ).toBeTruthy();
+          const main = table()!.shadowRoot!.querySelector('[data-row-key="en"]')!;
+          const mainTag = main.querySelector('[part="main-language"]')!.getBoundingClientRect();
+          const complete = main.querySelector('[part="language-meta"]')!.getBoundingClientRect();
+          expect(complete.top).toBeLessThan(mainTag.bottom);
           const completeRequired = table()!.shadowRoot!.querySelector('[data-row-key="es"]');
           expect(completeRequired?.textContent?.toLocaleLowerCase(locale)).toContain(
             t("content_gaps.none").toLocaleLowerCase(locale),
