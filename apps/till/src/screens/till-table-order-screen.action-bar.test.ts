@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { endSlide } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import { expandSentCourse } from "../../test/open-sent-row.js";
 import {
@@ -266,6 +267,9 @@ describe("till-table-order-screen: the unsent order's foot under the shell's ove
       const { screen, area, overlay } = await inShell(height);
       if (width === 390) {
         await showView(screen, "order", { scripted: true });
+        // The menu sheet slides away over the foot; read the foot once it has gone.
+        const menu = screen.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+        await endSlide(menu.closest<HTMLElement>(".menu-sheet-room")!, menu);
         await linesRendered(screen);
       }
       const sendAll = screen.shadowRoot!.querySelector<HTMLElement>(
