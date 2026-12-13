@@ -1672,7 +1672,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
       await frames();
       const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
       const view = rows.getBoundingClientRect();
-      const line = step.shadowRoot!.querySelector(".pin-status")!.getBoundingClientRect();
+      const line = step.shadowRoot!.querySelector(".pin-line")!.getBoundingClientRect();
       const dots = step.shadowRoot!.querySelector(".pin-dots")!.getBoundingClientRect();
       const { actions, keys } = stepBoxes(el);
       const at = JSON.stringify({ view, line, dots, actions, keys, scrollTop: rows.scrollTop });

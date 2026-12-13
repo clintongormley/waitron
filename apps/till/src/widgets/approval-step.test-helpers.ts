@@ -179,7 +179,7 @@ export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
     await step.updateComplete;
     for (const shake of own.querySelector(".pin-dots")!.getAnimations()) shake.finish();
     const words = document.createRange();
-    words.selectNodeContents(own.querySelector(".pin-status")!);
+    words.selectNodeContents(own.querySelector(".pin-line")!);
     const line = words.getBoundingClientRect();
     const dots = [...own.querySelectorAll("[data-pin-dot]")].map((dot) =>
       dot.getBoundingClientRect(),

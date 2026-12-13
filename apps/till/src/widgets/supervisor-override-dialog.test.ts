@@ -852,7 +852,7 @@ describe("drawn as a step inside a sheet", () => {
     await el.updateComplete;
     await expect.element(alert()).toHaveTextContent("Wrong PIN.");
     expect(t("override.pin_invalid")).toBe("Wrong PIN.");
-    expect(root(el).querySelector(".pin-status")!.textContent!.trim()).toBe("Wrong PIN.");
+    expect(root(el).querySelector(".pin-line")!.textContent!.trim()).toBe("Wrong PIN.");
     expect(root(el).querySelector("wt-foot-button-bar [role='alert']")).toBeNull();
     expect(dots(el)).toBe(4);
     expect(root(el).querySelector(".pin-dots[data-wrong]")).not.toBeNull();
@@ -1184,7 +1184,7 @@ describe("every form of the prompt draws alike", () => {
     const wrongPin = { code: "pin.invalid", personId: "sup-1" };
     const wait = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 };
     const line = (el: TillSupervisorOverrideDialog) =>
-      root(el).querySelector<HTMLElement>(".pin-status")!;
+      root(el).querySelector<HTMLElement>(".pin-line")!;
     const dotsRow = (el: TillSupervisorOverrideDialog) =>
       root(el).querySelector<HTMLElement>(".pin-dots")!;
     const keysOf = (el: TillSupervisorOverrideDialog) =>

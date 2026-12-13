@@ -22,10 +22,10 @@ export function pinDots(pin: string, hidden = false) {
 /** A PIN's dots as filled circles, one per digit, under a line kept one line tall for what went
  * wrong; a non-empty `status` fills the line and draws the dots red. */
 export const pinCirclesStyles = css`
-  .pin-status {
+  .pin-line {
     margin: 0;
     padding-block-start: var(--wt-space-3);
-    min-block-size: calc(var(--wt-space-3) + var(--wt-font-size-md) * 1.25);
+    min-block-size: calc(var(--wt-space-3) + 1lh);
     font-size: var(--wt-font-size-md);
     font-weight: var(--wt-font-weight-bold);
     line-height: 1.25;
@@ -58,7 +58,7 @@ export const pinCirclesStyles = css`
 `;
 
 export function pinCircles(count: number, status: string) {
-  return html`<p class="pin-status">
+  return html`<p class="pin-line">
       ${status === "" ? "" : html`<span role="alert" data-error>${status}</span>`}
     </p>
     <div class="pin-dots" aria-hidden="true" ?data-wrong=${status !== ""}>

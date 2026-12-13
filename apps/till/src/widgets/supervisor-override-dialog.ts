@@ -419,10 +419,10 @@ export class TillSupervisorOverrideDialog extends LitElement {
   /** Where the rows scroll, scrolls them so the line above the dots starts them, as far as they
    * scroll. */
   #showDots(): void {
-    const dots = this.renderRoot.querySelector(".pin-status");
-    const rows = dots === null ? null : scrollersOf(dots).at(-1);
-    if (dots === null || rows === null || rows === undefined) return;
-    rows.scrollTop += dots.getBoundingClientRect().top - rows.getBoundingClientRect().top;
+    const line = this.renderRoot.querySelector(".pin-line");
+    const rows = line === null ? null : scrollersOf(line).at(-1);
+    if (line === null || rows === null || rows === undefined) return;
+    rows.scrollTop += line.getBoundingClientRect().top - rows.getBoundingClientRect().top;
   }
 
   #focusEntry(): void {
