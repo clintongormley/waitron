@@ -229,7 +229,6 @@ export class TillKitchenDeviceHeader extends LitElement {
     const labels = themeLabels();
     return html`<wt-row-actions
       label=${t("shell.more")}
-      icon="hamburger"
       align="end"
       opens-below
       stays-below

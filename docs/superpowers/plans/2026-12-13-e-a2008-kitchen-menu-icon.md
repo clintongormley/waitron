@@ -18,3 +18,8 @@ Reuse `kitchen-device-header.ts` for the whole header. The header uses `wt-waitr
 3. Reuse the earlier header picture cases and load the normal `till-app-icons.ts` registration in that temporary capture. Compare Station at 1024 px in English light, the frame the owner saw, with the menu closed and open. Include Pass at 390 px in Spanish dark and Pass display at 1512 px in English dark. The PR’s `Design rule change:` line records that the kitchen device menu now follows the ☰ rule, for Lane P to update the exception, the header pattern and Current drawings. Land after Lane P’s picture pass and green CI, per the watcher’s 14:17 direction.
 
 Estimate 1 product line, 5 test lines and up to 12 documentation lines beyond this plan. Send the plan for Claude’s read and watcher clearance before building.
+
+**14 December picture follow-up.** Lane P’s 19:29 read found the smaller icon, and the watcher’s
+23:47 note asked for one rule at the floor’s size. The floor bar and kitchen header share
+`screenMenuIcon` and `screenMenuIconStyles` in `apps/till/src/widgets/screen-menu-icon.ts`. The
+Pass test checks the icon placed in the trigger, its size and its whole-pixel drawing setting.
