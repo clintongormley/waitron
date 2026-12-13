@@ -87,6 +87,9 @@ it.each([true, false])(
       { ...profileWithPasskey, hasPassword },
       shutdownProof,
     );
+    el.onSetPassword = vi.fn();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-test=set-password]")).toBeNull();
     expect(signIn.shadowRoot!.querySelector("[data-test=use-passkey]")).toBeNull();
     expect(signIn.shadowRoot!.querySelector("wt-input[name=current-password]") !== null).toBe(
       hasPassword,
