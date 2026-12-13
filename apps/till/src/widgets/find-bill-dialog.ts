@@ -277,7 +277,7 @@ export class TillFindBillDialog extends LitElement {
       ${
         saleId === undefined && !deferred && !reopen
           ? nothing
-          : html`<div class="actions" ?data-refusal-steps=${methods.length === 0}>
+          : html`<div class="actions" data-refusal-steps>
               ${
                 saleId === undefined
                   ? nothing
