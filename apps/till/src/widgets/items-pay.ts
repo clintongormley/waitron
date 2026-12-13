@@ -63,7 +63,7 @@ export const itemsPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  [data-items-review] ~ [data-pay-own-bill] {
+  [data-pay-item-field]:has(> [data-items-review]) ~ [data-pay-own-bill] {
     margin-block-start: var(--wt-space-3);
     padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + 1px);
     overflow-wrap: anywhere;

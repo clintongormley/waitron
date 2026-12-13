@@ -29,6 +29,7 @@ test("draws the required star in the shared danger colour and spacing", async ()
   expect(mark?.textContent).toBe("*");
   expect(getComputedStyle(mark!).color).toBe("rgb(13, 14, 15)");
   expect(getComputedStyle(mark!).marginInlineStart).toBe("4px");
+  expect(el.shadowRoot!.querySelector("input")!.getAttribute("aria-required")).toBe("true");
   expect(el.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
     "Refund confirmed",
   );

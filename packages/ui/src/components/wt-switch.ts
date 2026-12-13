@@ -207,6 +207,7 @@ export class WtSwitch extends LitElement {
             .checked=${this.checked}
             ?disabled=${this.disabled}
             aria-label=${this.accessibleName || this.label || nothing}
+            aria-required=${this.required ? "true" : nothing}
             aria-describedby=${this.description ? `${this.inputId}-description` : nothing}
             @change=${this.onChange}
           />

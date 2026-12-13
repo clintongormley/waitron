@@ -1836,6 +1836,9 @@ with `class="error"` on the message below the control. A host whose stylesheet i
 including through a bundle such as `cashPayStyles`, reserves that class for field messages.
 `fieldStyles` includes these rules and also styles the editable control itself.
 
+For a mandatory `wt-switch` confirmation, set `required` to show the shared red star on its label
+and expose the required state to assistive technology. The form still decides when to accept submission.
+
 `wt-button` has no `type` property. A `<button type="submit">` rendered inside a shadow root is
 **not form-associated**: clicking it produces zero native `submit` events, and the enclosing
 `<form>`'s `.elements` never lists any `wt-input`/`wt-button` inside a shadow root either. Full form
