@@ -234,6 +234,9 @@ export const floorBarStyles = css`
     inset-inline: 0;
   }
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
+    /* A shortened bar takes the inset out of the popup itself so its veil ends above the controls. */
+    inset-block-end: calc(var(--wt-row-actions-bottom) + var(--wt-till-page-bottom, 0px));
+    padding-block-end: max(0px, calc(var(--wt-keyboard-inset) - var(--wt-till-page-bottom, 0px)));
     box-shadow: none;
   }
   .floor-menu[data-more-above] {

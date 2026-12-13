@@ -35,6 +35,7 @@ import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
 import type { TillNoticeStrip } from "./notice-strip.js";
 import type { SignedInAccount } from "./till-signed-in-account.js";
+import { watchKeyboardInsets } from "../state/keyboard-inset.js";
 
 export function signedInAccount(): SignedInAccount {
   const personId = "ana";
@@ -400,6 +401,27 @@ export async function pageAt(width: number, height: number, scale = 100): Promis
   pageStyle.textContent = /<style>([\s\S]*?)<\/style>/.exec(indexHtml)![1]!;
   document.head.append(pageStyle);
   await document.fonts.ready;
+}
+
+/** Changes the visible area while Chromium keeps laying out the page at its original height.
+ * A mounted widget must inherit the page root's insets, since a nested theme root resets them. */
+export function resizeVisibleArea(): (height: number) => void {
+  const root = document.documentElement;
+  const themed = root.hasAttribute("data-wt-theme-root");
+  applyTokens(root);
+  const viewport = window.visualViewport!;
+  const stop = watchKeyboardInsets(window, root);
+  const readHeight = vi.spyOn(viewport, "height", "get");
+  onTestFinished(() => {
+    readHeight.mockRestore();
+    viewport.dispatchEvent(new Event("resize"));
+    stop();
+    if (!themed) root.removeAttribute("data-wt-theme-root");
+  });
+  return (height) => {
+    readHeight.mockReturnValue(height);
+    viewport.dispatchEvent(new Event("resize"));
+  };
 }
 
 /** Undoes {@link pageAt}, and any `page.viewport` a case set. */

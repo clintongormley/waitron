@@ -16,9 +16,9 @@ const NONE: KeyboardInsets = { top: 0, bottom: 0 };
 /** The event {@link watchKeyboardInsets} sends the page's window, carrying the {@link KeyboardInsets}. */
 export const KEYBOARD_EVENT = "wt-keyboard";
 
-/** How much of a full-height page lies above and below the visible area while a device's own
- * keyboard covers it, in whole CSS pixels. A pinch zoom also shrinks the visible area, so a zoom
- * 1% or more away from 1 counts as no keyboard. */
+/** How much of the page lies above and below the area left by a keyboard or browser bar, in whole
+ * CSS pixels. A pinch zoom also shrinks the visible area, so a zoom more than 1% away from 1
+ * leaves both insets at zero. */
 export function keyboardInsets(layoutHeight: number, visible: VisibleArea): KeyboardInsets {
   if (Math.abs(visible.scale - 1) > 0.01) return NONE;
   if (Math.round(visible.height) >= Math.round(layoutHeight)) return NONE;
@@ -38,9 +38,9 @@ function setLength(root: HTMLElement, name: string, value: number): void {
   else root.style.removeProperty(name);
 }
 
-/** Keeps `--wt-keyboard-inset` and `--wt-keyboard-top` on `root` in step with the keyboard, for a
- * browser that leaves the page full height under it, and tells `root`'s window with a
- * {@link KEYBOARD_EVENT} when the keyboard comes, goes or changes height. */
+/** Tracks the part of the window left visible on a browser that keeps the page's full height.
+ * `--wt-keyboard-inset` and `--wt-keyboard-top` carry the bottom and top insets.
+ * {@link KEYBOARD_EVENT} signals a change of height. */
 export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () => void {
   const viewport = win.visualViewport;
   if (!viewport) return () => {};

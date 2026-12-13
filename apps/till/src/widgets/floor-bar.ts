@@ -150,7 +150,8 @@ export function measureFloorControls(controls: HTMLElement): number {
   const bar = controls.querySelector("footer")!;
   bar.style.setProperty(
     "--wt-menu-sheet-bottom-offset",
-    `${Math.max(0, innerHeight - bar.getBoundingClientRect().top)}px`,
+    // The sheet adds the visible-area inset itself when it docks above the bar.
+    `max(0px, calc(${innerHeight - bar.getBoundingClientRect().top}px - var(--wt-till-page-bottom, 0px)))`,
   );
   return controls.getBoundingClientRect().height;
 }

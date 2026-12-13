@@ -95,9 +95,8 @@
   /* wt-modal's height="medium": a fixed height for a short notice or form, at any size. */
   --wt-modal-medium-height: 32rem;
   --wt-dialog-max-width: min(90vw, 48rem);
-  /* How much of the page a device's own keyboard hides below the visible area, and how far the
-     visible area is panned down while it is up. Only the till sets them, from visualViewport; the
-     dashboard never does, so they stay 0px there. */
+  /* The space below and above the visible area when a keyboard or browser bar covers the page.
+     The till sets these from visualViewport. */
   --wt-keyboard-inset: 0px;
   --wt-keyboard-top: 0px;
   /* The highest a wt-step-sheet's wide panel may put its top; the till sets it on the sheet. */

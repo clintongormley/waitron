@@ -9,6 +9,7 @@ import {
   pageAt,
   PHONE_FONT,
   resetPage,
+  resizeVisibleArea,
   textRects,
 } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
@@ -980,6 +981,23 @@ describe("till-presented-pay-dialog: the buttons stay in view at the sheet's foo
     readerHint: t("bill_pay.reader_not_held"),
     notice: { message: t("bill_pay.reader_not_held"), tone: "info" as const },
     refusal: { code: "order.payment_in_flight" },
+  });
+
+  it("keeps the offered payment choices in view when the visible area shortens", async () => {
+    await page.viewport(390, 844);
+    const resize = resizeVisibleArea();
+    const el = await mount({ canPayInParts: true, deferredOffered: { state: "offered" } });
+    el.parentElement!.removeAttribute("data-wt-theme-root");
+    const panel = root(el).querySelector("wt-full-screen-panel[data-quiet-pay]")!;
+    const body = panel.shadowRoot!.querySelector("[part=body]")!;
+    const content = panel.querySelector(".quiet-pay-content")!;
+    const shortHeight = panel.clientHeight - body.clientHeight + content.clientHeight - 8;
+    resize(shortHeight);
+    await expect.poll(() => body.scrollHeight - body.clientHeight).toBe(0);
+    expect(
+      panel.querySelector("[data-pay-deferred]")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(body.getBoundingClientRect().bottom);
+    expect(charge(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(shortHeight);
   });
 
   /** With the body at its top, `selector` sits inside the dialog's visible box, in a row the

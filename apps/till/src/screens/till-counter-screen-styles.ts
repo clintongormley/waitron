@@ -231,6 +231,8 @@ export const counterScreenStyles = [
       padding-block-start: 0;
     }
     :host(:not([wide])) .menu-sheet-room {
+      /* Unlike the table's sheet, this room is fixed to the whole window. */
+      --menu-sheet-bottom: var(--wt-keyboard-inset);
       position: fixed;
     }
     :host(:not([wide])) .menu-sheet::part(body) {

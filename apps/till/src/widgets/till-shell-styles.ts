@@ -7,7 +7,7 @@ export const tillShellStyles = css`
   :host {
     display: flex;
     flex-direction: column;
-    height: 100dvh;
+    height: calc(100dvh - var(--wt-till-page-bottom, 0px));
     --wt-help-badge-target: 32px;
     --wt-help-badge-size: 24px;
   }

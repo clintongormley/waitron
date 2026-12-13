@@ -61,6 +61,7 @@ import {
   visitPickerStyles,
 } from "./till-account-visit-picker.js";
 import { visitPanelStyles, type AccountVisitor } from "./till-account-visit-screen.js";
+import { tillLockPhoneStyles } from "./till-lock-phone-styles.js";
 import * as pageSignIn from "../state/page-sign-in.js";
 
 /** Keyed by deviceId so two enrolled browsers at one venue remember their last operator independently. */
@@ -102,6 +103,7 @@ export class TillLockScreen extends LitElement {
       :host {
         display: flex;
         flex-direction: column;
+        --pin-key-row-at-layout-height: var(--wt-till-keypad-row-height);
       }
 
       /* Cap the login form and centre it — a wide till never stretches the roster or pad edge to edge. */
@@ -111,14 +113,7 @@ export class TillLockScreen extends LitElement {
         margin-inline: auto;
       }
 
-      /* The page pads a phone less than the till keeps its text from the edge. */
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .language-corner,
-        .screen {
-          inline-size: auto;
-          margin-inline: calc(var(--wt-space-4) - var(--wt-page-padding, 0px));
-        }
-      }
+      ${tillLockPhoneStyles}
 
       /* Both full-screen steps fill the window, so the device choice sits in one place on each. */
       .pin-screen,

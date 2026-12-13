@@ -17,7 +17,9 @@ import {
   counterInvoiceAction,
   COUNTER_LOGO,
   mountWidget,
+  pageAt,
   resetPage,
+  resizeVisibleArea,
   servedMenus,
   showShellDrill,
   staffNoticeIn,
@@ -193,6 +195,24 @@ describe("Counter changes layout with the window", () => {
     await settled(el);
     expect(sheet(el)).toBeVisible();
     expect(basketCell(el).inert).toBe(true);
+  });
+
+  it("keeps the fixed Counter Menu sheet at the visible edge when the till page shrinks", async () => {
+    await pageAt(390, 844);
+    const resize = resizeVisibleArea();
+    const { el, host, shell } = await inCounterShell(390, 844, "phone-portrait");
+    host.id = "app";
+    host.removeAttribute("style");
+    host.removeAttribute("data-wt-theme-root");
+    host.style.display = "flex";
+    host.style.flexDirection = "column";
+    shell.style.removeProperty("height");
+    shell.style.minHeight = "0";
+    await userEvent.click(menuButton(el)!);
+    await settled(el);
+
+    resize(544);
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(544, 0);
   });
 
   // Replaced in one step, the shell still marks its edges when the new screen connects, so the

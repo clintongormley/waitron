@@ -1,6 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountHandheldFloor } from "./test-helpers.js";
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountHandheldFloor,
+  openTillMore,
+  pageAt,
+  resetPage,
+  resizeVisibleArea,
+} from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import type { BarTable } from "../state/bar-tables.js";
@@ -54,6 +62,51 @@ const floorOf = (el: TillShell) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-floor-zone-chooser]")!;
 const scrollerOf = (el: TillShell) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-bar-table]")!.parentElement!;
+
+async function mountFloorOnPage(formFactor: TillShell["formFactor"]) {
+  const { el, host } = await mountHandheldFloor({ formFactor, operatorName: "Ana" });
+  host.removeAttribute("data-wt-theme-root");
+  host.id = "app";
+  host.style.display = "flex";
+  host.style.flexDirection = "column";
+  el.style.minHeight = "0";
+  return el;
+}
+
+it("moves the phone bar and keeps the open More sheet joined to it when the visible area shrinks", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const resize = resizeVisibleArea();
+  const el = await mountFloorOnPage("phone-portrait");
+  const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
+  const more = await openTillMore(el);
+  const sheet = actionSheetPart(more.shadowRoot!);
+  expect(bar.getBoundingClientRect().bottom).toBeGreaterThan(620);
+  resize(620);
+  await expect.poll(() => bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(620);
+  await expect
+    .poll(() => sheet.getBoundingClientRect().bottom)
+    .toBeCloseTo(bar.getBoundingClientRect().top, 0);
+  const layer = more.shadowRoot!.querySelector("[popover]")!;
+  const veilBottom =
+    layer.getBoundingClientRect().bottom - parseFloat(getComputedStyle(layer, "::before").bottom);
+  expect(veilBottom).toBeCloseTo(bar.getBoundingClientRect().top, 0);
+});
+
+it("keeps the floor controls visible when a sideways phone loses visible height", async () => {
+  await pageAt(844, 390);
+  onTestFinished(resetPage);
+  const resize = resizeVisibleArea();
+  const el = await mountFloorOnPage("till");
+  const more = await openTillMore(el);
+  const sheet = actionSheetPart(more.shadowRoot!);
+  const bottom = () =>
+    el.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect().bottom;
+  expect(bottom()).toBeGreaterThan(330);
+  resize(330);
+  await expect.poll(bottom).toBeLessThanOrEqual(330);
+  await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(330);
+});
 
 describe("a handheld's bar with more table buttons than fit", () => {
   for (const width of [360, 390]) {

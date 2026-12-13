@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
-import { applyTokens } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
+import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
+import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
+import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import type { LitElement } from "lit";
 import {
   cleanupWidgets,
   mountWidget,
   pageAt,
   resetPage,
+  resizeVisibleArea,
   shadowStrength,
 } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -30,6 +33,78 @@ afterEach(async () => {
 
 const PHONE = 390;
 const SIDE = 16;
+
+it.each([
+  ["the venue logo", true],
+  ["Choose another device", false],
+] as const)("keeps Sign in in view with %s when the browser bar appears", async (_, withLogo) => {
+  await pageAt(PHONE, 844);
+  const resize = resizeVisibleArea();
+  const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  localStorage.setItem(
+    VENUE_THEME_STORAGE_KEY,
+    JSON.stringify({
+      ...FIXTURE_ANSWER,
+      ...(withLogo ? { logo: { light: png(120, 40), dark: null } } : {}),
+    }),
+  );
+  startVenueTheme(document.documentElement, { fetchImpl });
+  onTestFinished(() => {
+    localStorage.removeItem(VENUE_THEME_STORAGE_KEY);
+    startVenueTheme(document.documentElement, { fetchImpl });
+  });
+  const { el, host } = await mountWidget<TillLockScreen>("till-lock-screen", {
+    canChooseDevice: !withLogo,
+    api: {
+      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Alex" }]),
+      getLocales: vi.fn().mockResolvedValue({ locales: [], venueDefault: "en-GB" }),
+    } as unknown as TillApi,
+  });
+  host.id = "app";
+  host.style.display = "flex";
+  host.style.flexDirection = "column";
+  if (!withLogo) {
+    // The box notice above Sign in takes 68 px in the demo.
+    const notice = document.createElement("wt-banner");
+    notice.style.flex = "0 0 68px";
+    host.prepend(notice);
+  }
+  el.style.flex = "1 1 auto";
+  el.style.minHeight = "0";
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-person=p1]")).not.toBeNull();
+  await userEvent.click(el.shadowRoot!.querySelector("[data-person=p1]")!);
+  const bottom = () => el.shadowRoot!.querySelector(".submit")!.getBoundingClientRect().bottom;
+  const notices = () =>
+    el.shadowRoot!.querySelector(".pin-notices")!.getBoundingClientRect().height;
+  const key = () =>
+    el
+      .shadowRoot!.querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector('[data-key="1"]')!
+      .getBoundingClientRect().height;
+  const fullNoticeHeight = notices();
+  const fullKeyHeight = key();
+  expect(bottom()).toBeGreaterThan(620);
+  resize(832);
+  expect(notices()).toBeLessThan(fullNoticeHeight);
+  expect(key()).toBeCloseTo(fullKeyHeight, 1);
+  resize(620);
+  await expect.poll(bottom).toBeLessThanOrEqual(620);
+  expect(notices()).toBe(44);
+  expect(key()).toBeGreaterThanOrEqual(48);
+  expect(
+    el.shadowRoot!.querySelector(".cancel")!.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(620);
+  if (!withLogo)
+    expect(
+      el.shadowRoot!.querySelector("[data-switch-device]")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(620);
+  resize(844);
+  await expect.poll(bottom).toBeGreaterThan(620);
+
+  await page.viewport(PHONE, 667);
+  resize(667);
+  expect(key()).toBe(62);
+});
 
 it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {
   await pageAt(PHONE, 844);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { daily } from "../../test/set-menu-widgets.js";
 import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
@@ -11,8 +11,11 @@ import { setMenuProduct } from "../widgets/product-pick.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
+  pageAt,
   PHONE_FONT,
   placeGlyphsFractionally,
+  resetPage,
+  resizeVisibleArea,
   shownLines,
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
@@ -50,6 +53,7 @@ import {
   browser,
   flan,
   ham,
+  inWideShell,
   menuOf,
   mount,
   products,
@@ -505,6 +509,32 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       0,
     );
   });
+
+  it.each([false, true])(
+    "brings the Menu foot to the visible edge (embedded: %s)",
+    async (embedded) => {
+      await pageAt(390, 844);
+      onTestFinished(resetPage);
+      const resize = resizeVisibleArea();
+      const { el, host, shell } = embedded
+        ? await inWideShell(390, 844, { handheld: true })
+        : await inShell();
+      host.id = "app";
+      host.removeAttribute("style");
+      host.removeAttribute("data-wt-theme-root");
+      host.style.display = "flex";
+      host.style.flexDirection = "column";
+      shell.style.removeProperty("height");
+      shell.style.minHeight = "0";
+      await showView(el, "menu");
+      await risen(el);
+
+      resize(544);
+      await expect.poll(() => sheet(el)!.getBoundingClientRect().bottom).toBeCloseTo(544, 0);
+      const foot = el.shadowRoot!.querySelector("[data-menu-foot]")!;
+      expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(544);
+    },
+  );
 
   it("comes back from Order at the sheet's own scroll", async () => {
     const tapas = Array.from({ length: 40 }, (_, n) => ({

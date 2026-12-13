@@ -46,7 +46,10 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
       ?.shadowRoot?.querySelector('[data-test="more-menu"]');
   await vi.waitFor(() => expect(menu()?.shadowRoot?.querySelector("button")).toBeTruthy());
   await userEvent.click(menu()!.shadowRoot!.querySelector("button")!);
-  await userEvent.click(page.getByRole("button", { name: "Take a float", exact: true }));
+  const take = page.getByRole("button", { name: "Take a float", exact: true });
+  await expect.element(take).toBeVisible();
+  expect((take.element().getRootNode() as ShadowRoot).host.localName).toBe("wt-menu-row");
+  await userEvent.click(take);
 
   const panel = el.shadowRoot!.querySelector<TillWaiterFloat>("till-waiter-float")!;
   await panel.updateComplete;
