@@ -23,6 +23,7 @@ import { refusalText } from "./pay-refusal.js";
 import { codeMessage } from "../i18n/codes.js";
 import { scrollAreaOf } from "./row-text.js";
 import { pressCashKeys } from "../../test/cash-pay.js";
+import { chooseApprover } from "./approval-step.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -509,8 +510,7 @@ async function mountApproval() {
     "till-supervisor-override-dialog",
     { authorizers },
   );
-  find(el, '[data-person="sup-1"]').click();
-  await el.updateComplete;
+  await chooseApprover(el, "sup-1");
   await settled(() => JSON.stringify([...keys(el), approvalFoot(el)].map(rect)));
   return el;
 }
@@ -531,6 +531,13 @@ async function settled(layout: () => string) {
 const approvalFoot = (el: TillSupervisorOverrideDialog) =>
   find(el, "wt-dialog").shadowRoot!.querySelector<HTMLElement>(".footer")!;
 
+/** How many text nodes under `root`, through every shadow root, read exactly `words`. */
+const timesShown = (root: Element, words: string) =>
+  deepAll(root, "*")
+    .flatMap((node) => [...node.childNodes])
+    .filter((child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim() === words)
+    .length;
+
 describe("in the approval window", () => {
   it.each([
     [{ code: "pin.invalid", personId: "sup-1" }, () => t("override.pin_invalid")],
@@ -538,15 +545,23 @@ describe("in the approval window", () => {
       { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 30 },
       () => t("override.throttled").replace("{n}", "30"),
     ],
-  ])("draws a refused PIN as the red line in the foot, with no box (%o)", async (error, words) => {
-    const el = await mountApproval();
-    el.error = error;
-    await el.updateComplete;
-    await frames();
-    const line = approvalFoot(el).querySelector(':scope > .form-message[role="alert"]');
-    expect(line?.textContent?.trim()).toBe(words());
-    expect(deepAll(el, "till-foot-refusal, [data-foot-message]")).toEqual([]);
-  });
+  ])(
+    "draws a refused PIN in its strip above the buttons, with no box (%o)",
+    async (error, words) => {
+      const el = await mountApproval();
+      el.error = error;
+      await el.updateComplete;
+      await frames();
+      const alert = find(el, '.window-actions [role="alert"]');
+      expect(alert.textContent?.trim()).toBe(words());
+      expect(timesShown(el, words())).toBe(1);
+      expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        find(el, ".cancel").getBoundingClientRect().top,
+      );
+      expect(approvalFoot(el).querySelector(":scope > .form-message")).toBeNull();
+      expect(deepAll(el, "till-foot-refusal, [data-foot-message]")).toEqual([]);
+    },
+  );
 });
 
 // Any window: ✕ is the box's, never the window's.
