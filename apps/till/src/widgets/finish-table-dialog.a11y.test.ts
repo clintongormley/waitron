@@ -92,6 +92,33 @@ for (const locale of ["en-GB", "es-ES"]) {
         confirm.click();
         await el.updateComplete;
         expect(root.querySelector("wt-form-actions")!.error).not.toBe("");
+        const message = root.querySelector("fieldset [role=alert]")!;
+        const lastAnswer = message.previousElementSibling!;
+        const gap = message.getBoundingClientRect().top - lastAnswer.getBoundingClientRect().bottom;
+        const star = root.querySelector("legend [aria-hidden=true]")!;
+        const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        expect.soft(gap).toBe(4);
+        expect.soft(parseFloat(getComputedStyle(message).fontSize)).toBe(rootFontSize * 0.75);
+        expect.soft(getComputedStyle(star).marginInlineStart).toBe("4px");
+        const question = document.createRange();
+        const label = [...star.parentNode!.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        )!;
+        question.setStart(label, 0);
+        question.setEnd(label, label.textContent!.trimEnd().length);
+        expect
+          .soft(question.toString())
+          .toBe(locale === "en-GB" ? "Has preparation started?" : "¿Ha empezado la preparación?");
+        expect
+          .soft(message.textContent?.trim())
+          .toBe(
+            locale === "en-GB"
+              ? "Choose whether preparation has started"
+              : "Indica si ha empezado la preparación",
+          );
+        expect
+          .soft(star.getBoundingClientRect().left - question.getBoundingClientRect().right)
+          .toBe(4);
         await expectNoA11yViolations(host);
         await userEvent.click(
           page.elementLocator(root.querySelector<HTMLElement>('input[value="no"]')!),

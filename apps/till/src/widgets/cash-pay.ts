@@ -8,6 +8,7 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import {
+  fieldFeedbackStyles,
   formatDecimalInput,
   submitOnEnter,
   visuallyHiddenStyles,
@@ -124,6 +125,7 @@ const SHORT_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 379.98px)`;
 const SHORTEST_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 369.98px)`;
 
 export const cashPayStyles = css`
+  ${fieldFeedbackStyles}
   ${cashChangePanelStyles}
   ${typedAmountEntryStyles}
   /* Frame ah 3's column, with the page margin either side. */
@@ -170,10 +172,12 @@ export const cashPayStyles = css`
     ${visuallyHiddenStyles}
   }
 
-  .cash-error {
-    margin: 0 var(--wt-space-3);
-    color: var(--wt-color-danger);
-    font-size: var(--wt-font-size-sm);
+  .cash-tiles[aria-invalid="true"] {
+    padding-block-end: 0;
+  }
+
+  #cash-error {
+    margin-inline: var(--wt-space-3);
   }
 
   /* In the cash column, as the short-cash message is; an empty set takes no room. */
@@ -468,7 +472,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
               ></wt-choice-tile>`,
           )}
         </div>
-        ${hasTileError ? html`<p class="cash-error" id="cash-error">${error}</p>` : nothing}
+        ${hasTileError ? html`<p class="error" id="cash-error">${error}</p>` : nothing}
         <p class="cash-status" role="status" data-cash-status>${error}</p>
         ${cashChangePanel(screen.change)}
         <div class="cash-notices">${screen.notices}</div>

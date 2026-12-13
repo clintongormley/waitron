@@ -183,23 +183,26 @@ export function terminalStep(
       <p class="heading">${t("give_back.terminal_heading")}</p>
       <p class="total">${total}</p>
       <p>${t("give_back.terminal_explain").replace("{amount}", () => total)}</p>
-      <wt-switch
-        name="terminal-done"
-        .label=${`${t("give_back.terminal_done").replace("{amount}", () => total)} *`}
-        .checked=${state.confirmed}
-        .disabled=${state.sending}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-          event.stopPropagation();
-          on.confirm(event.detail.checked);
-        }}
-      ></wt-switch>
-      ${
-        missing
-          ? html`<p class="error" data-terminal-error role="alert">
-              ${t("give_back.terminal_required")}
-            </p>`
-          : nothing
-      }
+      <div class="terminal-confirmation">
+        <wt-switch
+          name="terminal-done"
+          required
+          .label=${t("give_back.terminal_done").replace("{amount}", () => total)}
+          .checked=${state.confirmed}
+          .disabled=${state.sending}
+          @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+            event.stopPropagation();
+            on.confirm(event.detail.checked);
+          }}
+        ></wt-switch>
+        ${
+          missing
+            ? html`<p class="error" data-terminal-error role="alert">
+                ${t("give_back.terminal_required")}
+              </p>`
+            : nothing
+        }
+      </div>
       ${state.needs.length > 0 ? html`<p class="muted">${t("give_back.terminal_pin")}</p>` : nothing}
     </div>
     <wt-form-actions

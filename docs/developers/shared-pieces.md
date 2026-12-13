@@ -36,7 +36,10 @@ see [Primitives](design-system.md#primitives).
 
 ## Fields and forms
 
-- `fieldStyles` draws the editing line and keyboard focus ring for underlined field components. In a screen, use those components. [Source](../../packages/ui-core/src/field-styles.ts)
+- `fieldStyles` draws the editing line and keyboard focus ring for underlined field components. For
+  an existing control without its own `error` property, add `fieldFeedbackStyles` to the host styles and
+  place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
+  includes these rules, such as `cashPayStyles`, uses that class for field messages in its shadow root. [Source](../../packages/ui-core/src/field-styles.ts)
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
@@ -53,7 +56,7 @@ see [Primitives](design-system.md#primitives).
 - `renderTillKitchenChoice` draws a kitchen board selector with `wt-segmented-control`. It shows the selected board’s description and scope below the bar. See **Kitchen screen** on a kitchen profile and **What it can do** on a till profile. [Source](../../apps/dashboard/src/widgets/device-profile-kitchen.ts)
 - `wt-combobox` lets someone choose one or more options, with search where needed. See **Favourite tag** and **Dietary tags**.
 - `printerDetail` gives the muted text after a printer's name in a printer list (a `wt-combobox` row or the device profile's printer table): its paper and, when known, its state. See **Printer** in an order's **Print / Reprint** dialog. [Source](../../packages/ui/src/printer-detail.ts)
-- `wt-switch` changes a setting between on and off. See **Training mode** and **Enabled** in **Ticket**.
+- `wt-switch` changes a setting between on and off. Set `required` to mark a mandatory confirmation with the shared red star on a visible label and expose the required state to assistive technology. See **Training mode** and **Enabled** in **Ticket**.
 - `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader and **Offer tips at the till** in Venue settings. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)
 - `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.
 - `dashboard-image-upload` opens the image library. Use its venue-logo variant for Appearance

@@ -144,20 +144,6 @@ export const billPayDialogStyles = css`
     margin-inline: auto;
   }
 
-  .required,
-  .field-error {
-    color: var(--wt-color-danger);
-  }
-
-  .required {
-    margin-inline-start: var(--wt-space-1);
-  }
-
-  .field-error {
-    margin: var(--wt-space-1) 0 0;
-    font-size: var(--wt-font-size-sm);
-  }
-
   .muted {
     color: var(--wt-color-text-muted);
   }

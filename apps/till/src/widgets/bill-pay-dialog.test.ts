@@ -1678,6 +1678,10 @@ describe("till-bill-pay-dialog: its own checks", () => {
     const items = root(el).querySelector("[data-pay-lines]")!;
     const itemsError = root(el).querySelector('[data-error-for="lines"]')!;
     expect(text(itemsError)).toBe(t("bill_pay.items_required"));
+    expect.soft(getComputedStyle(itemsError).contain).toBe("inline-size");
+    expect
+      .soft(itemsError.getBoundingClientRect().top - items.getBoundingClientRect().bottom)
+      .toBe(4);
     expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
     await expect.poll(() => root(el).activeElement).toBe(items);
@@ -1880,11 +1884,11 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       if (method === "card") await pick(el, "method", "card");
       el.refusal = { code: "management.request_invalid", field: refused };
       await el.updateComplete;
-      expect(
-        name === "people"
-          ? text(root(el).querySelector('[name="people"] + .field-error'))
-          : field(el, name)!.error,
-      ).toBe(codeMessage("management.request_invalid"));
+      const peopleError = root(el).querySelector('[name="people"] + p');
+      expect(name === "people" ? text(peopleError) : field(el, name)!.error).toBe(
+        codeMessage("management.request_invalid"),
+      );
+      if (name === "people") expect(getComputedStyle(peopleError!).contain).toBe("inline-size");
     },
   );
 
@@ -5091,6 +5095,8 @@ it("leaves the tiles' own gap under a refusal on Pay, and offers the list where 
   });
   const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
   expect(text(notice.querySelector("[data-pay-notice-list]"))).toBe(t("equipment.show_list"));
+  const { fontSize, marginBlockStart } = getComputedStyle(notice);
+  expect({ fontSize, marginBlockStart }).toEqual({ fontSize: "14px", marginBlockStart: "0px" });
   const tiles = [...root(el).querySelectorAll<HTMLElement>(".quiet-pay-ways wt-choice-tile")];
   const tileGap = tiles[1]!.getBoundingClientRect().top - tiles[0]!.getBoundingClientRect().bottom;
   expect(tileGap).toBeGreaterThan(0);

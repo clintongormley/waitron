@@ -1645,7 +1645,8 @@ primitive, follow this pattern.
 
 - `wt-switch`: `name` forwards your semantic field name to the native input; unnamed switches
   omit it. Because the control also carries `role="switch"`, its `<input>` additionally sets
-  `aria-label` from the `label` property.
+  `aria-label` from the `label` property. Use `required` for the shared visual marker on a visible
+  label. Validate the answer in the form, as for the separate terminal confirmation.
 - `wt-combobox`: the visible `<label>`'s `for` points at the inner `.trigger` button's `id`. The
   trigger also carries `aria-labelledby` (see "Accessible names").
 - `wt-colour-chooser` gives its `.trigger` the same id (`wt-colour-chooser-trigger-N` when unnamed);
@@ -1837,6 +1838,13 @@ picker.
 
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
 number stepper may widen to fit its error; a stepper given an explicit width keeps that width.
+Use `fieldFeedbackStyles` on the host for existing controls without their own `error` property,
+with `class="error"` on the message below the control. A host whose stylesheet includes these rules,
+including through a bundle such as `cashPayStyles`, reserves that class for field messages.
+`fieldStyles` includes these rules and also styles the editable control itself.
+
+For a mandatory `wt-switch` confirmation, set `required` to show the shared red star on its label
+and expose the required state to assistive technology. The form still decides when to accept submission.
 
 `wt-button` has no `type` property. A `<button type="submit">` rendered inside a shadow root is
 **not form-associated**: clicking it produces zero native `submit` events, and the enclosing

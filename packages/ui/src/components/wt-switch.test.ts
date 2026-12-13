@@ -22,6 +22,19 @@ test("renders its label", async () => {
   expect(el.shadowRoot!.querySelector("label")?.textContent?.trim()).toBe("Training mode");
 });
 
+test("draws the required star in the shared danger colour and spacing", async () => {
+  const el = await mount('<wt-switch label="Refund confirmed" required></wt-switch>');
+  host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+  const mark = el.shadowRoot!.querySelector("label [aria-hidden=true]");
+  expect(mark?.textContent).toBe("*");
+  expect(getComputedStyle(mark!).color).toBe("rgb(13, 14, 15)");
+  expect(getComputedStyle(mark!).marginInlineStart).toBe("4px");
+  expect(el.shadowRoot!.querySelector("input")!.getAttribute("aria-required")).toBe("true");
+  expect(el.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
+    "Refund confirmed",
+  );
+});
+
 test("gives each instance a unique id so labels never collide", async () => {
   const a = await mount('<wt-switch label="Training mode"></wt-switch>');
   const b = await mount('<wt-switch label="Practice mode"></wt-switch>');

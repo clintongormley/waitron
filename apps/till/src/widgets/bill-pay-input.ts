@@ -47,7 +47,7 @@ export function payInput(options: PayInputOptions): TemplateResult {
         aria-invalid=${error ? "true" : nothing}
         @wt-change=${change}
       ></wt-stepper>
-      ${error ? html`<p class="field-error">${error}</p>` : nothing}
+      ${error ? html`<p class="error">${error}</p>` : nothing}
     </div>`;
   if (name === "externalRef")
     return html`<wt-input
