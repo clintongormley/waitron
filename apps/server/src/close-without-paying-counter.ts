@@ -59,9 +59,8 @@ export function refuseStaleRevision(
 }
 
 /**
- * The `unserved` dishes of a placed bill with no receipt, as they stay on it: the database will
- * not open a placed bill to take them off. Each is at the bill's own prices, its extras included,
- * and a set menu's price is on its first dish.
+ * The `unserved` dishes of a placed bill with no receipt, as they stay on it. Each is at the bill's
+ * own prices, its extras included, and a set menu's price is on its first dish.
  */
 export function dishesStaying(
   rows: readonly Row[],
