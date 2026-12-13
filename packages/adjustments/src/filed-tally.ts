@@ -30,27 +30,28 @@ interface TallyRow<R> {
 
 /**
  * The rows dishes and their extras file as, counted by key, so moving a few dishes re-costs only
- * their rows. Its total is what {@link groupFiledRows} rows of the same dishes cost.
+ * their rows. Its changes, summed from empty, are what {@link groupFiledRows} rows of the same
+ * dishes cost.
  */
 export class FiledTally<R extends object> {
   readonly #parts: TallyParts<R>;
   readonly #rows = new Map<string, TallyRow<R>>();
   readonly #held = new Map<R, { key: string; quantity: number }>();
   #alone = 0;
-  total = 0;
 
   constructor(parts: TallyParts<R>) {
     this.#parts = parts;
   }
 
-  /** The total once `leaving`, dishes counted here, leave their rows and `joining` join theirs. */
-  totalAfter(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): number {
-    return this.#change(leaving, joining).total;
+  /** What the rows' cost changes by once `leaving`, dishes counted here, leave their rows and
+   * `joining` join theirs. */
+  costChange(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): number {
+    return this.#change(leaving, joining).change;
   }
 
   /** Makes that change, the joining dishes' rows read as they are now. */
   move(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): void {
-    const { rows, keys, total } = this.#change(leaving, joining);
+    const { rows, keys } = this.#change(leaving, joining);
     for (const dish of leaving) this.#held.delete(dish);
     joining.forEach(({ dish }, at) =>
       this.#held.set(dish.row, { key: keys[at]!, quantity: dish.quantity }),
@@ -58,7 +59,6 @@ export class FiledTally<R extends object> {
     rows.forEach((row, key) =>
       row.count === 0 ? this.#rows.delete(key) : this.#rows.set(key, row),
     );
-    this.total = total;
   }
 
   #cost({ count, quantity, dish, extras }: TallyRow<R>): number {
@@ -105,11 +105,11 @@ export class FiledTally<R extends object> {
       row.quantity += joined.dish.quantity;
       return key;
     });
-    let { total } = this;
+    let change = 0;
     rows.forEach((row, key) => {
       const had = this.#rows.get(key);
-      total += this.#cost(row) - (had ? this.#cost(had) : 0);
+      change += this.#cost(row) - (had ? this.#cost(had) : 0);
     });
-    return { rows, keys, total };
+    return { rows, keys, change };
   }
 }

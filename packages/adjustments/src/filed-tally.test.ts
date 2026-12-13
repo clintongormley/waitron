@@ -40,7 +40,7 @@ const filedTotal = (dishes: readonly Dish[]) =>
     );
 
 describe("FiledTally", () => {
-  it("totals what the filed rows cost after every random move, and a preview changes nothing", () => {
+  it("gives what the filed rows' cost changes by at every random move, and a preview changes nothing", () => {
     let state = 7;
     const int = (high: number) => {
       state = (state * 48271) % 2147483647;
@@ -65,20 +65,20 @@ describe("FiledTally", () => {
       return dish;
     });
     const tally = new FiledTally(parts);
+    let total = tally.costChange([], dishes);
+    expect(total).toBe(filedTotal(dishes));
     tally.move([], dishes);
-    expect(tally.total).toBe(filedTotal(dishes));
     let moves = 0;
     for (let round = 0; round < 300; round += 1) {
       const chosen = [...new Set(Array.from({ length: 1 + int(3) }, () => dishes[int(39)]!))];
-      const before = tally.total;
       chosen.forEach((dish) => reshape(dish, round));
       const leaving = chosen.map(({ dish }) => dish.row);
       const after = filedTotal(dishes);
-      expect(tally.totalAfter(leaving, chosen)).toBe(after);
-      expect(tally.total).toBe(before);
+      expect(tally.costChange(leaving, chosen)).toBe(after - total);
+      expect(tally.costChange(leaving, chosen)).toBe(after - total);
       tally.move(leaving, chosen);
-      expect(tally.total).toBe(after);
-      if (after !== before) moves += 1;
+      if (after !== total) moves += 1;
+      total = after;
     }
     expect(moves).toBeGreaterThan(200);
   });

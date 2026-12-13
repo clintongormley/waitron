@@ -782,8 +782,7 @@ export function workOutBillDiscounts(
           const extras = extrasOfDish(dish).flatMap(piecesOf);
           return [{ dish: first!, extras }, ...rest.map((piece) => ({ dish: piece, extras: [] }))];
         });
-        const tally = tallyOf(cluster);
-        drop += tally.total - tally.totalAfter(dishes, joining);
+        drop -= tallyOf(cluster).costChange(dishes, joining);
       });
       if (drop < 0 || (drop === 0 && takes > 0)) {
         return { id: discount.id, holds, takes: 0, ...spreadTakes(0), lines: [] };
