@@ -42,8 +42,9 @@ import { migrationsRootWith } from "./testing/migrations-ahead.js";
 import { withTransaction } from "@waitron/db";
 import { loadKeyRing } from "@waitron/credentials";
 import { generateNodeKeyPair } from "@waitron/membership";
-import { generationPrefix, signPointer, writePointer, type ObjectStore } from "@waitron/stream";
-import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { generationPrefix, signPointer, type ObjectStore } from "@waitron/stream";
+import type { MemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { locationWrittenAt } from "./testing/stream-location.js";
 import { deleteStreamSettings, readStreamSettings, writeStreamSettings } from "./stream-host.js";
 
 const preview = vi.hoisted(() => ({ seen: [] as string[], fail: false }));
@@ -256,6 +257,13 @@ const sha = async (path: string) =>
   createHash("sha256")
     .update(await readFile(path))
     .digest("hex");
+// A request that wrote would change the database file or leave rows in its write-ahead log.
+const workingBytes = async (working: string) => {
+  const names = (await readdir(working)).filter((name) => /^venue\.db(-wal)?$/.test(name));
+  const hash = createHash("sha256");
+  for (const name of names.sort()) hash.update(name).update(await readFile(join(working, name)));
+  return hash.digest("hex");
+};
 const refusal = { error: { code: "setup.request_invalid", params: { field: "stagedId" } } };
 const missing = {
   status: 409,
@@ -431,15 +439,7 @@ describe("a staged backup for the restore's clock requests", () => {
     recoveryState.reads = 0;
     const { stagedId } = await h.ok(h.stage());
     const working = join(dirname(await h.stagedDatabase()), "working");
-    // A request that wrote would change the database file or leave rows in its write-ahead log.
-    const bytes = async () => {
-      const names = (await readdir(working)).filter((name) => /^venue\.db(-wal)?$/.test(name));
-      const hash = createHash("sha256");
-      for (const name of names.sort())
-        hash.update(name).update(await readFile(join(working, name)));
-      return hash.digest("hex");
-    };
-    const before = await bytes();
+    const before = await workingBytes(working);
     agreeInternet();
     const selected = await selectPastWaits(clock, async () => {
       const challenge = await h.ok(h.send(stagedId, { action: "clock-challenge" }));
@@ -455,7 +455,7 @@ describe("a staged backup for the restore's clock requests", () => {
     expect(h.bodies.length).toBeGreaterThanOrEqual(3);
     expect(preview.seen).toEqual(["working"]);
     expect(recoveryState.reads).toBe(1);
-    expect(await bytes()).toBe(before);
+    expect(await workingBytes(working)).toBe(before);
   });
 
   it("clears a leftover staging folder when the box starts", async () => {
@@ -494,20 +494,16 @@ describe("the old-box check on a staged copy or a Cloud backup", () => {
       ),
     );
     const { streamId } = (await readStreamSettings(suite.db, ring))!;
-    let clock: Date | undefined;
-    const memory = createMemoryObjectStore({ now: () => clock ?? new Date() });
+    const location: { store?: MemoryObjectStore } = {};
     let h;
     try {
-      h = await stagedHost(false, () => memory);
+      h = await stagedHost(false, () => location.store!);
     } finally {
       await withTransaction(suite.db, (tx) => deleteStreamSettings(tx, null));
     }
     const lastChangeAt = new Date(Date.now() - minutesAgo * 60_000);
-    clock = lastChangeAt;
     const generation = `gen-0-${node.nodeId}-20261016T090000Z`;
-    await writePointer(
-      memory,
-      streamId,
+    const memory = await locationWrittenAt(
       signPointer(
         {
           streamId,
@@ -523,14 +519,10 @@ describe("the old-box check on a staged copy or a Cloud backup", () => {
         },
         signer.privateKey,
       ),
-      null,
+      lastChangeAt,
     );
-    await memory.put(
-      `${generationPrefix(generation)}ltx/0/0000000000000001.ltx`,
-      Uint8Array.from([1]),
-    );
-    clock = undefined;
-    return { ...h, lastChangeAt };
+    location.store = memory;
+    return { ...h, lastChangeAt, memory, generation };
   }
 
   it("checks a staged copy's backup location without staging it again", async () => {
@@ -556,27 +548,33 @@ describe("the old-box check on a staged copy or a Cloud backup", () => {
         if (entry.isFile()) hashed[entry.name] = await sha(join(folder, entry.name));
       return hashed;
     };
-    const working = async () => {
-      const names = (await readdir(join(folder, "working"))).filter((name) =>
-        /^venue\.db(-wal)?$/.test(name),
-      );
-      return Object.fromEntries(
-        await Promise.all(
-          names.map(async (name) => [name, await sha(join(folder, "working", name))]),
-        ),
-      );
-    };
     const before = await files();
-    const workingBefore = await working();
+    const workingBefore = await workingBytes(join(folder, "working"));
     expect(Object.keys(before)).toContain("venue.db");
     await expect(
       h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }),
     ).resolves.toBeUndefined();
     expect(await files()).toEqual(before);
-    expect(await working()).toEqual(workingBefore);
+    expect(await workingBytes(join(folder, "working"))).toBe(workingBefore);
   });
 
   const pointId = "047bacd4-df70-4881-a835-c6dd75ae7ecf";
+  it("passes the request's cancellation to the location's listing", async () => {
+    const h = await locationHost(11);
+    const { stagedId } = await h.ok(h.stage());
+    const { signal } = new AbortController();
+    const listings = () =>
+      h.memory.calls.filter(
+        (call) => call.operation === "list" && call.key === generationPrefix(h.generation),
+      );
+    await h.recovery.checkSource({ kind: "staged", stagedId: stagedId as string }, signal);
+    await h.recovery.checkSource({ kind: "cloud", pointId, masterKey: key.secret }, signal);
+    expect(listings()).toEqual([
+      expect.objectContaining({ signal }),
+      expect.objectContaining({ signal }),
+    ]);
+  });
+
   it("checks the location a Cloud backup names", async () => {
     const h = await locationHost(2);
     await expect(

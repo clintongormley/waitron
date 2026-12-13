@@ -24,6 +24,7 @@ import {
   type BucketConfig,
   type ObjectStore,
   type S3ObjectStore,
+  type StoreCall,
 } from "@waitron/stream";
 import type { ArchiveEntry } from "./backup-archive.js";
 import { parseEnvFile } from "./env-file.js";
@@ -89,9 +90,9 @@ export interface PreparedStream {
   generation: string;
   sourceId: string;
   venue: RestoredVenue;
-  /** Only when asked with `readLastWrite`: the generation's newest object, on the location's own
-   * clock; null when it holds none, or when `oldBoxGone` skipped the live check and the listing
-   * failed. */
+  /** The generation's newest object, on the location's own clock; null when it holds none, or when
+   * `oldBoxGone` skipped the live check and the `readLastWrite` listing failed; undefined when
+   * `oldBoxGone` skipped the live check and `readLastWrite` was not asked. */
   lastWrittenAt?: Date | null;
   /** Removes this preparation's scratch folder. */
   discard(): Promise<void>;
@@ -116,19 +117,21 @@ function integrityFailed(log: Logger, reason?: "timeout"): never {
 
 /**
  * The bucket's clock minus this box's, in milliseconds, from the `LastModified` of a probe object
- * written and listed back; null when that cannot be done. A probe whose delete is refused is left
- * in the bucket.
+ * written and listed back; null when that cannot be done, but a cancelled call rejects. A probe
+ * whose delete is refused is left in the bucket.
  */
 export async function measureBucketSkew(
   store: ObjectStore,
   now: () => Date,
+  call: StoreCall = {},
 ): Promise<number | null> {
   const key = `${PROBE_PREFIX}clock-${randomUUID()}`;
   try {
     const started = now().getTime();
-    await store.put(key, new Uint8Array([1]), { ifNoneMatch: "*" });
-    return await bucketClockOffset(store, key, started, now().getTime());
+    await store.put(key, new Uint8Array([1]), { ifNoneMatch: "*" }, call);
+    return await bucketClockOffset(store, key, started, now().getTime(), call);
   } catch {
+    call.signal?.throwIfAborted();
     return null;
   } finally {
     await store.delete(key).catch(() => {});
@@ -139,7 +142,8 @@ export async function measureBucketSkew(
  * Refuses a generation whose newest object is younger than {@link LIVE_WINDOW_MS} on the bucket's
  * clock, unless the operator confirmed the old box is gone. This box's clock is corrected by the
  * measured difference first; when that cannot be measured, the operator must confirm. Answers the
- * newest object it read, or undefined when `oldBoxGone` skipped the read.
+ * newest object's time, null when the generation holds none, or undefined when `oldBoxGone`
+ * skipped the read.
  */
 export async function refuseIfSourceLive(args: {
   store: ObjectStore;
@@ -147,14 +151,16 @@ export async function refuseIfSourceLive(args: {
   generation: string;
   now: () => Date;
   oldBoxGone: boolean;
+  signal?: AbortSignal;
 }): Promise<Date | null | undefined> {
   if (args.oldBoxGone) return undefined;
+  const call = { signal: args.signal };
   // Every level, not only the two the supervisor reads: compaction to higher levels and the weekly
   // full copy run on their own schedules, and nothing here has established that a live
   // generation's newest file is always at level 0 or 1.
-  const newest = await newestUpload(args.store, args.generation);
+  const newest = await newestUpload(args.store, args.generation, {}, call);
   if (newest === null) return null;
-  const skewMs = await measureBucketSkew(args.store, args.now);
+  const skewMs = await measureBucketSkew(args.store, args.now, call);
   if (skewMs === null) throw new AppError("restore.stream_source_unchecked", { reason: "clock" });
   if (args.now().getTime() + skewMs - newest.getTime() < LIVE_WINDOW_MS) {
     throw new AppError("restore.stream_source_live", { lastChangeAt: newest.toISOString() });
@@ -165,7 +171,7 @@ export async function refuseIfSourceLive(args: {
 /**
  * An archive whose database holds bucket settings may be a copy of a box still streaming, and
  * selling: its bucket's live generation gets the same check as a bucket rebuild. The settings are
- * read from validation's database file, with the archive's own vault key.
+ * read from `validated.databasePath`, with the archive's own vault key.
  */
 export async function refuseIfArchiveSourceLive(args: {
   validated: ValidatedArtifact;
@@ -173,6 +179,7 @@ export async function refuseIfArchiveSourceLive(args: {
   oldBoxGone: boolean;
   now: () => Date;
   openStore?: (bucket: BucketConfig) => ObjectStore;
+  signal?: AbortSignal;
 }): Promise<void> {
   if (args.oldBoxGone) return;
   const secrets = args.validated.secretEntries.find(
@@ -196,7 +203,7 @@ export async function refuseIfArchiveSourceLive(args: {
   const { bucket, streamId } = settings;
   try {
     const store = (args.openStore ?? createS3ObjectStore)(bucket);
-    const read = await readPointer(store, streamId);
+    const read = await readPointer(store, streamId, { signal: args.signal });
     if (read === null) return;
     await refuseIfSourceLive({
       store,
@@ -204,8 +211,10 @@ export async function refuseIfArchiveSourceLive(args: {
       generation: read.pointer.body.generation,
       now: args.now,
       oldBoxGone: false,
+      signal: args.signal,
     });
   } catch (error) {
+    args.signal?.throwIfAborted();
     if (
       isAppError(error) &&
       (hasCode(error, "restore.stream_source_live") ||
@@ -427,23 +436,20 @@ export async function prepareStreamRestore(
     generation,
     now: deps.now,
     oldBoxGone: deps.oldBoxGone,
+    signal: deps.signal,
   });
   const lastWrite =
-    deps.readLastWrite === true
-      ? {
-          lastWrittenAt:
-            checked !== undefined
-              ? checked
-              : await newestUpload(store, generation, {}, { signal: deps.signal }).catch(
-                  () => null,
-                ),
-        }
-      : {};
+    checked === undefined && deps.readLastWrite === true
+      ? newestUpload(store, generation, {}, { signal: deps.signal }).catch(() => null)
+      : checked;
 
   const scratch = await scratchFolder(deps.stateDir, SCRATCH);
   const discard = () => rm(scratch, { recursive: true, force: true });
   const databasePath = join(scratch, VENUE_FILE);
   try {
+    // A cancelled last-write listing answers null: a cancellation before the download is refused
+    // here, and one during it by the integrity check after it.
+    deps.signal?.throwIfAborted();
     try {
       await (deps.restoreGeneration ?? restoreGeneration)({
         litestreamBin: deps.litestreamBin,
@@ -487,7 +493,16 @@ export async function prepareStreamRestore(
       entries.find((entry) => entry.name === "node.dump")?.bytes,
     );
     deps.log("info", "restore.stream_prepared", { generation });
-    return { databasePath, entries, nodeId, generation, sourceId, venue, ...lastWrite, discard };
+    return {
+      databasePath,
+      entries,
+      nodeId,
+      generation,
+      sourceId,
+      venue,
+      lastWrittenAt: await lastWrite,
+      discard,
+    };
   } catch (error) {
     await discard();
     throw error;

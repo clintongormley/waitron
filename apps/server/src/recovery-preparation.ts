@@ -624,15 +624,16 @@ export function createSetupRecoveryPreparation(
     const entry = staged;
     if (entry !== undefined && entry.id === stagedId) await drop(entry);
   };
-  const checkLive = (validated: ValidatedArtifact) =>
-    refuseIfArchiveSourceLive({
-      validated,
-      stateDir: options.stateDir,
-      oldBoxGone: false,
-      now: options.bucket.now,
-      openStore: options.bucket.openStore,
-    });
-  const checkSource: CheckRecoverySource = async (source) => {
+  const checkSource: CheckRecoverySource = async (source, signal) => {
+    const checkLive = (validated: ValidatedArtifact) =>
+      refuseIfArchiveSourceLive({
+        validated,
+        stateDir: options.stateDir,
+        oldBoxGone: false,
+        now: options.bucket.now,
+        openStore: options.bucket.openStore,
+        signal,
+      });
     if (source.kind === "staged")
       return useStaged(source.stagedId, undefined, (entry) =>
         checkLive({ ...entry.copy, databasePath: entry.working }),

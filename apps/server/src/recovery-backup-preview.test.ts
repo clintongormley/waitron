@@ -36,10 +36,11 @@ import type { ArchiveEntry } from "./backup-archive.js";
 import * as previewModule from "./recovery-backup-preview.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { generateNodeKeyPair } from "@waitron/membership";
-import { generationPrefix, signPointer, writePointer } from "@waitron/stream";
+import { signPointer, writePointer } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
 import { copyFile } from "node:fs/promises";
 import { mintMasterKey } from "./testing/master-key.js";
+import { locationWrittenAt } from "./testing/stream-location.js";
 import { heldBackupKey } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
@@ -381,30 +382,21 @@ it("a bucket review says when the location was last written, not when its settin
   const signer = generateNodeKeyPair();
   const lastWrite = new Date("2026-10-02T08:00:00.000Z");
   const now = new Date("2026-10-14T12:00:00Z");
-  let clock = lastWrite;
-  const store = createMemoryObjectStore({ now: () => clock });
-  const generation = `gen-0-${NODE}-20261001T080000Z`;
-  await writePointer(
-    store,
-    LOCATION,
+  const store = await locationWrittenAt(
     signPointer(
       {
         streamId: LOCATION,
         term: 0,
         nodeId: NODE,
-        generation,
+        generation: `gen-0-${NODE}-20261001T080000Z`,
         writtenAt: "2026-10-01T08:00:00.000Z",
         recovery: bucketRecovery(signer.publicKey),
       },
       signer.privateKey,
     ),
-    null,
+    lastWrite,
+    () => now,
   );
-  await store.put(
-    `${generationPrefix(generation)}ltx/0/0000000000000001.ltx`,
-    Uint8Array.from([1]),
-  );
-  clock = now;
   await writeSealedStateRow(
     suite.db,
     NODE,
