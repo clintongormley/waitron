@@ -5,6 +5,7 @@ import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
+import { t } from "../i18n/t.js";
 
 const request = {
   id: "incoming-1",
@@ -303,11 +304,13 @@ it("a never-answering table read is bounded and closing the dialog aborts it", a
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
         .disabled,
     ).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-retry-tables]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector(".first-read-notice [data-first-read-retry]"),
+    ).not.toBeNull();
   } finally {
     vi.useRealTimers();
   }
-  click(el, "[data-retry-tables]");
+  click(el, ".first-read-notice [data-first-read-retry]");
   await el.updateComplete;
   let closes = 0;
   el.addEventListener("close-transfers", () => {
@@ -724,4 +727,155 @@ it("titles tables named by digits alone and keeps them in their own names' numbe
     { value: "t10", label: "10" },
     { value: "t12a", label: "12A" },
   ]);
+});
+
+const notice = (el: TillDepartmentTransfers) =>
+  el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice[data-first-read-failed]");
+
+it("a failed table read shows the shared failed-load panel and its Retry reads the tables again", async () => {
+  let tableReads = 0;
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state"))
+      return ++tableReads === 1
+        ? json({ error: { code: "server.internal", params: {} } }, 500)
+        : json([
+            {
+              id: "t1",
+              label: "T1",
+              shortName: "T1",
+              zoneId: "terrace",
+              state: "free",
+              hasOpenTab: false,
+              condition: "free",
+              pendingDeliveries: 0,
+              pendingToServe: 0,
+              readyToServe: 0,
+              timingBand: "fresh",
+              nextReservation: null,
+              today: null,
+              party: null,
+              signals: [],
+            },
+          ]);
+    return json(detail);
+  });
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  click(el, "[data-accept]");
+  await vi.waitFor(() =>
+    expect(notice(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("floor.read_failed"),
+    ),
+  );
+  click(el, ".first-read-notice [data-first-read-retry]");
+  await vi.waitFor(() => expect(notice(el)).toBeNull());
+  expect(tableReads).toBe(2);
+  await change(el, "zoneId", "terrace");
+  expect(
+    el
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
+      .options.map((option) => option.value),
+  ).toEqual(["", "t1"]);
+});
+
+it("a failed transfer detail read shows the shared failed-load panel and its Retry shows the tab", async () => {
+  let reads = 0;
+  const api = new TillApi("", async () =>
+    ++reads === 1
+      ? json({ error: { code: "department_transfer.tab_unavailable", params: {} } }, 409)
+      : json(detail),
+  );
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  click(el, "[data-view]");
+  await vi.waitFor(() =>
+    expect(notice(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("department_transfer.tab_read_failed"),
+    ),
+  );
+  expect(el.shadowRoot!.querySelector("[data-refresh-detail]")).toBeNull();
+  click(el, ".first-read-notice [data-first-read-retry]");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-current-tab]")?.textContent).toContain("Lunch"),
+  );
+  expect(notice(el)).toBeNull();
+  expect(reads).toBe(2);
+});
+
+it("a transfer detail read that cannot reach the box shows the shared no-connection panel", async () => {
+  let reads = 0;
+  const api = new TillApi("", async () => {
+    if (++reads === 1) throw new TypeError("offline");
+    return json(detail);
+  });
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    serviceZones: zones,
+    snapshot: {
+      incoming: [request],
+      receivingAllowed: true,
+      sent: [],
+      notifications: [],
+      error: undefined,
+    },
+  });
+  click(el, "[data-view]");
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector('[data-stage="unreachable"] [data-first-read-retry]'),
+    ).not.toBeNull(),
+  );
+  click(el, '[data-stage="unreachable"] [data-first-read-retry]');
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
+  expect(el.shadowRoot!.querySelector('[data-stage="unreachable"]')).toBeNull();
+});
+
+it("a failed transfer list read shows the shared failed-load panel and its Retry asks for a refresh", async () => {
+  const snapshot = {
+    incoming: [request],
+    receivingAllowed: true,
+    sent: [],
+    notifications: [],
+    error: { code: "server.internal" } as unknown,
+  };
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api: new TillApi("", async () => json(detail)),
+    open: true,
+    serviceZones: zones,
+    snapshot,
+  });
+  expect(notice(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    t("department_transfer.read_failed"),
+  );
+  const refreshes = vi.fn();
+  el.addEventListener("refresh-transfers", refreshes);
+  click(el, ".first-read-notice [data-first-read-retry]");
+  expect(refreshes).toHaveBeenCalledTimes(1);
+  el.snapshot = { ...snapshot, error: undefined };
+  await el.updateComplete;
+  expect(notice(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-incoming=incoming-1]")).not.toBeNull();
 });

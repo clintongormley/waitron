@@ -819,8 +819,6 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   Setup and other staff surfaces onto shared feedback. Till examples include the “Choose where to
   make each dish” line in `dead-ends-section.ts`. After A1976 PR 2, check Finish table’s preparation
   message, the Pay and Split joined field styles and the Department transfers Withdraw refusal.
-- **A1915. Shared failed-load panel.** Use the shared panel for Department transfers’ failed reads
-  in Till.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 

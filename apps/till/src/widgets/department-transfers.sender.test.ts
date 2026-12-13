@@ -3,6 +3,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
+import { t } from "../i18n/t.js";
 
 const sent: DepartmentTransfer = {
   id: "sent-one",
@@ -319,4 +320,42 @@ it("withdraws a just-sent request before polling and immediately permits a new d
     expect(el.shadowRoot!.querySelector("[data-request-transfer]")).not.toBeNull(),
   );
   expect(el.shadowRoot!.querySelector("[data-withdraw-transfer]")).toBeNull();
+});
+
+it("a failed destination read shows the shared failed-load panel and its Retry offers the destinations", async () => {
+  let reads = 0;
+  const api = new TillApi("", async () =>
+    ++reads === 1
+      ? json({ error: { code: "server.internal", params: {} } }, 500)
+      : json({ destinations: [{ id: "restaurant", name: "Restaurant" }] }),
+  );
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api,
+    open: true,
+    currentTabId: "tab-one",
+    currentTabLabel: "Tab 12 — Lunch",
+    snapshot: {
+      incoming: [],
+      sent: [],
+      receivingAllowed: false,
+      notifications: [],
+      error: undefined,
+    },
+  });
+  const notice = () =>
+    el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice[data-first-read-failed]");
+  click(el, "[data-request-transfer]");
+  await vi.waitFor(() =>
+    expect(notice()?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("department_transfer.destinations_read_failed"),
+    ),
+  );
+  click(el, ".first-read-notice [data-first-read-retry]");
+  await vi.waitFor(() => expect(notice()).toBeNull());
+  expect(reads).toBe(2);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement & { options: unknown[] }>(
+      "[name=destinationDepartmentId]",
+    )!.options,
+  ).toEqual([{ value: "restaurant", label: "Restaurant" }]);
 });

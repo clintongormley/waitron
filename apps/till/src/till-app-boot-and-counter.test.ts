@@ -5354,6 +5354,38 @@ describe("department transfers across operator lifetimes", () => {
     expect(desk.signals[0]?.aborted).toBe(true);
   });
 
+  it("a failed transfer list read shows the shared failed-load panel and its Retry reads the list again", async () => {
+    const desk = transfers();
+    const { el } = await mountApp(desk.calls);
+    await signIn(el);
+    await openTransfers(el);
+    await vi.waitFor(() =>
+      expect(transferRoot(el)?.querySelector("[data-incoming=request-1]")).not.toBeNull(),
+    );
+    const panel = () =>
+      transferRoot(el)?.querySelector<HTMLElement>(".first-read-notice[data-first-read-failed]");
+    desk.calls.listIncomingDepartmentTransfers
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValueOnce({
+        receiving: true,
+        count: 1,
+        requests: [{ ...request, id: "request-2" }],
+      });
+    desk.refresh();
+    await vi.waitFor(() =>
+      expect(panel()?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        t("department_transfer.read_failed"),
+      ),
+    );
+    const reads = desk.calls.listIncomingDepartmentTransfers.mock.calls.length;
+    panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() =>
+      expect(transferRoot(el)?.querySelector("[data-incoming=request-2]")).not.toBeNull(),
+    );
+    expect(panel()).toBeNull();
+    expect(desk.calls.listIncomingDepartmentTransfers.mock.calls.length).toBe(reads + 1);
+  });
+
   it("locks locally when a transfer read reports a revoked session", async () => {
     const desk = transfers();
     const { el } = await mountApp(desk.calls);

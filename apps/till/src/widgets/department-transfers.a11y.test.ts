@@ -137,7 +137,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull();
             expect(
               el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-                "[data-refresh-detail]",
+                ".first-read-notice [data-first-read-retry]",
               )!.disabled,
             ).toBe(false);
             await expectNoA11yViolations(host);
@@ -150,6 +150,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             };
             await el.updateComplete;
             expect(el.shadowRoot!.querySelector("[data-refresh-detail]")).toBeNull();
+            expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
             await expectNoA11yViolations(host);
             el.open = false;
             await el.updateComplete;

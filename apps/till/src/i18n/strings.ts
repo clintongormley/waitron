@@ -527,8 +527,9 @@ export const en = {
   "department_transfer.dismiss_local_copy": "Dismiss local copy",
   "department_transfer.request": "Request transfer",
   "department_transfer.withdraw": "Withdraw request",
-  "department_transfer.retry_destinations": "Retry destination choices",
-  "department_transfer.retry_tables": "Retry table choices",
+  "department_transfer.destinations_read_failed":
+    "The destination departments could not be loaded.",
+  "department_transfer.tab_read_failed": "This tab could not be loaded.",
   "department_transfer.save": "Save",
   "department_transfer.accept": "Accept transfer",
   "department_transfer.accept_from": "Accept transfer · from {department}",
@@ -3632,8 +3633,9 @@ export const es: Record<StringKey, string> = {
   "department_transfer.dismiss_local_copy": "Descartar copia local",
   "department_transfer.request": "Solicitar traspaso",
   "department_transfer.withdraw": "Retirar solicitud",
-  "department_transfer.retry_destinations": "Volver a cargar los destinos",
-  "department_transfer.retry_tables": "Volver a cargar las mesas",
+  "department_transfer.destinations_read_failed":
+    "No se pudieron cargar los departamentos de destino.",
+  "department_transfer.tab_read_failed": "No se pudo cargar esta cuenta.",
   "department_transfer.save": "Guardar",
   "department_transfer.accept": "Aceptar traspaso",
   "department_transfer.accept_from": "Aceptar traspaso · de {department}",

@@ -13457,6 +13457,7 @@ export class TillApp extends LitElement {
                                   .currentTabLabel=${this.#counterBillName() ?? ""}
                                   .serviceZones=${this.deviceZoneSelection?.zones ?? this.profileServiceZones}
                                   @transfer-changed=${() => this.#departmentTransfers?.refresh()}
+                                  @refresh-transfers=${() => this.#departmentTransfers?.refresh()}
                                   .api=${this.api}
                                   .snapshot=${this.transferSnapshot}
                                   .showLateSendPrompt=${this.#presentLateSend}
