@@ -859,7 +859,7 @@ the latest version, and the receipt's payment lines.
   quantity, wholly cancelled in `line_service_cancellations`, it and its extras charging nothing;
   `keptCancelledDishIds` (`apps/server/src/kept-cancelled-dishes.ts`) leaves it out of the editable
   basket, moves and Pay for items. A bill holding set menus is refused
-  `set_menu.cancel_on_reopened_bill` (`apps/server/src/reopened-set-menu-cancel.test.ts`), as is
+  `set_menu.reopened_bill_change` (`apps/server/src/reopened-set-menu-cancel.test.ts`), as is
   an order that would bring a set menu onto a bill already holding a kept dish, because
   regrouping reads a dish cancelled at no charge as still sold; this task's "a set menu's course
   removed" case needs that settled first.

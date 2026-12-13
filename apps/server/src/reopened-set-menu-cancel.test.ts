@@ -64,7 +64,7 @@ it("refuses cancelling all of a dish its receipt lists on a reopened bill holdin
 
   expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
     status: 409,
-    code: "set_menu.cancel_on_reopened_bill",
+    code: "set_menu.reopened_bill_change",
     params: {},
   });
   expect(await dishesOf(venue, tabId)).toEqual(before);
@@ -173,7 +173,7 @@ it("refuses a set menu on a reopened bill holding a kept dish, changing nothing"
 
   expect({ status: ordered.status, code: ordered.json.code, params: ordered.json.params }).toEqual({
     status: 409,
-    code: "set_menu.cancel_on_reopened_bill",
+    code: "set_menu.reopened_bill_change",
     params: {},
   });
   expect(await dishesOf(venue, party.tabId)).toEqual(before);

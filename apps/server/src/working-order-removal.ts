@@ -267,7 +267,7 @@ export async function deleteDishes(
     filed.size > 0 &&
     ((await takesSetMenus(tx, tabId)) || (await hasBillSetMenuLines(tx, tabId)))
   )
-    throw new AppError("set_menu.cancel_on_reopened_bill", {});
+    throw new AppError("set_menu.reopened_bill_change", {});
   const gone = dishes.flatMap(({ id }) => (filed.has(id) ? [] : [id]));
   if (gone.length > 0) await tx.delete(workingOrderLines).where(familyOf(tabId, gone));
   if (filed.size === 0) return;

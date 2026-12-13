@@ -390,7 +390,7 @@ async function writeBillGrouping(
 /**
  * Regroups each open bill among `billIds`, in turn, and answers the bills whose lines or `exact`
  * changed. A bill holding a dish kept wholly cancelled ({@link keptCancelledDishIds}) and a set menu
- * is refused `set_menu.cancel_on_reopened_bill`.
+ * is refused `set_menu.reopened_bill_change`.
  */
 export async function regroupBills(
   tx: Transaction,
@@ -403,7 +403,7 @@ export async function regroupBills(
     if (bill.copies.length === 0 && !(await hasBillSetMenuLines(tx, billId))) continue;
     // Grouping would price a kept dish again, as a dish still sold.
     if ((await keptCancelledDishIds(tx, billId)).size > 0)
-      throw new AppError("set_menu.cancel_on_reopened_bill", {});
+      throw new AppError("set_menu.reopened_bill_change", {});
     if ((await writeBillGrouping(tx, billId, bill.setMenusExact, bill.copies)).changed) {
       changed.add(billId);
     }
