@@ -1,6 +1,6 @@
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import { cleanup, host, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { fixDay } from "../../test/fix-my-hours-fixtures.js";
@@ -50,7 +50,7 @@ const times = (el: AttendanceCorrectionDialog) =>
     ({ label, value, name }) => [label, value, name],
   );
 const tillUsed = (el: AttendanceCorrectionDialog) => {
-  const row = root(el).querySelector(".fields > dl:first-child > [data-till-use]");
+  const row = root(el).querySelector("wt-dialog > dl:first-child > [data-till-use]");
   return (
     row && [
       row.querySelector("dt")!.textContent!.trim(),
@@ -518,6 +518,65 @@ describe("Fix my hours from a till-use question: the look", () => {
       spacing: [16, 8, 16, 8, 16],
     });
     expect(getComputedStyle(probe).backgroundColor).toBe("rgb(25, 28, 34)");
+  });
+
+  /** Whether every box that clips `node`, the page included, shows all of it. */
+  const shown = (node: Element) => {
+    const { top, bottom } = box(node);
+    let at: Node | null = node;
+    while ((at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host)) {
+      if (!(at instanceof Element) || getComputedStyle(at).overflowY === "visible") continue;
+      const clip = box(at);
+      if (top < clip.top - 0.5 || bottom > clip.bottom + 0.5) return false;
+    }
+    return top >= 0 && bottom <= innerHeight;
+  };
+
+  const frames = async (count: number) => {
+    for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
+  };
+  async function shortSeparateShift(run: (el: AttendanceCorrectionDialog) => Promise<void>) {
+    const size = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 345);
+    try {
+      const el = await mount(evening, "2026-11-26T16:52");
+      await choose(el, "Add a separate shift");
+      await frames(2);
+      await run(el);
+    } finally {
+      await page.viewport(...size);
+    }
+  }
+
+  it("keeps the till use in view above Why, and Why above the buttons, when a short window scrolls to Why", async () => {
+    await shortSeparateShift(async (el) => {
+      const why = field(el, "attendanceReason");
+      why.shadowRoot!.querySelector("textarea")!.focus();
+      await frames(2);
+      const body = dialog(el).shadowRoot!.querySelector(".body")!;
+      const tillUse = root(el).querySelector("[data-till-use]")!;
+      const [row, reason, buttons] = [tillUse, why, root(el).querySelector("wt-form-actions")!].map(
+        box,
+      );
+      expect({
+        scrolled: body.scrollTop > 0,
+        tillUse: shown(tillUse),
+        why: shown(why),
+        inOrder: row!.bottom <= reason!.top + 0.5 && reason!.bottom <= buttons!.top + 0.5,
+      }).toEqual({ scrolled: true, tillUse: true, why: true, inOrder: true });
+    });
+  });
+
+  it("brings a time that focus reaches under the till use out below it", async () => {
+    await shortSeparateShift(async (el) => {
+      const body = dialog(el).shadowRoot!.querySelector(".body")!;
+      const clockIn = field(el, "attendanceTime2");
+      body.scrollTop += box(clockIn).top - box(body).top + 8;
+      clockIn.shadowRoot!.querySelector("input")!.focus();
+      await frames(2);
+      const row = box(root(el).querySelector("[data-till-use]")!);
+      expect(box(clockIn).top).toBeGreaterThanOrEqual(row.bottom - 0.5);
+    });
   });
 
   it("puts the first choice 16 under the till use where there is no label, and a time 8 under its label", async () => {

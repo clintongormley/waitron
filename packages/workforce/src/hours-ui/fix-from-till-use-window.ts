@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type LitElement, type ReactiveController } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { AttendanceDayView } from "../attendance-contract.js";
@@ -73,7 +73,40 @@ function groupLabel(locale: string, choice: TillUseChoice) {
   return text ? html`<p class="group-label" data-group-label>${text}</p>` : nothing;
 }
 
-function tillUseTop(locale: string, tillUse: TillUse, workDate: string) {
+/** Keeps the stuck till use's height in `--wt-tabs-sticky-height` on the window, which every field
+ * takes as its scroll margin, so a field that focus scrolls to stops below the till use as it does
+ * below a sticky tab strip. */
+export class TillUseHeight implements ReactiveController {
+  readonly #resize = new ResizeObserver(([entry]) =>
+    this.host.style.setProperty(
+      "--wt-tabs-sticky-height",
+      `${Math.ceil(entry!.borderBoxSize[0]!.blockSize) + 1}px`,
+    ),
+  );
+  #observed: Element | null = null;
+
+  constructor(private readonly host: LitElement) {
+    host.addController(this);
+  }
+
+  hostUpdated(): void {
+    const top = this.host.renderRoot.querySelector(".till-use");
+    if (top === this.#observed) return;
+    if (this.#observed) this.#resize.unobserve(this.#observed);
+    this.#observed = top;
+    if (top) this.#resize.observe(top);
+    else this.host.style.removeProperty("--wt-tabs-sticky-height");
+  }
+
+  hostDisconnected(): void {
+    this.#resize.disconnect();
+    this.#observed = null;
+  }
+}
+
+/** The till use, drawn ahead of the window's fields and outside their grid, so it can stay at the
+ * top of the scrolling body. */
+export function tillUseTop(locale: string, tillUse: TillUse, workDate: string) {
   return html`<dl class="till-use">
     ${tillUsedRow(hoursText(locale, "hours.till_used"), tillUse, workDate)}
   </dl>`;
@@ -111,8 +144,8 @@ function tillUseChoiceRows(
   });
 }
 
-/** The window's body for a till use: the till use on top, then the choices that fit it, or the
- * chosen step's times drawn from the whole day's rows. */
+/** The window's body for a till use: the choices that fit it, or the chosen step's times drawn
+ * from the whole day's rows. */
 export function tillUseFields(
   day: AttendanceDayView,
   tillUse: TillUse,
@@ -121,20 +154,23 @@ export function tillUseFields(
   choose: (choice: TillUseChoice) => void,
 ) {
   const { locale } = fields;
-  return html`${tillUseTop(locale, tillUse, day.date)}${
-    step
-      ? html`${groupLabel(locale, step)}${fixMyHoursFields({ ...fields, only: tillUseShownRows(fields.rows, step) })}`
-      : tillUseChoiceRows(locale, tillUseChoices(day, tillUse), fields.disabled, choose)
-  }`;
+  return step
+    ? html`${groupLabel(locale, step)}${fixMyHoursFields({ ...fields, only: tillUseShownRows(fields.rows, step) })}`
+    : tillUseChoiceRows(locale, tillUseChoices(day, tillUse), fields.disabled, choose);
 }
 
 export const tillUseStyles = [
   timeRowStylesWithin(":where(.till-use)"),
   css`
     /* The window's fields sit a grid gap apart; the margins below make the drawn spacing: 16 under
-       the till use and between choices, 8 under a label. */
+       the till use and between choices, 8 under a label. The till use sticks at the scrolling
+       body's edge, above the body's own top padding. */
     .till-use {
-      margin: 0 0 var(--wt-space-1);
+      position: sticky;
+      top: calc(-1 * var(--wt-space-5));
+      z-index: 1;
+      margin: 0 0 var(--wt-space-4);
+      background: var(--wt-dialog-surface);
     }
     :host .till-use > .time-row[data-till-use] {
       padding-inline: 0;

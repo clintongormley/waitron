@@ -295,8 +295,8 @@ block sending if a newer revision arrives. Both apps use the same editor for a m
 opened on the whole day. Pass `receiptReadError` when the response-status read fails. Its **Try again**
 reads the receipt. The till supplies its dialog tracking. Pass `tillUse` for a till-use question, as
 `fixMyHoursOpening` builds it with the time its business day starts, which dates a new clock-in:
-the window shows the till use, then the choices that fit it, and a chosen choice shows only its time
-or times under a back arrow. [`tillUsedRow`](../../packages/workforce/src/hours-ui/till-used-row.ts)
+the window shows the till use, held at the top while its body scrolls, then the choices that fit it,
+and a chosen choice shows only its time or times under a back arrow. [`tillUsedRow`](../../packages/workforce/src/hours-ui/till-used-row.ts)
 draws the **Till used** row in the My hours day and in that window.
 
 Both apps draw **To approve** with

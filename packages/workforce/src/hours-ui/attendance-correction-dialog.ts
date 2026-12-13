@@ -70,7 +70,9 @@ import {
   tillUseFilled,
   tillUseRows,
   tillUseShownRows,
+  TillUseHeight,
   tillUseStyles,
+  tillUseTop,
   type TillUse,
 } from "./fix-from-till-use-window.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -134,6 +136,11 @@ export class AttendanceCorrectionDialog extends LitElement {
     !this.busy &&
     (!this.#leave ||
       (await this.#leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded");
+
+  constructor() {
+    super();
+    new TillUseHeight(this);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -960,7 +967,8 @@ export class AttendanceCorrectionDialog extends LitElement {
               <div class="fields manager-fields">${fields}${receiptNotice}</div>
               <div slot="footer" class="manager-actions">${actions}</div>
             </wt-full-screen-panel>`
-          : html`<div class="fields">
+          : html`${worker && this.tillUse ? tillUseTop(this.locale, this.tillUse, worker.date) : nothing}
+              <div class="fields">
                 ${fields}${receiptNotice}${this.dashboard ? nothing : actions}
               </div>
               ${this.dashboard ? actions : nothing}`
