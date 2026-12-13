@@ -410,7 +410,7 @@ export class TillOwnTime {
         this.#openQuestionDay = false;
         queueMicrotask(() => {
           if (date && current() && this.callbacks.drill()?.kind === "hours")
-            void this.#openAttendanceDay({ date });
+            void this.#openAttendanceDay({ date }, false);
         });
       }
       if (
@@ -528,13 +528,13 @@ export class TillOwnTime {
     await this.#attendance?.act(command);
   }
 
-  async #openAttendanceDay(scope: { date: string }): Promise<void> {
+  async #openAttendanceDay(scope: { date: string }, readInbox = true): Promise<void> {
     const controller = this.#attendance;
     if (!controller || this.attendanceSnapshot?.busy) return;
     const version = ++this.#attendancePanelVersion;
     this.attendanceDayDate = scope.date;
     this.attendanceDayOpen = true;
-    await controller.refresh();
+    if (readInbox) await controller.refresh();
     if (
       version !== this.#attendancePanelVersion ||
       controller !== this.#attendance ||

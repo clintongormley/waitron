@@ -269,7 +269,13 @@ export class HoursDayDialog extends LitElement {
   }
   #placeQuestions(view: AttendanceDayView): DayQuestions {
     const byId = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
-    return placeDayQuestions(this.prompts, this.date, this.#entries(view), byId);
+    return placeDayQuestions(
+      this.prompts,
+      this.date,
+      this.#entries(view),
+      byId,
+      new Set(view.items.map(({ id }) => id)),
+    );
   }
   #question(prompt: AttendancePrompt) {
     return html`<dd class="question" data-prompt=${prompt.id}>
@@ -280,7 +286,7 @@ export class HoursDayDialog extends LitElement {
         disabled: this.busy || this.blocked || this.reading,
         emit: (event, type, detail) => {
           event.stopPropagation();
-          if (!this.isConnected || !this.open || this.busy || this.blocked || this.reading) return;
+          if (!this.#current()) return;
           this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
         },
       })}
@@ -367,6 +373,8 @@ export class HoursDayDialog extends LitElement {
   #times(view: AttendanceDayView, waiting: readonly CorrectionItem[], questions: DayQuestions) {
     const rows = new Map(view.record.entries.map((row) => [row.entry.entryId, row]));
     const entries = this.#entries(view);
+    const asked = new Set(questions.ownRows.flatMap(({ prompt }) => prompt.itemId ?? []));
+    const outcomes = view.items.filter((item) => !waiting.includes(item) && !asked.has(item.id));
     const timeParts = (entry: (typeof entries)[number]) => {
       const row = rows.get(entry.entryId)!;
       const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
@@ -415,16 +423,14 @@ export class HoursDayDialog extends LitElement {
                 ? html`${TIME_RANGE_SEPARATOR}${end.time}${breakNotes(start.notes, "hours.entry_break_start")}${breakNotes(end.notes, "hours.entry_break_end")}`
                 : start.notes.map((note) => html` <small>${note}</small>`)
             }
-            ${view.items
-              .filter(
-                (item) =>
-                  !waiting.includes(item) &&
-                  item.changes.some(
-                    ({ target }) =>
-                      "entryId" in target &&
-                      (target.entryId === entry.entryId ||
-                        (paired && target.entryId === next.entryId)),
-                  ),
+            ${outcomes
+              .filter((item) =>
+                item.changes.some(
+                  ({ target }) =>
+                    "entryId" in target &&
+                    (target.entryId === entry.entryId ||
+                      (paired && target.entryId === next.entryId)),
+                ),
               )
               .map((item) => this.#outcome(item))}
           </dd>
@@ -450,10 +456,9 @@ export class HoursDayDialog extends LitElement {
     );
     return html`<dl class="times">${drawn.map(({ row }) => row)}</dl>
       ${entries.length || drawn.length ? nothing : html`<p class="message">${this.#t("attendance.no_times")}</p>`}
-      ${view.items
+      ${outcomes
         .filter(
           (item) =>
-            !waiting.includes(item) &&
             !item.changes.some(
               ({ target }) =>
                 "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),

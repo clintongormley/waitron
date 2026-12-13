@@ -3,6 +3,7 @@ import type {
   AttendancePrompt,
   OwnAttendanceCommand,
 } from "@waitron/workforce/attendance-contract";
+import { storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { AttendanceSnapshot } from "../state/attendance.js";
 
 type Answer = AttendanceCommandPayload & { action: OwnAttendanceCommand["action"] };
@@ -44,5 +45,13 @@ export function questionListeners(actions: {
  */
 export function questionDay(snapshot: AttendanceSnapshot): string | null | undefined {
   if (snapshot.reading) return undefined;
-  return snapshot.inbox?.prompts.find(({ businessDay }) => businessDay)?.businessDay ?? null;
+  for (const prompt of snapshot.inbox?.prompts ?? []) {
+    if (prompt.businessDay) return prompt.businessDay;
+    const item = snapshot.inbox!.items.find(({ id }) => id === prompt.itemId);
+    // An item with no date of its own belongs to its first change's day, as the server dates it.
+    const change = item?.changes[0];
+    if (item?.date) return item.date;
+    if (change) return storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10);
+  }
+  return null;
 }

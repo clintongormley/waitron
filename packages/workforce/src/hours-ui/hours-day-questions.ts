@@ -17,6 +17,8 @@ export function placeDayQuestions(
   date: string,
   entries: readonly TimeEntryRecord[],
   byId: ReadonlyMap<string, TimeEntryRecord>,
+  /** The day read's correction items: a proposal belongs to the day when its item is one. */
+  dayItemIds: ReadonlySet<string>,
 ): DayQuestions {
   const inRow = new Map<string, AttendancePrompt[]>();
   const ownRows: DayQuestions["ownRows"] = [];
@@ -27,7 +29,12 @@ export function placeDayQuestions(
           (entry) => entry.entryId === entryId || originalEntry(entry, byId).entryId === entryId,
         );
   for (const prompt of prompts) {
-    if (prompt.businessDay !== date) continue;
+    if (
+      prompt.kind === "proposal"
+        ? prompt.itemId === null || !dayItemIds.has(prompt.itemId)
+        : prompt.businessDay !== date
+    )
+      continue;
     const subject = prompt.subject;
     const target =
       subject === undefined

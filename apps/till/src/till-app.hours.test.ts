@@ -19,6 +19,7 @@ import {
   attendanceEntry,
   attendanceInbox,
   attendanceItem,
+  attendancePrompt,
   attendanceTillUsePrompt,
 } from "../test/attendance-fixtures.js";
 import { formatBusinessDate } from "@waitron/shared";
@@ -817,4 +818,74 @@ it("opens My hours on the week when no question is open", async () => {
   await f.el.updateComplete;
   expect(f.el.shadowRoot!.querySelector("till-attendance-day-dialog")).toBeNull();
   expect(f.api.getAttendanceDay).not.toHaveBeenCalled();
+});
+
+it("opens My hours on the day of a manager's proposal and offers its answers there", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  const item = attendanceItem({ personId: "p1", date: "2026-11-26" });
+  // The inbox's own shape for a proposal: no business day, no day.
+  const proposal = attendancePrompt({
+    id: item.id,
+    questionId: null,
+    itemId: item.id,
+    personId: "p1",
+    kind: "proposal",
+    businessDay: null,
+    day: null,
+    automaticEntryId: null,
+    timeZone: "Europe/Madrid",
+    history: item.history,
+  });
+  f.api.getAttendanceInbox.mockResolvedValue({
+    ...attendanceInbox([proposal], [item]),
+    personId: "p1",
+    timeZone: "Europe/Madrid",
+  });
+  const blank = f.api.getAttendanceDay.getMockImplementation()!;
+  f.api.getAttendanceDay.mockImplementation(
+    async (date: string, options?: Parameters<typeof blank>[1]) => ({
+      ...(await blank(date, options)),
+      items: date === "2026-11-26" ? [item] : [],
+    }),
+  );
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
+  await vi.waitFor(() =>
+    expect(
+      day()?.shadowRoot!.querySelector<HTMLElement & { heading: string }>("wt-top-bar")?.heading,
+    ).toBe(formatBusinessDate("2026-11-26", currentLocale())),
+  );
+  await vi.waitFor(() =>
+    expect(day()!.shadowRoot!.querySelector("[data-prompt=proposal] [data-accept]")).not.toBeNull(),
+  );
+});
+
+it("reads the question's day straight after the inbox read that found it", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  const inbox = {
+    ...attendanceInbox([attendanceTillUsePrompt({ personId: "p1" })]),
+    personId: "p1",
+    timeZone: "Europe/Madrid",
+  };
+  f.api.getAttendanceInbox.mockResolvedValue(inbox);
+  await signIn(f.el);
+  await working(f.el);
+  const menu = await openYou(f.el);
+  await Promise.allSettled(f.api.getAttendanceInbox.mock.results.map(({ value }) => value));
+  const before = f.api.getAttendanceInbox.mock.calls.length;
+  const held = deferred<AttendanceInbox>();
+  f.api.getAttendanceInbox.mockResolvedValueOnce(inbox).mockReturnValue(held.promise);
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-my-hours]")!);
+  try {
+    await vi.waitFor(() =>
+      expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-11-26", {
+        signal: expect.any(AbortSignal),
+      }),
+    );
+    expect(f.api.getAttendanceInbox.mock.calls.length - before).toBe(1);
+  } finally {
+    held.resolve(inbox);
+  }
 });

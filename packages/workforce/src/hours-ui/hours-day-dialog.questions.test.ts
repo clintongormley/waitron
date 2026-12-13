@@ -4,11 +4,17 @@ import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import {
+  attendanceEntry,
+  attendanceItem,
   attendancePrompt,
   attendanceRotaPrompt,
   attendanceTillUsePrompt,
 } from "../../test/attendance-questions.js";
-import type { AttendanceDayView, AttendancePrompt } from "../attendance-contract.js";
+import type {
+  AttendanceDayView,
+  AttendancePrompt,
+  CorrectionItem,
+} from "../attendance-contract.js";
 import { HoursDayDialog } from "./hours-day-dialog.js";
 import "./hours-day-dialog.js";
 
@@ -54,6 +60,48 @@ function thursday(history = tillUse.history): AttendanceDayView {
     },
     items: [],
   };
+}
+
+/** A manager's proposal to move Waitron's 21:20 clock-out to 22:00, waiting for the worker. */
+function thursdayProposal(patch: Partial<CorrectionItem> = {}): [CorrectionItem, AttendancePrompt] {
+  const out = tillUse.history[1]!;
+  const item = attendanceItem({
+    date: "2026-11-26",
+    changes: [
+      { target: { entryId: out.entryId }, at: "2026-11-26T21:00:00.000Z", offsetMinutes: 60 },
+    ],
+    reason: "Closed the bar",
+    history: [
+      out,
+      attendanceEntry({
+        entryId: "proposed-out",
+        entryKind: "correction",
+        eventAt: "2026-11-26T21:00:00.000Z",
+        recordedAt: "2026-11-27T09:00:00.000Z",
+        offsetMinutes: 60,
+        sequenceNo: 3,
+        recordedByPersonId: "manager",
+        correctsEntryId: out.entryId,
+        correctionStatus: "requested",
+        correctionReason: "Closed the bar",
+        extension: { ...out.extension!, authorKind: "manager", direction: "manager_proposal" },
+      }),
+    ],
+    ...patch,
+  });
+  // The inbox's own shape for a proposal: no business day, no day.
+  const prompt = attendancePrompt({
+    id: item.id,
+    questionId: null,
+    itemId: item.id,
+    kind: "proposal",
+    businessDay: null,
+    day: null,
+    automaticEntryId: null,
+    timeZone: "Europe/Madrid",
+    history: item.history,
+  });
+  return [item, prompt];
 }
 
 async function mount(props: Partial<HoursDayDialog> = {}) {
@@ -224,5 +272,94 @@ describe("My hours' day with open questions (h4f)", () => {
     vi.advanceTimersByTime(MOVED_PRESS_GUARD_MS);
     moved.click();
     expect(confirms.map((event) => event.detail)).toEqual([{ questionId: "question" }]);
+  });
+
+  it("draws a manager's proposal on its day as a full-width row after the rows, drawn once", async () => {
+    const [item, proposal] = thursdayProposal();
+    const el = await mount({
+      view: { ...thursday(), items: [item] },
+      prompts: [proposal],
+      inboxItems: [item],
+    });
+    const drawn = rows(el);
+    expect(drawn.map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual([
+      "Clocked in",
+      "Clocked out",
+      undefined,
+    ]);
+    const question = drawn[2]!.querySelector<HTMLElement>("[data-prompt=proposal]");
+    expect(question).not.toBeNull();
+    expect(buttons(question!)).toEqual([
+      ["Accept", "primary"],
+      ["Disagree", "secondary"],
+    ]);
+    expect(el.shadowRoot!.querySelector("[data-item=proposal]")).toBeNull();
+    expect(el.shadowRoot!.textContent!.split(item.reason)).toHaveLength(2);
+    expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+    const decisions = watch(el, "attendance-decide");
+    await userEvent.click(question!.querySelector("[data-accept]")!);
+    expect(decisions.map((event) => event.detail)).toEqual([
+      { itemId: "proposal", action: "accept" },
+    ]);
+  });
+
+  it("leaves out a proposal whose item the day's read does not hold", async () => {
+    const [item, proposal] = thursdayProposal();
+    const el = await mount({ prompts: [proposal], inboxItems: [item] });
+    expect(el.shadowRoot!.querySelector("[data-prompt]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-fix-entry]")).not.toBeNull();
+  });
+
+  it("draws a question with no row and no time of its own after the rows", async () => {
+    const missing = attendancePrompt({
+      ...automaticOut,
+      id: "missing",
+      questionId: "missing",
+      kind: "missing-times",
+      automaticEntryId: null,
+      missingKinds: ["in", "out"],
+      history: [],
+    });
+    const el = await mount({ prompts: [missing] });
+    const drawn = rows(el);
+    expect(drawn.map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual([
+      "Clocked in",
+      "Clocked out",
+      undefined,
+    ]);
+    expect(drawn[2]!.querySelector("[data-prompt=missing]")).not.toBeNull();
+  });
+
+  it("keeps Waitron's clock-out question in its row after that clock-out was corrected", async () => {
+    const [clockIn, out] = tillUse.history as [
+      AttendancePrompt["history"][number],
+      AttendancePrompt["history"][number],
+    ];
+    const corrected = attendanceEntry({
+      entryId: "corrected-out",
+      entryKind: "correction",
+      eventAt: "2026-11-26T20:45:00.000Z",
+      recordedAt: "2026-11-27T09:00:00.000Z",
+      offsetMinutes: 60,
+      sequenceNo: 3,
+      recordedByPersonId: "worker",
+      correctsEntryId: out.entryId,
+      correctionStatus: "approved",
+      extension: { ...clockIn.extension! },
+    });
+    const el = await mount({ view: thursday([clockIn, out, corrected]), prompts: [automaticOut] });
+    expect(rows(el)).toHaveLength(2);
+    const clockOut = row(el, "Clocked out");
+    expect(clockOut.querySelector("time")?.textContent).toBe("21:45");
+    expect(clockOut.querySelector("[data-prompt=question] [data-confirm]")).not.toBeNull();
+  });
+
+  it("drops an answer pressed after the day changed and before the new day is read", async () => {
+    const el = await mount();
+    const notWorking = watch(el, "attendance-not-working");
+    const press = row(el, "Till used").querySelector<HTMLElement>("[data-not-working]")!;
+    el.date = "2026-11-27";
+    press.click();
+    expect(notWorking).toEqual([]);
   });
 });
