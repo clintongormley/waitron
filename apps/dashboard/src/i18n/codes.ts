@@ -813,10 +813,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "El compte amb què havies iniciat la sessió està desactivat.",
   },
   "person.not_found": {
-    en: "That person could not be found",
-    es: "No se ha encontrado a esa persona",
-    "ca-ES": "No s’ha trobat aquesta persona",
-    "ca-ES-valencia": "No s’ha trobat esta persona",
+    en: "That person could not be found.",
+    es: "No se ha encontrado a esa persona.",
+    "ca-ES": "No s’ha trobat aquesta persona.",
+    "ca-ES-valencia": "No s’ha trobat esta persona.",
   },
   "menu.deleted": {
     en: "This menu was deleted.",

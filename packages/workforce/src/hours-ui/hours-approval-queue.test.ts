@@ -130,11 +130,55 @@ it("opens a finished day of another person but not the manager's own", async () 
   const edit = vi.fn();
   el.addEventListener("hours-approval-edit", edit);
   expect(root.querySelectorAll("[data-edit-day]")).toHaveLength(1);
-  await page.getByRole("button", { name: /Edit.*Javier/ }).click();
+  const button = page.getByRole("button", { name: /Edit.*Javier/ });
+  await expect.element(button).toBeVisible();
+  expect(root.querySelector("[data-edit-day]")?.shadowRoot?.querySelector("a")).toBeNull();
+  (button.element() as HTMLElement).focus();
+  await userEvent.keyboard(" ");
   expect((edit.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     personId: other.personId,
     date: other.date,
   });
+});
+
+it("uses the large text-coloured row chevron on the dashboard", async () => {
+  const { root } = await mount(
+    { items: [], finishedDays: [{ ...other, times: [...times] }] },
+    { dashboard: true, finishedDayHref: () => "/time-corrections/person/worker/day/2026-10-13" },
+  );
+  const row = root.querySelector("[data-edit-day]")!;
+  const chevron = row.querySelector("wt-icon")!;
+  expect(chevron.size).toBe("lg");
+  expect(getComputedStyle(chevron).color).toBe(
+    getComputedStyle(row.querySelector("strong")!).color,
+  );
+});
+
+it("leaves a modified Finished days link click to the browser", async () => {
+  const { el, root } = await mount(
+    { items: [], finishedDays: [{ ...other, times: [...times] }] },
+    { finishedDayHref: () => "/time-corrections/person/worker/day/2026-10-13" },
+  );
+  const edit = vi.fn();
+  el.addEventListener("hours-approval-edit", edit);
+  const button = root.querySelector<HTMLElement>("[data-edit-day]")!;
+  await expect.poll(() => button.shadowRoot?.querySelector("a[href]")).toBeTruthy();
+  const link = button.shadowRoot!.querySelector("a[href]")!;
+  const defaultAllowed = vi.fn();
+  el.addEventListener("click", (event) => {
+    defaultAllowed(!event.defaultPrevented);
+    event.preventDefault();
+  });
+  link.dispatchEvent(
+    new MouseEvent("click", {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      ctrlKey: true,
+    }),
+  );
+  expect(defaultAllowed).toHaveBeenCalledWith(true);
+  expect(edit).not.toHaveBeenCalled();
 });
 
 it("identifies the automatic time as the old time on a request", async () => {

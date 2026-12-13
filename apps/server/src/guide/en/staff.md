@@ -355,6 +355,9 @@ dispute, or open a row under **Finished days**. The whole day opens: change the 
 and check the new worked total, then choose **Save and send to** the worker. The worker can accept
 or disagree at their next sign-in.
 
+In the dashboard, Ctrl-click a row under **Finished days** (Cmd-click on a Mac) to open the day
+in another tab and keep your place in the list. In the new tab, the editor opens over **To approve**.
+
 To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
 **Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you

@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, leftToBrowser, rowLinkChevron, visuallyHiddenStyles } from "@waitron/ui";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   firstReadNotice,
@@ -273,6 +273,20 @@ export class HoursApprovalQueue extends LitElement {
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
       }
+      .list,
+      header {
+        position: relative;
+      }
+      slot[name="row-refusal"] {
+        display: block;
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline: 0;
+        z-index: 4;
+      }
+      .list > slot[name="row-refusal"] {
+        inset-block-start: 0;
+      }
       header {
         display: flex;
         flex-wrap: wrap;
@@ -328,11 +342,15 @@ export class HoursApprovalQueue extends LitElement {
         --wt-action-padding: var(--wt-space-2) var(--wt-space-1);
       }
       .finished {
+        --chevron: var(--wt-font-size-md);
+        /* The name can wrap to preserve space for an overnight time range. */
+        --name-width: calc(3 * var(--wt-space-6) + var(--wt-font-size-md) - var(--chevron));
         margin: 0 calc(-1 * var(--wt-space-3));
         padding: 0;
         list-style: none;
       }
       :host([dashboard]) .finished {
+        --chevron: var(--wt-font-size-lg);
         margin: 0;
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
@@ -348,8 +366,7 @@ export class HoursApprovalQueue extends LitElement {
       .day-facts:not([data-edit-day]),
       [data-edit-day]::part(button) {
         display: grid;
-        --chevron: var(--wt-font-size-md);
-        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto var(--chevron);
+        grid-template-columns: var(--name-width) minmax(0, 1fr) auto var(--chevron);
         align-items: center;
         gap: var(--wt-space-2);
         min-block-size: var(--wt-dropdown-row-height);
@@ -359,13 +376,16 @@ export class HoursApprovalQueue extends LitElement {
         display: block;
       }
       [data-edit-day]::part(button) {
-        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto auto;
+        grid-template-columns: var(--name-width) minmax(0, 1fr) auto auto;
         border: 0;
         border-radius: 0;
         text-align: start;
         font-weight: var(--wt-font-weight-normal);
       }
-      [data-edit-day] wt-icon,
+      :host([dashboard]) [data-edit-day] wt-icon {
+        grid-column: -2;
+      }
+      :host(:not([dashboard])) [data-edit-day] wt-icon,
       .finished li > p {
         color: var(--wt-color-text-muted);
       }
@@ -449,6 +469,7 @@ export class HoursApprovalQueue extends LitElement {
   @property() readError = "";
   @property({ type: Boolean }) readUnreachable = false;
   @property() actionError = "";
+  @property({ attribute: false }) finishedDayHref?: (day: FinishedAttendanceDay) => string;
   #names = new Map<string, string>();
 
   #t(key: StringKey, values?: Record<string, string>): string {
@@ -592,6 +613,7 @@ export class HoursApprovalQueue extends LitElement {
             </strong>`
       }
     `;
+    const href = this.finishedDayHref?.(day);
     return html`<li>
       ${
         day.personId === this.personId
@@ -599,18 +621,24 @@ export class HoursApprovalQueue extends LitElement {
           : html`<wt-button
               class="day-facts"
               data-edit-day
+              ?data-own-click=${!!href}
               variant="ghost"
+              .href=${href}
               .disabled=${blocked}
-              @click=${(event: Event) =>
+              @click=${(event: MouseEvent) => {
+                if (href && leftToBrowser(event)) return;
+                if (href) event.preventDefault();
                 this.#emit(event, "hours-approval-edit", {
                   personId: day.personId,
                   date: day.date,
-                } satisfies ApprovalEdit)}
-              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}<wt-icon
-                name="chevron-right"
-                aria-hidden="true"
-              ></wt-icon
-            ></wt-button>`
+                } satisfies ApprovalEdit);
+              }}
+              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}${
+                this.dashboard
+                  ? rowLinkChevron()
+                  : html`<wt-icon name="chevron-right" aria-hidden="true"></wt-icon>`
+              }</wt-button
+            >`
       }
       ${
         canApproveDay(this.personId, this.lookups, day.personId)
@@ -665,7 +693,9 @@ export class HoursApprovalQueue extends LitElement {
     );
     const blocked = this.busy || this.reading || this.recovery !== null;
     const empty = asked.length + disputed.length + finishedDays.length === 0;
+    const rowRefusal = this.dashboard ? html`<slot name="row-refusal"></slot>` : nothing;
     return html`<div class="list" aria-busy=${this.reading}>
+      ${!this.queue ? rowRefusal : nothing}
       ${
         this.firstRead === "quiet"
           ? nothing
@@ -690,7 +720,10 @@ export class HoursApprovalQueue extends LitElement {
       ${
         asked.length
           ? html`<section aria-labelledby="asked">
-              <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
+              <header>
+                <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
+                ${rowRefusal}
+              </header>
               ${asked.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
@@ -698,7 +731,10 @@ export class HoursApprovalQueue extends LitElement {
       ${
         disputed.length
           ? html`<section aria-labelledby="disputed">
-              <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
+              <header>
+                <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
+                ${!asked.length ? rowRefusal : nothing}
+              </header>
               ${disputed.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
@@ -708,6 +744,7 @@ export class HoursApprovalQueue extends LitElement {
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
                 <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
+                ${!asked.length && !disputed.length ? rowRefusal : nothing}
                 ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
               ${

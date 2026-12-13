@@ -107,6 +107,7 @@ export const dashboardPath: UrlPathConfig = {
     units: { view: "view", unit: "unit" },
     sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },
+    "time-corrections": { dayPerson: "person", day: "day" },
     "access-roles": { role: "role" },
     appearance: { theme: "theme" },
     translations: { language: "language", view: "view" },

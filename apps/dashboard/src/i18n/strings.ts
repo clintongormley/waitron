@@ -398,6 +398,7 @@ export const en = {
   "attendance.manager_proposed_times": "Manager proposed {times}",
   "attendance.worker_version_times": "Worker’s time {times}",
   "attendance.date": "Date",
+  "attendance.day_address_invalid": "This link does not name a valid work day.",
 
   "attendance.original": "Original time",
   "attendance.proposed": "Proposed time",
@@ -5790,6 +5791,7 @@ export const es: Record<StringKey, string> = {
   "attendance.manager_proposed_times": "El responsable propuso {times}",
   "attendance.worker_version_times": "Hora de la persona {times}",
   "attendance.date": "Fecha",
+  "attendance.day_address_invalid": "El enlace no indica una jornada válida.",
 
   "attendance.original": "Hora original",
   "attendance.proposed": "Hora propuesta",
