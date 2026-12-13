@@ -13,6 +13,7 @@ import {
 } from "./effective-entries.js";
 import { enqueueAttendanceDay } from "./attendance-state.js";
 import type { AttendanceDay, AttendanceFact } from "./attendance-types.js";
+import { staffActivityFactKey, type StaffActivitySide } from "./attendance-keys.js";
 import "./errors.js";
 
 export async function markAttendanceEntry(
@@ -173,8 +174,10 @@ export async function readStaffActivityFacts(
   return rows
     .flatMap((row) =>
       [
-        { side: "first", at: row.firstAt },
-        ...(row.lastAt === row.firstAt ? [] : [{ side: "latest", at: row.lastAt }]),
+        { side: "first" as StaffActivitySide, at: row.firstAt },
+        ...(row.lastAt === row.firstAt
+          ? []
+          : [{ side: "latest" as StaffActivitySide, at: row.lastAt }]),
       ]
         .filter(({ at }) => {
           const time = Date.parse(at);
@@ -221,7 +224,7 @@ export async function readStaffActivityFacts(
           source: "order",
           kind: "order",
           at,
-          key: `staff:${row.id}:${side}:${at}`,
+          key: staffActivityFactKey(row.id, side, at),
           offsetMinutes: timeZoneOffsetMinutes(clock.timeZone, new Date(at)),
         })),
     )

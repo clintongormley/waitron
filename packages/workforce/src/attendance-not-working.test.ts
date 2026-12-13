@@ -2,7 +2,6 @@ import { beforeEach, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { newId } from "@waitron/db";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
-import { jobOrigin } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
 import { attendanceMailRows } from "../test/fixtures.js";
 import * as api from "./index.js";
@@ -11,30 +10,8 @@ import { readAttendanceRevision } from "./attendance-responses.js";
 const f = attendanceFixture();
 beforeEach(() => seedBusinessDay(f.suite.db, { timeZone: "UTC", dayCutover: "04:00" }));
 
-const use = (at: string, row = "r1") => [
-  f.fact(at, `staff:${row}:first:${at}`),
-  f.fact(at, `staff:${row}:latest:${at}`),
-];
-async function notWorking(questionId: string, requester = f.personId, commandId = newId()) {
-  const value = {
-    action: "not-working" as const,
-    questionId,
-    commandId,
-    expectedRevision: await f.run((tx) => readAttendanceRevision(tx, f.personId)),
-  };
-  const send = (command = value) =>
-    f.run((tx) =>
-      api.executeAttendanceCommand(tx, {
-        nodeId: f.nodeId,
-        requestedByPersonId: requester,
-        authorizedByPersonId: requester,
-        origin: jobOrigin("dashboard"),
-        command,
-        now: new Date("2026-01-06T09:00:00.000Z"),
-      }),
-    );
-  return { value, send };
-}
+const use = (at: string) => f.tillUse(at);
+const notWorking = f.notWorking;
 async function onlyQuestion() {
   const [question] = await f.questions();
   return question!;

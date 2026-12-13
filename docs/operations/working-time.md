@@ -10,7 +10,8 @@ Answer working-time questions when you choose **Clock in**; **Answer later** clo
 asks again at your next clock-in. For an automatic clock-out, choose
 **That's right**, or **Fix my hours** to request another time. For a till use outside your
 clocked hours, or a rota shift with no clock-in or clock-out, **I wasn't working** closes the
-question and changes no hours. For another correction,
+question and changes no hours. It answers only the till use or shift that question names: another
+till use outside your clocked hours that day gets a question of its own. For another correction,
 open **My hours**, select the day and choose **Fix my hours**. Enter the corrected times
 and the reason, then send the request.
 

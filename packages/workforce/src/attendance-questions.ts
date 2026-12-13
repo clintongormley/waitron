@@ -13,6 +13,7 @@ import { answerForQuestion } from "./attendance-question-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { projectCorrectionItems } from "./attendance-responses.js";
+import { parseStaffEvidence, staffEndpoint } from "./attendance-keys.js";
 import "./errors.js";
 
 type QuestionRow = typeof attendanceQuestions.$inferSelect &
@@ -23,10 +24,10 @@ const union = <T extends string>(a: readonly T[], b: readonly T[]): T[] =>
 function endpointEvidence(keys: readonly string[]): string[] {
   const kept = new Map<string, string>();
   for (const key of keys) {
-    const endpoint = /^(order:staff:[^:]+:(first|latest):)(.+)$/.exec(key);
-    const group = endpoint?.[1] ?? key;
+    const side = parseStaffEvidence(key)?.side;
+    const group = staffEndpoint(key);
     const previous = kept.get(group);
-    if (!previous || !endpoint || (endpoint[2] === "first" ? key < previous : key > previous))
+    if (!previous || !side || (side === "first" ? key < previous : key > previous))
       kept.set(group, key);
   }
   return [...kept.values()].sort();

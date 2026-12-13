@@ -1,7 +1,7 @@
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
 import type { Transaction } from "@waitron/db";
-import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
-import type { AttendanceDay } from "./attendance-types.js";
+import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import type { AttendanceDay, PlannedAttendanceShift } from "./attendance-types.js";
 import { assertAttendanceDay } from "./attendance-state.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { rosterVersions } from "./schema/roster-versions.js";
@@ -48,4 +48,28 @@ export async function retireObsoleteRotaQuestions(
     // An in-flight send cannot be recalled; its outcome still belongs to the original question.
     await cancelUnclaimedAttendanceMail(tx, id);
   }
+}
+
+export async function readPlannedAttendanceShifts(
+  tx: Transaction,
+  day: AttendanceDay,
+): Promise<PlannedAttendanceShift[]> {
+  return tx
+    .select({
+      id: shifts.id,
+      personId: shifts.personId,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      rosterVersionId: rosterVersions.id,
+    })
+    .from(shifts)
+    .innerJoin(rosterVersions, eq(shifts.rosterVersionId, rosterVersions.id))
+    .where(
+      and(
+        eq(rosterVersions.status, "published"),
+        gte(shifts.startsAt, day.startAt),
+        lt(shifts.startsAt, day.endAt),
+      ),
+    )
+    .orderBy(asc(shifts.startsAt), asc(shifts.endsAt), asc(shifts.id));
 }

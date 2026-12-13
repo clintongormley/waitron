@@ -35,6 +35,7 @@ import {
   reconcileAttendanceResponses,
 } from "./attendance-question-responses.js";
 import { closeNotWorking, mayAnswerNotWorking } from "./attendance-not-working.js";
+import { recheckAttendanceDay } from "./end-of-day.js";
 import "./errors.js";
 
 function invalid(reason: string): never {
@@ -278,7 +279,7 @@ export async function executeAttendanceCommand(
   }
   let entryIds: string[];
   if (payload.action === "not-working") {
-    await closeNotWorking(tx, question!.id);
+    await closeNotWorking(tx, question!);
     entryIds = [];
   } else if (payload.action === "confirm") {
     if (!question || question.kind !== "automatic-out") invalid("not_automatic");
@@ -429,5 +430,12 @@ export async function executeAttendanceCommand(
     createdAt: input.now.toISOString(),
   });
   await reconcileAttendanceResponses(tx, personId);
+  if (payload.action === "not-working")
+    await recheckAttendanceDay(tx, {
+      nodeId: input.nodeId,
+      personId,
+      attendanceDayId: question!.attendanceDayId,
+      now: input.now,
+    });
   return { commandId: command.commandId, entryIds, replayed: false };
 }

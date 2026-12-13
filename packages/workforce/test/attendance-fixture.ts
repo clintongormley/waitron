@@ -1,12 +1,13 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { attendanceMailRows } from "./fixtures.js";
 import { beforeEach } from "vitest";
-import { CORE_MIGRATIONS, type Transaction, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, newId, type Transaction, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
 import { jobOrigin } from "@waitron/shared";
 import * as api from "../src/index.js";
+import { readAttendanceRevision } from "../src/attendance-responses.js";
 import { seedEmployment, seedFixtureVenue } from "./fixtures.js";
 
 export function attendanceFixture() {
@@ -52,6 +53,11 @@ export function attendanceFixture() {
     at,
     offsetMinutes: 0,
   });
+  /** One till record's first and latest use, as the staff-activity reader names them. */
+  const tillUse = (at: string, row = "r1", latest = at) => [
+    fact(at, `staff:${row}:first:${at}`),
+    fact(latest, `staff:${row}:latest:${latest}`),
+  ];
   const plan = (id: string, startsAt: string, endsAt: string): api.PlannedAttendanceShift => ({
     id,
     personId,
@@ -86,6 +92,32 @@ export function attendanceFixture() {
     work: await suite.db.select().from(api.attendanceDays),
     answers: await suite.db.select().from(api.attendanceAnswers),
   });
+  const notWorking = async (
+    questionId: string,
+    requester = personId,
+    commandId = newId(),
+    now = new Date("2026-01-06T09:00:00.000Z"),
+  ) => {
+    const value = {
+      action: "not-working" as const,
+      questionId,
+      commandId,
+      expectedRevision: await run((tx) => readAttendanceRevision(tx, personId)),
+    };
+    const send = (command = value) =>
+      run((tx) =>
+        api.executeAttendanceCommand(tx, {
+          nodeId,
+          requestedByPersonId: requester,
+          authorizedByPersonId: requester,
+          origin: jobOrigin("dashboard"),
+          command,
+          now,
+        }),
+      );
+    return { value, send };
+  };
+  const answerNotWorking = async (questionId: string) => (await notWorking(questionId)).send();
   const open = async (at = "2026-01-05T09:00:00Z") => {
     await run((tx) => backend.clockIn(tx, event(at)));
     return (await entries()).at(-1)!.id;
@@ -96,6 +128,7 @@ export function attendanceFixture() {
     run,
     event,
     fact,
+    tillUse,
     plan,
     input,
     process,
@@ -104,6 +137,8 @@ export function attendanceFixture() {
     questions,
     state,
     open,
+    notWorking,
+    answerNotWorking,
     day,
     get dayId() {
       return attendanceDayId;

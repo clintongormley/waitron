@@ -1,8 +1,20 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
+import { readRotaSubjects } from "./attendance-subjects.js";
 import { attendanceQuestions } from "./schema/attendance.js";
-import type { AttendanceFact } from "./attendance-types.js";
+import type { AttendanceFact, PlannedAttendanceShift } from "./attendance-types.js";
+import {
+  compareFacts,
+  factEvidence,
+  followUpGap,
+  followUpKey,
+  isTillUseQuestionKey,
+  namedTillUse,
+  rotaQuestionKey,
+  rotaShiftIdOf,
+  tillUseOf,
+} from "./attendance-keys.js";
 
 export const NOT_WORKING = "not_working";
 
@@ -17,36 +29,59 @@ export function mayAnswerNotWorking(question: QuestionRow): boolean {
   return (
     question.kind === "missing-times" &&
     question.openEntryId === null &&
-    (question.shiftKey.startsWith("activity:") || question.shiftKey.startsWith("rota:"))
+    (isTillUseQuestionKey(question.shiftKey) || rotaShiftIdOf(question.shiftKey) !== null)
   );
 }
 
-export async function closeNotWorking(tx: Transaction, questionId: string): Promise<void> {
+/**
+ * The answer covers only what the card named: for a till use, that record's use at that time, which
+ * the closed question keeps as its evidence; for a rota shift, the shift alone.
+ */
+export async function closeNotWorking(tx: Transaction, question: QuestionRow): Promise<void> {
+  const named = isTillUseQuestionKey(question.shiftKey)
+    ? namedTillUse(question.evidenceKeys)
+    : undefined;
   await tx
     .update(attendanceQuestions)
-    .set({ active: false, inactiveReason: NOT_WORKING })
-    .where(eq(attendanceQuestions.id, questionId));
-  await cancelUnclaimedAttendanceMail(tx, questionId);
+    .set({
+      active: false,
+      inactiveReason: NOT_WORKING,
+      ...(named && {
+        evidenceKeys: question.evidenceKeys.filter(
+          (key) => tillUseOf(key) === tillUseOf(named.key),
+        ),
+      }),
+    })
+    .where(eq(attendanceQuestions.id, question.id));
+  await cancelUnclaimedAttendanceMail(tx, question.id);
 }
 
-/**
- * What the person said they were not working for on one attendance day: the shift keys whose
- * question is closed that way, and the till-use evidence those questions held.
- */
+export interface NotWorkingAnswers {
+  answeredFact(fact: AttendanceFact): boolean;
+  answeredShift(plan: Pick<PlannedAttendanceShift, "id" | "startsAt" | "endsAt">): boolean;
+  /** The key a gap's question takes, given the facts left to ask about. */
+  keyFor(gapKey: string, facts: readonly AttendanceFact[]): string;
+}
+
+const shiftTimes = (shift: { startsAt: string; endsAt: string }) =>
+  `${Date.parse(shift.startsAt)}/${Date.parse(shift.endsAt)}`;
+
+/** What each person said they were not working for on one attendance day. */
 export async function readNotWorkingAnswers(
   tx: Transaction,
-  personId: string,
   attendanceDayId: string,
-) {
+  personId?: string,
+): Promise<(personId: string) => NotWorkingAnswers> {
   const rows = await tx
     .select()
     .from(attendanceQuestions)
     .where(
       and(
-        eq(attendanceQuestions.personId, personId),
         eq(attendanceQuestions.attendanceDayId, attendanceDayId),
+        personId === undefined ? undefined : eq(attendanceQuestions.personId, personId),
       ),
-    );
+    )
+    .orderBy(desc(attendanceQuestions.shiftKey));
   const byId = new Map(rows.map((row) => [row.id, row]));
   const root = (row: QuestionRow) => {
     const seen = new Set<string>();
@@ -57,38 +92,64 @@ export async function readNotWorkingAnswers(
       next = parent;
     }
   };
-  const closedKeys = new Set(
-    rows.filter((row) => closedNotWorking(root(row))).map((r) => r.shiftKey),
+  const closed = rows.filter((row) => closedNotWorking(root(row)));
+  const rotaShifts = await readRotaSubjects(
+    tx,
+    closed.filter((row) => rotaShiftIdOf(row.shiftKey) !== null),
   );
-  const answered = new Set(rows.filter(closedNotWorking).flatMap((row) => row.evidenceKeys));
-  /**
-   * A gap whose own question was answered not working asks about what is left under a key of its
-   * own; an open one already asking reuses its key so its evidence keeps following the till row.
-   */
-  const keyFor = (naturalKey: string, remaining: readonly AttendanceFact[]): string => {
-    if (!closedKeys.has(naturalKey)) return naturalKey;
-    const prefix = `${naturalKey}:from:`;
-    const asking = rows
-      .filter(
-        (row) =>
-          row.active &&
-          row.resolvedByEntryId === null &&
-          row.canonicalQuestionId === null &&
-          row.shiftKey.startsWith(prefix),
-      )
-      .map((row) => row.shiftKey)
-      .sort()[0];
-    if (asking) return asking;
-    const earliest = [...remaining].sort(
-      (a, b) =>
-        Date.parse(a.at) - Date.parse(b.at) ||
-        a.source.localeCompare(b.source) ||
-        a.key.localeCompare(b.key),
-    )[0]!;
-    let key = naturalKey;
-    do key = `${key}:from:${earliest.source}:${earliest.key}`;
-    while (closedKeys.has(key));
-    return key;
+  const people = new Map<
+    string,
+    {
+      closedKeys: Set<string>;
+      tillUses: Set<string>;
+      shifts: Set<string>;
+      followUps: Map<string, string>;
+    }
+  >();
+  const person = (id: string) => {
+    let found = people.get(id);
+    if (!found) {
+      found = {
+        closedKeys: new Set(),
+        tillUses: new Set(),
+        shifts: new Set(),
+        followUps: new Map(),
+      };
+      people.set(id, found);
+    }
+    return found;
   };
-  return { closedKeys, answered, keyFor };
+  for (const row of closed) {
+    const own = person(row.personId);
+    own.closedKeys.add(row.shiftKey);
+    const shift = rotaShifts.get(rotaShiftIdOf(row.shiftKey) ?? "");
+    if (shift) own.shifts.add(shiftTimes(shift));
+    if (closedNotWorking(row) && isTillUseQuestionKey(row.shiftKey))
+      for (const key of row.evidenceKeys) own.tillUses.add(tillUseOf(key));
+  }
+  for (const row of rows) {
+    const gap = followUpGap(row.shiftKey);
+    if (gap === null || !row.active || row.resolvedByEntryId !== null) continue;
+    // Rows come in descending key order, so the earliest key asking about a gap is kept.
+    person(row.personId).followUps.set(gap, row.shiftKey);
+  }
+  return (id) => {
+    const { closedKeys, tillUses, shifts, followUps } = person(id);
+    return {
+      answeredFact: (fact) => tillUses.has(tillUseOf(factEvidence(fact))),
+      answeredShift: (plan) =>
+        closedKeys.has(rotaQuestionKey(plan.id)) || shifts.has(shiftTimes(plan)),
+      keyFor: (gapKey, facts) => {
+        if (!closedKeys.has(gapKey)) return gapKey;
+        // An open question already asking about this gap keeps following its till record.
+        const asking = followUps.get(gapKey);
+        if (asking) return asking;
+        const earliest = facts.reduce((a, b) => (compareFacts(b, a) < 0 ? b : a));
+        let key = gapKey;
+        do key = followUpKey(key, earliest);
+        while (closedKeys.has(key));
+        return key;
+      },
+    };
+  };
 }

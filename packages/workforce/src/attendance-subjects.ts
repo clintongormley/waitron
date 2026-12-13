@@ -4,6 +4,7 @@ import { timeZoneOffsetMinutes } from "@waitron/shared";
 import type { AttendanceSubject, RotaShift } from "./attendance-contract.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { shifts } from "./schema/shifts.js";
+import { isTillUseQuestionKey, namedTillUse, rotaShiftIdOf } from "./attendance-keys.js";
 
 type SubjectQuestion = {
   shiftKey: string;
@@ -15,13 +16,11 @@ type SubjectQuestion = {
 };
 
 const rotaShiftId = (question: Pick<SubjectQuestion, "shiftKey" | "openEntryId">) =>
-  question.openEntryId === null && question.shiftKey.startsWith("rota:")
-    ? question.shiftKey.slice("rota:".length)
-    : null;
+  question.openEntryId === null ? rotaShiftIdOf(question.shiftKey) : null;
 
 export async function readRotaSubjects(
   tx: Transaction,
-  questions: readonly SubjectQuestion[],
+  questions: readonly Pick<SubjectQuestion, "shiftKey" | "openEntryId">[],
 ): Promise<Map<string, RotaShift>> {
   const ids = questions.map(rotaShiftId).filter((id) => id !== null);
   if (ids.length === 0) return new Map();
@@ -44,11 +43,8 @@ export function attendanceSubject(
   timeZone: string,
 ): AttendanceSubject | undefined {
   if (question.kind !== "missing-times" || question.openEntryId !== null) return undefined;
-  if (question.shiftKey.startsWith("activity:")) {
-    const at = question.evidenceKeys
-      .map((key) => /^order:staff:[^:]+:(?:first|latest):(.+)$/.exec(key)?.[1])
-      .filter((time) => time !== undefined && Number.isFinite(Date.parse(time)))
-      .sort((a, b) => Date.parse(a!) - Date.parse(b!))[0];
+  if (isTillUseQuestionKey(question.shiftKey)) {
+    const at = namedTillUse(question.evidenceKeys)?.at;
     return at === undefined
       ? undefined
       : { kind: "till-use", at, offsetMinutes: timeZoneOffsetMinutes(timeZone, new Date(at)) };
