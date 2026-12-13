@@ -6,7 +6,7 @@ import {
   formatDayLength,
   TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
-import { baseStyles, cardFrameStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, cardFrameStyles, visuallyHiddenStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -136,7 +136,10 @@ export class HoursDayDialog extends LitElement {
         gap: var(--wt-space-2);
         margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2) calc(var(--wt-space-1) / 2);
       }
-      .time-row > .question:only-child {
+      .spoken-label {
+        ${visuallyHiddenStyles}
+      }
+      .time-row > .spoken-label:first-child + .question {
         margin-block-start: 0;
       }
       .question .sentence {
@@ -269,13 +272,7 @@ export class HoursDayDialog extends LitElement {
   }
   #placeQuestions(view: AttendanceDayView): DayQuestions {
     const byId = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
-    return placeDayQuestions(
-      this.prompts,
-      this.date,
-      this.#entries(view),
-      byId,
-      new Set(view.items.map(({ id }) => id)),
-    );
+    return placeDayQuestions(this.prompts, this.date, this.#entries(view), byId, view.items);
   }
   #question(prompt: AttendancePrompt) {
     return html`<dd class="question" data-prompt=${prompt.id}>
@@ -373,7 +370,12 @@ export class HoursDayDialog extends LitElement {
   #times(view: AttendanceDayView, waiting: readonly CorrectionItem[], questions: DayQuestions) {
     const rows = new Map(view.record.entries.map((row) => [row.entry.entryId, row]));
     const entries = this.#entries(view);
-    const asked = new Set(questions.ownRows.flatMap(({ prompt }) => prompt.itemId ?? []));
+    const asked = new Set(
+      [
+        ...questions.ownRows.map(({ prompt }) => prompt),
+        ...[...questions.inRow.values()].flat(),
+      ].flatMap(({ itemId }) => itemId ?? []),
+    );
     const outcomes = view.items.filter((item) => !waiting.includes(item) && !asked.has(item.id));
     const timeParts = (entry: (typeof entries)[number]) => {
       const row = rows.get(entry.entryId)!;
@@ -449,7 +451,18 @@ export class HoursDayDialog extends LitElement {
               </dd>
               ${this.#question(prompt)}
             </div>`
-          : html`<div class="time-row">${this.#question(prompt)}</div>`,
+          : html`<div class="time-row">
+              <dt class="spoken-label">
+                ${this.#t(
+                  prompt.subject?.kind === "rota-shift"
+                    ? "hours.rota_shift"
+                    : prompt.kind === "proposal"
+                      ? "attendance.proposal"
+                      : "attendance.time",
+                )}
+              </dt>
+              ${this.#question(prompt)}
+            </div>`,
     }));
     const drawn = [...entryRows.filter((row) => row !== null), ...questionRows].sort(
       (a, b) => a.at - b.at,

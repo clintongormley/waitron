@@ -226,14 +226,19 @@ describe("My hours' day with open questions (h4f)", () => {
     expect(el.shadowRoot!.querySelector("[data-fix-entry]")).not.toBeNull();
   });
 
-  it("draws a rota shift nobody clocked as a full-width row with no label, at the shift's start", async () => {
+  it("draws a rota shift nobody clocked as a full-width row labelled only for a screen reader, at the shift's start", async () => {
     const el = await mount({ prompts: [attendanceRotaPrompt(), automaticOut] });
     const drawn = rows(el);
     expect(drawn.map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual([
-      undefined,
+      "Rota shift",
       "Clocked in",
       "Clocked out",
     ]);
+    const label = drawn[0]!.querySelector("dt")!;
+    expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    expect(drawn[0]!.querySelector(".question")!.getBoundingClientRect().left).toBeLessThan(
+      row(el, "Clocked in").querySelector("dd")!.getBoundingClientRect().left,
+    );
     expect(drawn[0]!.querySelector("[data-prompt=rota] [data-not-working]")).not.toBeNull();
     await expectNoA11yViolations(el);
   });
@@ -274,7 +279,7 @@ describe("My hours' day with open questions (h4f)", () => {
     expect(confirms.map((event) => event.detail)).toEqual([{ questionId: "question" }]);
   });
 
-  it("draws a manager's proposal on its day as a full-width row after the rows, drawn once", async () => {
+  it("draws a manager's proposal in the row of the time it changes, under that time, drawn once", async () => {
     const [item, proposal] = thursdayProposal();
     const el = await mount({
       view: { ...thursday(), items: [item] },
@@ -285,10 +290,13 @@ describe("My hours' day with open questions (h4f)", () => {
     expect(drawn.map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual([
       "Clocked in",
       "Clocked out",
-      undefined,
     ]);
-    const question = drawn[2]!.querySelector<HTMLElement>("[data-prompt=proposal]");
+    const out = row(el, "Clocked out");
+    const question = out.querySelector<HTMLElement>(":scope > [data-prompt=proposal]");
     expect(question).not.toBeNull();
+    expect(question!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      out.querySelector("dd")!.getBoundingClientRect().bottom - 1,
+    );
     expect(buttons(question!)).toEqual([
       ["Accept", "primary"],
       ["Disagree", "secondary"],
@@ -301,6 +309,86 @@ describe("My hours' day with open questions (h4f)", () => {
     expect(decisions.map((event) => event.detail)).toEqual([
       { itemId: "proposal", action: "accept" },
     ]);
+  });
+
+  it("puts a proposal changing several times in the row of the earliest, and orders it there", async () => {
+    const clockIn = tillUse.history[0]!;
+    const [base] = thursdayProposal();
+    const [item, proposal] = thursdayProposal({
+      changes: [
+        ...base.changes,
+        { target: { entryId: clockIn.entryId }, at: "2026-11-26T15:30:00.000Z", offsetMinutes: 60 },
+      ],
+    });
+    const el = await mount({
+      view: { ...thursday(), items: [item] },
+      prompts: [proposal, automaticOut],
+      inboxItems: [item],
+    });
+    expect(row(el, "Clocked in").querySelector(":scope > [data-prompt=proposal]")).not.toBeNull();
+    expect(row(el, "Clocked out").querySelector("[data-prompt=proposal]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("[data-item=proposal]")).toHaveLength(0);
+    expect(
+      [...el.shadowRoot!.querySelectorAll("[data-prompt]")].map((node) =>
+        node.getAttribute("data-prompt"),
+      ),
+    ).toEqual(["proposal", "question"]);
+  });
+
+  it("puts a proposal changing a break's end in the Break row that draws it", async () => {
+    const [clockIn, out] = tillUse.history as [
+      AttendancePrompt["history"][number],
+      AttendancePrompt["history"][number],
+    ];
+    const breakTime = (entryId: string, entryKind: "break_start" | "break_end", eventAt: string) =>
+      attendanceEntry({ ...clockIn, entryId, entryKind, eventAt, sequenceNo: 0 });
+    const history = [
+      clockIn,
+      breakTime("break-start", "break_start", "2026-11-26T18:00:00.000Z"),
+      breakTime("break-end", "break_end", "2026-11-26T18:30:00.000Z"),
+      out,
+    ];
+    const [item, proposal] = thursdayProposal({
+      changes: [
+        { target: { entryId: "break-end" }, at: "2026-11-26T18:20:00.000Z", offsetMinutes: 60 },
+      ],
+    });
+    const el = await mount({
+      view: { ...thursday(history), items: [item] },
+      prompts: [proposal],
+      inboxItems: [item],
+    });
+    expect(rows(el).map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual(
+      ["Clocked in", "Break", "Clocked out"],
+    );
+    expect(row(el, "Break").querySelector(":scope > [data-prompt=proposal]")).not.toBeNull();
+  });
+
+  it("draws a proposal that only adds a time as a row after the rows, labelled only for a screen reader", async () => {
+    const [item, proposal] = thursdayProposal({
+      changes: [
+        {
+          target: { missingKind: "break_start" },
+          at: "2026-11-26T18:00:00.000Z",
+          offsetMinutes: 60,
+        },
+      ],
+    });
+    const el = await mount({
+      view: { ...thursday(), items: [item] },
+      prompts: [proposal],
+      inboxItems: [item],
+    });
+    const drawn = rows(el);
+    expect(drawn.map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual([
+      "Clocked in",
+      "Clocked out",
+      "A manager proposed a change",
+    ]);
+    expect(drawn[2]!.querySelector("dt")!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    expect(drawn[2]!.querySelector("[data-prompt=proposal]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-item=proposal]")).toBeNull();
+    await expectNoA11yViolations(el);
   });
 
   it("leaves out a proposal whose item the day's read does not hold", async () => {
@@ -325,8 +413,9 @@ describe("My hours' day with open questions (h4f)", () => {
     expect(drawn.map((candidate) => candidate.querySelector("dt")?.textContent?.trim())).toEqual([
       "Clocked in",
       "Clocked out",
-      undefined,
+      "Time",
     ]);
+    expect(drawn[2]!.querySelector("dt")!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
     expect(drawn[2]!.querySelector("[data-prompt=missing]")).not.toBeNull();
   });
 

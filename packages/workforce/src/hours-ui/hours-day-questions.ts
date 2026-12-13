@@ -1,4 +1,4 @@
-import type { AttendancePrompt } from "../attendance-contract.js";
+import type { AttendancePrompt, CorrectionItem } from "../attendance-contract.js";
 import { originalEntry } from "../attendance-day-edit.js";
 import type { TimeEntryRecord } from "../projection.js";
 import { loneClockIn } from "./attendance-question-body.js";
@@ -18,26 +18,34 @@ export function placeDayQuestions(
   entries: readonly TimeEntryRecord[],
   byId: ReadonlyMap<string, TimeEntryRecord>,
   /** The day read's correction items: a proposal belongs to the day when its item is one. */
-  dayItemIds: ReadonlySet<string>,
+  items: readonly CorrectionItem[],
 ): DayQuestions {
   const inRow = new Map<string, AttendancePrompt[]>();
   const ownRows: DayQuestions["ownRows"] = [];
-  const rowOf = (entryId: string | null | undefined) =>
-    entryId == null
-      ? undefined
-      : entries.find(
-          (entry) => entry.entryId === entryId || originalEntry(entry, byId).entryId === entryId,
-        );
+  const rowOf = (entryId: string | null | undefined) => {
+    const index =
+      entryId == null
+        ? -1
+        : entries.findIndex(
+            (entry) => entry.entryId === entryId || originalEntry(entry, byId).entryId === entryId,
+          );
+    // A break's end is drawn in its start's row.
+    return entries[index]?.entryKind === "break_end" &&
+      entries[index - 1]?.entryKind === "break_start"
+      ? entries[index - 1]
+      : entries[index];
+  };
   for (const prompt of prompts) {
-    if (
-      prompt.kind === "proposal"
-        ? prompt.itemId === null || !dayItemIds.has(prompt.itemId)
-        : prompt.businessDay !== date
-    )
-      continue;
+    const item =
+      prompt.kind === "proposal" ? items.find(({ id }) => id === prompt.itemId) : undefined;
+    if (prompt.kind === "proposal" ? !item : prompt.businessDay !== date) continue;
     const subject = prompt.subject;
-    const target =
-      subject === undefined
+    const target = item
+      ? item.changes
+          .map(({ target }) => ("entryId" in target ? rowOf(target.entryId) : undefined))
+          .filter((entry) => entry !== undefined)
+          .sort((a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt))[0]
+      : subject === undefined
         ? rowOf(
             prompt.kind === "automatic-out"
               ? prompt.automaticEntryId

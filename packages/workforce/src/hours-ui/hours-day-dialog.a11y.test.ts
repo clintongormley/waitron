@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
-import { attendancePrompt, attendanceTillUsePrompt } from "../../test/attendance-questions.js";
+import {
+  attendanceItem,
+  attendancePrompt,
+  attendanceRotaPrompt,
+  attendanceTillUsePrompt,
+} from "../../test/attendance-questions.js";
 import { dayRequest, hoursDay } from "../../test/hours-view-fixtures.js";
+import type { AttendancePrompt } from "../attendance-contract.js";
 import { HoursDayDialog } from "./hours-day-dialog.js";
 
 afterEach(cleanup);
@@ -14,10 +20,34 @@ const automaticOut = attendancePrompt({
   timeZone: tillUse.timeZone,
   history: tillUse.history,
 });
+const rota = attendanceRotaPrompt();
+/** A manager's proposal that only adds a time: a row with no visible label. */
+const addedTime = attendanceItem({
+  date: tillUse.businessDay!,
+  changes: [
+    { target: { missingKind: "break_start" }, at: "2026-11-26T18:00:00.000Z", offsetMinutes: 60 },
+  ],
+});
+const proposal = attendancePrompt({
+  id: addedTime.id,
+  questionId: null,
+  itemId: addedTime.id,
+  kind: "proposal",
+  businessDay: null,
+  day: null,
+  automaticEntryId: null,
+  timeZone: tillUse.timeZone,
+  history: addedTime.history,
+});
+const promptsFor: Record<string, AttendancePrompt[]> = {
+  questions: [tillUse, automaticOut],
+  rota: [rota],
+  proposal: [proposal],
+};
 
 describe.each(["light", "dark"] as const)("chosen attendance day in %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "effective, empty, pending, disputed, questions, loading and refused in %s",
+    "effective, empty, pending, disputed, questions, rota-only, proposal, loading and refused in %s",
     async (locale) => {
       for (const state of [
         "effective",
@@ -25,6 +55,8 @@ describe.each(["light", "dark"] as const)("chosen attendance day in %s", (theme)
         "pending",
         "disputed",
         "questions",
+        "rota",
+        "proposal",
         "loading",
         "refused",
       ]) {
@@ -33,7 +65,9 @@ describe.each(["light", "dark"] as const)("chosen attendance day in %s", (theme)
         else view.record.entries = [];
         if (state === "pending") view.items = [dayRequest({ status: "waiting-manager" })];
         if (state === "disputed") view.items = [dayRequest({ status: "disputed" })];
-        if (state === "questions") {
+        if (state === "rota") view.date = rota.businessDay!;
+        if (state === "proposal") view.items = [addedTime];
+        if (state === "questions" || state === "proposal") {
           const row = hoursDay().record.entries[0]!;
           view.date = tillUse.businessDay!;
           view.record.entries = tillUse.history.map((entry) => ({
@@ -55,14 +89,16 @@ describe.each(["light", "dark"] as const)("chosen attendance day in %s", (theme)
           date: view.date,
           reading: state === "loading",
           error: state === "refused" ? "Hours could not be read" : "",
-          prompts: state === "questions" ? [tillUse, automaticOut] : [],
+          prompts: promptsFor[state] ?? [],
           locale,
         });
         await el.updateComplete;
         await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
         expect(el.shadowRoot!.querySelector("[data-close]")).not.toBeNull();
-        if (state === "questions")
-          expect(el.shadowRoot!.querySelectorAll("[data-prompt]")).toHaveLength(2);
+        if (state in promptsFor)
+          expect(el.shadowRoot!.querySelectorAll("[data-prompt]")).toHaveLength(
+            promptsFor[state]!.length,
+          );
         await expectNoA11yViolations(host);
         host.remove();
       }
