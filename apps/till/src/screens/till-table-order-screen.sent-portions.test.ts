@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
 import {
   actionSheetPart,
   expectShownOnlyAt,
@@ -27,7 +28,7 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails, sentFacts } from "../../test/open-sent-row.js";
+import { openSentDetails, sentFacts, undoServedCount } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -324,9 +325,9 @@ it("A803 portion grouping: Undo served on a grouped row asks how many and takes 
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
-  expect(text(q(el, "[data-serve-count]"))).toBe("3");
+  expect(countShown(undoServedCount(el))).toBe("3");
   expect(q(el, "[data-serve-dialog] .serve-so-far")).toBeNull();
-  await userEvent.click(q(el, "[data-serve-dec]"));
+  await userEvent.click(countButton(undoServedCount(el), -1));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-serve-confirm]"));
   expect(events).toEqual([
@@ -601,7 +602,7 @@ async function unserveTwoAfter(
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
-  await userEvent.click(q(el, "[data-serve-dec]"));
+  await userEvent.click(countButton(undoServedCount(el), -1));
   const orders = structuredClone(el.currentOrders!);
   change(orders.groups[0]!.rows, el);
   el.currentOrders = orders;

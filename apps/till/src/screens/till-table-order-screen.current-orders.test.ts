@@ -4,6 +4,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { userEvent } from "vitest/browser";
+import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
 import {
   chooseUndoServed,
   closeSentSheet,
@@ -42,6 +43,7 @@ import {
   sentServeButton,
   serveSentRow,
   sentFacts,
+  undoServedCount,
 } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
@@ -338,9 +340,9 @@ describe("Current orders and Sent service", () => {
 
     await chooseUndoServed(el, "l-croq");
     await el.updateComplete;
-    expect(text(q(el, "[data-serve-count]")!)).toBe("2");
-    expect(q(el, "[data-serve-inc]")!.disabled).toBe(true);
-    q(el, "[data-serve-dec]")!.click();
+    expect(countShown(undoServedCount(el))).toBe("2");
+    expect(countButton(undoServedCount(el), 1).disabled).toBe(true);
+    countButton(undoServedCount(el), -1).click();
     await el.updateComplete;
     expect(text(q(el, "[data-serve-confirm]")!)).toBe(t("table.unserve_n").replace("{n}", "1"));
     q(el, "[data-serve-confirm]")!.click();

@@ -2,6 +2,7 @@ import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { countButton, countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
@@ -32,6 +33,7 @@ import {
   sentFacts,
   sentServeButton,
   serveSentRow,
+  undoServedCount,
 } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
@@ -695,8 +697,11 @@ it("offers Not served for the served slice and reuses its partial quantity choic
   await details(el, "l-croq");
   inside(el, "[data-sent-line-unserve]").click();
   await el.updateComplete;
-  expect(find(el, "[data-serve-count]").textContent!.trim()).toBe("2");
-  await userEvent.click(find(el, "[data-serve-dec]"));
+  const count = undoServedCount(el);
+  await count.updateComplete;
+  await countStepper(count).updateComplete;
+  expect(countShown(count)).toBe("2");
+  await userEvent.click(countButton(count, -1));
   await el.updateComplete;
   await userEvent.click(find(el, "[data-serve-confirm]"));
   await el.updateComplete;

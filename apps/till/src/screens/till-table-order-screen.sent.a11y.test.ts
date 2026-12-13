@@ -17,8 +17,13 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentChange, openSentDetails, openSentRow } from "../../test/open-sent-row.js";
-import { enterCount } from "../widgets/count-row.test-helpers.js";
+import {
+  openSentChange,
+  openSentDetails,
+  openSentRow,
+  undoServedCount,
+} from "../../test/open-sent-row.js";
+import { countButton, enterCount } from "../widgets/count-row.test-helpers.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -206,7 +211,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         expect(partial.open).toBe(true);
         const calls: unknown[] = [];
         el.addEventListener("unserve-lines", (event) => calls.push((event as CustomEvent).detail));
-        await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-serve-dec]")!);
+        await userEvent.click(countButton(undoServedCount(el), -1));
         await el.updateComplete;
         await expectNoA11yViolations(host);
         await page.screenshot({

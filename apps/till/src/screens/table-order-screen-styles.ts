@@ -327,19 +327,6 @@ export const tableOrderScreenStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .split-stepper {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
-  }
-
-  .split-count {
-    min-width: 3ch;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-
   .draft-sections {
     position: relative;
     display: flex;
