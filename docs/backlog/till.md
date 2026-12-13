@@ -695,6 +695,8 @@ the same box above those buttons; the approval window's refusals stay the red li
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint. In an
   unfinished refund, once ✕ closes "This receipt was cancelled, …", the window no longer says
   that the refund cannot be recorded.
+  The manager's PIN window, sheet and step keep A2015's strip above **Cancel** and **Authorise** (owner,
+  12 December 2026: "Strip above buttons (Recommended)") and do not take the floating box.
 - **The floor map, the kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
   stripe; and the new words for a missing permission, a wrong PIN and being logged out.
 

@@ -3023,8 +3023,9 @@ enough that the row lies wholly below the edge if the rows are scrolled that far
 just far enough that it lies wholly above; while the approver waits out too many wrong PINs they
 always scroll on. While the refusal shows, until a digit is typed, that last check repeats
 whenever the rows change size, as when the device turns.
-In every form the refusal is a strip just above **Cancel** and **Authorise**, as wide as the two
-together: the floating refusal box's surface, edge, warning sign and 16 px words
+In every form the refusal is a strip just above **Cancel** and **Authorise**, in place of the form's
+red refusal line (`formMessage`) (owner, 2026-12-12: "Strip above buttons (Recommended)"), as wide as
+the two together: the floating refusal box's surface, edge, warning sign and 16 px words
 (`dangerPanelStyles` with `data-floating-refusal`), in the page rather than floating, with no shadow
 and no Close. A wrong PIN's strip stays while the next PIN is typed, so the keys do not move, and goes
 when **Authorise** is pressed or another approver is chosen. The strip counting down a wait goes when
