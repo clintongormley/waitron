@@ -781,7 +781,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 ### Users, sign-in and the dashboard shell
 
 - **A2010. One account section on every device, so staff never need the dashboard (owner,
-  2026-12-11).** Add You to the kitchen screen's ⋮ for anyone with a PIN. Add My hours and
+  2026-12-11).** Add You to the kitchen screen's ☰ for anyone with a PIN. Add My hours and
   My schedule to the dashboard's account menu. Account
   settings gets one name, one Edit form and a Sign-in tab. Emailed codes replace invitation links.
   Add the Forgot PIN? screens on the till. Let an invited person use the till and appear active in Users as

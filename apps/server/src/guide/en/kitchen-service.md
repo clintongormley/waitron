@@ -339,7 +339,7 @@ tapping its heading.
 
 ## Get help on a station screen {#kitchen-help}
 
-On a dedicated kitchen screen, open **⋮** at the end of the top row. Use **Language** or **Theme** to
+On a dedicated kitchen screen, open **☰** at the end of the top row. Use **Language** or **Theme** to
 change how the screen looks, or tap **Help** to turn help on. **?** marks show on the first card and
 where **Columns** is offered, on **Changes to
 orders** while there are changes to read, and on **Merged** or **Stacked** on a screen with more
