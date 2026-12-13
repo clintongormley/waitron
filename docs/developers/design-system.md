@@ -907,8 +907,8 @@ What each element sends, and what its code does not show at a glance:
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`. An app calls
-  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself (a
-  `wt-dialog` can keep its footer's red line; see `wt-dialog`): the drawing gets
+  `setFootMessageDrawing(drawing)` once to draw every row's and window foot's message itself: the
+  drawing gets
   the message and is shown in a holder floating 8 px above the row's top or the footer's line,
   over what lies there, moving nothing. In a window's footer it never rises above the window's
   heading: a taller message scrolls inside the holder, which is then a tab stop. The same holds for
