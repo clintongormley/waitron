@@ -285,7 +285,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
   });
 
-  it("keeps the custom amount's step in Pay's history: entered on Custom amount, left by Back with the typed total kept", async () => {
+  it("keeps the custom amount's step in Pay's history: entered on Other amount, left by Back with the typed total kept", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
       if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);

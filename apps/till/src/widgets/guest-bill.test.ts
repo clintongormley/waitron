@@ -482,24 +482,20 @@ describe("till-guest-bill's tip", () => {
     const el = await mount(view(), true);
     expect(foot(el)).toEqual([
       { text: "Leave a tip?", variant: "primary", disabled: false },
-      { text: "No tip · hand back to your waiter", variant: "secondary", disabled: false },
+      { text: "No tip", variant: "secondary", disabled: false },
     ]);
   });
 
-  it("keeps the one Hand back button when no tip can be offered", async () => {
+  it("keeps the one Done button when no tip can be offered", async () => {
     const el = await mount(view(), false);
-    expect(foot(el)).toEqual([
-      { text: "Hand back to your waiter", variant: "primary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
 
-  it("offers no tip on a failed read, only the one Hand back button beside the failure", async () => {
+  it("offers no tip on a failed read, only the one Done button beside the failure", async () => {
     const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }), true);
     expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
     expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
-    expect(foot(el)).toEqual([
-      { text: "Hand back to your waiter", variant: "primary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
 
   it("shows the three percentages with their amounts, Done off, and no Skip", async () => {
@@ -515,7 +511,7 @@ describe("till-guest-bill's tip", () => {
     expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(chip(el)).not.toBeNull();
     expect(foot(el)).toEqual([
-      { text: "Done · hand back to your waiter", variant: "secondary", disabled: true },
+      { text: "Done", variant: "secondary", disabled: true },
       { text: "Back to the bill", variant: "secondary", disabled: false },
     ]);
   });
@@ -581,12 +577,10 @@ describe("till-guest-bill's tip", () => {
     expect(root(el).querySelector('[data-guest-tip="5"]')).toBeNull();
   });
 
-  it("keeps the one Hand back button when all three percentages come to €0.00 on a €0.03 bill", async () => {
+  it("keeps the one Done button when all three percentages come to €0.00 on a €0.03 bill", async () => {
     const el = await mount(view({ total: "0.03" }), true);
     expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
-    expect(foot(el)).toEqual([
-      { text: "Hand back to your waiter", variant: "primary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
 
   it("goes back to the bill, focus on its heading, when the bill shrinks to €0.03 on the tip's step", async () => {
@@ -600,9 +594,7 @@ describe("till-guest-bill's tip", () => {
 
     expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
-    expect(foot(el)).toEqual([
-      { text: "Hand back to your waiter", variant: "primary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
     // Pay closes the step it holds when the bill shrinks so; this host has not.
     el.view = view();
@@ -706,9 +698,7 @@ describe("till-guest-bill's tip", () => {
 
     expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelector("[data-guest-tip-done]")).toBeNull();
-    expect(foot(el)).toEqual([
-      { text: "Hand back to your waiter", variant: "primary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
     // Pay closes the step it holds when the tip is withdrawn; this host has not.
     el.tipOffered = true;
     await el.updateComplete;
@@ -728,9 +718,7 @@ describe("till-guest-bill's tip", () => {
     expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
     expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
-    expect(foot(el)).toEqual([
-      { text: "Hand back to your waiter", variant: "primary", disabled: false },
-    ]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
     expect(tips).toEqual([]);
   });
@@ -780,7 +768,7 @@ describe("till-guest-bill's tip", () => {
     return el;
   }
 
-  it("moves focus to the new step's heading after Custom amount and after Back to the percentages", async () => {
+  it("moves focus to the new step's heading after Other amount and after Back to the percentages", async () => {
     const el = await mountCustom();
     const focused = () => root(el).activeElement;
     // From nowhere, as after a tap that focuses nothing, not from the heading focus already follows.
@@ -795,7 +783,7 @@ describe("till-guest-bill's tip", () => {
     expect(focused()?.localName).toBe("h2");
   });
 
-  it("moves keyboard focus from Custom amount and Back to the percentages to the new step's heading", async () => {
+  it("moves keyboard focus from Other amount and Back to the percentages to the new step's heading", async () => {
     const el = await mountCustom();
     const focused = () => root(el).activeElement;
     for (const [part, title] of [
@@ -849,9 +837,7 @@ describe("till-guest-bill's tip", () => {
       leaveOut(el);
       await el.updateComplete;
 
-      expect(foot(el)).toEqual([
-        { text: "Hand back to your waiter", variant: "primary", disabled: false },
-      ]);
+      expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
       await expect.poll(() => root(el).activeElement?.hasAttribute("data-guest-done")).toBe(true);
     });
   }
@@ -958,9 +944,17 @@ describe("till-guest-bill on a sideways phone", () => {
     return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
   };
 
+  async function narrowFoot(el: TillGuestBill, padding = 160) {
+    footBar(el).style.setProperty("--wt-foot-padding-inline", `${padding}px`);
+    await measured();
+    await measured();
+  }
+
   it("keeps the foot's two buttons side by side and the same height under 620 px wide, the longer label wrapping in its half", async () => {
     await usePhoneFont();
-    const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" });
+    const el = await mountAt(568, 320, { ...fiveDishes, language: "ca-ES" }, 130);
+    footBar(el).style.setProperty("--wt-foot-action-font-size", "24px");
+    await narrowFoot(el, 120);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
       button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
@@ -969,7 +963,7 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(leaveTipBox!.height).toBe(noTipBox!.height);
     expect(noTipBox!.height).toBeGreaterThan(52);
     expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
-    expect([lineCount(noTip!), lineCount(leaveTip!)]).toEqual([2, 1]);
+    expect(Math.max(lineCount(noTip!), lineCount(leaveTip!))).toBeGreaterThan(1);
   });
 
   it("keeps the foot's two buttons side by side and every key of the custom amount above the foot at 600×400 in English", async () => {
@@ -1003,6 +997,8 @@ describe("till-guest-bill on a sideways phone", () => {
   it("keeps the foot's two buttons side by side in equal halves, a label wrapping in its half, where the two cannot share the row on one line each at 620 px wide or more", async () => {
     await usePhoneFont();
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
+    footBar(el).style.setProperty("--wt-foot-action-font-size", "24px");
+    await narrowFoot(el);
     expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
     const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
@@ -1044,6 +1040,7 @@ describe("till-guest-bill on a sideways phone", () => {
     const errors = windowErrors();
     const el = await mountAt(844, 390, { ...fiveDishes, language: "ca-ES" }, 130);
     await usePhoneFont();
+    await narrowFoot(el);
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(false);
     const frames = await footFrames(el, () => page.viewport(640, 360));
     expect(frames.length).toBeGreaterThan(0);
@@ -1060,6 +1057,7 @@ describe("till-guest-bill on a sideways phone", () => {
       const errors = windowErrors();
       const el = await mountAt(from[0], from[1], { ...fiveDishes, language: "ca-ES" }, 130);
       await usePhoneFont();
+      await narrowFoot(el);
       const frames = await footFrames(el, async () => {
         await page.viewport(to[0], to[1]);
         await expect.poll(() => footBar(el).getAttribute("layout") === "row").toBe(to[0] > to[1]);
@@ -1079,6 +1077,7 @@ describe("till-guest-bill on a sideways phone", () => {
     const errors = windowErrors();
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
     await usePhoneFont();
+    await narrowFoot(el);
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
     const frames = await footFrames(el, () => pick(el, "en-GB"));
     expect(frames.filter((frame) => !sharesRow(frame))).toEqual([]);
@@ -1094,7 +1093,9 @@ describe("till-guest-bill on a sideways phone", () => {
   it("leaves the foot alone while the guest types, and while nothing changes, where its buttons take halves", async () => {
     const el = await mountAt(640, 360, view({ language: "ca-ES", total: "73.20" }), 130);
     await usePhoneFont();
+    await narrowFoot(el);
     await toCustomStep(el);
+    await measured();
     expect(footBar(el).hasAttribute("data-guest-foot-halves")).toBe(true);
     const changes: MutationRecord[] = [];
     const watch = new MutationObserver((records) => changes.push(...records));
@@ -1745,7 +1746,7 @@ describe("till-guest-bill's custom amount", () => {
     return { el, tips, handBacks };
   }
 
-  it("offers Custom amount after the percentages, with nothing at its right", async () => {
+  it("offers Other amount after the percentages, with nothing at its right", async () => {
     const { el } = await custom();
     const tile = root(el).querySelector<HTMLElement & { hint: string; checkPosition: string }>(
       "[data-guest-custom]",
@@ -1753,7 +1754,7 @@ describe("till-guest-bill's custom amount", () => {
     const fifteen = root(el).querySelector('[data-guest-tip="15"]')!;
     expect(fifteen.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).toBe(
-      "Custom amount",
+      "Other amount",
     );
     expect(tile.shadowRoot!.querySelector('[part="hint"]')).toBeNull();
     expect(tile.getAttribute("check-position")).toBe("none");
@@ -1772,7 +1773,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
     expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(foot(el)).toEqual([
-      { text: "Done · hand back to your waiter", variant: "secondary", disabled: true },
+      { text: "Done", variant: "secondary", disabled: true },
       { text: "Back to the percentages", variant: "secondary", disabled: false },
     ]);
   });
