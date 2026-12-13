@@ -240,9 +240,9 @@ describe("the floor's held chip, the Food on its way chip's own words, and no re
     expect(es["floor.job_waiting"]).not.toBe(en["floor.job_waiting"]);
   });
 
-  it("keeps the Galician Waiting and Held chips distinct", () => {
+  it("keeps the Galician Food on its way and Held chips distinct", () => {
     const galician = catalogues["gl-ES"]!;
-    expect(galician["signal.wait_warm"]?.toLowerCase()).not.toBe(
+    expect(galician["floor.job_waiting"]?.toLowerCase()).not.toBe(
       galician["floor.job_held"]?.toLowerCase(),
     );
   });
