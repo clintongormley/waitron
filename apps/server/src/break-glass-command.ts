@@ -17,6 +17,7 @@ import {
   hashPassword,
   hashPin,
   listAdminHolders,
+  replacePersonPin,
   persons,
 } from "@waitron/identity";
 import { DEFAULT_STATE_ROOT } from "./boot.js";
@@ -125,7 +126,6 @@ export async function runBreakGlassReset(deps: {
           .set(
             withFoldedPersonChanges({
               passwordHash: hashPassword(newPassword),
-              ...(resetPin ? { pinHash: hashPin(newPin!) } : {}),
               totpSecret: null,
               googleSubject: null,
               status: "active",
@@ -139,6 +139,7 @@ export async function runBreakGlassReset(deps: {
           return 1;
         }
 
+        if (resetPin) await replacePersonPin(tx, targetId, hashPin(newPin!));
         await deleteSignInRows(tx, targetId);
         // `nowIso`, because raw SQL never reaches a column's write mapping and these three columns
         // are `tsString`.

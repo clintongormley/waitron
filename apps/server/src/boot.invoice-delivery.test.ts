@@ -44,6 +44,7 @@ import {
   completeAccountAction,
   completePasswordResetByCode,
 } from "@waitron/identity";
+import { deviceCookieForTest } from "./testing/enrol.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { recordSale } from "@waitron/core";
@@ -1122,6 +1123,49 @@ it("rebuilds the saved invoice as a duplicate when an administrator retries a Cl
     await rm(cloudDir, { recursive: true, force: true });
   }
 }, 60_000);
+
+it("delivers a PIN recovery code over the box's SMTP and redeems the delivered code", async () => {
+  const ctx = await fixture();
+  ctx.env.WAITRON_ONBOARDING_INTENT = "prepare";
+  const email = "pin-boot@example.test";
+  const [person] = await seedPersons(suite.db, {
+    displayName: "Till colleague",
+    email,
+    role: "staff",
+    pinHash: hashPin("1234"),
+    locale: "en-GB",
+  });
+  const { deviceId } = await seedDevice(suite.db);
+  const cookie = await deviceCookieForTest(suite.db, deviceId);
+  const smtp = await smtpFixture();
+  let server: StartedServer | undefined;
+  try {
+    await withTransaction(suite.db, (tx) => saveSmtpForTest(tx, loadKeyRing(ctx.env), smtp.smtp));
+    server = await startServer(ctx.env);
+    const origin = `http://127.0.0.1:${httpPort()}`;
+    const post = (path: string, body: object) =>
+      fetch(origin + path, {
+        method: "POST",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    expect((await post("/api/session/pin-recovery/request", { email })).status).toBe(202);
+    await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(1);
+    const message = smtp.messages[0]!;
+    expect(message).toContain("Subject: Reset your Waitron PIN");
+    const code = /^Code: (\d{6})$/m.exec(textPart(message))?.[1];
+    expect(code).toBeDefined();
+    expect(
+      (await post("/api/session/pin-recovery/complete", { email, code, pin: "2468" })).status,
+    ).toBe(204);
+    const signedIn = await post("/api/session", { personId: person!.id, pin: "2468" });
+    expect(signedIn.status).toBe(200);
+    await signedIn.body?.cancel();
+  } finally {
+    await server?.close();
+    await smtp.close();
+  }
+}, 30_000);
 
 describe("queued account mail primary admission at real boot", () => {
   it.each(["primary", "secondary"] as const)(

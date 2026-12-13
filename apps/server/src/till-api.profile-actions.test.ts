@@ -793,6 +793,16 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
   {
     proof: "device cookie (source)",
     actions: [],
+    basis: "PIN recovery proves the device before email or PIN work. till-api.session-pin.test.ts.",
+    routes: [
+      "POST /api/session/pin-recovery/request",
+      "POST /api/session/pin-recovery/check",
+      "POST /api/session/pin-recovery/complete",
+    ],
+  },
+  {
+    proof: "device cookie (source)",
+    actions: [],
     basis:
       "Device identity, equipment and screen reads/housekeeping are not cooking or selling. device-api.ts; station/pass reads additionally check their screen and signed-in person where required.",
     routes: [

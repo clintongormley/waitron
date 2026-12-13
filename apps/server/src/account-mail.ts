@@ -57,12 +57,16 @@ export function accountActionMail(deps: {
       return {
         ...composed,
         accountEmail: {
-          class: issued.purpose,
+          class: issued.purpose === "pin_recovery" ? "password_reset" : issued.purpose,
+          ...(issued.purpose === "pin_recovery" ? { purpose: issued.purpose } : {}),
           recipient: issued.email,
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          expiresAt: issued.purpose === "password_reset" ? issued.codeExpiresAt! : issued.expiresAt,
+          expiresAt:
+            issued.purpose === "password_reset" || issued.purpose === "pin_recovery"
+              ? issued.codeExpiresAt!
+              : issued.expiresAt,
           ...(issued.purpose === "email_change"
             ? { code: issued.code!, codeExpiresAt: issued.codeExpiresAt! }
             : issued.purpose === "invitation"

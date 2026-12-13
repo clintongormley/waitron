@@ -14,6 +14,7 @@ import {
   persons,
   dashboardSessions,
   accountActions,
+  outgoingMail,
   tillSessions,
   signInChallenges,
   webauthnCredentials,
@@ -468,14 +469,41 @@ export async function replacePersonPin(
   personId: string,
   pinHash: string,
 ): Promise<void> {
+  const at = nowIso();
   await tx
     .update(persons)
     .set(withFoldedPersonChanges({ pinHash }))
     .where(eq(persons.id, personId));
   await tx
     .update(tillSessions)
-    .set({ endedAt: nowIso() })
+    .set({ endedAt: at })
     .where(and(eq(tillSessions.personId, personId), isNull(tillSessions.endedAt)));
+  await tx
+    .update(accountActions)
+    .set({ usedAt: at })
+    .where(
+      and(
+        eq(accountActions.personId, personId),
+        eq(accountActions.purpose, "pin_recovery"),
+        isNull(accountActions.usedAt),
+      ),
+    );
+  await tx
+    .update(outgoingMail)
+    .set({
+      status: sql`case when ${outgoingMail.status} = 'sending' then 'unknown' else 'cancelled' end`,
+      failureCode: sql`case when ${outgoingMail.status} = 'sending' then 'mail.claim_abandoned' else ${outgoingMail.failureCode} end`,
+      finishedAt: at,
+    })
+    .where(
+      and(
+        eq(outgoingMail.personId, personId),
+        eq(outgoingMail.kind, "account_action"),
+        sql`json_extract(${outgoingMail.params}, '$.purpose') = 'pin_recovery'`,
+        isNull(outgoingMail.finishedAt),
+        inArray(outgoingMail.status, ["pending", "rejected", "sending"]),
+      ),
+    );
 }
 
 /** Refuses before an invitation is promised that `issueAccountAction` could never send. A

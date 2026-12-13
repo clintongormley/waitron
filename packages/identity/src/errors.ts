@@ -77,7 +77,7 @@ declare module "@waitron/shared" {
      * password-reset or email-change code it did not accept. */
     "account_action.invalid": Record<string, never>;
     /** The public request flood guard or the password reset attempt limit refused this request. */
-    "account_action.rate_limited": Record<string, never>;
+    "account_action.rate_limited": { retryAfterSeconds?: number };
     /** Neither the session's operator nor any supplied override holds the required permission. */
     "authorization.not_permitted": { permission: string };
     /** A sign-in holding only `invoice.inspect` reached a route that does not admit it (see

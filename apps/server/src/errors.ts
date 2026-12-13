@@ -201,6 +201,7 @@ declare module "@waitron/shared" {
      */
     "printer.office_printer": Record<string, never>;
     /** A captured message was asked for while email uses SMTP or is not configured. */
+    "account_action.delivery_unavailable": Record<string, never>;
     "email.test_inbox_unavailable": Record<string, never>;
     /** The local capture inbox holds no message with the requested id. */
     "email.message_not_found": Record<string, never>;

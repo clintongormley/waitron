@@ -7,16 +7,18 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { outgoingMail, personRoles, roles } from "@waitron/db";
+import { outgoingMail, personRoles, roles, withTransaction } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { PERSON_HEADER } from "@waitron/shared";
 import {
   PIN_THROTTLE_FREE_ATTEMPTS,
   createPinThrottle,
   hashPin,
+  issueQueuedAccountAction,
   type PinThrottle,
 } from "@waitron/identity";
 import { DEVICE_COOKIE } from "./device-session.js";
+import type { TillApiDeps } from "./till-api-deps.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -44,7 +46,7 @@ beforeAll(async () => {
   v = await setupPartyVenue(suite.db);
 });
 
-function mountApp(pinThrottle?: PinThrottle): Hono {
+function mountApp(pinThrottle?: PinThrottle, pinRecovery?: TillApiDeps["pinRecovery"]): Hono {
   const app = new Hono();
   mountTillApi(
     app,
@@ -52,6 +54,7 @@ function mountApp(pinThrottle?: PinThrottle): Hono {
       admission: testTradingAdmission(),
       db: suite.db,
       pinThrottle,
+      pinRecovery,
       backend: v.backend,
       clock: v.clock,
       cfg: v.cfg,
@@ -96,6 +99,77 @@ async function signIn(app: Hono, cookie: string, body: Record<string, unknown>):
     body: JSON.stringify(body),
   });
 }
+
+const keyRing = { current: { version: 1, key: Buffer.alloc(32, 21) } };
+const pinRecovery = {
+  keyRing,
+  assertPrimary: async () => {},
+  mailAvailable: async () => true,
+};
+
+function recover(app: Hono, step: string, cookie: string, body: Record<string, unknown>) {
+  return app.request(`/api/session/pin-recovery/${step}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+it.each(["request", "check", "complete"])(
+  "requires device proof for PIN recovery %s",
+  async (step) => {
+    const response = await recover(mountApp(undefined, pinRecovery), step, "", {
+      email: "unpaired@example.test",
+      code: "123456",
+      pin: "2468",
+    });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: "device.unauthorized" } });
+  },
+);
+
+it("recovers a PIN from a queued code without signing the person in", async () => {
+  const app = mountApp(undefined, pinRecovery);
+  const cookie = await tillCookie();
+  const email = "till-pin-recovery@example.test";
+  const [staff] = await seedPersons(suite.db, {
+    displayName: `Staff ${randomUUID()}`,
+    pinHash: hashPin("1234"),
+    role: "staff",
+    email,
+  });
+  const requested = await recover(app, "request", cookie, { email });
+  expect(requested.status).toBe(202);
+  const [mail] = await suite.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.personId, staff!.id));
+  expect(mail).toMatchObject({ params: { purpose: "pin_recovery" } });
+  const action = await withTransaction(suite.db, (tx) =>
+    issueQueuedAccountAction(
+      tx,
+      { personId: staff!.id, params: { purpose: "pin_recovery" } },
+      { keyRing, now: new Date() },
+    ),
+  );
+  const code = action!.code;
+  expect((await recover(app, "check", cookie, { email, code })).status).toBe(204);
+  const completed = await recover(app, "complete", cookie, { email, code, pin: "2468" });
+  expect(completed.status).toBe(204);
+  expect(completed.headers.getSetCookie()).toEqual([]);
+  expect((await app.request("/api/session", { headers: { cookie } })).status).toBe(401);
+  expect((await signIn(app, cookie, { personId: staff!.id, pin: "2468" })).status).toBe(200);
+});
+
+it("gives an unknown recovery address the same acknowledgement and queues no mail", async () => {
+  const app = mountApp(undefined, pinRecovery);
+  const cookie = await tillCookie();
+  const before = await suite.db.select({ id: outgoingMail.id }).from(outgoingMail);
+  const response = await recover(app, "request", cookie, { email: "unknown-pin@example.test" });
+  expect(response.status).toBe(202);
+  expect(await response.text()).toBe("");
+  expect(await suite.db.select({ id: outgoingMail.id }).from(outgoingMail)).toEqual(before);
+});
 
 const THROTTLED = { error: { code: "pin.throttled", params: { retryAfterSeconds: 2 } } };
 
