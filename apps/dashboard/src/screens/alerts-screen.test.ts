@@ -525,45 +525,56 @@ describe("dashboard-alerts-screen", () => {
     expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("handled");
   });
 
-  it("marking an event handled moves it from Open to Handled", async () => {
-    const nowHandled: AlertView = {
-      ...open,
-      handledAt: "2026-09-14T14:00:00.000Z",
-      handledBy: "Ana",
-    };
-    const api = stubApi({
-      listAlerts: vi
-        .fn()
-        .mockResolvedValueOnce({ visible: true, alerts: [open, ongoing] })
-        .mockResolvedValue({ visible: true, alerts: [ongoing] }),
-      listHandledAlerts: vi
-        .fn()
-        .mockResolvedValueOnce({ visible: true, alerts: [handled] })
-        .mockResolvedValue({ visible: true, alerts: [nowHandled, handled] }),
-    });
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
-    await flush(el);
-    const button = inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!;
-    await userEvent.click(button);
-    expect(api.markIncidentHandled).toHaveBeenCalledWith("i1");
-    await vi.waitFor(() => expect(rows(el, "open-alerts-table")).toHaveLength(1));
-    await vi.waitFor(() => expect(rows(el, "handled-alerts-table")).toHaveLength(2));
-    expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("Ana");
-  });
+  it.each(listWidths)(
+    "marking an event handled moves it from Open to Handled at %d px",
+    async (width) => {
+      await pageAt(width);
+      const nowHandled: AlertView = {
+        ...open,
+        handledAt: "2026-09-14T14:00:00.000Z",
+        handledBy: "Ana",
+      };
+      const api = stubApi({
+        listAlerts: vi
+          .fn()
+          .mockResolvedValueOnce({ visible: true, alerts: [open, ongoing] })
+          .mockResolvedValue({ visible: true, alerts: [ongoing] }),
+        listHandledAlerts: vi
+          .fn()
+          .mockResolvedValueOnce({ visible: true, alerts: [handled] })
+          .mockResolvedValue({ visible: true, alerts: [nowHandled, handled] }),
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+      await flush(el);
+      await expectLayout(el, width);
+      const button = inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!;
+      await userEvent.click(button);
+      expect(api.markIncidentHandled).toHaveBeenCalledWith("i1");
+      await vi.waitFor(() => expect(rows(el, "open-alerts-table")).toHaveLength(1));
+      await vi.waitFor(() => expect(rows(el, "handled-alerts-table")).toHaveLength(2));
+      expect(rowText(rows(el, "handled-alerts-table")[0]!)).toContain("Ana");
+    },
+  );
 
-  it("shows the error when marking handled fails and keeps the alert listed", async () => {
-    const api = stubApi({
-      markIncidentHandled: vi.fn().mockRejectedValue({ code: "alert.not_found" }),
-    });
-    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
-    await flush(el);
-    await userEvent.click(inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!);
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")!.textContent).toBe(
-      "This alert no longer exists.",
-    );
-    expect(rows(el, "open-alerts-table")).toHaveLength(2);
-  });
+  it.each(listWidths)(
+    "shows the error when marking handled fails and keeps the alert listed at %d px",
+    async (width) => {
+      await pageAt(width);
+      const api = stubApi({
+        markIncidentHandled: vi.fn().mockRejectedValue({ code: "alert.not_found" }),
+      });
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+      await flush(el);
+      await expectLayout(el, width);
+      await userEvent.click(inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!);
+      await flush(el);
+      expect(api.markIncidentHandled).toHaveBeenCalledWith("i1");
+      expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")!.textContent).toBe(
+        "This alert no longer exists.",
+      );
+      expect(rows(el, "open-alerts-table")).toHaveLength(2);
+    },
+  );
 
   it("offers Go to only for a screen the session may open", async () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {

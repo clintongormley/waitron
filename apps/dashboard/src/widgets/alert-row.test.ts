@@ -98,17 +98,21 @@ describe("dashboard-alert-row", () => {
     expect(lines(english.el)).toEqual(["Problema · Facturación AEAT · Hoy 12:00"]);
   });
 
-  it("leaves out a device whose name is the area's own words", async () => {
-    vi.setSystemTime(new Date("2026-09-14T15:00:00Z"));
-    const fromDevice: AlertView = {
-      ...event,
-      source: "device",
-      deviceId: "d1",
-      deviceName: "Card payments",
-    };
-    const { el } = await mountRow({ alert: fromDevice });
-    expect(lines(el)).toEqual(["Problem · Card payments · Today 12:00"]);
-  });
+  it.each([
+    ["en-GB", "Card payments", "Problem · Card payments · Today 12:00"],
+    ["es-ES", "Pagos con tarjeta", "Problema · Pagos con tarjeta · Hoy 12:00"],
+    ["ca-ES", "Pagaments amb targeta", "Problema · Pagaments amb targeta · Avui 12:00"],
+  ])(
+    "leaves out a device whose name is the area's own words (%s)",
+    async (locale, deviceName, line) => {
+      vi.setSystemTime(new Date("2026-09-14T15:00:00Z"));
+      const fromDevice: AlertView = { ...event, source: "device", deviceId: "d1", deviceName };
+      const { el } = await mountRow({ alert: fromDevice });
+      setLocale(locale);
+      await el.updateComplete;
+      expect(lines(el)).toEqual([line]);
+    },
+  );
 
   it.each([
     ["en-GB", "Problem · Backups · Today 12:00", "Problem · Tax filing · Backups · Today 12:00"],
