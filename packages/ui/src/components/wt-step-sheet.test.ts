@@ -3425,6 +3425,43 @@ describe("how a sheet goes", () => {
     },
   );
 
+  it.each([390, 1280])(
+    "closed while its veil still comes back from its sliding menu's at %i wide, the veil only fades from where it was",
+    async (width) => {
+      await page.viewport(width, 900);
+      const { menu, step, menuLayer } = await menuAndStep();
+      menu.show();
+      await frames(3);
+      await endSlide(menuLayer, actionSheetPart(menuLayer));
+      menu.hide();
+      await frames(2);
+      partWay(menuLayer, 5400);
+      step.open = true;
+      await step.updateComplete;
+      await expect.poll(() => step.hasAttribute("data-placing")).toBe(false);
+      const before = strength(layer(step));
+      step.open = false;
+      await step.updateComplete;
+      let last = strength(layer(step));
+      expect(last).toBeCloseTo(before, 1);
+      for (let frame = 0; frame < 12; frame += 1) {
+        await frames(1);
+        const now = strength(layer(step));
+        expect(now, `frame ${frame}`).toBeLessThanOrEqual(last);
+        last = now;
+      }
+      expect(open(step)).toBe(true);
+      step.open = true;
+      await step.updateComplete;
+      for (let frame = 0; frame < 6; frame += 1) {
+        await frames(1);
+        const now = strength(layer(step));
+        expect(now, `opened again, frame ${frame}`).toBeGreaterThanOrEqual(last);
+        last = now;
+      }
+    },
+  );
+
   it.each([
     ["before", 390],
     ["after", 390],

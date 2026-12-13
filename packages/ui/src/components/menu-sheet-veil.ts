@@ -1,4 +1,4 @@
-import { layerLeaving } from "../leaving-layer.js";
+import { layerGone, layerLeaving } from "../leaving-layer.js";
 import type { WtStepSheet } from "./wt-step-sheet.js";
 
 /** Goes on with the fade `from`'s veil is part-way through, if it is, on the layer `to` that takes
@@ -17,6 +17,26 @@ export function carryVeilOn(from: Element, to: Element): void {
     const { opacity } = getComputedStyle(from, "::before");
     to.animate({ opacity: [opacity, "1"] }, { ...timing, easing: "ease-out" });
   } else to.animate(effect.getKeyframes(), timing).currentTime = run.currentTime;
+}
+
+/** While a fade `carryVeilOn` gave `layer` runs, the browser starts no fade of the veil as the
+ * layer closes. Turns that fade into the fade out, from the strength the veil has and timed as
+ * `sheet`'s slide away, until the layer has gone; ends it at once where nothing slides. */
+export function fadeCarriedVeilOut(layer: HTMLElement, sheet: Element): void {
+  const carried = layer
+    .getAnimations({ subtree: true })
+    .find(
+      (run) => !(run instanceof CSSTransition) && (run.effect as KeyframeEffect).target === layer,
+    );
+  const slide = sheet.getAnimations()[0]?.effect?.getTiming();
+  const gone = layerGone(layer);
+  if (!carried) return;
+  if (!slide || !gone) return carried.cancel();
+  const { opacity } = getComputedStyle(layer, "::before");
+  (carried.effect as KeyframeEffect).setKeyframes({ opacity: [opacity, "0"] });
+  carried.effect!.updateTiming({ duration: Number(slide.duration), easing: slide.easing });
+  carried.currentTime = 0;
+  void gone.then(() => carried.cancel());
 }
 
 /** The sheet of the open row menu that `menu` is a row of, which stays open under `menu`'s own. */

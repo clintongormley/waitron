@@ -35,7 +35,7 @@ import {
   stepSheetRules,
 } from "./menu-sheet-styles.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
-import { carryVeilOn, openSheetAround } from "./menu-sheet-veil.js";
+import { carryVeilOn, fadeCarriedVeilOut, openSheetAround } from "./menu-sheet-veil.js";
 
 const SWIPE_CLOSE_PX = 60;
 
@@ -777,6 +777,7 @@ export class WtStepSheet extends LitElement {
     this.#giveRoomBack();
     const focusInside = this.#holdsFocus();
     if (this.#openLayer) leaveLayer(this.#openLayer, this.sheet);
+    if (this.#openLayer) fadeCarriedVeilOut(this.#openLayer, this.sheet);
     // Back: the menu this came from, or is in a row of, is already drawn in its place.
     const menu = menuLayerOf(this.anchor);
     if (this.#openLayer && (under?.open || (menu && !layerLeaving(menu))))
