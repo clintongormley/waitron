@@ -716,8 +716,6 @@ The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
-- **Done, to attend to, new order:** served dishes grey with a tick; a fully served course moves into
-  a collapsed Done after 10 seconds; while a new order is built everything above folds to its heading.
 - **Alerts:** lateness sits on its course heading in place of the Forgotten band.
 - **Courses/Bill:** remove the switch once Pay opens the guest's bill.
 - **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker and dish

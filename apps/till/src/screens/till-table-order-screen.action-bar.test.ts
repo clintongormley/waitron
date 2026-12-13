@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { expandSentCourse } from "../../test/open-sent-row.js";
 import {
   cleanupWidgets,
   distance,
@@ -85,10 +86,10 @@ async function orderedInWindow(
   return { el, host };
 }
 
-/** Waits for the sent rows, which list every sent dish above the unsent order. */
 async function sentExpanded(el: TillTableOrderScreen): Promise<void> {
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
+  await expandSentCourse(panel.shadowRoot!.querySelector("wt-course-heading")!);
   expect(panel.shadowRoot!.querySelectorAll("[data-fired-line]")).toHaveLength(20);
   await resized(el);
 }
@@ -434,10 +435,11 @@ async function expectSelectionFootWhole(el: TillTableOrderScreen, host: HTMLElem
     .getBoundingClientRect();
   const orderTop = box("[data-draft-pane]").top;
   const headerBottom = box("wt-selecting-header").bottom;
-  expect(
-    Math.abs(orderTop - headerBottom),
-    "the order starts below the header",
-  ).toBeLessThanOrEqual(1);
+  const screenGap = Number.parseFloat(getComputedStyle(root.querySelector(".screen")!).rowGap);
+  expect(orderTop + host.scrollTop, "the order starts one screen gap below the header").toBeCloseTo(
+    headerBottom + screenGap,
+    0,
+  );
   expect(firstHeading.height, "first sent heading").toBeGreaterThan(0);
   expect(firstHeading.top, "first sent heading").toBeGreaterThanOrEqual(headerBottom);
   expect(firstHeading.bottom, "first sent heading").toBeLessThanOrEqual(
@@ -561,6 +563,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     await showView(el, "order");
     await linesRendered(el);
 
+    await sentExpanded(el);
     await tickToSelect(el);
     await expectSelectionFootWhole(el, host);
   });
@@ -587,6 +590,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     await linesRendered(el);
     expect(shownView(el)).toBe("order");
 
+    await sentExpanded(el);
     await tickToSelect(el);
     await expectSelectionFootWhole(el, host);
   });

@@ -54,6 +54,38 @@ export class WtCourseHeading extends LitElement {
         text-transform: none;
       }
 
+      .course-toggle {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+        text-align: start;
+        display: block;
+        width: 100%;
+        position: relative;
+        cursor: pointer;
+      }
+
+      .course-toggle::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+        min-height: var(--wt-tap-min);
+      }
+
+      .course-toggle > span {
+        margin-inline-end: var(--wt-space-2);
+      }
+
+      .course-toggle:focus-visible {
+        outline: var(--wt-focus-ring);
+      }
+
       .end {
         display: flex;
         flex: none;
@@ -143,6 +175,8 @@ export class WtCourseHeading extends LitElement {
 
   @property({ type: Number }) level = 3;
 
+  @property({ attribute: false }) expanded?: boolean;
+
   /** Something dragged is over this heading and would join its group if dropped. */
   @property({ type: Boolean, reflect: true }) dropping = false;
 
@@ -151,6 +185,12 @@ export class WtCourseHeading extends LitElement {
 
   focusMark(): void {
     this.renderRoot.querySelector<HTMLButtonElement>("button.mark")?.focus();
+  }
+
+  override focus(options?: FocusOptions): void {
+    const toggle = this.renderRoot.querySelector<HTMLButtonElement>(".course-toggle");
+    if (toggle) toggle.focus(options);
+    else super.focus(options);
   }
 
   #activateMark(event: Event): void {
@@ -174,7 +214,27 @@ export class WtCourseHeading extends LitElement {
     return html`
       <div class="line">
         <div id="course" role="heading" aria-level=${level}>
-          <slot></slot>${
+          ${
+            this.expanded === undefined
+              ? html`<slot></slot>`
+              : html`<button
+                  type="button"
+                  class="course-toggle"
+                  aria-expanded=${this.expanded}
+                  @click=${(event: Event) => {
+                    event.stopPropagation();
+                    this.dispatchEvent(
+                      new CustomEvent("wt-toggle", {
+                        detail: { open: !this.expanded },
+                        bubbles: true,
+                        composed: true,
+                      }),
+                    );
+                  }}
+                >
+                  <span aria-hidden="true">${this.expanded ? "▾" : "▸"}</span><slot></slot>
+                </button>`
+          }${
             marked && !actionable
               ? html`<span class="visually-hidden">${this.markLabel}</span>`
               : nothing

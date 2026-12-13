@@ -57,16 +57,28 @@ async function billHeadings(el: TillTableOrderScreen, kind: string): Promise<Ele
   return [...view.shadowRoot!.querySelectorAll(`wt-disclosure[${kind}] > [slot="heading"]`)];
 }
 
+function sentMarkerStart(title: Element): number {
+  const marker = title
+    .closest("wt-course-heading")!
+    .shadowRoot!.querySelector(".course-toggle > span")!;
+  const edge = wordsStart(marker);
+  expect(wordsStart(title)).toBeGreaterThan(edge);
+  return edge;
+}
+
 it.each([390, 1280])(
-  "at %i px every heading's words start at one left edge: a sent course's, a new one's with a grip, a reopened dish's without and a set menu's",
+  "at %i px sent course markers, new course words and set menu headings share a left edge",
   async (width) => {
     const { el } = await openAt(width);
     const sent = [
       ...q(el, "till-sent-orders").shadowRoot!.querySelectorAll("[data-section-title]"),
-    ].map(wordsStart);
+    ];
     expect(sent.length).toBeGreaterThan(1);
-    const edge = sent[0]!;
-    for (const start of sent) expect(start).toBeCloseTo(edge, 1);
+    const edge = sentMarkerStart(sent[0]!);
+    for (const title of sent) {
+      expect(sentMarkerStart(title)).toBeCloseTo(edge, 1);
+      expect(wordsStart(title)).toBeCloseTo(wordsStart(sent[0]!), 1);
+    }
 
     expect(q(el, '[data-draft-group="new:1"] [data-draft-course-grip]')).not.toBeNull();
     expect(q(el, '[data-draft-group="join:g3"] [data-draft-course-grip]')).toBeNull();
@@ -86,7 +98,7 @@ it.each([390, 1280])(
   "at %i px a set-menu heading with a count starts its count at the headings' edge",
   async (width) => {
     const { el } = await openAt(width, 7);
-    const edge = wordsStart(
+    const edge = sentMarkerStart(
       q(el, "till-sent-orders").shadowRoot!.querySelector("[data-section-title]")!,
     );
     const [kind] = await billHeadings(el, "data-bill-menu-kind");

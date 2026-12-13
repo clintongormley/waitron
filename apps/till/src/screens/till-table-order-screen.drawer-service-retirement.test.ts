@@ -21,7 +21,7 @@ import {
   openPartyMenu,
   tableMenuAndSwitcherText,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { sentDetailsButton, sentServeButton } from "../../test/open-sent-row.js";
+import { expandSentDone, sentDetailsButton, sentServeButton } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -152,8 +152,9 @@ it.each(["fired", "served"] as const)(
     const commands: CustomEvent[] = [];
     el.addEventListener("adjust", (event) => commands.push(event as CustomEvent));
     const panel = await sentPanelFor(el);
-    await openPartyMenu(el);
     const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${kind}-line="${line.id}"]`)!;
+    await expandSentDone(shown);
+    await openPartyMenu(el);
     expect(shown.checkVisibility()).toBe(true);
     expect(shown.textContent).toContain("Recorded dish");
     expect(tableMenuAndSwitcherText(el)).not.toContain("Recorded dish");

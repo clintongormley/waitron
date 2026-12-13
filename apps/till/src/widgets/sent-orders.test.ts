@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { decimal, type BillSetMenuState } from "@waitron/shared";
@@ -24,6 +24,7 @@ type Panel = LitElement & {
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
   busy: boolean;
+  hasDraft: boolean;
   now: number;
   billLabels: ReadonlyMap<string, string>;
   lines: readonly TabLine[];
@@ -132,6 +133,119 @@ it("stays absent until this bill has sent food in the current visit's snapshot",
   expect(find(el, "[data-sent-panel]")).toBeTruthy();
   expect(find(el, "[data-fired-line=Bravas]").checkVisibility()).toBe(true);
 });
+
+it("keeps a fully served course visible for ten seconds before moving it into collapsed Done", async () => {
+  const servedAt = at(59);
+  const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => {
+    steady.mockRestore();
+  });
+  const drinks = row("Beer", { quantity: "3.000" });
+  const el = await mount(current([], [group("drinks", [drinks], { state: "fired" })]), {
+    now: Date.parse(servedAt) + 9999,
+  });
+  el.snapshot = {
+    ...el.snapshot!,
+    current: current(
+      [],
+      [group("drinks", [{ ...drinks, servedQuantity: "3.000", servedAt }], { state: "fired" })],
+    ),
+  };
+  await el.updateComplete;
+  steady.mockReturnValue(9999);
+  const section = "[data-sent-section=drinks]";
+  expect(find(el, `${section} [data-served-line=Beer]`).checkVisibility()).toBe(true);
+  expect(root(el).querySelector("wt-disclosure[data-done]")).toBeNull();
+  await openRow(el, `${section} [data-served-line=Beer]`);
+  const rowButton = find(el, `${section} [data-sent-row=Beer]`);
+  expect(root(el).activeElement).toBe(rowButton);
+  steady.mockReturnValue(10000);
+  el.now += 1;
+  await el.updateComplete;
+  const done = root(el).querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+    "wt-disclosure[data-done]",
+  )!;
+  expect(done).not.toBeNull();
+  await done.updateComplete;
+  expect(done.open).toBe(false);
+  expect(root(el).querySelector("li[data-open]")).toBeNull();
+  await expect.poll(() => root(el).activeElement).toBe(done);
+  expect(text(done.querySelector('[slot="heading"]')!)).toBe("Done 3 dishes");
+  expect(done.querySelector(`${section} [data-served-line=Beer]`)?.checkVisibility()).toBe(false);
+  await userEvent.click(page.elementLocator(done.shadowRoot!.querySelector("button")!));
+  await expect
+    .poll(() => done.querySelector(`${section} [data-served-line=Beer]`)?.checkVisibility())
+    .toBe(true);
+  expect(text(done.querySelector(`${section} [data-section-title]`)!)).toMatch(
+    /Served \d{1,2}:\d{2}/,
+  );
+});
+
+it("folds earlier courses when the first dish is drafted and opens them again after Send", async () => {
+  const el = await mount(current([row("Beer")]));
+  const beer = find(el, "[data-fired-line=Beer]");
+  expect(beer.checkVisibility()).toBe(true);
+  await openRow(el, "[data-fired-line=Beer]");
+  expect(root(el).activeElement).toBe(beer.querySelector("[data-sent-row]"));
+  el.hasDraft = true;
+  await el.updateComplete;
+  const heading = root(el).querySelector("wt-course-heading")!;
+  await heading.updateComplete;
+  const toggle = heading.shadowRoot!.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+  expect(beer.checkVisibility()).toBe(false);
+  expect(root(el).querySelector("li[data-open]")).toBeNull();
+  await expect.poll(() => heading.shadowRoot!.activeElement).toBe(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(text(heading.querySelector('[slot="end"]')!)).toBe("1 to serve");
+  await userEvent.click(page.elementLocator(toggle));
+  await el.updateComplete;
+  expect(beer.checkVisibility()).toBe(true);
+  await openRow(el, "[data-fired-line=Beer]");
+  await userEvent.click(page.elementLocator(toggle));
+  await el.updateComplete;
+  expect(root(el).querySelector("li[data-open]")).toBeNull();
+  el.hasDraft = false;
+  await el.updateComplete;
+  expect(beer.checkVisibility()).toBe(true);
+});
+
+it("keeps the dish count on a folded course during the ten seconds before Done", async () => {
+  const servedAt = at(59);
+  const beer = row("Beer", { quantity: "3.000" });
+  const el = await mount(current([beer]), { hasDraft: true, now: Date.parse(servedAt) });
+  el.snapshot = {
+    ...el.snapshot!,
+    current: current([{ ...beer, servedQuantity: "3.000", servedAt }]),
+  };
+  await el.updateComplete;
+  expect(text(find(el, "wt-course-heading [slot=end]"))).toBe("3 dishes");
+});
+
+it.each([
+  ["en", "2 to serve", "2 dishes"],
+  ["es", `2 ${es["floor.to_serve"]}`, es["table.move_dishes_count"].replace("{n}", "2")],
+] as const)(
+  "names the serving count separately from held dishes in %s",
+  async (locale, serve, held) => {
+    setLocale(locale);
+    const el = await mount(
+      current(
+        [],
+        [
+          group(
+            "drinks",
+            [row("Beer", { quantity: "5.000", servedQuantity: "3.000", servedAt: at(59) })],
+            { state: "fired" },
+          ),
+          group("desserts", [row("Flan", { quantity: "2.000", released: false })]),
+        ],
+      ),
+      { hasDraft: true },
+    );
+    expect(text(find(el, '[data-sent-section="drinks"] [slot="end"]'))).toBe(serve);
+    expect(text(find(el, '[data-sent-section="desserts"] [slot="end"]'))).toBe(held);
+  },
+);
 
 it("draws every row with a hidden level-2 Sent heading and level-3 section headings", async () => {
   const el = await mount(
@@ -372,10 +486,13 @@ it("serves the active remainder from the opened row, one row per dish, with the 
       }),
     ]),
   );
-  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "3", "Bravas", "€9.00"]]);
-  expect(second(el, "[data-fired-line=Bravas]")).toBe("Ready 3 min ago · 1 of 3 served");
-  expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€3.00"]]);
-  expect(second(el, "[data-served-line=Bravas]")).toBe("Cancelled, charged");
+  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "2", "Bravas", "€6.00"]]);
+  expect(second(el, "[data-fired-line=Bravas]")).toBe("Ready 3 min ago");
+  expect(shownLines(el, "data-served-line")).toEqual([
+    ["Bravas", "1", "Bravas", "€3.00"],
+    ["Bravas", "1", "Bravas", "€3.00"],
+  ]);
+  expect(second(el, "[data-charged-cancellation]")).toBe("Cancelled, charged");
   const calls = collect(el, "serve-lines");
   await serveLeft(el, "[data-fired-line=Bravas]");
   expect(calls).toEqual([{ items: [{ lineId: "Bravas", quantity: "2" }] }]);
@@ -383,13 +500,23 @@ it("serves the active remainder from the opened row, one row per dish, with the 
   expect(root(el).querySelector("input[type=checkbox]")).toBeNull();
 });
 
-it("keeps the charged cancellation apart from the Courses price of the remaining portions", async () => {
+it("keeps the served and charged-cancelled amounts out of the Courses price still to serve", async () => {
   const el = await mount(
-    current([row("Bravas", { quantity: "4.000", cancelledQuantity: "1.000", netAmount: "12.00" })]),
-    { coursePrices: new Map([["Bravas", { amount: decimal("8.00"), covered: false }]]) },
+    current([
+      row("Bravas", {
+        quantity: "4.000",
+        servedQuantity: "1.000",
+        cancelledQuantity: "1.000",
+        netAmount: "12.00",
+      }),
+    ]),
+    { coursePrices: new Map([["Bravas", { amount: decimal("8.03"), covered: false }]]) },
   );
-  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "3", "Bravas", "€6.00"]]);
-  expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€2.00"]]);
+  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "2", "Bravas", "€4.01"]]);
+  expect(shownLines(el, "data-served-line")).toEqual([
+    ["Bravas", "1", "Bravas", "€2.01"],
+    ["Bravas", "1", "Bravas", "€2.01"],
+  ]);
 });
 
 it("shows the recorded option under its dish in Courses", async () => {
@@ -864,18 +991,21 @@ it.each(["en", "es"] as const)(
 );
 
 it("draws a disabled Serve all quiet, not teal", async () => {
-  const el = await mount(
+  const beer = row("beer");
+  const order = (dish: CurrentOrderRow) =>
     current(
       [],
       [
-        group("served", [row("beer", { servedQuantity: "1.000", servedAt: at(50) })], {
-          state: "fired",
-          firedAt: at(48),
-        }),
+        group("served", [dish], { state: "fired", firedAt: at(48) }),
         group("fired", [row("wine")], { position: 2, state: "fired", firedAt: at(48) }),
       ],
-    ),
-  );
+    );
+  const el = await mount(order(beer));
+  el.snapshot = {
+    ...el.snapshot!,
+    current: order({ ...beer, servedQuantity: "1.000", servedAt: at(59) }),
+  };
+  await el.updateComplete;
   el.style.setProperty("--wt-color-primary-text", "rgb(1, 2, 3)");
   const colour = (id: string) =>
     getComputedStyle(
@@ -1219,7 +1349,10 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
     ),
   );
   const details = collect(el, "sent-line-info");
-  expect(second(el, "[data-served-line=served]")).toBe("Served");
+  expect(second(el, "[data-served-line=served]")).toBe("");
+  await expect
+    .element(find(el, "[data-served-line=served] [data-sent-row]"))
+    .toHaveAccessibleName(/Served/);
   expect(text(find(el, "[data-served-line=served] .row-note"))).toBe(
     `${t("line.note.kitchen")}: No salt`,
   );
@@ -1455,24 +1588,44 @@ it("refreshes Ready N min every 20 seconds while a fired row shows, and runs no 
   }
 });
 
-it("keeps a wholly served heading's fired age moving without a server read", async () => {
-  vi.useFakeTimers({
-    toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"],
-  });
-  try {
-    vi.setSystemTime(now);
-    const done = row("done", { servedQuantity: "1.000", servedAt: at(50) });
-    const el = await mount(current([], [group("g", [done], { state: "fired", firedAt: at(48) })]), {
-      now: undefined,
+it.each([-30_000, 30_000])(
+  "moves a course into Done after ten seconds with the till clock offset by %i ms",
+  async (offset) => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date", "performance"],
     });
-    const age = find(el, "[data-sent-section=g] till-fired-ago");
-    expect(text(age)).toBe("Fired 12 min ago");
-    await vi.advanceTimersByTimeAsync(60_000);
-    await el.updateComplete;
-    expect(text(age)).toBe("Fired 13 min ago");
-  } finally {
-    vi.useRealTimers();
-  }
+    try {
+      const servedAt = at(50);
+      vi.setSystemTime(Date.parse(servedAt) + offset);
+      const beer = row("Beer");
+      const orders = (dish: CurrentOrderRow) =>
+        current([], [group("g", [dish], { state: "fired", firedAt: at(48) })]);
+      const el = await mount(orders(beer), { now: undefined });
+      el.snapshot = {
+        ...el.snapshot!,
+        current: orders({ ...beer, servedQuantity: "1.000", servedAt }),
+      };
+      await el.updateComplete;
+      const active = "[data-sent-panel] > [data-sent-section=g]";
+      expect(find(el, active)).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(find(el, active)).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      await el.updateComplete;
+      expect(find(el, active)).toBeNull();
+      expect(find(el, "[data-done] [data-sent-section=g]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("puts a course already served when the bill opens straight into Done", async () => {
+  const servedAt = at(50);
+  const el = await mount(current([row("Beer", { servedQuantity: "1.000", servedAt })]), {
+    now: Date.parse(servedAt) - 30_000,
+  });
+  expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
 });
 
 it("moves fired ages on their own clocks, redrawing the list only while a Ready age shows", async () => {
@@ -1577,7 +1730,7 @@ it("A803 portion grouping: two identical sent portions show one row of 2, and it
   ]);
 });
 
-it("one row per dish: identical portions with some served read as one row, and its last Serve serves what is left", async () => {
+it("shows identical portions in separate served and active rows, and serves only what is left", async () => {
   const el = await mount(
     current([
       burger("burger-1", 1, { servedQuantity: "1.000", servedAt: at(55) }),
@@ -1586,9 +1739,15 @@ it("one row per dish: identical portions with some served read as one row, and i
     ]),
     { lines: [{ ...burgers[0]!, servedAt: at(55) }, burgers[1]!, burgers[2]!] },
   );
-  expect(every(el, "li").length).toBe(1);
-  expect(shownLines(el, "data-fired-line")).toEqual([["burger-2", "3", "Burger", "€28.50"]]);
-  expect(second(el, "[data-fired-line=burger-2]")).toBe("1 of 3 served");
+  expect(shownLines(el, "data-fired-line")).toEqual([["burger-2", "2", "Burger", "€19.00"]]);
+  expect(shownLines(el, "data-served-line")).toEqual([["burger-1", "1", "Burger", "€9.50"]]);
+  const served = find(el, "[data-served-line] [data-sent-row]");
+  expect(served.querySelector(".row-more")).toBeNull();
+  expect(served.querySelector('wt-icon[name="check"]')).not.toBeNull();
+  await expect.element(page.elementLocator(served)).toHaveAccessibleName(/Served/);
+  expect(getComputedStyle(find(el, "[data-fired-line] .row-name")).color).not.toBe(
+    getComputedStyle(find(el, "[data-served-line] .row-name")).color,
+  );
   const calls = collect(el, "serve-lines");
   await serveLeft(el, "[data-fired-line=burger-2]");
   expect(calls).toEqual([
@@ -1763,7 +1922,10 @@ describe("A773 at the pass", () => {
     expect(find(el, "wt-course-heading").shadowRoot!.querySelector('[part="mark"]')).toBeNull();
     expect(find(el, "[data-serve-all]")).toBeTruthy();
     expect(second(el, "[data-fired-line=burger]")).toBe("");
-    expect(second(el, "[data-served-line=done]")).toBe(es["table.row_served"]);
+    expect(second(el, "[data-served-line=done]")).toBe("");
+    await expect
+      .element(find(el, "[data-served-line=done] [data-sent-row]"))
+      .toHaveAccessibleName(new RegExp(es["table.row_served"]));
   });
 
   it("says a dish is at the pass while one of its kitchen items waits there, though its own has fired", async () => {

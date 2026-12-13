@@ -376,6 +376,7 @@ export const galicianOrderEntry = {
   "table.conflict_review_bill": "Non se pode asumir o pedido desta conta.",
   "table.course_label": "Quenda de pratos",
   "table.course_none": "Sen quenda",
+  "table.course_served_at": "Servido ás {time}",
   "table.current_orders_unread":
     "Non se puideron ler os pedidos en curso e non se pode marcar nada como servido.",
   "table.destination_fire_now": "Envía agora",
@@ -384,6 +385,7 @@ export const galicianOrderEntry = {
   "table.discount_line": "Desconto",
   "table.dish_removed": "Retirouse {dish}",
   "table.dishes_removed": "Retiráronse {n} pratos",
+  "table.done_courses": "Servidos",
   "table.draft_changed_elsewhere": "O teu pedido desta mesa cambiou noutro dispositivo.",
   "table.draft_joins_courses": "Xunto con {courses}",
   "table.draft_joins_group": "Xunto co grupo {n}",

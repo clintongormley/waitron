@@ -18,6 +18,7 @@ import {
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
+  expandSentCourse,
   openSentChange,
   openSentDetails,
   openSentRow,
@@ -160,6 +161,9 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
         expect(innerWidth).toBe(width);
         expect(panel.checkVisibility()).toBe(true);
+        await expectNoA11yViolations(host);
+        for (const heading of panel.shadowRoot!.querySelectorAll("wt-course-heading"))
+          await expandSentCourse(heading);
         for (const selector of ["[data-serve-all]", "[data-group-fire]", "[data-sent-row]"]) {
           const controls = [...panel.shadowRoot!.querySelectorAll<HTMLElement>(selector)];
           expect(controls.length).toBeGreaterThan(0);

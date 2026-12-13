@@ -741,6 +741,10 @@ What each element sends, and what its code does not show at a glance:
   card, as `wt-disclosure card` is.
 - `wt-disclosure`: `summaryFields` is drawn in place of `summary`, and `summaryRows` in place of
   both; `has-error` forces the section open and makes the header inert. `wt-toggle` — `{ open }`.
+  Use `leading-marker` for a heading whose far end holds a count, as on Till Order’s Done section.
+  A touch tap leaves the heading at its resting background. Mouse hover adds a tint, and keyboard
+  focus still draws the shared ring. Set `--wt-disclosure-header-bg` on the disclosure when its
+  resting heading needs a fill, as on Till’s set-menu bill and floor table list.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
@@ -1552,6 +1556,12 @@ as plain text where a tight phone row needs it: an ancestor, or a `::part` rule 
 text and the words in the accessible heading. Use `mark-action` when staff can change the timing
 from the heading itself. The `mark` part exposes the badge’s outer box. The text inside the badge
 uses the lozenge’s colour and font-size tokens.
+
+Set `.expanded` on `wt-course-heading` to draw the title as a toggle with a leading triangle while
+keeping its separate actions outside the toggle.
+Handle `wt-toggle` with `{ open }` to update the value and show or hide your rows. The `end` slot
+holds separate actions or a count. Calling `focus()` on a heading with `.expanded` set focuses its
+toggle.
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.

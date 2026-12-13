@@ -4,24 +4,39 @@ import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { LitElement } from "lit";
 import type { WtCountRow } from "@waitron/ui";
 
-export type SentRowKind = "fired" | "held" | "served";
+export type SentRowKind = "fired" | "held" | "served" | "cancelled";
 export type SentServeKind = "one" | "rest" | "whole";
 
-/** A sent row's own button (`data-sent-row`), the row picked by `kind` when given; a served row
- * may still be drawn as fired while it waits for its last portion. */
+export async function expandSentCourse(heading: HTMLElementTagNameMap["wt-course-heading"]) {
+  if (heading.expanded !== false) return;
+  await heading.updateComplete;
+  await userEvent.click(heading.shadowRoot!.querySelector("button[aria-expanded]")!);
+  await ((heading.getRootNode() as ShadowRoot).host as LitElement).updateComplete;
+}
+
+export async function expandSentDone(target: Element): Promise<void> {
+  const done = target.closest<HTMLElementTagNameMap["wt-disclosure"]>("wt-disclosure[data-done]");
+  if (done === null || done.open) return;
+  await done.updateComplete;
+  await userEvent.click(done.shadowRoot!.querySelector("button")!);
+  await done.whenSettled();
+}
+
+/** A sent row's own button (`data-sent-row`), the row picked by `kind` when given. */
 export function sentRowButton(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
 ): HTMLButtonElement {
-  const kinds = kind === undefined ? [undefined] : kind === "served" ? ["served", "fired"] : [kind];
-  const button = kinds
-    .map((each) =>
-      panel.shadowRoot!.querySelector<HTMLButtonElement>(
-        `${each === undefined ? "" : `[data-${each}-line="${lineId}"] `}[data-sent-row="${lineId}"]`,
-      ),
-    )
-    .find((found) => found !== null);
+  const prefix =
+    kind === undefined
+      ? ""
+      : kind === "cancelled"
+        ? "[data-charged-cancellation] "
+        : `[data-${kind}-line="${lineId}"] `;
+  const button = panel.shadowRoot!.querySelector<HTMLButtonElement>(
+    `${prefix}[data-sent-row="${lineId}"]`,
+  );
   expect(button, `the sent row for ${lineId} is drawn`).toBeTruthy();
   return button!;
 }
@@ -33,6 +48,9 @@ export async function openSentRow(
   kind?: SentRowKind,
 ): Promise<HTMLLIElement> {
   const button = sentRowButton(panel, lineId, kind);
+  await expandSentDone(button);
+  const heading = button.closest("section[data-sent-section]")?.querySelector("wt-course-heading");
+  if (heading) await expandSentCourse(heading);
   expect(button.checkVisibility(), `the sent row for ${lineId} is visible`).toBe(true);
   if (button.getAttribute("aria-expanded") !== "true") {
     await userEvent.click(button);

@@ -85,6 +85,21 @@ test("the section chevron is small and muted", async () => {
   expect(getComputedStyle(chevron).color).toBe(tokenColour("--wt-color-text-muted"));
 });
 
+test("the optional leading triangle points to the title when closed and down when open", async () => {
+  const el = await mount(
+    '<wt-disclosure heading="Done" leading-marker><p>body</p></wt-disclosure>',
+  );
+  const header = el.shadowRoot!.querySelector("button")!;
+  const triangle = header.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+  const title = header.querySelector<HTMLElement>('[part="heading"]')!;
+  expect(triangle.textContent).toBe("▸");
+  expect(triangle.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
+  expect(header.getAttribute("aria-expanded")).toBe("false");
+  await userEvent.click(page.elementLocator(header));
+  expect(triangle.textContent).toBe("▾");
+  expect(header.getAttribute("aria-expanded")).toBe("true");
+});
+
 test("a heading supplied by the screen names the disclosure button", async () => {
   const el = await mount(
     '<wt-disclosure><span slot="heading">Two lunches</span><p>body</p></wt-disclosure>',

@@ -1,4 +1,4 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
 import { currentContentLanguages, preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
@@ -6,7 +6,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, sentQuantityText, sentUnitText, servedOfText } from "./dish-format.js";
+import { countedExtraText, sentQuantityText, sentUnitText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
   discountQuantity,
@@ -76,6 +76,7 @@ export function sentStateWords(
  * open. */
 function stateText(view: SentRowView): TemplateResult | string | undefined {
   const heldPortion = view.portion !== undefined && view.row.state === "held";
+  if (view.row.state === "served" && view.portion === undefined) return undefined;
   if ((view.row.state === view.heading && !heldPortion) || view.hideState === true)
     return undefined;
   return sentRowStateWords(view.row, view.now, view.heldNow);
@@ -114,7 +115,7 @@ function cells(
     >`;
 }
 
-/** One sent dish: its served and unserved portions together, or its cancelled-but-charged part. */
+/** A sent dish's unserved, served, or charged-cancelled row. */
 export function sentRow(view: SentRowView): TemplateResult {
   const { row } = view;
   const first = row.lead;
@@ -126,19 +127,25 @@ export function sentRow(view: SentRowView): TemplateResult {
       >`
     : stateText(view);
   const open = view.opened !== nothing;
-  const served = row.left.length > 0 && row.served !== "0" ? servedOfText(row, dish) : undefined;
   const contents = html`${cells(dish, row.quantity, view.marks, [
       ...view.options,
       ...extraWords(dish),
       ...(state === undefined ? [] : [state]),
-      ...(served === undefined ? [] : [served]),
-    ])}<span class="row-price" ?data-in-menu=${view.inMenu}>${view.price}</span>`;
+    ])}<span class="row-price" ?data-in-menu=${view.inMenu}
+      >${view.price}${
+        row.state === "served"
+          ? html`<wt-icon name="check" size="sm" class="served-mark" aria-hidden="true"></wt-icon>`
+          : nothing
+      }</span
+    >`;
   return html`<li
     class=${view.portion === undefined ? "sent-row" : "sent-row sent-portion"}
     data-sent-portion=${view.portion ?? nothing}
     data-fired-line=${fired ? dish.lineId : nothing}
     data-held-line=${first.kind === "held" ? dish.lineId : nothing}
     data-served-line=${row.left.length === 0 ? dish.lineId : nothing}
+    ?data-served=${row.state === "served"}
+    ?data-charged-cancellation=${row.state === "cancelled_charged"}
     ?data-open=${open}
     part=${open ? "opened-row" : nothing}
   >
@@ -152,6 +159,11 @@ export function sentRow(view: SentRowView): TemplateResult {
       @click=${view.open}
     >
       ${contents}
+      ${
+        row.state === "served" && view.portion === undefined
+          ? html`<span class="visually-hidden">${t("table.row_served")}</span>`
+          : nothing
+      }
     </button>
     ${view.opened} ${view.under ?? nothing}
     ${view.end ?? nothing}${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}
@@ -160,11 +172,19 @@ export function sentRow(view: SentRowView): TemplateResult {
 
 /** The discounts on any stored line a sent row stands for, drawn under it: its dishes and their
  * extras, which the row shows only as words, so one on an extra names it. A partly cancelled
- * line's discounts go under the row of its portions not cancelled, never under its
- * cancelled-but-charged row as well. */
+ * line's discounts belong to the first of its rows: still to serve, served, then charged. */
 export function sentRowDiscounts(view: BillDiscountsView | null, row: SentRow) {
   const owned = row.slices
-    .filter((slice) => slice.kind !== "cancelled_charged" || !partlyActive(slice.row))
+    .filter(({ kind, row }) => {
+      if (kind === "cancelled_charged") return !partlyActive(row);
+      if (kind !== "served") return true;
+      return (
+        compareDecimal(
+          decimal(row.quantity),
+          addDecimal(decimal(row.cancelledQuantity ?? "0"), decimal(row.servedQuantity)),
+        ) <= 0
+      );
+    })
     .map((slice) => slice.row);
   const extras = owned.flatMap((dish) => dish.extras.map((extra) => extra.lineId));
   const dishes = owned.map((dish) => dish.lineId);
@@ -190,6 +210,13 @@ export function sentCompanion(
 export const sentRowStyles = [
   rowTextStyles,
   css`
+    .sent-row:is([data-fired-line], [data-held-line]) {
+      color: var(--wt-color-text);
+    }
+    .served-mark {
+      color: var(--wt-color-success);
+      margin-inline-start: var(--wt-space-2);
+    }
     [data-course-prices] .row-price {
       font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
     }

@@ -17,6 +17,28 @@ it("reads as a level 3 heading holding its title", async () => {
   expect(slot.assignedNodes()[0]!.textContent).toBe("Drinks · fired 12 min ago");
 });
 
+it("keeps the course title and its separate action reachable when the title can fold", async () => {
+  const el = (await mount(
+    '<wt-course-heading>Drinks<button slot="end">Serve all</button></wt-course-heading>',
+  )) as WtCourseHeading;
+  el.expanded = false;
+  el.addEventListener("wt-toggle", (event) => {
+    el.expanded = (event as CustomEvent<{ open: boolean }>).detail.open;
+  });
+  await el.updateComplete;
+  const toggle = heading(el).querySelector("button[aria-expanded]")!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle.querySelector('[aria-hidden="true"]')?.textContent).toBe("▸");
+
+  el.focus();
+  expect(el.shadowRoot!.activeElement).toBe(toggle);
+  await userEvent.keyboard("{Enter}");
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(toggle.querySelector('[aria-hidden="true"]')?.textContent).toBe("▾");
+  await userEvent.click(page.elementLocator(el.querySelector("button")!));
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+});
+
 it("takes the heading level it is given", async () => {
   const el = (await mount(
     '<wt-course-heading level="4">Mains</wt-course-heading>',

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
+import { expandSentCourse } from "../../test/open-sent-row.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { setLocale } from "../i18n/t.js";
@@ -76,6 +77,9 @@ async function nameStarts(width: number, sentUnit?: string, newUnit?: string, qu
   await resized(el);
   await baskets(el);
   if (width < 1280) await showView(el, "order");
+  const sentRoot = q(el, "till-sent-orders").shadowRoot!;
+  for (const heading of sentRoot.querySelectorAll("wt-course-heading"))
+    await expandSentCourse(heading);
   const starts = (root: ShadowRoot) =>
     [...root.querySelectorAll(".row-qty")].map((quantity) => {
       const name = quantity.parentElement!.querySelector(".row-text")!;
@@ -83,7 +87,7 @@ async function nameStarts(width: number, sentUnit?: string, newUnit?: string, qu
     });
   return {
     el,
-    sent: starts(q(el, "till-sent-orders").shadowRoot!),
+    sent: starts(sentRoot),
     fresh: [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].flatMap((basket) =>
       starts(basket.shadowRoot!),
     ),

@@ -88,7 +88,7 @@ export class WtDisclosure extends LitElement {
         width: 100%;
         padding: 0 var(--wt-space-4);
         border: 0;
-        background: transparent;
+        background: var(--wt-disclosure-header-bg, transparent);
         color: var(--wt-color-text);
         font: inherit;
         text-align: start;
@@ -105,6 +105,12 @@ export class WtDisclosure extends LitElement {
         background: var(--wt-color-surface-lifted-subtle);
       }
 
+      @media (hover: none) {
+        :host(:not([has-error])) .header:hover:not(:focus-visible) {
+          background: var(--wt-disclosure-header-bg, transparent);
+        }
+      }
+
       .header:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: calc(-1 * var(--wt-focus-offset));
@@ -113,6 +119,21 @@ export class WtDisclosure extends LitElement {
       .heading {
         font-weight: var(--wt-font-weight-bold);
         overflow-wrap: anywhere;
+      }
+
+      :host([leading-marker]) .heading {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      :host([leading-marker]) .header {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .leading-marker {
+        grid-column: 1;
+        grid-row: 1;
+        color: var(--wt-color-text-muted);
       }
 
       .summary {
@@ -192,6 +213,7 @@ export class WtDisclosure extends LitElement {
   ];
 
   @property() heading = "";
+  @property({ type: Boolean, attribute: "leading-marker", reflect: true }) leadingMarker = false;
   @property() summary = "";
   /** The closed line as named values, each after its name; used instead of `summary` when it
    * holds any. */
@@ -399,7 +421,13 @@ export class WtDisclosure extends LitElement {
             @click=${this.onToggle}
           >
             <span class="heading" part="heading"><slot name="heading">${this.heading}</slot></span
-            ><wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>
+            >${
+              this.leadingMarker
+                ? html`<span class="leading-marker" aria-hidden="true"
+                    >${this.open ? "▾" : "▸"}</span
+                  >`
+                : html`<wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>`
+            }
             ${this.open || this.closing ? nothing : html`<span class=${this.summaryFades ? "summary-slot fade-in" : "summary-slot"} part="summary"><slot name="summary">${this.renderSummary()}</slot></span>`}
           </button>
           <slot name="help"></slot>

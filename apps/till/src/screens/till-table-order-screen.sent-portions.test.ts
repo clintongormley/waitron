@@ -410,8 +410,8 @@ async function openPartServed(
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
-  expect(panel.shadowRoot!.querySelectorAll("[data-sent-row]")).toHaveLength(1);
-  await openSentDetails(panel, `s-${served + 1}`);
+  expect(panel.shadowRoot!.querySelectorAll("[data-sent-row]")).toHaveLength(2);
+  await openSentDetails(panel, `s-${served + 1}`, "fired");
   await el.updateComplete;
   await panel.updateComplete;
   return el;
@@ -422,10 +422,10 @@ it("A803 portion grouping: a part-served row's window is headed with the row's c
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const rowPrice = text(panel.shadowRoot!.querySelector('[data-fired-line="s-2"] .row-price')!);
   const sheet = facts(el);
-  expect(sheet.getAttribute("heading")).toBe("3 Steak");
+  expect(sheet.getAttribute("heading")).toBe("2 Steak");
   expect(text(sheet)).toContain("Lime ×2");
   expect(sheet.getAttribute("price")).toBe(rowPrice);
-  expect(rowPrice).toBe("€31.50");
+  expect(rowPrice).toBe("€21.00");
   expect(text(sheet)).toContain("1 of 3 served");
   cleanupWidgets();
 

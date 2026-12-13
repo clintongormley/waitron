@@ -718,6 +718,10 @@ Use **Serve all** on a sent group's heading once you have served all its dishes.
 **Fire the mains** or another held course on **Tables**. Open the table's order and look just above
 the held course. Tap **Fire** to send it or **Snooze 5 min** to come back to it.
 
+A course moves to **Done** at the top of the order ten seconds after you mark its last dish served.
+That gives you time to undo a tap while the course is still among the active ones. When you add a new dish, earlier
+courses fold to their headings. Tap a heading to open it while you take the order.
+
 To change when a held group will fire, hold its title and drag towards another held group’s
 heading. Lift your finger when the dashed line shows the gap you want.
 
@@ -738,8 +742,8 @@ with it, and the bill and the station agree on which burger is which.
 
 While the dishes are the same you still see one row on the bill and among the sent
 dishes at the top of the order. A row parts as soon as one dish differs, for example once one burger
-is discounted. Among the sent dishes a served burger stays in its row, which then reads **1 of 2
-served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
+is discounted. When you serve one of two burgers, the served burger moves to its own grey row with
+a tick. Tap a sent row to open it. **Serve 1** serves one dish and, when more are left, a second button
 such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, opens the dish's details and its other actions.
 
 If you mark a dish served by mistake on an open bill, open **More** (⋮) on its row and choose

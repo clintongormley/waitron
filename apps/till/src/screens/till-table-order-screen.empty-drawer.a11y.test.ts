@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
+import { expandSentDone } from "../../test/open-sent-row.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -93,6 +94,8 @@ describe.each(["en", "es"] as const)("table menu with no pending dishes in %s", 
         const served = panel.shadowRoot!.querySelector<HTMLElement>(
           '[data-served-line="stored-served"]',
         )!;
+        expect(served.checkVisibility()).toBe(false);
+        await expandSentDone(served);
         expect(served.checkVisibility()).toBe(true);
         expect(served.textContent).toContain("Recorded served dish");
         await openPartyMenu(el);

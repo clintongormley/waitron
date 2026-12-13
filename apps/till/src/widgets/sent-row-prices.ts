@@ -32,14 +32,19 @@ function coursePrice(
   const lines = new Map(row.slices.map(({ row: line }) => [line.lineId, line]));
   const prices = [...lines.values()].map((line) => {
     const price = coursePrices?.get(line.lineId);
+    if (price === undefined) return undefined;
     const cancelled = decimal(line.cancelledQuantity ?? "0");
-    if (price === undefined || Number(cancelled) === 0) return price;
     const active = subtractDecimal(decimal(line.quantity), cancelled);
-    const [cancelledAmount, activeAmount] = shareByWeight(price.amount, [cancelled, active]);
-    return {
-      ...price,
-      amount: row.state === "cancelled_charged" ? cancelledAmount! : activeAmount!,
-    };
+    const [cancelledAmount, activeAmount] =
+      Number(cancelled) === 0
+        ? [decimal("0"), price.amount]
+        : shareByWeight(price.amount, [cancelled, active]);
+    if (row.state === "cancelled_charged") return { ...price, amount: cancelledAmount! };
+    const served = decimal(line.servedQuantity);
+    const left = subtractDecimal(active, served);
+    if (Number(served) <= 0 || Number(left) <= 0) return { ...price, amount: activeAmount! };
+    const [servedAmount, leftAmount] = shareByWeight(activeAmount!, [served, left]);
+    return { ...price, amount: row.state === "served" ? servedAmount! : leftAmount! };
   });
   return together(prices);
 }

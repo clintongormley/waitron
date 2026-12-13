@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -169,10 +169,9 @@ describe("Current orders and Sent service", () => {
       [...panel.shadowRoot!.querySelectorAll<HTMLElement>("[data-served-line]")].map(
         (line) => line.dataset.servedLine,
       ),
-    ).toEqual(["l-salad"]);
-    expect(text(sq(el, '[data-fired-line="l-croq"] .row-more')!)).toBe(
-      t("table.row_served_of").replace("{served}", "2").replace("{quantity}", "4"),
-    );
+    ).toEqual(["l-croq", "l-salad"]);
+    expect(text(sq(el, '[data-fired-line="l-croq"] .row-qty')!)).toBe("2");
+    expect(text(sq(el, '[data-served-line="l-croq"] .row-qty')!)).toBe("2");
     expect(text(sq(el, '[data-sent-section="g4"] [data-section-title]')!)).toContain(
       t("table.group_held"),
     );
@@ -339,6 +338,33 @@ describe("Current orders and Sent service", () => {
     ]);
   });
 
+  it("keeps the original Done deadline when a member of staff starts a draft", async () => {
+    const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+    onTestFinished(() => {
+      steady.mockRestore();
+    });
+    const snapshot = (dish: typeof steak) =>
+      current({ groups: [currentGroup("g1", 1, "fired", [dish])], ungrouped: [] });
+    const { el } = await mountSent({ draftStore: null, currentOrders: snapshot(steak) });
+    const served = { ...steak, servedQuantity: "1.000", servedAt: new Date(now).toISOString() };
+    el.currentOrders = snapshot(served);
+    await el.updateComplete;
+    await sentPanelFor(el);
+    const done = '[data-done] [data-sent-section="g1"]';
+    expect(sq(el, done)).toBeNull();
+
+    steady.mockReturnValue(9999);
+    el.draftStore = new DraftStore();
+    await el.updateComplete;
+    const panel = await sentPanelFor(el);
+    expect(sq(el, done)).toBeNull();
+
+    steady.mockReturnValue(10000);
+    panel.requestUpdate();
+    await panel.updateComplete;
+    expect(sq(el, done)).not.toBeNull();
+  });
+
   it("takes back what was marked served: a row of one at once, more than one asking how many", async () => {
     const { el } = await mountSent();
     const undos = capture(el, "unserve-lines");
@@ -394,8 +420,9 @@ describe("Current orders and Sent service", () => {
     await sentPanelFor(el);
     const serves = capture(el, "serve-lines");
     expect(sq(el, '[data-sent-section="g4"] [data-serve-all]')).toBeNull();
-    expect(sq(el, '[data-sent-section="g2"] [data-serve-all]')!.disabled).toBe(true);
-    for (const id of ["g1", "g2", "g3", ""]) {
+    expect(sq(el, '[data-done] [data-sent-section="g2"]')).not.toBeNull();
+    expect(sq(el, '[data-sent-section="g2"] [data-serve-all]')).toBeNull();
+    for (const id of ["g1", "g3", ""]) {
       const serve = sq(el, `[data-sent-section="${id}"] [data-serve-all]`)!;
       expect(text(serve)).toBe(t("table.serve_group"));
       await userEvent.click(serve);

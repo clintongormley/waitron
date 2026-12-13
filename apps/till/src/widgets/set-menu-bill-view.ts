@@ -55,9 +55,11 @@ export class TillSetMenuBillView extends LitElement {
         border-bottom: 1px solid var(--wt-color-border);
         overflow-wrap: anywhere;
       }
-      .row,
-      wt-disclosure::part(header):not(:hover, :focus-visible) {
+      .row {
         background: var(--wt-color-surface);
+      }
+      wt-disclosure {
+        --wt-disclosure-header-bg: var(--wt-color-surface);
       }
       wt-disclosure::part(section) {
         padding: 0;

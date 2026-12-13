@@ -762,8 +762,8 @@ export const floorJobListStyles = css`
     padding-block: var(--wt-space-2);
     border-block-end: 1px solid var(--wt-color-border);
   }
-  .floor-job-tables::part(header):not(:hover, :focus-visible) {
-    background: var(--wt-color-surface);
+  .floor-job-tables {
+    --wt-disclosure-header-bg: var(--wt-color-surface);
   }
   .floor-job-tables::part(heading) {
     color: var(--wt-color-text-muted);

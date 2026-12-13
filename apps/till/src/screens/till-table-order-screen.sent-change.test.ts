@@ -115,7 +115,7 @@ const q = <T extends HTMLElement = HTMLElement>(el: TillTableOrderScreen, select
 async function openRow(
   over: Partial<TillTableOrderScreen>,
   lineId = "l-flan",
-  fold: "held" | "served" | null = "held",
+  fold: "held" | "served" | "cancelled" | null = "held",
 ) {
   const { el } = await mount({
     now,
@@ -131,7 +131,11 @@ async function openRow(
   await panel.updateComplete;
   if (fold === "served")
     expect(panel.shadowRoot!.querySelector(`[data-served-line="${lineId}"]`)).not.toBeNull();
-  await openSentDetails(panel, lineId, fold === "served" ? "served" : undefined);
+  await openSentDetails(
+    panel,
+    lineId,
+    fold === "served" || fold === "cancelled" ? fold : undefined,
+  );
   await el.updateComplete;
   const change = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]");
   if (change !== null) {
@@ -1399,8 +1403,9 @@ it("moves focus to the count when Change dish is pressed with a lower one", asyn
 });
 
 it.each([
-  ["to serve", null, "3 Bravas", "€9.00", "1 of 3 served"],
-  ["cancelled", "served", "1 Bravas", "€3.00", null],
+  ["to serve", null, "2 Bravas", "€6.00", "1 of 3 served"],
+  ["served", "served", "1 Bravas", "€3.00", null],
+  ["cancelled", "cancelled", "1 Bravas", "€3.00", null],
 ] as const)(
   "speaks in a dish's %s row's window, the dish served and cancelled in part, for that row alone",
   async (_row, fold, heading, total, served) => {
@@ -1430,12 +1435,12 @@ it.each([
 );
 
 it.each([
-  ["an odd cent split in half", "2.000", "1.000", 0, "11.25", []],
-  ["a weighed half", "1.000", "0.500", 3, "7.49", []],
-  ["an odd-cent extra", "2.000", "1.000", 0, "13.26", ["2.01"]],
+  ["an odd cent split in half", "2.000", "1.000", 0, "11.25", [], "€5.62"],
+  ["a weighed half", "1.000", "0.500", 3, "7.49", [], "€3.74"],
+  ["an odd-cent extra", "2.000", "1.000", 0, "13.26", ["2.01"], "€6.63"],
 ] as const)(
   "prices a dish served in part on one line to the cent of its row, with %s",
-  async (_case, quantity, servedQuantity, unitPrecision, netAmount, extras) => {
+  async (_case, quantity, servedQuantity, unitPrecision, netAmount, extras, price) => {
     const el = await openRow(
       {
         currentOrders: current({
@@ -1459,7 +1464,7 @@ it.each([
       "l-patatas",
       null,
     );
-    expect(facts(el).getAttribute("price")).toBe(`€${netAmount}`);
+    expect(facts(el).getAttribute("price")).toBe(price);
   },
 );
 
@@ -1518,7 +1523,7 @@ it("localises the sent dish, extras and served quantity", async () => {
     "l-weighed",
     null,
   );
-  expect(facts(el).getAttribute("heading")).toContain("0,75");
+  expect(facts(el).getAttribute("heading")).toContain("0,5");
   expect(facts(el).textContent).toContain("Sauce ×0,5");
   expect(facts(el).textContent).toContain("0,25");
 });

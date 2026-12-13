@@ -1682,6 +1682,8 @@ export const en = {
   // Table-ordering screen
   "table.title": "Table order",
   "table.sent_title": "Sent",
+  "table.done_courses": "Done",
+  "table.course_served_at": "Served {time}",
   "table.saved_dishes": "Saved dishes",
   "table.awaiting_payment": "Waiting for payment",
   "table.row_ready_ago": "Ready {ago}",
@@ -4767,6 +4769,8 @@ export const es: Record<StringKey, string> = {
   "seat.name_placeholder": "Nombre del grupo",
   "table.title": "Pedido",
   "table.sent_title": "Enviado",
+  "table.done_courses": "Servidos",
+  "table.course_served_at": "Servido {time}",
   "table.saved_dishes": "Platos guardados",
   "table.awaiting_payment": "Pendiente de pago",
   "table.row_ready_ago": "Listo {ago}",

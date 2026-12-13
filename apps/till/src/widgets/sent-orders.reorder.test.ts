@@ -205,6 +205,17 @@ it("only the heading reserves touch dragging; the rows retain native scrolling",
   expect(getComputedStyle(q(el, "[data-group-fire]")).touchAction).toBe("auto");
 });
 
+it("keeps the held course title reachable by a pointer when its heading can fold", async () => {
+  const el = await mount();
+  const title = q(el, '[data-group-drag="g3"]');
+  let pressed = false;
+  title.addEventListener("pointerdown", () => (pressed = true));
+  await userEvent.click(page.elementLocator(title), { force: true });
+  expect(pressed).toBe(true);
+  expect(q(el, '[data-held-group="g3"] ul').checkVisibility()).toBe(false);
+  expect(q(el, '[data-group-fire="g3"]')).toBeNull();
+});
+
 function pointer(target: EventTarget, type: string, x: number, y: number) {
   target.dispatchEvent(
     new PointerEvent(type, {
@@ -251,7 +262,7 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   expect(copy.inert).toBe(true);
   const titleStyle = getComputedStyle(source.querySelector("[data-section-title]")!);
   const copyStyle = getComputedStyle(copy);
-  expect(copyStyle.textTransform).toBe("uppercase");
+  expect(copyStyle.textTransform).toBe(titleStyle.textTransform);
   expect(copyStyle.letterSpacing).toBe(titleStyle.letterSpacing);
   expect(copyStyle.fontWeight).toBe(titleStyle.fontWeight);
   expect(copy.getBoundingClientRect().width).toBeGreaterThan(source.clientWidth * 0.8);

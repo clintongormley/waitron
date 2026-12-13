@@ -7,7 +7,7 @@ import { type SentSlice, byFiringOrder, sentPanel, time, waitsForFire } from "./
 export type SentRowState =
   "held" | "ready" | "at_the_pass" | "fired" | "served" | "cancelled_charged";
 
-/** One sent row: a dish's served and unserved portions together, or a cancelled-but-charged part. */
+/** One sent row: the portions still to serve, the served portions, or a charged cancellation. */
 export interface SentRow {
   /** By line number, and within a line served before unserved. */
   slices: SentSlice[];
@@ -21,6 +21,8 @@ export interface SentRow {
   quantity: string;
   served: string;
   amount: string;
+  /** Served portions of the same group of dishes, available in the active row's dish details. */
+  servedBeside?: SentSlice[];
 }
 
 export interface SentSectionTitle {
@@ -201,7 +203,15 @@ function orderedRows(
     if (key.progress !== null && !hosts.has(key.dish)) hosts.set(key.dish, rows.length);
     rows.push(row);
   }
-  return rows;
+  return rows.flatMap((row) => {
+    if (row.left.length === 0 || row.served === "0") return [row];
+    const served = row.slices.filter((slice) => slice.kind === "served");
+    const completed = toRow(served);
+    return [
+      { ...toRow(row.left), servedBeside: served },
+      { ...completed, id: completed.id + ":served" },
+    ];
+  });
 }
 
 /**
