@@ -1,6 +1,6 @@
 import { html } from "lit";
 import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
-import type { AttendanceChange } from "../attendance-contract.js";
+import type { AttendanceChange, RotaShift } from "../attendance-contract.js";
 import type { PersonSwapRow } from "../schedule-reads.js";
 import type { ShiftTiming } from "../shift-swaps.js";
 
@@ -18,14 +18,19 @@ export function shortAttendanceLabel(stored: string, workDate: string): string {
   return `${stored.slice(11, 16)}${attendanceDaySuffix(stored.slice(0, 10), workDate)}`;
 }
 
+/** "17:00–01:30 (+1)": each end at its own saved offset, marked when it falls after `day`. */
+export function rotaRangeLabel(shift: RotaShift, day: string): string {
+  const label = (at: string, offset: number) =>
+    shortAttendanceLabel(storedAttendanceTime(at, offset), day);
+  return formatTimeRange(
+    label(shift.startsAt, shift.startsOffsetMinutes),
+    label(shift.endsAt, shift.endsOffsetMinutes),
+  );
+}
+
 export function formatScheduledShift(shift: ShiftTiming, locale: string) {
-  const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
-  const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
-  const day = start.slice(0, 10);
-  return {
-    date: formatBusinessDate(day, locale),
-    timeRange: formatTimeRange(start.slice(11, 16), shortAttendanceLabel(end, day)),
-  };
+  const day = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(0, 10);
+  return { date: formatBusinessDate(day, locale), timeRange: rotaRangeLabel(shift, day) };
 }
 
 export function hasSwapShiftTimes(

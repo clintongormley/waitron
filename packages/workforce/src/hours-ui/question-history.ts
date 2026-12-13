@@ -3,11 +3,10 @@ import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import type { AttendancePrompt, CorrectionItem, RotaShift } from "../attendance-contract.js";
 import { isClockEntry } from "../effective-entries.js";
 import { attendanceStatusKey, hoursText } from "./strings.js";
-import { formatTimeRange } from "@waitron/shared";
 import {
   attendanceDateInWords,
   attendanceHourArticle,
-  shortAttendanceLabel,
+  rotaRangeLabel,
   storedAttendanceTime,
 } from "./time.js";
 
@@ -231,13 +230,8 @@ export function questionRotaSentence(
   shift: RotaShift,
   { businessDay }: AttendancePrompt,
 ) {
-  const starts = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
-  const day = businessDay ?? starts.slice(0, 10);
+  const day =
+    businessDay ?? storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(0, 10);
   const [before, after] = hoursText(locale, "attendance.rota_unclocked_question").split("{range}");
-  return html`${before}<span class="short-time"
-      >${formatTimeRange(
-        shortAttendanceLabel(starts, day),
-        shortAttendanceLabel(storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes), day),
-      )}</span
-    >${after}`;
+  return html`${before}<span class="short-time">${rotaRangeLabel(shift, day)}</span>${after}`;
 }

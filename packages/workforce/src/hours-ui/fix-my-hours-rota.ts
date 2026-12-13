@@ -1,9 +1,8 @@
 import { css, html, nothing } from "lit";
-import { formatTimeRange } from "@waitron/shared";
 import type { AttendanceDayView } from "../attendance-contract.js";
 import { openedRows, type FixRow } from "./fix-my-hours-rows.js";
 import { hoursText } from "./strings.js";
-import { shortAttendanceLabel, storedAttendanceTime } from "./time.js";
+import { rotaRangeLabel, storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 
 interface WallTime {
@@ -55,13 +54,8 @@ export function rotaButtons(
     const out = opened.findIndex(({ kind, shift }) => kind === "out" && shift === row.shift);
     return out < 0 ? [] : [{ in: index, out }];
   });
-  const label = (at: string, offset: number) =>
-    shortAttendanceLabel(storedAttendanceTime(at, offset), day.date);
   const rotas = (day.rotaShifts ?? []).map((shift) => ({
-    range: formatTimeRange(
-      label(shift.startsAt, shift.startsOffsetMinutes),
-      label(shift.endsAt, shift.endsOffsetMinutes),
-    ),
+    range: rotaRangeLabel(shift, day.date),
     starts: wall(shift.startsAt, shift.startsOffsetMinutes),
     ends: wall(shift.endsAt, shift.endsOffsetMinutes),
   }));
