@@ -948,7 +948,7 @@ file alone is in `docs/superpowers/specs/`.
 ### PIN and approval steps (till)
 
 - **Dots:** every PIN entry shows one dot for each digit typed and nothing before the first, so it never hints at how long a PIN is. Sign-in, an account visit and Change PIN use `pinDots` (`apps/till/src/widgets/pin-dots.ts`); an account visit's PIN steps centre the heading, the muted line and the dots above the keypad.
-- **Keys:** the till's one keypad, square outlined keys with Clear, on every PIN entry.
+- **Keys:** the till's one keypad, square outlined keys with Clear, on every PIN entry. On an upright phone, when the browser's bar covers the bottom of Sign in, the empty space between the dots and the keys gives way first, down to 44 px, and then the keys get shorter, never below 48 px, so "Not {name}?", Log in and Choose another device stay in full view above the bar, with no reload. When the whole page shows, the keys keep their usual height (62 px at 390 × 667). Seat and wide screens are unchanged. Owner decision: landing approved 13 Dec 2026 (A2041, #5969; checked in Chromium at 390 × 620, the owner's Android phone not yet checked).
 - **Setting someone's PIN:** picking a name in ☰ > Set someone's PIN first asks about any unsaved work, then opens the full-screen panel Change PIN uses (`apps/till/src/widgets/till-manager-pin.ts`): **‹ Cancel** in the top bar; the person's initials, "{first name}, choose your PIN" and "Set up by {manager}"; the dots, the keypad, and a full-width **Next**, then **Save** after the second entry. Two PINs that differ go back to the first entry, with the message in the dots' place, so the keys do not move. Save and Cancel both end the manager's sign-in, because the colleague is holding the till; after Save, sign-in shows "PIN saved" in muted text under its heading.
 - **Approval inside a sheet:** a till sheet that needs someone else's approval asks for it as its own step, not in a window over the sheet: what is being approved, **Who approves**, the dots, the keypad, then **Cancel** and **Authorise** side by side at the bottom. That step has no Back at its top; Cancel returns to the step before with every choice kept. Drawn by `approvalStep` (`apps/till/src/widgets/approval-step.ts`) in a dish's Cancel, Discount and an extra's Cancel. The other approvals still open `till-supervisor-override-dialog` as a window or a sheet of its own; A2015 gives that window this step's look.
 - **A wrong PIN:** on every PIN keypad (sign-in, the kitchen's PIN window, a manager's approval in its window, step or sheet, setting someone's PIN, changing your own), the dots fill `--wt-color-danger` and shake sideways for about 300ms (with reduced motion they only turn red), and "Wrong PIN." in bold `--wt-color-danger` takes the prompt's place at the same size, so nothing moves and the keys stay put. No box, nothing to dismiss. "Too many wrong PINs." and the seconds left while the box makes that person wait use the same line. The first digit of the next try clears the red and brings back the prompt. Authorise keeps its primary fill, pale while it cannot be used.
@@ -961,7 +961,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### The till's ☰ menu and bottom bar
 
-- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, Set someone's PIN (below), This device, Dashboard (below), Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons.
+- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it, Waiting for you (only while something waits), Bills and cash, Set someone's PIN (below), This device, Dashboard (below), Help (in the bar instead on a wide screen), Log out. Rows look like `wt-menu-row`, with no leading icons. On a phone, the floor bar and an open ☰ sheet end at the top of the browser's bar, and the sheet still meets the floor bar (A2041, #5969, 13 Dec 2026; Sign in: PIN and approval steps, Keys).
 - **You:** the person's row ends in an arrow and opens You: their name and email, then My hours and
   My schedule, then Change PIN, Language and Phone. There is no Your time row, and Language is in You,
   not This device. In the sheet, You's two groups are plain edge-to-edge rows 16 px apart, each
@@ -1192,7 +1192,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   order: the tiles go from 64 to 56 px; the venue's name goes and the tiles shrink to as little as
   44 px; the table's name is cut to one line ending in "…", over the guest number and the bill,
   which always show in full; and where the guest number and the bill need both lines, the table's
-  name is not shown (screen readers still hear it). The switch for the guest's own receipt in `bc` 1
+  name is not shown (screen readers still hear it). On an upright phone, when Pay's choices don't fit
+  above the buttons, Pay keeps `ah` 2's order and sizes (56 px ways, 52 px Charge and Cash) and
+  tightens only its spaces: 8 px above the amount and 4 px under it, 8 px above and below the ways
+  (4 px above them when the tip line shows), 4 px between the ways, and 8 px under the foot's last
+  line. At 390 px wide, with the tip line on one line, the tightened Pay fits from 632 px tall
+  (measured in Chromium, 13 Dec 2026, English and Spanish, with and without a tip); below that, or
+  with a refusal line in the foot, the body scrolls under the foot, which stays in place (owner
+  approved the preview 13 Dec 2026 18:18, A2041, #5969). The switch for the guest's own receipt in `bc` 1
   is the pick-one bar "Part payment | Separate receipt" (owner, 5 Dec), or "Separate invoice"
   (Patterns, "Choosing one"): `~/waitron-campaign-e/receipts/a1949/own-receipt-choice/look/r6/`
   `keypad-390-*`, `pay-390-*` and `confirmation-*` (#5781).
@@ -1477,7 +1484,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   one-of-each round 13. Approved 24 Nov; 2 Dec.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
-  round 13. Approved 2 Dec.
+  round 13. Approved 2 Dec. The restore waiting page's clock check is the till's Check the time
+  window (`wt-box-time-dialog`, no frame; owner, 13 Dec 2026, "reuse reuse reuse"), with the page's
+  language links inside that window at its top right while it is open, and Check again where the
+  till's correction step offers Close. The built window: owner approved landing 13 Dec 2026, 23:02
+  (A2020, #5900).
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
   `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 
