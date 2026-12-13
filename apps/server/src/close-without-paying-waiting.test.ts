@@ -215,7 +215,7 @@ const refusal = (code: string, params: object, status = 409) => ({
 });
 
 describe("a printed bill cancelled while its guests' money is held", () => {
-  it("files one corrective to zero at the press, and ends with the last refund, filing nothing more", async () => {
+  it("files one corrective to zero at the press, and ends with the last refund on a later day, filing nothing more", async () => {
     const bill = await nothingServed();
     const cash = await pay(bill, { amount: "5.00" });
     const card = await pay(bill, { amount: "3.00", method: "manual" });
@@ -254,10 +254,13 @@ describe("a printed bill cancelled while its guests' money is held", () => {
     await expectWaiting(bill, saleId);
 
     const revision = await partyRevision(bill.partyId);
-    await giveBack(bill, card, { applied: "3.00", overpaid: true, manualConfirmed: true });
+    const clock = await clockDayAfter(venue, bill.tabId);
+    await giveBack(bill, card, { applied: "3.00", overpaid: true, manualConfirmed: true, clock });
     await expectEnded(bill, saleId);
     expect(await partyRevision(bill.partyId)).toBeGreaterThan(revision);
     expect(recordCount()).toBe(before + 1);
+    const [returned] = await venue.db.select().from(refunds).where(eq(refunds.billPaymentId, card));
+    expect(returned!.completedAt).toBe(clock.now().instant.toISOString());
   });
 
   it("owes nothing while it waits, keeps its table, and is not cancelled twice", async () => {
@@ -288,22 +291,6 @@ describe("a printed bill cancelled while its guests' money is held", () => {
 
     expect(recordCount()).toBe(before);
     await expectWaiting(bill, saleId);
-  });
-
-  it("files nothing more when the money goes back on a later day", async () => {
-    const { bill, ids, saleId } = await waiting({ amount: "5.00" });
-    const before = recordCount();
-    const clock = await clockDayAfter(venue, bill.tabId);
-
-    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true, clock });
-
-    await expectEnded(bill, saleId);
-    expect(recordCount()).toBe(before);
-    const [returned] = await venue.db
-      .select()
-      .from(refunds)
-      .where(eq(refunds.billPaymentId, ids[0]!));
-    expect(returned!.completedAt).toBe(clock.now().instant.toISOString());
   });
 
   it("counts each dish once on the Cancellations report, waiting and ended", async () => {
