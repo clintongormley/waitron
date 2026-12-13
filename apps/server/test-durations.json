@@ -118,7 +118,6 @@
   "src/attendance-export-pdf.test.ts": 6.3,
   "src/attendance-export-request.test.ts": 0.1,
   "src/attendance-export-xlsx.test.ts": 1.1,
-  "src/attendance-facts.test.ts": 1.2,
   "src/attendance-final-order-paths.test.ts": 3.9,
   "src/attendance-group-commands.test.ts": 5.4,
   "src/attendance-integrated-payments.test.ts": 3.4,

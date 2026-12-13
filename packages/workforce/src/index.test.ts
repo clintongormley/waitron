@@ -29,6 +29,7 @@ describe("the public surface", () => {
         "listPendingAttendanceQuestions",
         "mergeAttendanceQuestions",
         "retireObsoleteRotaQuestions",
+        "readPlannedAttendanceShifts",
         "employments",
         "payPeriodSettings",
         "payPeriodClosures",

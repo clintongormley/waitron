@@ -20,6 +20,7 @@ import { answerForQuestion } from "./attendance-question-responses.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { timeEntries } from "./schema/time-entries.js";
+import { attendanceSubject, questionEventAt, readRotaSubjects } from "./attendance-subjects.js";
 import "./errors.js";
 
 const invalid = () => new AppError("attendance.invalid", { reason: "record_scope_or_period" });
@@ -84,13 +85,18 @@ export async function readAttendanceInboxInputs(
       ),
     );
   const { timeZone } = await readVenue(tx);
-  return { commands, questions, timeZone };
+  return { commands, questions, timeZone, rotaShifts: await readRotaSubjects(tx, questions) };
 }
 
 export function projectAttendanceInboxWork(
   personId: string,
   recorded: TimeEntryRecord[],
-  { commands, questions, timeZone }: Awaited<ReturnType<typeof readAttendanceInboxInputs>>,
+  {
+    commands,
+    questions,
+    timeZone,
+    rotaShifts,
+  }: Awaited<ReturnType<typeof readAttendanceInboxInputs>>,
 ): Omit<AttendanceInbox, "revision"> {
   const entries = recorded.filter((entry) => entry.entryKind !== "day_approval");
   const items = projectCorrectionItems(entries, commands);
@@ -113,8 +119,9 @@ export function projectAttendanceInboxWork(
         )
         .map((e) => recordRoot(e, byId).entryId),
     );
+    const subject = attendanceSubject(question, rotaShifts, timeZone);
     prompts.push({
-      at: question.startAt,
+      at: questionEventAt(question, subject, byId),
       prompt: {
         id: question.id,
         questionId: question.id,
@@ -133,13 +140,14 @@ export function projectAttendanceInboxWork(
         history: entries
           .filter((e) => roots.has(recordRoot(e, byId).entryId))
           .sort(compareRecording),
+        ...(subject && { subject }),
       },
     });
   }
   for (const item of items) {
     if (item.status !== "waiting-worker") continue;
     prompts.push({
-      at: item.history.map((e) => e.eventAt).sort()[0]!,
+      at: item.history.map((e) => e.eventAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0]!,
       prompt: {
         id: item.id,
         questionId: null,
@@ -155,7 +163,9 @@ export function projectAttendanceInboxWork(
       },
     });
   }
-  prompts.sort((a, b) => a.at.localeCompare(b.at) || a.prompt.id.localeCompare(b.prompt.id));
+  prompts.sort(
+    (a, b) => Date.parse(a.at) - Date.parse(b.at) || a.prompt.id.localeCompare(b.prompt.id),
+  );
   return {
     personId,
     prompts: prompts.map((p) => p.prompt),

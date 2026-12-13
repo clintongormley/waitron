@@ -1,8 +1,8 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { CORE_MIGRATIONS, newId, parties, withTransaction, type Transaction } from "@waitron/db";
-import { seedDevice, seedNode, seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { CORE_MIGRATIONS, newId, withTransaction, type Transaction } from "@waitron/db";
+import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions } from "@waitron/identity";
 
@@ -14,8 +14,9 @@ import {
   requestSwap,
   acceptSwap,
   decideSwap,
+  readPlannedAttendanceShifts,
   type AttendanceDay,
-} from "@waitron/workforce";
+} from "./index.js";
 
 registerModulePermissions(WORKFORCE_PERMISSIONS);
 
@@ -24,18 +25,14 @@ const suite = useVenueDb({
 });
 const run = <T>(body: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, body);
 
-let anna: string, beth: string, carol: string, david: string;
-let nodeId: string, orderId: string, partyId: string;
+let anna: string, beth: string, carol: string;
 const day = (): AttendanceDay => ({
   businessDay: "2026-01-05",
   startAt: "2026-01-05T03:00:00.000Z",
   endAt: "2026-01-06T03:00:00.000Z",
 });
 
-async function planned(scope = day()) {
-  const { readPlannedAttendanceShifts } = await import("./attendance-facts.js");
-  return run((tx) => readPlannedAttendanceShifts(tx, scope));
-}
+const planned = (scope = day()) => run((tx) => readPlannedAttendanceShifts(tx, scope));
 
 beforeEach(async () => {
   await seedVenue(suite.db, {
@@ -44,27 +41,16 @@ beforeEach(async () => {
     dayCutover: "04:00",
     invoiceLocales: ["es"],
   });
-  nodeId = await seedNode(suite.db);
-  await seedDevice(suite.db);
+  await seedNode(suite.db);
   const people = await seedPersons(
     suite.db,
-    ["Anna", "Beth", "Carol", "David"].map((displayName) => ({
+    ["Anna", "Beth", "Carol"].map((displayName) => ({
       displayName,
       pinHash: "scrypt$00$00",
       role: "admin" as const,
     })),
   );
-  [anna, beth, carol, david] = people.map((r) => r.id) as [string, string, string, string];
-  partyId = newId();
-  orderId = newId();
-  await suite.db.insert(parties).values({ id: partyId, openedBy: david });
-  await seedWorkingOrder(suite.db, {
-    id: orderId,
-    source: "dashboard",
-    nodeId,
-    orderNumber: 1,
-    partyId,
-  });
+  [anna, beth, carol] = people.map((r) => r.id) as [string, string, string];
 });
 
 describe("planned attendance shifts", () => {

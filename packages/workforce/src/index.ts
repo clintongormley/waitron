@@ -7,7 +7,7 @@ export { attendanceAnswers } from "./schema/attendance-responses.js";
 export { enqueueAttendanceDay } from "./attendance-state.js";
 export { recordStaffActivity, readStaffActivityFacts } from "./staff-activity.js";
 export { processAttendanceDay } from "./end-of-day.js";
-export { retireObsoleteRotaQuestions } from "./attendance-rota.js";
+export { readPlannedAttendanceShifts, retireObsoleteRotaQuestions } from "./attendance-rota.js";
 export {
   upsertAttendanceQuestion,
   listPendingAttendanceQuestions,

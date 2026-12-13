@@ -408,7 +408,10 @@ export class MyHoursPanel extends LitElement {
     this.#commands.actionError = this.#commands.reasonRefusal = "";
     this.editorOpen = true;
   }
-  async #prompt(promptId: string, action: "confirm" | "edit" | "accept" | "disagree") {
+  async #prompt(
+    promptId: string,
+    action: "confirm" | "not-working" | "edit" | "accept" | "disagree",
+  ) {
     if (
       this.#blocked ||
       !this.questionsOpen ||
@@ -420,9 +423,13 @@ export class MyHoursPanel extends LitElement {
       return;
     const prompt = this.inbox?.prompts.find((p) => p.id === promptId);
     if (!prompt) return;
-    if (action === "confirm" && prompt.kind === "automatic-out" && prompt.questionId) {
+    // The server refuses "I wasn't working" where the card would not offer it, as it does on the till.
+    if (
+      prompt.questionId &&
+      ((action === "confirm" && prompt.kind === "automatic-out") || action === "not-working")
+    ) {
       void this.#commands.send({
-        action: "confirm",
+        action,
         questionId: prompt.questionId,
         commandId: crypto.randomUUID(),
         expectedRevision: this.inbox!.revision,
@@ -555,6 +562,13 @@ export class MyHoursPanel extends LitElement {
                   (p) => p.questionId === event.detail.questionId,
                 );
                 if (prompt) void this.#prompt(prompt.id, "confirm");
+              }}
+              @attendance-not-working=${(event: CustomEvent<{ questionId: string }>) => {
+                event.stopPropagation();
+                const prompt = this.inbox?.prompts.find(
+                  (p) => p.questionId === event.detail.questionId,
+                );
+                if (prompt) void this.#prompt(prompt.id, "not-working");
               }}
               @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
                 event.stopPropagation();

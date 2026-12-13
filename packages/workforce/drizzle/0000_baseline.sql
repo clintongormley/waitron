@@ -31,8 +31,8 @@ CREATE TABLE `attendance_answers` (
 	FOREIGN KEY (`authorized_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`question_id`,`person_id`) REFERENCES `attendance_questions`(`id`,`person_id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "attendance_answers_action_ck" CHECK("attendance_answers"."action" in ('confirm', 'request', 'propose', 'approve', 'decline', 'accept', 'disagree')),
-	CONSTRAINT "attendance_answers_entries_ck" CHECK(json_valid("attendance_answers"."entry_ids") and json_type("attendance_answers"."entry_ids") = 'array' and json_array_length("attendance_answers"."entry_ids") > 0)
+	CONSTRAINT "attendance_answers_action_ck" CHECK("attendance_answers"."action" in ('confirm', 'request', 'propose', 'approve', 'decline', 'accept', 'disagree', 'not-working')),
+	CONSTRAINT "attendance_answers_entries_ck" CHECK(json_valid("attendance_answers"."entry_ids") and json_type("attendance_answers"."entry_ids") = 'array' and (json_array_length("attendance_answers"."entry_ids") = 0) = ("attendance_answers"."action" = 'not-working'))
 );
 --> statement-breakpoint
 CREATE INDEX `attendance_answers_question_idx` ON `attendance_answers` (`person_id`,`question_id`);--> statement-breakpoint

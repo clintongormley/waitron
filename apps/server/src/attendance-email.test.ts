@@ -25,9 +25,10 @@ import {
   executeAttendanceCommand,
   readAttendanceInbox,
   retireObsoleteRotaQuestions,
+  readStaffActivityFacts,
+  readPlannedAttendanceShifts,
 } from "@waitron/workforce";
 import { recordAttendanceFact } from "./attendance-capture.js";
-import { readAttendanceFacts, readPlannedAttendanceShifts } from "./attendance-facts.js";
 import type { EmailDelivery } from "./email-delivery.js";
 import { attendanceReminderMail } from "./attendance-email.js";
 import { runMailPass, type MailSenderDeps, type MailTransport } from "./mail-sender.js";
@@ -370,7 +371,7 @@ describe("attendance_question queue owner", () => {
         day: day(date),
         nodeId,
         now,
-        facts: await readAttendanceFacts(tx, day(date)),
+        facts: await readStaffActivityFacts(tx, day(date)),
         planned: await readPlannedAttendanceShifts(tx, day(date)),
       }),
     );

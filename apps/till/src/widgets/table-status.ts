@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { type WtToast, baseStyles } from "@waitron/ui";
+import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -226,7 +227,7 @@ export function tableStatusNotice(tables: TableState[], party: TableParty | null
 
 /** How long a closed notice's spot keeps taking taps, so one aimed at its close as the notice
  * closes itself lands on nothing rather than the control beneath (A1792). */
-export const CLOSED_NOTICE_GUARD_MS = 800;
+export const CLOSED_NOTICE_GUARD_MS = MOVED_PRESS_GUARD_MS;
 
 /** The order's notice is shown once per party. */
 @customElement("till-table-status")

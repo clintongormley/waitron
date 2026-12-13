@@ -116,7 +116,7 @@ async function openQuestions(el: MyHoursPanel) {
 }
 async function answerQuestion(
   el: MyHoursPanel,
-  action: "confirm" | "edit" | "accept" | "disagree",
+  action: "confirm" | "not-working" | "edit" | "accept" | "disagree",
 ) {
   await openQuestions(el);
   const question = el.shadowRoot!.querySelector("workforce-attendance-questions")!;
@@ -430,6 +430,41 @@ it("does not authorise a forged summary target and uses only the current inbox r
   expect(sent[0]).toMatchObject({
     action: "confirm",
     questionId: "question",
+    expectedRevision: "inbox-current",
+  });
+});
+it("sends I wasn't working for a till-use question with the current inbox revision", async () => {
+  const tillUse = attendancePrompt({
+    id: "till-use",
+    questionId: "till-use",
+    personId: "p1",
+    businessDay: "2026-01-05",
+    kind: "missing-times",
+    automaticEntryId: null,
+    missingKinds: ["in", "out"],
+    history: [],
+    subject: { kind: "till-use", at: "2026-01-05T08:40:00.000Z", offsetMinutes: 60 },
+  });
+  const { el, sent } = await mount({
+    fetch: async (url, method, body) => {
+      if (url.endsWith("/inbox")) return { ...inbox(), prompts: [tillUse] };
+      if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" } });
+      if (method === "POST")
+        return {
+          commandId: (body as OwnAttendanceCommand).commandId,
+          entryIds: [],
+          replayed: false,
+        };
+      return { available: false, canExportAll: false };
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "not-working");
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({
+    action: "not-working",
+    questionId: "till-use",
+    commandId: expect.any(String),
     expectedRevision: "inbox-current",
   });
 });

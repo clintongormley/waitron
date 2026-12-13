@@ -18,6 +18,7 @@ import { readAttendanceRevision } from "./attendance-responses.js";
 import { upsertAttendanceQuestion, mergeAttendanceQuestions } from "./attendance-questions.js";
 import { attendanceQuestions } from "./schema/attendance.js";
 import * as api from "./index.js";
+import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import type { AttendanceCommandPayload } from "./attendance-contract.js";
 
 const suite = useVenueDb({
@@ -892,4 +893,134 @@ it("adds each finished day's worked and break minutes when totals are asked for"
     ].sort((a, b) => (a[0] as string).localeCompare(b[0] as string)),
   );
   expect((await queue()).finishedDays[0]).not.toHaveProperty("workedMinutes");
+});
+
+it("lists questions by when their event happened and says what each till use or rota shift was", async () => {
+  const attendanceDayId = await seedAttendanceDay(suite.db, {
+    businessDay: "2026-01-05",
+    startAt: "2026-01-05T04:00:00Z",
+    endAt: "2026-01-06T04:00:00Z",
+  });
+  const roster = await insertRosterVersion(suite.db, {});
+  await suite.db.run(
+    sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${roster}`,
+  );
+  const rotaShift = await insertDraftShift(suite.db, {
+    personId,
+    startsAt: "2026-01-05T12:00:00Z",
+    endsAt: "2026-01-05T15:00:00Z",
+    startsOffsetMinutes: 60,
+    endsOffsetMinutes: 60,
+    rosterVersionId: roster,
+  });
+  const input = { nodeId, personId, offsetMinutes: 60, origin };
+  await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T17:00:00Z" }));
+  const openEntryId = (await readRecordedEntries(suite.db, { personId }))[0]!.entryId;
+  const automaticEntryId = await run((tx) =>
+    backend.recordAutomaticClose(tx, { ...input, openEntryId, at: "2026-01-05T20:20:00Z" }),
+  );
+  const ids = {
+    automatic: "00000000-0000-7000-8000-000000000001",
+    gone: "00000000-0000-7000-8000-000000000002",
+    rota: "00000000-0000-7000-8000-000000000003",
+    till: "00000000-0000-7000-8000-000000000004",
+    unknown: "00000000-0000-7000-8000-000000000005",
+  };
+  // Half a second after the rota shift starts: written later in time, but earlier as text.
+  const use = "2026-01-05T12:00:00.500Z";
+  const row = (id: string, shiftKey: string, evidenceKeys: string[]) => ({
+    id,
+    personId,
+    attendanceDayId,
+    shiftKey,
+    kind: "missing-times" as const,
+    missingKinds: ["in" as const, "out" as const],
+    openEntryId: null,
+    automaticEntryId: null,
+    evidenceKeys,
+    createdAt: now.toISOString(),
+  });
+  await suite.db.insert(attendanceQuestions).values([
+    {
+      ...row(ids.automatic, `in:${openEntryId}`, [
+        "order:staff:r0:latest:2026-01-05T20:20:00.000Z",
+      ]),
+      kind: "automatic-out",
+      missingKinds: [],
+      openEntryId,
+      automaticEntryId,
+    },
+    row(ids.gone, "rota:no-such-shift", []),
+    row(ids.unknown, "activity:2026-01-05:after:other", ["order:last"]),
+    row(ids.rota, `rota:${rotaShift}`, []),
+    row(ids.till, "activity:2026-01-05:after:start", [
+      `order:staff:r1:first:${use}`,
+      "order:staff:r1:latest:2026-01-05T18:30:00.000Z",
+    ]),
+  ]);
+  const { prompts } = await inbox();
+  expect(prompts.map((p) => p.id)).toEqual([
+    ids.gone,
+    ids.unknown,
+    ids.rota,
+    ids.till,
+    ids.automatic,
+  ]);
+  expect(prompts.map((p) => p.subject)).toEqual([
+    undefined,
+    undefined,
+    {
+      kind: "rota-shift",
+      startsAt: "2026-01-05T12:00:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-01-05T15:00:00Z",
+      endsOffsetMinutes: 60,
+    },
+    { kind: "till-use", at: use, offsetMinutes: 60 },
+    undefined,
+  ]);
+  expect(prompts[0]).not.toHaveProperty("subject");
+});
+
+it("lists a manager's proposal by the time of its earliest entry, not that time's spelling", async () => {
+  const attendanceDayId = await seedAttendanceDay(suite.db, {
+    businessDay: "2026-01-05",
+    startAt: "2026-01-05T04:00:00Z",
+    endAt: "2026-01-06T04:00:00Z",
+  });
+  const { end } = await shift();
+  const proposed = await send(
+    {
+      action: "propose",
+      personId,
+      changes: [{ target: { entryId: end }, at: "2026-01-05T17:00:00.500Z", offsetMinutes: 0 }],
+      reason: "Check finish",
+    },
+    manager,
+  );
+  const [question] = await suite.db
+    .insert(attendanceQuestions)
+    .values({
+      personId,
+      attendanceDayId,
+      shiftKey: "activity:2026-01-05:after:start",
+      kind: "missing-times",
+      missingKinds: ["in", "out"],
+      evidenceKeys: ["order:staff:r1:first:2026-01-05T17:00:00.200Z"],
+      createdAt: now.toISOString(),
+    })
+    .returning({ id: attendanceQuestions.id });
+  const inputs = await run((tx) => readAttendanceInboxInputs(tx, personId));
+  // The proposal's earliest entry, the 17:00 finish, spelled without milliseconds sorts as text
+  // after its correction's 17:00:00.500Z and the till use's 17:00:00.200Z.
+  const spelled: Record<string, string> = {
+    [end]: "2026-01-05T17:00:00Z",
+    [proposed.entryIds[0]!]: "2026-01-05T17:00:00.500Z",
+  };
+  const recorded = (await readRecordedEntries(suite.db, { personId })).map((e) => ({
+    ...e,
+    eventAt: spelled[e.entryId] ?? e.eventAt,
+  }));
+  const { prompts } = projectAttendanceInboxWork(personId, recorded, inputs);
+  expect(prompts.map((p) => p.id)).toEqual([proposed.entryIds[0], question!.id]);
 });

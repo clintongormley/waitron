@@ -327,7 +327,9 @@ el trabajo. Pulsa **Ahora no** para abrir el TPV sin registrar ninguna de estas 
 
 Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece al pulsar
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
-**Corregir mis horas** para cambiar o añadir un fichaje. Si un responsable propone fichajes que
+**Corregir mis horas** para cambiar o añadir un fichaje. Si Waitron pregunta por una vez que usaste
+la caja fuera de tus horas fichadas, o por un turno del cuadrante sin entrada ni salida, pulsa
+**No estaba trabajando** si no lo estabas: la pregunta se cierra y tus horas no cambian. Si un responsable propone fichajes que
 faltan, revísalos y pulsa **Aceptar** o **No estoy de acuerdo**. Pulsa **Responder más tarde** para
 fichar ya. Las preguntas vuelven en tu próxima entrada. Tu nombre en **Más** y **Mis horas**
 en **Tú** muestran cuántas quedan.

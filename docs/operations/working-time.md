@@ -1,15 +1,17 @@
 # Clocking, corrections and working-time exports
 
 Use a device that allows clocking. When you sign in, choose **Clock in**, or **Not now** to
-use the till without clocking in. During your shift, open **More** to start or end a break, open **My hours** (inside **Your
-time** when it appears), or **Clock out**. Clocking out
-also signs you out.
+use the till without clocking in. During your shift, open **More** to start or end a break, open
+**My hours** in **You**, or **Clock out**. Clocking out also signs you out.
 
 ## Fix a missing or incorrect time
 
 Answer working-time questions when you choose **Clock in**; **Answer later** clocks you in and
 asks again at your next clock-in. For an automatic clock-out, choose
-**That's right**, or **Fix my hours** to request another time. For another correction,
+**That's right**, or **Fix my hours** to request another time. For a till use outside your
+clocked hours, or a rota shift with no clock-in or clock-out, **I wasn't working** closes the
+question and changes no hours. It answers only the till use or shift that question names: another
+till use outside your clocked hours that day gets a question of its own. For another correction,
 open **My hours**, select the day and choose **Fix my hours**. Enter the corrected times
 and the reason, then send the request.
 

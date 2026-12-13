@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2553b0a8-bf6f-4f0a-88d8-c2953cecc992",
+  "id": "96542b85-3b34-4fd1-a697-b905d8ded223",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -272,11 +272,11 @@
       "checkConstraints": {
         "attendance_answers_action_ck": {
           "name": "attendance_answers_action_ck",
-          "value": "\"attendance_answers\".\"action\" in ('confirm', 'request', 'propose', 'approve', 'decline', 'accept', 'disagree')"
+          "value": "\"attendance_answers\".\"action\" in ('confirm', 'request', 'propose', 'approve', 'decline', 'accept', 'disagree', 'not-working')"
         },
         "attendance_answers_entries_ck": {
           "name": "attendance_answers_entries_ck",
-          "value": "json_valid(\"attendance_answers\".\"entry_ids\") and json_type(\"attendance_answers\".\"entry_ids\") = 'array' and json_array_length(\"attendance_answers\".\"entry_ids\") > 0"
+          "value": "json_valid(\"attendance_answers\".\"entry_ids\") and json_type(\"attendance_answers\".\"entry_ids\") = 'array' and (json_array_length(\"attendance_answers\".\"entry_ids\") = 0) = (\"attendance_answers\".\"action\" = 'not-working')"
         }
       }
     },

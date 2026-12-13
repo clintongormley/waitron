@@ -12,8 +12,12 @@ import type {
   AttendanceFact,
   AttendanceQuestion,
 } from "./attendance-types.js";
-import { assertAttendanceDay } from "./attendance-state.js";
+import { assertAttendanceDay, enqueueAttendanceDay } from "./attendance-state.js";
+import { readStaffActivityFacts } from "./staff-activity.js";
+import { readPlannedAttendanceShifts, retireObsoleteRotaQuestions } from "./attendance-rota.js";
 import { mergeAttendanceQuestions, upsertAttendanceQuestion } from "./attendance-questions.js";
+import { readNotWorkingAnswers } from "./attendance-not-working.js";
+import { compareFacts, factEvidence, isStaffEvidence, staffEndpoint } from "./attendance-keys.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { WorkforceBackend } from "./clocking.js";
@@ -35,7 +39,7 @@ type Interval = {
   effectiveEnd?: TimeEntryRecord;
 };
 const invalid = (reason: string) => new AppError("attendance.invalid", { reason });
-const evidence = (facts: readonly AttendanceFact[]) => facts.map((f) => `${f.source}:${f.key}`);
+const evidence = (facts: readonly AttendanceFact[]) => facts.map(factEvidence);
 const instant = (at: string) => Date.parse(at);
 
 function intervalsFor(entries: readonly TimeEntryRecord[]): Interval[] {
@@ -124,10 +128,8 @@ export async function processAttendanceDay(
             instant(f.at) < instant(instant(p.endsAt) > instant(endAt) ? overnightEnd : p.endsAt),
         ),
     );
-  const endpointIdentity = (key: string) =>
-    key.replace(/^(order:staff:[^:]+:(?:first|latest)):.*$/, "$1");
   const currentEndpoints = new Set(
-    facts.map((f) => `${f.personId}:${endpointIdentity(`${f.source}:${f.key}`)}`),
+    facts.map((f) => `${f.personId}:${staffEndpoint(factEvidence(f))}`),
   );
   const gapsToCheck = await tx
     .select()
@@ -146,8 +148,8 @@ export async function processAttendanceDay(
       question.evidenceKeys.length &&
       question.evidenceKeys.every(
         (key) =>
-          key.startsWith("order:staff:") &&
-          !currentEndpoints.has(`${question.personId}:${endpointIdentity(key)}`),
+          isStaffEvidence(key) &&
+          !currentEndpoints.has(`${question.personId}:${staffEndpoint(key)}`),
       )
     ) {
       await tx
@@ -171,6 +173,7 @@ export async function processAttendanceDay(
           ]),
         ].sort()
       : [input.personId];
+  const notWorkingFor = await readNotWorkingAnswers(tx, work.id, input.personId);
   const result: AttendanceDayResult = { automaticEntryIds: [], questionIds: [] };
   const deferred: { id: string; at: string }[] = [];
   const backend = new WorkforceBackend();
@@ -233,13 +236,11 @@ export async function processAttendanceDay(
       await mergeResult(q.id, id);
       id = q.id;
     }
-    const identities = new Set([...keys].map(endpointIdentity));
+    const identities = new Set([...keys].map(staffEndpoint));
     const displaced = prior.filter(
       (q) =>
         q.attendanceDayId !== work.id &&
-        q.evidenceKeys.some(
-          (key) => key.startsWith("order:staff:") && identities.has(endpointIdentity(key)),
-        ),
+        q.evidenceKeys.some((key) => isStaffEvidence(key) && identities.has(staffEndpoint(key))),
     );
     for (const q of [...retired, ...displaced]) {
       const attempted = await attendanceMailAttempted(tx, q.id);
@@ -253,7 +254,8 @@ export async function processAttendanceDay(
     const live = liveClockEntries(entries).sort(compareEvents);
     const effective = effectiveClockEntries(entries).sort(compareEvents);
     const intervals = intervalsFor(entries);
-    const ownFacts = facts.filter((f) => f.personId === personId);
+    const notWorking = notWorkingFor(personId);
+    const ownFacts = facts.filter((f) => f.personId === personId && !notWorking.answeredFact(f));
     const answered = new Set(
       (
         await tx
@@ -373,12 +375,7 @@ export async function processAttendanceDay(
       }
       const last = eligible
         .filter((f) => f.at > start.eventAt)
-        .sort(
-          (a, b) =>
-            instant(a.at) - instant(b.at) ||
-            a.source.localeCompare(b.source) ||
-            a.key.localeCompare(b.key),
-        )
+        .sort(compareFacts)
         .at(-1);
       const effectiveLatest = effective.at(-1),
         liveLatest = live.at(-1);
@@ -446,6 +443,8 @@ export async function processAttendanceDay(
         }
         continue;
       }
+      // Its till uses fall to the gaps below.
+      if (notWorking.answeredShift(p)) continue;
       const rotaFacts = ownFacts.filter(
         (f) =>
           !covered.has(f) &&
@@ -470,7 +469,8 @@ export async function processAttendanceDay(
       group.push(f);
       gaps.set(key, group);
     }
-    for (const [key, gapFacts] of gaps) await addQuestion(personId, key, gapFacts);
+    for (const [key, gapFacts] of gaps)
+      await addQuestion(personId, notWorking.keyFor(key, gapFacts), gapFacts);
   }
   if (input.personId === undefined)
     await tx
@@ -481,4 +481,28 @@ export async function processAttendanceDay(
       })
       .where(eq(attendanceDays.id, work.id));
   return result;
+}
+
+/** Checks one person's day again now, so what an answer left unasked is asked straight away. */
+export async function recheckAttendanceDay(
+  tx: Transaction,
+  scope: { nodeId: string; personId: string; attendanceDayId: string; now: Date },
+): Promise<void> {
+  const [work] = await tx
+    .select()
+    .from(attendanceDays)
+    .where(eq(attendanceDays.id, scope.attendanceDayId));
+  const day = { businessDay: work!.businessDay, startAt: work!.startAt, endAt: work!.endAt };
+  // An answer can reopen a rota question merged into its card after that shift left the rota.
+  await retireObsoleteRotaQuestions(tx, day);
+  // The day cannot be checked before it ends; marking it changed leaves it to the end-of-day check.
+  if (scope.now.getTime() < instant(day.endAt)) return enqueueAttendanceDay(tx, day);
+  await processAttendanceDay(tx, {
+    day,
+    nodeId: scope.nodeId,
+    personId: scope.personId,
+    now: scope.now,
+    facts: await readStaffActivityFacts(tx, day),
+    planned: await readPlannedAttendanceShifts(tx, day),
+  });
 }

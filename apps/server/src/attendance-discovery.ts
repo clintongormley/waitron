@@ -11,9 +11,10 @@ import {
   type AttendanceDayResult,
   rosterVersions,
   shifts,
+  readStaffActivityFacts,
+  readPlannedAttendanceShifts,
 } from "@waitron/workforce";
 import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
-import { readAttendanceFacts, readPlannedAttendanceShifts } from "./attendance-facts.js";
 import { readTillClockState, type TillClockState } from "./till-clock-state.js";
 
 /** The state it read, or `null` when it reconciled a day and the caller must read it again. */
@@ -51,7 +52,7 @@ export async function reconcileAttendanceDay(
     nodeId: scope.nodeId,
     personId: scope.personId,
     now: at,
-    facts: await readAttendanceFacts(tx, day),
+    facts: await readStaffActivityFacts(tx, day),
     planned: await readPlannedAttendanceShifts(tx, day),
   });
 }

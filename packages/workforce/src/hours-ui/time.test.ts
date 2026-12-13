@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatScheduledShift } from "./time.js";
+import { formatScheduledShift, rotaRangeLabel } from "./time.js";
 
 describe("formatScheduledShift", () => {
   it.each([
@@ -17,5 +17,22 @@ describe("formatScheduledShift", () => {
         locale,
       ),
     ).toEqual({ date, timeRange: "22:00–02:00 (+1)" });
+  });
+});
+
+describe("rotaRangeLabel", () => {
+  const shift = {
+    startsAt: "2026-12-07T16:00:00Z",
+    startsOffsetMinutes: 60,
+    endsAt: "2026-12-08T00:30:00Z",
+    endsOffsetMinutes: 60,
+  };
+
+  it("shows each end at its own saved offset, marking an end on a later day", () => {
+    expect(rotaRangeLabel(shift, "2026-12-07")).toBe("17:00–01:30 (+1)");
+  });
+
+  it("marks the start too when it falls on another day than the one asked about", () => {
+    expect(rotaRangeLabel(shift, "2026-12-06")).toBe("17:00 (+1)–01:30 (+2)");
   });
 });

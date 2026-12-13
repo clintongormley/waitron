@@ -52,6 +52,7 @@ const base = { commandId: id, expectedRevision: "revision" };
 const change = { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 };
 it.each([
   { ...base, action: "confirm", questionId: id },
+  { ...base, action: "not-working", questionId: id },
   {
     ...base,
     action: "request",
@@ -68,6 +69,8 @@ it.each([
   { ...base, action: "propose", personId: id, changes: [change], reason: "Check" },
   { ...base, action: "confirm", questionId: id, override: { personId: id, pin: "1234" } },
   { ...base, action: "confirm", questionId: id, personId: id },
+  { ...base, action: "not-working", questionId: id, override: { personId: id, pin: "1234" } },
+  { ...base, action: "not-working", questionId: id, personId: id },
   { ...base, action: "accept", itemId: id, authorizedByPersonId: id },
   { ...base, action: "disagree", itemId: id, reason: "" },
   null,

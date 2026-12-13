@@ -34,6 +34,8 @@ import {
   answerForQuestion,
   reconcileAttendanceResponses,
 } from "./attendance-question-responses.js";
+import { closeNotWorking, mayAnswerNotWorking } from "./attendance-not-working.js";
+import { recheckAttendanceDay } from "./end-of-day.js";
 import "./errors.js";
 
 function invalid(reason: string): never {
@@ -76,9 +78,9 @@ async function normalize(
   tx: Transaction,
   command: AttendanceCommand,
 ): Promise<AttendanceCommandPayload> {
-  if (command.action === "confirm")
+  if (command.action === "confirm" || command.action === "not-working")
     return {
-      action: "confirm",
+      action: command.action,
       questionId: (await canonicalQuestion(tx, command.questionId)).question.id,
     };
   if (command.action === "request" || command.action === "propose") {
@@ -218,7 +220,9 @@ export async function executeAttendanceCommand(
   )
     invalid("command_reused");
   const questionId =
-    payload.action === "confirm" || payload.action === "request" ? payload.questionId : null;
+    payload.action === "confirm" || payload.action === "not-working" || payload.action === "request"
+      ? payload.questionId
+      : null;
   const asked = questionId === null ? undefined : await canonicalQuestion(tx, questionId);
   const question = asked?.question;
   const found =
@@ -235,6 +239,8 @@ export async function executeAttendanceCommand(
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
     throw new AppError("attendance.not_pending", { entryId: question.id });
+  if (payload.action === "not-working" && !(await mayAnswerNotWorking(tx, question!)))
+    invalid("not_till_use_or_rota");
   const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
   if (asked && date !== undefined && date !== asked.businessDay) invalid("target_scope");
@@ -272,7 +278,10 @@ export async function executeAttendanceCommand(
     }
   }
   let entryIds: string[];
-  if (payload.action === "confirm") {
+  if (payload.action === "not-working") {
+    await closeNotWorking(tx, question!, input.now);
+    entryIds = [];
+  } else if (payload.action === "confirm") {
     if (!question || question.kind !== "automatic-out") invalid("not_automatic");
     entryIds = [
       await confirmAutomaticEntry(tx, {
@@ -421,5 +430,12 @@ export async function executeAttendanceCommand(
     createdAt: input.now.toISOString(),
   });
   await reconcileAttendanceResponses(tx, personId);
+  if (payload.action === "not-working")
+    await recheckAttendanceDay(tx, {
+      nodeId: input.nodeId,
+      personId,
+      attendanceDayId: question!.attendanceDayId,
+      now: input.now,
+    });
   return { commandId: command.commandId, entryIds, replayed: false };
 }
