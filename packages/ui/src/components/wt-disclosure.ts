@@ -88,7 +88,7 @@ export class WtDisclosure extends LitElement {
         width: 100%;
         padding: 0 var(--wt-space-4);
         border: 0;
-        background: transparent;
+        background: var(--wt-disclosure-header-bg, transparent);
         color: var(--wt-color-text);
         font: inherit;
         text-align: start;
@@ -107,7 +107,7 @@ export class WtDisclosure extends LitElement {
 
       @media (hover: none) {
         :host(:not([has-error])) .header:hover:not(:focus-visible) {
-          background: transparent;
+          background: var(--wt-disclosure-header-bg, transparent);
         }
       }
 

@@ -13,9 +13,19 @@ test.each([
   [
     "a leading triangle",
     '<wt-disclosure heading="Done" leading-marker><p>body</p></wt-disclosure>',
+    "rgba(0, 0, 0, 0)",
   ],
-  ["a trailing chevron", '<wt-disclosure heading="Dishes"><p>body</p></wt-disclosure>'],
-])("tapping a disclosure with %s leaves the header at its resting colour", async (_, markup) => {
+  [
+    "a trailing chevron",
+    '<wt-disclosure heading="Dishes"><p>body</p></wt-disclosure>',
+    "rgba(0, 0, 0, 0)",
+  ],
+  [
+    "a white header on the page background",
+    '<wt-disclosure heading="Tables" style="--wt-disclosure-header-bg: white"><p>body</p></wt-disclosure>',
+    "rgb(255, 255, 255)",
+  ],
+])("tapping a disclosure with %s keeps its resting colour", async (_, markup, colour) => {
   const el = await mount(markup);
   const button = el.shadowRoot!.querySelector("button")!;
   const resting = getComputedStyle(button).backgroundColor;
@@ -35,5 +45,6 @@ test.each([
   await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
   expect(matchMedia("(hover: none)").matches).toBe(true);
   await expect.poll(() => button.matches(":hover")).toBe(true);
-  expect(getComputedStyle(button).backgroundColor).toBe(resting);
+  expect(getComputedStyle(button).backgroundColor).toBe(colour);
+  expect(resting).toBe(colour);
 });
