@@ -35,7 +35,7 @@
     "@waitron/verifactu": "^0.3.0",
     "drizzle-orm": "^0.45.4",
     "fontkit": "2.0.4",
-    "hono": "^4.13.23",
+    "hono": "^5.0.1",
     "lit": "^3.2.0",
     "node-forge": "^1.4.4",
     "pdf-lib": "1.17.1",
