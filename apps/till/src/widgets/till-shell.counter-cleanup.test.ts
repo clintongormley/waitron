@@ -276,7 +276,7 @@ it.each([
     await page.viewport(width, 800);
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: width < 600 ? "phone" : "till",
+        formFactor: width < 600 ? "phone-portrait" : "till",
         activeScreen: "counter",
         showCounter: true,
         operatorName: "Ana",

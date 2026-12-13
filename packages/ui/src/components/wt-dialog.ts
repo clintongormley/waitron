@@ -5,7 +5,13 @@ import { baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
-import { endLeaving, layerGone, leaveLayer, windowOpening } from "../leaving-layer.js";
+import {
+  endLeaving,
+  layerGone,
+  layerLeaving,
+  leaveLayer,
+  windowOpening,
+} from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
 import type { WtTopBar } from "./wt-top-bar.js";
@@ -444,15 +450,17 @@ export class WtDialog extends LitElement {
 
   /** A rising `wt-full-screen-panel` in it, or else the dialog itself, which a sheet's page can
    * give a slide. */
-  #sheet(): Element {
-    return this.querySelector("wt-full-screen-panel[rising]") ?? this.dialog;
+  #sheet(): HTMLElement {
+    return this.querySelector<HTMLElement>("wt-full-screen-panel[rising]") ?? this.dialog;
   }
 
   /** If Escape asked for this close, closes the window now, no longer modal, and keeps it drawn,
-   * inert, while its sheet slides away; answers what settles once it has gone. A page that takes
-   * this window out of the page itself on Escape asks this first. */
+   * inert, while its sheet slides away; answers what settles once it has gone, as it does while
+   * that slide runs. A page that takes this window out of the page itself on Escape asks this
+   * first. */
   slideAway(): Promise<void> | undefined {
     const dialog = this.dialog;
+    if (dialog && layerLeaving(dialog)) return layerGone(dialog);
     if (!this.#escaped || !dialog?.open) return undefined;
     this.#escaped = false;
     if (this.open) {
@@ -464,10 +472,13 @@ export class WtDialog extends LitElement {
     dialog.close();
     dialog.popover = "manual";
     dialog.showPopover();
+    // Shown again at once, the dialog is not sent its native close.
+    queueMicrotask(() => this.onClose());
     const sheet = this.#sheet();
     // Shown again, it would start its slide in afresh, from below.
     for (const run of [...dialog.getAnimations({ subtree: true }), ...sheet.getAnimations()])
-      if ([dialog, sheet].includes((run.effect as KeyframeEffect).target!)) run.finish();
+      if ([dialog, sheet].some((each) => each === (run.effect as KeyframeEffect).target))
+        run.finish();
     leaveLayer(dialog, sheet);
     const gone = layerGone(dialog);
     if (gone) void gone.then(() => dialog.removeAttribute("popover"));

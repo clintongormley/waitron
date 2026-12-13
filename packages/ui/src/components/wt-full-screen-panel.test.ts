@@ -280,8 +280,11 @@ test.each([
     try {
       const { dialog, native, panel, behind } = await risingInWindow(beforeClose);
       const { top, left } = panel.getBoundingClientRect();
+      const closes = vi.fn();
+      dialog.addEventListener("wt-close", closes);
       await userEvent.keyboard("{Escape}");
-      await vi.waitFor(() => expect(dialog.open).toBe(false));
+      await vi.waitFor(() => expect(closes).toHaveBeenCalledOnce());
+      expect(dialog.open).toBe(false);
       expect(native.matches(":modal")).toBe(false);
       expect([native.matches(":popover-open"), native.inert]).toEqual([true, true]);
       expect(transitionsOf(panel)).toEqual([

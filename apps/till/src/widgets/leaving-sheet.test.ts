@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { LitElement, html, nothing, render } from "lit";
 import { applyTokens, type WtDialog, type WtStepSheet } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { leavingSheet } from "./leaving-sheet.js";
@@ -179,4 +180,63 @@ it("taken out of the page halfway and given nothing again while out, holds nothi
   await host.updateComplete;
   owner.append(host);
   await expect.poll(() => hostSheet(host)).toBeNull();
+});
+
+/** Draws a modal sheet, or a window holding a rising panel, that the owner takes out on Escape. */
+async function shownWindow(kind: "modal sheet" | "panel window") {
+  const close = () => drawNothing();
+  draw(
+    kind === "modal sheet"
+      ? html`<wt-step-sheet open modal heading="Seated today" @wt-step-sheet-dismiss=${close}
+          ><button>Done</button></wt-step-sheet
+        >`
+      : html`<wt-dialog open heading="PIN" .beforeClose=${async () => (close(), false)}
+          ><wt-full-screen-panel rising body-label="PIN"
+            ><button>Done</button></wt-full-screen-panel
+          ></wt-dialog
+        >`,
+  );
+  const host = owner.querySelector<HTMLElement>("wt-step-sheet, wt-dialog")!;
+  await (host as WtDialog).updateComplete;
+  const dialog = (
+    kind === "modal sheet" ? host.shadowRoot!.querySelector<WtDialog>("wt-dialog")! : host
+  ) as WtDialog;
+  await dialog.updateComplete;
+  const native = dialog.shadowRoot!.querySelector("dialog")!;
+  const sheet = (dialog.querySelector("wt-full-screen-panel") ?? native) as HTMLElement;
+  for (const run of [...native.getAnimations({ subtree: true }), ...sheet.getAnimations()])
+    run.finish();
+  return { host, dialog, native, sheet };
+}
+
+it.each(["modal sheet", "panel window"] as const)(
+  "a %s its owner takes out on Escape is closed at once and kept, inert, until it has slid away",
+  async (kind) => {
+    const { host, dialog, native, sheet } = await shownWindow(kind);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(native.matches(":modal")).toBe(false));
+    expect(dialog.open).toBe(false);
+    expect([host.isConnected, host.inert, native.matches(":popover-open")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(sheet.getAnimations().length).toBeGreaterThan(0);
+    for (const run of [...native.getAnimations({ subtree: true }), ...sheet.getAnimations()])
+      run.finish();
+    await vi.waitFor(() => expect(host.isConnected).toBe(false));
+  },
+);
+
+it("a window its owner takes out on its own button goes at once", async () => {
+  const { host } = await shownWindow("modal sheet");
+  drawNothing();
+  expect(host.isConnected).toBe(false);
+});
+
+it("a window its owner takes out on Escape goes at once with reduced motion", async () => {
+  await commands.emulateReducedMotion(true);
+  const { host } = await shownWindow("panel window");
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(host.isConnected).toBe(false));
 });

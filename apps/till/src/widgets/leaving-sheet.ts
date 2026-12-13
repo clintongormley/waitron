@@ -1,7 +1,7 @@
 import { noChange, nothing } from "lit";
 import { AsyncDirective, type ChildPart, directive } from "lit/async-directive.js";
 import { setCommittedValue } from "lit/directive-helpers.js";
-import type { WtRowActions, WtStepSheet } from "@waitron/ui";
+import type { WtDialog, WtRowActions, WtStepSheet } from "@waitron/ui";
 import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
 import { layerGone } from "@waitron/ui/src/leaving-layer.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -70,12 +70,23 @@ class LeavingSheet extends HeldAsItGoes {
     const sheet = (host?.matches(own) ? host : host?.shadowRoot?.querySelector(own)) as
       WtStepSheet | WtRowActions | null | undefined;
     const layer = menuLayerOf(sheet ?? null);
-    if (!host || !sheet || layer === null) return undefined;
+    // A modal sheet, or what draws a window, has no layer of its own: its window slides.
+    const window =
+      layer === null
+        ? ([host, host?.shadowRoot, sheet?.shadowRoot]
+            .map((at) =>
+              at instanceof Element && at.matches("wt-dialog")
+                ? at
+                : at?.querySelector("wt-dialog"),
+            )
+            .find((each) => each) as WtDialog | null | undefined)
+        : undefined;
+    if (!host || (!window && layer === null)) return undefined;
     // Closing would hand focus back, which is the owner's to place, as for a sheet taken out.
     const focused = deepActiveElement();
     if (composedContains(host, focused)) (focused as HTMLElement).blur();
-    sheet.hide();
-    const gone = layerGone(layer);
+    const gone = window ? window.slideAway() : (sheet!.hide(), layerGone(layer!));
+    if (window) sheet?.hide();
     if (gone === undefined) return undefined;
     host.toggleAttribute("inert", true);
     for (const each of beside) each.remove();
@@ -85,5 +96,6 @@ class LeavingSheet extends HeldAsItGoes {
 
 /** A step sheet or menu sheet, or the element drawing one, whose owner takes it out by drawing
  * `nothing`: the sheet closes at once, and stays in the page, inert, until it has slid away.
- * Anything the owner draws after it, a manager's PIN window, goes at once. */
+ * Anything the owner draws after it, a manager's PIN window, goes at once. A window
+ * (`wt-dialog`), or what draws one, slides away only when Escape closed it. */
 export const leavingSheet = directive(LeavingSheet);

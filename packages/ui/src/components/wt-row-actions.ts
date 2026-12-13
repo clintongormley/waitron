@@ -314,9 +314,10 @@ export class WtRowActions extends LitElement {
   /** While a sheet is open, takes over the closes the browser would make at once (a tap outside
    * it, Escape from outside it, a window opening), so the sheet slides away from those too. */
   #watchBrowserCloses(open: boolean): void {
-    for (const type of ["pointerdown", "pointerup"])
-      document[open ? "addEventListener" : "removeEventListener"](type, this.#onPagePress, true);
-    document[open ? "addEventListener" : "removeEventListener"]("keydown", this.#onPageEscape);
+    const watch = open ? document.addEventListener : document.removeEventListener;
+    for (const type of ["pointerdown", "pointerup"] as const)
+      watch.call(document, type, this.#onPagePress as EventListener, true);
+    watch.call(document, "keydown", this.#onPageEscape as EventListener);
     this.#stopWatchingWindows?.();
     this.#stopWatchingWindows = open ? onWindowOpening(this.#leaveUnder) : undefined;
   }

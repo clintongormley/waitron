@@ -433,8 +433,8 @@ export class FloorTableDialogs {
       },
     )}
     ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")}
-    ${leavingSheet(this.#detailsSheet())} ${layoutEdits.seatsPrompt()} ${layoutEdits.splitJoined()}
-    ${this.#renameWindow()} ${layoutEdits.joinWith()} ${deliveryMove.render()}
-    ${bookingMove.render()}`;
+    ${leavingSheet(this.#detailsSheet())} ${leavingSheet(layoutEdits.seatsPrompt())}
+    ${leavingSheet(layoutEdits.splitJoined())} ${this.#renameWindow()} ${layoutEdits.joinWith()}
+    ${leavingSheet(deliveryMove.render())} ${leavingSheet(bookingMove.render())}`;
   }
 }

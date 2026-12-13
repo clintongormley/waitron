@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import { TickingClock, baseStyles } from "@waitron/ui";
 import {
   formatDayLength,
@@ -237,14 +238,16 @@ export function renderClockOutSheet(
   api: Pick<AttendanceApi, "getAttendanceDay">,
   state: TillClockState | null,
   close: (confirmed: boolean) => void,
-) {
-  if (state === null || state.state === "out") return nothing;
-  return html`<till-clock-out-sheet
-    .api=${api}
-    .clockState=${state}
-    @clock-out-dismiss=${() => close(false)}
-    @clock-out-confirm=${() => close(true)}
-  ></till-clock-out-sheet>`;
+): unknown {
+  if (state === null || state.state === "out") return leavingSheet(nothing);
+  return leavingSheet(
+    html`<till-clock-out-sheet
+      .api=${api}
+      .clockState=${state}
+      @clock-out-dismiss=${() => close(false)}
+      @clock-out-confirm=${() => close(true)}
+    ></till-clock-out-sheet>`,
+  );
 }
 
 declare global {
