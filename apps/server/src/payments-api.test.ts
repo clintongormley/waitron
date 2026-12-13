@@ -3715,6 +3715,7 @@ describe("Prepare reader check", () => {
     sumup: (url: URL, init: RequestInit | undefined) => Response | Promise<Response> = () => {
       throw new Error("Unexpected SumUp request");
     },
+    provider = SUMUP_CARD_PROVIDER,
   ) {
     const venue = await seedVenueWithStaff();
     const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
@@ -3723,7 +3724,7 @@ describe("Prepare reader check", () => {
         return Response.json({ items: [{ resource_id: "MC", resource: { name: "Bar" } }] });
       return sumup(url, init);
     });
-    const app = mountApp(venue, [SUMUP_CARD_PROVIDER], suite.db, {
+    const app = mountApp(venue, [provider], suite.db, {
       onboardingIntent: "prepare",
       ...options,
       fetch,
@@ -3774,6 +3775,16 @@ describe("Prepare reader check", () => {
     const response = await check.start();
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "membership.not_primary" } });
+    expect(check.fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reader check when the provider has no check operation", async () => {
+    const readers = { ...SUMUP_CARD_PROVIDER.readers };
+    delete readers.check;
+    const check = await prepareCheck({}, undefined, { ...SUMUP_CARD_PROVIDER, readers });
+    const response = await check.start();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "reader.check_unsupported" } });
     expect(check.fetch).not.toHaveBeenCalled();
   });
 

@@ -82,7 +82,7 @@ export function mountPaymentsReaderCheckRoutes(
         await requireConnected(tx, seat);
         const check = seat.readers.check;
         if (!check)
-          throw new AppError("payment.resolve_unsupported", { providerId: seat.providerId });
+          throw new AppError("reader.check_unsupported", { providerId: seat.providerId });
         return { providerRef: reader.providerRef, check };
       });
 

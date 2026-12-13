@@ -4,7 +4,6 @@ import { refundOutcomeOf, type SumUpClient, type SumUpTransaction } from "./clie
 
 const AMOUNT = decimal("1.00");
 const CURRENCY = "EUR";
-export const READER_CHECK_DESCRIPTION = "Waitron card reader check";
 const CHARGE_WAIT_MS = 120_000;
 const BALANCE_RETRY_MS = 60_000;
 const REFUND_WAIT_MS = 30_000;
@@ -78,7 +77,7 @@ export async function checkReader(
       readerId: providerRef,
       amount: AMOUNT,
       currency: CURRENCY,
-      description: READER_CHECK_DESCRIPTION,
+      description: "Waitron card reader check",
       foreignTransactionId: reference,
     })
     .catch(() => undefined);

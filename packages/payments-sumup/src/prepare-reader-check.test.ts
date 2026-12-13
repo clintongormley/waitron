@@ -198,4 +198,27 @@ describe("SumUp Prepare reader check", () => {
     });
     expect(calls.filter((call) => call === "refund")).toHaveLength(1);
   });
+
+  it("keeps the confirmed charge when admission closes before the refund", async () => {
+    vi.useFakeTimers();
+    let allowed = true;
+    const { run, calls } = setup({
+      lookup: () => {
+        allowed = false;
+        return Response.json(charge);
+      },
+    });
+    const result = run({
+      admitMoney: async () => {
+        if (!allowed) throw new Error("Money movement paused");
+      },
+    });
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({
+      charge: "confirmed",
+      refund: "not_confirmed",
+      reference: "charge",
+    });
+    expect(calls).toEqual(["checkout", "lookup"]);
+  });
 });

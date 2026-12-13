@@ -50,7 +50,6 @@ export interface SumUpHistoryItem {
   status?: string;
   amount?: number;
   currency?: string;
-  product_summary?: string;
   timestamp?: string;
 }
 export interface SumUpHistoryPage {

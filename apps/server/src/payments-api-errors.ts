@@ -23,6 +23,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "settings.invalid": 500,
   "payment.pairing_refused": 400,
   "reader.provider_disconnected": 409,
+  "reader.check_unsupported": 409,
   "reader.not_found": 404,
   "reader.not_listed": 400,
   "reader.reference_unknown": 400,

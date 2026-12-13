@@ -182,7 +182,7 @@ describe("SumUp audit", () => {
 });
 
 describe("backup-machine comparison", () => {
-  it("uses the real backup charge when a Prepare check has the same amount and time", async () => {
+  it("reports an unrefunded Prepare charge even when a backup charge has the same amount and time", async () => {
     const seeded = await seedWorkingOrder(suite.db, freshNif());
     const timestamp = "2026-07-01T12:00:00Z";
     await withTransaction(suite.db, (tx) =>
@@ -213,10 +213,12 @@ describe("backup-machine comparison", () => {
       incidents: captureAlerts.raise,
       heldAlerts,
     }).reconcile(period, now);
-    expect(result.backupMatches).toMatchObject([
-      { paymentRef: "backup", references: ["backup-charge"] },
+    expect(result.backupMatches).toEqual([]);
+    expect(result.backupUnmatched).toMatchObject([
+      { kind: "charge", references: ["reader-check"], reason: "ambiguous" },
+      { kind: "charge", references: ["backup-charge"], reason: "ambiguous" },
+      { kind: "recorded", paymentRef: "backup", reason: "ambiguous" },
     ]);
-    expect(result.backupUnmatched).toEqual([]);
   });
 
   it.each([
