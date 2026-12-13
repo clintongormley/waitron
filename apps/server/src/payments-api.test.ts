@@ -3862,6 +3862,7 @@ describe("Prepare reader check", () => {
         path: "/v0.1/merchants/MC/readers/rdr_1/checkout",
         body: expect.objectContaining({
           total_amount: { value: 100, currency: "EUR", minor_unit: 2 },
+          description: "Waitron card reader check",
         }),
       },
       { path: "/v1.0/merchants/MC/payments/charge/refunds", body: { amount: 100 } },

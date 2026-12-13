@@ -201,11 +201,13 @@ describe("backup-machine comparison", () => {
     );
     const client = new FakeSumUp();
     const charge = { type: "PAYMENT", status: "SUCCESSFUL", amount: 1, currency: "EUR", timestamp };
+    const readerCheck = {
+      ...charge,
+      transaction_id: "reader-check",
+      product_summary: "Waitron card reader check",
+    };
     vi.spyOn(client, "historyPage").mockResolvedValue({
-      items: [
-        { ...charge, transaction_id: "reader-check", product_summary: "Waitron card reader check" },
-        { ...charge, transaction_id: "backup-charge" },
-      ],
+      items: [readerCheck, { ...charge, transaction_id: "backup-charge" }],
     });
     const result = await new SumUpReconciler({
       db: suite.db,

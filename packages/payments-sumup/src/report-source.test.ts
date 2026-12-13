@@ -235,6 +235,32 @@ describe("SumUp gross charge report", () => {
 });
 
 describe("SumUp refund evidence", () => {
+  it("keeps the original charge with its completed Prepare reader check refund", async () => {
+    const client = new FakeSumUp();
+    const at = "2026-07-01T12:00:00Z";
+    const charge = {
+      ...item({ transaction_id: "reader-check", status: "REFUNDED", amount: 1, timestamp: at }),
+      product_summary: "Waitron card reader check",
+    };
+    vi.spyOn(client, "historyPage").mockResolvedValue({
+      items: [charge, item({ transaction_id: "reader-check", type: "REFUND", amount: 1 })],
+    });
+    vi.spyOn(client, "findTransaction").mockResolvedValue({
+      id: "reader-check",
+      status: "REFUNDED",
+      currency: "EUR",
+      amount: decimal("1.00"),
+      timestamp: at,
+      refundEvents: [{ id: "refund", status: "REFUNDED", amount: decimal("1.00"), timestamp: at }],
+    });
+    const report = source(client);
+    expect(await report.fetch(period)).toMatchObject([{ references: ["reader-check"] }]);
+    expect(await report.fetchRefundEvidence([], period.to)).toMatchObject({
+      complete: true,
+      parents: [{ processorRef: "reader-check", events: [{ id: "refund", amount: "1.00" }] }],
+    });
+  });
+
   it("discovers refund parents without replacing gross charges and reuses each detail read", async () => {
     const client = new FakeSumUp();
     vi.spyOn(client, "historyPage").mockResolvedValue({
