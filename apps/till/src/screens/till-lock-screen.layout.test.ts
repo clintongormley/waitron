@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
+import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
+import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import type { LitElement } from "lit";
 import {
   cleanupWidgets,
   mountWidget,
   pageAt,
   resetPage,
+  resizeVisibleArea,
   shadowStrength,
 } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -30,6 +33,40 @@ afterEach(async () => {
 
 const PHONE = 390;
 const SIDE = 16;
+
+it("keeps Log in within the visible area when the browser's bottom bar appears", async () => {
+  await pageAt(PHONE, 844);
+  const resize = resizeVisibleArea();
+  const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  localStorage.setItem(
+    VENUE_THEME_STORAGE_KEY,
+    JSON.stringify({ ...FIXTURE_ANSWER, logo: { light: png(120, 40), dark: null } }),
+  );
+  startVenueTheme(document.documentElement, { fetchImpl });
+  onTestFinished(() => {
+    localStorage.removeItem(VENUE_THEME_STORAGE_KEY);
+    startVenueTheme(document.documentElement, { fetchImpl });
+  });
+  const { el, host } = await mountWidget<TillLockScreen>("till-lock-screen", {
+    canChooseDevice: true,
+    api: {
+      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Alex" }]),
+      getLocales: vi.fn().mockResolvedValue({ locales: [], venueDefault: "en-GB" }),
+    } as unknown as TillApi,
+  });
+  host.id = "app";
+  host.style.display = "flex";
+  host.style.flexDirection = "column";
+  el.style.flex = "1 0 auto";
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-person=p1]")).not.toBeNull();
+  await userEvent.click(el.shadowRoot!.querySelector("[data-person=p1]")!);
+  const bottom = () => el.shadowRoot!.querySelector(".submit")!.getBoundingClientRect().bottom;
+  expect(bottom()).toBeGreaterThan(620);
+  resize(620);
+  await expect.poll(bottom).toBeLessThanOrEqual(620);
+  resize(844);
+  await expect.poll(bottom).toBeGreaterThan(620);
+});
 
 it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {
   await pageAt(PHONE, 844);

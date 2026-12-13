@@ -45,6 +45,7 @@ import { SidewaysFoot } from "./sideways-foot.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import {
   quietPay,
+  quietPayFit,
   quietTenderActions,
   quietTipBreakdown,
   quietWays,
@@ -300,6 +301,7 @@ export class TillBillPayDialog extends LitElement {
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
   readonly #cashFit = new PanelKeysFit(this, this.#compactKeys, CASH_PANEL);
+  readonly #payFit = quietPayFit(this);
   readonly #demoReader = new DemoReaderStep(this);
   get #shownRefusal(): PayRefusal | null {
     if (!this.#feedback.shows("refusal")) return null;
@@ -1345,6 +1347,7 @@ export class TillBillPayDialog extends LitElement {
           })}`,
       });
     return quietPay({
+      crowded: this.#payFit.crowded,
       title: partItems
         ? itemsTitle(pickedCount)
         : reviewItems

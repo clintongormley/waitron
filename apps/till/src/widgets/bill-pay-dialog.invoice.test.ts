@@ -53,6 +53,38 @@ async function mount(over: Partial<TillBillPayDialog>) {
 const choice = (el: TillBillPayDialog) =>
   el.shadowRoot!.querySelector<TillPayInvoiceLine>("till-pay-invoice-line[data-pay-invoice]");
 
+it("keeps the invoice choice above the payment buttons when the open Pay window shortens", async () => {
+  const el = await mount({
+    billName: "Bill 1",
+    tableName: "Table 4",
+    receiptGuests: 3,
+    takesManualCard: true,
+    invoiceChoiceOffered: true,
+  });
+  const root = el.shadowRoot!;
+  const panel = root.querySelector("wt-full-screen-panel[data-quiet-pay]")!;
+  const body = panel.shadowRoot!.querySelector("[part=body]")!;
+  const invoice = choice(el)!.shadowRoot!.querySelector("[data-full-invoice-instead]")!;
+  const tiles = [...root.querySelectorAll("wt-choice-tile")];
+  const actions = ["card", "cash"].map((method) =>
+    root.querySelector(`[data-quiet-pay-${method}]`)!,
+  );
+  const box = (node: Element) => node.getBoundingClientRect();
+  const gap = () => box(tiles[1]!).top - box(tiles[0]!).bottom;
+  expect(tiles).toHaveLength(4);
+  expect(root.querySelector("[data-quiet-pay-tip]")).not.toBeNull();
+  const tallGap = gap();
+  await page.viewport(390, 650);
+  await expect.poll(() => body.scrollHeight - body.clientHeight).toBe(0);
+  expect(box(invoice).bottom).toBeLessThanOrEqual(box(body).bottom);
+  expect(tiles.map((tile) => box(tile).height)).toEqual([56, 56, 56, 56]);
+  expect(actions.map((button) => box(button).height)).toEqual([52, 52]);
+  for (const action of actions) expect(box(action).bottom).toBeLessThanOrEqual(650);
+  expect(gap()).toBeLessThan(tallGap);
+  await page.viewport(390, 844);
+  await expect.poll(gap).toBe(tallGap);
+});
+
 const twoDishes = [1, 2].map((lineNo) => ({
   lineNo,
   lineId: `line-${lineNo}`,

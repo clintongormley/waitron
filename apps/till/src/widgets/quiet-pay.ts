@@ -1,5 +1,5 @@
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { registerIcons, visuallyHiddenStyles } from "@waitron/ui";
+import { css, html, nothing, unsafeCSS, type LitElement, type TemplateResult } from "lit";
+import { MediaQueryController, registerIcons, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -9,7 +9,8 @@ import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
 import { mainLast } from "./sideways-foot.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
+import { PanelKeysFit } from "./compact-keys.js";
 import { helpBadge } from "./help-badge.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { recoveryLink } from "./recovery-refusal.js";
@@ -20,6 +21,14 @@ registerIcons({
 
 const [contribution, share, items, whole] = BILL_PAY_WAYS;
 const payWays = [whole, share, items, contribution];
+const PAY_PHONE = `${PHONE_WIDTH} and (orientation: portrait)`;
+
+export function quietPayFit(host: LitElement): PanelKeysFit {
+  return new PanelKeysFit(host, new MediaQueryController(host, PAY_PHONE), {
+    panel: "[data-quiet-pay]",
+    content: ".quiet-pay-content",
+  });
+}
 
 export const quietPayStyles = css`
   wt-top-bar[data-wrap-back]::part(back-label) {
@@ -173,6 +182,24 @@ export const quietPayStyles = css`
     }
   }
 
+  @media ${unsafeCSS(PAY_PHONE)} {
+    :where([data-quiet-pay][data-crowded]) .quiet-pay-content > wt-amount-block {
+      padding-block: var(--wt-space-2) var(--wt-space-1);
+    }
+
+    :where([data-quiet-pay][data-crowded]) .quiet-pay-controls {
+      padding-block: var(--wt-space-2);
+    }
+
+    :where([data-quiet-pay][data-crowded]) .quiet-pay-ways {
+      gap: var(--wt-space-1);
+    }
+
+    :where([data-quiet-pay][data-crowded]) .quiet-pay-footer wt-foot-button-bar {
+      --wt-foot-padding-bottom: var(--wt-space-2);
+    }
+  }
+
   [data-quiet-pay-tip] {
     --wt-action-border-color: transparent;
   }
@@ -197,6 +224,7 @@ export function quietPay(panel: {
   back: string;
   wrapBack: boolean;
   close: () => void;
+  crowded?: boolean;
   amount?: string;
   amountLabel?: string;
   amountMuted?: boolean;
@@ -207,7 +235,11 @@ export function quietPay(panel: {
   body: TemplateResult;
   actions: TemplateResult;
 }): TemplateResult {
-  return html`<wt-full-screen-panel data-quiet-pay .bodyLabel=${panel.title}>
+  return html`<wt-full-screen-panel
+    data-quiet-pay
+    ?data-crowded=${panel.crowded}
+    .bodyLabel=${panel.title}
+  >
     <wt-top-bar
       slot="header"
       .heading=${panel.title}

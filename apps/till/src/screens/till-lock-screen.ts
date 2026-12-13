@@ -111,8 +111,17 @@ export class TillLockScreen extends LitElement {
         margin-inline: auto;
       }
 
-      /* The page pads a phone less than the till keeps its text from the edge. */
       @media ${unsafeCSS(PHONE_WIDTH)} {
+        /* Reserve room for the action row when the visible area shrinks before the layout does. */
+        .pin-screen {
+          --wt-till-keypad-row-height: clamp(
+            calc(var(--wt-tap-min) + var(--wt-space-1)),
+            calc(9dvh - var(--wt-till-page-bottom, 0px) / 8),
+            calc(2 * var(--wt-tap-min))
+          );
+        }
+
+        /* The page pads a phone less than the till keeps its text from the edge. */
         .language-corner,
         .screen {
           inline-size: auto;

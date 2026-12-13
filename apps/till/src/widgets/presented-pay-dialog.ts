@@ -17,7 +17,7 @@ import {
   figureRowsStyles,
   type CashScreen,
 } from "./cash-pay.js";
-import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
+import { quietPay, quietPayFit, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
@@ -196,6 +196,7 @@ export class TillPresentedPayDialog extends LitElement {
   @state() private shownRefusal: PayRefusal | null = null;
   #rowWanted = false;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
+  readonly #payFit = quietPayFit(this);
   readonly #demoReader = new DemoReaderStep(this);
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   /** The card payment out on a reader. */
@@ -565,6 +566,7 @@ export class TillPresentedPayDialog extends LitElement {
     const amount = this.#money(this.amount);
     const offered = this.takesReaderCard || this.takesCash || this.takesManualCard;
     return quietPay({
+      crowded: this.#payFit.crowded,
       title: t("action.pay"),
       subtitle: this.billName,
       back: this.tableName || t("action.back"),

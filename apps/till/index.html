@@ -32,12 +32,13 @@
       }
 
       #app {
-        height: 100%;
+        height: calc(100% - var(--wt-till-page-bottom, 0px));
       }
 
       @media (max-width: 40rem) {
         body {
           --wt-page-padding: var(--wt-space-2);
+          --wt-till-page-bottom: var(--wt-keyboard-inset, 0px);
         }
       }
     </style>

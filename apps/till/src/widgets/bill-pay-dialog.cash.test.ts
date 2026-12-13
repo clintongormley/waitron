@@ -819,7 +819,13 @@ function fitMeasurements() {
   Object.defineProperty(Element.prototype, "scrollHeight", {
     ...own,
     get(this: Element) {
-      if (new Error().stack?.includes("compact-keys")) seen.count += 1;
+      const root = this.getRootNode();
+      if (
+        root instanceof ShadowRoot &&
+        root.host.matches("[data-cash-pay]") &&
+        new Error().stack?.includes("compact-keys")
+      )
+        seen.count += 1;
       return own.get!.call(this);
     },
   });
