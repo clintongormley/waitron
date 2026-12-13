@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -311,9 +312,11 @@ describe("till-floor-screen's details sheet", () => {
     const opened = vi.fn();
     el.addEventListener("open-table", opened);
     const sheet = await askDetails(el, "t4");
-    expect(sheet.shadowRoot!.querySelector("wt-row-actions")?.bottomSheet).toBe(true);
+    const actions = sheet.shadowRoot!.querySelector("wt-row-actions");
+    expect(actions?.bottomSheet).toBe(true);
     const menu = page.getByRole("dialog", { name: "4 · Ana" });
     await expect.element(menu, { timeout: 2000 }).toBeVisible();
+    await slidIn(actionSheetPart(actions!.shadowRoot));
     expect(sheetText(sheet, "[data-table-summary]")).toBe(
       `3 guests · €10.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`,
     );
