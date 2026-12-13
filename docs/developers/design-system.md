@@ -1506,6 +1506,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
 Use `menu-guests` for the two-person icon on the bill menu’s table link and the Guests row.
+Use `open-in-new` on links that open a separate tab, as in the till’s Dashboard row and the Dashboard’s public menu link.
 Register other icons in the consuming app using `registerIcons`; a name an app registers again
 replaces the shared drawing there.
 

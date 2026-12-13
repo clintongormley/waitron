@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import { cleanupWidgets, mountHandheldFloor, mountWidget, openTillMore } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  mountHandheldFloor,
+  mountWidget,
+  namedIcons,
+  openTillMore,
+} from "./test-helpers.js";
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -517,6 +523,7 @@ it.each([
     expect(links[0]).toHaveAccessibleName(label);
     expect(links[0]).toHaveAttribute("target", "_blank");
     expect(links[0]).toHaveAttribute("rel", "noopener");
+    expect(await namedIcons(links[0]!)).toEqual([["open-in-new", null, null]]);
   } finally {
     setLocale(before);
   }

@@ -70,6 +70,9 @@ export const floorMenuLayerStyles = css`
     align-items: center;
     gap: var(--wt-menu-row-gap);
   }
+  [data-row-choice] wt-icon[name="open-in-new"] {
+    --wt-action-native-icon-color: var(--wt-color-text-muted);
+  }
   [data-floor-layer-heading] {
     display: flex;
     align-items: center;
@@ -331,7 +334,9 @@ export function floorMoreLayers(options: {
               rel="noopener"
               aria-label=${t("shell.dashboard")}
             >
-              <wt-menu-row label=${t("shell.dashboard")}></wt-menu-row>
+              <wt-menu-row label=${t("shell.dashboard")}>
+                <wt-icon name="open-in-new" size="sm" aria-hidden="true"></wt-icon>
+              </wt-menu-row>
             </a>`
           : nothing
       }
