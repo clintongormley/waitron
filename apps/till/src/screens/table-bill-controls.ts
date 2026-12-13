@@ -234,6 +234,9 @@ export const billControlStyles = css`
   .bill-switcher-menu [data-row-choice]:focus-visible {
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
+  .bill-switcher-menu > [data-row-choice]:last-child {
+    border-block-end-color: transparent;
+  }
   .bill-switcher-menu wt-menu-row {
     --wt-menu-row-label-size: var(--wt-bill-row-text-size);
     --wt-font-size-md: var(--wt-bill-row-text-size);

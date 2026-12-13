@@ -74,10 +74,10 @@ export function orderBillSheet({
 
 export const orderBillSheetStyles = css`
   ${actionChoiceStyles}
-  :is(.bill-switcher, .bill-menu, .party-menu) {
+  .table-action-sheet {
     --wt-menu-sheet-panel-breakpoint: Infinity;
   }
-  :is(.bill-switcher, .bill-menu, .party-menu)::part(heading) {
+  .table-action-sheet::part(heading) {
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-lg);
     letter-spacing: normal;
@@ -99,7 +99,7 @@ export const orderBillSheetStyles = css`
     display: flex;
     flex-direction: column;
   }
-  :is(.bill-menu [data-table-menu-bill], .bill-switcher-menu) > [data-row-choice]:last-child {
+  .bill-menu [data-table-menu-bill] > [data-row-choice]:last-child {
     border-block-end-color: transparent;
   }
   .bill-menu [data-row-choice]:disabled {

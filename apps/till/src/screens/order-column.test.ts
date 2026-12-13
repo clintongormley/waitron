@@ -11,7 +11,7 @@ it("keeps menu input while the phone switches panes and restores the order contr
         menuOpen,
         label: "Order",
         top: nothing,
-        menu: () => html`<input />`,
+        menu: (hidden) => html`<input ?hidden=${hidden} />`,
         rows: html`<h2 id="draft-title">Dishes</h2>`,
         foot: html`<button>Pay</button>`,
       }),
@@ -19,13 +19,16 @@ it("keeps menu input while the phone switches panes and restores the order contr
     );
   show(false, true);
   const search = root.querySelector("input")!;
+  expect(search.hidden).toBe(false);
   search.value = "Soup";
   const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;
   expect(dock().inert).toBe(true);
   expect(dock().hidden).toBe(true);
   show(false, false);
+  expect(search.hidden).toBe(true);
   expect(dock().hidden).toBe(false);
   show(true, true);
+  expect(search.hidden).toBe(false);
   expect(root.querySelector("input")!.value).toBe("Soup");
   expect(root.querySelector("h2")!.closest("[hidden]")).toBeNull();
   expect(dock().inert).toBe(false);
