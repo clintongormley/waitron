@@ -187,12 +187,15 @@ export function checkDeductionReversals(
  * invoice breakdown without exactly one group at a deduction's rate or at a rate where the base is
  * checked; or, at a rate where the base is checked, earlier corrections and the invoice's deduction
  * lines together took more base or VAT than the invoice holds there with its advances added back. Every line naming an invoice line is
- * known to name a line of the invoice.
+ * known to name a line of the invoice. With `closesReopening`, for a correction closing a reopened
+ * bill, a deduction line takes nothing from the meal and the dish rows' base is not compared with
+ * `correctionBaseAtRate`'s.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
   breakdown: readonly VatBreakdownLine[],
   history: PartialCorrectionHistory,
+  { closesReopening = false }: { closesReopening?: boolean } = {},
 ): void {
   const isDeduction = (id: string | null) => {
     const line = id === null ? undefined : history.invoiceLines.get(id);
@@ -200,10 +203,15 @@ export function checkPartialCorrectionHistory(
   };
   const reversedEarlier = history.earlierLines.filter((row) => isDeduction(row.correctsLineId));
   const reversals = lines.filter((line) => isDeduction(line.correctsLineId ?? null));
-  const meal = mealOf(history, [
-    ...reversedEarlier.map((row) => row.correctsLineId!),
-    ...reversals.map((line) => line.correctsLineId!),
-  ]);
+  const meal = mealOf(
+    history,
+    [
+      ...reversedEarlier.map((row) => row.correctsLineId!),
+      ...reversals.map((line) => line.correctsLineId!),
+    ],
+    // Owner, 2026-12-13 (A1950 rule 2, "Yes, build way 1"): a reopened bill's advance keeps its own row.
+    closesReopening,
+  );
   // Per invoice line, the gross earlier corrections took; null when one stored none.
   const taken = new Map<string, number | null>(
     meal.taken.map((piece) => [piece.saleLineId, piece.gross]),
@@ -293,6 +301,8 @@ export function checkPartialCorrectionHistory(
       },
       centsToDecimal(gross),
     );
+    // Owner, 2026-12-13 (A1950 rule 1): "drop the check for reopened bills".
+    if (closesReopening) continue;
     if (compareDecimal(expected, centsToDecimal(-dishBase)) !== 0) refuse();
   }
 }
@@ -305,6 +315,7 @@ export function checkPartialCorrectionHistory(
 function mealOf(
   history: PartialCorrectionHistory,
   reversed: readonly string[],
+  advancesTakeNothing: boolean,
 ): {
   offAtRate: Map<number, { base: number; tax: number }>;
   taken: TakenCents[];
@@ -323,6 +334,7 @@ function mealOf(
   }
   const meal = lines.filter(([, line]) => !isDeductionLine(line));
   if (meal.some(([, line]) => line.lineGross === null && offAtRate.has(line.vatRate))) unusable();
+  if (advancesTakeNothing) return { offAtRate, taken: [] };
   return {
     offAtRate,
     taken: deductionsTaken(

@@ -917,6 +917,26 @@ describe("an invoice an earlier correction took more base or VAT from than it ho
       );
   });
 
+  it("cannot read such a history for a correction closing a reopened bill either", () => {
+    const reopened = { closesReopening: true };
+    expect(() =>
+      checkPartialCorrectionHistory(
+        cent("0.00"),
+        split("0.00", "-0.01"),
+        history("-9.91", "-2.08"),
+        reopened,
+      ),
+    ).toThrow(unusable);
+    expect(() =>
+      checkPartialCorrectionHistory(
+        cent("-0.10"),
+        split("-0.10", "0.09"),
+        history("-9.80", "-2.19"),
+        reopened,
+      ),
+    ).toThrow(unusable);
+  });
+
   it("cannot read a history that took 2.19 of VAT, whichever way the last cent is split", () => {
     const tookTax = history("-9.80", "-2.19");
     for (const [base, tax] of [

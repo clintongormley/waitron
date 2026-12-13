@@ -398,13 +398,18 @@ export async function recordCorrection(
     }
   }
   if (partial !== undefined) {
-    checkPartialCorrectionHistory(input.lines, partial, {
-      invoiceBreakdown: original.vatBreakdown,
-      // Read above whenever a split is supplied.
-      invoiceLines: onInvoice!,
-      earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
-      earlierLines: earlier.lines,
-    });
+    checkPartialCorrectionHistory(
+      input.lines,
+      partial,
+      {
+        invoiceBreakdown: original.vatBreakdown,
+        // Read above whenever a split is supplied.
+        invoiceLines: onInvoice!,
+        earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
+        earlierLines: earlier.lines,
+      },
+      { closesReopening: "reopeningId" in input.authz },
+    );
   }
 
   // A correction of the invoice a replacement replaced is not a version of the replacement, which
