@@ -211,6 +211,10 @@ export class TillSupervisorOverrideDialog extends LitElement {
         min-inline-size: 0;
       }
 
+      :is(.window-actions, .step-actions) wt-foot-button-bar {
+        --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
       .sheet-actions wt-button {
         --wt-action-font-size: var(--wt-text-control-font-size);
       }

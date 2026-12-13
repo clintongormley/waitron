@@ -1077,6 +1077,18 @@ describe("every form of the prompt draws alike", () => {
   );
 
   it.each(["window", "sheet", "step"] as const)(
+    "draws Cancel and Authorise 52 px tall with 16 px labels, as every till window does, in the %s",
+    async (form) => {
+      const el = await chosen(form);
+      for (const name of [".cancel", ".authorize"]) {
+        const button = root(el).querySelector(name)!.shadowRoot!.querySelector("button")!;
+        expect(button.getBoundingClientRect().height, name).toBe(52);
+        expect(getComputedStyle(button).fontSize, name).toBe("16px");
+      }
+    },
+  );
+
+  it.each(["window", "sheet", "step"] as const)(
     "draws Cancel and Authorise side by side at equal width, under the refusal, in the %s",
     async (form) => {
       const el = await chosen(form);
