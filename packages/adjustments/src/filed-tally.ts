@@ -49,7 +49,7 @@ export class FiledTally<R extends object> {
     return this.#change(leaving, joining).change;
   }
 
-  /** Makes that change, the joining dishes' rows read as they are now. */
+  /** Makes that change. */
   move(leaving: Iterable<R>, joining: readonly TalliedDish<R>[]): void {
     const { rows, keys } = this.#change(leaving, joining);
     for (const dish of leaving) this.#held.delete(dish);

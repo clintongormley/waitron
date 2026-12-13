@@ -197,15 +197,15 @@ function generateDiscounts(
 const zeroBoundDish = (line: BillDiscountLine) =>
   line.portion !== null && line.parentLineId === null && line.unit === 0;
 
-/** The rows the bill files that stand for two or more dishes and their extras: their extras rows,
- * and whether those dishes list their extras in different orders. */
+/** Each row the bill files for two or more dishes with extras: how many extras rows it has, and
+ * whether its dishes list their extras in different orders. */
 function sharedExtrasRows(lines: readonly BillDiscountLine[]) {
   const sorted = [...lines].sort((a, b) => a.lineNo - b.lineNo);
   const extrasOf = (dish: BillDiscountLine) =>
     sorted.filter((line) => line.parentLineId === dish.id);
   const priced = (line: BillDiscountLine) => [line.unit, line.priceQuantity, line.unitPrecision];
   const extraKey = (extra: BillDiscountLine) =>
-    JSON.stringify([extra.portion?.group ?? extra.id, ...priced(extra), extra.quantity]);
+    JSON.stringify([extra.portion?.group ?? `line:${extra.id}`, ...priced(extra), extra.quantity]);
   const rows = groupFiledRows(
     sorted.filter(({ parentLineId }) => parentLineId === null),
     {
@@ -231,7 +231,7 @@ function outcome(work: () => WorkedBill): WorkedBill | { error: string } {
   }
 }
 
-describe("workOutBillDiscounts against its copy from before the dish-group speed-up", () => {
+describe("workOutBillDiscounts against its copy from before per-group repricing", () => {
   it(`gives identical results over ${CASES} generated bills`, () => {
     const failing: number[] = [];
     const seen = {
@@ -300,7 +300,7 @@ describe("workOutBillDiscounts against its copy from before the dish-group speed
       failing,
       `${failing.length} of ${CASES} differ; first seeds ${failing.slice(0, 10)}`,
     ).toEqual([]);
-    // The generator still reaches the shapes the speed-up could get wrong.
+    // The generator still reaches the shapes the speed-ups could get wrong.
     for (const [shape, cases] of Object.entries(seen)) {
       expect(cases, shape).toBeGreaterThan(shape === "errors" ? 0 : CASES / 50);
     }

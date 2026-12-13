@@ -36,7 +36,7 @@ function freeOnEach(oneLine: boolean): [BillDiscountLine[], PendingBillDiscount[
   return [lines, discounts];
 }
 
-/** The fastest of seven runs of each shape, the two taken in turn so a burst of load slows both. */
+/** The fastest of seven runs of each shape, the two taken in turn. */
 function fastest(): { oneLine: number; separate: number } {
   const shapes = [freeOnEach(true), freeOnEach(false)] as const;
   const best = [Infinity, Infinity];
