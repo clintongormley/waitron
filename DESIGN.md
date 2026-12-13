@@ -621,7 +621,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   Pass, Make now, the late-send window), the Counter's list, the floor's job list, and the order
   screen's sent rows, their opened portions and their More sheet use it; other screens and paper
   still write their own forms, such as an extra's `Sauce ×2` on an unsent dish's row, the basket,
-  Last orders, an unsent dish's More sheet and Items Pay, and move to it.
+  Last added, an unsent dish's More sheet and Items Pay, and move to it.
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
   dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
