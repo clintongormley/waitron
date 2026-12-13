@@ -225,6 +225,12 @@ function tillOrderEntry(strings: Partial<Record<string, string>> = {}): Strings 
   );
 }
 
+function tillLateSend(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => key.startsWith("late_send.")),
+  );
+}
+
 const tillOrderCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
     /^(draft|ticket|product|set_menu|kitchen_note)\.|^(sale\.empty_basket|bill\.unsent_dishes|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^(menu\.version_changed|options\.not_found)$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
@@ -536,6 +542,22 @@ it.each(["ca-ES", "ca-ES-valencia"])("translates order-entry and kitchen help in
     if (!/^help\.(counter|menu|order|kitchen|pass)\./.test(key)) continue;
     expect(tillHelpText(key, locale), key).not.toBe(tillHelpEnglish[key]);
   }
+});
+
+it("uses the Galician order-entry labels in help", () => {
+  const keys = ["help.counter.park", "help.menu.dishes", "help.order.send"] as const;
+  const galician = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, "gl-ES")]));
+  for (const key of keys) {
+    expect(galician[key], key).not.toBe(tillHelpEnglish[key]);
+  }
+  checkWords(tillHelpEnglish, galician);
+  expect(galician["help.counter.park"]).toContain(
+    "«" + tillCatalogues["gl-ES"]["action.hold"] + "»",
+  );
+  expect(galician["help.order.send"]).toContain("«" + tillCatalogues["gl-ES"]["action.send"] + "»");
+  expect(galician["help.order.send"]).toContain(
+    "«" + tillCatalogues["gl-ES"]["table.group_fire"] + "»",
+  );
 });
 
 it.each([
@@ -892,6 +914,26 @@ const topics: {
     english: localizedCodeText(tillTableCodes, "en"),
     base: localizedCodeText(tillTableCodes, "gl-ES"),
   },
+  {
+    name: "Galician till order entry",
+    english: tillOrderEntry(tillEnglish),
+    base: tillOrderEntry(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till late send",
+    english: tillLateSend(tillEnglish),
+    base: tillLateSend(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Galician till order-entry refusals",
+    english: localizedCodeText(tillOrderCodes, "en"),
+    base: localizedCodeText(tillOrderCodes, "gl-ES"),
+  },
+  ...["DINING_FIXED", "NAMED_STATION_MESSAGES"].map((table) => ({
+    name: "Galician till order-entry refusals (" + table + ")",
+    english: localizedCodeText(tillCodeTables[table], "en"),
+    base: localizedCodeText(tillCodeTables[table], "gl-ES"),
+  })),
   {
     name: "Galician till recovery and staff notices",
     english: tillRecovery(tillEnglish),

@@ -91,6 +91,16 @@ describe("till-late-send-dialog", () => {
     expect(words(dialog(el))).not.toContain("antes de enviar");
   });
 
+  it("uses Galician for the ended periods and actions", async () => {
+    const { el } = await mount(
+      { dishes, periodNames: ["Almorzo", "Xantar"], purpose: "send" },
+      "gl-ES",
+    );
+    expect.soft(dialog(el).heading).toBe("Remataron Almorzo e Xantar");
+    expect.soft(words(button(el, "remove"))).toBe("Retíraos");
+    expect(words(button(el, "agreed"))).toBe("A estación acepta — enviar");
+  });
+
   it.each([
     ["en-GB", "Don't send them", "Station agreed — send"],
     ["es-ES", "No enviarlos", "La estación acepta — enviar"],
@@ -250,6 +260,23 @@ describe("till-late-send-dialog", () => {
       expect(words(button(el, "remove"))).toBe("Remove them");
       expect(words(button(el, "agreed"))).toBe("Stations agreed — send all");
     });
+
+    it.each([
+      [[{ ...kitchen, name: "Cociña", dishes: omelette }], "Cociña acepta — envía todo"],
+      [
+        [
+          { ...kitchen, name: "Cociña", dishes: omelette },
+          { ...bar, dishes: steak },
+        ],
+        "As estacións aceptan — envía todo",
+      ],
+    ])(
+      "uses the Galician command to send all through closed stations",
+      async (stations, agreed) => {
+        const { el } = await mount({ dishes, stations, purpose: "send" }, "gl-ES");
+        expect(words(button(el, "agreed"))).toBe(agreed);
+      },
+    );
 
     it("says closed with no time when the stop is unknown, and the period for dishes no station makes", async () => {
       const { el } = await mount({

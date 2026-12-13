@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers.js";
 import { courses, daily, filtered } from "../../test/set-menu-widgets.js";
 import { LastOrders } from "../state/last-orders.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
 
@@ -30,6 +31,20 @@ it("lists each portion dish under its first matching heading with its set-menu p
     ["Drink", ["Water Included · Sold out"]],
   ]);
   expect(el.shadowRoot!.querySelector("wt-button[disabled]")!.textContent).toContain("Water");
+});
+
+it("joins alternative courses in Galician", async () => {
+  const previous = currentLocale();
+  try {
+    setLocale("gl-ES");
+    const { el } = await mount();
+    const headings = [...el.shadowRoot!.querySelectorAll("section h3")].map((heading) =>
+      heading.textContent!.trim(),
+    );
+    expect(headings).toContain("Main ou Starter");
+  } finally {
+    setLocale(previous);
+  }
 });
 
 it("draws no button to add a set menu and asks the order to pick the served offer", async () => {

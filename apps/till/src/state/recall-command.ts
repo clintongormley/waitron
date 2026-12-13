@@ -1,3 +1,4 @@
+import { conjunctionList } from "@waitron/shared";
 import type { ReadOptions } from "../api/till-request.js";
 import type { RecallAsk, RecalledLine } from "../api/drafts-api.js";
 import { codeHasWords, codeMessage } from "../i18n/codes.js";
@@ -167,6 +168,6 @@ function choicesGoneText(dish: string, goneChoices: readonly string[]): string {
   if (goneChoices.length === 0) return fill(t("table.change_choice_gone_unknown"), { dish });
   if (goneChoices.length === 1)
     return fill(t("table.change_choice_gone"), { choice: goneChoices[0]!, dish });
-  const choices = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(goneChoices);
+  const choices = conjunctionList(goneChoices, currentLocale());
   return fill(t("table.change_choices_gone"), { choices, dish });
 }

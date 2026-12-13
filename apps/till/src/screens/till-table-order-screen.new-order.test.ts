@@ -3,7 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { WtButton, WtStepSheet } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
-import { setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { galicianOrderEntry } from "../i18n/strings/order-gl.js";
 import type { TillBasket } from "../widgets/basket.js";
 import {
   cleanupWidgets,
@@ -843,6 +844,24 @@ describe("New order: course headings", () => {
     ].map((each) => [each.textContent!.replace(/\s+/g, " ").trim(), each.mark, each.markLabel]);
   const preview = (el: TillTableOrderScreen) =>
     root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]");
+
+  it("counts the dishes to send in Galician", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("gl-ES");
+      const { el } = await mount({ courses });
+      store(el).addProduct(dish("Steak", "mains"), "1");
+      store(el).addProduct(dish("Baked cod", "mains"), "1");
+      await el.updateComplete;
+      await showView(el, "order", { ifShown: true, scripted: true });
+
+      expect(root(el).querySelector('[data-draft-action="send-all"]')?.textContent?.trim()).toBe(
+        galicianOrderEntry["table.foot_send"].replace("{n}", "2"),
+      );
+    } finally {
+      setLocale(previous);
+    }
+  });
 
   it("switches which Mains sends and keeps automatic drinks sending now", async () => {
     const drinks = {
