@@ -117,6 +117,30 @@ export function streamAlertSuggestsDiagnostics(alert: Pick<AlertView, "code" | "
   );
 }
 
+/** Which buttons an alert offers, the same wherever it is drawn. */
+export type AlertButtons = {
+  /** Mark handled, for a recorded incident. */
+  incidentId: string | null;
+  /** Go to, the screen that fixes the alert. */
+  screen: string | null;
+  /** Go to Diagnostics, where `streamAlertSuggestsDiagnostics` holds. */
+  diagnostics: boolean;
+};
+
+export function alertButtons(alert: AlertView, canOpen: (screen: string) => boolean): AlertButtons {
+  return {
+    incidentId: incidentIdOf(alert),
+    screen: screenTargetOf(alert, canOpen),
+    diagnostics: canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert),
+  };
+}
+
+export const NO_ALERT_BUTTONS: AlertButtons = {
+  incidentId: null,
+  screen: null,
+  diagnostics: false,
+};
+
 export type AlertDestination = { screen: string; orderId?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {

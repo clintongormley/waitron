@@ -2462,6 +2462,8 @@ one, and `offersButtons = false` draws no buttons, for a list of handled alerts.
 sends `wt-alert-handle` with `{ incidentId, key }` and carries `data-keep-open`, so a `wt-row-actions`
 panel stays open; Go to sends `wt-alert-go-to` with the destination. The parent runs the action and
 passes `busy` back. It carries its own styles, so it keeps its look inside a `wt-data-table` cell.
+Which buttons an alert offers comes from `alertButtons` (`apps/dashboard/src/widgets/alert-format.ts`),
+which the Alerts page's wide table reads too, so both offer the same ones.
 
 Help (`wt-help-switch`) stays on while moving between screens and goes off whenever the dashboard
 returns to the sign-in screen (`#returnToLogin`, `apps/dashboard/src/dashboard-app.ts`).

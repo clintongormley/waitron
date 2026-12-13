@@ -9,18 +9,17 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { hasAlertMessage } from "../i18n/alerts.js";
 import type { AlertView } from "../api/servers-api.js";
 import {
+  alertButtons,
   alertDestination,
   areaLabel,
   type AlertDestination,
   filingCaseLink,
   formatAlertTime,
   goToLabel,
-  incidentIdOf,
+  NO_ALERT_BUTTONS,
   renderAlertMessage,
-  screenTargetOf,
   severityLabel,
   sourceLabel,
-  streamAlertSuggestsDiagnostics,
   wholeTimesStyles,
 } from "./alert-format.js";
 
@@ -113,9 +112,9 @@ export class AlertRow extends LitElement {
 
   override render(): TemplateResult {
     const alert = this.alert;
-    const buttons = this.offersButtons;
-    const incidentId = buttons ? incidentIdOf(alert) : null;
-    const screen = buttons ? screenTargetOf(alert, this.canOpen) : null;
+    const { incidentId, screen, diagnostics } = this.offersButtons
+      ? alertButtons(alert, this.canOpen)
+      : NO_ALERT_BUTTONS;
     return html`<div class="row" data-severity=${alert.severity} data-test="alert-item">
       <span data-test="alert-words"
         >${renderAlertMessage(
@@ -159,7 +158,7 @@ export class AlertRow extends LitElement {
             >`
       }
       ${
-        buttons && this.canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert)
+        diagnostics
           ? html`<wt-button
               size="sm"
               variant="secondary"

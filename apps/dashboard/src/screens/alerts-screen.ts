@@ -24,16 +24,15 @@ import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView } from "../api/servers-api.js";
 import {
+  alertButtons,
   areaLabel,
   filingCaseLink,
   type FilingCaseLink,
   formatAlertTime,
   goToLabel,
-  incidentIdOf,
   markAlertHandled,
   openFilingCaseIds,
   renderAlertMessage,
-  screenTargetOf,
   alertDestination,
   type AlertDestination,
   severityLabel,
@@ -302,9 +301,8 @@ export class AlertsScreen extends LitElement {
         pinned: "end",
         hiddenOnPhone: true,
         cell: (a) => {
-          const incidentId = incidentIdOf(a);
-          const screen = screenTargetOf(a, this.canOpen);
-          if (incidentId === null && screen === null) return nothing;
+          const { incidentId, screen, diagnostics } = alertButtons(a, this.canOpen);
+          if (incidentId === null && screen === null && !diagnostics) return nothing;
           return html`<span part="alert-actions"
             >${
               incidentId === null
@@ -327,6 +325,16 @@ export class AlertsScreen extends LitElement {
                     @click=${(e: MouseEvent) => this.#goTo(e, alertDestination(a, screen))}
                     >${goToLabel(screen)}</wt-button
                   >`
+            }${
+              diagnostics
+                ? html`<wt-button
+                    size="sm"
+                    variant="secondary"
+                    data-test="alert-go-to-diagnostics"
+                    @click=${(e: MouseEvent) => this.#goTo(e, { screen: "diagnostics" })}
+                    >${goToLabel("diagnostics")}</wt-button
+                  >`
+                : nothing
             }</span
           >`;
         },

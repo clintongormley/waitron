@@ -627,6 +627,52 @@ describe("dashboard-alerts-screen", () => {
     }
   });
 
+  it("offers the wide table the same buttons as the row, Go to Diagnostics included", async () => {
+    const stopped: AlertView = {
+      ...ongoing,
+      key: "backup.stream_stopped",
+      code: "backup.stream_stopped",
+      params: { reason: "litestream_unavailable" },
+    };
+    const buttonsAt = async (width: number, canOpen: (screen: string) => boolean) => {
+      await pageAt(width);
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({
+          listAlerts: vi
+            .fn()
+            .mockResolvedValue({ visible: true, alerts: [stopped] } satisfies AlertsResponse),
+        }),
+        canOpen,
+      });
+      await flush(el);
+      await expectLayout(el, width);
+      const row = rows(el, "open-alerts-table")[0]!;
+      return {
+        el,
+        row,
+        tests: inAlertRows(row, "wt-button").map((button) => button.dataset["test"]),
+      };
+    };
+    const everything = () => true;
+    const phone = await buttonsAt(390, everything);
+    expect(phone.tests).toEqual(["alert-go-to", "alert-go-to-diagnostics"]);
+    cleanupWidgets();
+    const wide = await buttonsAt(1280, everything);
+    expect(wide.row.querySelector("dashboard-alert-row")).toBeNull();
+    expect(wide.tests).toEqual(phone.tests);
+    const goTo = vi.fn();
+    wide.el.addEventListener("wt-alert-go-to", goTo);
+    const diagnostics = wide.row.querySelector<HTMLElement>("[data-test=alert-go-to-diagnostics]")!;
+    expect(diagnostics.textContent!.trim()).toBe("Go to Diagnostics");
+    await userEvent.click(diagnostics);
+    expect(goTo.mock.calls.map(([e]) => (e as CustomEvent).detail)).toEqual([
+      { screen: "diagnostics" },
+    ]);
+    cleanupWidgets();
+    const withoutDiagnostics = await buttonsAt(1280, (screen) => screen === "backup");
+    expect(withoutDiagnostics.tests).toEqual(["alert-go-to"]);
+  });
+
   it("offers no Go to for a screen the session may not open", async () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
       api: stubApi(),
