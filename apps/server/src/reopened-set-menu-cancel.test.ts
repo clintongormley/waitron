@@ -66,7 +66,7 @@ it("refuses cancelling all of a dish inside a set menu on a reopened bill, chang
 
   expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
     status: 409,
-    code: "set_menu.reopened_bill_change",
+    code: "set_menu.dish_on_reopened_bill",
     params: {},
   });
   expect(await dishesOf(venue, tabId)).toEqual(before);

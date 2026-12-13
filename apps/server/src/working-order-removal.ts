@@ -269,7 +269,7 @@ export async function deleteDishes(
         and(inArray(workingOrderLines.id, [...filed]), isNotNull(workingOrderLines.setMenuRole)),
       )
       .limit(1);
-    if (inSetMenu !== undefined) throw new AppError("set_menu.reopened_bill_change", {});
+    if (inSetMenu !== undefined) throw new AppError("set_menu.dish_on_reopened_bill", {});
   }
   const gone = dishes.flatMap(({ id }) => (filed.has(id) ? [] : [id]));
   if (gone.length > 0) await tx.delete(workingOrderLines).where(familyOf(tabId, gone));
