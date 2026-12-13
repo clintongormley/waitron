@@ -444,6 +444,43 @@ describe("till-late-send-dialog", () => {
 });
 
 describe("Counter check", () => {
+  it("asks the dining question and warns about closed dishes on one line", async () => {
+    const { el } = await mount({
+      dishes,
+      check: { heading: "Send 2 dishes", action: "Send 2", dining: "eat_in" },
+    });
+    const root = el.shadowRoot!;
+    const headings = [...root.querySelectorAll("h3")];
+    expect.soft(headings.map(words)).toEqual(["Eat here or take away?", "Kitchen closed"]);
+    expect.soft(getComputedStyle(headings[0]!).textTransform).toBe("uppercase");
+    expect(getComputedStyle(headings[1]!.querySelector("wt-icon")!).color).toBe(
+      getComputedStyle(headings[1]!).color,
+    );
+    const [first, second] = root.querySelectorAll("li");
+    expect(first!.getBoundingClientRect().top).toBe(second!.getBoundingClientRect().top);
+  });
+
+  it("focuses an empty collection name on the first Send and waits for a correction", async () => {
+    const { el } = await mount({
+      dishes: [],
+      check: { heading: "Send 2 dishes", action: "Send 2", askName: true },
+    });
+    const root = el.shadowRoot!;
+    const field = root.querySelector("wt-input")!;
+    const confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
+    const seen = captured(el).seen;
+    expect(confirm.disabled).toBe(false);
+    await userEvent.click(confirm);
+    expect(seen.agreed).toBe(0);
+    expect(field.error).toBe("Enter a name for collection");
+    expect(root.activeElement).toBe(field);
+    expect(confirm.disabled).toBe(true);
+    await userEvent.fill(page.getByRole("textbox"), "Jo");
+    expect(field.error).toBe("");
+    await userEvent.click(confirm);
+    expect(seen.agreed).toBe(1);
+  });
+
   it("requires a trimmed collection name and a separate late agreement before Pay", async () => {
     const check = {
       heading: "Pay €12",
@@ -471,12 +508,13 @@ describe("Counter check", () => {
     await userEvent.click(page.getByRole("button", { name: "Send anyway" }));
     expect(seen.agreed).toBe(0);
     expect(confirm.disabled).toBe(false);
-    await userEvent.fill(page.getByRole("textbox"), " ".repeat(3));
-    expect(confirm.disabled).toBe(true);
     await userEvent.fill(page.getByRole("textbox"), "x".repeat(41));
     await userEvent.click(confirm);
     expect(seen.agreed).toBe(0);
     expect(root.querySelector("wt-input")?.error).toBe(t("table.name_too_long"));
+    await userEvent.fill(page.getByRole("textbox"), " ".repeat(3));
+    expect(confirm.disabled).toBe(true);
+    expect(root.querySelector("wt-input")?.error).toBe("Enter a name for collection");
     await userEvent.fill(page.getByRole("textbox"), "  Jo  ");
     await userEvent.click(confirm);
     expect(seen.agreed).toBe(1);

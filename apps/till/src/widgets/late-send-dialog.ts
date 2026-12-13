@@ -12,15 +12,11 @@ import {
   orderSheetPlacement,
   type OrderSheetInsets,
 } from "../screens/table-action-panel-placement.js";
-import {
-  FormFeedback,
-  formMessage,
-  formMessageStyles,
-  baseStyles,
-  type WtDialog,
-} from "@waitron/ui";
+import { FormFeedback, baseStyles, type WtDialog } from "@waitron/ui";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "./notice-warning-icon.js";
 import { dishLine } from "./dish-format.js";
 
 export type LateSendPurpose = "send" | "save" | "extras" | "stored";
@@ -65,7 +61,6 @@ let sectionIds = 0;
 export class TillLateSendDialog extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
     css`
       .check,
       .check-actions,
@@ -85,7 +80,34 @@ export class TillLateSendDialog extends LitElement {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
+      .check {
+        gap: var(--wt-space-5);
+      }
       .check h3 {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+        margin-bottom: var(--wt-space-2);
+      }
+      .check h3.closed {
+        color: var(--wt-color-warning);
+      }
+      .closed wt-icon {
+        color: inherit;
+      }
+      .check li {
+        display: inline;
+      }
+      .check li + li::before {
+        content: " · ";
+      }
+      .check ul {
+        padding: 0;
         margin-bottom: var(--wt-space-2);
       }
       p {
@@ -227,8 +249,15 @@ export class TillLateSendDialog extends LitElement {
 
   #sheet(check: SendCheck) {
     const name = check.label?.trim() ?? "";
-    const tooLong = check.askName && this.#feedback.attempted && name.length > PARTY_NAME_MAX;
-    const ready = (!check.askName || (name && !tooLong)) && (!this.dishes.length || this.agreed);
+    const error = !check.askName
+      ? ""
+      : !name
+        ? t("counter_check.required")
+        : name.length > PARTY_NAME_MAX
+          ? t("table.name_too_long")
+          : "";
+    const shownError = this.#feedback.attempted ? error : "";
+    const ready = !shownError && (!this.dishes.length || this.agreed);
     const cancel = () => this.#emit("wt-late-send-cancelled");
     return html`<wt-step-sheet
       ${trackDialog()}
@@ -243,24 +272,23 @@ export class TillLateSendDialog extends LitElement {
         ${
           check.askName
             ? html`<wt-input
-                  name="label"
-                  required
-                  .label=${t("counter_check.name")}
-                  .value=${live(check.label ?? "")}
-                  .error=${tooLong ? t("table.name_too_long") : ""}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                    event.stopPropagation();
-                    check.label = event.detail.value;
-                    this.requestUpdate();
-                  }}
-                ></wt-input
-                >${tooLong ? formMessage(t("form.fix_fields")) : nothing}`
+                name="label"
+                required
+                .label=${t("counter_check.name")}
+                .value=${live(check.label ?? "")}
+                .error=${shownError}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  check.label = event.detail.value;
+                  this.requestUpdate();
+                }}
+              ></wt-input>`
             : nothing
         }
         ${
           check.dining
             ? html`<div>
-                <h3>${t("dining.label")}</h3>
+                <h3>${t("counter_check.dining")}</h3>
                 <div class="answers">
                   ${(["eat_in", "takeaway"] as const).map(
                     (choice) =>
@@ -280,7 +308,10 @@ export class TillLateSendDialog extends LitElement {
         ${
           this.dishes.length
             ? html`<div>
-                <h3>${t("counter_check.closed")}</h3>
+                <h3 class="closed">
+                  <wt-icon name="staff-notice-warning" aria-hidden="true"></wt-icon
+                  >${t("counter_check.closed")}
+                </h3>
                 ${this.#dishList(this.dishes)}
                 <div class="answers">
                   <wt-choice-tile
@@ -307,7 +338,11 @@ export class TillLateSendDialog extends LitElement {
             ?disabled=${!ready}
             @click=${() => {
               this.#feedback.press();
-              if (!ready || (check.askName && name.length > PARTY_NAME_MAX)) return;
+              if (error) {
+                void this.#feedback.focus(this.shadowRoot!);
+                return;
+              }
+              if (!ready) return;
               if (check.askName) check.label = name;
               this.#emit("wt-late-send-agreed");
             }}
