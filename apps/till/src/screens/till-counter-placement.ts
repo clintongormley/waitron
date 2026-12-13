@@ -1,4 +1,5 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import { checkCounterOrder } from "./counter-order-check.js";
+import { type Dining, compareDecimal, decimal } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { LateSend } from "../api/drafts-api.js";
 import type { DiningChoice, MenuStateAnswer, TillProduct } from "../api/menu-api.js";
@@ -45,6 +46,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillNavigation } from "../till-navigation.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { CustomItemRatesAsk } from "../widgets/custom-item-rates-dialog.js";
+import type { OrderSheetInsets } from "./table-action-panel-placement.js";
 import type { LateSendPurpose } from "../widgets/late-send-dialog.js";
 import { askCounterClosedZone, type LateSendPrompt } from "../widgets/late-send-prompts.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
@@ -54,7 +56,7 @@ import type { StationChoices } from "./station-choices.js";
 
 type RetrySend = (lateSend: LateSend) => Promise<void>;
 
-interface CounterPlacementOptions {
+export interface CounterPlacementOptions {
   store: WorkingOrderStore;
   overLimit: parkInvoice.OverLimitChoice;
   counterKitchenNote: CounterKitchenNote;
@@ -119,6 +121,10 @@ interface CounterPlacementOptions {
     retry: RetrySend,
     purpose?: "send" | "save",
   ): boolean;
+  diningChoice(): DiningChoice | null;
+  switchDining(choice: Dining): Promise<void>;
+  insets(): OrderSheetInsets;
+  removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
   openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
   holdUnreadCustomLine(id: string, session: number, visit: number): void;
@@ -183,9 +189,22 @@ export class TillCounterPlacement {
     });
   }
 
-  async checkBeforeTender(approval: Promise<boolean>): Promise<boolean> {
-    const { options } = this;
+  checkBeforeTender(event: Event, paused: () => boolean, approval: () => Promise<boolean>) {
+    const options = this.options;
     const { store } = options;
+    const { resolve } = (
+      event as CustomEvent<{ resolve: (proceed: boolean, answer?: LateSend) => void }>
+    ).detail;
+    const ours = (event.target as HTMLElement & { store?: WorkingOrderStore }).store === store;
+    const unsent = ours && options.canAddCounterRound() && hasCounterAdditions(store);
+    if (unsent || paused()) {
+      if (unsent && !options.refuseUnreadBasket(false)) options.say("bill_pay.unsent");
+      event.preventDefault();
+      resolve(false);
+      return;
+    }
+    if (!ours || options.stage() !== "order") return;
+    event.preventDefault();
     const visit = store.loadGeneration;
     const session = options.operatorSession();
     const api = options.api();
@@ -194,15 +213,59 @@ export class TillCounterPlacement {
       session === options.operatorSession() &&
       api === options.api() &&
       options.stage() === "order";
-    if (!(await approval) || !current()) return false;
-    const proceed = await this.askCounterDeadEnds(
-      "pay",
-      true,
-      false,
-      async () =>
-        current() && (await customRates.basketRatesChosen(store, options.rates.ask)) && current(),
-    );
-    return proceed && current();
+    let late: LateSend | undefined;
+    void approval()
+      .then(
+        (ok) =>
+          ok &&
+          current() &&
+          checkCounterOrder(options, "pay", current, (answer) => {
+            late = answer;
+          }),
+      )
+      .then(
+        (ok) => {
+          if (ok && current() && late) resolve(true, late);
+          else resolve(ok && current());
+        },
+        (error) => {
+          if (current()) options.say(counterError(error, "held.park_error"));
+          resolve(false);
+        },
+      );
+  }
+
+  async parkForPayment(
+    session: number,
+    basketVisit: number,
+    lateSend?: LateSend,
+    closedZoneId?: string,
+  ) {
+    const { options } = this;
+    const { store } = options;
+    const id = store.id;
+    const basketLines = [...store.lines];
+    const lines = counterSaleLines(store);
+    const parked = await options.overLimit.park(options.api(), {
+      id,
+      lines,
+      label: store.label,
+      dining: store.dining,
+      ...(store.kitchenNote === null ? {} : { kitchenNote: store.kitchenNote }),
+      ...(lateSend === undefined ? {} : { lateSend }),
+      ...(closedZoneId === undefined ? {} : { closedZoneId }),
+      ...options.customItemApproval(),
+    });
+    if (options.hasLeftCounterOrder(id, session) || basketVisit !== store.loadGeneration)
+      return false;
+    if (
+      parked.behind &&
+      !(await this.saveOverReplay(id, lines, basketLines, store.label, lateSend, closedZoneId))
+    )
+      return false;
+    store.markPersisted();
+    await options.saveUnsavedReceiptLanguage(id);
+    return !options.hasLeftCounterOrder(id, session) && store.loadGeneration === basketVisit;
   }
 
   /** After a park the box answered as a replay of an earlier park that held another basket: saves
@@ -480,16 +543,18 @@ export class TillCounterPlacement {
       session === options.operatorSession() &&
       api === options.api() &&
       basketVisit === options.store.loadGeneration;
-    const check = async ({ marked }: CounterCheck) => {
-      if (!current()) return false;
-      if (
-        marked.length &&
-        options.counterService()?.zoneOpen !== false &&
-        options.askLateSendAtCounter(lateSend, retry)
-      )
-        return false;
-      return (await customRates.basketRatesChosen(options.store, options.rates.ask)) && current();
-    };
+    const check = (step: "edit" | "place") =>
+      checkCounterOrder(
+        options,
+        step,
+        current,
+        (answer) => {
+          lateSend = joinedAgreement(lateSend, answer);
+        },
+        lateSend,
+        refusalRetry,
+        clearInactiveChoices,
+      );
     const basketLines = [...options.store.lines];
     if (!refusalRetry) options.say(undefined);
     let reachedPlace = false;
@@ -529,8 +594,7 @@ export class TillCounterPlacement {
         pending.invoice === invoice;
       if (!replay && !round) {
         this.#unconfirmedPlace = undefined;
-        if (!(await this.askCounterDeadEnds("place", !refusalRetry, clearInactiveChoices, check)))
-          return;
+        if (!(await check("place"))) return;
         if (!current()) return;
         const lines = counterSaleLines(options.store);
         const rows = [...options.store.lines];
@@ -589,16 +653,11 @@ export class TillCounterPlacement {
           invoice,
         };
       }
-      if (
-        round &&
-        !this.#heldPlaceEditLock() &&
-        (!(await this.askCounterDeadEnds("edit", !refusalRetry, clearInactiveChoices, check)) ||
-          !current())
-      )
-        return;
+      if (round && !this.#heldPlaceEditLock() && (!(await check("edit")) || !current())) return;
       reachedPlace = true;
       if (round) {
         await options.counterRound.send(api, options.store, {
+          ...(options.store.label ? { label: options.store.label } : {}),
           expectedEdit: options.counterExpectedEdit(id),
           lateSend,
           closedZoneId,

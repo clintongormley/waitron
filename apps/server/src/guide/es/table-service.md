@@ -840,6 +840,12 @@ Atrás del navegador para cerrar la ventana de **Cobrar** y volver al pedido. Pu
 para dejarlo en **En espera**. En una pantalla estrecha, **Carta** abre los platos y **Pedido**
 vuelve a la cuenta.
 
+Si al pulsar **Cobrar** o **Enviar** se te pide un **Nombre para recoger**, escribe el nombre
+que usarás para avisar al cliente cuando el pedido esté listo. Comprueba si es **Para tomar aquí**
+o **Para llevar** cuando aparezcan las dos opciones. Si la cocina ha cerrado, quita los platos
+indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
+**Cobrar** o **Enviar** para continuar.
+
 Si en tu mostrador se cobra después de enviar, puedes añadir más platos al pedido enviado. Pulsa
 **Enviar** para mandar la nueva ronda a cocina. Si acabas de cobrar algunos platos, puedes elegir
 el siguiente plato junto a **Pagado** en una pantalla ancha. En un teléfono, elige **Volver al**

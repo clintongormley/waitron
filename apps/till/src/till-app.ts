@@ -607,7 +607,12 @@ import type {
 import type { ReadOptions } from "./api/till-request.js";
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
-import type { CardOutcome, CollectCardDetail, ConfirmPaymentDetail } from "./widgets/tender-pay.js";
+import {
+  tenderAgreement,
+  type CardOutcome,
+  type CollectCardDetail,
+  type ConfirmPaymentDetail,
+} from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
   EditDeadEnds,
@@ -4242,6 +4247,12 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
+      if (
+        !this.#store.persisted &&
+        this.#store.label &&
+        !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
+      )
+        return;
       const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
@@ -4712,26 +4723,14 @@ export class TillApp extends LitElement {
   }
 
   #onCheckBeforeTender(event: Event): void {
-    const { resolve } = (event as CustomEvent<{ resolve: (proceed: boolean) => void }>).detail;
-    const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
-    const unsent =
-      tender.store === this.#store &&
-      this.#canAddCounterRound() &&
-      hasCounterAdditions(this.#store);
-    if (unsent || this.#paymentsPaused()) {
-      if (unsent && !this.#refuseUnreadBasket(false)) this.errorKey = "bill_pay.unsent";
-      event.preventDefault();
-      resolve(false);
-      return;
-    }
-    if (tender.store !== this.#store || this.stage !== "order") return;
-    event.preventDefault();
-    const asks = asksCustomItemPin(this.#store, this.permissions);
-    void this.#counterPlacement
-      .checkBeforeTender(
-        asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true),
-      )
-      .then(resolve);
+    this.#counterPlacement.checkBeforeTender(
+      event,
+      () => this.#paymentsPaused(),
+      () =>
+        asksCustomItemPin(this.#store, this.permissions)
+          ? this.#askCustomItemApproval("custom_item.approval_at_pay")
+          : Promise.resolve(true),
+    );
   }
 
   /** Asks through the Counter's PIN dialog; false when the Counter is not on screen. */
@@ -4857,6 +4856,11 @@ export class TillApp extends LitElement {
     billDiscounts: this.#billDiscounts,
     rates: this.#rates,
     counterRound: this.#counterRound,
+    diningChoice: () =>
+      this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null,
+    switchDining: (choice) => this.#switchCounterDining(choice),
+    insets: () => this.#payOrderPanePlacement({ billId: this.#store.id, surface: "counter" }),
+    removeMarked: (listed) => this.#removeDraftLines(this.#store, listed),
     navigation: this.#navigation,
     stationChoices: this.#stationChoices,
     invoiceChoice: () => this.invoiceChoice,
@@ -10124,33 +10128,15 @@ export class TillApp extends LitElement {
     this.sendingTender = "pay";
     try {
       if (!this.#store.persisted) {
-        const lines = counterSaleLines(this.#store);
-        const parked = await this.#overLimit.park(this.api, {
-          id,
-          lines,
-          label: this.#store.label,
-          dining: this.#store.dining,
-          ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
-          ...(lateSend === undefined ? {} : { lateSend }),
-          ...(closedZoneId === undefined ? {} : { closedZoneId }),
-          ...this.#customItemApproval(),
-        });
-        if (this.#hasLeftCounterOrder(id, session) || basketVisit !== this.#store.loadGeneration)
-          return;
         if (
-          parked.behind &&
-          !(await this.#counterPlacement.saveOverReplay(
-            id,
-            lines,
-            basketLines,
-            this.#store.label,
+          !(await this.#counterPlacement.parkForPayment(
+            session,
+            basketVisit,
             lateSend,
             closedZoneId,
           ))
         )
           return;
-        this.#store.markPersisted();
-        await this.#receiptLanguage.saveUnsavedChoice(id);
         if ((await this.#reloadCounterOrder(id, session)) !== "read")
           return this.#holdUnreadCustomLine(id, session, basketVisit);
       } else if (
@@ -12847,7 +12833,7 @@ export class TillApp extends LitElement {
             this.#counterKitchenNote.close(event.detail.scopeKey, event.detail.visit);
           }
         }}
-        @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event)}
+        @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event, false, tenderAgreement(event))}
         @choose-invoice=${(event: Event) =>
           this.#invoiceRecipient.chooseCounter(
             event
@@ -12858,7 +12844,7 @@ export class TillApp extends LitElement {
               ),
           )}
         @choose-receipt-language=${() => this.#receiptLanguage.chooseCounter()}
-        @collect-card=${(event: Event) => void this.#onCollectCard(event)}
+        @collect-card=${(event: Event) => void this.#onCollectCard(event, tenderAgreement(event))}
         @card-outcome-dismissed=${() => (this.dismissedCardOutcome = this.cardOutcome)}
         @check-before-tender=${(event: Event) => this.#onCheckBeforeTender(event)}
         @place-order=${() => void this.#counterPlacement.place()}
@@ -13040,7 +13026,7 @@ export class TillApp extends LitElement {
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
-        @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event)}
+        @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) =>
           void this.#openRefund(event.detail.excess, {

@@ -14,12 +14,18 @@ import {
 import { currentLocale } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
-import type { LateSendDish, LateSendPurpose, LateSendStation } from "./late-send-dialog.js";
+import type {
+  SendCheck,
+  LateSendDish,
+  LateSendPurpose,
+  LateSendStation,
+} from "./late-send-dialog.js";
 import type { ApproverRefusal, OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 
 export type LateSendChoice = "agree" | "remove" | "rest" | "cancel";
 
 export interface LateSendPrompt {
+  check?: SendCheck;
   dishes: readonly LateSendDish[];
   periodNames: readonly string[];
   /** Present when at least one of the dishes asks a named station. */
@@ -267,6 +273,7 @@ export function renderLateSendPrompts(
       prompt === null
         ? nothing
         : html`<till-late-send-dialog
+            .check=${prompt.check}
             .dishes=${prompt.dishes}
             .periodNames=${prompt.periodNames}
             .stations=${prompt.stations ?? []}
