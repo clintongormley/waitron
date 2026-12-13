@@ -464,7 +464,7 @@ import type {
 } from "./screens/till-table-order-screen.js";
 import { AFTER_SALE_READS, CounterListRefresh } from "./screens/counter-list-refresh.js";
 import {
-  renderDifferentPeopleConfirmation,
+  DifferentPeopleAsk,
   renderMergeInvoiceQuestion,
 } from "./screens/table-bill-confirmations.js";
 import {
@@ -1930,7 +1930,7 @@ export class TillApp extends LitElement {
     billEditIfReady: (...args) => this.#billEditIfReady(...args),
     billChoiceMatches: (...args) => this.#billChoiceMatches(...args),
     ownBillsChange: (...args) => this.#ownBillsChange(...args),
-    askDifferentPeople: (...args) => this.#askDifferentPeople(...args),
+    askDifferentPeople: (...args) => this.#differentPeople.ask(...args),
     hasLeftParty: (...args) => this.#hasLeftParty(...args),
     refusedBill: (...args) => this.#refusedBill(...args),
     onPartyOutOfDate: (...args) => this.#onPartyOutOfDate(...args),
@@ -2360,11 +2360,17 @@ export class TillApp extends LitElement {
   #reprinting = false;
   /** Every bill of the party at {@link activeTableId}, read when the table opens and after it changes. */
   @state() private partyBills: PartyBill[] = [];
-  @state() private differentPeopleConfirmation: {
-    limit: string;
-    proceed: () => Promise<void>;
-    cancel: () => void;
-  } | null = null;
+  readonly #differentPeople = new DifferentPeopleAsk(this, {
+    limit: () => this.#simplifiedInvoiceLimit,
+    shownBill: () => this.activeTabId,
+    partyBills: () => this.partyBills,
+    billTotal: async (billId) => (await this.api.getBillBalance(billId)).total,
+    rereadFailed: () => {
+      this.errorKey = "table.reread_failed";
+    },
+    partyId: () => this.orderParty?.id,
+    visit: () => this.#orderVisit,
+  });
   /** A merge, or a move of every dish, waiting on which bill's full invoice the dishes keep. */
   @state() private mergeInvoiceAsk: MergeInvoiceAsk | null = null;
   /** The party of the order on screen as it was read just before that order's lines and bills: what
@@ -8299,15 +8305,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  #renderDifferentPeopleConfirmation(): TemplateResult | typeof nothing {
-    return renderDifferentPeopleConfirmation(
-      this.differentPeopleConfirmation,
-      () => this.#cancelDifferentPeople(),
-      () => this.#confirmDifferentPeople(),
-      this.#phone.matches,
-    );
-  }
-
   #renderMergeInvoiceQuestion(): TemplateResult | typeof nothing {
     return renderMergeInvoiceQuestion(
       this.mergeInvoiceAsk,
@@ -8392,68 +8389,6 @@ export class TillApp extends LitElement {
     if (asked.expectedEdits.every((edit) => this.#billChoiceCurrent(edit))) return true;
     this.errorKey = { code: "draft.out_of_date" };
     return false;
-  }
-
-  async #askDifferentPeople(
-    proceed: () => Promise<void>,
-    billIds: readonly (string | undefined)[] = [this.activeTabId],
-    cancelled?: () => void,
-  ): Promise<boolean> {
-    if (this.differentPeopleConfirmation !== null) return true;
-    const limit = this.#simplifiedInvoiceLimit;
-    if (limit === null) return false;
-    const shown = this.activeTabId;
-    let over = false;
-    for (const billId of billIds) {
-      if (billId === undefined) return true;
-      const bill = this.partyBills.find((row) => row.workingOrderId === billId);
-      let total = bill?.total;
-      if (total === undefined) {
-        try {
-          const balance = await this.api.getBillBalance(billId);
-          if (this.activeTabId !== shown) return true;
-          total = balance.total;
-        } catch {
-          this.errorKey = "table.reread_failed";
-          return true;
-        }
-      }
-      if (compareDecimal(decimal(total), decimal(limit)) > 0) {
-        over = true;
-        break;
-      }
-    }
-    if (!over) return false;
-    const partyId = this.orderParty?.id;
-    const visit = this.#orderVisit;
-    // A split asked with no bill on screen still stands once the party's first bill arrives.
-    const still = () =>
-      (shown === undefined || this.activeTabId === shown) &&
-      this.orderParty?.id === partyId &&
-      this.#orderVisit === visit;
-    this.differentPeopleConfirmation = {
-      limit,
-      proceed: async () => {
-        if (still()) await proceed();
-      },
-      cancel: () => {
-        if (still()) cancelled?.();
-      },
-    };
-    return true;
-  }
-
-  #cancelDifferentPeople(): void {
-    const pending = this.differentPeopleConfirmation;
-    this.differentPeopleConfirmation = null;
-    pending?.cancel();
-  }
-
-  async #confirmDifferentPeople(): Promise<void> {
-    const pending = this.differentPeopleConfirmation;
-    if (pending === null) return;
-    this.differentPeopleConfirmation = null;
-    await pending.proceed();
   }
 
   /** The label of the bill among `billIds` a refusal names, when that is not the bill on screen: the
@@ -8593,7 +8528,7 @@ export class TillApp extends LitElement {
       get tables() {
         return app.tables;
       },
-      askDifferentPeople: (...args) => app.#askDifferentPeople(...args),
+      askDifferentPeople: (...args) => app.#differentPeople.ask(...args),
       askStoredDeadEnds: (...args) => app.#askStoredDeadEnds(...args),
       billChoiceEdit: (...args) => app.#billChoiceEdit(...args),
       billChoiceMatches: (...args) => app.#billChoiceMatches(...args),
@@ -9313,7 +9248,7 @@ export class TillApp extends LitElement {
   }
 
   #forgetParty(): void {
-    this.differentPeopleConfirmation = null;
+    this.#differentPeople.forget();
     this.mergeInvoiceAsk = null;
     this.billEditConflicts = null;
     this.activeTabId = undefined;
@@ -13240,7 +13175,7 @@ export class TillApp extends LitElement {
         ${this.#unpaidDeparture.render()} ${this.#renderGiveBack()} ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
         ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
-        ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
+        ${this.#renderEditDeadEnds()} ${this.#differentPeople.render(this.#phone.matches)}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
         ${this.#invoiceRecipient.render()} ${this.#fullInvoice.render()}
         ${this.#customerChange.render()} ${this.#payItems.render()} ${this.#payOwn.render()}
