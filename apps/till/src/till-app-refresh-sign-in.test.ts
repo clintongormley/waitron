@@ -88,7 +88,7 @@ it("offers the serving box's Dashboard after resuming an enrolled operator", asy
   );
 });
 
-it("offers Dashboard after PIN sign-in and drops it before the next operator", async () => {
+it("offers Dashboard after PIN sign-in and omits it for the next PIN-only operator", async () => {
   const login = vi
     .fn()
     .mockResolvedValueOnce({

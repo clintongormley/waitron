@@ -48,17 +48,19 @@
    `dashboardEnrolled: true` in `apps/server/src/till-session-routes.ts` using the
    confirmed operator in the existing authenticated POST and GET reads. The field
    describes enrollment at sign-in or resume. Dashboard verifies the credential in the
-   new tab. A linked Google account still needs Google sign-in configured on the box. Rerun the two Server files and `src/admin-anchor.test.ts`
+   new tab. Google requires configuration on the box, and a passkey uses the Dashboard
+   address it was registered for. Rerun the two Server files and `src/admin-anchor.test.ts`
    in `@waitron/identity` to check the shared rule.
 3. In `apps/till/src/till-app-refresh-sign-in.test.ts` check the link on PIN sign-in and
-   resume, then its absence at logout and for a PIN-only operator. Make the test router’s
+   resume, then its absence when a PIN-only operator signs in after logout. Make the test router’s
    serving box differ from the page origin and check the link chooses the serving box.
    In `widgets/till-shell.test.ts`, check the one native link’s new-tab attributes and
    all five locale labels. Run both files with `pnpm --filter @waitron/till exec vitest run`
    before implementation and see the missing link fail.
 4. Carry the optional field through `api/device-session-api.ts`, `screens/till-lock-screen.ts`
    and the existing operator state in `till-app.ts`. It follows zone retry and profile
-   switch for the same operator and clears when the person or box changes. After sign-in,
+   switch for the same operator. Logout and a box switch end the till sign-in and clear
+   its enrollment value. After sign-in,
    pass `/` on `#serverOrigin()` to `widgets/{till-shell,till-shell-menus,floor-menu-layers}.ts`.
    Render the anchor with `target="_blank"` and `rel="noopener"`. Give the app catalogues
    the same Dashboard name via `packages/shared/src/i18n/app-names.ts` and its barrel,
