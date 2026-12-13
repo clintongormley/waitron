@@ -399,15 +399,15 @@ export class WtRowActions extends LitElement {
   }
 
   hide({ restoreFocus = false } = {}): void {
-    const sheet = this.stepSheet;
-    if (this.#isOpen && sheet) {
+    if (this.#isOpen && this.stepSheet) {
       const focusInside = this.popup.matches(":focus-within");
-      sheet.hideInMenu();
+      this.#closed();
       // The browser gives focus back only as the popover closes, which waits for the slide.
       if (focusInside && !restoreFocus) this.trigger.focus({ preventScroll: true });
-      this.#closed();
-    } else if (this.#isOpen) this.popup.hidePopover();
-    this.#stopTracking();
+    } else {
+      if (this.#isOpen) this.popup.hidePopover();
+      this.#stopTracking();
+    }
     if (restoreFocus) this.trigger?.focus();
   }
 
