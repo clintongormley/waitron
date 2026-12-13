@@ -394,8 +394,10 @@ color o un tamaño de texto que escribiste no es válido, y no guarda nada hasta
 
 La tarjeta **Temas** muestra todos los temas del local, primero el de Waitron. En la tabla ancha,
 la columna **Colores** muestra tres puntos con el color de marca y los colores de fondo de las
-versiones clara y oscura. En la lista estrecha, **En uso** aparece al final de la línea del nombre.
-Debajo del nombre puedes ver **Integrado** o un aviso como «2 se leen mal».
+versiones clara y oscura. Busca **En uso** para saber qué tema usan las pantallas del local.
+En la tabla ancha, los avisos como «2 se leen mal» aparecen en la columna **Estado**. En la
+lista estrecha, los verás debajo del nombre del tema. El tema de Waitron lleva la etiqueta
+**Integrado**.
 
 Un **Encargado** o un **Administrador** puede pulsar **Añadir tema** encima de la tabla para
 partir de las elecciones de Waitron. Selecciona un tema que hayas añadido para editarlo, o abre el

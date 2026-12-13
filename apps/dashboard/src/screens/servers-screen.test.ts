@@ -170,7 +170,8 @@ async function confirmRemove(el: ServersScreen): Promise<void> {
   await flush(el);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 900);
   setLocale("en");
   sessionStorage.clear();
 });

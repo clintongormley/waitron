@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { registerIcons } from "@waitron/ui";
+import { registerIcons, setHelpMode } from "@waitron/ui";
 import { resolveInstalledContentLanguageNote } from "@waitron/country-packs";
 import { resolveContentText } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
@@ -15,6 +15,7 @@ registerIcons(DASHBOARD_ICONS);
 const viewport = { width: window.innerWidth, height: window.innerHeight };
 afterEach(async () => {
   cleanupWidgets();
+  setHelpMode(false);
   setLocale("es-ES");
   await page.viewport(viewport.width, viewport.height);
 });
@@ -145,6 +146,23 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(bounds.right).toBeLessThanOrEqual(width);
         await userEvent.hover(link);
         expect(link.matches(":hover")).toBe(true);
+        if (width === 390 && locale === "ca-ES") {
+          const help = required.querySelector("wt-help-tooltip")!;
+          setHelpMode(true);
+          await help.updateComplete;
+          const trigger = help.shadowRoot!.querySelector("button")!;
+          const scroll = table()!.shadowRoot!.querySelector(".scroll")!;
+          expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
+            scroll.getBoundingClientRect().right,
+          );
+          expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+          await userEvent.click(trigger);
+          expect(help.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+          expect(el.shadowRoot!.querySelector("dashboard-content-translations-dialog")?.open).toBe(
+            false,
+          );
+          setHelpMode(false);
+        }
         await expectNoA11yViolations(host);
         await page.screenshot({
           element: el,

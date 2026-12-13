@@ -363,8 +363,9 @@ nothing until you fix it.
 
 The **Themes** card lists every theme the venue has, Waitron's first. In the wide table, the
 **Colours** column shows three dots for the brand colour and the light and dark page colours.
-In a narrow list, **In use** sits at the end of the name. You can see **Built in** or a warning
-such as “2 hard to read” underneath the name.
+Look for **In use** to see which theme the venue's screens are using. The **Status** column also
+shows warnings such as “2 hard to read” in the wide table. On a narrow list, you will find the
+warnings below the theme's name. Waitron's theme is marked **Built in**.
 
 A **Manager** or an **Admin** can choose **Add theme** above the table to start with Waitron's
 choices. Select a theme you added to edit it, or open a row's actions menu to work with a theme

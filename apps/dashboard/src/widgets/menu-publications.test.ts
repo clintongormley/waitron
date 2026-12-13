@@ -175,7 +175,8 @@ async function messageIn(confirmation: HTMLElementTagNameMap["wt-dialog"]): Prom
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 900);
   setLocale("en");
   vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
 });

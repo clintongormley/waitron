@@ -113,6 +113,10 @@ export class ContentLanguagesScreen extends LitElement {
       wt-data-table::part(required-language) {
         background: var(--wt-color-field-fill);
       }
+      wt-data-table::part(required-help) {
+        position: relative;
+        z-index: 1;
+      }
       wt-data-table::part(language-cell) {
         height: calc(var(--wt-tap-min) + var(--wt-space-3));
         padding-block: var(--wt-space-1);
@@ -502,6 +506,8 @@ export class ContentLanguagesScreen extends LitElement {
         rules.requiredNote
           ? html`<wt-help-tooltip
               mode="help-mode"
+              placement="inline"
+              part="required-help"
               aria-label=${required}
               guide-href=${guideHref("content.languages")}
               guide-label=${t("venue_languages.guide")}
