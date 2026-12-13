@@ -60,7 +60,8 @@ interface Observation {
 
 type ReaderRequest = Parameters<TillApi["pay"]>[0];
 
-/** How Pay's reader card ended; a `reread` with the amount Pay sent it for and what Pay said of it. */
+/** How Pay's reader card ended; a `reread` with the amount Pay sent it for and the reader's refusal
+ * Pay showed, null when the box refused the card. */
 type FoundEnd = ReaderEnd | { end: "reread"; owed: string; said: PayRefusal | null };
 
 const CHANGED = { code: "bill.allocation_changed" };

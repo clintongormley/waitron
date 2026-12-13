@@ -35,8 +35,8 @@ brings Pay to what the bill owes now before every way to pay comes back.
 When that, or a declined card or an unreachable card network on Pay, brings another amount, Pay's red
 line also says "The bill changed while you were paying."; when opening Find a bill's Pay finds another
 amount, Pay closes and the bill's window says it instead. When the bill read again is back at its table,
-the part payment that opens in place of Pay and the window says it, after the card's own line when a
-card on Pay brought it, unless that part payment already shows a refusal.
+the part payment that opens in place of Pay and the window says it, after the reader's own line when
+the reader answered the card, unless that part payment already shows a refusal.
 
 Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
 is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built

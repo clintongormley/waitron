@@ -1434,6 +1434,19 @@ it.each([
   },
 );
 
+it("a card the box refuses on Pay over the window, the bill read again back at its table owing another amount, says only that the bill changed on the part payment that opens", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el } = await findBill([refusal("bill.payments_received", 409)], {}, { getFindBill });
+  const shown = await openPay(el);
+  getFindBill.mockResolvedValue(partPaid("32.00"));
+
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+
+  await expect.poll(() => contribution(el)?.amount).toBe("32.00");
+  expect([pay(el), windowOf(el)]).toEqual([null, null]);
+  await expect.poll(() => contributionLine(el)).toBe(codeMessage("bill.allocation_changed"));
+});
+
 it("a declined card on Pay over the window, the bill read again back at its table owing what Pay showed, says nothing on the part payment that opens", async () => {
   const getFindBill = vi.fn().mockResolvedValue(found);
   const { el } = await findBill(
