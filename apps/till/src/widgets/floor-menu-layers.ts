@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuSheetSectionHeadingStyles, type WtRowActions } from "@waitron/ui";
 import { helpText } from "../i18n/help-strings.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 type Row = TemplateResult | typeof nothing;
 export interface FloorMenuLayer {
@@ -69,6 +69,14 @@ export const floorMenuLayerStyles = css`
     display: flex;
     align-items: center;
     gap: var(--wt-menu-row-gap);
+  }
+  [data-row-choice] wt-icon[name="open-in-new"] {
+    --wt-action-native-icon-color: var(--wt-color-text-muted);
+  }
+  [data-floor-help] {
+    --wt-menu-row-padding-end: calc(
+      var(--wt-space-4) - (var(--wt-tap-min) - var(--wt-font-size-lg)) / 2
+    );
   }
   [data-floor-layer-heading] {
     display: flex;
@@ -252,6 +260,7 @@ export function floorMoreLayers(options: {
   transfer: (hasOtherActions: boolean) => Row;
   settings: TemplateResult;
   information: TemplateResult;
+  dashboardHref?: string;
   help: Row;
   logout: TemplateResult;
   poweredBy: Row;
@@ -321,7 +330,22 @@ export function floorMoreLayers(options: {
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
       ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
       ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}
-      ${options.help === nothing ? nothing : html`<wt-menu-row .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
+      ${
+        options.dashboardHref
+          ? html`<a
+              data-row-choice
+              href=${options.dashboardHref}
+              target="_blank"
+              rel="noopener"
+              aria-label=${fill(t("shell.dashboard_new_tab"), { label: t("shell.dashboard") })}
+            >
+              <wt-menu-row label=${t("shell.dashboard")}>
+                <wt-icon name="open-in-new" size="lg" aria-hidden="true"></wt-icon>
+              </wt-menu-row>
+            </a>`
+          : nothing
+      }
+      ${options.help === nothing ? nothing : html`<wt-menu-row data-floor-help .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
       ${options.logout} ${options.poweredBy}
     `,
   );

@@ -185,6 +185,7 @@ export class TillShell extends LitElement {
    * sets `--wt-screen-edge` for the screen to pad its content back by. */
   @property({ attribute: false }) drillEdge = false;
   @property() operatorName = "";
+  @property({ attribute: false }) dashboardHref?: string;
   @property({ attribute: false }) ownAccount?: SignedInAccount;
   @state() private pinAccount?: SignedInAccount;
 

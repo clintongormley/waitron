@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import { cleanupWidgets, mountHandheldFloor, mountWidget, openTillMore } from "./test-helpers.js";
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
+import {
+  cleanupWidgets,
+  mountHandheldFloor,
+  mountWidget,
+  namedIcons,
+  openTillMore,
+} from "./test-helpers.js";
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -494,6 +501,62 @@ it("More shows the hours waiting for approval and opens them", async () => {
   el.addEventListener("hours-approval", opened);
   await userEvent.click(entry);
   expect(opened).toHaveBeenCalledOnce();
+});
+
+it("aligns Dashboard, Help and the device chevron in the phone menu", async () => {
+  const width = innerWidth;
+  const height = innerHeight;
+  await page.viewport(390, 720);
+  try {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      activeScreen: "counter",
+      formFactor: "phone-portrait",
+      operatorName: "Ana",
+      dashboardHref: "https://serving.example.test/",
+    });
+    const menu = await openTillMore(el);
+    const dashboard = menu.querySelector('wt-icon[name="open-in-new"]')!;
+    const helpButton = menu.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;
+    const help = helpButton.querySelector("wt-icon")!;
+    const chevron = menu.querySelector('[data-floor-layer-link="phone"] wt-icon')!;
+    const bounds = [dashboard, help, chevron].map((icon) => icon.getBoundingClientRect());
+    const [dashboardMark, helpMark, deviceMark] = bounds;
+    const centre = (mark: DOMRect) => mark.x + mark.width / 2;
+    expect(dashboardMark!.width).toBe(helpMark!.width);
+    expect(centre(dashboardMark!)).toBeCloseTo(centre(deviceMark!), 0);
+    expect(centre(helpMark!)).toBeCloseTo(centre(deviceMark!), 0);
+    expect(helpButton.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(width, height);
+  }
+});
+
+it.each([
+  ["en-GB", "Dashboard", "{label} (opens in a new tab)"],
+  ["es-ES", "Panel", NEW_TAB_LINK_LABELS.es],
+  ["ca-ES", "Tauler", NEW_TAB_LINK_LABELS.ca],
+  ["ca-ES-valencia", "Tauler", NEW_TAB_LINK_LABELS.valencia],
+  ["gl-ES", "Panel", NEW_TAB_LINK_LABELS.gl],
+])("offers one new-tab link to Dashboard in %s", async (locale, label, announcement) => {
+  const before = currentLocale();
+  setLocale(locale);
+  try {
+    const href = "https://serving.example.test/";
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      operatorName: "Ana",
+      dashboardHref: href,
+    });
+    const menu = await openTillMore(el);
+    const links = Array.from(menu.querySelectorAll(`a[href="${href}"]`));
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(announcement.replace("{label}", label));
+    expect(links[0]!.querySelector("wt-menu-row")).toHaveAttribute("label", label);
+    expect(links[0]).toHaveAttribute("target", "_blank");
+    expect(links[0]).toHaveAttribute("rel", "noopener");
+    expect(await namedIcons(links[0]!)).toEqual([["open-in-new", null, null]]);
+  } finally {
+    setLocale(before);
+  }
 });
 
 it("keeps the sheet usable after leaving and returning to the page", async () => {

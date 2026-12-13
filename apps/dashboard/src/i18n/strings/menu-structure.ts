@@ -1,3 +1,4 @@
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuStructure = {
@@ -209,7 +210,7 @@ export const catalanMenuStructure = {
   "menu_status.changed": "Canvis sense publicar",
   "menu_status.changed_version": "Publicada: versió {number}",
   "customer_menu.online": "En línia",
-  "customer_menu.link_new_tab": "{address} (s’obre en una pestanya nova)",
+  "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.ca,
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuStructure = {
@@ -286,5 +287,5 @@ export const valencianMenuStructure = {
   "menus.patch_live": "Corregix la carta publicada…",
   "menus.patch_live_help":
     "Una correcció canvia els textos, els preus, les fotos, els al·lèrgens o les dietes de la versió publicada sense publicar els canvis dels productes. Només afecta esta carta: la versió publicada i els al·lèrgens i les dietes de les versions programades que deixes seleccionades.",
-  "customer_menu.link_new_tab": "{address} (s’obri en una pestanya nova)",
+  "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.valencia,
 } satisfies Partial<Record<keyof typeof catalanMenuStructure, string>>;

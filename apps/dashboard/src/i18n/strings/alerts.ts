@@ -1,4 +1,5 @@
 import type { StringKey } from "../strings.js";
+import { DASHBOARD_NAMES } from "@waitron/shared";
 import { catalanSignInAndShell } from "./sign-in-shell.js";
 
 const taxFiling = "Enviament fiscal";
@@ -43,7 +44,7 @@ export const catalanAlerts = {
   "alerts.area.invoice_delivery": "Enviament de factures",
   "alerts.area.content": catalanSignInAndShell["nav.translations"],
   "alerts.area.box": "Servidor",
-  "source.dashboard": catalanSignInAndShell["demo_bar.dashboard"],
+  "source.dashboard": DASHBOARD_NAMES.ca,
   "source.fiscal_filing": taxFiling,
   "source.payment_check": "Comprovació de pagaments",
   "source.kitchen_timer": "Temporitzador d’estació",

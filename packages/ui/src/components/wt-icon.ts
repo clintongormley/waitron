@@ -156,6 +156,7 @@ registerIcons({
   padlock:
     "M4 6V5a4 4 0 0 1 8 0v1h.5A1.5 1.5 0 0 1 14 7.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-5A1.5 1.5 0 0 1 3.5 6ZM5.5 6h5V5a2.5 2.5 0 0 0-5 0ZM3.5 7.5v5h9v-5Z",
   info: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.3a5.2 5.2 0 1 1 0 10.4A5.2 5.2 0 0 1 8 2.8ZM7.3 7h1.4v4.5H7.3Zm0-2.5h1.4v1.4H7.3Z",
+  "open-in-new": "M9 1.5h5.5V7H13V4.06L7.53 9.53 6.47 8.47 11.94 3H9ZM2 2h5v1.5H3.5v9h9V9H14v5H2Z",
   // The info icon's ring, with an hour hand to twelve and a minute hand to four.
   clock:
     "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.3a5.2 5.2 0 1 1 0 10.4A5.2 5.2 0 0 1 8 2.8ZM7.35 4.5h1.3v3.13l2.55 1.53-.67 1.11-3.18-1.9Z",

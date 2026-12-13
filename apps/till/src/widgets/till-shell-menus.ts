@@ -212,6 +212,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
         floorTransferRow(shell, () => emit("open-transfers"), hasOtherActions),
       settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
       information: html`${reportOption(context)}${aboutOption()}`,
+      dashboardHref: shell.dashboardHref,
       help: helpInBar ? nothing : helpSwitch(),
       logout: floorMoreRow(t("shell.logout"), () => emit("logout"), {
         className: "logout",

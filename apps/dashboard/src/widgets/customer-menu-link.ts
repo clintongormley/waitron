@@ -18,7 +18,7 @@ export function customerMenuLink(url: string | undefined, pathOnly = false) {
     href=${url}
     target="_blank"
     rel="noopener"
-    aria-label=${fill("customer_menu.link_new_tab", { address })}
+    aria-label=${fill("customer_menu.link_new_tab", { label: address })}
     >${address}${pathOnly ? nothing : html`<wt-icon name="open-in-new" size="sm"></wt-icon>`}</a
   >`;
 }

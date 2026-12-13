@@ -1,3 +1,4 @@
+import { DASHBOARD_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
@@ -161,7 +162,7 @@ export const catalanSignInAndShell = {
   "content_languages.load_error": "No s’han pogut carregar els idiomes.",
   "content_languages.retry": "Torna-ho a provar",
   "demo_bar.navigation": "Navegació de demostració",
-  "demo_bar.dashboard": "Tauler",
+  "demo_bar.dashboard": DASHBOARD_NAMES.ca,
   "demo_bar.device": "Dispositiu",
   "demo_printer.title": "Impressora de demostració",
   "disk_stop.description": "Waitron no pot funcionar.",

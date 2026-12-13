@@ -2202,6 +2202,7 @@ export class TillApp extends LitElement {
   @state() private selectedMenuId = "";
   @state() private selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
   @state() private operatorName = "";
+  @state() private dashboardEnrolled?: true;
   /** The schedule screen leaves the operator out of the colleague picker. */
   @state() private operatorPersonId = "";
   @state() private staff: StaffMember[] = [];
@@ -3700,6 +3701,7 @@ export class TillApp extends LitElement {
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
     this.#preLoginChoice = undefined;
     this.#tabPerson = { personId: signedIn.personId };
+    this.dashboardEnrolled = signedIn.dashboardEnrolled;
     this.#restore.save(signedIn);
     await this.#enterSignedIn(signedIn);
   }
@@ -9529,6 +9531,7 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(signingOut = false): void {
+    this.dashboardEnrolled = undefined;
     this.pinHandover = undefined;
     this.#restore.clear();
     this.#kitchenEntryCounts.close();
@@ -13337,6 +13340,7 @@ export class TillApp extends LitElement {
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
+                          .dashboardHref=${!signingIn && this.dashboardEnrolled ? new URL("/", this.#serverOrigin()).href : undefined}
                           .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout(false, true) }}
                           .managerPin=${
                             !signingIn &&
