@@ -928,3 +928,26 @@ it.each(["none", "allergies"] as const)(
     });
   },
 );
+
+it.each([null, "none", "allergies"] as const)(
+  "a Counter None leaves the seated party's answer and attribution intact (%s)",
+  async (answer) => {
+    await save({ answer: "none", guests: [] });
+    const bill = await seedWorkingOrder(suite.db, { partyId, source: "dashboard" });
+    await toCounter(bill.id);
+    const [other] = await suite.db.insert(parties).values({ openedBy: actor }).returning();
+    if (answer !== null)
+      await save({ answer, guests: answer === "none" ? [] : [guest] }, 0, other!.id);
+    if (answer !== null)
+      await suite.db
+        .update(parties)
+        .set({ allergyAnsweredAt: "2026-10-16T12:00:00.000Z" })
+        .where(eq(parties.id, other!.id));
+    const before = await read(other!.id);
+    await tx((t) =>
+      allergy.mergePartyAllergies(t, { orderId: bill.id, newParty: false }, other!.id, actor),
+    );
+    expect(await read(other!.id)).toEqual(before);
+    expect((await tx((t) => allergy.readPartyAllergy(t, { orderId: bill.id }))).answer).toBeNull();
+  },
+);

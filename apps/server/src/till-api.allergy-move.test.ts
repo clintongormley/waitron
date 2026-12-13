@@ -590,15 +590,20 @@ it.each(["merge", "separate"] as const)(
   },
 );
 
-it.each([false, true])(
-  "keeps Counter assignments on preview and arrival, occupied %s",
-  async (existing) => {
+it.each([
+  [false, "open"],
+  [true, "open"],
+  [true, "placed"],
+] as const)(
+  "keeps Counter assignments on preview and arrival, occupied %s, %s",
+  async (existing, orderStatus) => {
     const f = await fixture(existing);
     const guestId = randomUUID();
     await inTx(v, async (tx) => {
       await tx
         .update(workingOrders)
         .set({
+          status: orderStatus,
           allergyAnswer: "allergies",
           allergyAnsweredBy: OPERATOR,
           allergyAnsweredAt: new Date().toISOString(),

@@ -64,6 +64,7 @@ export type StagedInvoiceDelivery =
  * The transition trigger allows party, bill number, bill name and editor changes
  * on a settled bill. Its allergy answer can travel with a change of party. Other exceptions
  * record the first handover stamp or update the derived kitchen-ticket flag.
+ * A placed order can change its answer while it stays at the Counter.
  * Check new columns against every exception in working_orders_enforce_transition.
  *
  * `dining` is fixed earlier still, while the order is open: once a line has been
