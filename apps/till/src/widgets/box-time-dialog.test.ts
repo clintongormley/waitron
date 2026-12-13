@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  actionButtons,
   cleanupWidgets,
   loadPhoneFont,
   mountWidget,
   PHONE_FONT,
+  pageAt,
+  resetPage,
+  sizeActionsAsTheTill,
   textRects,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { en, es } from "../i18n/strings.js";
@@ -54,6 +59,8 @@ const refusing =
   (refusal: Record<string, unknown>): BoxTimeApi["boxClockConfirm"] =>
   () =>
     Promise.reject(refusal);
+
+type Drawn = Awaited<ReturnType<typeof actionButtons>>[number];
 
 const flat = (node: Element | null | undefined) =>
   (node?.textContent ?? "").replace(/[ \t\n\r]+/g, " ").trim();
@@ -851,4 +858,35 @@ describe("request-device refusal recovery", () => {
       },
     );
   }
+});
+
+it("keeps Close at the row's left and puts a choice that wraps under the others, its right edge level, at 700 px in Spanish", async () => {
+  onTestFinished(resetPage);
+  await usePhoneFont();
+  setLocale("es-ES");
+  await pageAt(700, 844);
+  const el = await open(fakeApi(BOX_BEHIND));
+  sizeActionsAsTheTill(el);
+  const row = root(el).querySelector("wt-form-actions")!;
+  expect(row.hasAttribute("stacked")).toBe(false);
+  await vi.waitFor(async () => {
+    const drawn = await actionButtons(row);
+    expect(drawn.map(({ label, lines, height }) => ({ label, lines, height }))).toEqual(
+      [
+        es["box_time.close"],
+        es["box_time.server"],
+        es["box_time.device"],
+        es["box_time.both_wrong"],
+      ].map((label) => ({ label, lines: 1, height: 52 })),
+    );
+    const [close, server, device, bothWrong] = drawn as [Drawn, Drawn, Drawn, Drawn];
+    expect(close.left).toBeCloseTo(0, 0);
+    expect(server.top).toBeCloseTo(close.top, 0);
+    expect(server.left).toBeGreaterThan(close.left + close.width);
+    expect(device.top).toBeCloseTo(close.top, 0);
+    expect(device.right).toBeCloseTo(0, 0);
+    expect(bothWrong.top).toBeGreaterThanOrEqual(close.top + close.height);
+    expect(bothWrong.right).toBeCloseTo(0, 0);
+    expect(bothWrong.left).toBeGreaterThan(0);
+  }, 5_000);
 });
