@@ -23024,6 +23024,7 @@ describe("W69 till shell leave routes", () => {
             }
           : {},
       );
+      const index = navigationGuardFor(window)!.position.index;
       const warning = new URL(href);
       warning.pathname += "/window/1";
       const pushes = vi.spyOn(history, "pushState");
@@ -23031,19 +23032,22 @@ describe("W69 till shell leave routes", () => {
       await flush(el);
       expect(question(el).open).toBe(true);
       expect(schedule(el)).toBe(owner);
-      await expect.poll(() => location.href).toBe(warning.href);
+      await settledAt(index + 1, warning.pathname);
+      expect(location.href).toBe(warning.href);
       expect(currentApi.logout).not.toHaveBeenCalled();
       expect(currentApi.putLocale).not.toHaveBeenCalled();
       await answer(el, "keep");
       expect(input.value).toBe("Family visit");
       expect(schedule(el)).toBe(owner);
-      await expect.poll(() => location.href).toBe(href);
+      await settledAt(index, new URL(href).pathname);
+      expect(location.href).toBe(href);
       expect(currentApi.logout).not.toHaveBeenCalled();
       expect(currentApi.putLocale).not.toHaveBeenCalled();
       expect(pushedPaths(pushes)).toEqual([warning.pathname]);
       leave(el, route);
       await expect.poll(() => question(el).open).toBe(true);
-      await expect.poll(() => location.href).toBe(warning.href);
+      await settledAt(index + 1, warning.pathname);
+      expect(location.href).toBe(warning.href);
       await answer(el, "discard");
       if (route === "locale") await expect.poll(() => schedule(el)).not.toBe(owner);
       else await expect.poll(() => schedule(el)).toBeNull();
@@ -23056,13 +23060,18 @@ describe("W69 till shell leave routes", () => {
         expect(input.value).toBe("");
       } else {
         const path = route === "tab" ? "/pos/tabs/floor" : "/pos/tabs/counter/view/" + route;
-        await expect.poll(() => location.pathname).toBe(path);
+        await settledAt(index + (route === "tab" ? 2 : 1), path);
         expect(pushedPaths(pushes)).toEqual([warning.pathname, warning.pathname, path]);
         if (route === "tab") expect(shell(el)!.activeScreen).toBe("floor");
         else
           expect(
             el.shadowRoot!.querySelector(`till-${route === "expo" ? "pass" : route}-screen`),
           ).not.toBeNull();
+      }
+      if (route === "locale" || route === "logout") {
+        if (route === "locale") await settledAt(index, new URL(href).pathname);
+        else await settledAt(index - 1, "/pos/tabs/counter");
+        expect(pushedPaths(pushes)).toEqual([warning.pathname, warning.pathname]);
       }
       const unload = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(unload);

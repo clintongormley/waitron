@@ -13,6 +13,7 @@ import {
 } from "./order-windows.js";
 
 export interface WindowStepsHost {
+  /** Pages with their own history steps can opt out here. See pageTakesWindowSteps. */
   takesWindowSteps(overPay: boolean): boolean;
   /** Whether that page is Pay, where only the windows opened over its current screen count. */
   overPay(): boolean;

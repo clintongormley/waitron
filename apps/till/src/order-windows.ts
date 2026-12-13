@@ -57,7 +57,8 @@ function phaseHostOf(each: Element): Element | undefined {
   return refundApproval || payPhaseHosts.has(host.localName) ? host : undefined;
 }
 
-/** Each phase host's first window starts a phase. Later windows on that host sit above it. */
+/** The last host to open its first window sets the boundary for all hosts. Cash itself
+ * counts above that boundary because it replaces collection. */
 function openOverPay(): Element[] {
   const open = openWindows();
   const hosts = new Set<Element>();
@@ -66,7 +67,6 @@ function openOverPay(): Element[] {
     const host = phaseHostOf(each);
     if (host && !hosts.has(host)) {
       hosts.add(host);
-      // Cash replaces the collection sheet inside the same dialog. Back closes only Cash.
       cut =
         host.localName === "till-find-bill-dialog" && each.hasAttribute("full-screen")
           ? at
