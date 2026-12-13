@@ -25,6 +25,7 @@ import { helpText } from "../i18n/help-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
+import { oncePerFrame } from "./edge-fade.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import { themeLabels } from "./theme-chooser.js";
 
@@ -68,11 +69,17 @@ export class TillKitchenDeviceHeader extends LitElement {
       }
       header {
         display: grid;
-        grid-template-columns: auto auto minmax(0, 1fr) repeat(3, auto);
+        grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) repeat(3, auto);
+        grid-template-rows: minmax(68px, auto);
         grid-template-areas: "logo title info station columns menu";
         align-items: center;
         column-gap: var(--wt-space-4);
-        min-block-size: 68px;
+      }
+      header[data-count-below] {
+        grid-template-areas: "logo title . station columns menu" "info info info info info info";
+      }
+      header[data-title-below] {
+        grid-template-areas: "logo . . station columns menu" "title title title title title title" "info info info info info info";
       }
       wt-waitron-lockup {
         grid-area: logo;
@@ -83,6 +90,11 @@ export class TillKitchenDeviceHeader extends LitElement {
         grid-area: title;
         margin: 0;
         font-size: var(--wt-font-size-kitchen-dish);
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      header[data-title-below] h1 {
+        white-space: normal;
         overflow-wrap: anywhere;
       }
       .info {
@@ -90,6 +102,8 @@ export class TillKitchenDeviceHeader extends LitElement {
         margin: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-lg);
+        white-space: nowrap;
+        overflow: hidden;
       }
       .station {
         grid-area: station;
@@ -128,6 +142,9 @@ export class TillKitchenDeviceHeader extends LitElement {
           grid-template-areas: "logo title columns menu" "info info info info" "station station station station";
           column-gap: var(--wt-space-2);
         }
+        header[data-title-below] {
+          grid-template-areas: "logo . columns menu" "title title title title" "info info info info" "station station station station";
+        }
         wt-waitron-lockup {
           block-size: 18px;
           inline-size: calc(18px * ${unsafeCSS(LOCKUP_ASPECT)});
@@ -146,12 +163,44 @@ export class TillKitchenDeviceHeader extends LitElement {
   @property() counts = "";
   @state() private choices?: "language" | "theme";
   @query("wt-row-actions") private menu!: WtRowActions;
+  @query("header") private header!: HTMLElement;
+  @query("h1") private titleElement!: HTMLElement;
+  @query(".info") private countElement!: HTMLElement | null;
+
+  readonly #placeText = oncePerFrame(() => {
+    this.header.removeAttribute("data-title-below");
+    this.header.removeAttribute("data-count-below");
+    const title = this.titleElement;
+    const count = this.countElement;
+    const titleBelow = title.scrollWidth > title.clientWidth;
+    this.header.toggleAttribute(
+      "data-count-below",
+      !titleBelow && count !== null && count.scrollWidth > count.clientWidth,
+    );
+    this.header.toggleAttribute("data-title-below", titleBelow);
+  });
+  readonly #resize = new ResizeObserver(this.#placeText.schedule);
 
   constructor() {
     super();
     new LocaleChangeController(this);
     new ThemeChoiceController(this);
     new HelpModeController(this);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#resize.observe(this);
+  }
+
+  override disconnectedCallback(): void {
+    this.#resize.disconnect();
+    this.#placeText.cancel();
+    super.disconnectedCallback();
+  }
+
+  override updated(): void {
+    this.#placeText.schedule();
   }
 
   #emit(type: string, detail?: unknown): void {

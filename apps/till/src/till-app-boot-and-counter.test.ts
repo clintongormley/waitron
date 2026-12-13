@@ -1337,6 +1337,11 @@ describe("till-app session activity", () => {
       );
       expect(grid(el).querySelector("till-station-screen")).toBeNull();
       expect(grid(el).querySelector("till-pass-screen")).toBeNull();
+      expect(
+        grid(el)
+          .querySelector("till-shell")!
+          .shadowRoot!.querySelector(".language-corner wt-language-chooser"),
+      ).toBeVisible();
       expect(getDeviceStationScreen).not.toHaveBeenCalled();
       expect(getDevicePassBoard).not.toHaveBeenCalled();
     });

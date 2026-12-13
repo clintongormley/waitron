@@ -384,7 +384,7 @@ export class TillStationQueue extends LitElement {
   /** "5 dishes to make · 1 late", over every card on this queue (D9). */
   #counts(cards: readonly KitchenCard[]): string {
     const toMake = thousandthsToMake(cards);
-    const late = lateCards(cards, this.#clockNow());
+    const late = this.deviceHeader ? 0 : lateCards(cards, this.#clockNow());
     if (toMake === 0 && late === 0) return "";
     const dishes =
       toMake === 1000

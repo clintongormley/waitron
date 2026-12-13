@@ -508,12 +508,18 @@ describe("A773 pass screen: app", () => {
   });
 
   it("puts the dedicated Pass controls together in one header", async () => {
-    const { el } = await mountDisplay("pass", ["prepare-orders", "run-the-pass"]);
+    const { el } = await mountDisplay("pass", ["prepare-orders", "run-the-pass"], {
+      getDevicePassBoard: vi.fn().mockResolvedValue({
+        ...deviceBoard(),
+        zones: [{ id: "patio", name: "Patio", available: true }],
+      }),
+    });
     const header = deviceHeader(el);
     expect(header?.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(es["expo.title"]);
     expect(header?.shadowRoot?.querySelector("wt-waitron-lockup")).not.toBeNull();
     const root = header!.shadowRoot!;
     expect(root.querySelector("[data-columns-open]")).not.toBeNull();
+    expect(passScreen(el)!.shadowRoot!.querySelector("[data-covers]")).toBeNull();
     const menu = root.querySelector("wt-row-actions")!;
     expect(
       el.shadowRoot!.querySelector("till-shell")!.shadowRoot!.querySelector(".language-corner"),

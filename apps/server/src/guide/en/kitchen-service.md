@@ -222,7 +222,7 @@ To see the columns side by side again on that screen, hide columns in **Columns*
 tab whose column holds a late card has a red bar under it; a collapsed column holding a late card
 has one across its top.
 
-Read the dishes still to make and the late cards above the columns. On a dedicated station screen,
+Read how many dishes are still to make above the columns. On a dedicated station screen,
 the header shows the station's name or **Stations** for several. On a single station, the controls
 also show whether it's open today. Tap **Columns** to arrange the columns. In Stacked, each station
 has its own **Columns** button.
@@ -281,7 +281,7 @@ has asked for it, look for **Asked 1 min ago** in the heading. **Ready 3 min** c
 last dish’s ready time.
 Watch the whole border and the minutes label for amber and red as dishes wait. A late Ready card
 also turns red. A dish sent too long ago says
-**Forgotten**, and the row above the columns counts the red cards (**2 overdue**). Each dish shows
+**Forgotten**. Each dish shows
 its state and station, such as **Preparing · Grill**. A dish still on hold says **Held**
 when another dish on the card has been sent to prepare or is waiting for the pass.
 
@@ -338,7 +338,7 @@ tapping its heading.
 
 ## Get help on a station screen {#kitchen-help}
 
-On a dedicated kitchen screen, open **⋮** next to the board name. Use **Language** or **Theme** to
+On a dedicated kitchen screen, open **⋮** at the end of the top row. Use **Language** or **Theme** to
 change how the screen looks, or tap **Help** to turn help on. **?** marks show on the first card and
 where **Columns** is offered, on **Changes to
 orders** while there are changes to read, and on **Merged** or **Stacked** on a screen with more
@@ -346,6 +346,9 @@ than one station. On the pass they also show on the first **Ready**. Tap
 a mark to read a short note
 about that part; some notes link to this guide. The rest of the screen works as usual while help is
 on.
+
+If the kitchen screen is showing a notice in place of its board, **Help** is the circled question
+mark in the corner.
 
 Help goes off by itself two minutes after the screen was last touched, and a guide page opened from
 a note closes with it. Tap **Help** again to turn it off sooner. A till's **Prep station** and **Pass**

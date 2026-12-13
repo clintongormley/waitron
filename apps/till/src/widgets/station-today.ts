@@ -236,10 +236,11 @@ export class TillStationToday extends LitElement {
   override render() {
     const station = this.station;
     if (!station) return nothing;
+    const canChange = station.active && !station.isDefault;
     return html`<div class="line">
-        <p data-status>${this.#line()}</p>
+        ${this.quiet && canChange && station.open ? nothing : html`<p data-status>${this.#line()}</p>`}
         ${
-          station.active && !station.isDefault
+          canChange
             ? html`<wt-button
                 data-action
                 variant=${this.quiet || this.destinations !== null || this.authorizers !== null ? "secondary" : "primary"}

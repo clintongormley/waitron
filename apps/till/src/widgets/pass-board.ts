@@ -266,7 +266,7 @@ export class TillPassBoard extends LitElement {
     return html`<div class="width-probe"></div>
       ${
         this.deviceHeader
-          ? kitchenDeviceHeader(this.deviceHeader, overdue)
+          ? kitchenDeviceHeader(this.deviceHeader)
           : html`<div class="board-head" data-board-head>
               <slot name="lead"></slot>${
                 overdue === ""

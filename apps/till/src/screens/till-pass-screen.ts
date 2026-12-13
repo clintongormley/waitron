@@ -596,10 +596,8 @@ export class TillPassScreen extends LitElement {
     return this.#onDevice() && !this.deviceHeader ? (this.deviceName ?? "") : t("expo.title");
   }
 
-  #covers(slot?: "lead" | "status"): TemplateResult | typeof nothing {
-    const line = this.#shows()
-      ? coversLine(this.deviceHeader ? { ...this.slots, stations: [] } : this.slots)
-      : "";
+  #covers(slot?: "lead"): TemplateResult | typeof nothing {
+    const line = this.#shows() ? coversLine(this.slots) : "";
     return line === ""
       ? nothing
       : html`<p class="covers" data-covers slot=${slot ?? nothing}>${line}</p>`;
@@ -613,7 +611,7 @@ export class TillPassScreen extends LitElement {
             heading: this.#title(),
             viewOnly: this.monitor,
           })
-        : this.#covers("status");
+        : nothing;
     if (this.#onDevice())
       return html`<h1 class="title" slot=${slot ?? nothing}>${this.#title()}</h1>
         ${this.#covers(slot)}`;

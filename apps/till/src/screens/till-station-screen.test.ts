@@ -1563,36 +1563,87 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
   });
 
-  it("a dedicated station opens Columns from its named header and returns focus on Done", async () => {
-    const screen = { stations: [available("st-2", "Kitchen", kitchenQueue)] };
+  it.each([false, true])(
+    "the dedicated board keeps Columns and its scope (merged: %s)",
+    async (merged) => {
+      const screen = { stations: [available("st-2", "Kitchen", kitchenQueue)] };
+      if (merged) {
+        screen.stations.push(available("st-1", "Bar", barQueue));
+        localStorage.setItem("waitron.stationScreenView.header-check", "merged");
+        onTestFinished(() => localStorage.removeItem("waitron.stationScreenView.header-check"));
+      }
+      const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+        api: { getDeviceStationScreen: vi.fn().mockResolvedValue(screen) } as unknown as TillApi,
+        deviceMode: true,
+        deviceId: "header-check",
+        deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
+      });
+      await flush(el);
+      const queue = queueWidget(el)!;
+      const header = queue.shadowRoot!.querySelector("till-kitchen-device-header")?.shadowRoot;
+      expect(header?.querySelector("h1")?.textContent?.trim()).toBe(
+        merged ? "Stations" : "Kitchen",
+      );
+      if (merged) {
+        const toggle = el.shadowRoot!.querySelector("[data-merge-toggle]")!;
+        expect(toggle.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          header!.host.getBoundingClientRect().bottom,
+        );
+      }
+      const opener = header!.querySelector<HTMLElement>("[data-columns-open]")!;
+      await userEvent.click(opener);
+      await flush(el);
+      const dialog = el.shadowRoot!.querySelector<TillKitchenColumnsDialog>(
+        "till-kitchen-columns-dialog",
+      )!;
+      await userEvent.click(
+        dialog.shadowRoot!.querySelector<HTMLElement>('[data-column-show="ready"]')!,
+      );
+      expect(queue.columns.hidden).toContain("ready");
+      await userEvent.click(
+        dialog.shadowRoot!.querySelector<HTMLElement>('[data-column-show="ready"]')!,
+      );
+      expect(queue.columns.hidden).not.toContain("ready");
+      await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-columns-done]")!);
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-kitchen-columns-dialog")).toBeNull(),
+      );
+      expect(header!.activeElement).toBe(opener);
+    },
+  );
+
+  it("puts a long phone station name below the logo row and shows a closing refusal", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
-      api: { getDeviceStationScreen: vi.fn().mockResolvedValue(screen) } as unknown as TillApi,
+      api: {
+        getDeviceStationScreen: vi
+          .fn()
+          .mockResolvedValue({
+            stations: [available("st-2", "Long courtyard kitchen station", kitchenQueue)],
+          }),
+        deviceStationToday: vi.fn().mockRejectedValue({ code: "network.error" }),
+      } as unknown as TillApi,
       deviceMode: true,
       deviceHeader: { loadLocales: async () => [], canChooseDevice: false },
     });
     await flush(el);
     const queue = queueWidget(el)!;
-    const header = queue.shadowRoot!.querySelector("till-kitchen-device-header")?.shadowRoot;
-    expect(header?.querySelector("h1")?.textContent?.trim()).toBe("Kitchen");
-    const opener = header!.querySelector<HTMLElement>("[data-columns-open]")!;
-    await userEvent.click(opener);
-    await flush(el);
-    const dialog = el.shadowRoot!.querySelector<TillKitchenColumnsDialog>(
-      "till-kitchen-columns-dialog",
-    )!;
-    await userEvent.click(
-      dialog.shadowRoot!.querySelector<HTMLElement>('[data-column-show="ready"]')!,
-    );
-    expect(queue.columns.hidden).toContain("ready");
-    await userEvent.click(
-      dialog.shadowRoot!.querySelector<HTMLElement>('[data-column-show="ready"]')!,
-    );
-    expect(queue.columns.hidden).not.toContain("ready");
-    await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-columns-done]")!);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-kitchen-columns-dialog")).toBeNull(),
-    );
-    expect(header!.activeElement).toBe(opener);
+    const header = queue.shadowRoot!.querySelector("till-kitchen-device-header")!.shadowRoot!;
+    const title = header.querySelector("h1")!;
+    const menu = header.querySelector("wt-row-actions")!;
+    await expect
+      .poll(() => title.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(menu.getBoundingClientRect().bottom);
+    const today = queue.querySelector("till-station-today")!.shadowRoot!;
+    expect(today.querySelector("[data-status]")).toBeNull();
+    const action = today.querySelector<HTMLElement>("[data-action]")!;
+    expect(action.textContent?.trim()).toBe("Close for today");
+    await userEvent.click(action);
+    await expect
+      .poll(() => today.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe(codeMessage("network.error"));
   });
 
   it("bumping in the second section advances that section's item", async () => {
