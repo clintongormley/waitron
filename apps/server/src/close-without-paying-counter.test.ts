@@ -418,6 +418,58 @@ it("left unpaid for 6.00 with only counter-made dishes, then paid: not on the wa
   expect(await waitingIds()).not.toContain(bill.tabId);
 });
 
+describe("a bill moved after the window was read", () => {
+  /** Sends `request` unchanged and checks that it is refused as out of date, writing nothing. */
+  async function refusedAsMoved(billId: string, request: object) {
+    const filedBefore = (await filedSaleIds()).length;
+    expect(await post(billId, request)).toMatchObject({
+      status: 409,
+      body: { error: { code: "working_order.out_of_date" } },
+    });
+    expect(await filedSaleIds()).toHaveLength(filedBefore);
+    expect(await departureOf(billId)).toEqual([]);
+  }
+
+  it("from a table to the Counter: the party's revision it was sent with is out of date", async () => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }, { name: "Burger" }]);
+    await serve(bill, "Soup");
+    const request = {
+      submissionId: crypto.randomUUID(),
+      ending: "unpaid",
+      shown: (await read(bill.tabId)).shown,
+      expectedPartyRevision: await revisionOf(venue, bill.partyId),
+      expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
+    };
+    await moveToCounter(bill);
+    await refusedAsMoved(bill.tabId, request);
+  });
+
+  it("from the Counter to a table: the bill's own revision it was sent with is out of date", async () => {
+    const billId = await movedToCounter(false);
+    const request = await counterRequest(billId);
+    const tableId = await venue.table(crypto.randomUUID());
+    await inTx(venue, async (tx) =>
+      moveBill(
+        tx,
+        venue.cfg,
+        billId,
+        { tableId },
+        {
+          partyId: null,
+          otherPartyId: null,
+          submissionId: crypto.randomUUID(),
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+          operatorId: closer,
+          expectedEdits: [await readBillEditState(tx, billId)],
+        },
+      ),
+    );
+    expect(await partyOf(billId)).not.toBeNull();
+    await refusedAsMoved(billId, request);
+  });
+});
+
 it("refuses a table's bill sent with the bill's own revision", async () => {
   const bill: CloseBill = await seated();
   await sendDishes(bill, [{ name: "Soup" }]);

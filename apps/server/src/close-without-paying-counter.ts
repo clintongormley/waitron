@@ -37,21 +37,34 @@ export async function readCounterBill(tx: Transaction, billId: string): Promise<
   return { ...bill, ...(isUnansweredCopy(row!) ? { fromCopy: true as const } : {}) };
 }
 
+type SentRevision = { expectedPartyRevision?: number; expectedRevision?: number };
+
 /**
- * Refuses a close sent with a revision other than the one read: the party's for a bill at a table,
- * the bill's own for one with none. A revision of the other kind means the bill moved since the
- * till read it.
+ * Refuses a close sent without the revision of the bill's kind: the party's for a bill at a table,
+ * the bill's own for one with none. Sent the other kind, the bill moved since the till read it.
  */
+export function refuseOtherKindOfRevision(
+  billId: string,
+  { partyId, billRevision }: { partyId: string | null; billRevision: number },
+  sent: SentRevision,
+): void {
+  if ((partyId === null ? sent.expectedRevision : sent.expectedPartyRevision) !== undefined) return;
+  throw new AppError("working_order.out_of_date", {
+    workingOrderId: billId,
+    revision: billRevision,
+  });
+}
+
+/** Refuses a close sent with a revision of the bill's kind other than the one read. */
 export function refuseStaleRevision(
   billId: string,
   read: { partyId: string | null; revision: number; billRevision: number },
-  sent: { expectedPartyRevision?: number; expectedRevision?: number },
+  sent: SentRevision,
 ): void {
   const { partyId, revision } = read;
   const expected = partyId === null ? sent.expectedRevision : sent.expectedPartyRevision;
   if (expected === revision) return;
-  if (partyId !== null && expected !== undefined)
-    throw new AppError("party.out_of_date", { partyId, revision });
+  if (partyId !== null) throw new AppError("party.out_of_date", { partyId, revision });
   throw new AppError("working_order.out_of_date", {
     workingOrderId: billId,
     revision: read.billRevision,

@@ -68,6 +68,7 @@ import { cancelBill } from "./close-without-paying-cancel.js";
 import {
   dishesStaying,
   readCounterBill,
+  refuseOtherKindOfRevision,
   refuseStaleRevision,
   type ClosingBill,
 } from "./close-without-paying-counter.js";
@@ -325,8 +326,8 @@ type Paid = Awaited<ReturnType<typeof readPaid>>;
 /**
  * The figures of closing the bill `billId` without payment, and the checks the read and the close
  * share after the caller's `requireEconomicWrite`. On an open bill with no receipt it takes the
- * unserved dishes off to find them, so a read undoes its transaction. `expectedEdits` is the bill's edit
- * state as the till holds it, left out by a read.
+ * unserved dishes off to find them, so a read undoes its transaction. `sent` is what a close was sent
+ * with, the bill's edit state as the till holds it among it; a read leaves it out.
  */
 export async function prepareCloseWithoutPaying(
   tx: Transaction,
@@ -334,7 +335,10 @@ export async function prepareCloseWithoutPaying(
   cfg: DeviceRequestConfig,
   billId: string,
   operatorId: string,
-  expectedEdits?: BillEditExpected[],
+  sent?: Pick<
+    CloseWithoutPayingRequest,
+    "expectedEdits" | "expectedPartyRevision" | "expectedRevision"
+  >,
 ): Promise<PreparedClose> {
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
@@ -344,6 +348,7 @@ export async function prepareCloseWithoutPaying(
     .where(eq(workingOrders.id, billId));
   if (order === undefined) throw new AppError("tab.not_open", { tabId: billId });
   const { partyId, billRevision } = order;
+  if (sent !== undefined) refuseOtherKindOfRevision(billId, { partyId, billRevision }, sent);
   if (await isReopenedIn(tx, partyId, billId))
     throw new AppError("bill.reopened", { workingOrderId: billId });
   const bills =
@@ -360,7 +365,9 @@ export async function prepareCloseWithoutPaying(
     tx,
     [billId],
     operatorId,
-    expectedEdits ?? [await readBillEditState(tx, billId)],
+    sent?.expectedEdits.filter((edit) => edit.billId === billId) ?? [
+      await readBillEditState(tx, billId),
+    ],
   );
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
@@ -752,14 +759,7 @@ export async function closeWithoutPaying(
         approverOf(tx, { sessionId, permission, override }, attempts);
       const cancels = ending === "cancel";
       let approvedBy = cancels ? null : await approved("sale.void");
-      const prepared = await prepareCloseWithoutPaying(
-        tx,
-        deps,
-        cfg,
-        billId,
-        operatorId,
-        req.expectedEdits.filter((edit) => edit.billId === billId),
-      );
+      const prepared = await prepareCloseWithoutPaying(tx, deps, cfg, billId, operatorId, req);
       const { view, partyId, bill, bills, reading } = prepared;
       if (view.ending !== ending || view.shown !== shown)
         throw new AppError("bill.changed", { workingOrderId: billId });
