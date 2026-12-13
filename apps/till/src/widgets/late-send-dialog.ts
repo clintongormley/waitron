@@ -252,6 +252,7 @@ export class TillLateSendDialog extends LitElement {
       return html`<till-party-allergy-dialog
         mode="check"
         .view=${check.allergy}
+        .staged=${check.patch}
         scopeKey="counter-pay"
         @allergy-cancel=${() => {
           this.editingAllergy = false;

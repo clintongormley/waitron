@@ -179,6 +179,7 @@ export class TillPartyAllergyDialog extends LitElement {
   ];
   @property({ attribute: false }) view!:
     AllergyMoveRead | Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
+  @property({ attribute: false }) staged?: AllergyPatch;
   @property() mode: "send" | "edit" | "check" = "send";
   @property() backLabel = "";
   @property({ attribute: false }) panelInset = 0;
@@ -272,8 +273,18 @@ export class TillPartyAllergyDialog extends LitElement {
     this.editingGuest = null;
     this.#load();
     if (this.mode === "check" && this.page === "question") {
-      this.#add();
-      this.page = "guests";
+      if (this.staged?.party?.answer === "allergies") {
+        this.draft = clone({
+          ...this.staged.party,
+          ticks: Object.fromEntries(
+            this.staged.ticks.map(({ line, guestIndex }) => [lineKey(line), guestIndex]),
+          ),
+        });
+        this.page = "ticks";
+      } else {
+        this.#add();
+        this.page = "guests";
+      }
     }
     const { scope, coordinator } = draftScopeFor<Draft>(this, {
       id: this,
@@ -287,7 +298,7 @@ export class TillPartyAllergyDialog extends LitElement {
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit(this.#baseline);
+    scope.commit(this.staged ? this.draft : this.#baseline);
   }
   override disconnectedCallback(): void {
     this.#scope?.dispose();

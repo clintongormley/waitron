@@ -2991,6 +2991,7 @@ Counter order has a null party ID and snapshot. The editor starts with the first
 If a dish or extra contains an allergen that guest avoids, the assignment step changes
 **Continue** to **Continue anyway**. Take the proposed changes from `allergy-confirm`’s
 `detail.patch` and keep them with the check until the person confirms the order.
+Pass that patch as `staged` to reopen the assignment step with the same guests and dishes.
 See `apps/till/src/widgets/party-allergy-dialog.test.ts`.
 
 ### The table picker (till)
