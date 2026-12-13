@@ -2,13 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pageAt, pressTick, resetPage } from "../widgets/test-helpers.js";
 import {
   beer,
   burger,
   flan,
   ham,
   mount,
+  resized,
   showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
@@ -16,6 +17,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
+afterEach(resetPage);
 
 const split = (el: TillTableOrderScreen, index = 0) =>
   el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-split-draft-line="${index}"]`);
@@ -191,6 +193,16 @@ it("folds a mixed family with the individual picks and the sum of their prices",
   ];
   draft.lines[1]!.extras = [...draft.lines[0]!.extras];
   draft.lines[0]!.note = draft.lines[1]!.note = "No salt";
+  draft.lines[0]!.optionSnapshots = draft.lines[1]!.optionSnapshots = [
+    {
+      listName: { en: "Cooking" },
+      listCustomerName: { en: "Temperature" },
+      listKitchenName: "Temp",
+      labelName: { en: "Medium" },
+      labelCustomerName: { en: "Pink" },
+      labelKitchenName: "MED",
+    },
+  ];
   draft.lines[2]!.extras = [
     { listId: "side", productId: "salad", name: "Salad", price: "2.00", quantity: 1 },
   ];
@@ -201,12 +213,96 @@ it("folds a mixed family with the individual picks and the sum of their prices",
   expect(control.getAttribute("aria-expanded")).toBe("false");
   expect(control.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
   expect(control.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-    "2 × Beer (2 × Chips, No salt) · 1 × Beer (Salad)",
+    "2 × Beer (2 × Chips, Medium, No salt) · 1 × Beer (Salad)",
   );
   expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€13.00");
   const basket = control.closest("till-basket")!;
   await basket.updateComplete;
   expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(0);
+});
+
+it("keeps space above and below a folded summary that wraps on a phone", async () => {
+  await pageAt(390, 844);
+  const { el, draft } = await expandedUnits();
+  await resized(el);
+  draft.lines[0]!.note = "No salt, please. Serve with ice and two separate glasses.";
+  el.requestUpdate();
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+
+  const row = fold(el)!;
+  const words = row.querySelector(".row-text")!.getBoundingClientRect();
+  const summary = row.querySelector(".row-more")!;
+  const text = document.createRange();
+  text.selectNodeContents(summary.querySelector(".dot-part > span")!);
+  expect(new Set([...text.getClientRects()].map(({ top }) => top)).size).toBeGreaterThan(1);
+  const bounds = row.getBoundingClientRect();
+  expect(words.top - bounds.top).toBeGreaterThanOrEqual(7);
+  expect(bounds.bottom - words.bottom).toBeGreaterThanOrEqual(7);
+});
+
+it("draws the selected portion with a different fill from its neighbours", async () => {
+  const { el } = await expandedUnits();
+  const tick = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+  await pressTick(tick);
+  await el.updateComplete;
+  expect(tick.getAttribute("aria-checked")).toBe("true");
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  const selected = basket.shadowRoot!.querySelector('[data-draft-row="0"]')!.closest(".entry")!;
+  const neighbour = basket.shadowRoot!.querySelector('[data-draft-row="1"]')!.closest(".entry")!;
+  expect(getComputedStyle(selected).backgroundColor).not.toBe(
+    getComputedStyle(neighbour).backgroundColor,
+  );
+});
+
+it("keeps a short kitchen note together when the folded line wraps", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.lines[0]!.note = "No salt";
+  el.requestUpdate();
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+
+  const summary = fold(el)!.querySelector<HTMLElement>(".row-more")!;
+  summary.style.inlineSize = "88px";
+  const words = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
+  for (let node = words.nextNode(); node !== null; node = words.nextNode()) {
+    const offset = node.textContent!.indexOf("No salt");
+    if (offset >= 0) {
+      const note = document.createRange();
+      note.setStart(node, offset);
+      note.setEnd(node, offset + "No salt".length);
+      expect(note.getClientRects()).toHaveLength(1);
+      return;
+    }
+  }
+  expect.fail("The folded summary should show the kitchen note");
+});
+
+it("keeps the keyboard focus outline clear of the selected portion's quantity", async () => {
+  await pageAt(390, 844);
+  const { el } = await expandedUnits();
+  await resized(el);
+  const tick = () => el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+  await pressTick(tick());
+  await el.updateComplete;
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  expect(tick().matches(":focus-visible")).toBe(true);
+  expect(tick().getAttribute("aria-checked")).toBe("true");
+  const quantity = basket.shadowRoot!.querySelector('[data-draft-row="0"] .row-qty')!;
+  const rightEdges = [tick(), tick().querySelector(".draft-select-box")!].flatMap((element) => {
+    const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+    return outlineStyle === "none"
+      ? []
+      : [
+          element.getBoundingClientRect().right +
+            parseFloat(outlineWidth) +
+            parseFloat(outlineOffset),
+        ];
+  });
+  expect(rightEdges).not.toHaveLength(0);
+  expect(Math.max(...rightEdges)).toBeLessThanOrEqual(quantity.getBoundingClientRect().left);
 });
 
 it.each([false, true])(

@@ -11,7 +11,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { dishQuantityText, kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { draftSelectBox, draftSplitChevron, offeredExtraNutrition } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { optionAnswers } from "./option-snapshot.js";
+import { optionAnswers, optionNames } from "./option-snapshot.js";
 import { rowMore, rowQuantity } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 
@@ -131,7 +131,7 @@ export function familyLines(store: WorkingOrderStore, control: HTMLElement): Ord
 }
 
 function portionSummary(family: readonly OrderLine[], index: number) {
-  const summaries = new Map<string, { line: OrderLine; count: number; answers: string[] }>();
+  const summaries = new Map<string, { line: OrderLine; count: number }>();
   for (const line of family) {
     const answers = optionAnswers(line.optionSnapshots, { reads: "staff" });
     const picks = line.extras ?? [];
@@ -141,13 +141,13 @@ function portionSummary(family: readonly OrderLine[], index: number) {
       answers,
       line.note,
     ]);
-    const entry = summaries.get(key) ?? { line, count: 0, answers };
+    const entry = summaries.get(key) ?? { line, count: 0 };
     entry.count += Number(line.quantity);
     summaries.set(key, entry);
   }
   const total = family.reduce((sum, line) => sum + Number(line.quantity), 0);
   return rowMore(
-    [...summaries.values()].map(({ line, count, answers }, part) => {
+    [...summaries.values()].map(({ line, count }, part) => {
       const picks = (line.extras ?? []).map((extra, i) => {
         const own = offeredExtraNutrition(line, extra);
         const id = `family-${index}-${part}-${i}`;
@@ -155,12 +155,25 @@ function portionSummary(family: readonly OrderLine[], index: number) {
           >${kitchenExtraLabel({ name: extra.name, perDish: extra.quantity })}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
         >`;
       });
-      const details = [...picks, ...answers, ...(line.note === undefined ? [] : [line.note])].map(
-        (detail, i) => (i === 0 ? detail : html`, ${detail}`),
-      );
-      if (count === total) return html`<span>${details}</span>`;
-      const dish = dishQuantityText(lineProductName(line.product), String(count));
-      return html`<span>${dish} (${details})</span>`;
+      const details = [
+        ...picks,
+        ...optionNames(line.optionSnapshots),
+        ...(line.note === undefined ? [] : [line.note]),
+      ];
+      const mixed = count !== total;
+      const dish = mixed
+        ? html`<span class="draft-family-word-group"
+              >${dishQuantityText(lineProductName(line.product), String(count))}</span
+            >${" "}`
+        : nothing;
+      const end = mixed ? ")" : "";
+      const choices = details.map((detail, i) => {
+        const last = i === details.length - 1;
+        return html`<span class="draft-family-word-group"
+            >${mixed && i === 0 ? "(" : nothing}${detail}${last ? end : ","}</span
+          >${last ? nothing : " "}`;
+      });
+      return html`<span>${dish}${choices}</span>`;
     }),
   );
 }

@@ -439,6 +439,10 @@ export const draftRowStyles = css`
     --draft-row-fill: var(--wt-color-surface-lifted);
     background: var(--draft-row-fill);
   }
+  :host .order-lines > .entry.draft-row[data-draft-portion][data-ticked]:not([data-open]) {
+    --draft-row-fill: var(--wt-color-row-selected);
+    background: var(--draft-row-fill);
+  }
   :host .order-lines > .entry.draft-row[data-draft-portion][data-open] {
     ${openPortionRowStyles}
   }
@@ -707,6 +711,13 @@ export const draftRowSlotStyles = css`
     font: inherit;
     cursor: pointer;
   }
+  .draft-row-select:focus-visible {
+    outline: none;
+  }
+  .draft-row-select:focus-visible .draft-select-box {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
   .draft-row-select {
     width: ${LEAD_WIDTH};
   }
@@ -758,11 +769,6 @@ export const draftRowSlotStyles = css`
     z-index: 1;
     justify-items: center;
     padding-inline-start: 0;
-    outline: none;
-  }
-  .draft-row-select[data-until-focused]:focus-visible .draft-select-box {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
   }
   /* A course's rows share one parent, so only the very next sibling is this row's own box. */
   .draft-grip:has(+ .draft-row-select[data-until-focused]:focus-visible) {
@@ -902,6 +908,14 @@ export const draftRowSlotStyles = css`
     display: block;
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
+  }
+  .draft-family-row:has(.row-more) {
+    padding-block: var(--wt-space-2);
+  }
+  .draft-family-word-group {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
   .draft-family-row:disabled {
     cursor: default;
